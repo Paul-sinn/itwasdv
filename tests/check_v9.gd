@@ -14,7 +14,8 @@
 ## ⑥ (U2) 랩핑 5개: 카드 5장, 새내기 = 튜토리얼 완료 업적 보상 → 알림 → [입히기] → 띠 트럭
 ## ⑦ (U2) 순위표: 라이벌 성장(시험 안에서만 0.1) → 3주 뒤 라이벌 줄 = Company.rival_sales = json × 1.1³
 ## ⑧ ko·en: 큰 화면 5가지에서 요일 창 (버튼 7개)·명장 NPC 창·[방문] 칸 (가장 긴 때)이 창 안, 작은 화면 3가지에서 놓침 안내·명함 알림이
-##    동네 안·보이는 곳 안·전화 아이콘과 안 겹침, en 글자에 한글·키 없음. U2: [세팅] 사이드 스텝 (보통·고르는 화면)·[랩핑] 카드 5장
+##    동네 안·보이는 곳 안·전화 아이콘과 안 겹침, en 글자에 한글·키 없음. U2: [세팅] 사이드 스텝 (보통·고르는 화면)·[랩핑] 카드 5장.
+##    U3: 대리점 뒤 2호차 +0 [세팅] 고르는 화면이면 잠김 줄·지금 줄을 숨겨 창 안·[작게]·[설정]과 안 겹침
 ## (⑨ 기존 확인은 run_tests + check_*.gd 전부)
 ## 현지 시각은 main.now_local_override로 고정 (2026-11-18 수요일 12:00부터). 진짜 저장·설정 파일은 건드리지 않는다.
 ##
@@ -580,9 +581,11 @@ func _rival_rows_bad(o: Node, sales) -> Array:
 
 
 ## ⑧ U2 화면 ko·en 큰 화면 5가지: [세팅] 사이드 스텝 고르는 화면 (가장 긴 때: 상하차 설명 + 3줄씩 + 트럭 탭 2개), [랩핑] 카드 5장이
-##    창 안, 동네·[작게]·[설정]과 안 겹침. en 글자에 한글·키 없음
+##    창 안, 동네·[작게]·[설정]과 안 겹침. en 글자에 한글·키 없음. U3: 2호차 +0 (ECU 잠김 버튼 + 터보 잠김 줄) 보통 (잠김 줄 보임, 겹침은 [참고]) / 고르는 화면 (잠김 줄·지금 줄 숨김, 겹침 판정)
 func _fits_u2(b: Balance) -> void:
 	var bad := {}
+	var bad_helper := { "ko": [], "en": [] }   ## U3: 2호차 +0 [세팅]
+	var overlap_normal := []   ## U3: 2호차 +0 사이드 스텝 고르기 전 화면이 겹친 크기 ([참고], 판정 안 함)
 	var en_texts := []
 	for locale in ["ko", "en"]:
 		TranslationServer.set_locale(locale)
@@ -600,6 +603,9 @@ func _fits_u2(b: Balance) -> void:
 		var part: Dictionary = s.truck(0).part("side_step")
 		part["grade"] = 3
 		part["lines"] = ["unload_speed", "unload_speed", "fuel_cut"]
+		var helper: Dictionary = s.truck(1).part("side_step")   # U3: 2호차 +0 (ECU 잠김 버튼이 길어 부품 버튼 두 줄 + 터보 잠김 줄)
+		helper["grade"] = 3
+		helper["lines"] = part["lines"].duplicate()
 		s.money = 0
 		_click(town.building_rects()["tuning"].get_center())
 		await _frames(3)
@@ -626,6 +632,31 @@ func _fits_u2(b: Balance) -> void:
 					bad[locale].append("%s %s %s" % [what, size, pr])
 				if locale == "en":
 					en_texts.append_array(_visible_texts(p))
+			# U3: 2호차 +0 (U2 질문 1: 고르는 화면이 1280x720에서 [작게]·[설정]과 겹쳤음) → 고르는 화면이면 잠김 줄·지금 줄을 숨겨 창 안·안 겹침.
+			#     고르기 전(보통)은 잠김 줄 보임만 판정하고, 겹침은 [참고]로 남김 (사이드 스텝 고른 +0 트럭은 아직 겹침 → 보고 질문)
+			for choosing in [false, true]:
+				helper["pending"] = { "grade": 4, "lines": ["unload_speed", "speed", "fuel_cut"] } if choosing else null   # 준비
+				_click(p.setting_tab_button.get_global_rect().get_center())
+				await _frames(2)
+				_click(p.truck_buttons[1].get_global_rect().get_center())
+				await _frames(2)
+				_click(p.setting.part_buttons["side_step"].get_global_rect().get_center())
+				await _frames(3)
+				var st = p.setting
+				var state_ok: bool = st.truck == 1 and st.selected == "side_step" and st.part_buttons["ecu"].disabled and st._lock_note.text != "" \
+						and st._choose.is_visible_in_tree() == choosing and st._lock_note.is_visible_in_tree() != choosing and st._lines.is_visible_in_tree() != choosing
+				var hr: Rect2 = p.get_global_rect()
+				var fits: bool = Rect2(Vector2.ZERO, Vector2(size)).encloses(hr) and not hr.intersects(town.area()) \
+						and not hr.intersects(m.small_button.get_global_rect()) and not hr.intersects(m.settings_button.get_global_rect())
+				var where := "%s %s %s, [설정] %s" % ["고르는 화면" if choosing else "보통", size, hr, m.settings_button.get_global_rect()]
+				if not state_ok or (choosing and not fits):
+					bad_helper[locale].append("%s 잠김 줄 %s 지금 줄 %s" % [where, st._lock_note.is_visible_in_tree(), st._lines.is_visible_in_tree()])
+				elif not fits:
+					overlap_normal.append("%s %s" % [locale, where])
+				if locale == "en":
+					en_texts.append_array(_visible_texts(p))
+			_click(p.truck_buttons[0].get_global_rect().get_center())
+			await _frames(2)
 		root.size = Vector2i(1600, 900)
 		await _frames(2)
 		await _close(m)
@@ -636,6 +667,11 @@ func _fits_u2(b: Balance) -> void:
 	_report(bad["ko"].is_empty() and bad["en"].is_empty(),
 			"⑧ ko·en 큰 화면 %d가지: [세팅] 사이드 스텝 (트럭 탭 2개, 상하차 설명 / 고르는 화면)·[랩핑] 카드 5장이 창 안, 동네·[작게]·[설정]과 안 겹침 %s %s" % [
 			FIT_SIZES.size(), bad["ko"], bad["en"]])
+	_report(bad_helper["ko"].is_empty() and bad_helper["en"].is_empty(),
+			"⑧ (U3) ko·en 큰 화면 %d가지: 대리점 뒤 2호차 +0 [세팅] 사이드 스텝 (ECU 잠김 버튼 + 터보 잠김 줄) 고르기 전 잠김 줄 보임 / 고르는 화면이면 잠김 줄·지금 줄 숨김, 창 안·동네·[작게]·[설정]과 안 겹침 %s %s" % [
+			FIT_SIZES.size(), bad_helper["ko"], bad_helper["en"]])
+	if not overlap_normal.is_empty():   # 판정 안 함: 지시는 고르는 화면만. 고르기 전 화면은 보고 질문으로
+		print("  [참고] ⑧ (U3) 2호차 +0 사이드 스텝 고르기 전 화면 (상하차 설명·모자람 줄)이 [작게]·[설정]과 겹친 크기 %d개: %s" % [overlap_normal.size(), overlap_normal])
 
 
 ## 준비: 이번 주(main.now_local) 손님 = id, 전화를 아직 안 받음 → 진짜 프레임

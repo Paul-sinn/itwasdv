@@ -284,8 +284,7 @@ func _run() -> void:
 	texts.append(p.setting._lock_note.text)
 	texts.append(p.setting.part_buttons["tire"].text)
 	m.state.company_stage = 1
-	Company.buy_helper(b, m.state)
-	Company.buy_helper(b, m.state)
+	_agency_with_helpers(b, m.state, 2)   # v9 C3: 보조 트럭 값이 json에서 올라서 돈을 값만큼 채우고 삼
 	await _frames(3)
 	texts.append_array(_shown_buttons(p.truck_buttons))
 	await _close(m)

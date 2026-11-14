@@ -175,6 +175,24 @@ QUEST_PARCELS_100,배송 100건,100 deliveries
 QUEST_PARCELS_100_DESC,택배를 모두 100건 배송하기,Deliver 100 parcels in total
 QUEST_FIRST_UPGRADE,첫 물류센터 업그레이드,First depot upgrade
 QUEST_FIRST_UPGRADE_DESC,물류센터 [창고·할 일]에서 업그레이드 하나 사기,Buy one upgrade in the Depot's Warehouse & tasks tab
+QUEST_PARCELS_200,배송 200건,200 deliveries
+QUEST_PARCELS_200_DESC,택배를 모두 200건 배송하기,Deliver 200 parcels in total
+QUEST_PARCELS_600,배송 600건,600 deliveries
+QUEST_PARCELS_600_DESC,택배를 모두 600건 배송하기,Deliver 600 parcels in total
+QUEST_PARCELS_800,배송 800건,800 deliveries
+QUEST_PARCELS_800_DESC,택배를 모두 800건 배송하기,Deliver 800 parcels in total
+QUEST_PARCELS_1200,"배송 1,200건","1,200 deliveries"
+QUEST_PARCELS_1200_DESC,"택배를 모두 1,200건 배송하기","Deliver 1,200 parcels in total"
+QUEST_PARCELS_1400,"배송 1,400건","1,400 deliveries"
+QUEST_PARCELS_1400_DESC,"택배를 모두 1,400건 배송하기","Deliver 1,400 parcels in total"
+QUEST_PARCELS_1700,"배송 1,700건","1,700 deliveries"
+QUEST_PARCELS_1700_DESC,"택배를 모두 1,700건 배송하기","Deliver 1,700 parcels in total"
+QUEST_PARCELS_2000,"배송 2,000건","2,000 deliveries"
+QUEST_PARCELS_2000_DESC,"택배를 모두 2,000건 배송하기","Deliver 2,000 parcels in total"
+QUEST_PARCELS_3500,"배송 3,500건","3,500 deliveries"
+QUEST_PARCELS_3500_DESC,"택배를 모두 3,500건 배송하기","Deliver 3,500 parcels in total"
+QUEST_PARCELS_3750,"배송 3,750건","3,750 deliveries"
+QUEST_PARCELS_3750_DESC,"택배를 모두 3,750건 배송하기","Deliver 3,750 parcels in total"
 QUEST_SETTING_STREET,스트리트 세팅,Street setup
 QUEST_SETTING_STREET_DESC,부품 하나를 스트리트 등급으로 (새 것 쓰기로 골라야 해요),Get any part to Street grade (choose Use new)
 QUEST_STAR_5,엔진 +5,Engine +5
