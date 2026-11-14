@@ -1,5 +1,7 @@
-## v7-bal C1: 특별 NPC (visitor.gd: 보험사·마술사·중고 부품상), 보험 (economy.gd·enhance.gd), 고급 스페어, 마술사 ×2 (setting.gd), 저장 형식 11
+## v9 C1: 주간 방문 (visitor.gd: 예고 전화·요일 고르기·방문·놓침·명함·다시 부르기), 저장 형식 14
+## v7-bal C1부터: NPC 효과 (보험·제휴 할인·복구 보험 economy.gd·enhance.gd, 고급 스페어, 마술사 ×2 setting.gd)
 ## 주간 돈 보상은 test_v6b.gd test_weekly, 급송 300초·50건은 test_rush, 싣는 시간은 test_ability.gd test_unload, 상한 따로는 test_trip.gd
+## 명장 보너스 효과(퍼짐 감소·성공 확률·2단계)는 test_master.gd test_bonuses
 extends "res://tests/test_base.gd"
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -10,11 +12,15 @@ const Master = preload("res://scripts/core/master.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Setting = preload("res://scripts/core/setting.gd")
+const Stats = preload("res://scripts/core/stats.gd")
+const Trip = preload("res://scripts/core/trip.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DAY := 86400
-## 현지 시각: 2026-11-18 수요일 1시. 그날 날짜 번호 = D
-const NOW := 1794787200 + 2 * DAY + 3600
+const WEEK := 7 * DAY
+## 현지 시각: 2026-11-16 월요일 0시. NOW = 그 주 수요일 1시, 그날 날짜 번호 = D
+const MON_1116 := 1794787200
+const NOW := MON_1116 + 2 * DAY + 3600
 const D := 20775   # floor(NOW / 86400)
 
 var b: Balance = Balance.load_file()
@@ -26,7 +32,7 @@ func _rng(seed_value: int) -> RandomNumberGenerator:
 	return rng
 
 
-## 명장·특별 NPC가 열린 +star 트럭 1대 (명장 요일 안 고름), 퀘스트 끝, 돈 넉넉
+## 주간 방문이 열린 +star 트럭 1대 (아직 한 번도 안 굴림), 퀘스트 끝, 돈 넉넉
 func _game(star: int, money: int = 10 ** 15) -> GameState:
 	var s := GameState.new_game()
 	s.truck(0).star = star
@@ -37,12 +43,18 @@ func _game(star: int, money: int = 10 ** 15) -> GameState:
 	return s
 
 
-## who가 오늘(D) 와 있는 상태 (다른 NPC는 며칠 뒤). event를 주면 보험사 이벤트를 그것으로. join = 보험 가입
+## now 주의 첫 tick 뒤 이번 주 NPC를 who로 놓고(준비) 예고 전화에서 now 요일을 골라 tick → 그날 방문
+func _arrive(s: GameState, who: String, now: int, rng: RandomNumberGenerator) -> void:
+	Master.tick(s, b, now, rng)
+	s.visit_who = who
+	Visitor.pick_day(s, Master.weekday(now), now)
+	Master.tick(s, b, now, rng)
+
+
+## who가 오늘(NOW) 와 있는 상태. event를 주면 보험사 이벤트를 그것으로. join = 보험 가입
 func _day_with(who: String, star: int, event: String = "", join: bool = false, money: int = 10 ** 15) -> GameState:
 	var s := _game(star, money)
-	s.visitor_next = { "insurer": D + 25, "magician": D + 26, "dealer": D + 27 }
-	s.visitor_next[who] = D
-	Master.tick(s, b, NOW, _rng(1))
+	_arrive(s, who, NOW, _rng(1))
 	if event != "":
 		s.insurer_event = event
 	if join:
@@ -61,136 +73,342 @@ func _balance_at(star: int, success: float, destroy: float) -> Balance:
 	return bal
 
 
+## 명함 확률만 바꾼 balance
+func _card_balance(p: float) -> Balance:
+	var d := real_balance_dict()
+	d["visitors"]["card_drop"] = p
+	var bal: Balance = Balance.from_dict(d)
+	assert(bal.is_ok(), ", ".join(bal.errors))
+	return bal
+
+
 func _events(s: GameState, type: String) -> Array:
 	return s.take_events().filter(func(e): return e["type"] == type)
+
+
+## 이번 주 명장이 no_show로 놓친 상태 (월요일에 화요일을 고르고 수요일 NOW에 켬)
+func _no_show_master() -> GameState:
+	var s := _game(10)
+	Master.tick(s, b, MON_1116 + 60, _rng(30))   # 열린 주 = 명장
+	Visitor.pick_day(s, 1, MON_1116 + 60)
+	Master.tick(s, b, NOW, _rng(30))
+	s.take_events()
+	return s
 
 
 ## json "visitors" = 지시서 "옮길 숫자"
 func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq([b.visitor_min_days, b.visitor_max_days], [21, 28], "21~28일")
+	check_eq([Array(b.visitor_cooldown_weeks), b.visitor_card_drop], [[3, 4], 0.000002], "쿨타임 3~4주, 명함 0.000002")
 	check_eq([b.insure_fee_mult, b.partner_discount, b.recovery_star], [10.0, 0.5, 17], "보험료 × 10, 제휴 할인 50%, 복구 보험 +17")
 	check_eq([b.magician_up_mult, b.dealer_premium_spares, b.premium_drop_to], [2.0, 1, 17], "마술사 ×2, 고급 스페어 1개 → +17")
-	check_eq(D, floori(NOW / 86400.0), "테스트 날짜 번호")
+	check_eq(Visitor.IDS, ["master", "magician", "insurer", "dealer"], "NPC 4명")
+	check_eq([D, Master.weekday(NOW)], [floori(NOW / 86400.0), 2], "테스트 날짜 번호, 수요일")
 
 
-## 방문 일정: 잠겼으면 안 옴, 열린 날 첫 방문 = 1~28일 뒤 (C2: 사용자 답), 3년 매일 켜면 그 뒤 NPC마다 21~28일(+미룬 날)마다 한 번,
-## 하루에 한 명, 같은 날 두 번 tick해도 알림 한 번, 명장 요일엔 안 옴
-func test_schedule() -> void:
+## ① 잠겼으면 전화 없음. +10 첫 달성 → 그 주 첫 tick에 바로 명장 예고 전화 (한 주에 한 번)
+func test_first_week_master() -> void:
 	var locked := GameState.new_game()
+	locked.truck(0).star = 9
 	Master.tick(locked, b, NOW, _rng(2))
-	check_eq([Visitor.is_unlocked(locked), Visitor.today(locked), locked.visitor_next, Visitor.next_day(locked, "insurer")], [false, "", {}, -1],
-			"잠김: 방문 날짜 안 굴림")
+	check_eq([Visitor.week_who(locked), Visitor.call_pending(locked), Visitor.pick_days(locked, NOW), Visitor.today(locked),
+			_events(locked, "weekly_call").size()], ["", false, [], "", 0], "+9: 잠김, 전화 없음")
+	var first := 0
+	for seed_value in 30:
+		var s := GameState.new_game()
+		s.truck(0).star = 10
+		Master.tick(s, b, NOW + seed_value * 600, _rng(seed_value))
+		var calls := _events(s, "weekly_call")
+		if calls == [{ "type": "weekly_call", "who": "master" }] and Visitor.week_who(s) == "master" and Visitor.call_pending(s):
+			first += 1
+	check_eq(first, 30, "열린 주: 바로 명장 예고 전화 (seed 30개)")
+	# 강화 성공으로 열림 → 다음 tick에 명장 전화
+	var e := GameState.new_game()
+	e.truck(0).star = 9
+	e.milestones_done = [10]   # 준비: 퍼져서 내려온 +10 달성 기록
+	Master.tick(e, b, NOW, _rng(3))
+	check_eq([Visitor.week_who(e), _events(e, "weekly_call").size()], ["master", 1], "+10 달성 기록: 명장 전화")
+	Master.tick(e, b, NOW + 3600, _rng(3))
+	Master.tick(e, b, NOW + 3 * DAY, _rng(3))
+	check_eq(_events(e, "weekly_call").size(), 0, "같은 주 다시 tick: 전화 안 옴")
+
+
+## ② 한 주에 한 명 (전화 한 번, 방문 한 번), 올 수 있는 NPC에서 같은 확률, 명장·마술사 쿨타임 3~4주 (1,000주)
+func test_one_per_week_and_cooldown() -> void:
 	var s := _game(10)
-	Master.tick(s, b, NOW, _rng(3))
+	var rng := _rng(4)
+	var last := {}     # 명장·마술사 id → [뽑힌 주, 쿨타임 주 수]
+	var lens := { 3: 0, 4: 0 }
+	var gaps := {}     # id → 다음에 다시 뽑힐 때까지 주 수들
+	var got := {}
+	var expect := {}
+	var bonuses := {}
+	var bad_cool := 0
+	var bad_count := 0
 	for id in Visitor.IDS:
-		var n := Visitor.next_day(s, id)
-		check(n >= D + 1 and n <= D + 28, "%s 첫 방문 %d일 뒤" % [id, n - D])
-	# 첫 방문 날짜 1000번: 1~28일 고르게 (같은 날 열린 1000명. 겹쳐서 미뤄지기 전 값)
-	var firsts := {}
-	var fr := _rng(31)
-	for k in 1000:
-		var f := _game(10)
-		Master.tick(f, b, NOW - DAY, fr)   # 열린 날 = D − 1 → 방문은 D ~ D + 27 (오늘 tick 안 함: 미루기 전 값)
-		var x: int = f.visitor_next["insurer"] - (D - 1)
-		firsts[x] = firsts.get(x, 0) + 1
-	check(firsts.keys().min() == 1 and firsts.keys().max() == 28 and firsts.size() == 28, "첫 방문 1~28일 모두 나옴: %s" % [firsts.keys()])
-	note("첫 방문 1000번: %d~%d일, 날마다 %d~%d번" % [firsts.keys().min(), firsts.keys().max(), firsts.values().min(), firsts.values().max()])
-	for master_day in [-1, 2]:   # 명장 요일 없음 / 수요일
-		var m := _game(10)
-		var rng := _rng(4)
-		if master_day >= 0:
-			Master.set_day(m, master_day, NOW)
-		var last := { "insurer": D, "magician": D, "dealer": D }
-		var gaps := { "insurer": [], "magician": [], "dealer": [] }
-		var first_gap := { }   # 열린 날 → 첫 방문 (1~28일 + 미룬 날)
-		var two_a_day := 0
-		var on_master := 0
-		var bad_today := 0
-		for k in 1095:
-			var t := NOW + k * DAY
-			Master.tick(m, b, t, rng)
-			Master.tick(m, b, t + 18 * 3600, rng)   # 같은 날 두 번째 tick
-			var v := _events(m, "visitor")
-			two_a_day += 1 if v.size() > 1 else 0
-			if v.size() == 1:
-				var who: String = v[0]["who"]
-				if first_gap.has(who):
-					gaps[who].append(D + k - last[who])
-				else:
-					first_gap[who] = D + k - last[who]
-				last[who] = D + k
-				on_master += 1 if m.active_bonus != "" else 0
-				bad_today += 0 if Visitor.today(m) == who else 1
-		check_eq([two_a_day, on_master, bad_today], [0, 0, 0], "명장 요일 %d: 하루 두 번 알림 / 명장 날 방문 / today 다름" % master_day)
-		for id in Visitor.IDS:
-			var g: Array = gaps[id]
-			var lo: int = g.min() if not g.is_empty() else -1
-			var hi: int = g.max() if not g.is_empty() else -1
-			var mean := 0.0
-			for x in g:
-				mean += x
-			mean /= maxf(1.0, g.size())
-			check(g.size() >= 38 and lo >= 21 and hi <= 31, "명장 요일 %d, %s: 3년 %d번, 간격 %d~%d일" % [master_day, id, g.size(), lo, hi])
-			check(first_gap.get(id, 0) >= 1 and first_gap.get(id, 0) <= 31, "명장 요일 %d, %s 첫 방문 %d일 뒤" % [master_day, id, first_gap.get(id, 0)])
-			check_near(mean, 24.5, 1.5, "명장 요일 %d, %s 평균 간격" % [master_day, id])
-			note("명장 요일 %d, %s: 첫 방문 %d일 뒤, 그 뒤 3년 %d번, 간격 %d~%d일 (평균 %.2f)" % [master_day, id, first_gap.get(id, 0), g.size(), lo, hi, mean])
+		got[id] = 0
+		expect[id] = 0.0
+		gaps[id] = []
+	for w in 1000:
+		var mon := MON_1116 + w * WEEK
+		var week := Master.week_index(mon)
+		var free := Visitor.IDS.filter(func(id): return not last.has(id) or week - last[id][0] > last[id][1])
+		Master.tick(s, b, mon + 3600, rng)
+		var who := Visitor.week_who(s)
+		if w > 0:   # 열린 주는 늘 명장
+			got[who] += 1
+			for id in free:
+				expect[id] += 1.0 / free.size()
+		if not free.has(who) and w > 0:
+			bad_cool += 1
+		if Visitor.COOLDOWN_IDS.has(who):
+			var k: int = s.visit_cooldown[who] - week
+			lens[k] = lens.get(k, 0) + 1
+			if last.has(who):
+				gaps[who].append(week - last[who][0])
+			last[who] = [week, k]
+		Visitor.pick_day(s, 3, mon + 3600)   # 목요일
+		Master.tick(s, b, mon + 3 * DAY + 60, rng)
+		Master.tick(s, b, mon + 3 * DAY + 7200, rng)   # 같은 날 두 번
+		Master.tick(s, b, mon + 6 * DAY, rng)
+		var ev := s.take_events()
+		var calls := ev.filter(func(e): return e["type"] == "weekly_call")
+		var visits := ev.filter(func(e): return e["type"] == "visitor")
+		var missed := ev.filter(func(e): return e["type"] == "visit_missed")
+		if calls.size() != 1 or visits.size() != 1 or missed.size() != 0 or visits[0]["who"] != who or calls[0]["who"] != who:
+			bad_count += 1
+		elif who == "master":
+			bonuses[visits[0]["bonus"]] = true
+	check_eq(bad_count, 0, "1000주 중 전화·방문이 한 번이 아닌 주")
+	check_eq(bad_cool, 0, "쿨타임 중에 뽑힌 주")
+	check_eq(lens.keys().size(), 2, "쿨타임 주 수는 3·4만: %s" % [lens])
+	check_near(lens[3] / float(lens[3] + lens[4]), 0.5, 0.1, "쿨타임 3주 비율 (%s)" % [lens])
+	for id in Visitor.COOLDOWN_IDS:
+		check_eq(gaps[id].min(), 4, "%s 다시 뽑힐 때까지 가장 짧은 간격 = 4주 (쿨타임 3주 + 바로)" % id)
+	for id in Visitor.IDS:
+		check_near(got[id] / expect[id], 1.0, 0.1, "%s: 뽑힌 수 / 같은 확률일 때 기대 = %d / %.1f" % [id, got[id], expect[id]])
+	check_eq(bonuses.size(), 3, "명장 보너스 3개 다 나옴 (%s)" % [bonuses.keys()])
+	note("1000주: %s, 쿨타임 %s, 명장 간격 평균 %.1f주" % [got, lens, gaps["master"].reduce(func(a, x): return a + x, 0) / float(gaps["master"].size())])
 
 
-## 같은 날 둘 이상이면 보험사 → 마술사 → 부품상 순서, 나머지는 다음 날로. 명장 방문 중인 날엔 안 오고 다음 날로
-func test_one_per_day() -> void:
+## ③ 고를 수 있는 요일 = 오늘 ~ 일요일, 고르면 못 바꿈
+func test_pick_days() -> void:
 	var s := _game(10)
-	s.visitor_next = { "insurer": D, "magician": D, "dealer": D }
-	var order := []
-	for k in 3:
-		Master.tick(s, b, NOW + k * DAY, _rng(5))
-		order.append(Visitor.today(s))
-		check_eq(_events(s, "visitor").size(), 1, "%d일째 알림 한 번" % k)
-	check_eq(order, ["insurer", "magician", "dealer"], "하루에 한 명, 정해진 순서")
+	Master.tick(s, b, NOW, _rng(5))   # 수요일 1시, 열린 주 명장
+	check_eq(Visitor.pick_days(s, NOW), [2, 3, 4, 5, 6], "수요일: 수~일")
+	check_eq(Visitor.pick_days(s, MON_1116 + WEEK - 3600), [6], "일요일 23시: 일요일만")
+	check_eq(Visitor.pick_days(s, NOW + WEEK), [], "다음 주 시각 (그 주 tick 전): 없음")
+	check_eq([Visitor.pick_day(s, 1, NOW), Visitor.pick_day(s, 7, NOW), Visitor.pick_day(s, -1, NOW), Visitor.visit_day(s)], [false, false, false, -1],
+			"지난 요일·0~6 밖: 못 고름")
+	check_eq([Visitor.pick_day(s, 4, NOW), Visitor.visit_day(s), Visitor.call_pending(s)], [true, 4, false], "금요일 고름 → 전화 끝")
+	check_eq([Visitor.pick_day(s, 5, NOW), Visitor.pick_day(s, 4, NOW), Visitor.visit_day(s), Visitor.pick_days(s, NOW)], [false, false, 4, []],
+			"고른 뒤 못 바꿈")
 	var m := _game(10)
-	Master.set_day(m, Master.weekday(NOW), NOW)   # 오늘(수요일)이 명장 날
-	m.visitor_next = { "insurer": D + 20, "magician": D, "dealer": D + 20 }
-	Master.tick(m, b, NOW, _rng(6))
-	check_eq([m.active_bonus != "", Visitor.today(m), Visitor.next_day(m, "magician"), _events(m, "visitor").size()], [true, "", D + 1, 0],
-			"명장 날: 마술사 안 옴, 다음 날로")
-	Master.tick(m, b, NOW + DAY, _rng(6))
-	check_eq([m.active_bonus, Visitor.today(m)], ["", "magician"], "다음 날 마술사")
+	Master.tick(m, b, MON_1116, _rng(5))
+	check_eq(Visitor.pick_days(m, MON_1116), [0, 1, 2, 3, 4, 5, 6], "월요일 0시: 월~일")
+	var locked := GameState.new_game()
+	Master.tick(locked, b, NOW, _rng(5))
+	check_eq([Visitor.pick_days(locked, NOW), Visitor.pick_day(locked, 3, NOW)], [[], false], "잠김: 못 고름")
 
 
-## 그날 안 켰으면 그 방문은 지나감, 오래 안 켜도·시계가 거꾸로 가도 다음 방문이 0~28일 안
-func test_missed_and_clock() -> void:
+## ④ 고른 날 0~24시에 켜면 방문 (알림 한 번, 효과), 다른 날은 효과 없음. 오늘을 고르면 바로
+func test_visit_on_day() -> void:
+	var fri := MON_1116 + 4 * DAY
+	for who in Visitor.IDS:
+		var s := _game(18)
+		Master.tick(s, b, NOW, _rng(6))
+		s.visit_who = who   # 준비: 이번 주 NPC
+		s.take_events()
+		Visitor.pick_day(s, 4, NOW)   # 금요일
+		Master.tick(s, b, fri - 1, _rng(6))   # 목 23:59:59
+		check_eq([_events(s, "visitor").size(), Visitor.today(s), s.active_bonus, Master.week_bonus(s), s.premium_spares, Setting.up_chance(b, 1, s)],
+				[0, "", "", "", 0, b.up_chance[1]], "%s: 고른 날 전엔 효과 없음" % who)
+		Master.tick(s, b, fri, _rng(6))   # 금 0:00:00
+		var ev := _events(s, "visitor")
+		check_eq(ev.size(), 1, "%s: 금요일 0시 방문 알림 한 번" % who)
+		if ev.size() != 1:
+			continue
+		check_eq(ev[0].keys(), ["type", "who", "event", "gift", "bonus"], "알림 모양")
+		check_eq([ev[0]["who"], Visitor.today(s), Visitor.missed(s)], [who, who, ""], "%s: 오늘 와 있음" % who)
+		match who:
+			"master":
+				check(b.master_bonuses.has(ev[0]["bonus"]), "명장 보너스: %s" % ev[0]["bonus"])
+				check_eq([s.active_bonus, Master.week_bonus(s), Stats.get_all(s)["master_visits"]], [ev[0]["bonus"], ev[0]["bonus"], 1], "명장: 그날 보너스, 방문 수 1")
+			"insurer":
+				check(Visitor.INSURER_EVENTS.has(ev[0]["event"]), "보험사 이벤트: %s" % ev[0]["event"])
+				check_eq(Visitor.insurer_event(s), ev[0]["event"], "오늘 보험사 이벤트")
+			"dealer":
+				check_eq([ev[0]["gift"], s.premium_spares], [1, 1], "부품상: 고급 스페어 바로 +1")
+			"magician":
+				check_eq(Setting.up_chance(b, 1, s), b.up_chance[1] * 2.0, "마술사: 등급업 × 2")
+		if who != "master":
+			check_eq([ev[0]["bonus"], s.active_bonus], ["", ""], "%s: 명장 보너스 없음" % who)
+		Master.tick(s, b, fri + DAY - 1, _rng(6))
+		check_eq([_events(s, "visitor").size(), Visitor.today(s), s.premium_spares], [0, who, 1 if who == "dealer" else 0], "%s: 금 23:59:59 그대로, 알림·선물 한 번" % who)
+		Master.tick(s, b, fri + DAY, _rng(6))
+		check_eq([Visitor.today(s), s.active_bonus, Visitor.insurer_event(s), Setting.up_chance(b, 1, s)], ["", "", "", b.up_chance[1]], "%s: 토요일 효과 끝" % who)
+	# 오늘을 고르면 다음 tick에서 바로 방문
+	var t := _game(10)
+	Master.tick(t, b, NOW, _rng(7))
+	t.take_events()
+	Visitor.pick_day(t, 2, NOW)
+	Master.tick(t, b, NOW + 1, _rng(7))
+	check_eq([_events(t, "visitor").size(), Visitor.today(t)], [1, "master"], "오늘을 고름: 바로 방문")
+
+
+## ⑤ 놓침: no_call(요일을 안 고르고 주가 끝남) / no_show(고른 날 안 켬) → 다음에 켰을 때 알림 한 번, 쿨타임은 방문한 걸로 침
+func test_missed() -> void:
 	var s := _game(10)
-	s.visitor_next = { "insurer": D, "magician": D + 10, "dealer": D + 12 }
-	Master.tick(s, b, NOW + DAY, _rng(7))   # 방문일(D)에 안 켜고 다음 날 켬
-	var n := Visitor.next_day(s, "insurer")
-	check_eq([Visitor.today(s), _events(s, "visitor").size()], ["", 0], "놓친 방문: 안 옴")
-	check(n >= D + 21 and n <= D + 28, "놓친 뒤 다음 방문 = 그 날 + 21~28일: %d" % (n - D))
-	Master.tick(s, b, NOW + 400 * DAY, _rng(8))   # 400일 뒤
-	for id in Visitor.IDS:
-		var x := Visitor.next_day(s, id)
-		check(x >= D + 400 and x <= D + 400 + 28, "400일 안 켬: %s 다음 방문 %d일 뒤" % [id, x - D - 400])
-	Master.tick(s, b, NOW - 300 * DAY, _rng(9))   # 시계를 거꾸로
-	for id in Visitor.IDS:
-		var y := Visitor.next_day(s, id)
-		check(y >= D - 300 and y <= D - 300 + 28, "시계 거꾸로: %s 다음 방문 %d일 뒤" % [id, y - D + 300])
-	# 무작위 시각 2000번: 멈추지 않고, today는 늘 오늘 방문 날짜인 NPC
-	var r := _rng(10)
+	Master.tick(s, b, NOW, _rng(8))   # 명장 주, 전화만 받고 안 고름
+	s.take_events()
+	var week := Master.week_index(NOW)
+	Master.tick(s, b, MON_1116 + WEEK + 60, _rng(8))
+	var ev := s.take_events()
+	check_eq(ev.filter(func(e): return e["type"] == "visit_missed"), [{ "type": "visit_missed", "who": "master", "reason": "no_call" }], "no_call 알림")
+	check_eq(ev.map(func(e): return e["type"]), ["visit_missed", "weekly_call"], "놓침 알림 → 새 주 전화 순서")
+	check(s.visit_cooldown["master"] >= week + 3, "놓쳐도 명장 쿨타임")
+	check(Visitor.week_who(s) != "master", "다음 주 명장 안 옴 (쿨타임)")
+	check_eq([Visitor.missed(s), Visitor.today(s)], ["", ""], "no_call은 missed가 아님 (끝난 주)")
+	Master.tick(s, b, MON_1116 + WEEK + 3600, _rng(8))
+	check_eq(_events(s, "visit_missed").size(), 0, "놓침 알림 두 번")
+	# 몇 주를 안 켜도 놓침 알림은 한 번 (안 켠 주는 아무도 안 굴림)
+	var g := _game(10)
+	Master.tick(g, b, NOW, _rng(9))
+	g.take_events()
+	Master.tick(g, b, NOW + 5 * WEEK, _rng(9))
+	var gev := g.take_events()
+	check_eq([gev.filter(func(e): return e["type"] == "visit_missed").size(), gev.filter(func(e): return e["type"] == "weekly_call").size()], [1, 1],
+			"5주 만에 켬: 놓침 한 번, 전화 한 번")
+	# no_show: 화요일을 골랐는데 수요일에 켬 → 그 자리에서 알림, 남은 주 동안 missed
+	var n := _game(10)
+	Master.tick(n, b, MON_1116 + 60, _rng(10))
+	Visitor.pick_day(n, 1, MON_1116 + 60)
+	n.take_events()
+	Master.tick(n, b, NOW, _rng(10))
+	var nev := n.take_events()
+	check_eq(nev, [{ "type": "visit_missed", "who": "master", "reason": "no_show" }], "no_show 알림 (방문 알림 없음)")
+	check_eq([Visitor.missed(n), Visitor.today(n), n.active_bonus, Master.week_bonus(n)], ["master", "", "", ""], "no_show: 이번 주 missed = 명장, 효과 없음")
+	Master.tick(n, b, NOW + 3 * DAY, _rng(10))
+	Master.tick(n, b, MON_1116 + WEEK + 60, _rng(10))
+	check_eq(_events(n, "visit_missed").size(), 0, "no_show 알림은 한 번 (주가 바뀌어도)")
+	# 일요일을 골랐는데 다음 주 월요일에 켬 → 그때 no_show
+	var u := _game(10)
+	Master.tick(u, b, NOW, _rng(11))
+	Visitor.pick_day(u, 6, NOW)
+	u.take_events()
+	Master.tick(u, b, MON_1116 + WEEK + 60, _rng(11))
+	check_eq(_events(u, "visit_missed"), [{ "type": "visit_missed", "who": "master", "reason": "no_show" }], "일요일을 놓치고 월요일에 켬: no_show")
+	# 방문을 받은 주는 놓침 없음
+	var v := _day_with("dealer", 10)
+	Master.tick(v, b, MON_1116 + WEEK + 60, _rng(12))
+	check_eq(_events(v, "visit_missed").size(), 0, "방문 받은 주: 놓침 없음")
+
+
+## ⑥ 명함: no_show로 놓친 주에만, 그 NPC 것만, 가진 명함은 안 나옴. 다시 부르기 조건
+func test_cards_and_recall() -> void:
+	var b1 := _card_balance(1.0)
+	var s := _game(10)
+	Master.tick(s, b, MON_1116 + 60, _rng(13))   # 명장 주, 전화 안 받음
+	Visitor.on_parcels(s, b1, 100, _rng(13))
+	check_eq([Visitor.cards(s), _events(s, "card").size()], [[], 0], "놓친 주가 아님 (아직 기다림): 명함 없음")
+	Visitor.pick_day(s, 1, MON_1116 + 60)
+	Master.tick(s, b, NOW, _rng(13))   # 수요일: no_show
+	s.take_events()
+	var r := _rng(14)
+	Visitor.on_parcels(s, b1, 0, r)
+	check_eq(Visitor.cards(s), [], "배송 0건: 없음")
+	Visitor.on_parcels(s, b1, 1, r)
+	check_eq([Visitor.cards(s), _events(s, "card")], [["master"], [{ "type": "card", "who": "master" }]], "놓친 주 배송 1건 (확률 1): 명장 명함")
+	var st := r.state
+	Visitor.on_parcels(s, b1, 100, r)
+	check_eq([Visitor.cards(s), _events(s, "card").size(), r.state == st], [["master"], 0, true], "가진 명함은 안 나옴 (난수도 안 씀)")
+	# 확률: 1%씩 1건 10만 번 / 50건 2만 번
+	var p1 := _no_show_master()
+	var bp := _card_balance(0.01)
+	var rr := _rng(15)
+	var hits := 0
+	for k in 100000:
+		p1.visit_cards = []   # 준비: 다시 명함 없음
+		Visitor.on_parcels(p1, bp, 1, rr)
+		hits += p1.visit_cards.size()
+	check_near(hits / 100000.0, 0.01, 0.002, "1건마다 1%: 10만 번")
+	var hits50 := 0
+	for k in 20000:
+		p1.visit_cards = []
+		Visitor.on_parcels(p1, bp, 50, rr)
+		hits50 += p1.visit_cards.size()
+	p1.take_events()
+	check_near(hits50 / 20000.0, 1.0 - pow(0.99, 50), 0.015, "50건에 한 번 이상 (1 − 0.99^50)")
+	# 켜 둔 배송(Trip.advance)이 명함을 굴림
+	var t := _no_show_master()
+	Trip.advance(t, b1, 0, 600.0, _rng(16))
+	check_eq([Visitor.cards(t), _events(t, "card").size()], [["master"], 1], "켜 둔 배송 10분: 명함")
+	# 다시 부르기: 거절 4가지 + 명함 없음
+	s.visit_cards.append("magician")   # 준비: 마술사 명함도 있음
+	check(not Visitor.can_recall(s, "magician", NOW), "놓친 사람이 다른 NPC: 거절")
+	check(not Visitor.recall(s, b, "magician", NOW, _rng(17)), "다른 NPC recall: false")
+	check(not Visitor.can_recall(s, "master", NOW + WEEK), "놓친 주가 아님 (다음 주 시각): 거절")
+	var nc := _no_show_master()
+	check(not Visitor.can_recall(nc, "master", NOW), "명함 없음: 거절")
+	check(Visitor.can_recall(s, "master", NOW + 3600), "놓친 주 + 그 NPC + 명함: 됨")
+	check(Visitor.recall(s, b, "master", NOW + 3600, _rng(18)), "다시 부름")
+	var ev := _events(s, "visitor")
+	check_eq(ev.size(), 1, "다시 부르면 방문 알림")
+	if ev.size() == 1:
+		check_eq([ev[0]["who"], Visitor.today(s), s.active_bonus, Visitor.missed(s)], ["master", "master", ev[0]["bonus"], ""], "그 자리에서 오늘 방문 (보너스)")
+	check(not Visitor.can_recall(s, "master", NOW + 7200), "이미 다시 부름: 거절")
+	Master.tick(s, b, NOW + DAY - 3600 - 1, _rng(18))
+	check_eq([Visitor.today(s), _events(s, "visitor").size()], ["master", 0], "자정 전까지 와 있음, 알림 한 번")
+	Master.tick(s, b, MON_1116 + 3 * DAY, _rng(18))
+	check_eq(Visitor.today(s), "", "다음 날: 없음")
+	var got := _day_with("insurer", 10)
+	got.visit_cards = ["insurer"]
+	check(not Visitor.can_recall(got, "insurer", NOW), "이미 방문을 받은 주: 거절")
+	Master.tick(s, b, MON_1116 + WEEK + 60, _rng(19))
+	check_eq([_events(s, "visit_missed").size(), Visitor.missed(s), Visitor.cards(s)], [0, "", ["master", "magician"]], "다음 주: 놓침 알림 없음, 명함은 남음")
+	note("진짜 확률 %s: 배송 50만 건에 한 번" % b.visitor_card_drop)
+
+
+## ⑦ 시계가 거꾸로 가도·몇 주를 건너뛰어도 오류 없이 상태가 맞음 (무작위 3000번: 요일 고르기·다시 부르기·배송 섞어서)
+func test_clock_jumps() -> void:
+	var s := _game(10)
+	s.visit_cards = Visitor.IDS.duplicate()   # 준비: 다시 부르기도 섞음
+	var rng := _rng(21)
 	var now := NOW
 	var bad := 0
-	for k in 2000:
-		if k % 50 == 0:
-			now = int(r.randf_range(-1.0e9, 4.0e9))   # 1938년 ~ 2096년
-		else:
-			now += r.randi_range(-40, 40) * DAY + r.randi_range(0, DAY)
-		Master.tick(s, b, now, r)
+	for k in 3000:
+		match rng.randi_range(0, 7):
+			0: now += rng.randi_range(1, 50) * WEEK
+			1: now -= rng.randi_range(1, 50) * WEEK
+			2: now += rng.randi_range(0, 3 * DAY)
+			3: now -= rng.randi_range(0, 3 * DAY)
+			4: Visitor.pick_day(s, rng.randi_range(-1, 7), now)
+			5: now = int(rng.randf_range(-1.0e9, 4.0e9))   # 1938년 ~ 2096년
+			6: Visitor.recall(s, b, Visitor.IDS[rng.randi_range(0, 3)], now, rng)
+			7: Visitor.on_parcels(s, b, rng.randi_range(0, 1000), rng)
+		Master.tick(s, b, now, rng)
 		s.take_events()
-		var who := Visitor.today(s)
-		var day := floori(now / 86400.0)
-		var ok := who == "" or (Visitor.next_day(s, who) == day and s.visitor_day == day)
-		for id in Visitor.IDS:
-			ok = ok and Visitor.next_day(s, id) >= day and Visitor.next_day(s, id) <= day + 28
-		bad += 0 if ok else 1
-	check_eq(bad, 0, "무작위 시각 2000번 중 이상한 번")
+		var ok := Visitor.IDS.has(s.visit_who) and s.visit_weekday >= -1 and s.visit_weekday <= 6 and Visitor.STATUSES.has(s.visit_status)
+		ok = ok and s.visit_week == Master.week_index(now) and (Visitor.today(s) == "" or Visitor.today(s) == s.visit_who)
+		ok = ok and (s.active_bonus == "" or (Visitor.today(s) == "master" and b.master_bonuses.has(s.active_bonus)))
+		ok = ok and (Visitor.today(s) == "" or s.visit_status == Visitor.VISITED) and Master.week_index(now) == s.weekly_week
+		if not ok:
+			bad += 1
+	check_eq(bad, 0, "3000번 중 상태가 이상한 번")
+	# 거꾸로 한 주: 새 주로 봄 (전화), 쿨타임이 너무 멀어지면 풀림
+	var c := _game(10)
+	Master.tick(c, b, NOW, _rng(22))   # 명장 주 (쿨타임 걸림)
+	c.take_events()
+	Master.tick(c, b, NOW - WEEK, _rng(22))
+	check_eq(_events(c, "weekly_call").size(), 1, "시계가 한 주 거꾸로: 새 주 전화")
+	var masters := 0
+	for seed_value in 40:
+		var m := _game(10)
+		Master.tick(m, b, NOW, _rng(100 + seed_value))
+		Master.tick(m, b, NOW - 50 * WEEK, _rng(200 + seed_value))
+		if Visitor.week_who(m) == "master":
+			masters += 1
+	check(masters > 0, "50주 거꾸로: 명장 쿨타임이 풀림 (40번 중 %d번 명장)" % masters)
 
 
 ## [예]: 보험사가 온 날만 가입, 그날만 유효. [아니오]를 눌러도(= 아무 함수도 안 부름) 그날 다시 [예] 가능
@@ -210,8 +428,7 @@ func test_join() -> void:
 	var r := _rng(12)
 	for k in 2000:
 		var v := _game(10)
-		v.visitor_next = { "insurer": D, "magician": D + 25, "dealer": D + 26 }
-		Master.tick(v, b, NOW, r)
+		_arrive(v, "insurer", NOW, r)
 		counts[_events(v, "visitor")[0]["event"]] += 1
 	check_near(counts["partner_discount"] / 2000.0, 0.5, 0.05, "제휴 할인 비율 (%s)" % [counts])
 
@@ -330,9 +547,8 @@ func test_recovery() -> void:
 ## 중고 부품상: 그날 처음 tick에 고급 스페어 +1 (알림에 gift), 같은 날 다시 켜도 한 번. 고급 스페어는 [고급 스페어 쓰기]가 켜져 있으면 먼저 써서 +17
 func test_dealer_and_premium() -> void:
 	var s := _game(18)
-	s.visitor_next = { "insurer": D + 25, "magician": D + 26, "dealer": D }
-	Master.tick(s, b, NOW, _rng(20))
-	check_eq(_events(s, "visitor"), [{ "type": "visitor", "who": "dealer", "event": "", "gift": 1 }], "부품상 알림 (gift 1)")
+	_arrive(s, "dealer", NOW, _rng(20))
+	check_eq(_events(s, "visitor"), [{ "type": "visitor", "who": "dealer", "event": "", "gift": 1, "bonus": "" }], "부품상 알림 (gift 1)")
 	check_eq(s.premium_spares, 1, "고급 스페어 +1")
 	Master.tick(s, b, NOW + 3600, _rng(20))
 	var r := Save.from_dict(JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000))), b)   # 같은 날 껐다 켬
@@ -415,12 +631,15 @@ func test_magician() -> void:
 	note("마술사 날 스트리트 → 스포츠 %d/10만" % ups)
 
 
-## 저장 형식 11: 새 칸 왕복 (visitor_today는 저장 안 함 → tick이 같은 NPC로), 형식 10(쿠폰 있음) 읽힘, 범위·모양
-func test_save_v11() -> void:
+## ⑩ 저장 형식 14: 주간 방문 칸 왕복 (visitor_today·active_bonus는 저장 안 함 → tick이 같은 NPC·보너스로, 알림 다시 안 줌),
+## 형식 13(명장 요일·visitor_next 있음) 읽힘 → 버리고 첫 tick에 명장 전화, 범위·모양
+func test_save_v14() -> void:
+	var keys := ["master_unlocked", "master_bonus", "premium_spares", "use_premium", "visitor_day", "insurer_event", "insured_day",
+			"visit_week", "visit_who", "visit_weekday", "visit_status", "visit_cooldown", "visit_cards"]
 	var s := _day_with("insurer", 20, "partner_discount", true)
 	s.premium_spares = 3
 	s.use_premium = true
-	var keys := ["premium_spares", "use_premium", "visitor_next", "visitor_day", "insurer_event", "insured_day"]
+	s.visit_cards = ["dealer", "master"]
 	var want := []
 	for k in keys:
 		want.append(s.get(k))
@@ -431,52 +650,82 @@ func test_save_v11() -> void:
 		var got := []
 		for k in keys:
 			got.append(g.get(k))
-		check_eq(got, want, "형식 11 칸")
-		check_eq([g.visitor_today, Visitor.is_insured(g)], ["", false], "visitor_today는 저장 안 함 (tick 전)")
+		check_eq(got, want, "형식 14 칸")
+		check_eq([g.visitor_today, g.active_bonus, Visitor.is_insured(g)], ["", "", false], "visitor_today·active_bonus는 저장 안 함 (tick 전)")
 		Master.tick(g, b, NOW + 3600, _rng(25))
-		check_eq([Visitor.today(g), Visitor.is_insured(g), Visitor.insurer_event(g), _events(g, "visitor").size()],
-				["insurer", true, "partner_discount", 0], "다시 켜고 tick: 같은 보험사·가입 그대로·이벤트 같음, 알림 없음")
+		check_eq([Visitor.today(g), Visitor.is_insured(g), Visitor.insurer_event(g), g.take_events()],
+				["insurer", true, "partner_discount", []], "다시 켜고 tick: 같은 보험사·가입 그대로·이벤트 같음, 알림 없음")
 		check_eq(Economy.enhance_cost(b, 20, g), roundi(Economy.base_enhance_cost(b, 20) * 0.5), "다시 켜도 제휴 할인")
-	# 형식 10 (쿠폰 있음, 새 칸 없음) → 쿠폰 버리고 처음 값
-	var d10 := Save.to_dict(_game(18), 1794000000)
-	d10["version"] = 10
-	d10["coupons"] = 4
-	for k in keys:
-		d10.erase(k)
-	var r10 := Save.from_dict(d10, b)
-	check_eq(r10["status"], Save.Status.OK, "형식 10 읽기 (%s)" % r10["error"])
-	if r10["state"] != null:
-		var g10: GameState = r10["state"]
-		check_eq([g10.premium_spares, g10.use_premium, g10.visitor_next, g10.visitor_day, g10.insurer_event, g10.insured_day],
-				[0, false, {}, -1, "", -1], "형식 10: 처음 값")
-		Master.tick(g10, b, NOW, _rng(26))
-		check(Visitor.next_day(g10, "dealer") >= D + 1 and Visitor.next_day(g10, "dealer") <= D + 28, "형식 10 +18: 첫 tick에서 방문 날짜 굴림 (첫 방문 1~28일)")
-	# 범위 밖·모르는 값은 자르거나 버림
+	# 명장 날 껐다 켬: 같은 보너스, 방문 수 그대로
+	var m := _day_with("master", 20)
+	var bonus := m.active_bonus
+	var rm := Save.from_dict(JSON.parse_string(JSON.stringify(Save.to_dict(m, 1794000000))), b)
+	if rm["state"] != null:
+		var gm: GameState = rm["state"]
+		Master.tick(gm, b, NOW + 7200, _rng(26))
+		check_eq([gm.active_bonus, Master.week_bonus(gm), Stats.get_all(gm)["master_visits"], _events(gm, "visitor").size()], [bonus, bonus, 1, 0],
+				"명장 날 다시 켬: 같은 보너스, 방문 한 번")
+	# 기다리는 중(고른 요일) 저장 → 그날 켜면 방문
+	var w := _game(10)
+	Master.tick(w, b, NOW, _rng(27))
+	Visitor.pick_day(w, 5, NOW)
+	var rw := Save.from_dict(JSON.parse_string(JSON.stringify(Save.to_dict(w, 1794000000))), b)
+	if rw["state"] != null:
+		var gw: GameState = rw["state"]
+		Master.tick(gw, b, MON_1116 + 5 * DAY + 60, _rng(27))
+		check_eq([Visitor.visit_day(gw), Visitor.today(gw), _events(gw, "weekly_call").size()], [5, "master", 0], "고른 토요일 저장 → 토요일에 방문")
+	# 형식 13: 명장 요일·visitor_next는 버리고 처음 값 → 첫 tick에 명장 예고 전화
+	var d13 := Save.to_dict(_game(18), 1794000000)
+	d13["version"] = 13
+	for k in ["visit_week", "visit_who", "visit_weekday", "visit_status", "visit_cooldown", "visit_cards"]:
+		d13.erase(k)
+	d13.merge({ "master_day": 2, "master_next_day": 4, "master_week": 2967, "master_bonus": "success_mult", "master_bonus_week": 2967,
+			"master_next_bonus": "", "master_notice_week": 2967, "master_visit_week": -1, "visitor_next": { "insurer": D + 3, "dealer": D + 9 } }, true)
+	var r13 := Save.from_dict(JSON.parse_string(JSON.stringify(d13)), b)
+	check_eq(r13["status"], Save.Status.OK, "형식 13 읽기 (%s)" % r13["error"])
+	if r13["state"] != null:
+		var g13: GameState = r13["state"]
+		check_eq([g13.visit_week, g13.visit_who, g13.visit_weekday, g13.visit_status, g13.visit_cooldown, g13.visit_cards, g13.get("master_day"),
+				g13.get("visitor_next")], [-1, "", -1, "", {}, [], null, null], "형식 13: 주간 방문 처음 값, 명장 요일·visitor_next 없음")
+		Master.tick(g13, b, NOW, _rng(28))
+		check_eq([_events(g13, "weekly_call"), Master.week_bonus(g13)], [[{ "type": "weekly_call", "who": "master" }], ""], "형식 13 +18: 첫 tick에 명장 전화")
+	# 범위 밖·모르는 값
 	var dc := Save.to_dict(s, 1794000000)
-	dc["premium_spares"] = -2
-	dc["insurer_event"] = "group_insurance"
-	dc["visitor_next"] = { "insurer": 20800.0, "clown": 5, "dealer": 20801.7 }
+	dc["visit_weekday"] = 9
+	dc["visit_status"] = "lost"
+	dc["visit_cooldown"] = { "master": 2970.7, "clown": 3 }
+	dc["visit_cards"] = ["dealer", "clown", "dealer", 3]
 	var rc := Save.from_dict(dc, b)
 	if rc["state"] != null:
-		check_eq([rc["state"].premium_spares, rc["state"].insurer_event, rc["state"].visitor_next], [0, "", { "insurer": 20800, "dealer": 20801 }],
-				"음수 → 0, 모르는 이벤트 → \"\", 모르는 NPC 버림, 소수 버림")
-	for bad in [["premium_spares", "많이"], ["use_premium", 1], ["visitor_next", [1, 2]], ["visitor_day", "어제"], ["insurer_event", 3],
-			["insured_day", null]]:
+		check_eq([rc["state"].visit_weekday, rc["state"].visit_status, rc["state"].visit_cooldown, rc["state"].visit_cards],
+				[6, "", { "master": 2970 }, ["dealer"]], "요일 9 → 6, 모르는 상태 → \"\", 모르는 NPC·겹친 명함 버림, 소수 버림")
+	var du := Save.to_dict(s, 1794000000)
+	du["visit_who"] = "clown"
+	var ru := Save.from_dict(du, b)
+	if ru["state"] != null:
+		check_eq([ru["state"].visit_who, ru["state"].visit_week, ru["state"].visit_weekday], ["", -1, -1], "모르는 이번 주 NPC → 다시 굴리게 비움")
+	for bad in [["visit_week", "이번 주"], ["visit_who", 3], ["visit_weekday", null], ["visit_status", []], ["visit_cooldown", [1]],
+			["visit_cards", {}], ["master_unlocked", 1], ["master_bonus", 3], ["visitor_day", "어제"], ["premium_spares", "많이"]]:
 		var db := Save.to_dict(s, 1794000000)
 		db[bad[0]] = bad[1]
 		check_eq(Save.from_dict(db, b)["status"], Save.Status.BROKEN, "%s = %s 를 못 걸러냄" % bad)
 	var dn := Save.to_dict(s, 1794000000)
-	dn["visitor_next"] = { "insurer": "내일" }
-	check_eq(Save.from_dict(dn, b)["status"], Save.Status.BROKEN, "visitor_next 값이 숫자가 아님")
+	dn["visit_cooldown"] = { "master": "다음 주" }
+	check_eq(Save.from_dict(dn, b)["status"], Save.Status.BROKEN, "visit_cooldown 값이 숫자가 아님")
 
 
 ## visitors 숫자 검사
 func test_bad_numbers() -> void:
 	var cases := [
 		[func(d): d.erase("visitors"), "\"visitors\" 묶음이 없음"],
-		[func(d): d["visitors"]["min_days"] = 0, "visitors.min_days = 0"],
-		[func(d): d["visitors"]["max_days"] = 20, "visitors.max_days = 20 (min_days 21"],
-		[func(d): d["visitors"]["max_days"] = 25.5, "visitors.max_days = 25.5"],
+		[func(d): d["visitors"].erase("cooldown_weeks"), "visitors.cooldown_weeks 이 없음"],
+		[func(d): d["visitors"]["cooldown_weeks"] = [4, 3], "visitors.cooldown_weeks = [4, 3]"],
+		[func(d): d["visitors"]["cooldown_weeks"] = [0, 4], "visitors.cooldown_weeks[0] = 0"],
+		[func(d): d["visitors"]["cooldown_weeks"] = [3, 4.5], "visitors.cooldown_weeks[1] = 4.5"],
+		[func(d): d["visitors"]["cooldown_weeks"] = [3], "visitors.cooldown_weeks 길이가 1개"],
+		[func(d): d["visitors"].erase("card_drop"), "visitors.card_drop 이 없음"],
+		[func(d): d["visitors"]["card_drop"] = -0.1, "visitors.card_drop = -0.1"],
+		[func(d): d["visitors"]["card_drop"] = 1.5, "visitors.card_drop = 1.5"],
 		[func(d): d["visitors"]["insurer"]["fee_mult"] = -1, "visitors.insurer.fee_mult = -1"],
 		[func(d): d["visitors"]["insurer"]["events"]["partner_discount"] = 1.0, "visitors.insurer.events.partner_discount = 1"],
 		[func(d): d["visitors"]["insurer"]["events"]["recovery_star"] = 30, "visitors.insurer.events.recovery_star = 30"],

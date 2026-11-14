@@ -11,6 +11,7 @@ const Save = preload("res://scripts/core/save.gd")
 const Setting = preload("res://scripts/core/setting.gd")
 const Stats = preload("res://scripts/core/stats.gd")
 const Trip = preload("res://scripts/core/trip.gd")
+const Visitor = preload("res://scripts/core/visitor.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 const Wrap = preload("res://scripts/core/wrap.gd")
 
@@ -195,16 +196,20 @@ func test_stats_counting() -> void:
 		Setting.try_roll(e, b, 0, "cargo_box", _rng(k))
 		Setting.choose(e, 0, "cargo_box", false)
 	check_eq(Stats.get_all(e)["setting_rolls"], 3, "세팅 돌린 수")
-	# 명장 방문: 방문일 처음 tick마다 1 (같은 날 두 번 안 셈), 다음 주 방문 2
+	# 명장 방문: 방문한 날 처음 tick마다 1 (같은 날 두 번 안 셈). v9: 열린 주 = 명장, 예고 전화에서 수요일을 고름
 	var m := GameState.new_game()
 	m.truck(0).star = 10
 	Master.tick(m, b, MON_1116 + 60, _rng(8))
-	Master.set_day(m, 2, MON_1116 + 60)
+	Visitor.pick_day(m, 2, MON_1116 + 60)
 	Master.tick(m, b, WED_1118 + 1800, _rng(8))
 	Master.tick(m, b, WED_1118 + 7200, _rng(8))
 	check_eq(Stats.get_all(m)["master_visits"], 1, "명장 방문 1 (같은 날 두 번 안 셈)")
-	Master.tick(m, b, WED_1118 + 7 * DAY + 60, _rng(8))
-	check_eq(Stats.get_all(m)["master_visits"], 2, "다음 주 방문 2")
+	var later := MON_1116 + 5 * 7 * DAY + 60   # 쿨타임 뒤 어느 주
+	Master.tick(m, b, later, _rng(8))
+	m.visit_who = "master"   # 준비: 그 주에 명장이 뽑혔다고 침
+	Visitor.pick_day(m, 0, later)
+	Master.tick(m, b, later + 60, _rng(8))
+	check_eq(Stats.get_all(m)["master_visits"], 2, "다음 명장 방문 2")
 	# 켜 둔 시간
 	Stats.tick(m, 0.25)
 	Stats.tick(m, 0.5)

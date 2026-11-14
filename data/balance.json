@@ -1,5 +1,5 @@
 {
-  "version": "0.19",
+  "version": "0.20",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -54,7 +54,7 @@
     "bonuses": { "destroy_cut": 0.3, "success_mult": 1.2, "double_step": 0.1 }
   },
   "visitors": {
-    "min_days": 21, "max_days": 28,
+    "cooldown_weeks": [3, 4], "card_drop": 0.000002,
     "insurer": { "fee_mult": 10, "events": { "partner_discount": 0.5, "recovery_star": 17 } },
     "magician": { "up_mult": 2 },
     "dealer": { "premium_spares": 1, "premium_drop_to": 17 }

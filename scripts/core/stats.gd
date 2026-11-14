@@ -2,7 +2,7 @@
 ## 이미 다른 칸에 있는 것(배송 수, 트럭 강화 결과 수, 세팅 돌린 수)은 그 칸을 읽고, 없는 것만 GameState.stats에 센다:
 ##   money_earned 번 돈 (배송·팁·꺼둔 동안·기업 계약, 직원 몫·세금 떼기 전. Trip._earn·Contract._earn)
 ##   seconds_on 켜 둔 초 (tick, 화면이 프레임마다), best_star 최고 강화 단계 (Enhance 성공), insured_saves 보험이 막은 퍼짐 (Enhance),
-##   tips 받은 팁 수 (Trip, 켜 둔 동안만), master_visits 명장 방문 수 (Master 방문 알림)
+##   tips 받은 팁 수 (Trip, 켜 둔 동안만), master_visits 명장 방문 수 (Visitor 명장 방문)
 ## 잡옵 도감: 세팅을 돌려 결과(pending)에 잡옵 줄이 나온 순간 그 (옵션, 결과 등급) 칸의 본 횟수 +줄 수 (고르지 않아도). Setting.try_roll이 부름.
 ##   한 결과에 같은 잡옵 3줄 → 그 칸에 별 (junk_triples)
 extends RefCounted

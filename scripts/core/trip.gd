@@ -44,6 +44,7 @@ const Setting = preload("res://scripts/core/setting.gd")
 const Stats = preload("res://scripts/core/stats.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 const Upgrade = preload("res://scripts/core/upgrade.gd")
+const Visitor = preload("res://scripts/core/visitor.gd")
 
 
 ## 엔진 출력 = base_power + power_gain[0] + … + power_gain[단계-1]
@@ -198,11 +199,14 @@ static func hourly_net(b: Balance, s: GameState, i: int) -> float:
 ##   { "type": "boost" } (새 바퀴를 출발할 때 오버부스트가 걸림)
 ## 바퀴 중간에 단계·세팅이 바뀌면 남은 집은 새 속도로 계산한다 (이미 지난 집은 바로 배송). 실은 건수는 다음 바퀴부터.
 ## 배송마다 parcels_total +1, 기사 경험치. 부를 때마다 끝에 Quest.check 한 번, 트럭 0이면 Company.check_first 한 번 (알림은 state.take_events)
+## v9: 이번 호출에서 배송한 건수로 Visitor.on_parcels (놓친 주 명함. 놓친 주가 아니면 난수를 안 씀)
 ## 새 바퀴는 스위치 노선으로 출발 (장거리면 long_laps +1). 대리점 + 어느 트럭이 처음 장거리를 갈 수 있게 되면 알림 { "type": "long_unlocked" } 한 번
 static func advance(state: GameState, b: Balance, i: int, dt: float, rng: RandomNumberGenerator) -> Array:
 	var events := []
 	if dt > 0.0:
+		var before := state.parcels_total
 		_drive(state, b, i, dt, rng, events)
+		Visitor.on_parcels(state, b, state.parcels_total - before, rng)
 	Quest.check(state, b)
 	if not state.long_unlocked and can_long(b, state, i):
 		state.long_unlocked = true

@@ -167,7 +167,7 @@ static func _premium_now(state: GameState) -> bool:
 ## 굴리는 확률 세 개 (보험 전):
 ##   퍼짐 = destroy[단계] × (1 − min(엔진 보호 합, engine_guard_cap)) × (명장 "퍼짐 감소" 중이면 1 − destroy_cut)
 ##   성공 = success[단계] × (명장 "성공 확률 상승" 중이면 success_mult). 성공 + 퍼짐이 1을 넘으면 성공을 자름
-##   줄어든 만큼 실패(유지). 명장 보너스는 state.active_bonus (Master.tick이 방문 중에만 채움)
+##   줄어든 만큼 실패(유지). 명장 보너스는 state.active_bonus (Visitor.tick이 명장이 와 있는 날만 채움)
 static func _rolled(b: Balance, state: GameState, i: int) -> Dictionary:
 	var t := state.truck(i)
 	var s := b.success[t.star]

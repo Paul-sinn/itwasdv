@@ -1,7 +1,7 @@
 ## 게임 상태: 돈, 스페어 엔진, 트럭들, 기사 레벨·창고·야간팀·퀘스트 진행, 화면에 띄울 알림.
 ## 화면 없이 돌아가는 계산 코드. (scripts/core 규칙)
 ## 한 바퀴·배송·꺼둔 동안은 trip.gd, 강화 굴리기는 enhance.gd, 레벨은 driver.gd, 능력치는 ability.gd, 창고·야간팀은 depot.gd,
-## 퀘스트는 quest.gd, 회사(대리점·보조 트럭·세금·순위)는 company.gd, 특별 NPC(보험사·마술사·부품상)는 visitor.gd에 있다.
+## 퀘스트는 quest.gd, 회사(대리점·보조 트럭·세금·순위)는 company.gd, 주간 방문(명장·마술사·보험사·부품상)은 visitor.gd에 있다.
 extends RefCounted
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -52,22 +52,18 @@ var rush_next: float = -1.0       ## 다음 벨까지 남은 초 (-1 = 아직 �
 var rush_ring: float = 0.0        ## 벨이 울리는 남은 초 (0 = 안 울림)
 var rush_left: int = 0            ## 남은 급송 건수 (트럭 0 배송마다 −1)
 
-# --- v6b 명장 방문일 (master.gd). active_bonus만 저장 안 함 ---
-var active_bonus: String = ""     ## 방문 중일 때 그 주 보너스 id, 아니면 "". 저장 안 함 (Master.tick이 채움)
-var master_unlocked: bool = false ## +10 첫 달성으로 열림
-var master_day: int = -1          ## 이번 주에 적용되는 요일 (0 월 … 6 일). -1 = 안 고름
-var master_next_day: int = -1     ## 다음 주부터 바뀔 요일. -1 = 없음
-var master_week: int = -1         ## master_day를 맞춘 주 (Master.week_index). 주가 바뀌면 master_next_day를 적용
-var master_bonus: String = ""     ## master_bonus_week 주의 보너스 id
-var master_bonus_week: int = -1   ## master_bonus가 어느 주 것인가
-var master_next_bonus: String = ""   ## 다음 주 보너스 (월요일 방문을 일요일에 예고할 때 미리 굴림). "" = 아직
-var master_notice_week: int = -1  ## 예고를 보낸 방문의 주 (한 주에 한 번)
-var master_visit_week: int = -1   ## 방문 알림을 보낸 주 (한 주에 한 번)
-
-# --- v7-bal 특별 NPC (visitor.gd). visitor_today만 저장 안 함 ---
-var visitor_next: Dictionary = {} ## NPC id → 다음 방문 날짜 번호 (현지 날짜, 1970-01-01 = 0). 없으면 첫 tick에서 굴림
-var visitor_today: String = ""    ## 오늘 와 있는 NPC id, 없으면 "". 저장 안 함 (Visitor.tick이 채움)
-var visitor_day: int = -1         ## 방문을 처리한 날 (알림·선물·보험사 이벤트를 정한 날. 같은 날 껐다 켜도 두 번 안 줌)
+# --- 명장 열림 (master.gd), 주간 방문 (v9 visitor.gd). active_bonus·visitor_today만 저장 안 함 ---
+var active_bonus: String = ""     ## 명장이 와 있는 날 그 방문의 보너스 id, 아니면 "". 저장 안 함 (Visitor.tick이 채움)
+var master_unlocked: bool = false ## +10 첫 달성으로 열림 (주간 방문 전부)
+var master_bonus: String = ""     ## 이번 주 명장 방문에서 굴린 보너스 id ("" = 아직 안 왔거나 명장 주가 아님. 주가 바뀌면 "")
+var visit_week: int = -1          ## visit_who를 굴린 주 (Master.week_index). 다르면 다음 tick에서 새 주로
+var visit_who: String = ""        ## 이번 주 NPC id (Visitor.IDS). "" = 한 번도 안 굴림 → 처음 굴리는 주는 명장
+var visit_weekday: int = -1       ## 예고 전화에서 고른 요일 (0 월 … 6 일). -1 = 안 고름
+var visit_status: String = ""     ## "" 아직 / "visited" 방문 받음 / "no_show"·"no_call" 놓침 (Visitor.STATUSES)
+var visit_cooldown: Dictionary = {}  ## 명장·마술사 id → 이 주(Master.week_index)까지 다시 안 뽑힘
+var visit_cards: Array = []       ## 명함이 있는 NPC id (얻은 순서, 안 사라짐)
+var visitor_today: String = ""    ## 오늘 와 있는 NPC id ("master" 포함), 없으면 "". 저장 안 함 (Visitor.tick이 채움)
+var visitor_day: int = -1         ## 방문을 처리한 날짜 번호 (현지, 1970-01-01 = 0). 그날 0~24시 동안 와 있음
 var insurer_event: String = ""    ## visitor_day에 정한 보험사 이벤트 ("partner_discount" / "recovery")
 var insured_day: int = -1         ## 보험사가 온 날 [예]를 누른 날짜 번호
 
@@ -134,11 +130,13 @@ func add_event(event: Dictionary) -> void:
 ##   { "type": "level_up", "level": int, "points": int } / { "type": "max_level" }
 ##   { "type": "quest_done", "id": String, "xp": int, "money": int } / { "type": "milestone", "star": int, "xp": int }
 ##   { "type": "weekly_done", "money": int, "xp": int } / { "type": "rush_call" } / { "type": "rush_missed" } (v6b, 돈 보상은 v7-bal)
-##   { "type": "master_unlocked" } / { "type": "master_notice", "bonus": String } / { "type": "master_visit", "bonus": String } (v6b)
+##   { "type": "master_unlocked" } (v6b)
 ##   { "type": "agency_founded" } / { "type": "helper_bought", "truck": int } / { "type": "rank_first" } (v7a)
 ##   { "type": "long_unlocked" } (v7b: 대리점 + 어느 트럭이 처음 +10 → 장거리·터보 열림. 한 번만)
 ##   { "type": "contract", "index": int, "hourly": int } (v7b: 기업 계약 체결. Contract.tick)
-##   { "type": "visitor", "who": String, "event": String(보험사 이벤트 id 또는 ""), "gift": int(부품상만) } (v7-bal)
+##   v9 주간 방문 (visitor.gd): { "type": "weekly_call", "who": String } (그 주 예고 전화) /
+##     { "type": "visitor", "who": String, "event": String(보험사 이벤트 id 또는 ""), "gift": int(부품상 선물, 아니면 0), "bonus": String(명장 보너스 또는 "") } /
+##     { "type": "visit_missed", "who": String, "reason": "no_call" | "no_show" } / { "type": "card", "who": String } (명함)
 ##   { "type": "achievement", "id": String, "wrap": String(보상 랩핑 id 또는 "") } (v8a: Achievement.check)
 func take_events() -> Array:
 	var out := _events

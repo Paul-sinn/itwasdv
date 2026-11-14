@@ -2,7 +2,7 @@
 ## 묶음은 "trip"(한 바퀴·팁), "engine"(강화·스페어), "offline"(꺼둔 동안), "setting"(세팅 돌리기),
 ## "driver"(기사 레벨), "abilities"(기사 능력치), "depot"(창고·야간팀), "quests"(다음 할 일 목록),
 ## "special"(대형·VIP), "rush"(급송 전화), "weekly"(주간 배송 목표), "master"(명장 방문일·보너스),
-## "company"(회사 단계·세금·대리점·보조 트럭·순위 v7a), "visitors"(특별 NPC: 보험사·마술사·중고 부품상 v7-bal),
+## "company"(회사 단계·세금·대리점·보조 트럭·순위 v7a), "visitors"(주간 방문 쿨타임·명함 v9, NPC 효과: 보험사·마술사·중고 부품상 v7-bal),
 ## "routes"(노선: 동네·시내 v7-bal C2, 장거리 v7b), "contracts"(기업 계약 v7b),
 ## "depot_upgrades"(물류센터 업그레이드 v8a: 없어도 됨 → 기능 꺼짐), "wraps"(랩핑 v8a), "achievements"(업적 v8a).
 ##
@@ -100,9 +100,9 @@ var master_unlock_star: int             ## 이 단계를 처음 달성하면 열
 var master_bonuses: Dictionary = {}     ## 보너스 id → 수치 (destroy_cut 0.3 = 퍼짐 × 0.7, success_mult 1.2배, double_step 10%)
 var master_bonus_ids: Array[String] = []   ## json 순서 (그 주 보너스를 고르게 뽑을 때)
 
-# --- visitors (특별 NPC v7-bal: visitor.gd) ---
-var visitor_min_days: int               ## 다음 방문까지 최소 날짜 수
-var visitor_max_days: int               ## 최대 날짜 수 (min~max 사이 고르게)
+# --- visitors (주간 방문 v9: visitor.gd. NPC 효과는 v7-bal 그대로) ---
+var visitor_cooldown_weeks: PackedInt64Array   ## [최소, 최대]: 명장·마술사가 뽑히면 그 주 + 이 사이(고르게)째 주까지 다시 안 뽑힘
+var visitor_card_drop: float            ## 놓친(no_show) 주에 켜 둔 배송 1건마다 그 NPC 명함이 나올 확률
 var insure_fee_mult: float              ## 보험료 = 그 회 강화 비용(할인 전) × 그 단계 퍼짐 확률(표 값) × 이것
 var partner_discount: float             ## 보험사 "제휴 할인" 날 가입하면 강화 비용 × (1 − 이것)
 var recovery_star: int                  ## 보험사 "복구 보험" 날 가입 안 하고 퍼지면 이 단계로 (broken_drop_to 대신)
@@ -255,8 +255,8 @@ static func from_dict(d: Dictionary) -> RefCounted:
 		b.master_bonus_ids.append(id)
 		b.master_bonuses[id] = float(master["bonuses"][id])
 	var visitors: Dictionary = d["visitors"]
-	b.visitor_min_days = int(visitors["min_days"])
-	b.visitor_max_days = int(visitors["max_days"])
+	b.visitor_cooldown_weeks = PackedInt64Array(visitors["cooldown_weeks"])
+	b.visitor_card_drop = float(visitors["card_drop"])
 	b.insure_fee_mult = float(visitors["insurer"]["fee_mult"])
 	b.partner_discount = float(visitors["insurer"]["events"]["partner_discount"])
 	b.recovery_star = int(visitors["insurer"]["events"]["recovery_star"])
@@ -567,13 +567,14 @@ static func _validate_v6b(d: Dictionary, max_star: int, errs: PackedStringArray)
 		_check_number(bonuses, "master.bonuses", id, errs, rules[id][1], rules[id][0])
 
 
-## "visitors" 묶음 검사 (특별 NPC v7-bal). 날짜 수는 1 이상 정수 (max ≥ min), 할인 0 이상 1 미만, 재시작 단계는 0~max_star−1 정수
+## "visitors" 묶음 검사 (주간 방문 v9, NPC 효과 v7-bal). 쿨타임은 [최소, 최대] 1 이상 정수 (최대 ≥ 최소), 명함 확률 0~1,
+## 할인 0 이상 1 미만, 재시작 단계는 0~max_star−1 정수
 static func _validate_visitors(v: Dictionary, max_star: int, errs: PackedStringArray) -> void:
 	var star := func(x): return x >= 0.0 and x < max_star and x == floorf(x)
-	var min_ok := _check_number(v, "visitors", "min_days", errs, "1 이상의 정수여야 함", func(x): return x >= 1.0 and x == floorf(x))
-	if _check_number(v, "visitors", "max_days", errs, "1 이상의 정수여야 함", func(x): return x >= 1.0 and x == floorf(x)) and min_ok \
-			and float(v["max_days"]) < float(v["min_days"]):
-		errs.append("visitors.max_days = %s (min_days %s 이상이어야 함)" % [v["max_days"], v["min_days"]])
+	var cd_ok := _check_list(v, "visitors", "cooldown_weeks", 2, "[최소, 최대]", errs, "1 이상의 정수여야 함", func(x): return x >= 1.0 and x == floorf(x))
+	if cd_ok and float(v["cooldown_weeks"][1]) < float(v["cooldown_weeks"][0]):
+		errs.append("visitors.cooldown_weeks = %s (최대가 최소 이상이어야 함)" % [v["cooldown_weeks"]])
+	_check_number(v, "visitors", "card_drop", errs, "0~1 사이여야 함", func(x): return x >= 0.0 and x <= 1.0)
 	for k in ["insurer", "magician", "dealer"]:
 		if typeof(v.get(k)) != TYPE_DICTIONARY:
 			errs.append("visitors.%s 가 없거나 { } 묶음이 아님" % k)
