@@ -12,13 +12,13 @@ func test_enhance_cost_formula() -> void:
 	for star in b.max_star:
 		var cost = Economy.base_enhance_cost(b, star)
 		check_eq(typeof(cost), TYPE_INT, "+%d 비용이 정수가 아님" % star)
-		check_eq(cost, roundi(65000.0 * pow(1.5, star)), "+%d 비용" % star)
-	# 손으로 계산한 값 (0.5는 0에서 먼 쪽으로 올림. v7-bal cost_base 65,000)
-	check_eq(Economy.base_enhance_cost(b, 0), 65000, "+0 비용")
-	check_eq(Economy.base_enhance_cost(b, 1), 97500, "+1 비용")
-	check_eq(Economy.base_enhance_cost(b, 3), 219375, "+3 비용")
-	check_eq(Economy.base_enhance_cost(b, 4), 329063, "+4 비용 (329062.5 → 329063)")
-	check_eq(Economy.base_enhance_cost(b, 5), 493594, "+5 비용 (493593.75 → 493594)")
+		check_eq(cost, roundi(95000.0 * pow(1.5, star)), "+%d 비용" % star)
+	# 손으로 계산한 값 (0.5는 0에서 먼 쪽으로 올림. v9 C3 cost_base 95,000)
+	check_eq(Economy.base_enhance_cost(b, 0), 95000, "+0 비용")
+	check_eq(Economy.base_enhance_cost(b, 1), 142500, "+1 비용")
+	check_eq(Economy.base_enhance_cost(b, 3), 320625, "+3 비용")
+	check_eq(Economy.base_enhance_cost(b, 4), 480938, "+4 비용 (480937.5 → 480938)")
+	check_eq(Economy.base_enhance_cost(b, 5), 721406, "+5 비용 (721406.25 → 721406)")
 	for star in [0, 10, 17, 18, 29]:
 		note("+%d 강화 비용 %d원" % [star, Economy.base_enhance_cost(b, star)])
 

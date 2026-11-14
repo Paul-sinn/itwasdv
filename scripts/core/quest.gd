@@ -38,15 +38,23 @@ static func progress(b: Balance, state: GameState) -> Array:
 
 
 ## 지금 차례 퀘스트가 찼으면 보상(돈 + 경험치)을 주고 다음으로 (한 번에 하나). 끝냈으면 true
+## 끝에 지금 차례 id를 state.quest_id에 적음 (저장이 순서 대신 id로 차례를 찾게: save.gd)
 static func check(state: GameState, b: Balance) -> bool:
 	var q := current(b, state)
-	if q.is_empty() or value_of(state, q) < q["target"]:
-		return false
-	state.quest_index += 1
-	state.money += q["money"]
-	state.add_event({ "type": "quest_done", "id": q["id"], "xp": q["xp"], "money": q["money"] })
-	Driver.add_xp(state, b, q["xp"])
-	return true
+	var done: bool = not q.is_empty() and value_of(state, q) >= q["target"]
+	if done:
+		state.quest_index += 1
+		state.money += q["money"]
+		state.add_event({ "type": "quest_done", "id": q["id"], "xp": q["xp"], "money": q["money"] })
+		Driver.add_xp(state, b, q["xp"])
+	note_id(state, b)
+	return done
+
+
+## state.quest_id = 지금 차례 퀘스트 id ("" = 다 끝남), quest_id_at = 지금 번호
+static func note_id(state: GameState, b: Balance) -> void:
+	state.quest_id = current(b, state).get("id", "")
+	state.quest_id_at = state.quest_index
 
 
 ## 퀘스트 종류별 지금 값 (업적도 같은 kind는 이것으로: achievement.gd)
