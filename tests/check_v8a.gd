@@ -1,9 +1,9 @@
 ## v8a U1·U2 완료 기준 자동 확인. 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣어서 본다.
 ## 값은 전부 진짜 계산 (scripts/core/ upgrade·wrap·stats·achievement). 지난 기록·돈·단계를 state에 넣는 것만 준비로 한다.
-## ① 랩핑 그림: Truck.body_shapes 5가지(랩핑 없음 + 4개)가 서로 다르고, 점이 전부 트럭 몸통 안 (보이는 곳 그대로), 양쪽 방향, 반창고는 원래 색 위에
-## ② 튜닝숍 [랩핑]: 카드 4개 (미리 보기·이름), 구매용 [값] 클릭 → Wrap.buy (모자라면 꺼짐·눌러도 그대로), 보상용 "업적 '…' 달성하면 받아요"(버튼 없음),
+## ① 랩핑 그림: Truck.body_shapes 6가지(랩핑 없음 + 5개, v9 새내기 포함)가 서로 다르고, 점이 전부 트럭 몸통 안 (보이는 곳 그대로), 양쪽 방향, 반창고는 원래 색 위에
+## ② 튜닝숍 [랩핑]: 카드 5개 (v9 새내기 포함. 미리 보기·이름), 구매용 [값] 클릭 → Wrap.buy (모자라면 꺼짐·눌러도 그대로), 보상용 "업적 '…' 달성하면 받아요"(버튼 없음),
 ##    [입히기] → 띠 트럭 랩핑 (큰 화면·작은 화면 같은 트럭), "입는 중" + [벗기기] → 랩핑 없음, 2호차 탭 → 보조 트럭에만
-## ③ 물류센터 [기록]: 통계 12줄 값, 도감 25칸 ("?"·본 횟수·3줄 별·채운 칸 수), 업적 20줄 (달성·진행·랩핑 보상·목표 수 설명), 휠로 스크롤
+## ③ 물류센터 [기록]: 통계 12줄 값, 도감 25칸 ("?"·본 횟수·3줄 별·채운 칸 수), 업적 줄 = json 업적 수 (v9: 26. 달성·진행·랩핑 보상·목표 수 설명), 휠로 스크롤
 ## ④ 물류센터 [창고·할 일] 업그레이드 3줄: "이름 Lv.N / 5", 지금 → 다음 효과, [값] 클릭 → Upgrade.buy·알림, 모자라면 꺼짐,
 ##    다 사면 "(최고 단계)", 대리점이면 버튼 대신 "동네에서만 살 수 있어요 (효과는 유지)", Upgrade.enabled 거짓이면 숨김
 ##    + 업그레이드 3개를 산 뒤 화면 한 바퀴 표시 = 계산: 튜닝숍 시간당 줄(Trip.hourly_income), [세팅] "한 바퀴 적재량 N건"(Trip.cargo),
@@ -38,7 +38,7 @@ const Setting = preload("res://scripts/core/setting.gd")
 const TEST_SAVE := "user://test_v8a.json"
 const TEST_SETTINGS := "user://test_v8a_settings.cfg"
 const FIT_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1280, 1300), Vector2i(2200, 800)]
-const WRAPS := ["", "stripe", "flame", "gold18", "bandage"]
+const WRAPS := ["", "stripe", "flame", "gold18", "bandage", "rookie"]
 
 var fails := PackedStringArray()
 var checks := 0
@@ -113,8 +113,8 @@ func _shapes() -> void:
 	var keep_ok: bool = Truck.body_shapes(1, helper, "bandage")[0][1] == helper and Truck.body_shapes(1, helper, "")[0][1] == helper \
 			and Truck.body_shapes(1, helper, "stripe")[0][1] == Feel.WRAP_BODY["stripe"][0]
 	_report(inside and uniq.size() == WRAPS.size() and keep_ok,
-			"① 랩핑 도형 5가지 (%s)가 서로 다른 색·무늬, 양쪽 방향 모두 점이 트럭 몸통 %s 안 (보이는 곳 그대로), 반창고는 2호차 원래 색 위에·줄무늬는 자기 색" % [
-			", ".join(counts), Feel.TRUCK_SIZE])
+			"① 랩핑 도형 %d가지 (%s)가 서로 다른 색·무늬, 양쪽 방향 모두 점이 트럭 몸통 %s 안 (보이는 곳 그대로), 반창고는 2호차 원래 색 위에·줄무늬는 자기 색" % [
+			uniq.size(), ", ".join(counts), Feel.TRUCK_SIZE])
 
 
 # ---------------- ② 튜닝숍 [랩핑] ----------------
@@ -133,12 +133,12 @@ func _wrap_tab(b: Balance) -> void:
 	await _frames(2)
 	var w = p.wrap
 	var names := []
-	var cards_ok: bool = w.is_visible_in_tree() and w.buttons.size() == 4 and p.current_tab() == p.Tab.WRAP
+	var cards_ok: bool = w.is_visible_in_tree() and w.buttons.size() == Wrap.ids(b).size() and Wrap.ids(b).size() == 5 and p.current_tab() == p.Tab.WRAP
 	for id: String in Wrap.ids(b):
 		names.append(w.names[id].text)
 		var pv: Control = w.previews[id]
 		cards_ok = cards_ok and pv.is_visible_in_tree() and pv.size.x > 0.0 and pv.size.y > 0.0
-	cards_ok = cards_ok and names == ["레이싱 줄무늬", "불꽃 무늬", "골드 +18", "반창고"]
+	cards_ok = cards_ok and names == ["레이싱 줄무늬", "불꽃 무늬", "골드 +18", "반창고", "새내기"]   # v9: 새내기
 	var stripe: Button = w.buttons["stripe"]
 	var flame: Button = w.buttons["flame"]
 	var gold_note: String = w.notes["gold18"].text
@@ -156,8 +156,8 @@ func _wrap_tab(b: Balance) -> void:
 	await _frames(2)
 	var buy_ok: bool = Wrap.owned(s, "stripe") and s.money == money0 - Wrap.price(b, "stripe") and stripe.text == "입히기" and not w.notes["stripe"].visible
 	_report(cards_ok and price_ok and short_ok and buy_ok,
-			"② [랩핑] 카드 4개 %s (미리 보기), [%s] [%s 꺼짐 → 눌러도 그대로], 보상용 '%s' / '%s' 버튼 없음, [값] 클릭 → Wrap.buy·돈 −%s → [%s]" % [
-			names, "%s원" % Fmt.money(Wrap.price(b, "stripe")), flame.text, gold_note, band_note, Fmt.money(Wrap.price(b, "stripe")), stripe.text])
+			"② [랩핑] 카드 %d개 %s (미리 보기), [%s] [%s 꺼짐 → 눌러도 그대로], 보상용 '%s' / '%s' 버튼 없음, [값] 클릭 → Wrap.buy·돈 −%s → [%s]" % [
+			w.buttons.size(), names, "%s원" % Fmt.money(Wrap.price(b, "stripe")), flame.text, gold_note, band_note, Fmt.money(Wrap.price(b, "stripe")), stripe.text])
 
 	# [입히기] → 띠 트럭 (큰 화면 · 작은 화면), "입는 중" + [벗기기] → 없음
 	_click(stripe.get_global_rect().get_center())
@@ -282,7 +282,8 @@ func _record_tab(b: Balance) -> void:
 		var pr := Achievement.progress(b, s, id)
 		done += 1 if Achievement.is_done(s, id) else 0
 		rights_ok = rights_ok and r.ach_rights[id].text == ("달성" if Achievement.is_done(s, id) else "%s / %s" % [Fmt.count(mini(pr[0], pr[1])), Fmt.count(pr[1])])
-	var ach_ok: bool = rights_ok and r.ach_names.size() == 20 and ach_head == "업적 · %d / 20" % done and done >= 4 \
+	var ach_n := Achievement.all(b).size()
+	var ach_ok: bool = rights_ok and r.ach_names.size() == ach_n and ach_n == 26 and ach_head == "업적 · %d / %d" % [done, ach_n] and done >= 4 \
 			and Achievement.is_done(s, "first_destroy") and r.ach_rights["first_destroy"].text == "달성" \
 			and r.ach_rights["parcels_10k"].text == "3,210 / 10,000" and r.ach_rights["star_15"].text == "12 / 15" \
 			and r.ach_names["first_parcel"].text == "첫 배달" and notes["parcels_10k"] == "택배 10,000건 배달" \
@@ -290,7 +291,7 @@ func _record_tab(b: Balance) -> void:
 			and notes["setting_racing"] == "세팅 등급 레이싱 달성" and notes["level_max"] == "기사 Lv.50 달성"
 	for id: String in r.ach_names:
 		ach_ok = ach_ok and r.ach_names[id].text != "" and not r.ach_names[id].text.begins_with("ACH_")
-	_report(ach_ok, "③ [기록] '%s' 20줄 = Achievement (달성 '%s', 진행 '%s' · '%s'), 설명·보상 %s" % [
+	_report(ach_ok, "③ [기록] '%s' 줄 = Achievement (달성 '%s', 진행 '%s' · '%s'), 설명·보상 %s" % [
 			ach_head, r.ach_rights["first_destroy"].text, r.ach_rights["parcels_10k"].text, r.ach_rights["star_15"].text, notes.values()])
 
 	# 휠로 스크롤 (진짜 휠 입력)
@@ -406,9 +407,9 @@ func _upgrades(b: Balance) -> void:
 	var rows := []
 	var first_ok := true
 	var want := {
-		"zone": ["배송 구역 확장 Lv.0 / 5", "배송 단가 +0% → +1%"],
-		"sort": ["분류 속도 Lv.0 / 5", "물류센터에서 싣는 시간 −0% → −3%"],
-		"box": ["기본 적재함 Lv.0 / 5", "한 바퀴 기본 적재량 +0건 → +0.4건"],   # 적재함은 소수 (Upgrade.value_at 그대로)
+		"zone": ["배송 구역 확장 Lv.0 / 5", "배송 단가 %s → %s" % [_uv(b, "zone", 0), _uv(b, "zone", 1)]],
+		"sort": ["분류 속도 Lv.0 / 5", "물류센터에서 싣는 시간 %s → %s" % [_uv(b, "sort", 0), _uv(b, "sort", 1)]],
+		"box": ["기본 적재함 Lv.0 / 5", "한 바퀴 기본 적재량 %s → %s" % [_uv(b, "box", 0), _uv(b, "box", 1)]],   # 적재함은 소수도 그대로 (Upgrade.value_at)
 	}
 	for id: String in want:
 		var btn: Button = d.center_buttons[id]
@@ -426,7 +427,7 @@ func _upgrades(b: Balance) -> void:
 	var notice := "물류센터 업그레이드! 배송 구역 확장 Lv.1"
 	var saved = _saved_state(b)
 	var bought_ok: bool = Upgrade.level(s, "zone") == 1 and saved != null and Upgrade.level(saved, "zone") == 1 and s.money == money0 - price1 and d.center_titles["zone"].text == "배송 구역 확장 Lv.1 / 5" \
-			and d.center_values["zone"].text == "배송 단가 +1% → +2%" and _count_notice(m.town, notice) == 1 \
+			and d.center_values["zone"].text == "배송 단가 %s → %s" % [_uv(b, "zone", 1), _uv(b, "zone", 2)] and _count_notice(m.town, notice) == 1 \
 			and zone.disabled and zone.text == "올리기 (%s원)" % Fmt.money(Upgrade.price(b, s, "zone"))
 	var money1 := s.money
 	_click(zone.get_global_rect().get_center())   # 꺼짐 (돈 모자람)
@@ -435,7 +436,7 @@ func _upgrades(b: Balance) -> void:
 	s.depot_upgrades["sort"] = Upgrade.max_level(b, "sort")   # 준비: 다 삼
 	await _frames(2)
 	var top_text: String = d.center_values["sort"].text
-	var top_ok: bool = top_text == "물류센터에서 싣는 시간 −15% (최고 단계)" and not d.center_buttons["sort"].visible and not d.center_notes["sort"].visible \
+	var top_ok: bool = top_text == "물류센터에서 싣는 시간 %s (최고 단계)" % _uv(b, "sort", Upgrade.max_level(b, "sort")) and not d.center_buttons["sort"].visible and not d.center_notes["sort"].visible \
 			and d.center_titles["sort"].text == "분류 속도 Lv.5 / 5"
 	_report(bought_ok and short_ok and top_ok,
 			"④ [값] 클릭 → Upgrade.buy·저장 (돈 −%s, Lv.1, '%s' → 알림 '%s'), 모자라면 꺼짐·눌러도 그대로, 다 사면 '%s' 버튼 없음" % [
@@ -447,7 +448,7 @@ func _upgrades(b: Balance) -> void:
 	var agency_ok: bool = Company.stage(s) == GameState.AGENCY and not zone.visible and not d.center_buttons["box"].visible \
 			and d.center_notes["zone"].is_visible_in_tree() and solo_text == "동네에서만 살 수 있어요 (효과는 유지)" \
 			and d.center_notes["box"].is_visible_in_tree() and not d.center_notes["sort"].visible \
-			and d.center_values["zone"].text == "배송 단가 +1%" and d.center_values["box"].text == "한 바퀴 기본 적재량 +0건"
+			and d.center_values["zone"].text == "배송 단가 %s" % _uv(b, "zone", 1) and d.center_values["box"].text == "한 바퀴 기본 적재량 %s" % _uv(b, "box", 0)
 	_report(agency_ok, "④ 대리점: 버튼 대신 '%s', 효과는 지금 값 '%s' (다 산 줄은 '최고 단계' 그대로)" % [solo_text, d.center_values["zone"].text])
 
 	m.balance.depot_upgrades = {}   # 준비: json에 depot_upgrades 묶음이 없음 (main이 읽은 숫자에서 뺌)
@@ -496,8 +497,10 @@ func _upgrade_lap(b: Balance) -> void:
 	await _frames(3)
 	var cargo1 := Trip.cargo(b, s, 0)
 	var cargo_text1: String = st._effect.text
-	# json 0.19: 적재함 Lv1 = +0.4건 → 소수 적재량도 지금 규칙대로 소수 한 자리 ("20.4건", 정수로 안 자름)
-	var frac_ok: bool = not is_equal_approx(cargo1, roundf(cargo1)) and _effect_has(cargo_text1, "한 바퀴 적재량 %.1f건" % cargo1)
+	# json 0.19: 적재함 Lv1 = +0.4건 → 소수 적재량도 지금 규칙대로 소수 한 자리 ("20.4건", 정수로 안 자름).
+	# json 0.21(v9)은 Lv1 = +1건이라 소수가 안 생김 → 그때는 이 줄의 뜻이 없어서 건너뜀 (소수 한 자리 표기는 아래 cargo_ok가 Fmt.num으로 봄)
+	var box1_frac := not is_equal_approx(Upgrade.value_at(b, "box", 1), roundf(Upgrade.value_at(b, "box", 1)))
+	var frac_ok: bool = not box1_frac or (not is_equal_approx(cargo1, roundf(cargo1)) and _effect_has(cargo_text1, "한 바퀴 적재량 %.1f건" % cargo1))
 	var cargo_ok: bool = st.is_visible_in_tree() and _effect_has(cargo_text0, "한 바퀴 적재량 %s건" % Fmt.num(cargo0, 1)) 			and _effect_has(cargo_text1, "한 바퀴 적재량 %s건" % Fmt.num(cargo1, 1)) 			and is_equal_approx(cargo1, cargo0 + Upgrade.value(b, s, "box")) and cargo1 > cargo0
 	_click(p.engine_tab_button.get_global_rect().get_center())
 	await _frames(2)
@@ -793,3 +796,10 @@ func _report(ok: bool, text: String) -> void:
 	if not ok:
 		fails.append(text)
 	print("%s %s" % ["[통과]" if ok else "[실패]", text])
+
+
+## 업그레이드 효과 한 개 (driver_tab._center_value와 같은 꼴, 값은 json → Upgrade.value_at): 단가 "+2%", 싣는 시간 "−6%", 기본 적재량 "+1건"
+func _uv(b: Balance, id: String, lv: int) -> String:
+	var unit: String = { "zone": "+%s", "sort": "−%s", "box": "+%s건" }[id]
+	var v := Upgrade.value_at(b, id, lv)
+	return unit % (Fmt.num(v) if id == "box" else Fmt.percent(v))

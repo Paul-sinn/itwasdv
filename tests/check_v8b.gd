@@ -245,7 +245,8 @@ func _notices(b: Balance) -> void:
 	var before: int = _notice_count(m)
 	_click(d.center_buttons["zone"].get_global_rect().get_center())
 	await _frames(2)
-	var on_shown: bool = _notice_count(m) == before + 1
+	# v9: 첫 업그레이드는 업적 "첫 업그레이드" 알림도 같이 뜸 → 업그레이드 알림이 떴는지로 봄
+	var on_shown: bool = _notice_count(m) > before and (m.town.notices_shown + m.town._notice_queue).has("물류센터 업그레이드! 배송 구역 확장 Lv.1")
 	# [설정] 알림 [끄기]
 	_click(m.settings_button.get_global_rect().get_center())
 	await _frames(2)

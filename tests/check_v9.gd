@@ -1,4 +1,5 @@
-## v9 U1 화면 완료 기준 자동 확인 (주간 방문: 예고 전화·요일 창·편지봉투·놓침 안내·[방문] 칸·전화번호부·명함).
+## v9 U1·U2 화면 완료 기준 자동 확인 (U1 주간 방문: 예고 전화·요일 창·편지봉투·놓침 안내·[방문] 칸·전화번호부·명함 /
+## U2 사이드 스텝·랩핑 5·순위표 라이벌 성장).
 ## 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣어서 확인한다. 이번 주 손님·고른 요일·명함 확률을 미리 넣는 것은 준비로만 하고,
 ## 확인하는 동작은 진짜 클릭이나 진짜 프레임(main이 Master.tick → Visitor.tick → take_events, Trip.advance → on_parcels)으로 한다.
 ## ① 주간 전화: +10이 열리면 전화 아이콘 (작은 화면 오른쪽 위·보이는 곳 안, 막대 없음). 급송 벨과 같이 오면 급송 먼저 (누르면 급송을 받고
@@ -9,9 +10,12 @@
 ##    설정 "알림 끄기"여도 보임. 멘트는 이유마다 4개 이상 (ko·en, 이름 자리 %s)
 ## ④ [방문] 칸: 이번 주 손님·방문일 (못 만났으면 "못 만났어요"), 전화번호부 (명함 없음 → 놓친 주 배송에서 명함 → 알림 + 칸 이름 "!"),
 ##    [전화] 성공 (오늘 방문·NPC 창·저장) / 거절 (이미 다시 부름, 놓친 사람이 아님) → 거절 멘트 (ko·en 4개 이상, 이름 자리 %s)
+## ⑤ (U2) 사이드 스텝: 창업 전 잠김 → 5번째 부품 [돌리기]·[새 것] → 저장, 상하차 줄·설명(= Trip.unload_left), 트럭 그림 등급별 발판·레이싱 이상 파워게이트
+## ⑥ (U2) 랩핑 5개: 카드 5장, 새내기 = 튜토리얼 완료 업적 보상 → 알림 → [입히기] → 띠 트럭
+## ⑦ (U2) 순위표: 라이벌 성장(시험 안에서만 0.1) → 3주 뒤 라이벌 줄 = Company.rival_sales = json × 1.1³
 ## ⑧ ko·en: 큰 화면 5가지에서 요일 창 (버튼 7개)·명장 NPC 창·[방문] 칸 (가장 긴 때)이 창 안, 작은 화면 3가지에서 놓침 안내·명함 알림이
-##    동네 안·보이는 곳 안·전화 아이콘과 안 겹침, en 글자에 한글·키 없음
-## (⑤ 사이드 스텝 ⑥ 랩핑 5 ⑦ 순위표는 U2. ⑨ 기존 확인은 run_tests + check_*.gd 전부)
+##    동네 안·보이는 곳 안·전화 아이콘과 안 겹침, en 글자에 한글·키 없음. U2: [세팅] 사이드 스텝 (보통·고르는 화면)·[랩핑] 카드 5장
+## (⑨ 기존 확인은 run_tests + check_*.gd 전부)
 ## 현지 시각은 main.now_local_override로 고정 (2026-11-18 수요일 12:00부터). 진짜 저장·설정 파일은 건드리지 않는다.
 ##
 ## 실행:
@@ -21,11 +25,17 @@ extends SceneTree
 const ErrorWatch = preload("res://tests/error_watch.gd")   ## 실행 중 스크립트 오류가 나면 실패로 끝냄
 const MAIN_SCENE := "res://scenes/main.tscn"
 const Balance = preload("res://scripts/core/balance.gd")
+const Company = preload("res://scripts/core/company.gd")
 const Master = preload("res://scripts/core/master.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Rush = preload("res://scripts/core/rush.gd")
 const Save = preload("res://scripts/core/save.gd")
+const Setting = preload("res://scripts/core/setting.gd")
+const Trip = preload("res://scripts/core/trip.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
+const Wrap = preload("res://scripts/core/wrap.gd")
+const Town = preload("res://scripts/ui/town.gd")
+const Truck = preload("res://scripts/ui/truck.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
@@ -66,6 +76,10 @@ func _run() -> void:
 		await _missed(b, locale)
 	await _visit_tab(b)
 	await _fits(b)
+	await _side_step(b)
+	await _wraps(b)
+	await _rivals(b)
+	await _fits_u2(b)
 
 	Engine.time_scale = 1.0
 	TranslationServer.set_locale("ko")
@@ -187,8 +201,9 @@ func _missed(b: Balance, locale: String) -> void:
 	var m := await _launch(b)
 	var town = m.town
 	Prefs.set_value("ui/notices", false)   # 준비: 설정 "알림 끄기" (설정 화면 클릭은 check_v8b.gd)
+	var base: int = _all_notices(town).size()   # 켤 때 뜬 알림 (할 일을 다 끝낸 준비라 업적 "튜토리얼 완료" 등)은 빼고 셈
 	town.notify("check_v9 test")   # 보통 알림은 안 뜸 (끈 게 맞는지)
-	var off_ok: bool = town.notices_shown.is_empty() and town._notice_queue.is_empty()
+	var off_ok: bool = _all_notices(town).size() == base
 
 	m.state.master_unlocked = true
 	m.state.visit_week = Master.week_index(now)   # 준비: 이번 주 마술사, 화요일을 골랐음 (그날 안 켬)
@@ -196,7 +211,7 @@ func _missed(b: Balance, locale: String) -> void:
 	m.state.visit_weekday = 1
 	m.state.visit_status = ""
 	await _frames(3)
-	var show_got := _all_notices(town)
+	var show_got := _all_notices(town).slice(base)
 	var show_want := _missed_texts("no_show", "magician")
 
 	m.state.visit_week = Master.week_index(now)   # 준비: 이번 주 보험사, 요일을 안 고름
@@ -205,7 +220,7 @@ func _missed(b: Balance, locale: String) -> void:
 	m.state.visit_status = ""
 	m.now_local_override = now + 5 * DAY   # 다음 주 월요일
 	await _frames(3)
-	var call_got := _all_notices(town).slice(show_got.size())
+	var call_got := _all_notices(town).slice(base + show_got.size())
 	var call_want := _missed_texts("no_call", "insurer")
 	Prefs.set_value("ui/notices", true)
 
@@ -398,6 +413,231 @@ func _fits(b: Balance) -> void:
 			SMALL_SIZES.size(), FIT_SIZES.size(), bad["ko"], bad["en"]])
 
 
+## ⑤ 사이드 스텝: 창업 전 잠김 (타이어와 한 줄 잠김 글, 트럭 그림 없음) → 창업 → 5번째 부품 버튼 → [돌리기]·[새 것] 진짜 클릭 → 저장,
+##    상하차 속도 줄·설명 (= Trip.unload_left), 트럭 그림: 등급 5가지 도형이 서로 다르고 양쪽 방향 몸통 안, 레이싱 이상만 파워게이트,
+##    띠·큰 화면 트럭이 그 등급 (보조 트럭도)
+func _side_step(b: Balance) -> void:
+	TranslationServer.set_locale("ko")
+	Save.delete_file(TEST_SAVE)
+	var m := await _launch(b)
+	var s = m.state
+	var p = m.panel
+	var town = m.town
+	var st = p.setting
+	_click(town.building_rects()["tuning"].get_center())
+	await _frames(3)
+	_click(p.setting_tab_button.get_global_rect().get_center())
+	await _frames(2)
+	var btn: Button = st.part_buttons.get("side_step")
+	var lock_text: String = st._lock_note.text
+	var locked_ok: bool = btn != null and btn.disabled and btn.text == "사이드 스텝" and st.part_buttons.keys().find("side_step") == 4 \
+			and lock_text.begins_with("타이어·휠, 사이드 스텝 · 대리점을 차리면 열려요") and town.trucks[0].step == -1
+	s.money += Company.agency_price(b)   # 준비: 창업 (창업 클릭은 check_v7a)
+	Company.found(b, s)
+	s.money = 1000000000000
+	await _frames(2)
+	_click(btn.get_global_rect().get_center())
+	await _frames(2)
+	var stock: String = st._grade.text
+	var open_ok: bool = not btn.disabled and st.selected == "side_step" and stock == "사이드 스텝 · 순정" and st._chances.text.contains("상하차 속도") \
+			and town.trucks[0].step == 0
+	m.suspense_scale = 0.01
+	_click(st.roll_button.get_global_rect().get_center())
+	await _until(func(): return not m.rolling, 5.0)
+	await _frames(1)
+	var part: Dictionary = s.truck(0).part("side_step")
+	var rolled: bool = part["pending"] != null
+	_click(st.take_button.get_global_rect().get_center())
+	var saved = _saved_state(b)
+	await _frames(2)
+	var take_ok: bool = rolled and part["pending"] == null and saved != null and saved.truck(0).part("side_step")["lines"] == part["lines"] \
+			and town.trucks[0].step == part["grade"]
+	_report(locked_ok and open_ok and take_ok, "⑤ 창업 전 '%s'(꺼짐) · '%s', 그림 없음 → 창업 → 5번째 부품 '%s' → [돌리기]·[새 것] → %s 저장, 트럭 그림 등급 %d" % [
+			btn.text, lock_text.get_slice("\n", 0), stock, part["lines"], town.trucks[0].step])
+
+	# 준비: 레이싱 + 상하차 두 줄 → 줄·설명이 계산 값, 띠·큰 화면 트럭이 레이싱 (보조 트럭은 순정)
+	part["grade"] = 3
+	part["lines"] = ["unload_speed", "unload_speed", "speed"]
+	s.money += Company.helper_price(b, s)
+	Company.buy_helper(b, s)
+	await _frames(3)
+	var want_note := "상하차 속도: 지금 싣는 시간·집 앞 정차 −%s (능력치와 곱해짐)" % Fmt.percent(1.0 - Trip.unload_left(b, s, 0))
+	var unload_lines := _visible_texts(st._lines).filter(func(x): return String(x).begins_with("상하차 속도 +"))
+	var note_ok: bool = st._effect.is_visible_in_tree() and st._effect.text.contains(want_note) and unload_lines.size() == 2 and Trip.unload_left(b, s, 0) < 1.0
+	var big_step: int = town.trucks[0].step
+	_click(m.small_button.get_global_rect().get_center())
+	await _frames(3)
+	var trucks_ok: bool = big_step == 3 and town.trucks[0].step == 3 and town.trucks.size() == 2 and town.trucks[1].step == 0
+	_report(note_ok and trucks_ok, "⑤ 레이싱 상하차 2줄 %s, 설명 '%s', 트럭 그림: 큰 화면 %d · 띠 %d (보조 트럭 %d)" % [
+			unload_lines, want_note, big_step, town.trucks[0].step, town.trucks[1].step])
+
+	# 도형: 등급 −1(없음) ~ 최고, 양쪽 방향
+	var body := Rect2(0, 0, Feel.TRUCK_SIZE.x, Truck.body_height()).grow(0.01)
+	var sigs := {}
+	var shape_bad := []
+	var gates := []
+	for g in range(-1, Setting.max_grade(b) + 1):
+		for face in [1, -1]:
+			for sh: Array in Truck.step_shapes(face, g):
+				for pt: Vector2 in sh[0]:
+					if not body.has_point(pt):
+						shape_bad.append("등급 %d 방향 %d 점 %s" % [g, face, pt])
+		var shapes := Truck.step_shapes(1, g)
+		sigs[str(shapes)] = true
+		# 파워게이트 = 짐칸 높이까지 올라오는 기둥 (발판은 짐칸 바닥 아래에만)
+		gates.append(shapes.any(func(sh): return Array(sh[0]).any(func(pt): return pt.y < Feel.TRUCK_SIZE.y)))
+		if (g >= Feel.POWERGATE_GRADE) != gates[-1] or (g < 0) != shapes.is_empty():
+			shape_bad.append("등급 %d 파워게이트 %s 도형 %d개" % [g, gates[-1], shapes.size()])
+	_report(shape_bad.is_empty() and sigs.size() == Setting.max_grade(b) + 2,
+			"⑤ 트럭 그림 사이드 스텝: 등급 %d가지 + 없음이 서로 다름, 양쪽 방향 몸통 %s 안, 파워게이트 %s (레이싱 이상) %s" % [
+			Setting.max_grade(b) + 1, body.size, gates, shape_bad])
+	await _close(m)
+
+
+## ⑥ 랩핑 5개: [랩핑] 카드 5장 (새내기 = "업적 '이제 진짜 기사' 달성하면 받아요", 버튼 없음) → 튜토리얼 할 일을 넘기면 업적 알림 + 랩핑 →
+##    [입히기] → 띠 트럭이 새내기 무늬·저장
+func _wraps(b: Balance) -> void:
+	TranslationServer.set_locale("ko")
+	Save.delete_file(TEST_SAVE)
+	var m := await _launch(b, false)
+	var s = m.state
+	var p = m.panel
+	var town = m.town
+	_click(town.building_rects()["tuning"].get_center())
+	await _frames(3)
+	_click(p.wrap_tab_button.get_global_rect().get_center())
+	await _frames(2)
+	var w = p.wrap
+	var card_names := []
+	for id: String in Wrap.ids(b):
+		card_names.append(w.names[id].text)
+	var before_note: String = w.notes["rookie"].text
+	var cards_ok: bool = Wrap.ids(b).size() == 5 and w.buttons.size() == 5 and Wrap.ids(b).has("rookie") and w.names["rookie"].text == "새내기" \
+			and w.previews["rookie"].is_visible_in_tree() and before_note == "업적 '이제 진짜 기사' 달성하면 받아요" and not w.buttons["rookie"].is_visible_in_tree()
+	s.quest_index = Quest.index_of(b, _tutorial_quest(b)) + 1   # 준비: 튜토리얼 완료로 정한 할 일까지 끝냄 (업적 확인은 진짜 프레임)
+	await _frames(3)
+	var notice := "업적 달성: 이제 진짜 기사\n랩핑 '새내기' 받음"
+	var got: bool = await _until(func(): return _noticed(town, notice), 3.0)
+	var wear: Button = w.buttons["rookie"]
+	var wear_ok: bool = wear.is_visible_in_tree() and wear.text == "입히기"
+	_click(wear.get_global_rect().get_center())
+	var saved = _saved_state(b)
+	await _frames(2)
+	_report(cards_ok and got and wear_ok and s.truck(0).wrap == "rookie" and town.trucks[0].wrap == "rookie" and saved != null and saved.truck(0).wrap == "rookie"
+			and w.notes["rookie"].text == "입는 중",
+			"⑥ [랩핑] 카드 %d장 %s, 새내기 '%s' → 할 일 넘김 → 알림 '%s' → [입히기] → 띠 트럭 '%s'·저장" % [
+			w.buttons.size(), card_names, before_note, notice.replace("\n", " / "), town.trucks[0].wrap])
+	await _close(m)
+
+
+## 튜토리얼 완료 업적이 보는 할 일 id (json 업적 tutorial_done의 quest. C3에서 바뀔 수 있어 json에서 읽음)
+func _tutorial_quest(b: Balance) -> String:
+	for a: Dictionary in b.achievements:
+		if a["id"] == "tutorial_done":
+			return a["quest"]
+	return ""
+
+
+## ⑦ 순위표: 라이벌 성장(시험 안에서만 0.1) → 창업 주엔 json 매출 그대로, 3주 뒤 [순위표] 라이벌 줄 = Company.rival_sales = json × 1.1³
+func _rivals(b: Balance) -> void:
+	TranslationServer.set_locale("ko")
+	Save.delete_file(TEST_SAVE)
+	var m := await _launch(b)
+	var s = m.state
+	var mb: Balance = m.balance
+	mb.rival_growth = 0.1   # 시험 안에서만 (json 값은 계산 담당 C3)
+	s.money += Company.agency_price(mb)   # 준비: 창업 (창업 주 = 지금 주)
+	Company.found(mb, s)
+	await _frames(2)
+	_click(m.town.building_rects()[Town.OFFICE].get_center())
+	await _frames(3)
+	var o = m.panel.office
+	_click(o.page_buttons[o.Page.RANK].get_global_rect().get_center())
+	await _frames(2)
+	var week0 := _rival_rows_bad(o, mb.rivals)
+	m.now_local_override = now + 21 * DAY   # 3주 뒤 (꺼둔 주가 아니라 켠 채로 주가 바뀜)
+	await _frames(3)
+	var grown := Company.rival_sales(mb, s)
+	var growth_ok := grown.size() == mb.rivals.size()
+	for k in grown.size():
+		growth_ok = growth_ok and is_equal_approx(grown[k], mb.rivals[k] * pow(1.1, 3)) and grown[k] > mb.rivals[k]
+	var week3 := _rival_rows_bad(o, grown)
+	_report(week0.is_empty() and week3.is_empty() and growth_ok and o.is_visible_in_tree() and s.weekly_week - s.agency_week == 3,
+			"⑦ 성장 0.1: 창업 주 순위표 라이벌 = json 매출, 3주 뒤 = json × 1.1³ (가장 큰 라이벌 %s원 → %s원) %s %s" % [
+			Fmt.money(int(mb.rivals[-1])), Fmt.money(int(grown[-1])), week0, week3])
+	await _close(m)
+
+
+## 순위표 줄에 라이벌마다 "이름 · 시간당 금액원"이 있나 (없는 것 목록)
+func _rival_rows_bad(o: Node, sales) -> Array:
+	var rows: Array = o.rank_rows.map(func(l): return l.text)
+	var bad := []
+	for k in sales.size():
+		var want := "%s · 시간당 %s원" % [tr("RIVAL_%d" % k), Fmt.money(int(sales[k]))]
+		if not rows.any(func(x): return String(x).ends_with(want)):
+			bad.append(want)
+	return bad
+
+
+## ⑧ U2 화면 ko·en 큰 화면 5가지: [세팅] 사이드 스텝 고르는 화면 (가장 긴 때: 상하차 설명 + 3줄씩 + 트럭 탭 2개), [랩핑] 카드 5장이
+##    창 안, 동네·[작게]·[설정]과 안 겹침. en 글자에 한글·키 없음
+func _fits_u2(b: Balance) -> void:
+	var bad := {}
+	var en_texts := []
+	for locale in ["ko", "en"]:
+		TranslationServer.set_locale(locale)
+		bad[locale] = []
+		Save.delete_file(TEST_SAVE)
+		var m := await _launch(b)
+		var s = m.state
+		var p = m.panel
+		var town = m.town
+		s.money += Company.agency_price(b)   # 준비: 엔진 +10에 창업 (부품 5개가 다 열림) + 보조 트럭 1대, 사이드 스텝 레이싱
+		s.truck(0).star = 10
+		Company.found(b, s)
+		s.money += Company.helper_price(b, s)
+		Company.buy_helper(b, s)
+		var part: Dictionary = s.truck(0).part("side_step")
+		part["grade"] = 3
+		part["lines"] = ["unload_speed", "unload_speed", "fuel_cut"]
+		s.money = 0
+		_click(town.building_rects()["tuning"].get_center())
+		await _frames(3)
+		_click(p.setting_tab_button.get_global_rect().get_center())
+		await _frames(2)
+		_click(p.setting.part_buttons["side_step"].get_global_rect().get_center())
+		await _frames(2)
+		for size: Vector2i in FIT_SIZES:
+			root.size = size
+			await _frames(3)
+			for what in ["세팅", "세팅 고르는 화면", "랩핑"]:
+				var tab_button: Button = p.wrap_tab_button if what == "랩핑" else p.setting_tab_button
+				part["pending"] = { "grade": 4, "lines": ["unload_speed", "speed", "fuel_cut"] } if what == "세팅 고르는 화면" else null   # 준비
+				_click(tab_button.get_global_rect().get_center())
+				await _frames(3)
+				var shown: bool
+				match what:
+					"세팅": shown = p.setting._effect.is_visible_in_tree() and p.setting._effect.text.contains("−")   # 상하차 설명 줄
+					"세팅 고르는 화면": shown = p.setting._choose.is_visible_in_tree()
+					_: shown = p.wrap.buttons.size() == 5 and p.wrap.is_visible_in_tree()
+				var pr: Rect2 = p.get_global_rect()
+				if not shown or not Rect2(Vector2.ZERO, Vector2(size)).encloses(pr) or pr.intersects(town.area()) \
+						or pr.intersects(m.small_button.get_global_rect()) or pr.intersects(m.settings_button.get_global_rect()):
+					bad[locale].append("%s %s %s" % [what, size, pr])
+				if locale == "en":
+					en_texts.append_array(_visible_texts(p))
+		root.size = Vector2i(1600, 900)
+		await _frames(2)
+		await _close(m)
+	TranslationServer.set_locale("ko")
+	var untranslated := en_texts.filter(func(x): return _untranslated(String(x)))
+	_report(untranslated.is_empty() and en_texts.has("Side step") and en_texts.has("Rookie"),
+			"⑧ en [세팅] 사이드 스텝·[랩핑] 글자 %d개에 한글·키 없음 %s" % [en_texts.size(), untranslated])
+	_report(bad["ko"].is_empty() and bad["en"].is_empty(),
+			"⑧ ko·en 큰 화면 %d가지: [세팅] 사이드 스텝 (트럭 탭 2개, 상하차 설명 / 고르는 화면)·[랩핑] 카드 5장이 창 안, 동네·[작게]·[설정]과 안 겹침 %s %s" % [
+			FIT_SIZES.size(), bad["ko"], bad["en"]])
+
+
 ## 준비: 이번 주(main.now_local) 손님 = id, 전화를 아직 안 받음 → 진짜 프레임
 func _pending(m: Node, id: String) -> void:
 	var s = m.state
@@ -510,8 +750,9 @@ func _visible_texts(node: Node) -> Array:
 	return out
 
 
-## 작은 화면 크기로 띄움 (현지 시각 고정, 게임 시간은 멈춤, 할 일 다 끝냄·급송 벨 끔: 알림·난수가 덜 끼게)
-func _launch(b: Balance) -> Node:
+## 작은 화면 크기로 띄움 (현지 시각 고정, 게임 시간은 멈춤, 할 일 다 끝냄·급송 벨 끔: 알림·난수가 덜 끼게).
+## quests_done = false면 할 일을 처음부터 (튜토리얼 완료 업적·새내기 랩핑을 아직 안 받음)
+func _launch(b: Balance, quests_done := true) -> Node:
 	Engine.time_scale = 1.0
 	root.size = Feel.SMALL_SIZE
 	var m: Node = load(MAIN_SCENE).instantiate()
@@ -520,7 +761,8 @@ func _launch(b: Balance) -> Node:
 	root.add_child(m)
 	m.screen.mode_changed.connect(func(mode):
 		root.size = Feel.SMALL_SIZE if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
-	m.state.quest_index = Quest.count(b)
+	if quests_done:
+		m.state.quest_index = Quest.count(b)
 	m.state.rush_enabled = false
 	Engine.time_scale = 0.0
 	await _frames(3)

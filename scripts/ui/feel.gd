@@ -352,9 +352,32 @@ const WRAP_BANDAGE_INSET := 0.18          ## 반창고 X를 짐칸 가장자리�
 const WRAP_BANDAGE_WIDTH := 0.24          ## 반창고 폭 (트럭 높이의 몇 배)
 const COLOR_WRAP_BANDAGE := Color(0.93, 0.78, 0.60)
 const COLOR_WRAP_BANDAGE_PAD := Color(0.99, 0.95, 0.88)
+## v9 새내기: 짐칸 가운데 초보 마크 (V자 두 쪽, 노랑 + 초록). 크기는 트럭 높이의 몇 배
+const WRAP_ROOKIE_TOP := 0.22             ## 마크 위쪽 끝
+const WRAP_ROOKIE_BOTTOM := 0.82          ## 마크 아래쪽 끝 (가운데 뾰족한 곳)
+const WRAP_ROOKIE_HALF := 0.26            ## 마크 반 폭
+const WRAP_ROOKIE_DIP := 0.18             ## 바깥 끝이 가운데보다 높은 정도 (V자)
+const COLOR_WRAP_ROOKIE_LEFT := Color(1.0, 0.85, 0.20)
+const COLOR_WRAP_ROOKIE_RIGHT := Color(0.20, 0.70, 0.35)
 ## 튜닝숍 [랩핑] 칸 카드 미리 보기 크기 (v0 패널 기준)
 const WRAP_PREVIEW_SIZE := Vector2(60, 36)
 const COLOR_WRAP_WORN := Color(0.55, 0.95, 0.55)   ## "입는 중"
+
+# --- v9: 사이드 스텝 (트럭 그림, 임시 도형. 트럭 자기 좌표 = TRUCK_SIZE 기준. Truck.step_shapes) ---
+## 앞바퀴 바로 뒤 발판: 등급(0 순정 … 4 프로토타입)마다 길이(트럭 폭의 몇 배)·단 수가 다름. 윗면 띠는 세팅 등급 색
+const STEP_LENGTHS := [0.13, 0.17, 0.20, 0.22, 0.24]
+const STEP_TIERS := [1, 1, 2, 2, 3]       ## 계단 단 수 (아래 단일수록 짧음)
+const STEP_TIER_SHRINK := 0.65            ## 한 단 내려갈 때 길이 배수
+const STEP_BAR := 1.6                     ## 한 단 두께
+const STEP_EDGE := 0.35                   ## 윗면 색 띠 두께 (단 두께의 몇 배)
+const STEP_GAP := 0.6                     ## 앞바퀴와 발판 사이
+const COLOR_STEP := Color(0.36, 0.37, 0.41)   ## 쇠 색 (발판·파워게이트 기둥)
+## 레이싱(3) 이상: 짐칸 뒤(보는 쪽 반대) 파워게이트 = 기둥 + 내려온 리프트 판 (뒷바퀴 앞까지만, 몸통 사각형 안)
+const POWERGATE_GRADE := 3
+const POWERGATE_TOP := 0.35               ## 기둥 위쪽 끝 (트럭 높이의 몇 배)
+const POWERGATE_RAIL := 1.0               ## 기둥 폭
+const POWERGATE_DEPTH := 4.4              ## 리프트 판 길이 (뒷바퀴에 안 닿게)
+const POWERGATE_LIFT := 1.6               ## 판 바닥이 땅(바퀴 바닥)보다 높은 정도
 
 # --- v8a: 물류센터 [기록] 칸 (통계·잡옵 도감·업적. 크기는 v0 패널 기준) ---
 ## [창고·할 일]·[기록] 스크롤 칸 높이: 1280x720·2200x800에서도 물류센터 화면이 창 안, [작게]·[설정]과 안 겹치게

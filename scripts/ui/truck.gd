@@ -15,7 +15,8 @@ const SMOKE_SPREAD := 10.0   ## 퍼짐 연기가 처음 옆으로 흩어지는 �
 
 var boosting := false  ## 오버부스트가 걸린 바퀴 (트럭 뒤 불꽃)
 var box_color := Feel.COLOR_TRUCK_BOX   ## 짐칸 색 (v7a: 보조 트럭은 색만 다름. base_color)
-var wrap := ""         ## 입힌 랩핑 id (v8a: "" = 없음, "stripe" / "flame" / "gold18" / "bandage"). 차체 색·무늬만 (draw_body)
+var wrap := ""         ## 입힌 랩핑 id (v8a: "" = 없음, "stripe" / "flame" / "gold18" / "bandage", v9 "rookie"). 차체 색·무늬만 (draw_body)
+var step := -1         ## 사이드 스텝 등급 (v9: −1 = 아직 안 열림, 0 순정 … 레이싱 이상이면 파워게이트. step_shapes)
 
 var view_origin := Vector2.ZERO   ## 동네 설계 좌표 (0,0)이 동네 노드 안에서 어디에 오나
 var view_zoom := 1.0              ## 동네 확대 배수
@@ -278,6 +279,45 @@ static func body_shapes(face: int, box_color: Color, wrap: String) -> Array:
 				out.append([PackedVector2Array([a + side, b + side, b - side, a - side]), Feel.COLOR_WRAP_BANDAGE])
 			var pad := Vector2.ONE * half * 1.6
 			out.append([_quad(Rect2(inset.get_center() - pad / 2.0, pad)), Feel.COLOR_WRAP_BANDAGE_PAD])
+		"rookie":   # v9 새내기: 원래 색 짐칸 가운데 초보 마크 (V자, 왼쪽 노랑 · 오른쪽 초록)
+			var cx := box.get_center().x
+			var a := h * Feel.WRAP_ROOKIE_HALF
+			var y0 := h * Feel.WRAP_ROOKIE_TOP
+			var y1 := h * Feel.WRAP_ROOKIE_BOTTOM
+			var d := h * Feel.WRAP_ROOKIE_DIP
+			out.append([PackedVector2Array([Vector2(cx - a, y0), Vector2(cx, y0 + d), Vector2(cx, y1), Vector2(cx - a, y1 - d)]), Feel.COLOR_WRAP_ROOKIE_LEFT])
+			out.append([PackedVector2Array([Vector2(cx, y0 + d), Vector2(cx + a, y0), Vector2(cx + a, y1 - d), Vector2(cx, y1)]), Feel.COLOR_WRAP_ROOKIE_RIGHT])
+	return out
+
+
+## v9 사이드 스텝 도형 [점들, 색] (grade −1 = 아직 안 열림 → 없음). face 1 = 오른쪽을 봄. 왼쪽 위 = (0,0) (draw_body와 같은 좌표).
+## 앞바퀴 바로 뒤 발판: 등급이 오를수록 길고 단이 늘어남 (윗면 띠 = 세팅 등급 색).
+## 레이싱(POWERGATE_GRADE) 이상은 짐칸 뒤(보는 쪽 반대) 파워게이트 = 기둥 + 내려온 리프트 판.
+## 전부 트럭 몸통 사각형(폭 × body_height) 안이라 보이는 곳(click_rect)이 안 늘어남
+static func step_shapes(face: int, grade: int) -> Array:
+	if grade < 0:
+		return []
+	var w := Feel.TRUCK_SIZE.x
+	var h := Feel.TRUCK_SIZE.y
+	var accent: Color = Feel.SETTING_GRADE_COLORS[grade]
+	var rects := []   # [사각형 (오른쪽을 볼 때), 색]
+	var right := w * 0.78 - Feel.WHEEL_RADIUS - Feel.STEP_GAP   # 앞바퀴(draw_body) 바로 뒤
+	for k in Feel.STEP_TIERS[grade]:
+		var length: float = w * Feel.STEP_LENGTHS[grade] * pow(Feel.STEP_TIER_SHRINK, k)
+		var top: float = h + Feel.STEP_BAR * k
+		rects.append([Rect2(right - length, top, length, Feel.STEP_BAR), Feel.COLOR_STEP])
+		rects.append([Rect2(right - length, top, length, Feel.STEP_BAR * Feel.STEP_EDGE), accent])
+	if grade >= Feel.POWERGATE_GRADE:
+		var floor_y := body_height() - Feel.POWERGATE_LIFT
+		var rail_top := h * Feel.POWERGATE_TOP
+		rects.append([Rect2(0, rail_top, Feel.POWERGATE_RAIL, floor_y - rail_top), Feel.COLOR_STEP])
+		rects.append([Rect2(0, floor_y - Feel.STEP_BAR, Feel.POWERGATE_DEPTH, Feel.STEP_BAR), accent])
+	var out := []
+	for r: Array in rects:
+		var rr: Rect2 = r[0]
+		if face < 0:
+			rr.position.x = w - rr.end.x
+		out.append([_quad(rr), r[1]])
 	return out
 
 
@@ -346,6 +386,8 @@ func _draw() -> void:
 	var w := Feel.TRUCK_SIZE.x
 	draw_set_transform(_shake_offset + Vector2(-w / 2.0, -_height()))
 	draw_body(self, _face, box_color, wrap)
+	for shape: Array in step_shapes(_face, step):   # 랩핑 위에 등급 외형 부품 (기획서 레이어 순서)
+		draw_colored_polygon(shape[0], shape[1])
 
 	# 불꽃: 짐칸 뒤(보는 쪽 반대)로 뻗는 세모 두 겹 (오버부스트 바퀴 동안, 강화 성공 순간)
 	if _flaming():

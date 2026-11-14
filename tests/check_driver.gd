@@ -19,6 +19,7 @@ extends SceneTree
 
 const ErrorWatch = preload("res://tests/error_watch.gd")   ## 실행 중 스크립트 오류가 나면 실패로 끝냄
 const MAIN_SCENE := "res://scenes/main.tscn"
+const Ability = preload("res://scripts/core/ability.gd")
 const Balance = preload("res://scripts/core/balance.gd")
 const Depot = preload("res://scripts/core/depot.gd")
 const Driver = preload("res://scripts/core/driver.gd")
@@ -292,6 +293,8 @@ func _check_queue(b: Balance) -> void:
 	s.parcels_total = 25
 	s.truck(0).star = 3
 	s.setting_rolls = 1
+	s.ability_points = 1   # v9: 네 번째 할 일 "첫 능력치"도 찬 상태로 (앞 5개 = 첫 배송·20건·첫 강화·첫 능력치·첫 세팅)
+	s.abilities[Ability.ids(b)[0]] = 1
 	Save.delete_file(TEST_SAVE)
 	Save.write_file(TEST_SAVE, s, ceili(Time.get_unix_time_from_system()))
 	var m := await _launch(false)
@@ -357,15 +360,19 @@ func _check_en(b: Balance) -> void:
 	m.state.driver_level = Driver.max_level(b) - 1
 	m.state.driver_xp = Driver.xp_need(b, m.state.driver_level) - 1
 	m.state.quest_index = _qi(b, "level_20")
-	await _until(func(): return m.town._notice.visible, 3.0)
-	texts.append(m.town._notice.text)
+	# v9: 할 일 차례가 star_5를 넘으면 업적 "튜토리얼 완료" 알림도 먼저 끼어듦 → 만렙 알림을 알림 전체에서 찾음
+	var all_notices := func() -> Array: return m.town.notices_shown + m.town._notice_queue
+	await _until(func(): return all_notices.call().any(func(x): return String(x).contains("Max level")), 6.0)
+	var hits: Array = all_notices.call().filter(func(x): return String(x).contains("Max level"))
+	var max_notice: String = hits[0] if not hits.is_empty() else ""
+	texts.append_array(all_notices.call())
 	texts.append_array(_visible_texts(m))
 	var bad := texts.filter(_untranslated)
 	var names_ok := true
 	for q: Dictionary in b.quests:
 		names_ok = names_ok and texts.has(Fmt.quest_name(q["id"])) and texts.has(Fmt.quest_desc(q["id"]))
 	_report(p.driver.visible and p.building_buttons["depot"].text == "Depot" and names_ok and bad.is_empty() and bad_lines.is_empty()
-			and m.town._notice.text.contains("Max level"),
+			and max_notice.contains("Max level"),
 			"⑩ en에서도 [%s] 화면이 뜨고, 할 일 전부 이름·설명과 알림 포함 보이는 글자 %d개에 한글·키 없음 %s, 작은 줄 %s" % [
 			p.building_buttons["depot"].text, texts.size(), bad, bad_lines])
 	print("    en 알림: '%s'" % m.town._notice.text.replace("\n", " / "))

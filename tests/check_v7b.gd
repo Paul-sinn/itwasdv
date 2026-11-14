@@ -323,9 +323,9 @@ func _turbo_slot(b: Balance) -> void:
 		await _frames(2)
 		var note: String = st._lock_note.text
 		var turbo: Button = st.part_buttons.get("turbo")
-		var solo_ok: bool = turbo != null and turbo.disabled and turbo.is_visible_in_tree() and st.part_buttons.size() == 4
+		var solo_ok: bool = turbo != null and turbo.disabled and turbo.is_visible_in_tree() and st.part_buttons.size() == 5   # v9: 사이드 스텝까지 5개
 		if loc == "ko":
-			solo_ok = solo_ok and turbo.text == "터보" and note == "타이어·휠 · 대리점을 차리면 열려요\n" + TURBO_LOCK
+			solo_ok = solo_ok and turbo.text == "터보" and note == "타이어·휠, 사이드 스텝 · 대리점을 차리면 열려요\n" + TURBO_LOCK
 		else:
 			en_texts.append_array(note.split("\n"))
 		for size: Vector2i in FIT_SIZES:

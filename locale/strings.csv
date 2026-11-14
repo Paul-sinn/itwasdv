@@ -70,7 +70,7 @@ GARAGE_TAB_ENGINE,엔진 강화,Engine
 GARAGE_TAB_SETTING,세팅 돌리기,Setups
 SETTING_ROLL,돌리기,Roll
 SETTING_ROLLING,돌리는 중…,Rolling…
-SETTING_PART_CARGO_BOX,적재함,Cargo box
+SETTING_PART_CARGO_BOX,적재함,Cargo
 SETTING_PART_ECU,ECU,ECU
 SETTING_GRADE_0,순정,Stock
 SETTING_GRADE_1,스트리트,Street
@@ -163,10 +163,18 @@ QUEST_PARCELS_20,배송 20건,20 deliveries
 QUEST_PARCELS_20_DESC,택배를 모두 20건 배송하기,Deliver 20 parcels in total
 QUEST_FIRST_ENHANCE,첫 엔진 강화,First engine upgrade
 QUEST_FIRST_ENHANCE_DESC,튜닝숍 [엔진 강화]에서 엔진을 +1로 올리기,Upgrade the engine to +1 in the Tuning Shop's Engine tab
+QUEST_FIRST_ABILITY,첫 능력치,First skill point
+QUEST_FIRST_ABILITY_DESC,물류센터 [능력치]에서 1포인트 찍기,Spend 1 point in the Depot's Skills tab
 QUEST_FIRST_SETTING,첫 세팅 돌리기,First setup roll
 QUEST_FIRST_SETTING_DESC,튜닝숍 [세팅 돌리기]에서 한 번 돌리기,Roll a setup once in the Tuning Shop's Setups tab
+QUEST_FIRST_JUNK,첫 잡옵,First junk option
+QUEST_FIRST_JUNK_DESC,세팅 돌리기 결과에 잡옵(효과 없는 줄)이 한 번 뜨기,Get a junk option (a line with no effect) from a setup roll
 QUEST_STAR_3,엔진 +3,Engine +3
 QUEST_STAR_3_DESC,엔진을 +3까지 강화하기,Upgrade the engine to +3
+QUEST_PARCELS_100,배송 100건,100 deliveries
+QUEST_PARCELS_100_DESC,택배를 모두 100건 배송하기,Deliver 100 parcels in total
+QUEST_FIRST_UPGRADE,첫 물류센터 업그레이드,First depot upgrade
+QUEST_FIRST_UPGRADE_DESC,물류센터 [창고·할 일]에서 업그레이드 하나 사기,Buy one upgrade in the Depot's Warehouse & tasks tab
 QUEST_SETTING_STREET,스트리트 세팅,Street setup
 QUEST_SETTING_STREET_DESC,부품 하나를 스트리트 등급으로 (새 것 쓰기로 골라야 해요),Get any part to Street grade (choose Use new)
 QUEST_STAR_5,엔진 +5,Engine +5
@@ -277,7 +285,7 @@ GARAGE_TRIES,지금 돈이면 %d번 시도 가능,You can try %d times with your
 RESULT_INSURED,보험 덕분에 살았어요! (+%d 그대로),Insurance saved you! (still +%d)
 RESULT_DOUBLE,+2!  +%d → +%d,+2!  +%d → +%d
 NOTICE_MASTER_TODAY,오늘 명장이 와 있어요: %s,The Master is here today: %s
-SETTING_PART_TIRE,타이어·휠,Tires & wheels
+SETTING_PART_TIRE,타이어·휠,Tires
 SETTING_OPT_MAINT_CUT,정비비 감소,Upkeep saving
 SETTING_LOCKED_AGENCY,%s · 대리점을 차리면 열려요,%s · opens with an agency
 QUEST_FOUND_AGENCY,대리점 창업,Open an agency
@@ -380,6 +388,9 @@ SETTING_PART_TURBO,터보,Turbo
 SETTING_OPT_LONG_SPEED,장거리 속도,Long-haul speed
 SETTING_LOCKED_AGENCY_STAR,%s · 대리점 + 엔진 +%d에 열려요,%s · opens with an agency + engine +%d
 SETTING_LONG_SPEED_NOTE,장거리 속도: 장거리 노선에서만 빨라져요,Long-haul speed: only works on the long-haul route
+SETTING_PART_SIDE_STEP,사이드 스텝,Side step
+SETTING_OPT_UNLOAD_SPEED,상하차 속도,Unload speed
+SETTING_UNLOAD_NOTE,상하차 속도: 지금 싣는 시간·집 앞 정차 −%s (능력치와 곱해짐),Unload speed: loading and doorstep stops −%s now (multiplies with your skill)
 NOTICE_LONG_UNLOCKED,장거리 노선이 열렸어요,The long-haul route is open
 BOOKS_CONTRACT,· 그중 기업 계약 %s원,· of which business contracts ₩%s
 BOOKS_CONTRACTS,기업 계약 %d / %d · 시간당 %s원,Business contracts %d / %d · ₩%s/h
@@ -404,6 +415,7 @@ WRAP_STRIPE,레이싱 줄무늬,Racing stripes
 WRAP_FLAME,불꽃 무늬,Flames
 WRAP_GOLD18,골드 +18,Gold +18
 WRAP_BANDAGE,반창고,Bandages
+WRAP_ROOKIE,새내기,Rookie
 DRIVER_PAGE_RECORD,기록,Records
 RECORD_STATS,통계,Stats
 RECORD_PARCELS,%s건,%s
@@ -430,6 +442,18 @@ STAT_TIPS,받은 팁,Tips received
 STAT_MASTER_VISITS,명장 방문,Master visits
 ACH_FIRST_PARCEL,첫 배달,First delivery
 ACH_FIRST_PARCEL_DESC,택배 %s건 배달,Deliver %s parcel
+ACH_PARCELS_100,백 건 돌파,Hundred club
+ACH_PARCELS_100_DESC,택배 %s건 배달,Deliver %s parcels
+ACH_FIRST_ROLL,첫 세팅,First setup
+ACH_FIRST_ROLL_DESC,세팅 돌리기 %s번,Roll a setup %s time
+ACH_FIRST_JUNK,쓸데없는 첫걸음,Pointless first step
+ACH_FIRST_JUNK_DESC,잡옵 도감 %s칸 채우기,Fill %s slot in the junk option log
+ACH_FIRST_ABILITY,실력 쌓기,Skilling up
+ACH_FIRST_ABILITY_DESC,능력치 %s포인트 찍기,Spend %s skill point
+ACH_FIRST_UPGRADE,물류센터 단장,Depot makeover
+ACH_FIRST_UPGRADE_DESC,물류센터 업그레이드 %s번 사기,Buy %s depot upgrade
+ACH_TUTORIAL_DONE,이제 진짜 기사,A real driver now
+ACH_TUTORIAL_DONE_DESC,처음 할 일들을 끝내기,Finish the starter tasks
 ACH_PARCELS_10K,동네 단골 기사,Neighborhood regular
 ACH_PARCELS_10K_DESC,택배 %s건 배달,Deliver %s parcels
 ACH_PARCELS_1M,백만 개의 상자,A million boxes

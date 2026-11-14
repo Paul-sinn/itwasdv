@@ -44,6 +44,7 @@
 ##     요일 → Visitor.pick_day → 저장·알림 "○요일에 뵙겠습니다". 방문한 날은 명장도 편지봉투 + NPC 창.
 ##     놓침(visit_missed) → 안내 멘트 하나 (알림 끄기여도 보임), 명함(card) → 알림 + [방문] 칸 "!",
 ##     [방문] 칸 전화번호부 [전화] → Visitor.recall → 되면 저장 + NPC 창, 안 되면 거절 멘트
+##     U2: 트럭마다 사이드 스텝 등급 → 띠·큰 화면 트럭 그림 발판·파워게이트 (truck.step, 안 열렸으면 −1)
 extends Control
 
 const Ability = preload("res://scripts/core/ability.gd")
@@ -79,6 +80,7 @@ const Prefs = preload("res://scripts/ui/prefs.gd")
 
 const AUTOSAVE_SECONDS := 30.0        ## 30초마다 저장 (배속과 상관없이 진짜 30초)
 const TRUCK := 0   ## 내 트럭 번호 (구석 줄 "+N", 치트 키). 강화·세팅은 panel.truck (튜닝숍 트럭 탭)
+const SIDE_STEP := "side_step"   ## 트럭 그림에 등급 외형을 그리는 세팅 부품 (balance.json 부품 id)
 ## 방문을 놓쳤을 때 안내 멘트 (이유마다 하나를 골라 띄움. 연출이라 결과와 상관없음)
 const MISSED_KEYS := {
 	"no_show": ["VISIT_MISSED_SHOW_1", "VISIT_MISSED_SHOW_2", "VISIT_MISSED_SHOW_3", "VISIT_MISSED_SHOW_4"],
@@ -387,6 +389,8 @@ func _advance_truck(i: int, delta: float) -> void:
 		sprite.follow(Trip.lap_progress(balance, state, i))
 	sprite.boosting = state.truck(i).boost_lap
 	sprite.wrap = state.truck(i).wrap   # v8a: 입힌 랩핑대로 차체 색·무늬
+	# v9: 사이드 스텝 등급대로 발판·파워게이트 (안 열렸으면 없음)
+	sprite.step = state.truck(i).part(SIDE_STEP)["grade"] if Setting.unlocked(balance, state, i, SIDE_STEP) else -1
 	var house: int = Town.EDGE if far else sprite.nearest_house()   # 동네: "+돈"은 트럭(있어야 할 자리)에서 가장 가까운 집에
 	for e in events:
 		match e["type"]:

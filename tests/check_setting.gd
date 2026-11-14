@@ -66,7 +66,8 @@ func _run() -> void:
 	await _frames(2)
 	var cargo_btn: Button = st.part_buttons.get("cargo_box")
 	var ecu_btn: Button = st.part_buttons.get("ecu")
-	var locked_ok: bool = st.part_buttons.size() == 4 and st.part_buttons["tire"].disabled and st.part_buttons["turbo"].disabled and t.star == 4 and not cargo_btn.disabled and ecu_btn.disabled \
+	var locked_ok: bool = st.part_buttons.size() == 5 and st.part_buttons["tire"].disabled and st.part_buttons["turbo"].disabled and st.part_buttons["side_step"].disabled \
+			and t.star == 4 and not cargo_btn.disabled and ecu_btn.disabled \
 			and ecu_btn.text.contains("엔진 +5에 열림")
 	var locked_text: String = ecu_btn.text
 	_key(KEY_F4)

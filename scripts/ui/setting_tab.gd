@@ -8,6 +8,7 @@
 ## 부품·옵션·등급 이름은 번역 파일 키 SETTING_PART_<ID>, SETTING_OPT_<ID>, SETTING_GRADE_<등급> (id는 balance.json)
 ## v7b: 네 번째 부품 터보. 대리점 + 엔진 단계 둘 다 걸린 부품은 잠긴 동안(창업 전·창업 뒤 +10 전 모두) 버튼은 이름만 + 아래 줄 "터보 · 대리점 + 엔진 +10에 열려요",
 ##      장거리 속도 옵션이 나오는 부품이면 "장거리 노선에서만" 설명. 부품 버튼은 넘치면 다음 줄로 (HFlowContainer: 잠긴 버튼 글이 길어도 차고 폭 안)
+## v9: 다섯 번째 부품 사이드 스텝 (대리점 때 열림, 타이어와 같은 잠김 줄). 상하차 속도 옵션이 나오면 "지금 싣기·정차 −N% (능력치와 곱해짐)"
 extends VBoxContainer
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -203,20 +204,26 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		_build_part_buttons(b)
 	if selected == "" or not Setting.unlocked(b, s, truck, selected):
 		selected = Setting.part_ids(b)[0]
-	var locks := PackedStringArray()   # 대리점이 걸린 부품의 잠김 줄
+	var locks := PackedStringArray()   # 대리점 + 엔진 단계가 걸린 부품의 잠김 줄
+	var agency_only := PackedStringArray()   # 대리점만 걸린 부품 이름 (v9: 한 줄로 묶음. 줄이 늘면 1280x720에서 차고가 창 밖)
 	for id: String in part_buttons:
 		var btn: Button = part_buttons[id]
 		var open := Setting.unlocked(b, s, truck, id)
 		if open:
 			btn.text = part_name(id)
-		elif Setting.unlock_stage(b, id) > 0:   # 타이어·휠·터보: 버튼은 이름만, 아래 줄에 안내 (터보는 창업 뒤 +10 전에도 같은 글)
+		elif Setting.unlock_stage(b, id) > 0:   # 타이어·휠·터보·사이드 스텝: 버튼은 이름만, 아래 줄에 안내 (터보는 창업 뒤 +10 전에도 같은 글)
 			btn.text = part_name(id)
 			var star := Setting.unlock_star(b, id)
-			locks.append(tr("SETTING_LOCKED_AGENCY_STAR") % [part_name(id), star] if star > 0 else tr("SETTING_LOCKED_AGENCY") % part_name(id))
+			if star > 0:
+				locks.append(tr("SETTING_LOCKED_AGENCY_STAR") % [part_name(id), star])
+			else:
+				agency_only.append(part_name(id))
 		else:
 			btn.text = tr("SETTING_LOCKED") % [part_name(id), Setting.unlock_star(b, id)]
 		btn.disabled = not open
 		btn.set_pressed_no_signal(id == selected)
+	if not agency_only.is_empty():
+		locks.insert(0, tr("SETTING_LOCKED_AGENCY") % ", ".join(agency_only))
 	_lock_note.text = "\n".join(locks)
 	_lock_note.visible = not locks.is_empty()
 
@@ -245,6 +252,8 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		notes.append(tr("SETTING_OVERBOOST_NOTE") % Fmt.num(b.overboost_mult))
 	if chances.has("long_speed"):
 		notes.append(tr("SETTING_LONG_SPEED_NOTE"))
+	if chances.has("unload_speed"):   # v9 사이드 스텝: 지금 줄어든 몫 (능력치 × 큐브, 계산은 Trip.unload_left)
+		notes.append(tr("SETTING_UNLOAD_NOTE") % Fmt.percent(1.0 - Trip.unload_left(b, s, truck)))
 	_effect.text = "\n".join(notes)
 
 	var cost := Setting.roll_cost(b, grade, s)

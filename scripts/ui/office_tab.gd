@@ -242,21 +242,22 @@ func _add_truck_block() -> void:
 	set_ui_scale(_scale)
 
 
-## 순위 줄: 내 자리 = Company.rank (위에서 rank번째). 나머지는 라이벌을 매출이 큰 순서로 (balance rivals는 오름차순)
+## 순위 줄: 내 자리 = Company.rank (위에서 rank번째). 나머지는 라이벌을 매출이 큰 순서로 (rival_sales는 오름차순, v9: 창업 뒤 매주 자란 값)
 func _refresh_rank(b: Balance, s: GameState) -> void:
-	while rank_rows.size() < b.rivals.size() + 1:
+	var rivals := Company.rival_sales(b, s)
+	while rank_rows.size() < rivals.size() + 1:
 		rank_rows.append(_label(_rank_list, Feel.OFFICE_ROW_SIZE, Feel.COLOR_TEXT))
 	var rank := Company.rank(b, s)
 	_rank_next.text = tr("RANK_TOP") if rank == 1 else tr("RANK_NEXT") % Fmt.money(ceili(Company.next_gap(b, s)))
 	_rank_next.add_theme_color_override("font_color", Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_TEXT)
-	var rival := b.rivals.size() - 1
+	var rival := rivals.size() - 1
 	for row in rank_rows.size():
 		var l := rank_rows[row]
 		if row == rank - 1:
 			l.text = tr("RANK_ROW") % [row + 1, tr("RANK_ME"), Fmt.money(int(Company.hourly_sales(b, s)))]
 			l.add_theme_color_override("font_color", Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_STAR)
 		else:
-			l.text = tr("RANK_ROW") % [row + 1, tr("RIVAL_%d" % rival), Fmt.money(int(b.rivals[rival]))]
+			l.text = tr("RANK_ROW") % [row + 1, tr("RIVAL_%d" % rival), Fmt.money(int(rivals[rival]))]
 			l.add_theme_color_override("font_color", Feel.COLOR_TEXT)
 			rival -= 1
 
