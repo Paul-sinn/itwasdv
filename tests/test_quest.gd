@@ -6,13 +6,15 @@ const Driver = preload("res://scripts/core/driver.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Setting = preload("res://scripts/core/setting.gd")
+const Stats = preload("res://scripts/core/stats.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 
 var b: Balance = Balance.load_file()
 
-const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_setting", "star_3", "setting_street", "star_5",
-		"ecu_first", "warehouse_2", "level_5", "star_8", "setting_sport", "night_2", "star_10", "level_10", "warehouse_3",
+## v9 C2: 첫 3시간용 4개를 끼움 (first_ability, first_junk, parcels_100, first_upgrade. 순서·보상은 C3 시뮬로)
+const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_ability", "first_setting", "first_junk", "star_3", "parcels_100",
+		"first_upgrade", "setting_street", "star_5", "ecu_first", "warehouse_2", "level_5", "star_8", "setting_sport", "night_2", "star_10", "level_10", "warehouse_3",
 		"star_12", "star_15", "level_20", "setting_racing", "first_spare", "star_18", "found_agency", "first_helper", "tire_first",
 		"long_first", "turbo_first", "contract_first"]
 
@@ -21,9 +23,9 @@ func _quest_ids(events: Array) -> Array:
 	return events.filter(func(ev): return ev["type"] == "quest_done").map(func(ev): return ev["id"])
 
 
-## v5 C1 ⑨: 목록 22개 (v7a +3, v7b +3 = 28), 처음 차례·진행, 조건이 안 찼으면 아무 일 없음
+## v5 C1 ⑨: 목록 22개 (v7a +3, v7b +3, v9 +4 = 32), 처음 차례·진행, 조건이 안 찼으면 아무 일 없음
 func test_list_and_first() -> void:
-	check_eq(Quest.count(b), 28, "퀘스트 수")
+	check_eq(Quest.count(b), 32, "퀘스트 수")
 	var ids := []
 	for q in b.quests:
 		ids.append(q["id"])
@@ -41,8 +43,13 @@ func test_list_and_first() -> void:
 ## v5 C1 ⑨: 조건을 미리 넘긴 퀘스트는 check 한 번에 하나씩, 보상(돈·경험치)은 정확히 한 번, 다 끝나면 {}
 func test_all_in_order_one_per_check() -> void:
 	var s := GameState.new_game()
-	# 28개 조건을 전부 미리 채움 (v7a: 창업, 보조 트럭 1대, 타이어 돌림, v7b: 장거리 1바퀴, 터보 돌림, 계약 1개)
-	s.parcels_total = 20
+	# 32개 조건을 전부 미리 채움 (v7a: 창업, 보조 트럭 1대, 타이어 돌림, v7b: 장거리 1바퀴, 터보 돌림, 계약 1개,
+	# v9: 능력치 1포인트, 잡옵 도감 1칸, 배송 100건, 업그레이드 Lv1)
+	s.parcels_total = 100
+	s.ability_points = 1
+	s.abilities = { "unload": 1 }
+	s.junk_seen[Stats.cell("junk_ride", 0)] = 1
+	s.depot_upgrades = { "zone": 1 }
 	s.truck(0).star = 18
 	s.setting_rolls = 1
 	s.truck(0).part("cargo_box")["grade"] = 3
@@ -80,21 +87,25 @@ func test_all_in_order_one_per_check() -> void:
 
 ## v5 C1 ⑨: 종류별 조건 — 차례가 왔을 때 지금 값 ≥ target이면 끝남. 세팅 등급은 고른 뒤에만, 단계는 트럭 중 가장 높은 것
 func test_conditions_by_kind() -> void:
-	var cases := [   # [차례 번호, 상태를 바꾸는 함수, 바꾸기 전 진행, 바꾼 뒤 진행]
-		[0, func(s): s.parcels_total = 1, [0, 1], [1, 1]],
-		[2, func(s): s.truck(1).star = 1, [0, 1], [1, 1]],   # 트럭 1이 올라도
-		[3, func(s): s.setting_rolls = 1, [0, 1], [1, 1]],
-		[7, func(s): s.parts_rolled["ecu"] = true, [0, 1], [1, 1]],
-		[8, func(s): s.warehouse_level = 2, [1, 2], [2, 2]],
-		[9, func(s): s.driver_level = 5, [1, 5], [5, 5]],
-		[12, func(s): s.night_level = 2, [1, 2], [2, 2]],
-		[20, func(s): s.spares_bought = 1, [0, 1], [1, 1]],
+	var cases := [   # [퀘스트 id, 상태를 바꾸는 함수, 바꾸기 전 진행, 바꾼 뒤 진행]
+		["first_parcel", func(s): s.parcels_total = 1, [0, 1], [1, 1]],
+		["first_enhance", func(s): s.truck(1).star = 1, [0, 1], [1, 1]],   # 트럭 1이 올라도
+		["first_setting", func(s): s.setting_rolls = 1, [0, 1], [1, 1]],
+		["ecu_first", func(s): s.parts_rolled["ecu"] = true, [0, 1], [1, 1]],
+		["warehouse_2", func(s): s.warehouse_level = 2, [1, 2], [2, 2]],
+		["level_5", func(s): s.driver_level = 5, [1, 5], [5, 5]],
+		["night_2", func(s): s.night_level = 2, [1, 2], [2, 2]],
+		["first_spare", func(s): s.spares_bought = 1, [0, 1], [1, 1]],
+		["first_ability", func(s): s.abilities = { "kind": 1 }, [0, 1], [1, 1]],   # v9
+		["first_junk", func(s): s.junk_seen[Stats.cell("junk_gloss", 2)] = 3, [0, 1], [1, 1]],
+		["parcels_100", func(s): s.parcels_total = 100, [0, 100], [100, 100]],
+		["first_upgrade", func(s): s.depot_upgrades = { "box": 2 }, [0, 1], [2, 1]],
 	]
 	for c in cases:
 		var s := GameState.new_game()
 		s.trucks.append(TruckState.new())
-		s.quest_index = c[0]
-		var id: String = IDS[c[0]]
+		s.quest_index = IDS.find(c[0])
+		var id: String = c[0]
 		check_eq(Quest.progress(b, s), c[2], "%s 바꾸기 전 진행" % id)
 		check(not Quest.check(s, b), "%s: 조건 전에 끝남" % id)
 		c[1].call(s)
@@ -102,7 +113,7 @@ func test_conditions_by_kind() -> void:
 		check(Quest.check(s, b), "%s: 조건이 찼는데 안 끝남" % id)
 	# 세팅 등급: 돌려서 등급업이 떠도 고르기 전에는 안 셈
 	var s2 := GameState.new_game()
-	s2.quest_index = 5   # setting_street
+	s2.quest_index = IDS.find("setting_street")
 	var p := s2.truck(0).part("cargo_box")
 	p["pending"] = { "grade": 1, "lines": ["speed", "speed"] }
 	check(not Quest.check(s2, b), "고르기 전 새 상태로 끝남")

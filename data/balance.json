@@ -1,5 +1,5 @@
 {
-  "version": "0.20",
+  "version": "0.21",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -48,7 +48,7 @@
     "vip": { "unlock_star": 18, "pay_mult": 5, "share": 0.05 }
   },
   "rush": { "min_minutes": 30, "max_minutes": 60, "ring_seconds": 300, "parcels": 50, "pay_mult": 2 },
-  "weekly": { "target_parcels": 60000, "xp": 2000, "reward_hours": 24 },
+  "weekly": { "target_parcels": 60000, "xp": 2000, "reward_hours": 6 },
   "master": {
     "unlock_star": 10,
     "bonuses": { "destroy_cut": 0.3, "success_mult": 1.2, "double_step": 0.1 }
@@ -69,18 +69,25 @@
     "sales_share": [0.05, 0.07, 0.10]
   },
   "depot_upgrades": {
-    "zone": { "per_level": 0.01, "prices": [3700, 110000, 150000, 240000, 410000] },
-    "sort": { "per_level": 0.03, "prices": [790, 47000, 56000, 73000, 160000] },
-    "box": { "per_level": 0.4, "prices": [6500, 230000, 260000, 370000, 490000] }
+    "zone": { "per_level": 0.02, "prices": [3700, 110000, 150000, 240000, 410000] },
+    "sort": { "per_level": 0.06, "prices": [790, 47000, 56000, 73000, 160000] },
+    "box": { "per_level": 1, "prices": [6500, 230000, 260000, 370000, 490000] }
   },
   "wraps": [
     { "id": "stripe", "price": 8000000 },
     { "id": "flame", "price": 30000000 },
     { "id": "gold18", "achievement": "star_18" },
-    { "id": "bandage", "achievement": "first_destroy" }
+    { "id": "bandage", "achievement": "first_destroy" },
+    { "id": "rookie", "achievement": "tutorial_done" }
   ],
   "achievements": [
     { "id": "first_parcel", "kind": "parcels", "target": 1 },
+    { "id": "parcels_100", "kind": "parcels", "target": 100 },
+    { "id": "first_roll", "kind": "setting_rolls", "target": 1 },
+    { "id": "first_junk", "kind": "junk_book", "target": 1 },
+    { "id": "first_ability", "kind": "abilities", "target": 1 },
+    { "id": "first_upgrade", "kind": "upgrades", "target": 1 },
+    { "id": "tutorial_done", "kind": "quest_done", "quest": "star_5", "target": 1 },
     { "id": "parcels_10k", "kind": "parcels", "target": 10000 },
     { "id": "parcels_1m", "kind": "parcels", "target": 1000000 },
     { "id": "star_10", "kind": "best_star", "target": 10 },
@@ -115,7 +122,8 @@
     "staff_share": 0.3,
     "helper_prices": [5000000, 8000000],
     "city_xp_per_parcel": 15,
-    "rivals": [27000000, 28800000, 30700000, 32800000, 35000000, 37300000, 39800000, 42400000, 45300000, 48300000]
+    "rivals": [27000000, 28800000, 30700000, 32800000, 35000000, 37300000, 39800000, 42400000, 45300000, 48300000],
+    "rival_growth": 0
   },
   "setting": {
     "lines_by_grade": [1, 2, 3, 3, 3],
@@ -143,6 +151,10 @@
         "unlock": "agency",
         "unlock_star": 10,
         "options": ["speed", "fuel_cut", "long_speed", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
+      },
+      "side_step": {
+        "unlock": "agency",
+        "options": ["speed", "fuel_cut", "unload_speed", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
       }
     },
     "options": {
@@ -179,6 +191,11 @@
       "long_speed": {
         "kind": "own",
         "weight": 10,
+        "values": [0.04, 0.065, 0.105, 0.17, 0.26]
+      },
+      "unload_speed": {
+        "kind": "own",
+        "weight": 10,
         "values": [0.05, 0.08, 0.12, 0.2, 0.3]
       },
       "junk_ride": { "kind": "junk", "weight": 12 },
@@ -192,8 +209,12 @@
     { "id": "first_parcel", "kind": "parcels", "target": 1, "xp": 200, "money": 10000 },
     { "id": "parcels_20", "kind": "parcels", "target": 20, "xp": 200, "money": 20000 },
     { "id": "first_enhance", "kind": "star", "target": 1, "xp": 200, "money": 30000 },
+    { "id": "first_ability", "kind": "abilities", "target": 1, "xp": 200, "money": 30000 },
     { "id": "first_setting", "kind": "setting_rolls", "target": 1, "xp": 200, "money": 40000 },
+    { "id": "first_junk", "kind": "junk_book", "target": 1, "xp": 200, "money": 40000 },
     { "id": "star_3", "kind": "star", "target": 3, "xp": 200, "money": 50000 },
+    { "id": "parcels_100", "kind": "parcels", "target": 100, "xp": 200, "money": 50000 },
+    { "id": "first_upgrade", "kind": "upgrades", "target": 1, "xp": 200, "money": 50000 },
     { "id": "setting_street", "kind": "setting_grade", "target": 1, "xp": 300, "money": 100000 },
     { "id": "star_5", "kind": "star", "target": 5, "xp": 300, "money": 150000 },
     { "id": "ecu_first", "kind": "part_rolled", "target": 1, "part": "ecu", "xp": 300, "money": 150000 },

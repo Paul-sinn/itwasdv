@@ -36,7 +36,7 @@ func test_real_file_shape() -> void:
 	keys.sort()
 	check_eq(keys, ["abilities", "achievements", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "master", "offline", "quests", "routes", "rush", "setting", "special",
 			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements)")
-	check_eq(d["version"], "0.20", "version")
+	check_eq(d["version"], "0.21", "version")
 	check(not d["engine"].has("cost_hours"), "engine.cost_hours 가 남아 있음")
 	check_eq(d["offline"].keys(), ["ignore_under_seconds"], "offline 묶음에는 ignore_under_seconds만 (cap_hours·rate는 depot 표로)")
 
@@ -204,7 +204,8 @@ func test_v5_numbers_match_spec() -> void:
 		["star_18", "star", 18, "", 1000, 1500000],
 	]
 	var got := []
-	for q in b.quests.slice(0, 22):   # v7a 3개는 test_company
+	var v9 := ["first_ability", "first_junk", "parcels_100", "first_upgrade"]   # v9 C2에 끼운 첫 3시간용 (test_v9.gd)
+	for q in b.quests.filter(func(q): return not v9.has(q["id"])).slice(0, 22):   # v7a 3개는 test_company
 		got.append([q["id"], q["kind"], q["target"], q["part"], q["xp"], q["money"]])
 	check_eq(got, want, "퀘스트 22개")
 	note("driver: 배송 %d, 첫 달성 %d (단계 %s), base %s, 지수 %s, 포인트 %d (+%d), 만렙 %d"
@@ -265,22 +266,25 @@ func test_v5_bad_values_are_reported() -> void:
 	d["quests"][2]["kind"] = "dance"
 	d["quests"][3]["target"] = 0
 	d["quests"][4]["money"] = -5
-	d["quests"][5]["target"] = 5      # 세팅 등급 5는 없음
-	d["quests"][7]["part"] = "wing"
+	var grade_q: int = d["quests"].map(func(q): return q["id"]).find("setting_street")
+	var part_q: int = d["quests"].map(func(q): return q["id"]).find("ecu_first")
+	d["quests"][grade_q]["target"] = 5      # 세팅 등급 5는 없음
+	d["quests"][part_q]["part"] = "wing"
 	var b: Balance = Balance.from_dict(d)
 	for part in ["driver.max_level = 1", "driver.exponent = -1", "driver.star_milestones[1] = 10 (앞 값 10보다 커야 함)",
 			"depot.warehouse_hours[1] = 3", "depot.night_rates[1] = 1.5", "depot.night_prices 길이가 2개",
 			"depot.warehouse_max_level_solo = 5", "offline.ignore_under_seconds = -1",
 			"quests[1].id = first_parcel", "quests[2].kind = dance", "quests[3].target = 0", "quests[4].money = -5",
-			"quests[5].target = 5", "quests[7].part = wing"]:
+			"quests[%d].target = 5" % grade_q, "quests[%d].part = wing" % part_q]:
 		check(_has_error(b, part), "못 찾음: %s" % part)
 	note("찾은 문제: " + " / ".join(b.errors))
 	var d2 := real_balance_dict()
 	d2["driver"]["star_milestones"] = [10, 31]
-	d2["quests"][15]["target"] = 4     # 창고 Lv4는 대리점부터라 못 끝냄
+	var house_q: int = d2["quests"].map(func(q): return q["id"]).find("warehouse_3")
+	d2["quests"][house_q]["target"] = 4     # 창고 Lv4는 대리점부터라 못 끝냄
 	var b2: Balance = Balance.from_dict(d2)
 	check(_has_error(b2, "driver.star_milestones[1] = 31"), "max_star 넘는 보너스 단계를 못 찾음")
-	check(_has_error(b2, "quests[15].target = 4"), "대리점 전에 못 사는 창고 Lv4 퀘스트를 못 찾음")
+	check(_has_error(b2, "quests[%d].target = 4" % house_q), "대리점 전에 못 사는 창고 Lv4 퀘스트를 못 찾음")
 
 
 func _has_error(b: Balance, part: String) -> bool:

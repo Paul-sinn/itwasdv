@@ -20,7 +20,7 @@ const SUM_EPSILON := 1e-9
 const SETTING_GRADES := 5
 const OPTION_KINDS := ["common", "own", "junk"]
 const QUEST_KINDS := ["parcels", "star", "setting_rolls", "setting_grade", "part_rolled", "spares_bought", "warehouse", "night", "level",
-		"agency", "helpers", "long_laps", "contracts"]
+		"agency", "helpers", "long_laps", "contracts", "abilities", "upgrades", "junk_book"]
 ## 회사 단계 앞 두 개 (코드가 번호로 씀: GameState.company_stage 0 = 개인 기사, 1 = 대리점). 그 뒤 단계는 세율표 공개용
 const STAGES_START := ["solo", "agency"]
 ## 기사 능력치 id (v5b). trip.gd가 이 id로 효과를 읽어서 json에 다 있어야 하고, 모르는 id는 막는다 (효과 없이 포인트만 먹지 않게)
@@ -34,8 +34,9 @@ const ROUTE_IDS := ["town", "city", "long"]
 ## 물류센터 업그레이드 id (v8a, upgrade.gd IDS와 같음). trip.gd가 이 id로 읽어서 묶음이 있으면 다 있어야 함
 const UPGRADE_IDS := ["zone", "sort", "box"]
 ## 업적 조건 종류 (v8a). achievement.gd가 이 kind로 지금 값을 읽음
+## v9: setting_rolls·abilities·upgrades (퀘스트와 같은 값), quest_done (그 업적의 "quest" 퀘스트를 끝냈나: 튜토리얼 완료)
 const ACHIEVEMENT_KINDS := ["parcels", "best_star", "destroys", "insured_saves", "setting_grade", "junk_triples", "junk_book", "level",
-		"agency", "helpers", "contracts", "master_visits", "rank_first"]
+		"agency", "helpers", "contracts", "master_visits", "rank_first", "setting_rolls", "abilities", "upgrades", "quest_done"]
 
 ## 읽기/검사에서 나온 문제들. 비어 있으면 정상.
 var errors: PackedStringArray = PackedStringArray()
@@ -119,7 +120,7 @@ var depot_upgrades: Dictionary = {}
 
 ## 랩핑 (v8a: wrap.gd). json 순서. { "id": String, "price": int (보상용이면 -1), "achievement": String (구매용이면 "") }
 var wraps: Array = []
-## 업적 (v8a: achievement.gd). json 순서. { "id": String, "kind": String, "target": int }
+## 업적 (v8a: achievement.gd). json 순서. { "id": String, "kind": String, "target": int, "quest": String (quest_done만, 아니면 "") }
 var achievements: Array = []
 
 # --- contracts (기업 계약 v7b: contract.gd). [k] = k번째 계약 (길이 = 맺을 수 있는 계약 수) ---
@@ -133,7 +134,8 @@ var agency_price: int                     ## 대리점 창업 가격
 var staff_share: float                    ## 보조 트럭이 번 돈에서 떼는 직원 몫 비율
 var helper_prices: PackedInt64Array       ## [이미 산 보조 트럭 수] = 다음 보조 트럭 값 (길이 = 살 수 있는 보조 트럭 수)
 var city_xp_per_parcel: int               ## 대리점(시내) 뒤 내 트럭 배송 1건 경험치
-var rivals: PackedFloat64Array            ## 순위표 라이벌 시간당 매출 (오름차순)
+var rivals: PackedFloat64Array            ## 순위표 라이벌 시간당 매출 (오름차순). 창업한 주의 값
+var rival_growth: float                   ## 창업한 주부터 라이벌 매출이 매주 × (1 + 이것) (복리, v9 Company.rival_sales)
 
 # --- depot (창고 확장·야간 배송팀). [레벨-1] ---
 var warehouse_hours: PackedFloat64Array   ## 꺼둔 동안 쌓이는 최대 시간
@@ -274,7 +276,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 			var u: Dictionary = d["depot_upgrades"][id]
 			b.depot_upgrades[id] = { "per_level": float(u["per_level"]), "prices": PackedInt64Array(u["prices"]) }
 	for a in d["achievements"]:
-		b.achievements.append({ "id": a["id"], "kind": a["kind"], "target": int(a["target"]) })
+		b.achievements.append({ "id": a["id"], "kind": a["kind"], "target": int(a["target"]), "quest": a.get("quest", "") })
 	for w in d["wraps"]:
 		b.wraps.append({ "id": w["id"], "price": int(w.get("price", -1)), "achievement": w.get("achievement", "") })
 	b.contract_reputation = PackedInt64Array(d["contracts"]["reputation"])
@@ -287,6 +289,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.helper_prices = PackedInt64Array(company["helper_prices"])
 	b.city_xp_per_parcel = int(company["city_xp_per_parcel"])
 	b.rivals = PackedFloat64Array(company["rivals"])
+	b.rival_growth = float(company["rival_growth"])
 	var depot: Dictionary = d["depot"]
 	b.warehouse_hours = PackedFloat64Array(depot["warehouse_hours"])
 	b.warehouse_prices = PackedInt64Array(depot["warehouse_prices"])
@@ -414,9 +417,10 @@ static func validate(d: Dictionary) -> PackedStringArray:
 	var contract_count := _validate_contracts(d["contracts"], errs)
 	if d.has("depot_upgrades"):
 		_validate_upgrades(d["depot_upgrades"], errs)
-	_validate_wraps(d["wraps"], _validate_achievements(d["achievements"], errs), errs)
+	var quest_ids: Array = d["quests"].filter(func(q): return typeof(q) == TYPE_DICTIONARY).map(func(q): return q.get("id"))
+	_validate_wraps(d["wraps"], _validate_achievements(d["achievements"], quest_ids, errs), errs)
 	var max_level := _validate_driver(driver, max_star, errs)
-	_validate_quests(d["quests"], max_star, max_level, setting, depot, d["company"], contract_count, errs)
+	_validate_quests(d["quests"], max_star, max_level, setting, depot, d["company"], contract_count, d.has("depot_upgrades"), errs)
 	return errs
 
 
@@ -461,7 +465,8 @@ static func _validate_upgrades(u, errs: PackedStringArray) -> void:
 
 
 ## "achievements" 목록 검사 (업적 v8a): 칸마다 { id(빈 글자 아님, 겹치지 않음), kind(ACHIEVEMENT_KINDS), target(1 이상 정수) }. 맞는 id들을 돌려줌
-static func _validate_achievements(list: Array, errs: PackedStringArray) -> Array:
+## quest_done이면 "quest"가 quests에 있는 퀘스트 id여야 함 (v9)
+static func _validate_achievements(list: Array, quest_ids: Array, errs: PackedStringArray) -> Array:
 	var ids := []
 	for i in list.size():
 		var a = list[i]
@@ -476,6 +481,8 @@ static func _validate_achievements(list: Array, errs: PackedStringArray) -> Arra
 			ids.append(id)
 		if not ACHIEVEMENT_KINDS.has(a.get("kind")):
 			errs.append("%s.kind = %s (%s 중 하나여야 함)" % [where, a.get("kind"), "/".join(ACHIEVEMENT_KINDS)])
+		elif a["kind"] == "quest_done" and not quest_ids.has(a.get("quest")):
+			errs.append("%s.quest = %s (quests 에 있는 퀘스트 id여야 함)" % [where, a.get("quest")])
 		_check_number(a, where, "target", errs, "1 이상의 정수여야 함", func(v): return v >= 1.0 and v == floorf(v))
 	return ids
 
@@ -622,6 +629,7 @@ static func _validate_company(c: Dictionary, errs: PackedStringArray) -> bool:
 		errs.append("company.rivals 가 없거나 빈 목록")
 	elif _check_list(c, "company", "rivals", rivals.size(), "", errs, "0보다 커야 함", func(v): return v > 0.0):
 		_check_not_decreasing(rivals, "company.rivals", errs)
+	_check_number(c, "company", "rival_growth", errs, "0 이상 1 미만이어야 함", func(v): return v >= 0.0 and v < 1.0)
 	return stages_ok
 
 
@@ -668,8 +676,9 @@ static func _validate_depot(depot: Dictionary, errs: PackedStringArray) -> void:
 
 
 ## "quests" 목록 검사 (다음 할 일 v5). 끝낼 수 없는 퀘스트가 있으면 그 뒤가 영영 막히므로 target이 닿을 수 있는 값인지도 본다
+## v9: abilities(찍은 능력치 합)·upgrades(물류센터 업그레이드 레벨 합: depot_upgrades 묶음이 있어야 함)·junk_book(잡옵 도감 칸 수)
 static func _validate_quests(list: Array, max_star: int, max_level: int, setting: Dictionary, depot: Dictionary, company: Dictionary,
-		contract_count: int, errs: PackedStringArray) -> void:
+		contract_count: int, has_upgrades: bool, errs: PackedStringArray) -> void:
 	var whole := func(v): return v >= 0.0 and v == floorf(v)
 	var parts = setting.get("parts")
 	var nights = depot.get("night_rates")
@@ -683,6 +692,8 @@ static func _validate_quests(list: Array, max_star: int, max_level: int, setting
 		"helpers": company["helper_prices"].size() if typeof(company.get("helper_prices")) == TYPE_ARRAY else 0,
 		"long_laps": -1,
 		"contracts": contract_count,
+		"abilities": -1, "junk_book": -1,
+		"upgrades": -1 if has_upgrades else 0,
 	}
 	var seen := {}
 	for i in list.size():

@@ -6,11 +6,20 @@ extends RefCounted
 const Balance = preload("res://scripts/core/balance.gd")
 const Driver = preload("res://scripts/core/driver.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
+const Stats = preload("res://scripts/core/stats.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 
 
 static func count(b: Balance) -> int:
 	return b.quests.size()
+
+
+## 퀘스트 id의 순서 번호 (0부터), 없으면 −1
+static func index_of(b: Balance, id: String) -> int:
+	for k in b.quests.size():
+		if b.quests[k]["id"] == id:
+			return k
+	return -1
 
 
 ## 지금 차례 퀘스트의 묶음 { id, kind, target, part, xp, money }. 다 끝났으면 {}
@@ -76,4 +85,10 @@ static func value_of(state: GameState, q: Dictionary) -> int:
 			return state.long_laps
 		"contracts":   # 맺은 기업 계약 수 (v7b)
 			return state.contracts.size()
+		"abilities":   # 지금 찍은 능력치 포인트 합 (v9)
+			return state.abilities.values().reduce(func(a, x): return a + x, 0)
+		"upgrades":   # 물류센터 업그레이드 레벨 합 (v9)
+			return state.depot_upgrades.values().reduce(func(a, x): return a + x, 0)
+		"junk_book":   # 잡옵 도감에 채운 칸 수 (v9. 세팅 결과에 처음 뜬 잡옵 = 1)
+			return Stats.junk_book_count(state)
 	return 0   # balance.gd가 모르는 kind를 막으므로 여기 안 옴

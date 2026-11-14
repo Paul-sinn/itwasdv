@@ -21,7 +21,8 @@
 ##   (형식 12) trucks[].route, trucks[].lap_route (""/"long"), long_laps, long_unlocked, contracts [ 시간당 금액 ], contract_carry, today_contract
 ##   (형식 13) depot_upgrades { 업그레이드 id: 레벨 }, wraps [ 랩핑 id ], trucks[].wrap, stats { 통계 칸: 숫자 },
 ##            junk_seen { "옵션/등급": 본 횟수 }, junk_triples [ "옵션/등급" ], achievements_done [ 업적 id ]
-##   (형식 14) 주간 방문 visit_week, visit_who, visit_weekday, visit_status, visit_cooldown { 명장·마술사 id: 주 번호 }, visit_cards [ NPC id ]
+##   (형식 14) 주간 방문 visit_week, visit_who, visit_weekday, visit_status, visit_cooldown { 명장·마술사 id: 주 번호 }, visit_cards [ NPC id ],
+##            agency_week (창업한 주. 대리점인데 없으면 다음 Master.tick이 그 주로)
 ## 모르는 키는 버리고 범위 밖 값은 자른다. 음수 돈·스페어, 빠진 칸, 틀린 모양은 깨진 저장.
 ## 세팅: 모르는 부품·그 부품에 없는 옵션 id는 버리고, 등급·카운터는 범위로 자르고, 줄은 그 등급 줄 수까지 (앞에서부터).
 ## 형식 5 칸: 숫자가 아니면 깨진 저장, 숫자는 범위로 자름 (레벨 1~만렙, 경험치 0~다음 레벨 필요량−1, 창고·야간팀 1~표 끝,
@@ -30,7 +31,7 @@
 ## 형식 8 칸: 숫자·참거짓이 아니면 깨진 저장. 주간 진행 0 이상, 급송 남은 건수 0~rush.parcels, 벨 남은 초 0~ring_seconds,
 ##   다음 벨까지 −1(안 굴림)~max_minutes분으로 자름. 주 번호는 정수면 그대로 (시계 조작 허용).
 ## 형식 9 칸: 참거짓·글자가 아니면 깨진 저장. 모르는 보너스 id는 "".
-## 형식 10 칸: 숫자·참거짓이 아니면 깨진 저장. 회사 단계 0~1(대리점), 오늘 집계 0 이상으로 자름. 날짜 번호는 정수면 그대로.
+## 형식 10 칸: 숫자·참거짓이 아니면 깨진 저장. 회사 단계 0~1(대리점), 오늘 집계 0 이상으로 자름. 날짜 번호·창업 주(형식 14)는 정수면 그대로.
 ##   트럭은 1 + company.helper_prices 길이(3대)까지 (넘으면 뒤를 버림).
 ## 형식 11 칸: 숫자·참거짓·글자가 아니면 깨진 저장. 고급 스페어 0 이상, 모르는 보험사 이벤트는 "". 날짜 번호는 정수면 그대로 (시계 조작 허용).
 ## 형식 12 칸: 글자·숫자·참거짓이 아니면 깨진 저장. 노선은 "long" 말고는 "" (기본), 장거리를 못 가는 트럭(대리점 전·+10 아래)은 ""로.
@@ -85,7 +86,7 @@ const PROGRESS_INTS := ["driver_level", "driver_xp", "ability_points", "reputati
 ## 형식 9에 더한 명장 칸 중 남은 것 (GameState 변수 이름 그대로). 읽기는 _v9_from
 const MASTER_FIELDS := ["master_unlocked", "master_bonus"]
 ## 형식 10에 더한 회사 칸 (GameState 변수 이름 그대로). 읽기는 _v10_from
-const COMPANY_FIELDS := ["company_stage", "today_day", "today_sales", "today_staff", "today_tax", "rank_first_done"]
+const COMPANY_FIELDS := ["company_stage", "today_day", "today_sales", "today_staff", "today_tax", "rank_first_done", "agency_week"]
 ## 형식 11에 더한 칸 중 남은 것 (GameState 변수 이름 그대로). 읽기는 _v11_from
 const VISITOR_FIELDS := ["premium_spares", "use_premium", "visitor_day", "insurer_event", "insured_day"]
 ## 형식 14 주간 방문 칸 (GameState 변수 이름 그대로). 읽기는 _v14_from
@@ -433,7 +434,7 @@ static func _v10_from(d: Dictionary, b: Balance, s: GameState) -> String:
 			continue
 		if not _is_finite_number(v):
 			return "%s 가 숫자가 아님: %s" % [key, v]
-		s.set(key, floori(v) if key == "today_day" else clampi(floori(v), 0, MAX_WHOLE))
+		s.set(key, floori(v) if key == "today_day" or key == "agency_week" else clampi(floori(v), 0, MAX_WHOLE))
 	s.company_stage = mini(s.company_stage, GameState.AGENCY)
 	s.trucks = s.trucks.slice(0, 1 + b.helper_prices.size())
 	return ""

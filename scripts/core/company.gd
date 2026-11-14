@@ -1,4 +1,6 @@
 ## 회사 (v7a): 대리점 창업, 보조 트럭 사기, 세금 비율, 순위표, 오늘 집계.
+## v9 라이벌 성장: 라이벌 매출 = json rivals × (1 + rival_growth)^(창업한 주부터 지금 주까지 주 수) (rival_sales. 순위·1위 판정도 이 값).
+##   창업 주 = state.agency_week (found가 지금 주로, 모르는 옛 저장은 Master.tick이 그 주로). 지금 주 = state.weekly_week (Master.tick이 채움)
 ## 화면 없이 돌아가는 계산 코드. (scripts/core 규칙) 굴리기 없음.
 ## 배송마다 직원 몫·세금을 떼는 것과 오늘 집계에 더하는 것은 trip.gd (_split), 날짜가 바뀌면 0으로는 master.gd tick.
 ## 회사 단계: GameState.company_stage (0 개인 기사, 1 대리점). 트럭 0 = 내 트럭, 1~ = 보조 트럭.
@@ -36,6 +38,7 @@ static func found(b: Balance, state: GameState) -> bool:
 		return false
 	state.money -= b.agency_price
 	state.company_stage = GameState.AGENCY
+	state.agency_week = state.weekly_week   # tick 전이라 −1이면 다음 Master.tick이 그 주로
 	state.add_event({ "type": "agency_founded" })
 	return true
 
@@ -77,7 +80,7 @@ static func hourly_sales(b: Balance, state: GameState) -> float:
 
 
 ## 켜 둔 동안 시간당 내 돈: 모든 트럭 Trip.hourly_net 합 (직원 몫·세금 뗀 뒤, 급송 뺌) + 기업 계약 × (1 − 세율) (v7b).
-## "N원 모자람 · 약 N분 뒤"는 이 값을 Economy.seconds_to_afford(price, money, hourly)에 넘긴다. 주간 목표 돈 보상(24시간치)도 이 값
+## "N원 모자람 · 약 N분 뒤"는 이 값을 Economy.seconds_to_afford(price, money, hourly)에 넘긴다. 주간 목표 돈 보상(weekly.reward_hours 6시간치)도 이 값
 static func hourly_net(b: Balance, state: GameState) -> float:
 	var sum := Contract.hourly(b, state) * (1.0 - tax_rate(b, state))
 	for i in state.trucks.size():
@@ -85,24 +88,37 @@ static func hourly_net(b: Balance, state: GameState) -> float:
 	return sum
 
 
-## 순위 1~(라이벌 수 + 1). 나보다 매출이 큰 라이벌 수 + 1 (같으면 내가 앞). 대리점 전이면 0
+## 순위표 라이벌 시간당 매출 (json rivals 순서 = 오름차순). 창업한 주부터 매주 × (1 + rival_growth) (복리, 꺼둔 주 포함).
+## 대리점 전·창업 주를 모름·시계가 창업 주보다 앞이면 json 그대로
+static func rival_sales(b: Balance, state: GameState) -> PackedFloat64Array:
+	var weeks := 0
+	if state.company_stage >= GameState.AGENCY and state.agency_week >= 0:
+		weeks = maxi(0, state.weekly_week - state.agency_week)
+	var mult := pow(1.0 + b.rival_growth, weeks)
+	var out := PackedFloat64Array()
+	for r in b.rivals:
+		out.append(r * mult)
+	return out
+
+
+## 순위 1~(라이벌 수 + 1). 나보다 매출이 큰 라이벌 수 + 1 (같으면 내가 앞). 대리점 전이면 0. 라이벌은 자란 값 (rival_sales)
 static func rank(b: Balance, state: GameState) -> int:
 	if state.company_stage < GameState.AGENCY:
 		return 0
 	var mine := hourly_sales(b, state)
 	var ahead := 0
-	for r in b.rivals:
+	for r in rival_sales(b, state):
 		if r > mine:
 			ahead += 1
 	return ahead + 1
 
 
-## 바로 위 순위까지 모자란 시간당 매출. 1위거나 대리점 전이면 0
+## 바로 위 순위까지 모자란 시간당 매출 (자란 라이벌 기준). 1위거나 대리점 전이면 0
 static func next_gap(b: Balance, state: GameState) -> float:
 	if state.company_stage < GameState.AGENCY:
 		return 0.0
 	var mine := hourly_sales(b, state)
-	for r in b.rivals:   # 오름차순 (balance.gd가 검사)
+	for r in rival_sales(b, state):   # 오름차순 (balance.gd가 검사, 같은 배수라 그대로)
 		if r > mine:
 			return r - mine
 	return 0.0

@@ -69,7 +69,7 @@ func test_json_matches_spec() -> void:
 			"special (대형 +15 ×3 10%, VIP +18 ×5 5%)")
 	check_eq([b.rush_min_minutes, b.rush_max_minutes, b.rush_ring_seconds, b.rush_parcels, b.rush_pay_mult], [30.0, 60.0, 300.0, 50, 2.0],
 			"rush (v7-bal: 벨 300초, 50건)")
-	check_eq([b.weekly_target, b.weekly_xp, b.weekly_reward_hours], [60000, 2000, 24.0], "weekly (v7-bal: 6만 건, 보상 하루치 24시간)")
+	check_eq([b.weekly_target, b.weekly_xp, b.weekly_reward_hours], [60000, 2000, 6.0], "weekly (v7-bal: 6만 건, v9 Q27-1: 보상 6시간치)")
 
 
 ## ① +14 전부 보통, +15 대형 약 10%, +18 VIP 약 5%·대형 약 9.5%, 퍼져서 +15면 VIP 0 (10만 건씩, 1%p 안)
@@ -245,7 +245,7 @@ func test_rush() -> void:
 	note("벨 간격 1만 번: %.1f ~ %.1f초, 평균 %.1f초 / 20시간 한 번에 벨 %d번" % [lo, hi, sum / 10000.0, calls])
 
 
-## ⑤ 주간: 켜 둔·꺼둔 배송을 다 셈, 목표에 닿으면 돈(하루치 = 시간당 내 돈 × 24) +·경험치 +2000·알림 한 번, 같은 주 두 번 안 줌,
+## ⑤ 주간: 켜 둔·꺼둔 배송을 다 셈, 목표에 닿으면 돈(v9 ⑪: 시간당 내 돈 × 6시간치) +·경험치 +2000·알림 한 번, 같은 주 두 번 안 줌,
 ##    주가 바뀌면 0
 func test_weekly() -> void:
 	# 주 번호·요일: 월요일 0시에 바뀜
@@ -274,8 +274,8 @@ func test_weekly() -> void:
 	Master.tick(w, b100, MON_1116, _rng(10))
 	w.take_events()
 	var xp0 := _total_xp(w)
-	var reward := floori(Company.hourly_net(b100, w) * 24.0)
-	check_eq(Weekly.reward_money(b100, w), reward, "reward_money = floor(시간당 내 돈 × 24)")
+	var reward := floori(Company.hourly_net(b100, w) * 6.0)
+	check_eq(Weekly.reward_money(b100, w), reward, "reward_money = floor(시간당 내 돈 × 6) (v9 ⑪)")
 	check(reward > 0, "하루치 보상이 0원")
 	var money0 := w.money
 	var earned := 0
@@ -303,7 +303,7 @@ func test_weekly() -> void:
 	var a := _game(10)
 	a.company_stage = GameState.AGENCY
 	a.trucks.append(TruckState.new())
-	check_eq(Weekly.reward_money(b, a), floori((Trip.hourly_net(b, a, 0) + Trip.hourly_net(b, a, 1)) * 24.0), "보조 트럭 포함 하루치")
+	check_eq(Weekly.reward_money(b, a), floori((Trip.hourly_net(b, a, 0) + Trip.hourly_net(b, a, 1)) * 6.0), "보조 트럭 포함 6시간치")
 	# 꺼둔 동안 배송으로도 달성, 주가 바뀐 뒤 켜면 새 주에 (Master.tick을 먼저)
 	var o := _game(10)
 	Master.tick(o, b100, MON_1116, _rng(11))

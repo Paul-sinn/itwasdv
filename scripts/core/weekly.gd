@@ -1,4 +1,4 @@
-## 주간 배송 목표 (v6b): 그 주에 배송 N건 (모든 트럭, 꺼둔 동안 포함) → 돈(하루치 수입, v7-bal) + 경험치, 한 주에 한 번.
+## 주간 배송 목표 (v6b): 그 주에 배송 N건 (모든 트럭, 꺼둔 동안 포함) → 돈(시간당 수입 × reward_hours, v9: 6시간치) + 경험치, 한 주에 한 번.
 ## 화면 없이 돌아가는 계산 코드. (scripts/core 규칙) 굴리기 없음.
 ## 배송을 세는 곳: trip.gd (켜 둔 동안 배송마다, 꺼둔 동안 합). 주가 바뀌는 것: master.gd tick → roll_week (현지 시각 기준)
 ## 켤 때는 Master.tick(지금)을 Trip.apply_offline보다 먼저 불러야 꺼둔 동안 배송이 새 주에 들어간다
@@ -27,7 +27,7 @@ static func is_done(state: GameState) -> bool:
 	return state.weekly_done
 
 
-## 지금 달성하면 받을 돈 = floor(켜 둔 동안 시간당 내 돈(Company.hourly_net) × weekly.reward_hours(24)). 화면 표시용이자 실제 보상
+## 지금 달성하면 받을 돈 = floor(켜 둔 동안 시간당 내 돈(Company.hourly_net) × weekly.reward_hours(v9: 6)). 화면 표시용이자 실제 보상
 static func reward_money(b: Balance, state: GameState) -> int:
 	return floori(Company.hourly_net(b, state) * b.weekly_reward_hours)
 
