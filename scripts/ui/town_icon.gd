@@ -1,4 +1,5 @@
 ## 띠 오른쪽 위 작은 아이콘 (v7-bal): 편지봉투(NPC가 온 날. 느낌표 = 아직 안 열어 봄) / 전화(급송 벨. 아래 남은 시간 막대).
+## v9: 전화는 주간 예고 전화도 같이 씀 (그때는 막대 없음: bar = false)
 ## 임시 그림 (코드로 그리는 도형, 글자 없음). 누르면 pressed. 크기·자리는 town.gd가 동네 글자 배수에 맞춰 정함.
 ## 그림은 설계 크기(Feel.TOWN_ICON_SIZE) 좌표로 그리고 지금 크기만큼 늘림
 extends Control
@@ -10,6 +11,7 @@ signal pressed
 var kind := "letter"   ## "letter" / "phone"
 var alert := false     ## 편지봉투 느낌표 (set_alert)
 var ratio := 1.0       ## 전화 벨 남은 시간 비율 1 → 0 (set_ratio)
+var bar := true        ## 전화 아래 남은 시간 막대 (급송 벨일 때만. set_bar)
 
 
 func _init(k: String) -> void:
@@ -32,6 +34,12 @@ func set_alert(on: bool) -> void:
 		queue_redraw()
 
 
+func set_bar(on: bool) -> void:
+	if bar != on:
+		bar = on
+		queue_redraw()
+
+
 func set_ratio(r: float) -> void:
 	r = clampf(r, 0.0, 1.0)
 	if not is_equal_approx(ratio, r):
@@ -50,9 +58,10 @@ func _draw() -> void:
 		draw_arc(c, rad, PI, TAU, 12, Feel.COLOR_TEXT, s.y * 0.16, true)
 		for side in [-1.0, 1.0]:
 			draw_rect(Rect2(c.x + side * rad - s.x * 0.1, c.y - s.y * 0.04, s.x * 0.2, s.y * 0.2), Feel.COLOR_TEXT)
-		var bar := s.y * Feel.TOWN_ICON_BAR
-		draw_rect(Rect2(0, s.y - bar, s.x, bar), Feel.COLOR_RUSH_BAR_BG)
-		draw_rect(Rect2(0, s.y - bar, s.x * ratio, bar), Feel.COLOR_RUSH_BG)
+		if bar:
+			var h := s.y * Feel.TOWN_ICON_BAR
+			draw_rect(Rect2(0, s.y - h, s.x, h), Feel.COLOR_RUSH_BAR_BG)
+			draw_rect(Rect2(0, s.y - h, s.x * ratio, h), Feel.COLOR_RUSH_BG)
 	else:
 		# 봉투 (오른쪽 위에 느낌표 자리를 남김): 종이 + 테두리 + 접힌 덮개 V
 		var body := Rect2(0, s.y * 0.22, s.x * 0.84, s.y * 0.78)

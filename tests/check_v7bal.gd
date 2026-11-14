@@ -90,16 +90,15 @@ func _run() -> void:
 	quit(0 if fails.is_empty() else 1)
 
 
-## ①: 명장 날 편지봉투 (진짜 Master.is_visiting)
+## ①: 명장 날 편지봉투 (v9: 명장도 주간 방문. 진짜 Visitor.today == "master")
 func _letter_master(b: Balance) -> void:
 	Save.delete_file(TEST_SAVE)
 	var m := await _launch(b)
 	var town = m.town
 	var letter = town.letter_button
 	var none_before: bool = not letter.visible
-	m.state.master_unlocked = true
-	Master.set_day(m.state, Master.weekday(now), now)   # 준비: 오늘이 명장 요일
-	await _frames(3)
+	await _visit(m, "master")   # 준비: 이번 주 손님 = 명장, 고른 요일 = 오늘
+	await _frames(1)
 	var bad_small := []
 	for size: Vector2i in SMALL_SIZES:
 		root.size = size
@@ -108,7 +107,7 @@ func _letter_master(b: Balance) -> void:
 			bad_small.append("%s 봉투 %s 느낌표 %s" % [size, letter.get_global_rect(), letter.alert])
 	root.size = Feel.SMALL_SIZE
 	await _frames(2)
-	_report(none_before and bad_small.is_empty() and Master.is_visiting(m.state, now) and Visitor.today(m.state) == "",
+	_report(none_before and bad_small.is_empty() and Visitor.today(m.state) == "master",
 			"① NPC 없으면 봉투 없음 → 명장 날 작은 화면 3가지에서 오른쪽 위 봉투 + 느낌표 (동네 안·보이는 곳 안) %s" % [bad_small])
 
 	var d = m.npc_dialog
@@ -299,10 +298,7 @@ func _visitors(b: Balance) -> void:
 	_click(letter.get_global_rect().get_center())
 	await _frames(2)
 	var open_before: bool = d.visible
-	m.now_local_override = now + 4 * DAY
-	m.state.visitor_next["insurer"] = day + 30   # 준비: 다음 날 아무도 안 오게
-	m.state.visitor_next["magician"] = day + 30
-	m.state.visitor_next["dealer"] = day + 30
+	m.now_local_override = now + 4 * DAY   # 일요일: 이번 주 방문은 이미 받음 → 아무도 안 옴
 	await _frames(3)
 	var up_next: String = st._up.text
 	_report(mag_alert and mag_dialog and mag_up and not up_next.contains("마술사"),
@@ -546,12 +542,7 @@ func _lang_and_fit(b: Balance) -> void:
 		for who in ["insurer", "magician", "dealer", "master"]:
 			m.now_local_override = now + day_i * DAY
 			day_i += 1
-			if who == "master":
-				m.state.visitor_next = { "insurer": _day_of(m) + 20, "magician": _day_of(m) + 20, "dealer": _day_of(m) + 20 }
-				Master.set_day(m.state, Master.weekday(m.now_local()), m.now_local())
-				await _frames(3)
-			else:
-				await _visit(m, who, "recovery" if who == "insurer" else "")
+			await _visit(m, who, "recovery" if who == "insurer" else "")
 			_click(letter.get_global_rect().get_center())
 			await _frames(3)
 			texts.append_array(_visible_texts(d))
@@ -641,13 +632,16 @@ func _fit_engine(m: Node, b: Balance, bad: Array, what: String) -> void:
 	await _frames(2)
 
 
-## 준비: 오늘(main.now_local) 특별 NPC id가 오게 (명장 요일은 안 고름, 다른 NPC는 먼 날) → 진짜 프레임으로 Visitor.tick.
+## 준비: 오늘(main.now_local) NPC id가 오게 (v9: 이번 주 손님 = id, 고른 요일 = 오늘, 아직 방문 전) → 진짜 프레임으로 Visitor.tick.
 ## event를 주면 굴린 보험사 이벤트를 그것으로 고정
 func _visit(m: Node, id: String, event := "") -> void:
-	var day := _day_of(m)
-	m.state.master_unlocked = true
-	for v: String in Visitor.IDS:
-		m.state.visitor_next[v] = day if v == id else day + 20
+	var s = m.state
+	var t: int = m.now_local()
+	s.master_unlocked = true
+	s.visit_week = Master.week_index(t)
+	s.visit_who = id
+	s.visit_weekday = Master.weekday(t)
+	s.visit_status = ""
 	await _frames(2)
 	if event != "":
 		m.state.insurer_event = event

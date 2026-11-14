@@ -224,19 +224,36 @@ SETTINGS_OFF,끄기,Off
 DEPOT_WEEKLY,이번 주 %s / %s건 → 지금 %s원 + 경험치 %s,This week %s / %s → ₩%s (if done now) + %s XP
 DEPOT_WEEKLY_DONE,이번 주 달성! (배송 %s건),Weekly goal done! (%s deliveries)
 NOTICE_WEEKLY,주간 배송 목표 달성! +%s원 · 경험치 +%s,Weekly goal done! +₩%s · +%s XP
-GARAGE_TAB_MASTER,명장,Master
-MASTER_LOCKED,엔진 +%d을 달성하면 명장이 찾아와요,Reach engine +%d and the Master will start visiting
-MASTER_DAY,명장 방문일: 매주 %s,The Master visits every %s
-MASTER_DAY_NONE,명장 방문일: 아직 안 골랐어요,Master's visiting day: not chosen yet
-MASTER_NEXT_DAY,다음 주부터 %s,From next week: %s
-MASTER_PICK_FIRST,요일을 고르세요. 그날 게임을 켜 두면 명장이 와 있어요,"Pick a day. If the game is on that day, the Master is there"
-MASTER_PICK_CHANGE,요일을 바꾸면 다음 주부터 적용돼요,A new day applies from next week
+GARAGE_TAB_VISIT,방문,Visits
+VISIT_LOCKED,엔진 +%d을 달성하면 매주 손님이 찾아와요,Reach engine +%d and a visitor will come every week
+VISIT_TODAY,오늘 %s님이 와 있어요!,Here today: %s!
+VISIT_WHO,이번 주 손님: %s,This week's visitor: %s
+VISIT_DAY,방문일: %s,Visit day: %s
+VISIT_DAY_NONE,방문일: 아직 안 골랐어요 (전화 아이콘을 눌러 고르세요),Visit day: not chosen yet (tap the phone icon)
+VISIT_DAY_MISSED,방문일: %s · 못 만났어요,Visit day: %s · you missed them
+VISIT_MASTER_RULE,명장 보너스: 명장이 온 날 강화에 아래 셋 중 하나가 붙어요,"Master bonus: on the day the Master visits, upgrades get one of these"
+VISIT_BOOK,전화번호부,Phone book
+VISIT_BOOK_EMPTY,아직 명함이 없어요,No business cards yet
+VISIT_CALL,전화,Call
+VISIT_REFUSE_1,%s: 바빠서 이만…,%s: Busy right now. Gotta go…
+VISIT_REFUSE_2,%s: 바빠서 못 갑니다.,"%s: Sorry, too busy to come."
+VISIT_REFUSE_3,%s: 지금 다른 지역에 있어요.,%s: I'm in another town right now.
+VISIT_REFUSE_4,%s: 이번 주는 일정이 꽉 찼어요.,%s: My week is fully booked.
+VISIT_MISSED_SHOW_1,약속한 날 %s님이 찾아왔지만 기사님이 안 계셨어요.\n다음엔 꼭 뵙고 싶다고 하더군요.,"%s: I came on the day we set,\nbut you weren't around. Hope to see you next time!"
+VISIT_MISSED_SHOW_2,%s님이 문 앞에서 한참 기다리다 돌아갔어요.\n이번 방문은 지나갔어요.,%s: I waited at your door for ages.\nMaybe next time.
+VISIT_MISSED_SHOW_3,%s님이 쪽지를 남겼어요:\n오늘 못 뵙고 갑니다. 다음에 또 올게요.,Note from %s:\nSorry I missed you. I'll drop by again.
+VISIT_MISSED_SHOW_4,%s님이 다녀갔는데\n기사님 얼굴을 못 봐서 아쉬워했어요.,%s:\nShame I didn't get to see you this time.
+VISIT_MISSED_CALL_1,%s님이 전화를 몇 번 했는데 연락이 안 닿았대요.\n그 방문은 없던 일이 됐어요.,%s: I called a few times but couldn't reach you.\nThe visit's off.
+VISIT_MISSED_CALL_2,%s님과 요일을 못 정해서\n지난번 방문은 지나갔어요.,"You never picked a day with %s,\nso that visit is gone."
+VISIT_MISSED_CALL_3,%s님 전화를 못 받으셨네요.\n다음엔 꼭 받아 주세요.,You missed the call from %s.\nPick up next time!
+VISIT_MISSED_CALL_4,%s님이 한 주 내내 전화를 기다렸대요.\n이번 방문은 없던 일이 됐어요.,%s: I waited all week for your call.\nMaybe next time.
+NOTICE_CARD,명함을 받았어요: %s\n튜닝숍 [방문] 칸 전화번호부에서 다시 부를 수 있어요,Got a business card: %s\nCall them from the phone book in Tuning Shop [Visits]
+CALL_TITLE,전화가 왔어요,Incoming call
+CALL_ASK,이번 주에 %s님이 방문할 예정이에요. 무슨 요일이 좋아요?,This week's visitor: %s. Which day works for you?
+CALL_NOTE,고른 요일은 못 바꿔요. 그날 게임을 켜 두면 만날 수 있어요,You can't change it later. Have the game on that day to meet them
+CALL_LATER,나중에 고를게요,Later
+CALL_REPLY,%s님: %s에 뵙겠습니다,%s: See you on %s!
 MASTER_BONUS_LINE,이번 방문 보너스: %s,Visit bonus: %s
-MASTER_BONUS_HIDDEN,보너스는 방문 전날 전화로 알려 줘요,The bonus is announced by phone the day before
-MASTER_TODAY,오늘 명장이 와 있어요!,The Master is here today!
-MASTER_PICKER_TITLE,명장이 찾아왔어요!,The Master has arrived!
-MASTER_PICKER_ASK,어떤 요일에 명장이 오면 좋겠어요?,Which day should the Master visit?
-MASTER_PICKER_LATER,나중에 고를게요,Later
 DAY_0,월요일,Monday
 DAY_1,화요일,Tuesday
 DAY_2,수요일,Wednesday
@@ -259,7 +276,6 @@ GARAGE_INSURED_SAFE,보험: 퍼져도 단계 유지,Insured: no drop on blow-up
 GARAGE_TRIES,지금 돈이면 %d번 시도 가능,You can try %d times with your money
 RESULT_INSURED,보험 덕분에 살았어요! (+%d 그대로),Insurance saved you! (still +%d)
 RESULT_DOUBLE,+2!  +%d → +%d,+2!  +%d → +%d
-NOTICE_MASTER_TOMORROW,내일 명장이 와요: %s,The Master comes tomorrow: %s
 NOTICE_MASTER_TODAY,오늘 명장이 와 있어요: %s,The Master is here today: %s
 SETTING_PART_TIRE,타이어·휠,Tires & wheels
 SETTING_OPT_MAINT_CUT,정비비 감소,Upkeep saving

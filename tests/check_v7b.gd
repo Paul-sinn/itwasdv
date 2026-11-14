@@ -268,7 +268,6 @@ func _long_money_xp(b: Balance) -> void:
 	s.reputation = 0
 	s.truck(0).star = 10   # 준비: 장거리 열림 → 다음 프레임에 계산 쪽 알림
 	await _frames(3)
-	m._want_day_picker = false   # +10 = 명장이 열림 → 요일 고르기 창 (여기서는 안 봄)
 	var noticed_once: bool = _count_notice(town, LONG_NOTICE) == 1 and s.long_unlocked
 	Trip.set_route(b, s, 0, "long")
 	_roll(m, b, 0)
@@ -341,8 +340,6 @@ func _turbo_slot(b: Balance) -> void:
 		tp["grade"] = 3
 		tp["lines"] = ["long_speed", "long_speed", "junk_cupholder"]
 		await _frames(2)
-		m._want_day_picker = false   # +10 = 명장이 열림 → 요일 고르기 창 (여기서는 안 봄)
-		m.day_picker.visible = false
 		_click(p.setting_tab_button.get_global_rect().get_center())
 		await _frames(2)
 		_click(p.truck_buttons[2].get_global_rect().get_center())
@@ -402,7 +399,6 @@ func _u2(b: Balance) -> void:
 	s.truck(0).star = 10   # 시간당 매출이 있게 (계약 금액 = 그 순간 매출 × 비율)
 	s.reputation = b.contract_reputation[0]   # 준비: 첫 계약 기준에 닿음
 	await _frames(3)
-	m._want_day_picker = false   # +10 = 명장이 열림 → 요일 고르기 창 (여기서는 안 봄)
 	var first := _contract_notice(b, s, 0)
 	var signed_ok: bool = Contract.count(s) == 1 and _count_notice(town, first) == 1
 	Engine.time_scale = Feel.CHEAT_TIME_SCALE
@@ -522,7 +518,6 @@ func _u2(b: Balance) -> void:
 		s.truck(0).star = 10
 		s.reputation = b.contract_reputation[0]
 		await _frames(3)
-		m._want_day_picker = false
 		_click(m.town.building_rects()[Town.OFFICE].get_center())
 		await _frames(3)
 		o = m.panel.office

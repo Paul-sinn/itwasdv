@@ -14,6 +14,7 @@
 ## v7-bal: [보험] 켜기·쿠폰 지움 (보험은 보험사 날 [예]로 가입 → 계산 쪽 state). 가입한 날 +18 이상은 "보험 가입 중 · 보험료 +N · 합계" 줄,
 ##      제휴 할인 날은 비용 옆 "(제휴 할인 N%)", 복구 보험 날은 퍼짐 설명에 한 줄. 고급 스페어가 있으면 개수 + [고급 스페어 쓰기] 켜기/끄기
 ## v8a: 튜닝숍 네 번째 칸 [랩핑] (wrap_tab.gd). 트럭 탭에서 고른 트럭에 입힘
+## v9: [명장] 칸 → [방문] 칸 (visit_tab.gd: 이번 주 손님·방문일·명장 보너스·전화번호부). 새 명함이 나오면 칸 이름 옆 "!" (visit_alert, 칸을 열면 꺼짐)
 ## 보여주기만 한다. 버튼을 누르면 신호만 보내고, 실제 강화·구매·돌리기는 main.gd → scripts/core 가 한다.
 extends PanelContainer
 
@@ -29,7 +30,7 @@ const Fmt = preload("res://scripts/ui/fmt.gd")
 const Town = preload("res://scripts/ui/town.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const DriverTab = preload("res://scripts/ui/driver_tab.gd")
-const MasterTab = preload("res://scripts/ui/master_tab.gd")
+const VisitTab = preload("res://scripts/ui/visit_tab.gd")
 const OfficeTab = preload("res://scripts/ui/office_tab.gd")
 const WrapTab = preload("res://scripts/ui/wrap_tab.gd")
 
@@ -38,7 +39,7 @@ signal spare_pressed
 signal premium_toggled(on: bool)   ## [고급 스페어 쓰기] (main이 state.use_premium에 넣고 저장)
 
 
-enum Tab { ENGINE, SETTING, MASTER, WRAP }   ## 튜닝숍 안 네 칸
+enum Tab { ENGINE, SETTING, VISIT, WRAP }   ## 튜닝숍 안 네 칸
 ## 건물마다 NPC 이름·인사말 번역 키 (건물 이름은 Town.BUILDING_NAMES)
 const NPC_KEYS := {
 	"tuning": ["NPC_TUNING", "NPC_TUNING_HELLO"],
@@ -53,11 +54,11 @@ var truck_buttons: Array[Button] = []   ## 트럭 탭 (계산 쪽 트럭 수만�
 var building_buttons := {}       ## 건물 id → 위쪽 줄 버튼
 var engine_tab_button: Button    ## 튜닝숍 [엔진 강화]
 var setting_tab_button: Button   ## 튜닝숍 [세팅]
-var master_tab_button: Button    ## 튜닝숍 [명장]
+var visit_tab_button: Button     ## 튜닝숍 [방문] (새 명함이면 "방문 !")
 var wrap_tab_button: Button      ## 튜닝숍 [랩핑]
 var premium_button: Button       ## [강화] 옆 [고급 스페어 쓰기] 켜기/끄기 (고급 스페어가 있을 때만 보임. 눌린 모양 = state.use_premium)
-var now_local := 0               ## 현지 시각 (main.now_local()을 매 프레임 넣음. [명장] 칸이 방문 중인지 볼 때)
-var master: MasterTab            ## 튜닝숍 [명장] 칸
+var visit: VisitTab              ## 튜닝숍 [방문] 칸
+var visit_alert := false         ## 새 명함을 아직 [방문] 칸에서 안 봄 (main이 card 알림에 켬. 저장 안 함)
 var to_car_button: Button        ## 스페어가 없어 강화가 막혔을 때 [카센터로]
 var setting: SettingTab          ## 튜닝숍 [세팅] 칸
 var driver: DriverTab            ## 물류센터 화면
@@ -151,11 +152,11 @@ func _ready() -> void:
 	var group := ButtonGroup.new()
 	engine_tab_button = _toggle(_tabs, "", group)
 	setting_tab_button = _toggle(_tabs, "", group)
-	master_tab_button = _toggle(_tabs, "", group)
+	visit_tab_button = _toggle(_tabs, "", group)
 	wrap_tab_button = _toggle(_tabs, "", group)
 	engine_tab_button.pressed.connect(func(): show_tab(Tab.ENGINE))
 	setting_tab_button.pressed.connect(func(): show_tab(Tab.SETTING))
-	master_tab_button.pressed.connect(func(): show_tab(Tab.MASTER))
+	visit_tab_button.pressed.connect(func(): show_tab(Tab.VISIT))
 	wrap_tab_button.pressed.connect(func(): show_tab(Tab.WRAP))
 
 	var e := VBoxContainer.new()
@@ -207,8 +208,8 @@ func _ready() -> void:
 	_box.add_child(setting)
 	driver = DriverTab.new()
 	_box.add_child(driver)
-	master = MasterTab.new()
-	_box.add_child(master)
+	visit = VisitTab.new()
+	_box.add_child(visit)
 	office = OfficeTab.new()
 	_box.add_child(office)
 	wrap = WrapTab.new()
@@ -242,7 +243,7 @@ func retranslate() -> void:
 		building_buttons[id].text = tr(Town.BUILDING_NAMES[id])
 	engine_tab_button.text = tr("GARAGE_TAB_ENGINE")
 	setting_tab_button.text = tr("GARAGE_TAB_SETTING")
-	master_tab_button.text = tr("GARAGE_TAB_MASTER")
+	visit_tab_button.text = tr("GARAGE_TAB_VISIT")
 	wrap_tab_button.text = tr("GARAGE_TAB_WRAP")
 	_enhance_button.text = tr("GARAGE_ENHANCING" if _busy else "GARAGE_ENHANCE")
 	premium_button.text = tr("GARAGE_USE_PREMIUM")
@@ -276,7 +277,7 @@ func set_ui_scale(s: float) -> void:
 	_result.add_theme_font_size_override("font_size", _px(_result_size))
 	setting.set_ui_scale(s)
 	driver.set_ui_scale(s)
-	master.set_ui_scale(s)
+	visit.set_ui_scale(s)
 	office.set_ui_scale(s)
 	wrap.set_ui_scale(s)
 	reset_size()
@@ -310,9 +311,11 @@ func pick_truck(i: int) -> void:
 		truck_buttons[j].set_pressed_no_signal(j == i)
 
 
-## 튜닝숍 [엔진 강화] / [세팅] / [명장] / [랩핑] 칸 바꾸기 (튜닝숍 화면으로)
+## 튜닝숍 [엔진 강화] / [세팅] / [방문] / [랩핑] 칸 바꾸기 (튜닝숍 화면으로)
 func show_tab(t: Tab) -> void:
 	_tab = t
+	if t == Tab.VISIT:
+		visit_alert = false
 	show_building("tuning")
 
 
@@ -321,7 +324,7 @@ func _show_parts() -> void:
 	_tabs.visible = tuning
 	_engine_box.visible = tuning and _tab == Tab.ENGINE
 	setting.visible = tuning and _tab == Tab.SETTING
-	master.visible = tuning and _tab == Tab.MASTER
+	visit.visible = tuning and _tab == Tab.VISIT
 	wrap.visible = tuning and _tab == Tab.WRAP
 	driver.visible = building == "depot"
 	office.visible = building == Town.OFFICE
@@ -330,7 +333,7 @@ func _show_parts() -> void:
 		building_buttons[id].set_pressed_no_signal(id == building)
 	engine_tab_button.set_pressed_no_signal(_tab == Tab.ENGINE)
 	setting_tab_button.set_pressed_no_signal(_tab == Tab.SETTING)
-	master_tab_button.set_pressed_no_signal(_tab == Tab.MASTER)
+	visit_tab_button.set_pressed_no_signal(_tab == Tab.VISIT)
 	wrap_tab_button.set_pressed_no_signal(_tab == Tab.WRAP)
 
 
@@ -458,15 +461,16 @@ func refresh(b: Balance, s: GameState) -> void:
 		setting.refresh(b, s, _busy)
 	if driver.visible:
 		driver.refresh(b, s)
-	if master.visible:
-		master.refresh(b, s, now_local)
+	visit_tab_button.text = tr("GARAGE_TAB_VISIT") + (" !" if visit_alert else "")
+	if visit.visible:
+		visit.refresh(b, s)
 	if office.visible:
 		office.refresh(b, s)
 	if wrap.visible:
 		wrap.refresh(b, s, truck)
 
 
-## 트럭 탭: 계산 쪽 트럭 수만큼 (모자라면 만들고, F3 처음부터로 줄면 숨김). 1대거나 튜닝숍 [명장] 칸이면 줄째 숨김 (그때는 NPC 이름·인사말)
+## 트럭 탭: 계산 쪽 트럭 수만큼 (모자라면 만들고, F3 처음부터로 줄면 숨김). 1대거나 튜닝숍 [방문] 칸이면 줄째 숨김 (그때는 NPC 이름·인사말)
 func _refresh_trucks(s: GameState) -> void:
 	if truck >= s.trucks.size():
 		pick_truck(0)
@@ -478,7 +482,7 @@ func _refresh_trucks(s: GameState) -> void:
 		truck_buttons.append(tb)
 	for i in truck_buttons.size():
 		truck_buttons[i].visible = i < s.trucks.size()
-	_truck_row.visible = building == "tuning" and _tab != Tab.MASTER and s.trucks.size() > 1
+	_truck_row.visible = building == "tuning" and _tab != Tab.VISIT and s.trucks.size() > 1
 	_npc_words.visible = not _truck_row.visible
 
 

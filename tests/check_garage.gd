@@ -96,7 +96,7 @@ func _run() -> void:
 	await _frames(1)
 	t = m.state.truck(0)
 	_check(t.star == 0 and m.state.spares == 0 and m.state.money < Trip.parcel_pay(b, m.state, 0) * 2, "작은 화면 F3: 처음 상태가 아님")
-	m.state.master_unlocked = true   # 준비: F3 뒤 새 상태. F4로 +10을 넘겨도 명장 요일 고르기 창(v6b)이 안 뜨게 (이 확인과 상관없음, 창이 버튼을 가림)
+	m.state.master_unlocked = true   # 준비: F3 뒤 새 상태도 명장이 열린 채로 (v6b~v8: 요일 고르기 창이 버튼을 가려서. v9는 창 없이 전화 아이콘만, 난수 순서가 그대로이게 둠)
 	_check(m.screen.mode == ScreenMode.Mode.SMALL and not p.visible, "치트 키를 눌렀더니 작은 화면이 아니게 됨")
 
 	# 1-3) 복귀 팝업: 작은 화면 위, 480x220 안. [확인]은 팝업만 닫음 (큰 화면으로 안 감)

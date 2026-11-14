@@ -314,7 +314,7 @@ func _reward_wraps(b: Balance) -> void:
 	var s: GameState = m.state
 	var p = m.panel
 	var town = m.town
-	s.master_unlocked = true   # 준비: 명장 요일 고르기 창이 안 뜨게 (+10을 처음 넘을 때 뜸)
+	s.master_unlocked = true   # 준비: 명장이 열린 채로 (v8까지는 +10을 처음 넘을 때 요일 고르기 창이 떴음. v9는 전화 아이콘만, 난수 순서가 그대로이게 둠)
 	s.truck(0).star = 17       # 준비: +17 (그 앞 단계 기록은 없음)
 	s.spares = 2
 	s.money = 1000000000000

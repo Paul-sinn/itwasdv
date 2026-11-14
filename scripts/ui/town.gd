@@ -17,6 +17,8 @@
 ## v7b: 장거리 바퀴인 트럭은 왼쪽 화면 밖으로 나갔다 돌아옴 (truck.far). 그 "+금액"은 나간 쪽 가장자리 (show_payout(EDGE, …)),
 ##      나가 있는 동안 왼쪽 아래 구석 "장거리 배송 중 · N분 N초" (여러 대면 대수 + 가장 빨리 돌아오는 시간. set_long)
 ## v8b: 설정 알림 끄기(Prefs ui/notices)면 notify가 아무것도 안 띄움 (편지봉투·전화 아이콘·"+금액"은 그대로)
+## v9: 전화 아이콘을 주간 예고 전화도 같이 씀 (set_call). 급송 벨이 울리면 급송 먼저 (누르면 rush_accept_pressed),
+##     아니면 주간 전화 (누르면 call_pressed, 막대 없음). notify(text, true) = 알림 끄기여도 띄움 (방문 놓침 안내)
 ## 동네 설계 좌표(feel.gd TOWN_SIZE = 작은 화면 크기)로 만들고, 전체 화면에서는 같은 동네를 통째로 확대한다.
 ## 길·집·트럭은 확대해서 그리고(선명함), 글자는 확대 배수에 맞춘 글자 크기로 따로 놓는다.
 ## 그리기만 한다. 돈·배송은 main.gd → scripts/core/trip.gd (배송 이벤트가 오면 show_payout)
@@ -41,6 +43,7 @@ const EDGE := -1   ## show_payout·show_spare·show_tip의 집 번호 대신: �
 signal tuning_pressed   ## 구석 작은 버튼 [강화]
 signal rush_accept_pressed   ## 급송 전화 아이콘
 signal letter_pressed        ## 편지봉투 아이콘
+signal call_pressed          ## 전화 아이콘 (급송 벨이 없고 주간 예고 전화가 있을 때)
 
 ## 대형·VIP "+금액" 앞 글자 번역 키와 색 (배송 이벤트의 kind. "normal"은 글자 없음)
 const PAY_KEYS := { "large": "TOWN_PAY_LARGE", "vip": "TOWN_PAY_VIP" }
@@ -59,7 +62,9 @@ var boosts_shown := 0        ## 지금까지 띄운 "오버부스트!" 수 (확�
 var tips_shown: Array[String] = []   ## 지금까지 띄운 "팁! +금액" 글자 (확인용)
 var payout_log: Array = []   ## 지금까지 띄운 "+금액"마다 [트럭 번호, 금액, 집 번호] (확인용)
 var point_dot: Panel         ## 구석 줄 레벨 옆 점: 찍을 능력치 포인트가 남음 (set_point_dot)
-var rush_button: TownIcon     ## 급송 전화 아이콘 + 남은 시간 막대 (벨이 울리는 동안. 누르면 받음)
+var rush_button: TownIcon     ## 전화 아이콘: 급송 벨(+ 남은 시간 막대, 누르면 받음) 또는 주간 예고 전화 (set_call)
+var _ringing := false         ## 급송 벨이 울리는 중 (전화 아이콘은 급송 먼저)
+var _calling := false         ## 주간 예고 전화가 와 있음 (요일을 아직 안 고름)
 var letter_button: TownIcon   ## 편지봉투 + 느낌표 (NPC가 온 날. set_letter)
 var notices_shown: Array[String] = []   ## 지금까지 띄운 알림 글자, 띄운 순서대로 (확인용)
 var hovered := ""            ## 마우스가 올라가 있는 건물 id ("" = 없음)
@@ -155,7 +160,7 @@ func _ready() -> void:
 	hint.visible = false
 	add_child(hint)
 	rush_button = TownIcon.new("phone")
-	rush_button.pressed.connect(func(): rush_accept_pressed.emit())
+	rush_button.pressed.connect(func(): (rush_accept_pressed if _ringing else call_pressed).emit())
 	add_child(rush_button)
 	letter_button = TownIcon.new("letter")
 	letter_button.pressed.connect(func(): letter_pressed.emit())
@@ -418,13 +423,25 @@ func _flat_button(btn: Button, color: Color, font_size: int) -> void:
 
 ## 급송 전화: ringing이면 전화 아이콘 (ratio = 벨 남은 시간 비율 1 → 0, 막대), left > 0이면 구석 줄 "급송 N건 남음"
 func set_rush(ringing: bool, ratio: float, left: int) -> void:
-	if rush_button.visible != ringing:
-		rush_button.visible = ringing
-		_place_icons()
+	_ringing = ringing
+	_show_phone()
 	rush_button.set_ratio(ratio)
 	_rush_left.visible = left > 0
 	if left > 0:
 		_rush_left.text = tr("TOWN_RUSH_LEFT") % left
+
+
+## 주간 예고 전화: on이면 전화 아이콘 (급송 벨이 울리는 동안은 급송이 먼저 씀)
+func set_call(on: bool) -> void:
+	_calling = on
+	_show_phone()
+
+
+func _show_phone() -> void:
+	rush_button.set_bar(_ringing)
+	if rush_button.visible != (_ringing or _calling):
+		rush_button.visible = _ringing or _calling
+		_place_icons()
 
 
 ## 편지봉투: on = NPC가 와 있음, alert = 느낌표 (아직 안 열어 봄). 언제 켜나는 main.gd
@@ -488,9 +505,9 @@ func set_quest(text: String) -> void:
 		_quest_label.reset_size()
 
 
-## 알림을 줄 세운다. 앞의 알림이 사라진 뒤에 하나씩 뜬다 (진짜 시간)
-func notify(text: String) -> void:
-	if not Prefs.get_value("ui/notices"):
+## 알림을 줄 세운다. 앞의 알림이 사라진 뒤에 하나씩 뜬다 (진짜 시간). always = 설정 알림 끄기여도 띄움 (돈이 걸린 안내)
+func notify(text: String, always := false) -> void:
+	if not always and not Prefs.get_value("ui/notices"):
 		return
 	_notice_queue.append(text)
 	if not _notice.visible:

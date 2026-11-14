@@ -1,5 +1,6 @@
 ## v6b U1·U2 완료 기준 자동 확인. U1: 대형·VIP·급송 "+금액", 급송 전화 말풍선, [설정] 급송 끄기, 주간 배송 목표.
 ## U2: 명장 요일 고르기·[명장] 칸·예고/방문 알림·"+2!"·"N번 시도 가능"·띠의 튜닝숍 표시.
+## v9: 명장 요일 고르기 → 주간 예고 전화 (전화 아이콘 → 요일 창, 고르면 못 바꿈), [명장] 칸 → [방문] 칸, 전날 예고 알림 없음 (보너스는 온 날 정해짐)
 ## v7-bal: [보험] 켜기·보험 쿠폰이 없어짐 (보험은 보험사 날 → check_v7bal.gd). 벨 300초·급송 50건·주간 6만 건·주간 보상 돈
 ## 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣어서 확인한다. 단계·벨 시계·주간 진행을 미리 넣는 것은 준비로만 하고,
 ## 확인하는 동작은 진짜 클릭이나 진짜 프레임(main이 Rush.tick → Trip.advance → take_events)으로 한다.
@@ -9,10 +10,11 @@
 ## ⑤ 물류센터 [창고·할 일] 주간 목표 줄이 진행·보상 돈(지금 받으면)·달성을 보여 줌, 달성 알림 (돈·경험치), 주가 바뀌면 0   ⑥ en에 한글·키 없음
 ## ⑦ 창 크기: 작은 화면 3가지에서 전화 아이콘·"급송 N건 남음"이 동네 안·보이는 곳 안·건물·집과 안 겹침 (글자 10개 떠도 사각형 30개 이하),
 ##    큰 화면 5가지에서 물류센터 화면·[설정]이 창 안
-## U2 ① [명장] 칸 잠김 글 → +10 뒤 요일 고르기 창   ② 요일 클릭 → 저장, 바꾸면 "다음 주부터"   ③ 예고·방문 알림
+## U2 ① [방문] 칸 잠김 글 → +10 뒤 전화 아이콘 (첫 손님 명장)   ② 전화 → 요일 창(남은 요일만) → 클릭 → 저장, 고른 뒤 못 바꿈
+##    ③ 방문 전엔 보너스 없음 → 방문 알림·[방문] 칸 "오늘 와 있어요"·보너스 줄
 ##    ④ 방문 중 강화 칸에 보너스 줄, 명장 날엔 보험 없음 (보험료 줄 없음), 실제 빠지는 돈 = 비용
 ##    (⑤ 쿠폰 보험·⑥ [보험] 꺼짐은 v7-bal에서 지움)   ⑦ 2단계면 "+2!" (보험이 막은 퍼짐 글은 check_v7bal.gd)
-##    ⑧ "지금 돈이면 N번 시도 가능" = 실제로 누른 횟수   ⑨ 방문 중 작은 화면 튜닝숍 테두리 (보이는 곳 안)   ⑩ en, 창 크기 5가지
+##    ⑧ "지금 돈이면 N번 시도 가능" = 실제로 누른 횟수   ⑨ 방문 중 작은 화면 튜닝숍 테두리 (보이는 곳 안)   ⑩ en, 창 크기 5가지 ([방문] 칸·요일 창)
 ## 현지 시각은 main.now_local_override로 고정 (수요일 낮 12시: 확인 도중 주가 안 바뀌게. U2는 목·금요일로 옮겨 가며).
 ## 결과를 정해야 하는 강화(⑦)는 main의 난수 씨앗을 미리 골라 둔다 (같은 씨앗의 난수를 따로 뽑아 보고 고름). 진짜 저장·설정 파일은 건드리지 않는다.
 ##
@@ -26,6 +28,7 @@ const Balance = preload("res://scripts/core/balance.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Enhance = preload("res://scripts/core/enhance.gd")
 const Master = preload("res://scripts/core/master.gd")
+const Visitor = preload("res://scripts/core/visitor.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Rush = preload("res://scripts/core/rush.gd")
 const Save = preload("res://scripts/core/save.gd")
@@ -362,20 +365,21 @@ func _u2(b: Balance) -> void:
 	var m := await _launch_u2(b)
 	var p = m.panel
 	var town = m.town
-	var mt = p.master
-	var picker = m.day_picker
+	var vt = p.visit
+	var call = m.call_dialog
+	var phone = town.rush_button
 	var t = m.state.truck(0)
 	t.star = b.master_unlock_star - 1
 	m.state.money = Economy.enhance_cost(b, t.star, m.state) * 100
 
-	# ① [명장] 칸 잠김 글 → 강화 버튼을 눌러 +10 → 요일 고르기 창 (튜닝숍 [명장] 칸 위)
+	# ① [방문] 칸 잠김 글 → 강화 버튼을 눌러 +10 → 주간 예고 전화 (전화 아이콘, 첫 손님 = 명장). 창은 아직 안 뜸
 	_click(town.building_rects()["tuning"].get_center())
 	await _frames(3)
-	_click(p.master_tab_button.get_global_rect().get_center())
+	_click(p.visit_tab_button.get_global_rect().get_center())
 	await _frames(2)
-	var locked_text: String = mt._locked.text
-	var locked_ok: bool = mt._locked.is_visible_in_tree() and not mt._open_box.visible and not picker.visible \
-			and locked_text == "엔진 +%d을 달성하면 명장이 찾아와요" % b.master_unlock_star
+	var locked_text: String = vt._locked.text
+	var locked_ok: bool = vt._locked.is_visible_in_tree() and not vt._open_box.visible and not phone.visible \
+			and locked_text == "엔진 +%d을 달성하면 매주 손님이 찾아와요" % b.master_unlock_star
 	_click(p.engine_tab_button.get_global_rect().get_center())
 	await _frames(2)
 	var presses := 0
@@ -383,46 +387,45 @@ func _u2(b: Balance) -> void:
 		await _press_enhance(m)
 		presses += 1
 	await _frames(3)
-	var picker_texts := _visible_texts(picker)
-	var pick_ok: bool = t.star == b.master_unlock_star and m.state.master_unlocked and picker.visible and picker_texts.has("명장이 찾아왔어요!") \
-			and picker_texts.has("어떤 요일에 명장이 오면 좋겠어요?") and picker.day_buttons.size() == 7 and p.current_tab() == p.Tab.MASTER \
-			and Rect2(Vector2.ZERO, Vector2(root.size)).encloses(picker.get_global_rect())
-	var hidden_line: String = mt._bonus.text
-	_report(locked_ok and pick_ok, "① [명장] 칸 잠김 '%s' → [강화] %d번 눌러 +%d → 요일 고르기 창 %s, 튜닝숍 [명장] 칸" % [
-			locked_text, presses, t.star, picker_texts])
+	var call_ok: bool = t.star == b.master_unlock_star and m.state.master_unlocked and Visitor.week_who(m.state) == "master" \
+			and Visitor.call_pending(m.state) and phone.is_visible_in_tree() and not call.visible
+	_report(locked_ok and call_ok, "① [방문] 칸 잠김 '%s' → [강화] %d번 눌러 +%d → 전화 아이콘 (이번 주 손님 '%s'), 요일 창은 아직 안 뜸" % [
+			locked_text, presses, t.star, Visitor.week_who(m.state)])
 
-	# ② 창에서 [목] (오늘 수요일 → 이번 주부터) → 저장. [명장] 칸에서 [금]으로 바꿈 → "다음 주부터 금요일"·저장
-	_click(picker.day_buttons[3].get_global_rect().get_center())
+	# ② 전화 아이콘 → 요일 창 (수요일이라 수~일만) → [목] → 저장·창 닫힘·전화 사라짐, [방문] 칸 "방문일: 목요일". 고른 뒤 못 바꿈
+	_click(phone.get_global_rect().get_center())
+	await _frames(3)
+	var shown_days := []
+	for d in 7:
+		if call.day_buttons[d].is_visible_in_tree():
+			shown_days.append(d)
+	var ask: String = call._ask.text
+	var window_ok: bool = call.visible and ask == "이번 주에 명장님이 방문할 예정이에요. 무슨 요일이 좋아요?" and shown_days == [2, 3, 4, 5, 6] \
+			and p.current_tab() == p.Tab.VISIT and Rect2(Vector2.ZERO, Vector2(root.size)).encloses(call.get_global_rect())
+	_click(call.day_buttons[3].get_global_rect().get_center())
 	var saved1 = _saved_state(b)
 	await _frames(2)
-	var day_text: String = mt._day.text
-	var first_ok: bool = not picker.visible and Master.chosen_day(m.state) == 3 and Master.pending_day(m.state) == -1 \
-			and saved1 != null and saved1.master_day == 3 and day_text == "명장 방문일: 매주 목요일" and mt.day_buttons[3].button_pressed \
-			and not mt._next.visible and mt._open_box.is_visible_in_tree()
-	_click(mt.day_buttons[4].get_global_rect().get_center())
-	var saved2 = _saved_state(b)
-	await _frames(2)
-	var change_ok: bool = Master.chosen_day(m.state) == 3 and Master.pending_day(m.state) == 4 and saved2 != null and saved2.master_next_day == 4 \
-			and saved2.master_day == 3 and mt._day.text == day_text and mt._next.is_visible_in_tree() and mt._next.text == "다음 주부터 금요일" \
-			and mt.day_buttons[4].button_pressed and not mt.day_buttons[3].button_pressed and mt._pick_note.text == "요일을 바꾸면 다음 주부터 적용돼요"
-	_report(first_ok and change_ok, "② 창 [목] 클릭 → '%s'·저장 (창 닫힘), [명장] 칸 [금] 클릭 → '%s'·저장, 이번 주는 목요일 그대로" % [day_text, mt._next.text])
+	var day_text: String = vt._day.text
+	var first_ok: bool = not call.visible and Visitor.visit_day(m.state) == 3 and saved1 != null and saved1.visit_weekday == 3 \
+			and day_text == "방문일: 목요일" and not phone.visible and vt._open_box.is_visible_in_tree() \
+			and _noticed(town, "명장님: 목요일에 뵙겠습니다")
+	var locked_day: bool = not Visitor.pick_day(m.state, 4, now) and Visitor.visit_day(m.state) == 3   # 고른 뒤엔 계산 쪽도 안 받음
+	_report(window_ok and first_ok and locked_day, "② 전화 아이콘 → 요일 창 '%s' 버튼 %s → [목] → '%s'·저장·창 닫힘·전화 사라짐, 다른 요일로 못 바꿈" % [
+			ask, shown_days, day_text])
 
-	# ③ 수요일: 내일 방문 예고 알림, [명장] 칸 보너스가 보임 → 목요일: 방문 알림 (같은 보너스), "오늘 명장이 와 있어요!"
-	var bonus: String = m.state.master_bonus
-	var bonus_text := Fmt.master_bonus(b.master_bonuses, bonus)
-	var want_tomorrow := "내일 명장이 와요: " + bonus_text
-	var got_tomorrow: bool = await _until(func(): return _noticed(town, want_tomorrow), 3.0)
+	# ③ 수요일: 보너스는 아직 없음 (명장이 온 날 정해짐) → 목요일: 방문 알림 (그 보너스), "오늘 명장님이 와 있어요!", 보너스 줄
 	await _frames(1)
-	var known_line: String = mt._bonus.text
-	var not_today: bool = not mt._today.visible and m.state.active_bonus == ""
+	var before_visit: bool = not vt._today.visible and not vt._bonus.visible and m.state.active_bonus == "" and Master.week_bonus(m.state) == ""
 	m.now_local_override = thu
+	await _frames(2)
+	var bonus: String = Master.week_bonus(m.state)
+	var bonus_text := Fmt.master_bonus(b.master_bonuses, bonus)
 	var want_today := "오늘 명장이 와 있어요: " + bonus_text
 	var got_today: bool = await _until(func(): return _noticed(town, want_today), 3.0)
 	await _frames(1)
-	_report(got_tomorrow and got_today and bonus != "" and not_today and hidden_line == "보너스는 방문 전날 전화로 알려 줘요"
-			and known_line == "이번 방문 보너스: " + bonus_text and mt._today.is_visible_in_tree() and mt._today.text == "오늘 명장이 와 있어요!"
-			and m.state.active_bonus == bonus,
-			"③ 수요일 알림 '%s' → 목요일 알림 '%s', [명장] 칸 '%s' → '%s', '%s'" % [want_tomorrow, want_today, hidden_line, known_line, mt._today.text])
+	_report(got_today and bonus != "" and before_visit and vt._today.is_visible_in_tree() and vt._today.text == "오늘 명장님이 와 있어요!"
+			and vt._bonus.text == "이번 방문 보너스: " + bonus_text and m.state.active_bonus == bonus,
+			"③ 수요일엔 보너스 없음 → 목요일 알림 '%s', [방문] 칸 '%s' / '%s'" % [want_today, vt._today.text, vt._bonus.text])
 
 	# ④ 목요일(방문 중) +18: 보너스 줄, 명장 날엔 보험 없음 (보험료 줄 없음, 퍼질 확률 그대로) → [강화] 빠진 돈 = 비용
 	_click(p.engine_tab_button.get_global_rect().get_center())
@@ -500,37 +503,37 @@ func _u2(b: Balance) -> void:
 	_report(mark_bad.is_empty() and off_day and town.master_visit,
 			"⑨ 방문 중 작은 화면 %d가지: 튜닝숍 테두리가 보이는 곳 안, 금요일엔 없음 %s" % [SMALL_SIZES.size(), mark_bad])
 
-	# ⑩ ko 큰 화면 5가지 (강화 칸 가장 긴 때·[보험] 켬, [명장] 칸, 요일 고르기 창)
+	# ⑩ ko 큰 화면 5가지 (강화 칸 가장 긴 때, [방문] 칸 (전화번호부 + 거절 멘트까지), 요일 창)
 	var fit_ko: Array = await _check_fits_u2(m, b)
 	await _close(m)
 
-	# ⑩ en: 잠김 글·요일 창·[명장] 칸·알림·강화 칸·결과 글·보너스 7개·요일 이름에 한글·키 없음 + 창 크기 5가지
+	# ⑩ en: 잠김 글·전화 요일 창·[방문] 칸·알림·강화 칸·결과 글·보너스·요일 이름에 한글·키 없음 + 창 크기 5가지
 	TranslationServer.set_locale("en")
 	Save.delete_file(TEST_SAVE)
 	m = await _launch_u2(b)
 	p = m.panel
 	town = m.town
-	mt = p.master
+	vt = p.visit
+	call = m.call_dialog
 	t = m.state.truck(0)
 	var texts := []
 	_click(town.building_rects()["tuning"].get_center())
 	await _frames(3)
-	_click(p.master_tab_button.get_global_rect().get_center())
+	_click(p.visit_tab_button.get_global_rect().get_center())
 	await _frames(2)
-	texts.append_array(_visible_texts(mt))
-	t.star = b.master_unlock_star   # 준비: +10 (Master.tick이 열고 요일 창)
+	texts.append_array(_visible_texts(vt))
+	t.star = b.master_unlock_star   # 준비: +10 (Master.tick이 열고 주간 전화)
 	await _frames(3)
-	texts.append_array(_visible_texts(m.day_picker))
-	var en_picker: bool = m.day_picker.visible
-	_click(m.day_picker.day_buttons[3].get_global_rect().get_center())
+	_click(town.rush_button.get_global_rect().get_center())
+	await _frames(3)
+	texts.append_array(_visible_texts(call))
+	var en_call: bool = call.visible
+	_click(call.day_buttons[3].get_global_rect().get_center())
 	await _frames(2)
-	_click(mt.day_buttons[4].get_global_rect().get_center())
-	await _frames(2)
-	texts.append_array(_visible_texts(mt))
-	await _until(func(): return town.notices_shown.size() + town._notice_queue.size() > 0, 3.0)
+	texts.append_array(_visible_texts(vt))
 	m.now_local_override = thu
 	await _frames(3)
-	texts.append_array(_visible_texts(mt))
+	texts.append_array(_visible_texts(vt))
 	texts.append_array(town.notices_shown)
 	texts.append_array(town._notice_queue)
 	_click(p.engine_tab_button.get_global_rect().get_center())
@@ -541,7 +544,7 @@ func _u2(b: Balance) -> void:
 	m.now_local_override = fri
 	await _frames(2)
 	texts.append_array(_visible_texts(p))
-	for key in ["MASTER_BONUS_HIDDEN", "MASTER_LOCKED", "MASTER_PICK_FIRST"]:
+	for key in ["VISIT_LOCKED", "VISIT_DAY_NONE", "CALL_TITLE", "CALL_NOTE", "CALL_LATER"]:
 		texts.append(tr(key))
 	texts.append(tr("RESULT_INSURED") % 18)
 	texts.append(tr("RESULT_DOUBLE") % [18, 20])
@@ -551,25 +554,28 @@ func _u2(b: Balance) -> void:
 		texts.append(Fmt.day_name(d))
 		texts.append(Fmt.day_name(d, true))
 	var bad := texts.filter(func(x): return _untranslated(String(x)))
-	_report(bad.is_empty() and en_picker and p.master_tab_button.text == "Master",
-			"⑩ en [명장]·요일 창·알림·강화 칸·결과·보너스 %d개·요일 글자 %d개에 한글·키 없음 %s" % [b.master_bonus_ids.size(), texts.size(), bad])
+	_report(bad.is_empty() and en_call and p.visit_tab_button.text == "Visits",
+			"⑩ en [방문]·전화 요일 창·알림·강화 칸·결과·보너스 %d개·요일 글자 %d개에 한글·키 없음 %s" % [b.master_bonus_ids.size(), texts.size(), bad])
 	print("    en: %s" % [texts])
 	m.now_local_override = thu
 	var fit_en: Array = await _check_fits_u2(m, b)
 	await _close(m)
 	TranslationServer.set_locale("ko")
 	_report(fit_ko.is_empty() and fit_en.is_empty(),
-			"⑩ ko·en 큰 화면 %d가지: 튜닝숍 [엔진 강화] (방문 줄·퍼짐·스페어 없음·결과), [명장] 칸, 요일 고르기 창이 창 안, 동네·[작게]·[설정]과 안 겹침 %s %s" % [
+			"⑩ ko·en 큰 화면 %d가지: 튜닝숍 [엔진 강화] (방문 줄·퍼짐·스페어 없음·결과), [방문] 칸 (오늘 와 있음·보너스 / 보너스 설명 셋, 전화번호부 4명 + 거절 멘트), 요일 창(버튼 7개)이 창 안, 동네·[작게]·[설정]과 안 겹침 %s %s" % [
 			FIT_SIZES.size(), fit_ko, fit_en])
 
 
-## ⑩ 큰 화면 5가지: 강화 칸이 가장 긴 때 (방문 줄 + 퍼짐 + 스페어 없음 + [카센터로] + 결과 두 줄), [명장] 칸 (바꾼 요일까지), 요일 고르기 창. 문제 목록
-## (보험료 줄·[고급 스페어 쓰기]가 붙은 강화 칸은 check_v7bal.gd)
+## ⑩ 큰 화면 5가지: 강화 칸이 가장 긴 때 (방문 줄 + 퍼짐 + 스페어 없음 + [카센터로] + 결과 두 줄), [방문] 칸 두 가지
+## (목요일 명장이 와 있음 + 보너스 / 같은 주 월요일 전화를 아직 안 받음 + 보너스 설명 셋, 둘 다 전화번호부 4명 + [전화] 거절 멘트),
+## 요일 창 (월요일 전화 아이콘 → 버튼 7개). 문제 목록 (보험료 줄·[고급 스페어 쓰기]가 붙은 강화 칸은 check_v7bal.gd)
 func _check_fits_u2(m: Node, b: Balance) -> Array:
 	var p = m.panel
 	var town = m.town
+	var s = m.state
 	var bad := []
-	var t = m.state.truck(0)
+	var t = s.truck(0)
+	s.visit_cards = Visitor.IDS.duplicate()   # 준비: 명함 4장 (전화번호부가 가장 길 때)
 	_click(town.building_rects()["tuning"].get_center())
 	await _frames(3)
 	for size: Vector2i in FIT_SIZES:
@@ -578,9 +584,9 @@ func _check_fits_u2(m: Node, b: Balance) -> Array:
 		var view := Rect2(Vector2.ZERO, Vector2(size))
 		_click(p.engine_tab_button.get_global_rect().get_center())
 		t.star = 18
-		m.state.spares = 0
-		m.state.master_bonus = "destroy_cut"   # 준비: 확률 줄이 가장 긴 보너스 (퍼짐 1.4%처럼 소수점)
-		m.state.money = Economy.enhance_cost(b, 18, m.state) * 3
+		s.spares = 0
+		s.master_bonus = "destroy_cut"   # 준비: 확률 줄이 가장 긴 보너스 (퍼짐 1.4%처럼 소수점)
+		s.money = Economy.enhance_cost(b, 18, s) * 3
 		p.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, tr("RESULT_DESTROY_NOTE") % [b.broken_drop_to, 0])   # 준비: 결과 두 줄
 		await _frames(3)
 		var pr: Rect2 = p.get_global_rect()
@@ -588,23 +594,57 @@ func _check_fits_u2(m: Node, b: Balance) -> Array:
 		if not p._master_line.is_visible_in_tree() or not shown or not view.encloses(pr) or pr.intersects(town.area()) \
 				or pr.intersects(m.small_button.get_global_rect()) or pr.intersects(m.settings_button.get_global_rect()):
 			bad.append("강화 칸 %dx%d %s" % [size.x, size.y, pr])
-		_click(p.master_tab_button.get_global_rect().get_center())
+		var refused: bool = await _refused_visit(m)
+		_fit_visit(m, bad, view, "목요일", refused)
+	# 같은 주 월요일, 전화를 아직 안 받음 + 보너스 없음 (준비. 끝나면 목요일 방문으로 되돌림)
+	var thu: int = m.now_local_override
+	var kept_bonus: String = s.master_bonus
+	m.now_local_override = thu - 3 * DAY
+	s.visit_status = ""
+	s.visit_weekday = -1
+	s.master_bonus = ""
+	for size: Vector2i in FIT_SIZES:
+		root.size = size
 		await _frames(3)
-		var mr: Rect2 = p.get_global_rect()
-		if not p.master._next.is_visible_in_tree() or not view.encloses(mr) or mr.intersects(town.area()) or mr.intersects(m.settings_button.get_global_rect()):
-			bad.append("[명장] 칸 %dx%d %s" % [size.x, size.y, mr])
-		m.day_picker.visible = true   # 준비: 요일 고르기 창을 다시 띄움
+		var view := Rect2(Vector2.ZERO, Vector2(size))
+		var refused: bool = await _refused_visit(m)
+		_fit_visit(m, bad, view, "월요일", refused and p.visit._rule.is_visible_in_tree())
+		_click(town.rush_button.get_global_rect().get_center())   # 진짜 전화 아이콘
 		await _frames(3)
-		var dr: Rect2 = m.day_picker.get_global_rect()
-		if not view.encloses(dr):
-			bad.append("요일 창 %dx%d %s" % [size.x, size.y, dr])
-		_click(m.day_picker.later_button.get_global_rect().get_center())
+		var dc = m.call_dialog
+		var dr: Rect2 = dc.get_global_rect()
+		var buttons: int = dc.day_buttons.filter(func(x): return x.is_visible_in_tree()).size()
+		if not dc.visible or buttons != 7 or not view.encloses(dr):
+			bad.append("요일 창 %dx%d %s 버튼 %d" % [size.x, size.y, dr, buttons])
+		_click(dc.later_button.get_global_rect().get_center())
 		await _frames(2)
-		if m.day_picker.visible:
-			bad.append("요일 창 %dx%d [나중에]로 안 닫힘" % [size.x, size.y])
+		if dc.visible or not town.rush_button.visible:
+			bad.append("요일 창 %dx%d [나중에]로 안 닫힘 (또는 전화가 사라짐)" % [size.x, size.y])
+	s.master_bonus = kept_bonus
+	s.visit_status = Visitor.VISITED
+	s.visit_weekday = 3
+	m.now_local_override = thu
 	root.size = Vector2i(1600, 900)
 	await _frames(2)
 	return bad
+
+
+## [방문] 칸 → 전화번호부 부품상 [전화] (이번 주 놓친 손님이 아님 → 거절 멘트). 멘트가 보이고 칸이 그대로면 true
+func _refused_visit(m: Node) -> bool:
+	var p = m.panel
+	_click(p.visit_tab_button.get_global_rect().get_center())
+	await _frames(3)
+	_click(p.visit.call_buttons["dealer"].get_global_rect().get_center())
+	await _frames(3)
+	return p.building == "tuning" and p.visit.is_visible_in_tree() and p.visit._reply.is_visible_in_tree()
+
+
+## [방문] 칸이 창 안이고 동네·[설정]과 안 겹치나. 문제는 bad에
+func _fit_visit(m: Node, bad: Array, view: Rect2, what: String, shown: bool) -> void:
+	var vr: Rect2 = m.panel.get_global_rect()
+	if not shown or not view.encloses(vr) or vr.intersects(m.town.area()) or vr.intersects(m.settings_button.get_global_rect()) \
+			or vr.intersects(m.small_button.get_global_rect()):
+		bad.append("[방문] 칸 %s %dx%d %s" % [what, view.size.x, view.size.y, vr])
 
 
 ## U2용으로 띄움: 급송 벨을 끔 (벨이 난수를 쓰지 않게), 할 일은 다 끝냄 (보상 돈이 안 끼게), 뜸은 짧게
@@ -643,7 +683,7 @@ func _noticed(town: Node, text: String) -> bool:
 
 ## en 화면에 한글이나 번역 키가 그대로 보이나
 func _untranslated(x: String) -> bool:
-	for prefix in ["TOWN_", "SETTINGS_", "DEPOT_", "NOTICE_", "MASTER_", "GARAGE_", "DAY_", "RESULT_"]:
+	for prefix in ["TOWN_", "SETTINGS_", "DEPOT_", "NOTICE_", "MASTER_", "GARAGE_", "DAY_", "RESULT_", "VISIT_", "CALL_"]:
 		if x.begins_with(prefix):
 			return true
 	return _hangul.search(x) != null

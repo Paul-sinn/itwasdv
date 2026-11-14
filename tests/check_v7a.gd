@@ -351,9 +351,7 @@ func _check_fits(m: Node, b: Balance) -> Array:
 	# 튜닝숍: 3호차 +18 스페어 없음, 명장 방문 중, 결과 두 줄 / [세팅] 3호차 타이어 고르는 화면 (가장 긴 줄)
 	s.truck(0).star = b.master_unlock_star
 	await _frames(2)
-	Master.set_day(s, Master.weekday(now), now)
-	m._want_day_picker = false
-	m.day_picker.visible = false
+	s.visit_weekday = Master.weekday(now)   # 준비: +10으로 열린 주 손님(명장)이 오늘 오게 (v9 주간 방문: 고른 요일 = 오늘)
 	await _frames(1)
 	s.master_bonus = _longest_bonus(b)   # 준비: 방문 줄이 가장 길 때 (보너스는 main이 난수로 굴려서 고정)
 	var t2 = s.truck(2)

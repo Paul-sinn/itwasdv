@@ -17,8 +17,7 @@
 ##      찍을 포인트가 남으면 구석 줄 점, 꺼둔 동안 노하우 경험치 한 줄
 ## v6b: 현지 시각(now_local)을 만들어 Master.tick(켤 때는 꺼둔 동안 계산보다 먼저, 그 뒤 프레임마다)·Rush.tick(프레임마다).
 ##      대형·VIP·급송 "+금액", 급송 전화 말풍선 [받기] → Rush.accept, [설정] 급송 전화 켜기/끄기, 주간 목표 달성 알림
-##      명장: +10 첫 달성(master_unlocked)이면 큰 화면 튜닝숍에서 요일 고르기 창(day_picker.gd), 요일 → Master.set_day,
-##      예고·방문 알림, 방문 중이면 띠의 튜닝숍 테두리
+##      명장 방문 중이면 띠의 튜닝숍 테두리
 ## v7a: 매 프레임 모든 트럭을 Trip.advance (보조 트럭도 띠에서 달리고 "+금액" = 내 돈으로 들어온 금액).
 ##      강화·세팅은 튜닝숍 트럭 탭에서 고른 트럭(panel.truck). 능력치·급송·구석 줄 "+N"은 늘 내 트럭(트럭 0).
 ##      물류센터 [창업] 두 번째 누름 → Company.found → 알림·저장. 꺼둔 동안 요약에 대리점이면 직원 몫·세금 줄
@@ -26,7 +25,7 @@
 ##      처음 1위(rank_first 이벤트) → 알림
 ## v7-bal: NPC가 온 날(명장·보험사·마술사·부품상) 띠·큰 화면 오른쪽 위 편지봉투 + 느낌표 → 누르면 큰 화면 + NPC 대화 창(npc_dialog.gd).
 ##      한 번 열면 그날은 느낌표만 꺼짐. 보험사 [예] → 가입 → 저장. 급송 전화는 전화 아이콘 → 큰 화면 없이 Rush.accept.
-##      누가 왔는지·이벤트·가입은 _visitor_info() 한 곳 (Master.is_visiting, Visitor.today / insurer_event / is_insured).
+##      누가 왔는지·이벤트·가입은 _visitor_info() 한 곳 (Visitor.today / insurer_event / is_insured).
 ##      U1: 보험은 state가 정함 (Visitor.join_insurance → Enhance가 알아서 보험료·막음). 강화 칸 [고급 스페어 쓰기] → state.use_premium → 저장,
 ##      퍼지면 r["drop_to"]·r["premium"]으로 "+17에서 다시"(고급 스페어 / 복구 보험) 구분. 특별 NPC 방문·주간 보상 돈 → 동네 알림
 ## v7b: 이번 바퀴 노선이 "long"인 트럭은 띠에서 화면 밖으로 나갔다 돌아오고(truck.far), "+금액"은 나간 쪽 가장자리, 나가 있는 동안
@@ -41,6 +40,10 @@
 ##      [기본값으로] → Prefs.reset + 큰 화면 방식도 전체 화면으로 (게임 저장은 안 건드림)
 ##      U2: 띠 설정 → screen.apply_strip (항상 위·크기·자리·모니터). 띠 투명도는 작은 화면일 때 이 노드 modulate (큰 화면은 늘 100%).
 ##          띠 크기는 창이 커지면 _layout이 동네를 창에 맞춰 키움 (그림·글자·클릭 받는 곳 같이)
+## v9: 주간 방문 (Visitor). 전화 아이콘(급송 벨이 없을 때)이 주간 예고 전화 → 큰 화면 튜닝숍 [방문] 칸 + 요일 고르는 창(call_dialog.gd),
+##     요일 → Visitor.pick_day → 저장·알림 "○요일에 뵙겠습니다". 방문한 날은 명장도 편지봉투 + NPC 창.
+##     놓침(visit_missed) → 안내 멘트 하나 (알림 끄기여도 보임), 명함(card) → 알림 + [방문] 칸 "!",
+##     [방문] 칸 전화번호부 [전화] → Visitor.recall → 되면 저장 + NPC 창, 안 되면 거절 멘트
 extends Control
 
 const Ability = preload("res://scripts/core/ability.gd")
@@ -69,13 +72,18 @@ const Town = preload("res://scripts/ui/town.gd")
 const GaragePanel = preload("res://scripts/ui/garage_panel.gd")
 const ReturnPopup = preload("res://scripts/ui/return_popup.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
-const DayPicker = preload("res://scripts/ui/day_picker.gd")
+const CallDialog = preload("res://scripts/ui/call_dialog.gd")
 const NpcDialog = preload("res://scripts/ui/npc_dialog.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 
 const AUTOSAVE_SECONDS := 30.0        ## 30초마다 저장 (배속과 상관없이 진짜 30초)
 const TRUCK := 0   ## 내 트럭 번호 (구석 줄 "+N", 치트 키). 강화·세팅은 panel.truck (튜닝숍 트럭 탭)
+## 방문을 놓쳤을 때 안내 멘트 (이유마다 하나를 골라 띄움. 연출이라 결과와 상관없음)
+const MISSED_KEYS := {
+	"no_show": ["VISIT_MISSED_SHOW_1", "VISIT_MISSED_SHOW_2", "VISIT_MISSED_SHOW_3", "VISIT_MISSED_SHOW_4"],
+	"no_call": ["VISIT_MISSED_CALL_1", "VISIT_MISSED_CALL_2", "VISIT_MISSED_CALL_3", "VISIT_MISSED_CALL_4"],
+}
 ## 처음 말풍선을 봤는지 (설정 파일 settings.cfg에. 게임 저장 파일 아님)
 const HINT_SECTION := "first_run"
 const HINT_KEY := "building_hint_seen"
@@ -94,15 +102,13 @@ var screen: ScreenMode       ## 작은 화면 / 전체 화면 오가기 (창 다
 var small_button: Button     ## 큰 화면 [작게]
 var settings_button: Button  ## 큰 화면 [설정]
 var settings: SettingsPanel  ## [설정]을 누르면 가운데 뜨는 "화면: 전체 화면 / 창 모드"
-var day_picker: DayPicker    ## 명장 요일 고르기 창 (큰 화면 튜닝숍 가운데)
+var call_dialog: CallDialog  ## 주간 예고 전화: 요일 고르는 창 (큰 화면 가운데)
 var npc_dialog: NpcDialog    ## NPC 대화 창 (편지봉투를 누르면 큰 화면 가운데)
 ## 편지봉투를 연 방문 (_letter_key). 같은 방문이면 느낌표를 끔. 저장 안 함 (껐다 켜면 그날 느낌표가 한 번 더 뜸)
 var _letter_read := ""
 var rng := RandomNumberGenerator.new()
 ## 처음 말풍선 "건물을 눌러보세요"를 이미 봤나 (건물·작은 버튼을 한 번 누르면 true. 작은 화면에서 false일 때만 뜸)
 var hint_seen := false
-## 명장이 열렸는데 아직 요일 고르기 창을 안 띄움 (큰 화면 튜닝숍을 볼 때 한 번 띄움)
-var _want_day_picker := false
 
 ## 켰을 때 넣은 꺼둔 동안 (Trip.apply_offline 결과 + away_seconds):
 ##   { money, parcels, spares, hours, xp, full, ignored, away_seconds }.
@@ -184,7 +190,7 @@ func _ready() -> void:
 	panel.wrap.wear_pressed.connect(_on_wrap_wear_pressed)
 	panel.office.buy_pressed.connect(_on_helper_buy_pressed)
 	panel.office.route_pressed.connect(_on_route_pressed)
-	panel.master.day_pressed.connect(_on_day_picked)
+	panel.visit.call_pressed.connect(_on_recall)
 	town.tuning_pressed.connect(func(): open_building("tuning"))
 	_open_pending_setting()
 
@@ -214,11 +220,12 @@ func _ready() -> void:
 	town.rush_accept_pressed.connect(_on_rush_accept)
 	screen.full_style_changed.connect(func(style): settings.show_style(style))
 
-	day_picker = DayPicker.new()
-	day_picker.visible = false
-	add_child(day_picker)
-	day_picker.day_picked.connect(_on_day_picked)
-	day_picker.close_pressed.connect(func(): day_picker.visible = false)
+	call_dialog = CallDialog.new()
+	call_dialog.visible = false
+	add_child(call_dialog)
+	call_dialog.day_picked.connect(_on_day_picked)
+	call_dialog.close_pressed.connect(func(): call_dialog.visible = false)
+	town.call_pressed.connect(_open_call)
 
 	npc_dialog = NpcDialog.new()
 	npc_dialog.visible = false
@@ -265,7 +272,7 @@ func _layout() -> void:
 	settings_button.visible = full
 	if not full:
 		settings.visible = false
-		day_picker.visible = false   # 작게 하면 닫힘 (요일은 [명장] 칸에서 언제든)
+		call_dialog.visible = false  # 작게 하면 닫힘 (전화 아이콘은 고를 때까지 남음)
 		npc_dialog.visible = false   # 작게 하면 닫힘 (편지봉투는 그날 동안 남음)
 	_debug_label.visible = full and OS.is_debug_build()
 	town.show_ground = full
@@ -289,7 +296,7 @@ func _layout() -> void:
 	small_button.position = Vector2(view.x - m - small_button.size.x, m * 0.5)
 	settings_button.position = small_button.position - Vector2(settings_button.size.x + m * 0.5, 0)
 	settings.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
-	day_picker.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
+	call_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	npc_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	_debug_label.add_theme_font_size_override("font_size", int(roundf(Feel.DEBUG_FONT_SIZE * _ui_scale)))
 
@@ -335,7 +342,11 @@ func _process(delta: float) -> void:
 	town.set_point_dot(Ability.points_left(state) > 0)
 	town.set_rush(Rush.is_ringing(state), state.rush_ring / balance.rush_ring_seconds, Rush.parcels_left(state))
 	town.set_quest(_quest_line())
-	town.set_master_visit(Master.is_visiting(state, now))
+	town.set_master_visit(Visitor.today(state) == "master")
+	var can_pick := not Visitor.pick_days(state, now).is_empty()
+	town.set_call(can_pick)
+	if call_dialog.visible and not can_pick:
+		call_dialog.visible = false   # 주가 바뀜
 	var visitor := _visitor_info()
 	town.set_letter(visitor["who"] != "", _letter_key(visitor) != _letter_read)
 	if npc_dialog.visible and npc_dialog.who != visitor["who"]:
@@ -343,11 +354,6 @@ func _process(delta: float) -> void:
 	town.set_office(Company.stage(state) >= GameState.AGENCY)
 	town.set_city(Trip.route_id(state, TRUCK) != "town", _city_spots())   # 내 트럭이 장거리여도 대리점이면 시내 그림
 	town.set_rank(Company.rank(balance, state))
-	panel.now_local = now
-	if _want_day_picker and is_full() and panel.building == "tuning" and not enhancing:
-		_want_day_picker = false
-		panel.show_tab(panel.Tab.MASTER)
-		day_picker.visible = true
 	if panel.visible:
 		panel.refresh(balance, state)
 		_place_panel()
@@ -356,9 +362,9 @@ func _process(delta: float) -> void:
 	if settings.visible:
 		settings.reset_size()
 		settings.position = ((get_viewport_rect().size - settings.size) / 2.0).max(Vector2.ZERO)
-	if day_picker.visible:
-		day_picker.reset_size()
-		day_picker.position = ((get_viewport_rect().size - day_picker.size) / 2.0).max(Vector2.ZERO)
+	if call_dialog.visible:
+		call_dialog.reset_size()
+		call_dialog.position = ((get_viewport_rect().size - call_dialog.size) / 2.0).max(Vector2.ZERO)
 	if npc_dialog.visible:
 		npc_dialog.reset_size()
 		npc_dialog.position = ((get_viewport_rect().size - npc_dialog.size) / 2.0).max(Vector2.ZERO)
@@ -518,17 +524,15 @@ func _show_events(events: Array) -> void:
 			"weekly_done":   # 경험치 보상으로 레벨업하면 그 줄이 이 알림에 붙음
 				_notify(cur)
 				cur = { "head": tr("NOTICE_WEEKLY") % [Fmt.money(e["money"]), Fmt.count(e["xp"])] }
-			"visitor":   # 특별 NPC가 옴 (그날 한 번. 부품상은 선물이 이미 들어옴)
+			"visitor":   # NPC가 옴 (명장 포함. 그날 한 번. 부품상은 선물이 이미 들어옴)
 				_notify(cur)
 				cur = { "head": _visitor_notice(e) }
-			"master_notice":
+			"visit_missed":   # 방문을 놓침 (돈이 걸린 일이라 알림 끄기여도 띄움)
+				town.notify(tr(MISSED_KEYS[e["reason"]].pick_random()) % _npc_name(e["who"]), true)
+			"card":   # 명함 (튜닝숍 [방문] 칸 "!"는 그 칸을 열 때까지)
 				_notify(cur)
-				cur = { "head": tr("NOTICE_MASTER_TOMORROW") % Fmt.master_bonus(balance.master_bonuses, e["bonus"]) }
-			"master_visit":
-				_notify(cur)
-				cur = { "head": tr("NOTICE_MASTER_TODAY") % Fmt.master_bonus(balance.master_bonuses, e["bonus"]) }
-			"master_unlocked":   # 큰 화면 튜닝숍을 볼 때 요일 고르기 창 (_process)
-				_want_day_picker = true
+				cur = { "head": tr("NOTICE_CARD") % _npc_name(e["who"]) }
+				panel.visit_alert = true
 			"agency_founded":   # 창업 할 일 끝 알림은 다음 Quest.check에서 따로
 				_notify(cur)
 				cur = { "head": tr("NOTICE_AGENCY") }
@@ -607,6 +611,8 @@ func retranslate() -> void:
 	settings_button.text = tr("SETTINGS")
 	if npc_dialog.visible:
 		npc_dialog.open(balance, _visitor_info())
+	if call_dialog.visible:
+		call_dialog.open(call_dialog.who, Visitor.pick_days(state, now_local()))
 
 
 ## 지금 보이는 것들의 사각형 (창 좌표). 투명 창에서는 이것만 그려지고 클릭을 받는다.
@@ -684,16 +690,22 @@ func _on_rush_accept() -> void:
 
 
 ## 오늘 와 있는 NPC: { who: "master" / "insurer" / "magician" / "dealer" / "", event: 보험사 이벤트 id, insured: 오늘 가입했나,
-##   bonus: 명장 보너스 id }. 명장 날엔 특별 NPC가 안 옴 (계산 쪽 규칙). 효과 숫자는 대화 창이 balance에서 읽음
+##   bonus: 명장 보너스 id }. 한 주에 한 명 (계산 쪽 규칙). 효과 숫자는 대화 창이 balance에서 읽음
 func _visitor_info() -> Dictionary:
-	if Master.is_visiting(state, now_local()):
-		return { "who": "master", "event": "", "insured": false, "bonus": state.active_bonus }
-	return { "who": Visitor.today(state), "event": Visitor.insurer_event(state), "insured": Visitor.is_insured(state) }
+	return { "who": Visitor.today(state), "event": Visitor.insurer_event(state), "insured": Visitor.is_insured(state),
+			"bonus": state.active_bonus }
 
 
-## 특별 NPC 방문 알림 한 줄 (계산 쪽 { "type": "visitor", "who", "event", "gift" })
+## NPC 이름 (대화 창과 같은 번역 키)
+func _npc_name(id: String) -> String:
+	return tr(NpcDialog.NAMES[id])
+
+
+## NPC 방문 알림 한 줄 (계산 쪽 { "type": "visitor", "who", "event", "gift", "bonus" })
 func _visitor_notice(e: Dictionary) -> String:
 	match e["who"]:
+		"master":
+			return tr("NOTICE_MASTER_TODAY") % Fmt.master_bonus(balance.master_bonuses, e["bonus"])
 		"insurer":
 			return tr("NOTICE_VISITOR_INSURER") % tr("NPC_EVENT_NAME_RECOVERY" if e["event"] == "recovery" else "NPC_EVENT_NAME_PARTNER_DISCOUNT")
 		"magician":
@@ -735,15 +747,33 @@ func now_local() -> int:
 	return Time.get_unix_time_from_datetime_dict(Time.get_datetime_dict_from_system())
 
 
-## 명장 요일 (고르기 창 또는 [명장] 칸) → Master.set_day (처음이면 이번 주부터, 바꾸면 다음 주부터) → 저장.
-## 고르기 창에서 골랐으면 창을 닫고 [명장] 칸에서 결과를 보여 줌
+## 전화 아이콘 (급송 벨이 없을 때) → 큰 화면 튜닝숍 [방문] 칸 + 요일 고르는 창 (남은 요일만)
+func _open_call() -> void:
+	var days := Visitor.pick_days(state, now_local())
+	if days.is_empty():
+		return
+	open_building("tuning")
+	panel.show_tab(panel.Tab.VISIT)
+	call_dialog.open(Visitor.week_who(state), days)
+
+
+## 요일 고르는 창 → Visitor.pick_day (고르면 못 바꿈) → 창 닫음·저장·알림 "○요일에 뵙겠습니다"
 func _on_day_picked(day: int) -> void:
-	Master.set_day(state, day, now_local())
-	if day_picker.visible:
-		day_picker.visible = false
-		panel.show_tab(panel.Tab.MASTER)
+	if not Visitor.pick_day(state, day, now_local()):
+		return
+	call_dialog.visible = false
 	_save()
+	town.notify(tr("CALL_REPLY") % [_npc_name(Visitor.week_who(state)), Fmt.day_name(day)])
 	panel.refresh(balance, state)
+
+
+## [방문] 칸 전화번호부 [전화] → Visitor.recall: 되면 오늘 방문 (저장 + NPC 창), 안 되면 거절 멘트
+func _on_recall(id: String) -> void:
+	if not Visitor.recall(state, balance, id, now_local(), rng):
+		panel.visit.show_refused(id)
+		return
+	_save()
+	_open_letter()
 
 
 ## 전체 화면 / 창 모드 고름 → 창 바꾸기·저장은 screen_mode.gd. 실제로 바뀐 값을 다시 표시
