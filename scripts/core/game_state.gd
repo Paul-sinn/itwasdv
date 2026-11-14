@@ -26,6 +26,7 @@ var today_sales: int = 0          ## 오늘 번 돈 (모든 트럭, 직원 몫·
 var today_staff: int = 0          ## 오늘 직원 몫
 var today_tax: int = 0            ## 오늘 세금
 var rank_first_done: bool = false ## 시내 1위 알림을 보냈나 (한 번만)
+var agency_week: int = -1         ## 대리점을 창업한 주 (Master.week_index, v9 라이벌 성장). -1 = 개인 기사 또는 모름 → Master.tick이 그 주로
 
 # --- v7b 장거리 노선 (trip.gd). 전부 저장 ---
 var long_laps: int = 0            ## 장거리로 출발한 바퀴 수 (모든 트럭, 켜 둔 동안만. 퀘스트용)

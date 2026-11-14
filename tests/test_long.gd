@@ -55,7 +55,7 @@ func test_json_long() -> void:
 	check_eq([Setting.unlock_stage(b, "turbo"), Setting.unlock_star(b, "turbo")], [GameState.AGENCY, 10], "터보 = 대리점 + +10")
 	check_eq(b.setting_parts["turbo"]["options"], PackedStringArray(["speed", "fuel_cut", "long_speed", "junk_ride", "junk_scent",
 			"junk_cupholder", "junk_radio", "junk_gloss"]), "터보 옵션")
-	check_eq(b.setting_options["long_speed"]["values"], PackedFloat64Array([0.05, 0.08, 0.12, 0.2, 0.3]), "장거리 속도 5/8/12/20/30%")
+	check_eq(b.setting_options["long_speed"]["values"], PackedFloat64Array([0.04, 0.065, 0.105, 0.17, 0.26]), "장거리 속도 4/6.5/10.5/17/26% (v9 Q28-2)")
 	check(Setting.option_chances(b, "turbo", 0).has("long_speed"), "순정 터보에서 장거리 속도가 안 뜸")
 	for c in [
 		[func(d): d["routes"].erase("long"), "routes.long 가 없거나"],
@@ -174,16 +174,16 @@ func test_turbo_long_only() -> void:
 	var s := _game([10], true)
 	var turbo := s.truck(0).part("turbo")
 	turbo["grade"] = 4
-	turbo["lines"] = ["long_speed"]   # 30%
+	turbo["lines"] = ["long_speed"]   # 26%
 	var plain := _game([10], true)
 	check_near(Trip.lap_seconds(b, s, 0), Trip.lap_seconds(b, plain, 0), 1e-9, "시내: 장거리 속도 효과 없음")
 	check_near(Trip.hourly_income(b, s, 0), Trip.hourly_income(b, plain, 0), 1e-6, "시내 시간당 그대로")
 	s.truck(0).lap_route = "long"
-	check_near(Trip.lap_seconds(b, s, 0), 10.0 + 60000.0 / (150.0 * 1.3) + 10.0, 1e-9, "장거리: 속도 150 × (1 + 0.3)")
-	check_near(Trip.hourly_income_on(b, s, 0, "long"), 20 * 13475 * 3600.0 / (20.0 + 60000.0 / 195.0), 1e-6, "장거리 시간당")
-	turbo["lines"] = ["long_speed", "speed", "long_speed"]   # 장거리 30 + 30, 이동 속도 20 (+ 다른 부품 이동 속도도 더함)
+	check_near(Trip.lap_seconds(b, s, 0), 10.0 + 60000.0 / (150.0 * 1.26) + 10.0, 1e-9, "장거리: 속도 150 × (1 + 0.26)")
+	check_near(Trip.hourly_income_on(b, s, 0, "long"), 20 * 13475 * 3600.0 / (20.0 + 60000.0 / 189.0), 1e-6, "장거리 시간당")
+	turbo["lines"] = ["long_speed", "speed", "long_speed"]   # 장거리 26 + 26, 이동 속도 20 (+ 다른 부품 이동 속도도 더함)
 	s.truck(0).part("ecu")["lines"] = ["speed"]   # 순정 3%
-	check_near(Trip.lap_seconds(b, s, 0), 20.0 + 60000.0 / (150.0 * (1.0 + 0.6 + 0.2 + 0.03)), 1e-9, "장거리: %끼리 더함 (1 + 0.6 + 0.2 + 0.03)")
+	check_near(Trip.lap_seconds(b, s, 0), 20.0 + 60000.0 / (150.0 * (1.0 + 0.52 + 0.2 + 0.03)), 1e-9, "장거리: %끼리 더함 (1 + 0.52 + 0.2 + 0.03)")
 	s.truck(0).lap_route = ""
 	check_near(Trip.lap_seconds(b, s, 0), 40.0 + 4800.0 / (150.0 * 1.23), 1e-9, "시내: 이동 속도 20% + 3%만")
 

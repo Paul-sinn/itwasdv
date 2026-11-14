@@ -9,7 +9,8 @@ const Trip = preload("res://scripts/core/trip.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 const Upgrade = preload("res://scripts/core/upgrade.gd")
 
-var b: Balance = Balance.load_file()
+## 효과는 v8a 값(구역 1%·분류 3%·적재함 0.4건)으로 고정해 계산 틀을 봄. v9 json 값(2% / 6% / 1건)은 test_v9.gd
+var b: Balance = _v8a_effects()
 ## depot_upgrades 묶음을 지운 숫자 (기능 꺼짐)
 var b_off: Balance = _off_balance()
 
@@ -22,9 +23,21 @@ const PRICES := {   ## v8a C4 (효과 E2: 구역 1%·분류 3%·적재함 0.4건
 const EVEN := { "zone": 4, "sort": 4, "box": 5 }
 
 
+func _v8a_effects() -> Balance:
+	var d := real_balance_dict()
+	d["depot_upgrades"]["zone"]["per_level"] = 0.01
+	d["depot_upgrades"]["sort"]["per_level"] = 0.03
+	d["depot_upgrades"]["box"]["per_level"] = 0.4
+	var bal: Balance = Balance.from_dict(d)
+	assert(bal.is_ok(), ", ".join(bal.errors))
+	return bal
+
+
+## 묶음을 지우면 업그레이드 퀘스트(v9 first_upgrade)도 같이 지움 (못 끝내는 퀘스트는 json 오류: test_v9.gd)
 func _off_balance() -> Balance:
 	var d := real_balance_dict()
 	d.erase("depot_upgrades")
+	d["quests"] = d["quests"].filter(func(q): return q["kind"] != "upgrades")
 	return Balance.from_dict(d)
 
 

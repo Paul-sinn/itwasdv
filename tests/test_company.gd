@@ -85,6 +85,7 @@ func test_json_matches_spec() -> void:
 
 ## company 숫자 검사: 틀리면 시작할 때 막힘
 func test_bad_numbers() -> void:
+	var helper_q: int = real_balance_dict()["quests"].map(func(q): return q["id"]).find("first_helper")   # 보조 트럭 퀘스트 (2대까지)
 	var cases := [
 		[func(d): d.erase("company"), "\"company\" 묶음이 없음"],
 		[func(d): d["company"]["stages"] = ["agency", "solo"], "company.stages"],
@@ -97,7 +98,7 @@ func test_bad_numbers() -> void:
 		[func(d): d["company"]["rivals"] = [9000000, 8000000], "company.rivals[1]"],
 		[func(d): d["company"]["city_xp_per_parcel"] = 1.5, "company.city_xp_per_parcel = 1.5"],
 		[func(d): d["setting"]["parts"]["tire"]["unlock"] = "boss", "setting.parts.tire.unlock = boss"],
-		[func(d): d["quests"][23]["target"] = 3, "quests[23].target = 3"],
+		[func(d): d["quests"][helper_q]["target"] = 3, "quests[%d].target = 3" % helper_q],
 	]
 	var found := PackedStringArray()
 	for c in cases:

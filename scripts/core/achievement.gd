@@ -1,4 +1,5 @@
-## 업적 (v8a): json achievements 20개, 한 번씩. 조건 = 종류(kind)별 "지금 값 ≥ target". 보상은 랩핑 2개만 (wraps의 achievement).
+## 업적 (v8a, v9에서 26개): json achievements, 한 번씩. 조건 = 종류(kind)별 "지금 값 ≥ target". 보상은 랩핑만 (wraps의 achievement: 3개).
+## v9 quest_done: 그 업적의 "quest" 퀘스트를 끝냈으면 1 (튜토리얼 완료 tutorial_done → 랩핑 rookie. 어느 퀘스트인지는 json)
 ## 화면 없이 돌아가는 계산 코드. (scripts/core 규칙) 굴리기 없음. 이름·설명은 번역 파일, 여기는 id만.
 ## check는 화면이 프레임마다 부름 (이미 넘긴 업적은 다음 check에서 한꺼번에 달성: 옛 저장도 첫 프레임에)
 extends RefCounted
@@ -10,7 +11,7 @@ const Stats = preload("res://scripts/core/stats.gd")
 const Wrap = preload("res://scripts/core/wrap.gd")
 
 
-## 업적 목록 (json 순서) [{ "id", "kind", "target" }]
+## 업적 목록 (json 순서) [{ "id", "kind", "target", "quest" }]
 static func all(b) -> Array:
 	return b.achievements
 
@@ -23,7 +24,7 @@ static func is_done(state: GameState, id: String) -> bool:
 static func progress(b, state: GameState, id: String) -> Array:
 	for a in b.achievements:
 		if a["id"] == id:
-			return [_value(state, a["kind"]), a["target"]]
+			return [_value(b, state, a), a["target"]]
 	return [0, 0]
 
 
@@ -31,7 +32,7 @@ static func progress(b, state: GameState, id: String) -> Array:
 ## 알림 { "type": "achievement", "id": id, "wrap": 랩핑 id 또는 "" }. 화면이 프레임마다
 static func check(state: GameState, b) -> void:
 	for a in b.achievements:
-		if is_done(state, a["id"]) or _value(state, a["kind"]) < a["target"]:
+		if is_done(state, a["id"]) or _value(b, state, a) < a["target"]:
 			continue
 		state.achievements_done.append(a["id"])
 		var wrap := Wrap.for_achievement(b, a["id"])
@@ -41,7 +42,8 @@ static func check(state: GameState, b) -> void:
 
 
 ## 업적 종류별 지금 값
-static func _value(state: GameState, kind: String) -> int:
+static func _value(b, state: GameState, a: Dictionary) -> int:
+	var kind: String = a["kind"]
 	match kind:
 		"best_star":
 			return Stats.best_star(state)
@@ -51,8 +53,9 @@ static func _value(state: GameState, kind: String) -> int:
 			return int(state.stats.get(kind, 0))
 		"junk_triples":
 			return state.junk_triples.size()
-		"junk_book":
-			return Stats.junk_book_count(state)
 		"rank_first":
 			return 1 if state.rank_first_done else 0
-	return Quest.value_of(state, { "kind": kind })   # parcels·setting_grade·level·agency·helpers·contracts는 퀘스트와 같은 값
+		"quest_done":   # 퀘스트 목록에서 그 퀘스트가 지금 차례보다 앞이면 끝낸 것
+			var at := Quest.index_of(b, a["quest"])
+			return 1 if at >= 0 and at < state.quest_index else 0
+	return Quest.value_of(state, { "kind": kind })   # parcels·setting_grade·setting_rolls·level·agency·helpers·contracts·abilities·upgrades·junk_book

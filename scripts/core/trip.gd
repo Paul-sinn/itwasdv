@@ -21,6 +21,7 @@
 ##   한 바퀴 싣는 수 = 적재량 × stops_mult (소수는 바퀴마다 확률), 싣는 시간 × stops_mult (집이 는 만큼), 정차는 실은 건수만큼
 ## v7b 장거리: 대리점 + 그 트럭 +10이면 스위치(TruckState.route)로 "long". 바꾸면 다음 바퀴부터 (바퀴 출발 때 lap_route로 옮김).
 ##   장거리 바퀴는 routes.long 숫자 + 경험치 xp_per_parcel, 터보 "장거리 속도"(long_speed)가 이동 속도 %에 더해짐. 꺼둔 동안은 스위치 노선으로
+## v9 사이드 스텝: 큐브 옵션 "상하차 속도"(unload_speed)가 능력치 상하차와 곱해짐 (unload_left. 모든 트럭, 큐브 쪽 상한 없음)
 ## v8a 물류센터 업그레이드 (upgrade.gd, 모든 트럭, 대리점 뒤에도): 단가 × (1 + 배송 구역), 싣는 시간 × (1 − 분류 속도),
 ##   기본 적재량 + 기본 적재함 (적재량 %·노선 stops_mult는 그 위에). 레벨 0이거나 묶음이 없으면 그대로
 ## v7a 회사: 번 돈(배송 1건 돈·팁)마다 직원 몫(보조 트럭만, × staff_share)·세금(× 세율)을 반올림해 떼고 나머지가 내 돈 (_split).
@@ -350,14 +351,20 @@ static func _lap_from_drive(load_s: float, n: float, drive: float, stop: float) 
 	return load_s + drive + n * stop
 
 
-## 트럭 i가 물류센터에서 싣는 초 = load_seconds × 노선 stops_mult × (1 − 상하차) × (1 − 분류 속도)
+## 트럭 i가 물류센터에서 싣는 초 = load_seconds × 노선 stops_mult × 상하차 남는 몫 × (1 − 분류 속도)
 static func _load(b: Balance, s: GameState, i: int) -> float:
-	return b.load_seconds * _route(b, s, i)["stops_mult"] * (1.0 - _ability(b, s, i, "unload")) * (1.0 - Upgrade.value(b, s, "sort"))
+	return b.load_seconds * _route(b, s, i)["stops_mult"] * unload_left(b, s, i) * (1.0 - Upgrade.value(b, s, "sort"))
 
 
-## 트럭 i가 집 앞에 서는 초 = stop_seconds × (1 − 상하차)
+## 트럭 i가 집 앞에 서는 초 = stop_seconds × 상하차 남는 몫
 static func _stop(b: Balance, s: GameState, i: int) -> float:
-	return b.stop_seconds * (1.0 - _ability(b, s, i, "unload"))
+	return b.stop_seconds * unload_left(b, s, i)
+
+
+## 트럭 i의 싣는 시간·정차 시간이 남는 몫 (v9) = (1 − 능력치 상하차) × (1 − 큐브 상하차 속도 합).
+## 큐브(사이드 스텝 unload_speed) 줄끼리는 더하고 상한 없음, 능력치와는 곱함 (능력치 30% + 큐브 90% → 0.07). 0 아래로는 안 감
+static func unload_left(b: Balance, s: GameState, i: int) -> float:
+	return (1.0 - _ability(b, s, i, "unload")) * maxf(0.0, 1.0 - Setting.total(b, s.truck(i), "unload_speed"))
 
 
 ## 트럭 i의 배송 단가 = round(unit_price × 노선 price_mult × (1 + 협상) × (1 + 배송 구역))
