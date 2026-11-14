@@ -75,6 +75,8 @@ var depot_upgrades: Dictionary = {}   ## 물류센터 업그레이드 (v8a, upgr
 
 # --- 퀘스트 (quest.gd)와 그 조건에 쓰는 기록 ---
 var quest_index: int = 0          ## 지금 차례인 퀘스트 번호 (목록 길이면 다 끝남)
+var quest_id: String = ""         ## quest_id_at번 차례의 퀘스트 id (Quest.check가 채움, "" = 다 끝남). 저장 (형식 14)
+var quest_id_at: int = -1         ## quest_id를 적은 때의 quest_index. 번호를 직접 바꿨으면 달라짐 → 저장은 번호만
 var parcels_total: int = 0        ## 지금까지 배송한 건수 (켜 둔 동안 + 꺼둔 동안)
 var setting_rolls: int = 0        ## 세팅 돌린 횟수
 var spares_bought: int = 0        ## 스페어를 산 개수

@@ -1,5 +1,5 @@
 {
-  "version": "0.21",
+  "version": "0.22",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -18,7 +18,7 @@
     "success": [0.95, 0.91, 0.87, 0.83, 0.79, 0.75, 0.71, 0.67, 0.63, 0.59, 0.50, 0.46, 0.42, 0.39, 0.35, 0.33, 0.32, 0.30, 0.30, 0.30, 0.30, 0.30, 0.10, 0.06, 0.03, 0.03, 0.025, 0.02, 0.015, 0.01],
     "destroy": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.03, 0.04, 0.05, 0.08, 0.11, 0.15, 0.15, 0.16, 0.17, 0.18, 0.20],
     "broken_drop_to": 15,
-    "cost_base": 65000,
+    "cost_base": 95000,
     "cost_mult": 1.5,
     "spare_price": 5000000,
     "spare_drop_chance": 0.000006
@@ -69,9 +69,9 @@
     "sales_share": [0.05, 0.07, 0.10]
   },
   "depot_upgrades": {
-    "zone": { "per_level": 0.02, "prices": [3700, 110000, 150000, 240000, 410000] },
-    "sort": { "per_level": 0.06, "prices": [790, 47000, 56000, 73000, 160000] },
-    "box": { "per_level": 1, "prices": [6500, 230000, 260000, 370000, 490000] }
+    "zone": { "per_level": 0.02, "prices": [7500, 110000, 160000, 210000, 600000] },
+    "sort": { "per_level": 0.06, "prices": [1700, 36000, 52000, 68000, 300000] },
+    "box": { "per_level": 1, "prices": [16000, 150000, 310000, 380000, 700000] }
   },
   "wraps": [
     { "id": "stripe", "price": 8000000 },
@@ -87,7 +87,7 @@
     { "id": "first_junk", "kind": "junk_book", "target": 1 },
     { "id": "first_ability", "kind": "abilities", "target": 1 },
     { "id": "first_upgrade", "kind": "upgrades", "target": 1 },
-    { "id": "tutorial_done", "kind": "quest_done", "quest": "star_5", "target": 1 },
+    { "id": "tutorial_done", "kind": "quest_done", "quest": "setting_street", "target": 1 },
     { "id": "parcels_10k", "kind": "parcels", "target": 10000 },
     { "id": "parcels_1m", "kind": "parcels", "target": 1000000 },
     { "id": "star_10", "kind": "best_star", "target": 10 },
@@ -120,7 +120,7 @@
     "tax_rates": [0.0, 0.03, 0.05, 0.07, 0.10],
     "agency_price": 300000000,
     "staff_share": 0.3,
-    "helper_prices": [5000000, 8000000],
+    "helper_prices": [80000000, 190000000],
     "city_xp_per_parcel": 15,
     "rivals": [27000000, 28800000, 30700000, 32800000, 35000000, 37300000, 39800000, 42400000, 45300000, 48300000],
     "rival_growth": 0
@@ -212,12 +212,21 @@
     { "id": "first_ability", "kind": "abilities", "target": 1, "xp": 200, "money": 30000 },
     { "id": "first_setting", "kind": "setting_rolls", "target": 1, "xp": 200, "money": 40000 },
     { "id": "first_junk", "kind": "junk_book", "target": 1, "xp": 200, "money": 40000 },
-    { "id": "star_3", "kind": "star", "target": 3, "xp": 200, "money": 50000 },
     { "id": "parcels_100", "kind": "parcels", "target": 100, "xp": 200, "money": 50000 },
     { "id": "first_upgrade", "kind": "upgrades", "target": 1, "xp": 200, "money": 50000 },
+    { "id": "parcels_200", "kind": "parcels", "target": 200, "xp": 200, "money": 50000 },
+    { "id": "star_3", "kind": "star", "target": 3, "xp": 200, "money": 50000 },
     { "id": "setting_street", "kind": "setting_grade", "target": 1, "xp": 300, "money": 100000 },
+    { "id": "parcels_600", "kind": "parcels", "target": 600, "xp": 200, "money": 50000 },
+    { "id": "parcels_800", "kind": "parcels", "target": 800, "xp": 200, "money": 50000 },
+    { "id": "parcels_1200", "kind": "parcels", "target": 1200, "xp": 200, "money": 50000 },
+    { "id": "parcels_1400", "kind": "parcels", "target": 1400, "xp": 200, "money": 50000 },
     { "id": "star_5", "kind": "star", "target": 5, "xp": 300, "money": 150000 },
     { "id": "ecu_first", "kind": "part_rolled", "target": 1, "part": "ecu", "xp": 300, "money": 150000 },
+    { "id": "parcels_1700", "kind": "parcels", "target": 1700, "xp": 200, "money": 50000 },
+    { "id": "parcels_2000", "kind": "parcels", "target": 2000, "xp": 200, "money": 50000 },
+    { "id": "parcels_3500", "kind": "parcels", "target": 3500, "xp": 200, "money": 50000 },
+    { "id": "parcels_3750", "kind": "parcels", "target": 3750, "xp": 200, "money": 50000 },
     { "id": "warehouse_2", "kind": "warehouse", "target": 2, "xp": 300, "money": 200000 },
     { "id": "level_5", "kind": "level", "target": 5, "xp": 300, "money": 200000 },
     { "id": "star_8", "kind": "star", "target": 8, "xp": 400, "money": 300000 },

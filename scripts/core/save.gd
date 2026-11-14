@@ -23,6 +23,8 @@
 ##            junk_seen { "옵션/등급": 본 횟수 }, junk_triples [ "옵션/등급" ], achievements_done [ 업적 id ]
 ##   (형식 14) 주간 방문 visit_week, visit_who, visit_weekday, visit_status, visit_cooldown { 명장·마술사 id: 주 번호 }, visit_cards [ NPC id ],
 ##            agency_week (창업한 주. 대리점인데 없으면 다음 Master.tick이 그 주로)
+##            quest_id (지금 차례 퀘스트 id. 목록에 있으면 quest_index 대신 이것으로 차례를 찾음 → 퀘스트 순서가 바뀌어도 안 밀림.
+##                      ""·모르는 id·없는 칸이면 quest_index. Quest.check가 적은 뒤 번호를 직접 바꿨으면 ""로 씀)
 ## 모르는 키는 버리고 범위 밖 값은 자른다. 음수 돈·스페어, 빠진 칸, 틀린 모양은 깨진 저장.
 ## 세팅: 모르는 부품·그 부품에 없는 옵션 id는 버리고, 등급·카운터는 범위로 자르고, 줄은 그 등급 줄 수까지 (앞에서부터).
 ## 형식 5 칸: 숫자가 아니면 깨진 저장, 숫자는 범위로 자름 (레벨 1~만렙, 경험치 0~다음 레벨 필요량−1, 창고·야간팀 1~표 끝,
@@ -149,6 +151,7 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 		d[key] = v.duplicate() if v is Dictionary or v is Array else v
 	for key in PROGRESS_INTS:
 		d[key] = s.get(key)
+	d["quest_id"] = s.quest_id if s.quest_id_at == s.quest_index else ""   # 번호를 직접 바꿨으면 번호만
 	return d
 
 
@@ -377,6 +380,12 @@ static func _progress_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	s.warehouse_level = clampi(s.warehouse_level, 1, Depot.top_level(b, "warehouse"))
 	s.night_level = clampi(s.night_level, 1, Depot.top_level(b, "night"))
 	s.quest_index = mini(s.quest_index, Quest.count(b))
+	var qid = d.get("quest_id", "")   # 형식 14 (v9 C3). 있으면 순서가 바뀌어도 그 퀘스트부터
+	if typeof(qid) != TYPE_STRING:
+		return "quest_id 가 글자가 아님: %s" % [qid]
+	if Quest.index_of(b, qid) >= 0:
+		s.quest_index = Quest.index_of(b, qid)
+	Quest.note_id(s, b)
 	var rolled = d.get("parts_rolled", {})
 	if typeof(rolled) != TYPE_DICTIONARY:
 		return "parts_rolled 가 { } 묶음이 아님"

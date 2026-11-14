@@ -12,9 +12,11 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 
 var b: Balance = Balance.load_file()
 
-## v9 C2: 첫 3시간용 4개를 끼움 (first_ability, first_junk, parcels_100, first_upgrade. 순서·보상은 C3 시뮬로)
-const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_ability", "first_setting", "first_junk", "star_3", "parcels_100",
-		"first_upgrade", "setting_street", "star_5", "ecu_first", "warehouse_2", "level_5", "star_8", "setting_sport", "night_2", "star_10", "level_10", "warehouse_3",
+## v9 C2: 첫 3시간용 4개를 끼움 (first_ability, first_junk, parcels_100, first_upgrade).
+## v9 C3: 첫 3시간 빈 구간 20분 이하로 순서를 바꾸고 배송 N건 9개를 더함 (tune_sim --first3h)
+const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_ability", "first_setting", "first_junk", "parcels_100", "first_upgrade",
+		"parcels_200", "star_3", "setting_street", "parcels_600", "parcels_800", "parcels_1200", "parcels_1400", "star_5", "ecu_first",
+		"parcels_1700", "parcels_2000", "parcels_3500", "parcels_3750", "warehouse_2", "level_5", "star_8", "setting_sport", "night_2", "star_10", "level_10", "warehouse_3",
 		"star_12", "star_15", "level_20", "setting_racing", "first_spare", "star_18", "found_agency", "first_helper", "tire_first",
 		"long_first", "turbo_first", "contract_first"]
 
@@ -23,9 +25,9 @@ func _quest_ids(events: Array) -> Array:
 	return events.filter(func(ev): return ev["type"] == "quest_done").map(func(ev): return ev["id"])
 
 
-## v5 C1 ⑨: 목록 22개 (v7a +3, v7b +3, v9 +4 = 32), 처음 차례·진행, 조건이 안 찼으면 아무 일 없음
+## v5 C1 ⑨: 목록 22개 (v7a +3, v7b +3, v9 +4 +9 = 41), 처음 차례·진행, 조건이 안 찼으면 아무 일 없음
 func test_list_and_first() -> void:
-	check_eq(Quest.count(b), 32, "퀘스트 수")
+	check_eq(Quest.count(b), 41, "퀘스트 수")
 	var ids := []
 	for q in b.quests:
 		ids.append(q["id"])
@@ -43,9 +45,9 @@ func test_list_and_first() -> void:
 ## v5 C1 ⑨: 조건을 미리 넘긴 퀘스트는 check 한 번에 하나씩, 보상(돈·경험치)은 정확히 한 번, 다 끝나면 {}
 func test_all_in_order_one_per_check() -> void:
 	var s := GameState.new_game()
-	# 32개 조건을 전부 미리 채움 (v7a: 창업, 보조 트럭 1대, 타이어 돌림, v7b: 장거리 1바퀴, 터보 돌림, 계약 1개,
-	# v9: 능력치 1포인트, 잡옵 도감 1칸, 배송 100건, 업그레이드 Lv1)
-	s.parcels_total = 100
+	# 41개 조건을 전부 미리 채움 (v7a: 창업, 보조 트럭 1대, 타이어 돌림, v7b: 장거리 1바퀴, 터보 돌림, 계약 1개,
+	# v9: 능력치 1포인트, 잡옵 도감 1칸, 배송 3,750건, 업그레이드 Lv1)
+	s.parcels_total = 3750
 	s.ability_points = 1
 	s.abilities = { "unload": 1 }
 	s.junk_seen[Stats.cell("junk_ride", 0)] = 1

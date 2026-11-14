@@ -68,7 +68,7 @@ func test_json_matches_spec() -> void:
 	check_eq(b.company_stages, PackedStringArray(["solo", "agency", "regional", "national", "global"]), "회사 단계")
 	check_eq(b.tax_rates, PackedFloat64Array([0.0, 0.03, 0.05, 0.07, 0.10]), "세율표")
 	check_eq([b.agency_price, b.staff_share, b.city_xp_per_parcel], [300000000, 0.3, 15], "창업 3억 (v7-bal), 직원 몫 30%, 시내 경험치 15")
-	check_eq(b.helper_prices, PackedInt64Array([5000000, 8000000]), "보조 트럭 500만·800만 (v7-bal)")
+	check_eq(b.helper_prices, PackedInt64Array([80000000, 190000000]), "보조 트럭 8,000만·1.9억 (v9 C3: 본전 12·24시간)")
 	check_eq(b.rivals, PackedFloat64Array([27000000, 28800000, 30700000, 32800000, 35000000, 37300000, 39800000, 42400000, 45300000, 48300000]),
 			"라이벌 10곳 (v7b C4 시뮬: 2,300만 ~ 4,000만)")
 	check_eq([Setting.unlock_star(b, "tire"), Setting.unlock_stage(b, "tire"), Setting.unlock_stage(b, "ecu")], [0, 1, 0], "타이어 = 대리점에 열림")
@@ -149,7 +149,7 @@ func test_locked_before_agency() -> void:
 			"창업 전 창고 Lv3까지")
 	s.money = RICH + b.agency_price
 	check(Company.found(b, s), "창업 안 됨")
-	check_eq(Company.helper_price(b, s), 5000000, "창업 뒤 보조 트럭 값")
+	check_eq(Company.helper_price(b, s), b.helper_prices[0], "창업 뒤 보조 트럭 값")
 	check(Setting.unlocked(b, s, 0, "tire"), "창업 뒤 타이어 잠김")
 	check_eq(Setting.block_reason(s, b, 0, "tire"), Setting.Block.NONE, "창업 뒤 타이어")
 	check_eq([Depot.buyable_level(b, s, "warehouse"), Depot.price(b, s, "warehouse")], [4, 40000000], "창업 뒤 창고 Lv4 4,000만")
@@ -157,14 +157,16 @@ func test_locked_before_agency() -> void:
 	check_eq([s.warehouse_level, Depot.cap_hours(b, s)], [4, 12.0], "창고 Lv4 = 12시간")
 
 
-## ③ 보조 트럭 2대까지, 값 500만·2,000만, 3대째 −1, 새 트럭은 +0·세팅 없음
+## ③ 보조 트럭 2대까지, 값 = json helper_prices (v9 C3: 8,000만·1.9억), 3대째 −1, 새 트럭은 +0·세팅 없음
 func test_buy_helpers() -> void:
 	var s := _game([12], true)
-	s.money = 4999999
+	var p1: int = b.helper_prices[0]
+	var p2: int = b.helper_prices[1]
+	s.money = p1 - 1
 	check(not Company.can_buy_helper(b, s) and not Company.buy_helper(b, s), "1원 모자란데 사짐")
-	s.money = 13000000
+	s.money = p1 + p2
 	check(Company.buy_helper(b, s), "첫 보조 트럭 안 사짐")
-	check_eq([s.money, s.trucks.size(), Company.helper_count(s), Company.helper_price(b, s)], [8000000, 2, 1, 8000000], "1대 뒤")
+	check_eq([s.money, s.trucks.size(), Company.helper_count(s), Company.helper_price(b, s)], [p2, 2, 1, p2], "1대 뒤")
 	check(Company.buy_helper(b, s), "둘째 보조 트럭 안 사짐")
 	check_eq([s.money, s.trucks.size(), Company.helper_count(s), Company.helper_price(b, s)], [0, 3, 2, -1], "2대 뒤 (3대째 −1)")
 	s.money = RICH
@@ -477,9 +479,10 @@ func test_quests() -> void:
 	check_eq(s.money, 5000000, "창업 퀘스트 보상 500만")
 	check_eq([Quest.current(b, s)["id"], Quest.progress(b, s)], ["first_helper", [0, 1]], "보조 트럭 전")
 	check(not Quest.check(s, b), "보조 트럭 전에 끝남")
+	s.money += b.helper_prices[0]   # v9 C3: 보조 트럭 값(8,000만)이 창업 퀘스트 보상보다 큼
 	Company.buy_helper(b, s)
 	check(Quest.check(s, b), "보조 트럭 샀는데 안 끝남")
-	check_eq(s.money, 3000000, "보조 트럭 퀘스트 보상 300만")
+	check_eq(s.money, 5000000 + 3000000, "보조 트럭 퀘스트 보상 300만")
 	check_eq([Quest.current(b, s)["id"], Quest.progress(b, s)], ["tire_first", [0, 1]], "타이어 전")
 	Setting.try_roll(s, b, 1, "cargo_box", _rng(14))
 	check(not Quest.check(s, b), "적재함 돌렸는데 타이어 퀘스트가 끝남")

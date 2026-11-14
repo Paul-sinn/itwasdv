@@ -135,7 +135,7 @@ func test_format_14_dict() -> void:
 	var keys := d.keys()
 	keys.sort()
 	check_eq(keys, ["abilities", "ability_points", "achievements_done", "agency_week", "company_stage", "contract_carry", "contracts", "depot_upgrades", "driver_level", "driver_xp", "insured_day", "insurer_event", "junk_seen", "junk_triples", "long_laps", "long_unlocked", "master_bonus",
-			"master_unlocked", "milestones_done", "money", "night_level", "parcels_total", "parts_rolled", "premium_spares", "quest_index",
+			"master_unlocked", "milestones_done", "money", "night_level", "parcels_total", "parts_rolled", "premium_spares", "quest_id", "quest_index",
 			"rank_first_done", "reputation", "rush_enabled", "rush_left", "rush_next", "rush_ring", "saved_at_utc", "setting_rolls",
 			"spare_drop_carry", "spares", "spares_bought", "stats", "today_contract", "today_day", "today_sales", "today_staff", "today_tax", "trucks", "use_premium", "version",
 			"visit_cards", "visit_cooldown", "visit_status", "visit_week", "visit_weekday", "visit_who", "visitor_day", "warehouse_level", "weekly_done", "weekly_parcels", "weekly_week", "wraps"],
@@ -144,6 +144,43 @@ func test_format_14_dict() -> void:
 	tk.sort()
 	check_eq(tk, ["boost_lap", "destroy_count", "fail_count", "lap_cargo", "lap_clock", "lap_delivered", "lap_route", "route", "settings", "star",
 			"success_count", "wrap"], "트럭 칸")
+
+
+## v9 C3: 저장에 지금 퀘스트 id → 퀘스트 순서가 바뀐 json으로 읽어도 그 퀘스트부터 (번호가 안 밀림).
+## id가 없거나(옛 저장)·모르는 id·번호를 직접 바꾼 저장은 번호로. 글자가 아니면 깨진 저장
+func test_quest_id_survives_reorder() -> void:
+	var s := _sample_state()
+	s.quest_index = Quest.index_of(b, "star_5")
+	Quest.note_id(s, b)   # Quest.check가 끝에 부름 (예시 상태는 +22라 check면 star_5를 끝내 버림)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
+	check_eq(d["quest_id"], "star_5", "저장에 지금 퀘스트 id")
+	# 앞에 퀘스트 2개를 끼우고 star_5를 맨 뒤로 보낸 json
+	var bd := real_balance_dict()
+	var qs: Array = bd["quests"]
+	var star5: Dictionary = qs.pop_at(Quest.index_of(b, "star_5"))
+	qs.insert(0, { "id": "new_a", "kind": "parcels", "target": 1, "xp": 1, "money": 1 })
+	qs.insert(0, { "id": "new_b", "kind": "parcels", "target": 2, "xp": 1, "money": 1 })
+	qs.append(star5)
+	var moved: Balance = Balance.from_dict(bd)
+	check_eq(moved.errors, PackedStringArray(), "바꾼 json 검사")
+	var r := Save.from_dict(d, moved)
+	check_eq(r["status"], Save.Status.OK, "읽힘 (%s)" % r["error"])
+	if r["state"] != null:
+		check_eq(r["state"].quest_index, Quest.index_of(moved, "star_5"), "순서가 바뀌어도 star_5부터 (번호 %d가 아님)" % d["quest_index"])
+		check_eq(Save.to_dict(r["state"], 1794000000)["quest_id"], "star_5", "읽은 뒤 다시 저장해도 id")
+	# id 없음(옛 저장) / 모르는 id / 번호를 직접 바꾼 뒤 → 번호
+	var old := d.duplicate(true)
+	old.erase("quest_id")
+	var gone := d.duplicate(true)
+	gone["quest_id"] = "removed_quest"
+	for c in [[old, "id 없음"], [gone, "모르는 id"]]:
+		var rc := Save.from_dict(c[0], moved)
+		check_eq(rc["state"].quest_index if rc["state"] != null else -1, int(d["quest_index"]), c[1] + " → 저장된 번호")
+	s.quest_index = 3
+	check_eq(Save.to_dict(s, 1794000000)["quest_id"], "", "check 뒤 번호를 직접 바꾸면 id를 안 씀")
+	var bad := d.duplicate(true)
+	bad["quest_id"] = 5
+	check_eq(Save.from_dict(bad, b)["status"], Save.Status.BROKEN, "quest_id 숫자 → 깨진 저장")
 
 
 ## v6-bal B1 ⑧: 껐다 켜도 지금 바퀴의 건수가 같음 (적재량 21.6 → 21건 바퀴, 22건 바퀴 둘 다).

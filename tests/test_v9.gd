@@ -1,4 +1,4 @@
-## v9 C2: 사이드 스텝·상하차 곱하기 (⑧), 라이벌 성장 (⑨), 주간 보상 6시간치 (⑪), 랩핑 5개·튜토리얼 완료, 첫 3시간용 퀘스트·업적, json 0.21
+## v9 C2: 사이드 스텝·상하차 곱하기 (⑧), 라이벌 성장 (⑨), 주간 보상 6시간치 (⑪), 랩핑 5개·튜토리얼 완료, 첫 3시간용 퀘스트·업적. C3: 시뮬 숫자, json 0.22
 ## 주간 방문(①~⑦⑩)은 test_visitor.gd
 extends "res://tests/test_base.gd"
 
@@ -61,15 +61,20 @@ func _agency(trucks: int = 1) -> GameState:
 	return s
 
 
-## 지시서 "옮길 숫자" (C2에서 넣는 것만. 시뮬 숫자는 C3)
+## 지시서 "옮길 숫자" (C2) + C3 시뮬 숫자 (_reports/balance_v9.md)
 func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq(real_balance_dict()["version"], "0.21", "json 0.21")
+	check_eq(real_balance_dict()["version"], "0.22", "json 0.22")
 	check_eq(b.weekly_reward_hours, 6.0, "주간 보상 6시간치 (Q27-1)")
 	check_eq(b.setting_options["long_speed"]["values"], PackedFloat64Array([0.04, 0.065, 0.105, 0.17, 0.26]), "터보 장거리 속도 (Q28-2)")
 	check_eq(b.setting_options["unload_speed"]["values"], PackedFloat64Array([0.05, 0.08, 0.12, 0.2, 0.3]), "상하차 속도 5~30% (Q27-3)")
 	check_eq(Upgrade.IDS.map(func(id): return b.depot_upgrades[id]["per_level"]), [0.02, 0.06, 1.0], "물류센터 효과 원래 세기 (Q30-1)")
-	check_eq(b.rival_growth, 0.0, "라이벌 성장 (임시 0, C3 시뮬)")
+	check_eq(b.rival_growth, 0.0, "라이벌 성장 0 (C3: 기준을 못 맞춰 안 넣음)")
+	check_eq(Upgrade.IDS.map(func(id): return Array(b.depot_upgrades[id]["prices"])),
+			[[7500, 110000, 160000, 210000, 600000], [1700, 36000, 52000, 68000, 300000], [16000, 150000, 310000, 380000, 700000]],
+			"업그레이드 값 (C3: Lv1 본전 약 20분, Lv5는 열심히 첫 3시간 끝·가볍게 이틀째)")
+	var tut: Dictionary = Achievement.all(b).filter(func(a): return a["id"] == "tutorial_done")[0]
+	check_eq(tut["quest"], "setting_street", "튜토리얼 완료 = 스트리트 등급 (C3, 첫 3시간 30분쯤)")
 
 
 ## 5번째 부품 사이드 스텝: 대리점 창업 때 열림 (모든 트럭), 옵션 = 공용 2 + 상하차 속도 + 잡옵 5, 확률 틀은 다른 부품과 같음
@@ -206,7 +211,7 @@ func test_rookie_wrap() -> void:
 	check_eq([tut["kind"], tut["target"]], ["quest_done", 1], "퀘스트 끝냄 업적")
 	var at := Quest.index_of(b, tut["quest"])
 	check(at >= 0, "튜토리얼 퀘스트 %s 가 퀘스트 목록에 있음" % tut["quest"])
-	note("튜토리얼 완료 = 퀘스트 %s (%d번째, 임시. C3에서 빈 구간에 맞춤)" % [tut["quest"], at + 1])
+	note("튜토리얼 완료 = 퀘스트 %s (%d번째)" % [tut["quest"], at + 1])
 	var s := GameState.new_game()
 	s.quest_index = at
 	Achievement.check(s, b)
@@ -228,6 +233,8 @@ func test_rookie_wrap() -> void:
 			f.truck(0).star = q["target"]
 		"parcels":
 			f.parcels_total = q["target"]
+		"setting_grade":   # v9 C3: setting_street
+			f.truck(0).part("cargo_box")["grade"] = q["target"]
 	check(Quest.check(f, b), "튜토리얼 퀘스트 %s 끝남" % q["id"])
 	Achievement.check(f, b)
 	check(Wrap.owned(f, "rookie"), "퀘스트를 끝내고 check → rookie")
