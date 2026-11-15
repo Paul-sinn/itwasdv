@@ -22,7 +22,7 @@ func test_real_file_is_ok() -> void:
 	check_eq([b.unit_price, b.base_cargo, b.road_length, b.load_seconds, b.stop_seconds],
 			[2500, 20, 12000.0, 10.0, 0.5], "trip 숫자 (v4에서 고침)")
 	check_eq([b.fuel_rate, b.maint_rate], [0.2, 0.05], "기름값·정비비 비율 (v6-bal: 기름값 20%)")
-	check_eq([b.cost_base, b.cost_mult, b.spare_drop_chance], [65000.0, 1.5, 0.000006], "강화 비용·스페어 드랍 (v7-bal: 65,000, 0.000006)")
+	check_eq([b.cost_base, b.cost_mult, b.spare_drop_chance], [95000.0, 1.5, 0.000006], "강화 비용·스페어 드랍 (v9 C3: 95,000, v7-bal: 0.000006)")
 	check_eq(b.spare_price, 5000000, "spare_price (v4에서 고침)")
 	# v5: 꺼둔 동안 시간·비율은 depot 표로 (test_v5_numbers_match_spec)
 	check_eq(b.offline_ignore_under_seconds, 180.0, "꺼둔 동안 3분 미만 무시")
@@ -36,7 +36,7 @@ func test_real_file_shape() -> void:
 	keys.sort()
 	check_eq(keys, ["abilities", "achievements", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "master", "offline", "quests", "routes", "rush", "setting", "special",
 			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements)")
-	check_eq(d["version"], "0.21", "version")
+	check_eq(d["version"], "0.22", "version")
 	check(not d["engine"].has("cost_hours"), "engine.cost_hours 가 남아 있음")
 	check_eq(d["offline"].keys(), ["ignore_under_seconds"], "offline 묶음에는 ignore_under_seconds만 (cap_hours·rate는 depot 표로)")
 
@@ -204,7 +204,8 @@ func test_v5_numbers_match_spec() -> void:
 		["star_18", "star", 18, "", 1000, 1500000],
 	]
 	var got := []
-	var v9 := ["first_ability", "first_junk", "parcels_100", "first_upgrade"]   # v9 C2에 끼운 첫 3시간용 (test_v9.gd)
+	var v9 := ["first_ability", "first_junk", "parcels_100", "first_upgrade"]   # v9 C2·C3에 끼운 첫 3시간용 (test_v9.gd)
+	v9.append_array([200, 600, 800, 1200, 1400, 1700, 2000, 3500, 3750].map(func(n): return "parcels_%d" % n))
 	for q in b.quests.filter(func(q): return not v9.has(q["id"])).slice(0, 22):   # v7a 3개는 test_company
 		got.append([q["id"], q["kind"], q["target"], q["part"], q["xp"], q["money"]])
 	check_eq(got, want, "퀘스트 22개")

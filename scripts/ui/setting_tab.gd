@@ -3,7 +3,7 @@
 ##       (버튼 안에 긴 글을 넣으면 1280x720 영어에서 차고가 창 밖으로 나가서)
 ##   가운데: 고른 부품의 지금 상태 (등급 이름 + 줄들), 옵션 효과 (v6-bal: 적재함 → 한 바퀴 적재량 "21.6건",
 ##           ECU → 오버부스트 설명), 등급업 확률 · 천장 n/N, 한 줄에 나올 확률, 비용, [돌리기]
-##   고르는 중(pending)이면: 지금 쓰는 것 / 새로 나온 것을 나란히 + 버튼 두 개
+##   고르는 중(pending)이면: 지금 쓰는 것 / 새로 나온 것을 나란히 + 버튼 두 개 (v9 U3: 잠김 줄·위의 지금 줄은 숨김)
 ## 확률·비용은 scripts/core/setting.gd 값을 그대로 보여 준다. 버튼은 신호만 → main.gd → Setting.try_roll / choose
 ## 부품·옵션·등급 이름은 번역 파일 키 SETTING_PART_<ID>, SETTING_OPT_<ID>, SETTING_GRADE_<등급> (id는 balance.json)
 ## v7b: 네 번째 부품 터보. 대리점 + 엔진 단계 둘 다 걸린 부품은 잠긴 동안(창업 전·창업 뒤 +10 전 모두) 버튼은 이름만 + 아래 줄 "터보 · 대리점 + 엔진 +10에 열려요",
@@ -34,7 +34,7 @@ var keep_button: Button     ## 예전 것 쓰기
 var take_button: Button     ## 새 것 쓰기
 
 var _parts_row: HFlowContainer
-var _lock_note: Label       ## 부품 버튼 아래 "타이어·휠 · 대리점을 차리면 열려요" (대리점 전에만)
+var _lock_note: Label       ## 부품 버튼 아래 "타이어·휠 · 대리점을 차리면 열려요" (잠긴 부품이 있을 때만, 고르는 동안은 숨김)
 var _grade: Label           ## "적재함 · 스트리트" (등급 색)
 var _lines: VBoxContainer   ## 지금 쓰는 줄
 var _effect: Label          ## 이 부품에서 나오는 옵션의 효과: "한 바퀴 적재량 21.6건" / 오버부스트 설명 (고르는 중엔 숨김)
@@ -225,7 +225,6 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	if not agency_only.is_empty():
 		locks.insert(0, tr("SETTING_LOCKED_AGENCY") % ", ".join(agency_only))
 	_lock_note.text = "\n".join(locks)
-	_lock_note.visible = not locks.is_empty()
 
 	var p := t.part(selected)
 	var grade: int = p["grade"]
@@ -270,6 +269,9 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	# 고르는 화면: 예전 상태가 "줄 없음"(처음)이어도 같은 모양
 	var pending = p["pending"]
 	_choose.visible = pending != null
+	# 고르는 동안은 잠김 줄·지금 줄(왼쪽 "지금 쓰는 것" 칸과 같음)을 숨김 (대리점 뒤 +0 트럭이면 1280x720에서 [작게]·[설정]과 겹쳐서)
+	_lock_note.visible = pending == null and not locks.is_empty()
+	_lines.visible = pending == null
 	_chances.visible = pending == null   # 고르는 동안은 자리를 아낌
 	_effect.visible = pending == null and _effect.text != ""
 	_cost.visible = pending == null

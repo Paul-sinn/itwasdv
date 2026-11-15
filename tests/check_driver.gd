@@ -360,7 +360,7 @@ func _check_en(b: Balance) -> void:
 	m.state.driver_level = Driver.max_level(b) - 1
 	m.state.driver_xp = Driver.xp_need(b, m.state.driver_level) - 1
 	m.state.quest_index = _qi(b, "level_20")
-	# v9: 할 일 차례가 star_5를 넘으면 업적 "튜토리얼 완료" 알림도 먼저 끼어듦 → 만렙 알림을 알림 전체에서 찾음
+	# v9: 할 일 차례가 튜토리얼 완료 할 일(json 업적 tutorial_done의 quest)을 넘으면 업적 "튜토리얼 완료" 알림도 먼저 끼어듦 → 만렙 알림을 알림 전체에서 찾음
 	var all_notices := func() -> Array: return m.town.notices_shown + m.town._notice_queue
 	await _until(func(): return all_notices.call().any(func(x): return String(x).contains("Max level")), 6.0)
 	var hits: Array = all_notices.call().filter(func(x): return String(x).contains("Max level"))
