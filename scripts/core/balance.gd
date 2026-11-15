@@ -134,8 +134,9 @@ var agency_price: int                     ## 대리점 창업 가격
 var staff_share: float                    ## 보조 트럭이 번 돈에서 떼는 직원 몫 비율
 var helper_prices: PackedInt64Array       ## [이미 산 보조 트럭 수] = 다음 보조 트럭 값 (길이 = 살 수 있는 보조 트럭 수)
 var city_xp_per_parcel: int               ## 대리점(시내) 뒤 내 트럭 배송 1건 경험치
-var rivals: PackedFloat64Array            ## 순위표 라이벌 시간당 매출 (오름차순). 창업한 주의 값
+var rivals: PackedFloat64Array            ## 순위표 라이벌 시간당 매출 (오름차순). 다 자란 값 (v9 C4)
 var rival_growth: float                   ## 창업한 주부터 라이벌 매출이 매주 × (1 + 이것) (복리, v9 Company.rival_sales)
+var rival_growth_weeks: int               ## 창업 뒤 이 주 수만큼 자라고 rivals 값에서 멈춤 (창업한 주 = rivals ÷ (1 + rival_growth)^이것, v9 C4)
 
 # --- depot (창고 확장·야간 배송팀). [레벨-1] ---
 var warehouse_hours: PackedFloat64Array   ## 꺼둔 동안 쌓이는 최대 시간
@@ -290,6 +291,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.city_xp_per_parcel = int(company["city_xp_per_parcel"])
 	b.rivals = PackedFloat64Array(company["rivals"])
 	b.rival_growth = float(company["rival_growth"])
+	b.rival_growth_weeks = int(company["rival_growth_weeks"])
 	var depot: Dictionary = d["depot"]
 	b.warehouse_hours = PackedFloat64Array(depot["warehouse_hours"])
 	b.warehouse_prices = PackedInt64Array(depot["warehouse_prices"])
@@ -630,6 +632,7 @@ static func _validate_company(c: Dictionary, errs: PackedStringArray) -> bool:
 	elif _check_list(c, "company", "rivals", rivals.size(), "", errs, "0보다 커야 함", func(v): return v > 0.0):
 		_check_not_decreasing(rivals, "company.rivals", errs)
 	_check_number(c, "company", "rival_growth", errs, "0 이상 1 미만이어야 함", func(v): return v >= 0.0 and v < 1.0)
+	_check_number(c, "company", "rival_growth_weeks", errs, "0 이상의 정수여야 함", whole)
 	return stages_ok
 
 

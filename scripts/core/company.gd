@@ -1,5 +1,6 @@
 ## 회사 (v7a): 대리점 창업, 보조 트럭 사기, 세금 비율, 순위표, 오늘 집계.
-## v9 라이벌 성장: 라이벌 매출 = json rivals × (1 + rival_growth)^(창업한 주부터 지금 주까지 주 수) (rival_sales. 순위·1위 판정도 이 값).
+## v9 라이벌 성장: 라이벌 매출 = json rivals(다 자란 값) ÷ (1 + rival_growth)^(남은 주), 남은 주 = max(0, rival_growth_weeks − 창업 뒤 지난 주)
+##   (창업한 주에 낮게 시작해 매주 자라고 rival_growth_weeks주 뒤 json 값에서 멈춤. rival_sales. 순위·1위 판정도 이 값).
 ##   창업 주 = state.agency_week (found가 지금 주로, 모르는 옛 저장은 Master.tick이 그 주로). 지금 주 = state.weekly_week (Master.tick이 채움)
 ## 화면 없이 돌아가는 계산 코드. (scripts/core 규칙) 굴리기 없음.
 ## 배송마다 직원 몫·세금을 떼는 것과 오늘 집계에 더하는 것은 trip.gd (_split), 날짜가 바뀌면 0으로는 master.gd tick.
@@ -88,13 +89,14 @@ static func hourly_net(b: Balance, state: GameState) -> float:
 	return sum
 
 
-## 순위표 라이벌 시간당 매출 (json rivals 순서 = 오름차순). 창업한 주부터 매주 × (1 + rival_growth) (복리, 꺼둔 주 포함).
-## 대리점 전·창업 주를 모름·시계가 창업 주보다 앞이면 json 그대로
+## 순위표 라이벌 시간당 매출 (json rivals 순서 = 오름차순). json 값 ÷ (1 + rival_growth)^max(0, rival_growth_weeks − 창업 뒤 지난 주)
+## (창업한 주부터 매주 × (1 + rival_growth), 꺼둔 주 포함, rival_growth_weeks주 뒤 json 값에서 멈춤).
+## 대리점 전·창업 주를 모름이면 json 그대로. 시계가 창업 주보다 앞이면 창업한 주 값
 static func rival_sales(b: Balance, state: GameState) -> PackedFloat64Array:
-	var weeks := 0
+	var left := 0
 	if state.company_stage >= GameState.AGENCY and state.agency_week >= 0:
-		weeks = maxi(0, state.weekly_week - state.agency_week)
-	var mult := pow(1.0 + b.rival_growth, weeks)
+		left = maxi(0, b.rival_growth_weeks - maxi(0, state.weekly_week - state.agency_week))
+	var mult := pow(1.0 + b.rival_growth, -left)
 	var out := PackedFloat64Array()
 	for r in b.rivals:
 		out.append(r * mult)
