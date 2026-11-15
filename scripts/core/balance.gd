@@ -1,7 +1,7 @@
 ## 게임 숫자(data/balance.json)를 읽고 검사한다.
 ## 묶음은 "trip"(한 바퀴·팁), "engine"(강화·스페어), "offline"(꺼둔 동안), "setting"(세팅 돌리기),
 ## "driver"(기사 레벨), "abilities"(기사 능력치), "depot"(창고·야간팀), "quests"(다음 할 일 목록),
-## "special"(대형·VIP), "rush"(급송 전화), "weekly"(주간 배송 목표), "master"(명장 방문일·보너스),
+## "special"(대형·VIP), "rush"(급송 전화), "weekly"(주간 배송 목표), "master"(주간 방문 열림 단계·명장 보너스),
 ## "company"(회사 단계·세금·대리점·보조 트럭·순위 v7a), "visitors"(주간 방문 쿨타임·명함 v9, NPC 효과: 보험사·마술사·중고 부품상 v7-bal),
 ## "routes"(노선: 동네·시내 v7-bal C2, 장거리 v7b), "contracts"(기업 계약 v7b),
 ## "depot_upgrades"(물류센터 업그레이드 v8a: 없어도 됨 → 기능 꺼짐), "wraps"(랩핑 v8a), "achievements"(업적 v8a).
@@ -96,7 +96,7 @@ var weekly_target: int          ## 한 주 배송 목표 (모든 트럭, 꺼둔 
 var weekly_xp: int              ## 달성 보상 경험치
 var weekly_reward_hours: float  ## 달성 보상 돈 = 그 순간 시간당 내 돈 × 이 시간 (v7-bal: 24 = 하루치)
 
-# --- master (명장 방문일 v6b) ---
+# --- master (주간 방문 열림 단계·명장 보너스. v6b 명장, v9 주간 방문) ---
 var master_unlock_star: int             ## 이 단계를 처음 달성하면 열림 (특별 NPC도 같이: visitor.gd)
 var master_bonuses: Dictionary = {}     ## 보너스 id → 수치 (destroy_cut 0.3 = 퍼짐 × 0.7, success_mult 1.2배, double_step 10%)
 var master_bonus_ids: Array[String] = []   ## json 순서 (그 주 보너스를 고르게 뽑을 때)
