@@ -69,8 +69,8 @@ func test_json_matches_spec() -> void:
 	check_eq(b.tax_rates, PackedFloat64Array([0.0, 0.03, 0.05, 0.07, 0.10]), "세율표")
 	check_eq([b.agency_price, b.staff_share, b.city_xp_per_parcel], [300000000, 0.3, 15], "창업 3억 (v7-bal), 직원 몫 30%, 시내 경험치 15")
 	check_eq(b.helper_prices, PackedInt64Array([80000000, 190000000]), "보조 트럭 8,000만·1.9억 (v9 C3: 본전 12·24시간)")
-	check_eq(b.rivals, PackedFloat64Array([27000000, 28800000, 30700000, 32800000, 35000000, 37300000, 39800000, 42400000, 45300000, 48300000]),
-			"라이벌 10곳 (v7b C4 시뮬: 2,300만 ~ 4,000만)")
+	check_eq(b.rivals, PackedFloat64Array([34900000, 37200000, 39700000, 42400000, 45200000, 48200000, 51400000, 54800000, 58500000, 62400000]),
+			"라이벌 10곳 다 자란 값 (v9 C4 시뮬: 3,490만 ~ 6,240만)")
 	check_eq([Setting.unlock_star(b, "tire"), Setting.unlock_stage(b, "tire"), Setting.unlock_stage(b, "ecu")], [0, 1, 0], "타이어 = 대리점에 열림")
 	check_eq(b.setting_parts["tire"]["options"], PackedStringArray(["speed", "fuel_cut", "maint_cut", "junk_ride", "junk_scent",
 			"junk_cupholder", "junk_radio", "junk_gloss"]), "타이어 옵션")
