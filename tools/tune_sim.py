@@ -23,7 +23,7 @@
   v8a: 물류센터 업그레이드 3개 × 레벨(개인 기사일 때만 삼, 효과는 대리점 뒤에도 모든 트럭. json depot_upgrades가 없으면 꺼짐),
   구매용 랩핑(외형만 = 돈 쓰는 곳), 업적 20개(돈 없음, 보상 랩핑만. 통계·잡옵 도감은 업적 조건으로만 셈).
   v9: 주간 방문(명장·마술사·보험사·부품상 중 한 주에 한 명, 명장·마술사 쿨타임, 고른 요일에 방문, 놓침. v7-bal 21~28일마다를 대신함),
-  사이드 스텝(5번째 부품, 대리점에 열림, 상하차 속도 = 능력치와 곱하기: Trip.unload_left), 라이벌 성장(창업한 주부터 복리),
+  사이드 스텝(5번째 부품, 대리점에 열림, 상하차 속도 = 능력치와 곱하기: Trip.unload_left), 라이벌 성장(창업한 주부터 복리, N주 뒤 멈춤),
   퀘스트·업적 kind abilities·upgrades·junk_book·quest_done. 명함(card_drop)은 놓친(no_show) 주에만 나와서 가상 유저에게는 없음
 
 계산식은 docs/PROTOTYPE_V3~V5.md "계산식" + PROTOTYPE_V6_BAL.md "바뀌는 규칙" + PROTOTYPE_V5B.md "정한 것" =
@@ -296,6 +296,7 @@ class Bal:
         self.city_xp = int(co["city_xp_per_parcel"])
         self.rivals = [float(x) for x in co["rivals"]]
         self.rival_growth = float(co.get("rival_growth", 0.0))   # v9: 창업한 주부터 매주 × (1 + 이것) (Company.rival_sales)
+        self.rival_weeks = int(co.get("rival_growth_weeks", 0))  # v9 C4: 이 주 수만큼 자라고 json 값(다 자란 값)에서 멈춤
         # --- driver (기사 레벨) ---
         drv = d["driver"]
         self.max_level = int(drv["max_level"])
@@ -682,10 +683,12 @@ class Player:
         return self.bl if t.route == "long" else self.bc
 
     def rival_mult(self, day):
-        """Company.rival_sales 배수 (v9): 창업한 주부터 매주 × (1 + rival_growth), 복리. day = 1일째부터 (1일째 = 월요일)"""
+        """Company.rival_sales 배수 (v9 C4): ÷ (1 + rival_growth)^max(0, rival_growth_weeks − 창업 뒤 지난 주).
+        창업한 주에 낮게 시작해 매주 자라고 rival_growth_weeks주 뒤 1 (json 값)에서 멈춤. day = 1일째부터 (1일째 = 월요일)"""
         if self.agency_day is None:
             return 1.0
-        return (1.0 + self.b0.rival_growth) ** max(0, (day - 1) // 7 - int(self.agency_day + 1e-9) // 7)
+        since = max(0, (day - 1) // 7 - int(self.agency_day + 1e-9) // 7)
+        return (1.0 + self.b0.rival_growth) ** -max(0, self.b0.rival_weeks - since)
 
     def _can_long(self, t):
         """Trip.can_long: 대리점 + 그 트럭 지금 단계 ≥ unlock_star"""
@@ -1807,7 +1810,8 @@ def report_v7a(b, players, save):
                   + ", ".join(f"{'내 트럭' if k == 0 else f'{k + 1}호차'} +{st.median(r['stars'][k] for r in rows if len(r['stars']) > k):g}"
                               for k in range(cols))
                   + f", 시간당 매출 {won(st.median(r['sales'] for r in rows))}")
-    print(f"  ▶ 순위 (라이벌 {len(b.rivals)}곳 {won(b.rivals[0])} ~ {won(b.rivals[-1])}, 창업한 주부터 매주 × {1 + b.rival_growth:g}): "
+    print(f"  ▶ 순위 (라이벌 {len(b.rivals)}곳 {won(b.rivals[0])} ~ {won(b.rivals[-1])} = 다 자란 값, 창업한 주부터 매주 × {1 + b.rival_growth:g}, "
+          f"{b.rival_weeks}주 뒤 멈춤): "
           f"주차 끝 시간당 매출 중앙값 (창업한 사람) · 순위 중앙값 · 라이벌 1위 매출 중앙값")
     cells = []
     for d in WEEK_DAYS:
