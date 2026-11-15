@@ -12,7 +12,7 @@
 ##    [전화] 성공 (오늘 방문·NPC 창·저장) / 거절 (이미 다시 부름, 놓친 사람이 아님) → 거절 멘트 (ko·en 4개 이상, 이름 자리 %s)
 ## ⑤ (U2) 사이드 스텝: 창업 전 잠김 → 5번째 부품 [돌리기]·[새 것] → 저장, 상하차 줄·설명(= Trip.unload_left), 트럭 그림 등급별 발판·레이싱 이상 파워게이트
 ## ⑥ (U2) 랩핑 5개: 카드 5장, 새내기 = 튜토리얼 완료 업적 보상 → 알림 → [입히기] → 띠 트럭
-## ⑦ (U2) 순위표: 라이벌 성장(시험 안에서만 0.1) → 3주 뒤 라이벌 줄 = Company.rival_sales = json × 1.1³
+## ⑦ (U2) 순위표: 라이벌 성장(시험 안에서만 0.1) → 라이벌 줄 = Company.rival_sales: 창업 주 json ÷ 1.1^N → N주 뒤 json에서 멈춤 (U4)
 ## ⑧ ko·en: 큰 화면 5가지에서 요일 창 (버튼 7개)·명장 NPC 창·[방문] 칸 (가장 긴 때)이 창 안, 작은 화면 3가지에서 놓침 안내·명함 알림이
 ##    동네 안·보이는 곳 안·전화 아이콘과 안 겹침, en 글자에 한글·키 없음. U2: [세팅] 사이드 스텝 (보통·고르는 화면)·[랩핑] 카드 5장.
 ##    U3: 대리점 뒤 2호차 +0 [세팅] 고르는 화면이면 잠김 줄·지금 줄을 숨겨 창 안·[작게]·[설정]과 안 겹침
@@ -539,14 +539,16 @@ func _tutorial_quest(b: Balance) -> String:
 	return ""
 
 
-## ⑦ 순위표: 라이벌 성장(시험 안에서만 0.1) → 창업 주엔 json 매출 그대로, 3주 뒤 [순위표] 라이벌 줄 = Company.rival_sales = json × 1.1³
+## ⑦ 순위표: 라이벌 성장(시험 안에서만 0.1, N = json rival_growth_weeks) → [순위표] 라이벌 줄 = Company.rival_sales:
+##    창업 주 = json ÷ 1.1^N, 매주 자라서 N주 뒤 = json 매출에서 멈춤, 그 2주 뒤에도 그대로 (v9 C4)
 func _rivals(b: Balance) -> void:
 	TranslationServer.set_locale("ko")
 	Save.delete_file(TEST_SAVE)
 	var m := await _launch(b)
 	var s = m.state
 	var mb: Balance = m.balance
-	mb.rival_growth = 0.1   # 시험 안에서만 (json 값은 계산 담당 C3)
+	mb.rival_growth = 0.1   # 시험 안에서만 (json 값은 계산 담당)
+	var n: int = mb.rival_growth_weeks
 	s.money += Company.agency_price(mb)   # 준비: 창업 (창업 주 = 지금 주)
 	Company.found(mb, s)
 	await _frames(2)
@@ -555,17 +557,22 @@ func _rivals(b: Balance) -> void:
 	var o = m.panel.office
 	_click(o.page_buttons[o.Page.RANK].get_global_rect().get_center())
 	await _frames(2)
-	var week0 := _rival_rows_bad(o, mb.rivals)
-	m.now_local_override = now + 21 * DAY   # 3주 뒤 (꺼둔 주가 아니라 켠 채로 주가 바뀜)
-	await _frames(3)
-	var grown := Company.rival_sales(mb, s)
-	var growth_ok := grown.size() == mb.rivals.size()
-	for k in grown.size():
-		growth_ok = growth_ok and is_equal_approx(grown[k], mb.rivals[k] * pow(1.1, 3)) and grown[k] > mb.rivals[k]
-	var week3 := _rival_rows_bad(o, grown)
-	_report(week0.is_empty() and week3.is_empty() and growth_ok and o.is_visible_in_tree() and s.weekly_week - s.agency_week == 3,
-			"⑦ 성장 0.1: 창업 주 순위표 라이벌 = json 매출, 3주 뒤 = json × 1.1³ (가장 큰 라이벌 %s원 → %s원) %s %s" % [
-			Fmt.money(int(mb.rivals[-1])), Fmt.money(int(grown[-1])), week0, week3])
+	var bad := []
+	var tops := []   ## 주마다 가장 큰 라이벌 매출 (보고용)
+	for wk in [0, n, n + 2]:
+		m.now_local_override = now + wk * 7 * DAY   # 꺼둔 주가 아니라 켠 채로 주가 바뀜
+		await _frames(3)
+		var got := Company.rival_sales(mb, s)
+		var ok: bool = got.size() == mb.rivals.size() and s.weekly_week - s.agency_week == wk
+		for k in got.size():   # 기대값은 식으로 따로 셈
+			ok = ok and is_equal_approx(got[k], mb.rivals[k] / pow(1.1, maxi(0, n - wk)))
+		var rows := _rival_rows_bad(o, got)
+		if not ok or not rows.is_empty():
+			bad.append("%d주 뒤 %s %s" % [wk, got, rows])
+		tops.append(Fmt.money(int(got[-1])))
+	_report(n > 0 and bad.is_empty() and o.is_visible_in_tree(),
+			"⑦ 성장 0.1·%d주: 순위표 라이벌 = 창업 주 json ÷ 1.1^%d → %d주 뒤 json 매출에서 멈춤 → %d주 뒤 그대로 (가장 큰 라이벌 %s원) %s" % [
+			n, n, n, n + 2, " → ".join(tops), bad])
 	await _close(m)
 
 

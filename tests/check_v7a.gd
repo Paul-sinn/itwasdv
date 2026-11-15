@@ -626,9 +626,9 @@ func _u2(b: Balance) -> void:
 				and o.rank_rows[row].get_theme_color("font_color") == Feel.COLOR_STAR \
 				and o.rank_rows[row].text == "%d. 우리 대리점 · 시간당 %s원" % [rank, Fmt.money(int(Company.hourly_sales(b, m.state)))] \
 				and o._rank_next.text == "다음 순위까지 시간당 %s원" % Fmt.money(ceili(Company.next_gap(b, m.state))) \
-				and _rivals_in_order(o.rank_rows, b, row)
+				and _rivals_in_order(o.rank_rows, Company.rival_sales(b, m.state), row)
 	_report(rank_ok and ranks_seen[0][0] != ranks_seen[1][0],
-			"U2 ③ [순위표]: 잠긴 줄 %s, 내 줄 위치·Company.rank·다음 순위까지 %s, 라이벌 %d곳은 매출 큰 순서 (이름·금액 balance 순서대로)" % [locked, ranks_seen, b.rivals.size()])
+			"U2 ③ [순위표]: 잠긴 줄 %s, 내 줄 위치·Company.rank·다음 순위까지 %s, 라이벌 %d곳은 매출 큰 순서 (이름 balance 순서·금액 Company.rival_sales)" % [locked, ranks_seen, b.rivals.size()])
 
 	# ④ [장부]: 게임 시간을 돌린 뒤 숫자 = Company.today, 세율표 5줄·지금 단계(대리점) 강조
 	Engine.time_scale = Feel.CHEAT_TIME_SCALE
@@ -801,16 +801,22 @@ func _check_fits_u2(m: Node, b: Balance) -> Array:
 
 ## 준비: 모든 트럭 단계를 0부터 올려 cond(순위)를 처음 만족하는 단계로 (순위는 Company.rank로만 봄)
 func _set_stars_for_rank(b: Balance, s: GameState, cond: Callable) -> void:
-	for star in b.max_star + 1:
-		for i in s.trucks.size():
-			s.truck(i).star = star
-		if cond.call(Company.rank(b, s)):
-			return
+	for boosted in [false, true]:   # v9 C4: 라이벌이 커져서 단계만으로 안 되면 부품·능력치도 최대로 두고 단계를 다시 훑음
+		if boosted:
+			_max_out(b, s)
+			for i in s.trucks.size():   # 사이드 스텝 상하차는 한 번에 몇 배라 빼야 단계를 올리며 중간 순위를 지나감
+				s.truck(i).part("side_step")["lines"] = []
+		for star in b.max_star + 1:
+			for i in s.trucks.size():
+				s.truck(i).star = star
+			if cond.call(Company.rank(b, s)):
+				return
 	push_error("조건에 맞는 순위가 되는 단계가 없음")
 
 
 ## 준비: 트럭 전부 최대 단계 + 부품 전부 최고 등급 + 내 트럭 매출 능력치(상하차·친절·협상) 최대 (시내 1위가 되게.
-## json 0.19: 3대 +30 전부 최대 ≈ 4,125만은 1위 라이벌 4,830만보다 낮아서 능력치까지 ≈ 5,518만 (1위보다 +14%). 노선은 시내 그대로)
+## json 0.19: 3대 +30 전부 최대 ≈ 4,125만은 1위 라이벌 4,830만보다 낮아서 능력치까지 ≈ 5,518만 (1위보다 +14%). 노선은 시내 그대로.
+## json 0.23 (v9 C4): 1위 라이벌 6,240만 > 능력치까지 ≈ 5,566만이라 사이드 스텝은 상하차 줄 (사이드 스텝 최대 = 상하차 3줄))
 func _max_out(b: Balance, s: GameState) -> void:
 	for id in ["unload", "kind", "nego"]:
 		s.ability_points += Ability.max_points(b, id) - Ability.points(s, id)
@@ -820,12 +826,12 @@ func _max_out(b: Balance, s: GameState) -> void:
 		for part: String in Setting.part_ids(b):
 			var pt: Dictionary = s.truck(i).part(part)
 			pt["grade"] = Setting.max_grade(b)
-			var line := "cargo" if part == "cargo_box" else "speed"
+			var line: String = { "cargo_box": "cargo", "side_step": "unload_speed" }.get(part, "speed")
 			pt["lines"] = []
 			for k in Setting.line_count(b, Setting.max_grade(b)):
 				pt["lines"].append(line)
 	if Company.rank(b, s) != 1:
-		push_error("전부 최대여도 시내 1위가 아님 (순위 %d, 시간당 매출 %d < 1위 라이벌 %d)" % [Company.rank(b, s), Company.hourly_sales(b, s), b.rivals[-1]])
+		push_error("전부 최대여도 시내 1위가 아님 (순위 %d, 시간당 매출 %d < 1위 라이벌 %d)" % [Company.rank(b, s), Company.hourly_sales(b, s), Company.rival_sales(b, s)[-1]])
 
 
 ## 글자에 text가 들어간 첫 줄 번호 (없으면 −1)
@@ -837,12 +843,12 @@ func _row_with(rows: Array, text: String) -> int:
 
 
 ## 내 줄을 뺀 순위 줄이 라이벌 이름·매출을 큰 순서로 보여 주나 (balance rivals는 오름차순)
-func _rivals_in_order(rows: Array, b: Balance, mine: int) -> bool:
-	var rival := b.rivals.size() - 1
+func _rivals_in_order(rows: Array, sales: PackedFloat64Array, mine: int) -> bool:   # sales = Company.rival_sales (v9: 창업 뒤 자라는 값)
+	var rival := sales.size() - 1
 	for row in rows.size():
 		if row == mine:
 			continue
-		if rows[row].text != "%d. %s · 시간당 %s원" % [row + 1, tr("RIVAL_%d" % rival), Fmt.money(int(b.rivals[rival]))]:
+		if rows[row].text != "%d. %s · 시간당 %s원" % [row + 1, tr("RIVAL_%d" % rival), Fmt.money(int(sales[rival]))]:
 			return false
 		rival -= 1
 	return rival == -1
