@@ -64,7 +64,7 @@ func _agency(trucks: int = 1) -> GameState:
 ## 지시서 "옮길 숫자" (C2) + C3 시뮬 숫자 (_reports/balance_v9.md)
 func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq(real_balance_dict()["version"], "0.23", "json 0.23")
+	check_eq(real_balance_dict()["version"], "0.24", "json 0.24 (v9b)")
 	check_eq(b.weekly_reward_hours, 6.0, "주간 보상 6시간치 (Q27-1)")
 	check_eq(b.setting_options["long_speed"]["values"], PackedFloat64Array([0.04, 0.065, 0.105, 0.17, 0.26]), "터보 장거리 속도 (Q28-2)")
 	check_eq(b.setting_options["unload_speed"]["values"], PackedFloat64Array([0.05, 0.08, 0.12, 0.2, 0.3]), "상하차 속도 5~30% (Q27-3)")
@@ -157,6 +157,7 @@ func test_rival_growth() -> void:
 		d["company"]["rivals"] = [mine * 1.2, mine * 1.3]
 		d["company"]["rival_growth"] = 0.1
 		d["company"]["rival_growth_weeks"] = 3
+		d["company"]["rival_wobble"] = [0.0, 0.0]   # 다 자란 뒤 오르락내리락(v9b)은 test_v9b.gd
 	var bg := _with(grow)
 	var at := func(k: int, left: int) -> float: return bg.rivals[k] / pow(1.1, left)
 	check_near(Company.rival_sales(bg, s)[1], at.call(1, 3), 1e-6, "창업 주: json ÷ 1.1^3")
@@ -177,7 +178,9 @@ func test_rival_growth() -> void:
 	check_eq(Company.rank(bg, late), 1, "늦게 창업한 유저는 자기 창업 주부터 (같은 주에 1위)")
 	Company.check_first(s, bg)
 	check_eq([s.rank_first_done, _events(s, "rank_first").size()], [false, 0], "3위면 1위 알림 없음")
-	var flat := _with(func(d): d["company"]["rival_growth_weeks"] = 0)
+	var flat := _with(func(d):
+		d["company"]["rival_growth_weeks"] = 0
+		d["company"]["rival_wobble"] = [0.0, 0.0])
 	check_eq(Company.rival_sales(flat, late), flat.rivals, "rival_growth_weeks 0: json 그대로 (성장 없음)")
 	Master.tick(s, bg, MON_1116 - 2 * WEEK, _rng(3))   # 시계가 창업 전으로
 	check_near(Company.rival_sales(bg, s)[0], at.call(0, 3), 1e-6, "시계가 창업 주보다 앞: 창업한 주 값")

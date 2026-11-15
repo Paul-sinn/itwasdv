@@ -2,8 +2,8 @@
 ## 묶음은 "trip"(한 바퀴·팁), "engine"(강화·스페어), "offline"(꺼둔 동안), "setting"(세팅 돌리기),
 ## "driver"(기사 레벨), "abilities"(기사 능력치), "depot"(창고·야간팀), "quests"(다음 할 일 목록),
 ## "special"(대형·VIP), "rush"(급송 전화), "weekly"(주간 배송 목표), "master"(주간 방문 열림 단계·명장 보너스),
-## "company"(회사 단계·세금·대리점·보조 트럭·순위 v7a), "visitors"(주간 방문 쿨타임·명함 v9, NPC 효과: 보험사·마술사·중고 부품상 v7-bal),
-## "routes"(노선: 동네·시내 v7-bal C2, 장거리 v7b), "contracts"(기업 계약 v7b),
+## "company"(회사 단계·세금·대리점·보조 트럭·순위 v7a), "visitors"(주간 방문 쿨타임·뽑힐 무게·명함 v9/v9b, NPC 효과: 보험사·마술사·중고 부품상 v7-bal),
+## "routes"(노선: 동네·시내 v7-bal C2, 장거리 v7b, 한 곳 상자 수·정차 배수 v9b), "contracts"(기업 계약 v7b),
 ## "depot_upgrades"(물류센터 업그레이드 v8a: 없어도 됨 → 기능 꺼짐), "wraps"(랩핑 v8a), "achievements"(업적 v8a).
 ##
 ## 쓰는 법:
@@ -31,6 +31,8 @@ const SPECIAL_IDS := ["large", "vip"]
 const MASTER_BONUS_IDS := ["destroy_cut", "success_mult", "double_step"]
 ## 노선 id (v7-bal C2, v7b "long"). trip.gd가 이 id로 읽어서 json에 다 있어야 함
 const ROUTE_IDS := ["town", "city", "long"]
+## 주간 방문 NPC id (visitor.gd IDS와 같음, v9b 뽑힐 무게). visitor.gd가 balance.gd를 불러서 여기서는 거꾸로 못 부름
+const VISITOR_IDS := ["master", "magician", "insurer", "dealer"]
 ## 물류센터 업그레이드 id (v8a, upgrade.gd IDS와 같음). trip.gd가 이 id로 읽어서 묶음이 있으면 다 있어야 함
 const UPGRADE_IDS := ["zone", "sort", "box"]
 ## 업적 조건 종류 (v8a). achievement.gd가 이 kind로 지금 값을 읽음
@@ -103,7 +105,8 @@ var master_bonus_ids: Array[String] = []   ## json 순서 (그 주 보너스를 
 
 # --- visitors (주간 방문 v9: visitor.gd. NPC 효과는 v7-bal 그대로) ---
 var visitor_cooldown_weeks: PackedInt64Array   ## [최소, 최대]: 명장·마술사가 뽑히면 그 주 + 이 사이(고르게)째 주까지 다시 안 뽑힘
-var visitor_card_drop: float            ## 놓친(no_show) 주에 켜 둔 배송 1건마다 그 NPC 명함이 나올 확률
+var visitor_weights: Dictionary = {}    ## NPC id → 그 주에 뽑힐 무게 (v9b: 쿨타임이 아닌 NPC 중 무게 비율로. 명장·마술사 3, 보험사·부품상 1)
+var visitor_card_per_day: float         ## 놓친(no_show) 주에 켜 둔 24시간마다 그 NPC 명함이 나올 확률 (v9b: 켜 둔 t초 → 1 − (1 − 이것)^(t ÷ 86400))
 var insure_fee_mult: float              ## 보험료 = 그 회 강화 비용(할인 전) × 그 단계 퍼짐 확률(표 값) × 이것
 var partner_discount: float             ## 보험사 "제휴 할인" 날 가입하면 강화 비용 × (1 − 이것)
 var recovery_star: int                  ## 보험사 "복구 보험" 날 가입 안 하고 퍼지면 이 단계로 (broken_drop_to 대신)
@@ -111,7 +114,9 @@ var magician_up_mult: float             ## 마술사 날 세팅 등급업 확률
 var dealer_premium_spares: int          ## 중고 부품상이 주는 고급 스페어 수
 var premium_drop_to: int                ## 고급 스페어를 쓰고 퍼지면 이 단계로
 
-## 노선 id → { "price_mult": 단가 ×, "road_mult": 도로 길이 ×, "stops_mult": 한 바퀴 싣는 수(집 수)·싣는 시간 × } (모두 > 0)
+## 노선 id → { "price_mult": 단가 ×, "road_mult": 도로 길이 ×, "stops_mult": 한 바퀴 싣는 수(건수)·싣는 시간 × } (모두 > 0)
+##   + v9b "boxes_per_stop": 한 곳에서 내리는 상자 수 (서는 곳 = 건수 ÷ 이것, 올림. json에 없으면 1),
+##     "stop_time_mult": 한 곳 정차 시간 × (없으면 1.0). 장거리 5개·2배 → 멈춰 있는 시간 합 = 시내의 40%
 ## json에 있을 때만 (v7b): "xp_per_parcel" 내 트럭 배송 1건 경험치 (없으면 동네·시내 규칙), "unlock_star" 그 트럭이 이 단계부터 (없으면 0)
 var routes: Dictionary = {}
 
@@ -137,6 +142,7 @@ var city_xp_per_parcel: int               ## 대리점(시내) 뒤 내 트럭 �
 var rivals: PackedFloat64Array            ## 순위표 라이벌 시간당 매출 (오름차순). 다 자란 값 (v9 C4)
 var rival_growth: float                   ## 창업한 주부터 라이벌 매출이 매주 × (1 + 이것) (복리, v9 Company.rival_sales)
 var rival_growth_weeks: int               ## 창업 뒤 이 주 수만큼 자라고 rivals 값에서 멈춤 (창업한 주 = rivals ÷ (1 + rival_growth)^이것, v9 C4)
+var rival_wobble: PackedFloat64Array      ## [최소, 최대]: 다 자란 뒤 매주 라이벌마다 ± 이 사이 (v9b. 평균은 다 자란 값 그대로, Company.rival_sales)
 
 # --- depot (창고 확장·야간 배송팀). [레벨-1] ---
 var warehouse_hours: PackedFloat64Array   ## 꺼둔 동안 쌓이는 최대 시간
@@ -259,7 +265,9 @@ static func from_dict(d: Dictionary) -> RefCounted:
 		b.master_bonuses[id] = float(master["bonuses"][id])
 	var visitors: Dictionary = d["visitors"]
 	b.visitor_cooldown_weeks = PackedInt64Array(visitors["cooldown_weeks"])
-	b.visitor_card_drop = float(visitors["card_drop"])
+	for id in VISITOR_IDS:
+		b.visitor_weights[id] = float(visitors["weights"][id])
+	b.visitor_card_per_day = float(visitors["card_per_day"])
 	b.insure_fee_mult = float(visitors["insurer"]["fee_mult"])
 	b.partner_discount = float(visitors["insurer"]["events"]["partner_discount"])
 	b.recovery_star = int(visitors["insurer"]["events"]["recovery_star"])
@@ -268,7 +276,8 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.premium_drop_to = int(visitors["dealer"]["premium_drop_to"])
 	for id in ROUTE_IDS:
 		var r: Dictionary = d["routes"][id]
-		b.routes[id] = { "price_mult": float(r["price_mult"]), "road_mult": float(r["road_mult"]), "stops_mult": float(r["stops_mult"]) }
+		b.routes[id] = { "price_mult": float(r["price_mult"]), "road_mult": float(r["road_mult"]), "stops_mult": float(r["stops_mult"]),
+				"boxes_per_stop": int(r.get("boxes_per_stop", 1)), "stop_time_mult": float(r.get("stop_time_mult", 1.0)) }
 		for k in ["xp_per_parcel", "unlock_star"]:
 			if r.has(k):
 				b.routes[id][k] = int(r[k])
@@ -292,6 +301,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.rivals = PackedFloat64Array(company["rivals"])
 	b.rival_growth = float(company["rival_growth"])
 	b.rival_growth_weeks = int(company["rival_growth_weeks"])
+	b.rival_wobble = PackedFloat64Array(company["rival_wobble"])
 	var depot: Dictionary = d["depot"]
 	b.warehouse_hours = PackedFloat64Array(depot["warehouse_hours"])
 	b.warehouse_prices = PackedInt64Array(depot["warehouse_prices"])
@@ -416,6 +426,10 @@ static func validate(d: Dictionary) -> PackedStringArray:
 		if d["routes"][id].has("unlock_star"):
 			_check_number(d["routes"][id], "routes." + id, "unlock_star", errs, "0~%d 정수여야 함" % max_star,
 					func(x): return x >= 0.0 and x <= max_star and x == floorf(x))
+		if d["routes"][id].has("boxes_per_stop"):
+			_check_number(d["routes"][id], "routes." + id, "boxes_per_stop", errs, "1 이상의 정수여야 함", func(x): return x >= 1.0 and x == floorf(x))
+		if d["routes"][id].has("stop_time_mult"):
+			_check_number(d["routes"][id], "routes." + id, "stop_time_mult", errs, "0보다 커야 함", func(x): return x > 0.0)
 	var contract_count := _validate_contracts(d["contracts"], errs)
 	if d.has("depot_upgrades"):
 		_validate_upgrades(d["depot_upgrades"], errs)
@@ -576,14 +590,23 @@ static func _validate_v6b(d: Dictionary, max_star: int, errs: PackedStringArray)
 		_check_number(bonuses, "master.bonuses", id, errs, rules[id][1], rules[id][0])
 
 
-## "visitors" 묶음 검사 (주간 방문 v9, NPC 효과 v7-bal). 쿨타임은 [최소, 최대] 1 이상 정수 (최대 ≥ 최소), 명함 확률 0~1,
+## "visitors" 묶음 검사 (주간 방문 v9, NPC 효과 v7-bal). 쿨타임은 [최소, 최대] 1 이상 정수 (최대 ≥ 최소), 명함 확률(24시간) 0~1,
+## 뽑힐 무게(v9b)는 NPC 4명 다 0보다 큼 (쿨타임 NPC가 다 막혀도 뽑을 사람이 있게), 모르는 id는 막음,
 ## 할인 0 이상 1 미만, 재시작 단계는 0~max_star−1 정수
 static func _validate_visitors(v: Dictionary, max_star: int, errs: PackedStringArray) -> void:
 	var star := func(x): return x >= 0.0 and x < max_star and x == floorf(x)
 	var cd_ok := _check_list(v, "visitors", "cooldown_weeks", 2, "[최소, 최대]", errs, "1 이상의 정수여야 함", func(x): return x >= 1.0 and x == floorf(x))
 	if cd_ok and float(v["cooldown_weeks"][1]) < float(v["cooldown_weeks"][0]):
 		errs.append("visitors.cooldown_weeks = %s (최대가 최소 이상이어야 함)" % [v["cooldown_weeks"]])
-	_check_number(v, "visitors", "card_drop", errs, "0~1 사이여야 함", func(x): return x >= 0.0 and x <= 1.0)
+	_check_number(v, "visitors", "card_per_day", errs, "0~1 사이여야 함", func(x): return x >= 0.0 and x <= 1.0)
+	if typeof(v.get("weights")) != TYPE_DICTIONARY:
+		errs.append("visitors.weights 가 없거나 { } 묶음이 아님")
+	else:
+		for id in VISITOR_IDS:
+			_check_number(v["weights"], "visitors.weights", id, errs, "0보다 커야 함", func(x): return x > 0.0)
+		for id in v["weights"]:
+			if not VISITOR_IDS.has(id):
+				errs.append("visitors.weights.%s 는 모르는 NPC (있는 것: %s)" % [id, VISITOR_IDS])
 	for k in ["insurer", "magician", "dealer"]:
 		if typeof(v.get(k)) != TYPE_DICTIONARY:
 			errs.append("visitors.%s 가 없거나 { } 묶음이 아님" % k)
@@ -603,7 +626,7 @@ static func _validate_visitors(v: Dictionary, max_star: int, errs: PackedStringA
 
 ## "company" 묶음 검사 (v7a). stages가 맞으면 true (세팅 부품 "unlock" 검사에 씀)
 ## 단계 = 글자 목록, 앞 두 개는 solo·agency. 세율은 단계마다 0~1, 오를수록 줄지 않음. 직원 몫 + 가장 큰 세율 ≤ 1 (내 돈이 음수가 안 되게).
-## 보조 트럭 값은 정수, 줄지 않음. 라이벌 매출은 0보다 크고 오름차순 (순위 계산이 이 순서를 씀)
+## 보조 트럭 값은 정수, 줄지 않음. 라이벌 매출은 0보다 크고 오름차순 (순위 계산이 이 순서를 씀). 오르락내리락(v9b) [최소, 최대] 0~1
 static func _validate_company(c: Dictionary, errs: PackedStringArray) -> bool:
 	var whole := func(v): return v >= 0.0 and v == floorf(v)
 	var stages = c.get("stages")
@@ -627,12 +650,22 @@ static func _validate_company(c: Dictionary, errs: PackedStringArray) -> bool:
 		_check_not_decreasing(helpers, "company.helper_prices", errs)
 	_check_number(c, "company", "city_xp_per_parcel", errs, "0 이상의 정수여야 함", whole)
 	var rivals = c.get("rivals")
+	var rivals_ok := false
 	if typeof(rivals) != TYPE_ARRAY or rivals.is_empty():
 		errs.append("company.rivals 가 없거나 빈 목록")
 	elif _check_list(c, "company", "rivals", rivals.size(), "", errs, "0보다 커야 함", func(v): return v > 0.0):
 		_check_not_decreasing(rivals, "company.rivals", errs)
+		rivals_ok = true
 	_check_number(c, "company", "rival_growth", errs, "0 이상 1 미만이어야 함", func(v): return v >= 0.0 and v < 1.0)
 	_check_number(c, "company", "rival_growth_weeks", errs, "0 이상의 정수여야 함", whole)
+	if _check_list(c, "company", "rival_wobble", 2, "[최소, 최대]", errs, "0 이상 1 미만이어야 함", func(v): return v >= 0.0 and v < 1.0):
+		var top := float(c["rival_wobble"][1])
+		if top < float(c["rival_wobble"][0]):
+			errs.append("company.rival_wobble = %s (최대가 최소 이상이어야 함)" % [c["rival_wobble"]])
+		elif rivals_ok:   # 오르락내리락해도 순서가 안 바뀌게 (순위표·next_gap이 오름차순을 씀)
+			for k in range(1, rivals.size()):
+				if float(rivals[k]) * (1.0 - top) < float(rivals[k - 1]) * (1.0 + top):
+					errs.append("company.rivals[%d] = %s 가 앞 라이벌 %s와 너무 가까움 (오르락내리락 ±%s에 순서가 바뀜)" % [k, rivals[k], rivals[k - 1], top])
 	return stages_ok
 
 

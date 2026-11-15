@@ -1,7 +1,7 @@
 """
 택배 방치형 - 경제 시뮬레이터 (v5 기사 레벨·퀘스트·창고·야간팀 + v6-bal 규칙 + v5b 능력치·팁 + v6b 대형·VIP·급송·주간 목표·명장
 + v7a 대리점·보조 트럭·직원 몫·세금·타이어·순위 + v7-bal 특별 NPC·보험·시내 노선 + v7b 장거리·터보·기업 계약
-+ v8a 물류센터 업그레이드·랩핑·업적 + v9 주간 방문·사이드 스텝·라이벌 성장까지, 판정용)
++ v8a 물류센터 업그레이드·랩핑·업적 + v9 주간 방문·사이드 스텝·라이벌 성장 + v9b 장거리 새 규칙·방문 무게·라이벌 오르락내리락까지, 판정용)
 
 흉내 내는 것 (v7a 게임에 있는 것만):
   트럭 1대, 엔진 강화(성공 / 실패=유지 / 퍼짐 → 스페어 1개 쓰고 +15), 강화 비용 고정표,
@@ -24,7 +24,10 @@
   구매용 랩핑(외형만 = 돈 쓰는 곳), 업적 20개(돈 없음, 보상 랩핑만. 통계·잡옵 도감은 업적 조건으로만 셈).
   v9: 주간 방문(명장·마술사·보험사·부품상 중 한 주에 한 명, 명장·마술사 쿨타임, 고른 요일에 방문, 놓침. v7-bal 21~28일마다를 대신함),
   사이드 스텝(5번째 부품, 대리점에 열림, 상하차 속도 = 능력치와 곱하기: Trip.unload_left), 라이벌 성장(창업한 주부터 복리, N주 뒤 멈춤),
-  퀘스트·업적 kind abilities·upgrades·junk_book·quest_done. 명함(card_drop)은 놓친(no_show) 주에만 나와서 가상 유저에게는 없음
+  퀘스트·업적 kind abilities·upgrades·junk_book·quest_done. 명함(card_per_day)은 놓친(no_show) 주에만 나와서 가상 유저에게는 없음
+  v9b: 장거리 한 곳에 상자 boxes_per_stop개·정차 × stop_time_mult (Trip.stops·_avg_stops: 평균 서는 곳 = ceil(건수 ÷ 5)의 기대값),
+  방문 뽑힐 무게 (visitors.weights: 쿨타임이 아닌 NPC 중 무게 비율), 라이벌이 다 자란 뒤 매주 ±rival_wobble (Company._wobble과 같은 정수 식).
+  새 유저: --no-helpers (보조 트럭을 안 사고 본차만 키움). --table v9b 표: 속도·터보 빌드 vs 상하차·사이드 스텝 빌드를 시내·장거리에
 
 계산식은 docs/PROTOTYPE_V3~V5.md "계산식" + PROTOTYPE_V6_BAL.md "바뀌는 규칙" + PROTOTYPE_V5B.md "정한 것" =
 scripts/core/trip.gd, economy.gd, enhance.gd, setting.gd, driver.gd, ability.gd, depot.gd, quest.gd, company.gd 와 같다.
@@ -120,7 +123,7 @@ v4 숫자 비교: 같은 유저를 꺼둔 동안 V4_OFFLINE(8시간 × 50%) 고�
       단가 × rush.pay_mult (그동안 벨 시계가 안 가서 한 주기 = 평균 간격 + 받은 비율 × 급송 건수 ÷ 시간당 배송). 꺼둔 동안은 없음
   - 주간 목표: 켜 둔·꺼둔 배송을 다 셈, 처음 닿으면 돈(floor(모든 트럭 시간당 내 돈 × reward_hours), 번 돈처럼 세팅 몫·강화 몫으로)
       + 경험치 (몇 주차 무슨 요일에 채웠나 기록)
-  - v9 주간 방문 규칙 (Visitor.tick): +10 첫 달성에 열림. 주(월요일)가 바뀌면 그 주 NPC를 굴림 (처음은 명장, 그 뒤 쿨타임이 아닌 NPC 중 같은 확률).
+  - v9 주간 방문 규칙 (Visitor.tick): +10 첫 달성에 열림. 주(월요일)가 바뀌면 그 주 NPC를 굴림 (처음은 명장, 그 뒤 쿨타임이 아닌 NPC 중 visitors.weights 무게 비율, v9b).
       가상 유저는 매일 켜서 전화를 받자마자 MASTER_DAY(토)를 고름 (이미 지났으면 오늘). 그날 켜 둔 동안 효과 (명장 보너스·보험사 이벤트·마술사).
       돈 모으기(--no-hold면 안 함): 고른 날 전까지 명장 → 강화, 마술사 → 세팅 돌리기, 보험사(insure 유저만) → 강화를 안 하고 모아 둠.
       --no-events = 전화를 안 받음 → 매주 놓침(no_call), 효과 없음 (쿨타임은 그대로 셈). 급송·주간 목표는 그대로
@@ -136,6 +139,8 @@ v4 숫자 비교: 같은 유저를 꺼둔 동안 V4_OFFLINE(8시간 × 50%) 고�
   - v7a 보조 트럭 배송: 켜 둔 동안은 트럭마다 배송 수를 세고(소수 이어 감) 직원 몫·세금 뗀 평균 돈. 스페어 드랍은 평균값을
       spare_drop_carry에 더함 (꺼둔 동안처럼, 다음 꺼둔 동안에 정수로). 경험치 0. 본전 = 산 뒤 켜 둔 동안 번 내 돈이 값에 닿은 켜 둔 시간
   - v7a 순위: 매일 켜 둔 시간이 끝날 때 모든 트럭 시간당 매출(번 돈, 급송 뺌)을 라이벌과 비교. 같거나 넘으면 그 라이벌 위
+      (v9b: 라이벌 값 = rivals × 성장 배수 × (1 + 오르락내리락). 주 번호 = SIM_WEEK0 + 0일부터 주. 1위 = 그날 가장 큰 라이벌 이상)
+  - v9b 보조 트럭 안 사는 유저 (--no-helpers): 보조 트럭 규칙만 끔 (그 돈으로 본차 강화·세팅)
   - v7b 노선 규칙: 살펴볼 때마다 장거리를 갈 수 있는 트럭은 시내·장거리 중 시간당 번 돈(Trip.hourly_income_on)이 큰 쪽으로 바꿈.
       게임은 다음 바퀴부터지만 시뮬은 평균이라 바로 (한 바퀴 차이). 세팅 고르기 값도 갈 수 있는 노선 중 큰 쪽
   - v7b 기업 계약: 살펴볼 때·켜 둔 구간 끝·꺼둔 동안 경험치 뒤에 평판을 봄 (게임은 프레임마다). 계약 돈도 번 돈처럼 세팅 몫·강화 몫으로
@@ -189,8 +194,9 @@ DEFAULT_BUILD = "money"
 ## v7-bal 보험 유저 두 가지 (지시서 "시뮬" 3)
 STYLES = {"normal": "보험 안 씀", "insure": "보험사 날 가입"}
 DEFAULT_STYLE = "normal"
-VISITOR_IDS = ["master", "magician", "insurer", "dealer"]   # Visitor.IDS (그 주에 올 수 있는 사람 중 같은 확률)
+VISITOR_IDS = ["master", "magician", "insurer", "dealer"]   # Visitor.IDS (그 주에 올 수 있는 사람 중 visitors.weights 무게 비율)
 COOLDOWN_IDS = ["master", "magician"]                       # Visitor.COOLDOWN_IDS (뽑히면 그 주 + 3~4주째까지 안 뽑힘)
+SIM_WEEK0 = 2920          # v9b: 1일째의 주 번호 (Master.week_index, 2025-12 무렵). 라이벌 오르락내리락 값이 주 번호로 정해져서
 INSURER_EVENTS = ["partner_discount", "recovery"]           # Visitor.INSURER_EVENTS (고르게)
 MASTER_DAY = 5            # 가상 유저가 전화를 받으면 고르는 요일 (0 = 월 … 5 = 토. 이미 지났으면 오늘)
 RUSH_ACCEPT = 0.5         # 급송 전화를 받는 비율 (지시서 기본 50%)
@@ -202,6 +208,17 @@ UP_NAMES = {"zone": "배송 구역", "sort": "분류 속도", "box": "기본 적
 FIRST_HOURS = 3.0         # v8a "첫 3시간"(켜 둔 시간) 표
 FIRST_STEP = 1.0 / 60.0   # 첫 3시간 표: 1분마다 살펴봄·배송 (새 유저는 화면을 자주 봄. 판정 시뮬은 CHECK_HOURS)
 FIRST_GAP = 20.0          # 첫 3시간: "새로운 것" 사이 빈 구간 목표 (분 이하)
+
+
+def rival_wobble(lo, hi, week, k):
+    """Company._wobble (v9b): 주 week 라이벌 k의 오르락내리락 (부호 있는 비율). 31비트 정수 섞기 두 번 = 게임과 같은 정수 식"""
+    x = (week * 31 + k) % 2147483648
+    for _ in range(2):
+        x = (x * 1103515245 + 12345) % 2147483648
+        x ^= x >> 16
+    u = x / 2147483648.0
+    size = lo + (hi - lo) * math.fmod(u * 2.0, 1.0)
+    return -size if u < 0.5 else size
 
 
 def roundi(x):
@@ -245,6 +262,7 @@ class Bal:
         # --- v7-bal: 특별 NPC, 노선 ---
         vi = d["visitors"]
         self.cooldown_weeks = (int(vi["cooldown_weeks"][0]), int(vi["cooldown_weeks"][1]))   # v9 주간 방문: 명장·마술사 쿨타임
+        self.visitor_weights = {k: float(vi["weights"][k]) for k in VISITOR_IDS}          # v9b 뽑힐 무게
         self.insure_fee_mult = float(vi["insurer"]["fee_mult"])
         self.partner_discount = float(vi["insurer"]["events"]["partner_discount"])
         self.recovery_star = int(vi["insurer"]["events"]["recovery_star"])
@@ -259,6 +277,8 @@ class Bal:
         self.achievements = [dict(a) for a in d.get("achievements", [])]
         self.route = "raw"
         self.stops_mult = 1.0
+        self.boxes_per_stop = 1   # v9b 한 곳에서 내리는 상자 수 (장거리 5)
+        self.stop_time_mult = 1.0 # v9b 한 곳 정차 배수 (장거리 2)
         self.route_xp = None      # 노선 xp_per_parcel (장거리. 없으면 동네·시내 규칙)
         self.long_unlock = int(self.routes["long"].get("unlock_star", 0))   # Trip.can_long: 대리점 + 그 트럭 이 단계
         # --- v7b 기업 계약 ---
@@ -297,6 +317,7 @@ class Bal:
         self.rivals = [float(x) for x in co["rivals"]]
         self.rival_growth = float(co.get("rival_growth", 0.0))   # v9: 창업한 주부터 매주 × (1 + 이것) (Company.rival_sales)
         self.rival_weeks = int(co.get("rival_growth_weeks", 0))  # v9 C4: 이 주 수만큼 자라고 json 값(다 자란 값)에서 멈춤
+        self.rival_wobble = [float(x) for x in co.get("rival_wobble", [0.0, 0.0])]   # v9b: 다 자란 뒤 매주 ± 이 사이
         # --- driver (기사 레벨) ---
         drv = d["driver"]
         self.max_level = int(drv["max_level"])
@@ -342,7 +363,8 @@ class Bal:
                 self.draw_table[(p, g)] = (cum, ids, s)
 
     def routed(self, rid):
-        """노선 rid 숫자로 바꾼 사본 (Trip._route): 단가 × price_mult, 도로 × road_mult, 싣는 시간·한 바퀴 싣는 수 × stops_mult.
+        """노선 rid 숫자로 바꾼 사본 (Trip._route): 단가 × price_mult, 도로 × road_mult, 싣는 시간·한 바퀴 싣는 수 × stops_mult,
+        한 곳 상자 수 boxes_per_stop·정차 × stop_time_mult (v9b, json에 없으면 1).
         json에서 읽은 그대로인 Bal에서만 부름 (사본에서 또 부르면 두 번 곱해짐)"""
         assert self.route == "raw", "routed()는 json 그대로인 Bal에서만"
         c = copy.copy(self)
@@ -352,6 +374,8 @@ class Bal:
         c.road = self.road * rt["road_mult"]
         c.load = self.load * rt["stops_mult"]
         c.stops_mult = rt["stops_mult"]
+        c.boxes_per_stop = int(rt.get("boxes_per_stop", 1))
+        c.stop_time_mult = rt.get("stop_time_mult", 1.0)
         c.route_xp = int(rt["xp_per_parcel"]) if "xp_per_parcel" in rt else None
         c.up = dict(self.up)   # 업그레이드 효과는 사본(= 유저)마다 따로
         return c
@@ -369,6 +393,16 @@ class Bal:
         c = (self.base_cargo + self.up["box"]) * (1.0 + tot.get("cargo", 0.0)) * self.stops_mult
         return float(round(c)) if abs(c - round(c)) < 1e-9 else c
 
+    def stops(self, tot):
+        """평균 서는 곳 (Trip._avg_stops, v9b): 실은 건수 floor / ceil(소수점 확률)마다 ceil(건수 ÷ boxes_per_stop)의 기대값.
+        한 곳 1개면 평균 적재량 그대로"""
+        c = self.cargo(tot)
+        if self.boxes_per_stop == 1:
+            return c
+        lo = math.floor(c)
+        f = c - lo
+        return (1.0 - f) * math.ceil(lo / self.boxes_per_stop) + f * math.ceil((lo + 1) / self.boxes_per_stop)
+
     # --- 능력치 (Trip._ability: 트럭 0만. 시뮬은 트럭 1대). ab = { id: 효과 값 } 또는 None ---
     def ab_values(self, points):
         """Ability.value: { id: 포인트 × per_point }"""
@@ -383,8 +417,8 @@ class Bal:
         return (1.0 - (ab or {}).get("unload", 0.0)) * max(0.0, 1.0 - tot.get("unload_speed", 0.0))
 
     def stop_seconds(self, ab=None, tot=None):
-        """Trip._stop: 정차 × 상하차 남는 몫"""
-        return self.stop * self.unload_left(tot or {}, ab)
+        """Trip._stop: 한 곳 정차 × 노선 stop_time_mult (v9b) × 상하차 남는 몫"""
+        return self.stop * self.stop_time_mult * self.unload_left(tot or {}, ab)
 
     def tip_chance(self, ab=None):
         return min(1.0, self.tip_base + (ab or {}).get("kind", 0.0))
@@ -436,13 +470,13 @@ class Bal:
         return accept * self.rush_parcels * extra / cycle
 
     def lap_seconds(self, star, tot, boosted=False, ab=None):
-        """한 바퀴 초 (싣기·정차 둘 다 상하차 반영: Trip._load·_stop, 정차는 평균 적재량). 걸린 바퀴는 달리는 초 ÷ overboost_mult.
+        """한 바퀴 초 (싣기·정차 둘 다 상하차 반영: Trip._load·_stop, 정차는 평균 서는 곳 = stops). 걸린 바퀴는 달리는 초 ÷ overboost_mult.
         싣기 × (1 − 분류 속도 업그레이드)"""
         drive = self.road / self.speed(star, tot)
         if boosted:
             drive /= self.ob_mult
         return (self.load * self.unload_left(tot, ab) * (1.0 - self.up["sort"]) + drive
-                + self.cargo(tot) * self.stop_seconds(ab, tot))
+                + self.stops(tot) * self.stop_seconds(ab, tot))
 
     def avg_lap_seconds(self, star, tot, ab=None):
         p = min(tot.get("overboost", 0.0), 1.0)
@@ -559,8 +593,9 @@ class Player:
     frac = property(lambda s: s.trucks[0].frac, lambda s, v: setattr(s.trucks[0], "frac", v))
 
     def __init__(self, b, hours, rng, setting, v4=False, build=DEFAULT_BUILD, style=DEFAULT_STYLE, accept=RUSH_ACCEPT, save=SAVE_SHARE,
-                 events=True, hold=True):
-        """v4 = v4 숫자 비교용: 꺼둔 동안 V4_OFFLINE 고정, 창고·야간팀·퀘스트·능력치·v6b(급송·주간·명장)·v7a(창업) 없음"""
+                 events=True, hold=True, helpers=True):
+        """v4 = v4 숫자 비교용: 꺼둔 동안 V4_OFFLINE 고정, 창고·야간팀·퀘스트·능력치·v6b(급송·주간·명장)·v7a(창업) 없음.
+        helpers=False = 보조 트럭을 안 사는 유저 (v9b --no-helpers)"""
         self.stage = 0
         self.b0, self.bc, self.bl = b.routed("town"), b.routed("city"), b.routed("long")   # 노선별 숫자 (bt(트럭) = 그 트럭 노선)
         self.H, self.rng, self.setting, self.v4 = hours, rng, setting, v4
@@ -573,7 +608,8 @@ class Player:
         self.helper_destroys = 0
         self.sales_log = {}       # 날 → 그날 끝 모든 트럭 시간당 매출 (창업 뒤)
         self.rank1_day = None     # 시내 1위가 된 날
-        self.rival_log = {}       # 날 → 그날 라이벌 매출 배수 (v9 라이벌 성장)
+        self.rival_log = {}       # 날 → 그날 라이벌 매출 목록 (v9 성장 + v9b 오르락내리락, Company.rival_sales)
+        self.helpers_on = helpers # v9b: False면 보조 트럭을 안 삼
         # v7b: 장거리·기업 계약
         self.long_sent = False    # 장거리 트럭이 켜 둔 동안 달린 적 있음 (퀘스트 long_laps)
         self.contracts = []       # 맺은 계약 금액 (GameState.contracts)
@@ -682,13 +718,18 @@ class Player:
             return self.b0
         return self.bl if t.route == "long" else self.bc
 
-    def rival_mult(self, day):
-        """Company.rival_sales 배수 (v9 C4): ÷ (1 + rival_growth)^max(0, rival_growth_weeks − 창업 뒤 지난 주).
-        창업한 주에 낮게 시작해 매주 자라고 rival_growth_weeks주 뒤 1 (json 값)에서 멈춤. day = 1일째부터 (1일째 = 월요일)"""
+    def rival_vals(self, day):
+        """Company.rival_sales: json 값 ÷ (1 + rival_growth)^max(0, rival_growth_weeks − 창업 뒤 지난 주) (v9 C4),
+        다 자란 뒤(남은 주 0)에는 라이벌마다 × (1 + rival_wobble(주, k)) (v9b). day = 1일째부터 (1일째 = 월요일, 주 = SIM_WEEK0부터)"""
+        b = self.b0
         if self.agency_day is None:
-            return 1.0
+            return list(b.rivals)
         since = max(0, (day - 1) // 7 - int(self.agency_day + 1e-9) // 7)
-        return (1.0 + self.b0.rival_growth) ** -max(0, self.b0.rival_weeks - since)
+        left = max(0, b.rival_weeks - since)
+        week = SIM_WEEK0 + (day - 1) // 7
+        lo, hi = b.rival_wobble
+        return [r * (1.0 + b.rival_growth) ** -left * (1.0 + (rival_wobble(lo, hi, week, k) if left == 0 else 0.0))
+                for k, r in enumerate(b.rivals)]
 
     def _can_long(self, t):
         """Trip.can_long: 대리점 + 그 트럭 지금 단계 ≥ unlock_star"""
@@ -768,6 +809,8 @@ class Player:
         return "helper", self.b.helper_prices[k]
 
     def _buy_helpers(self):
+        if not self.helpers_on:
+            return
         while True:
             nxt = self._helper_next()
             if nxt is None or self.money < nxt[1]:
@@ -997,7 +1040,7 @@ class Player:
 
     def _week_tick(self, week, weekday, d):
         """Visitor.tick (v9 주간 방문, d = 0일부터 날짜): 주가 바뀌었으면 지난 주 방문이 안 끝났으면 놓침 → 새 주 NPC를 굴림 (처음이면 명장,
-        아니면 쿨타임이 아닌 NPC 중 같은 확률). 가상 유저는 전화를 받으면 MASTER_DAY(토)를 고름 (이미 지났으면 오늘). --no-events면 안 고름.
+        아니면 쿨타임이 아닌 NPC 중 무게 비율, v9b). 가상 유저는 전화를 받으면 MASTER_DAY(토)를 고름 (이미 지났으면 오늘). --no-events면 안 고름.
         고른 날이면 방문 (그날 켜 둔 동안 효과)"""
         if not self.master or self.v4:
             return
@@ -1008,7 +1051,13 @@ class Player:
             who = "master"
             if self.visit_who:
                 can = [v for v in VISITOR_IDS if not 0 <= self.cooldown.get(v, -99) - week < self.b.cooldown_weeks[1]]
-                who = can[self.rng.randint(0, len(can) - 1)]
+                r = self.rng.random() * sum(self.b.visitor_weights[v] for v in can)   # Visitor._roll_week: 무게 비율 (v9b)
+                who = can[-1]
+                for v in can:
+                    r -= self.b.visitor_weights[v]
+                    if r < 0:
+                        who = v
+                        break
             self.visit_week, self.visit_who, self.visit_pick, self.visit_status = week, who, -1, ""
             if who in COOLDOWN_IDS:
                 self.cooldown[who] = week + self.rng.randint(*self.b.cooldown_weeks)
@@ -1372,7 +1421,7 @@ class Player:
         if tp is not None:
             wait = min(wait, self._hours_until(b.roll_cost_now(tp[0].parts[tp[1]]["grade"]) - self.set_money,
                                                pay * self.share, rate))
-        for nxt in (self._depot_next(), self._quest_buy(), self._helper_next(), self._up_next(), self._wrap_next()):
+        for nxt in (self._depot_next(), self._quest_buy(), self._helper_next() if self.helpers_on else None, self._up_next(), self._wrap_next()):
             if nxt is not None:
                 wait = min(wait, self._hours_until(nxt[1] - self.money, pool, rate))
         if save > 0:
@@ -1407,8 +1456,8 @@ class Player:
             if self.stage >= 1:
                 sales = self.sales()
                 self.sales_log[day] = sales
-                self.rival_log[day] = self.rival_mult(day)
-                if self.rank1_day is None and sales >= max(b.rivals) * self.rival_log[day]:
+                self.rival_log[day] = self.rival_vals(day)
+                if self.rank1_day is None and sales >= max(self.rival_log[day]):
                     self.rank1_day = day
             if day in snap_set:
                 self.snaps[day] = {
@@ -1422,6 +1471,7 @@ class Player:
                     "master": self.master,
                     "level": self.level, "depot": dict(self.depot), "quests": self.quest_index,
                     "routes": [t.route for t in self.trucks], "contracts": len(self.contracts),
+                    "truck_tots": [dict(t.tot) for t in self.trucks], "truck_stars": [t.star for t in self.trucks],
                     "contract_hourly": self.contract_hourly(), "net_all": self.hourly_net_all(),
                     "contract_net": self._contract_net(self.contract_hourly()), "reputation": self.reputation,
                     "ach": len(self.ach_done), "ups": sum(self.ups.values()),
@@ -1453,9 +1503,10 @@ class Player:
 
 
 def simulate(b, hours, n, seed, setting, v4=False, build=DEFAULT_BUILD, style=DEFAULT_STYLE, accept=RUSH_ACCEPT, save=SAVE_SHARE,
-             events=True, hold=True):
+             events=True, hold=True, helpers=True):
     master = random.Random(seed)
-    return [Player(b, hours, random.Random(master.random()), setting, v4, build, style, accept, save, events, hold).run() for _ in range(n)]
+    return [Player(b, hours, random.Random(master.random()), setting, v4, build, style, accept, save, events, hold, helpers).run()
+            for _ in range(n)]
 
 
 def pct(xs, q):
@@ -1530,7 +1581,7 @@ def table(b):
 
 
 def report(b, label, hours, players, seed, compare=None, v4=None, build=DEFAULT_BUILD, style=DEFAULT_STYLE, accept=RUSH_ACCEPT,
-           save=SAVE_SHARE, events=True, hold=True):
+           save=SAVE_SHARE, events=True, hold=True, helpers=True):
     n = len(players)
     lv1 = b.lv1_offline()
     target = TARGETS.get(hours)
@@ -1542,6 +1593,7 @@ def report(b, label, hours, players, seed, compare=None, v4=None, build=DEFAULT_
           + f", 능력치 빌드 {BUILDS[build][0]}({build}), 명장 {STYLES[style]}({style}), 급송 받는 비율 {accept * 100:g}%"
           + f", 창업 자금 {save * 100:g}%"
           + (", 주간 방문 전부 놓침(--no-events)" if not events else ("" if hold else ", 방문 날까지 안 모음(--no-hold)"))
+          + ("" if helpers else ", 보조 트럭 안 삼(--no-helpers)")
           + (f"  — 목표 30일 +{target}" if target else ""))
     print("=" * 100)
     print("    날짜 | 지금 단계 중앙값 [하위 10% ~ 상위 10%] | 최고 도달(참고) | 퍼짐 평균 | 시간당 수입 중앙값 | 쓴 돈 중 세팅 | 스페어 "
@@ -1798,8 +1850,10 @@ def report_v7a(b, players, save):
             print(f"    {k + 2}호차 {won(price)}: 아무도 안 삼")
             continue
         pays = [tr.payback for tr in trs if tr.payback is not None]
+        after = [tr.bought_day - p.agency_day for p in founded if len(p.trucks) > k + 1 for tr in [p.trucks[k + 1]]]
         print(f"    {k + 2}호차 {won(price)}: 창업한 사람 중 {len(trs) / max(1, len(founded)) * 100:.0f}%가 삼, "
-              f"산 날 중앙값 {st.median(tr.bought_day + 1 for tr in trs):.1f}일째, 본전(산 뒤 켜 둔 시간) 중앙값 "
+              f"산 날 중앙값 {st.median(tr.bought_day + 1 for tr in trs):.1f}일째 (창업 뒤 {st.median(after):.1f}일 "
+              f"[{pct(after, 0.1):.1f} ~ {pct(after, 0.9):.1f}], 목표 2호차 약 7일·3호차 약 21일), 본전(산 뒤 켜 둔 시간) 중앙값 "
               + (f"{st.median(pays):.1f}시간 [{pct(pays, 0.1):.1f} ~ {pct(pays, 0.9):.1f}]" if pays else "아직")
               + f" (+0 세팅 없음 시간당 내 돈 {won(base)} → 값 ÷ 그것 = {price / base:.1f}시간)")
     for d in (30, 60, 90):
@@ -1811,14 +1865,14 @@ def report_v7a(b, players, save):
                               for k in range(cols))
                   + f", 시간당 매출 {won(st.median(r['sales'] for r in rows))}")
     print(f"  ▶ 순위 (라이벌 {len(b.rivals)}곳 {won(b.rivals[0])} ~ {won(b.rivals[-1])} = 다 자란 값, 창업한 주부터 매주 × {1 + b.rival_growth:g}, "
-          f"{b.rival_weeks}주 뒤 멈춤): "
+          f"{b.rival_weeks}주 뒤 멈춤, 그 뒤 매주 ±{b.rival_wobble[0] * 100:g}~{b.rival_wobble[1] * 100:g}%): "
           f"주차 끝 시간당 매출 중앙값 (창업한 사람) · 순위 중앙값 · 라이벌 1위 매출 중앙값")
     cells = []
     for d in WEEK_DAYS:
         s = [(p.sales_log[d], p.rival_log[d]) for p in players if d in p.sales_log]
         if s:
-            cells.append(f"{d // 7}주 {won(st.median(x for x, _ in s))}·{st.median(1 + sum(1 for r in b.rivals if r * m > x) for x, m in s):g}위"
-                         f"·{won(st.median(b.rivals[-1] * m for _, m in s))}")
+            cells.append(f"{d // 7}주 {won(st.median(x for x, _ in s))}·{st.median(1 + sum(1 for r in rv if r > x) for x, rv in s):g}위"
+                         f"·{won(st.median(max(rv) for _, rv in s))}")
     for i in range(0, len(cells), 7):
         print("    " + " | ".join(cells[i:i + 7]))
     r1 = [math.inf if p.rank1_day is None else p.rank1_day for p in players]   # 못 간 사람은 "아직" (중앙값에 넣음)
@@ -1873,6 +1927,18 @@ def report_v7b(b, players):
                 f"{'내 트럭' if k == 0 else f'{k + 1}호차'} {sum(1 for r in rows if len(r['routes']) > k and r['routes'][k] == 'long') / max(1, sum(1 for r in rows if len(r['routes']) > k)) * 100:.0f}%"
                 for k in range(cols)))
     print(f"    장거리 첫 바퀴 퀘스트: {SIM_DAYS}일 안 {sum(1 for p in players if p.long_sent) / n * 100:.0f}%")
+    # v9b S3: 실제로 고른 노선별 트럭의 세팅 (모든 트럭). 속도·터보가 장거리에, 상하차가 시내에 몰리면 갈림
+    for d in (60, 90):
+        rows = [(r["routes"][k], r["truck_tots"][k], r["truck_stars"][k]) for p in players for r in [p.snaps[d]] if r["stage"] >= 1
+                for k in range(len(r["routes"]))]
+        cells = []
+        for route, name in (("long", "장거리"), ("", "시내")):
+            g = [(tot, star) for rt, tot, star in rows if rt == route]
+            if g:
+                cells.append(f"{name} {len(g)}대 단계 중앙값 +{st.median(x[1] for x in g):g}, 평균 이동 속도 "
+                             f"{st.mean(x[0].get('speed', 0.0) for x in g) * 100:.0f}% · 장거리 속도 {st.mean(x[0].get('long_speed', 0.0) for x in g) * 100:.0f}% · "
+                             f"상하차 {st.mean(x[0].get('unload_speed', 0.0) for x in g) * 100:.0f}%")
+        print(f"    {d}일째 노선별 트럭 (S3 실제 갈림): " + " / ".join(cells))
     print(f"  ▶ v7b 기업 계약 (평판 {' / '.join(won(r) for r in b.contract_rep)}, 순위 매출 × "
           + " / ".join(f"{s * 100:g}%" for s in b.contract_share) + ")")
     for k in range(len(b.contract_rep)):
@@ -2108,6 +2174,7 @@ def main():
                     help="능력치 빌드: " + ", ".join(f"{k}={v[0]}" for k, v in BUILDS.items()) + f" (기본 {DEFAULT_BUILD})")
     ap.add_argument("--no-events", action="store_true", help="v9 주간 방문을 전부 놓치는 유저 (전화를 안 받음. 급송·주간 목표는 그대로)")
     ap.add_argument("--no-hold", action="store_true", help="v9 방문 날까지 돈을 모으지 않음 (비교용)")
+    ap.add_argument("--no-helpers", action="store_true", help="v9b 보조 트럭을 안 사고 본차만 키우는 유저")
     ap.add_argument("--first3h", action="store_true", help="v8a 첫 3시간(켜 둔 시간) 새로운 것 표만 (1분마다 살펴봄, 최대 300명)")
     ap.add_argument("--long-mults", default=None, help="--table v7b 장거리 단가 배수 후보 (쉼표로. 기본: json 값 + 6, 8, 10, 12)")
     a = ap.parse_args()
@@ -2125,11 +2192,13 @@ def main():
         cur = b.routes["long"]["price_mult"]
         mults = [float(x) for x in a.long_mults.split(",")] if a.long_mults else sorted({cur, 6.0, 8.0, 10.0, 12.0})
         table_v7b(b, mults)
+        table_v9b(b, mults)
         return
     names = {h: name for name, h in PLAYER_TYPES}
     types = PLAYER_TYPES if a.hours is None else [(names.get(a.hours, "직접 정한 시간"), a.hours)]
     for label, hours in types:
-        kw = {"build": a.build, "style": a.style, "accept": a.rush_accept, "save": a.save, "events": not a.no_events, "hold": not a.no_hold}
+        kw = {"build": a.build, "style": a.style, "accept": a.rush_accept, "save": a.save, "events": not a.no_events, "hold": not a.no_hold,
+              "helpers": not a.no_helpers}
         if a.first3h:
             report_first3h(b, label, hours, min(a.players, 300), a.seed, kw)
             continue
@@ -2139,6 +2208,54 @@ def main():
             report(b, label, hours, simulate(b, hours, a.players, a.seed, True, **kw), a.seed,
                    compare=simulate(b, hours, a.players, a.seed, False, **kw),
                    v4=simulate(b, hours, a.players, a.seed, True, v4=True), **kw)
+
+
+V9B_STARS = [10, 12, 15, 18, 20, 22, 25, 28, 30]
+
+
+def v9b_builds(b):
+    """S3 빌드 (같은 줄 수끼리): 등급 g마다 (이름, 세팅 합, 내 트럭 능력치)
+    속도·터보 = ECU 이동 속도 3줄 + 터보 장거리 속도 3줄 / 상하차 = 사이드 스텝 상하차 속도 3줄 (+ 능력치 상하차 최대 = 내 트럭) /
+    속도만 = ECU 이동 속도 3줄 (터보 없음) / 세팅 없음"""
+    sp, ls, us = (b.options[o]["values"] for o in ("speed", "long_speed", "unload_speed"))
+    um = {"unload": b.abilities["unload"][0] * b.abilities["unload"][1]}
+    out = []
+    for g in (2, 3, b.max_grade):
+        gn = GRADE_NAMES[g]
+        out += [
+            (f"속도·터보 {gn} (속도 {sp[g] * 300:g}% + 장거리 속도 {ls[g] * 300:g}%)", {"speed": sp[g] * 3, "long_speed": ls[g] * 3}, None),
+            (f"상하차 {gn} (사이드 스텝 {us[g] * 300:g}%)", {"unload_speed": us[g] * 3}, None),
+            (f"상하차 {gn} + 능력치 상하차 {um['unload'] * 100:g}% (내 트럭)", {"unload_speed": us[g] * 3}, um),
+            (f"속도만 {gn} (속도 {sp[g] * 300:g}%)", {"speed": sp[g] * 3}, None),
+        ]
+    return [("세팅 없음", {}, None)] + out
+
+
+def table_v9b(b, mults):
+    """v9b S3: 같은 강화 단계에서 빌드별 장거리 ÷ 시내 시간당 번 돈. 1보다 크면 장거리가 이김.
+    목표: 속도·터보 빌드는 장거리 > 시내, 상하차·사이드 스텝 빌드는 시내 > 장거리"""
+    bc = b.routed("city")
+    rt = b.routes["long"]
+    print(f"■ v9b S3 장거리 (한 곳 상자 {rt.get('boxes_per_stop', 1):g}개, 정차 ×{rt.get('stop_time_mult', 1):g}, 건수 ×{rt['stops_mult']:g}, "
+          f"도로 ×{rt['road_mult']:g}) ÷ 시내 시간당 번 돈, 빌드별. 대리점 트럭 1대 (대형·VIP는 두 노선 같은 몫)")
+    builds = v9b_builds(b)
+    for m in mults:
+        bl = long_price(b, m).routed("long")
+        print(f"\n  단가 ×{m:g}" + ("  ← json" if m == rt["price_mult"] else ""))
+        print("  빌드 | " + " | ".join(f"+{s}" for s in V9B_STARS) + " | 갈림 (속도·터보 ↑ / 상하차 ↓ 맞는 단계 수)")
+        for name, tot, ab in builds:
+            rs = [bl.hourly(s, tot, ab) / bc.hourly(s, tot, ab) for s in V9B_STARS]
+            want = 1 if name.startswith("속도·터보") else (-1 if name.startswith("상하차") else 0)
+            ok = sum(1 for r in rs if (r > 1.0 if want > 0 else r < 1.0)) if want else None
+            print(f"  {name} | " + " | ".join(f"{r:.2f}" for r in rs) + ("" if ok is None else f" | {ok}/{len(rs)}"))
+    print("\n  같아지는 단가 배수 (빌드별: 이 배수보다 크면 장거리가 이김)")
+    print("  빌드 | " + " | ".join(f"+{s}" for s in V9B_STARS))
+    for name, tot, ab in builds:
+        print(f"  {name} | " + " | ".join(f"{parity_mult(b, s, tot, ab):.1f}" for s in V9B_STARS))
+    print("\n  한 바퀴 (+20, 세팅 없음): 시내 " + f"{bc.avg_lap_seconds(20, {}):.1f}초 (정차 {bc.stops({}) * bc.stop_seconds():.1f}초) / 장거리 "
+          + f"{b.routed('long').avg_lap_seconds(20, {}):.1f}초 (정차 {b.routed('long').stops({}) * b.routed('long').stop_seconds():.1f}초 = 시내의 "
+          + f"{b.routed('long').stops({}) * b.routed('long').stop_seconds() / (bc.stops({}) * bc.stop_seconds()) * 100:.0f}%)")
+    print()
 
 
 if __name__ == "__main__":

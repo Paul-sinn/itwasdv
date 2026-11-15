@@ -21,6 +21,9 @@
 ##   한 바퀴 싣는 수 = 적재량 × stops_mult (소수는 바퀴마다 확률), 싣는 시간 × stops_mult (집이 는 만큼), 정차는 실은 건수만큼
 ## v7b 장거리: 대리점 + 그 트럭 +10이면 스위치(TruckState.route)로 "long". 바꾸면 다음 바퀴부터 (바퀴 출발 때 lap_route로 옮김).
 ##   장거리 바퀴는 routes.long 숫자 + 경험치 xp_per_parcel, 터보 "장거리 속도"(long_speed)가 이동 속도 %에 더해짐. 꺼둔 동안은 스위치 노선으로
+## v9b 서는 곳 (stops): 한 곳에서 노선 boxes_per_stop개(장거리 5)를 내림 → 서는 곳 = ceil(실은 건수 ÷ 그것), 한 곳 정차 × stop_time_mult(장거리 2).
+##   마지막 곳은 남은 것만. 한 바퀴 = 싣기 + 달리기 + 서는 곳 × 정차. 곳 j(1~m) 도착 = 싣기 + 달리기 × j/(m+1) + (j−1) × 정차, 그 곳 상자는
+##   정차가 끝날 때(+ 정차) 한꺼번에 배송. 건수로 세는 것(돈·경험치·주간·급송·스페어·퀘스트)은 상자 1개 = 1건. 동네·시내는 1개·1배라 예전과 같음
 ## v9 사이드 스텝: 큐브 옵션 "상하차 속도"(unload_speed)가 능력치 상하차와 곱해짐 (unload_left. 모든 트럭, 큐브 쪽 상한 없음)
 ## v8a 물류센터 업그레이드 (upgrade.gd, 모든 트럭, 대리점 뒤에도): 단가 × (1 + 배송 구역), 싣는 시간 × (1 − 분류 속도),
 ##   기본 적재량 + 기본 적재함 (적재량 %·노선 stops_mult는 그 위에). 레벨 0이거나 묶음이 없으면 그대로
@@ -112,10 +115,15 @@ static func lap_cargo(b: Balance, s: GameState, i: int) -> int:
 	return t.lap_cargo if t.lap_cargo > 0 else ceili(cargo(b, s, i))
 
 
-## 트럭 i의 지금 바퀴 초 (오버부스트가 걸린 바퀴면 짧음, 정차는 실은 건수만큼, 상하차 능력치 반영)
+## 트럭 i가 이번 바퀴에 서는 곳 수 (v9b, 화면이 집·창고를 그릴 때) = ceil(실은 건수 ÷ 노선 boxes_per_stop). 동네·시내는 실은 건수와 같음
+static func stops(b: Balance, s: GameState, i: int) -> int:
+	return ceili(lap_cargo(b, s, i) / float(_route(b, s, i)["boxes_per_stop"]))
+
+
+## 트럭 i의 지금 바퀴 초 (오버부스트가 걸린 바퀴면 짧음, 정차는 서는 곳만큼, 상하차 능력치 반영)
 static func lap_seconds(b: Balance, s: GameState, i: int) -> float:
 	var t := s.truck(i)
-	return _lap_from_drive(_load(b, s, i), lap_cargo(b, s, i), _drive_at(b, s, i, t.star, t.boost_lap), _stop(b, s, i))
+	return _lap_from_drive(_load(b, s, i), stops(b, s, i), _drive_at(b, s, i, t.star, t.boost_lap), _stop(b, s, i))
 
 
 ## 화면 트럭 자리: 트럭 i가 지금 바퀴의 어디쯤인가 (0 = 물류센터 출발 → 1 = 복귀). 싣는 동안은 0, 그 뒤 바퀴 끝까지 고르게.
@@ -125,12 +133,12 @@ static func lap_progress(b: Balance, s: GameState, i: int) -> float:
 	return clampf((s.truck(i).lap_clock - load_s) / maxf(lap_seconds(b, s, i) - load_s, 0.001), 0.0, 1.0)
 
 
-## 화면 트럭 자리를 집 기준으로: 지난 집 수 + 다음 집까지 달린 몫 (0 ~ n+1, n = lap_cargo). 싣는 동안 0,
+## 화면 트럭 자리를 집 기준으로: 지난 집 수 + 다음 집까지 달린 몫 (0 ~ n+1, n = stops: 동네·시내는 lap_cargo, 장거리는 서는 곳). 싣는 동안 0,
 ## 집 앞에 서 있는 동안 그 집 번호(정수), 마지막 집 뒤 복귀 구간은 n ~ n+1. 시간은 _drive와 같은 식:
 ## 집 k 배달 끝 = 싣기 + 달리기 × k/(n+1) + k × 정차 → 구간 하나 = 달리기/(n+1) 달리고 정차
 static func lap_stop_progress(b: Balance, s: GameState, i: int) -> float:
 	var t := s.truck(i)
-	var n := lap_cargo(b, s, i)
+	var n := stops(b, s, i)
 	var leg := _drive_at(b, s, i, t.star, t.boost_lap) / (n + 1)
 	var seg := leg + _stop(b, s, i)
 	var tau := t.lap_clock - _load(b, s, i)
@@ -193,21 +201,21 @@ static func hourly_net(b: Balance, s: GameState, i: int) -> float:
 
 
 ## 트럭 i를 dt초 진행. 그사이 끝난 배송마다 돈을 더하고 이벤트를 돌려준다 (dt가 길면 여러 바퀴).
-##   { "type": "parcel", "pay": int, "gross": int, "house": int(0~N-1), "kind": "normal"/"large"/"vip", "rush": bool }
+##   { "type": "parcel", "pay": int, "gross": int, "house": int(0~서는 곳−1. 장거리는 한 곳에 상자 5개 = 같은 house로 5번), "kind": "normal"/"large"/"vip", "rush": bool }
 ##   { "type": "spare" } (바로 앞 배송에서 나옴)
 ##   { "type": "tip", "pay": int, "gross": int } (바로 앞 배송에서 나옴. 돈은 이미 더해짐. 순서: parcel → spare(있으면) → tip(있으면))
 ##   pay = 내 돈으로 들어온 금액 (직원 몫·세금 뗀 뒤), gross = 번 돈
 ##   { "type": "boost" } (새 바퀴를 출발할 때 오버부스트가 걸림)
 ## 바퀴 중간에 단계·세팅이 바뀌면 남은 집은 새 속도로 계산한다 (이미 지난 집은 바로 배송). 실은 건수는 다음 바퀴부터.
 ## 배송마다 parcels_total +1, 기사 경험치. 부를 때마다 끝에 Quest.check 한 번, 트럭 0이면 Company.check_first 한 번 (알림은 state.take_events)
-## v9: 이번 호출에서 배송한 건수로 Visitor.on_parcels (놓친 주 명함. 놓친 주가 아니면 난수를 안 씀)
+## v9b: 트럭 0이면 켜 둔 dt초로 Visitor.on_time (놓친 주 명함. 놓친 주가 아니면 난수를 안 씀. 트럭 수만큼 굴리지 않게 트럭 0만)
 ## 새 바퀴는 스위치 노선으로 출발 (장거리면 long_laps +1). 대리점 + 어느 트럭이 처음 장거리를 갈 수 있게 되면 알림 { "type": "long_unlocked" } 한 번
 static func advance(state: GameState, b: Balance, i: int, dt: float, rng: RandomNumberGenerator) -> Array:
 	var events := []
 	if dt > 0.0:
-		var before := state.parcels_total
 		_drive(state, b, i, dt, rng, events)
-		Visitor.on_parcels(state, b, state.parcels_total - before, rng)
+		if i == 0:
+			Visitor.on_time(state, b, dt, rng)
 	Quest.check(state, b)
 	if not state.long_unlocked and can_long(b, state, i):
 		state.long_unlocked = true
@@ -223,6 +231,8 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 	if t.lap_cargo <= 0:
 		_start_lap(state, b, i, rng)
 	var n := t.lap_cargo
+	var per_stop: int = _route(b, state, i)["boxes_per_stop"]
+	var places := ceili(n / float(per_stop))   # 서는 곳
 	var stop := _stop(b, state, i)
 	var load_s := _load(b, state, i)
 	var drop := spare_chance(b, state, i)
@@ -235,8 +245,8 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 	var drive := _drive_at(b, state, i, t.star, t.boost_lap)
 	while true:
 		if t.lap_delivered < n:
-			var k := t.lap_delivered + 1
-			if t.lap_clock < load_s + drive * k / (n + 1) + k * stop:
+			var k := floori(t.lap_delivered / float(per_stop)) + 1   # 다음 상자를 내리는 곳 (1~m)
+			if t.lap_clock < load_s + drive * k / (places + 1) + k * stop:
 				break
 			var kind := "normal"   # VIP 몫 → 아니면 대형 몫 (열린 것만 굴림)
 			if vip_p > 0.0 and Enhance.random01(rng) < vip_p:
@@ -256,8 +266,8 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 			_earn(state, m[0], m[1])
 			state.parcels_total += 1
 			Driver.add_xp(state, b, xp)
-			events.append({ "type": "parcel", "pay": m[1][2], "gross": m[0], "house": t.lap_delivered, "kind": kind, "rush": rush })
-			t.lap_delivered = k
+			events.append({ "type": "parcel", "pay": m[1][2], "gross": m[0], "house": k - 1, "kind": kind, "rush": rush })
+			t.lap_delivered += 1
 			Weekly.add_parcels(state, b, 1)
 			if Enhance.random01(rng) < drop:
 				state.spares += 1
@@ -266,11 +276,14 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 				_earn(state, m[2], m[3])
 				Stats.add(state, "tips", 1)
 				events.append({ "type": "tip", "pay": m[3][2], "gross": m[2] })
-		elif t.lap_clock >= _lap_from_drive(load_s, n, drive, stop):
-			t.lap_clock -= _lap_from_drive(load_s, n, drive, stop)
+		elif t.lap_clock >= _lap_from_drive(load_s, places, drive, stop):
+			t.lap_clock -= _lap_from_drive(load_s, places, drive, stop)
 			t.lap_delivered = 0
 			_start_lap(state, b, i, rng)
 			n = t.lap_cargo
+			per_stop = _route(b, state, i)["boxes_per_stop"]
+			places = ceili(n / float(per_stop))
+			stop = _stop(b, state, i)
 			t.boost_lap = boost_chance > 0.0 and Enhance.random01(rng) < boost_chance
 			if t.boost_lap:
 				events.append({ "type": "boost" })
@@ -346,7 +359,7 @@ static func _drive_at(b: Balance, s: GameState, i: int, star: int, boosted: bool
 	return drive / b.overboost_mult if boosted else drive
 
 
-## 한 바퀴 초 = 싣기 + 달리기 + n집 × 정차 (n은 실은 건수, 평균 계산에서는 소수점 평균. 싣기는 _load, 정차는 _stop)
+## 한 바퀴 초 = 싣기 + 달리기 + n곳 × 정차 (n은 서는 곳, 평균 계산에서는 _avg_stops. 싣기는 _load, 정차는 _stop)
 static func _lap_from_drive(load_s: float, n: float, drive: float, stop: float) -> float:
 	return load_s + drive + n * stop
 
@@ -356,9 +369,9 @@ static func _load(b: Balance, s: GameState, i: int) -> float:
 	return b.load_seconds * _route(b, s, i)["stops_mult"] * unload_left(b, s, i) * (1.0 - Upgrade.value(b, s, "sort"))
 
 
-## 트럭 i가 집 앞에 서는 초 = stop_seconds × 상하차 남는 몫
+## 트럭 i가 한 곳에 서는 초 = stop_seconds × 노선 stop_time_mult (장거리 2배, v9b) × 상하차 남는 몫
 static func _stop(b: Balance, s: GameState, i: int) -> float:
-	return b.stop_seconds * unload_left(b, s, i)
+	return b.stop_seconds * _route(b, s, i)["stop_time_mult"] * unload_left(b, s, i)
 
 
 ## 트럭 i의 싣는 시간·정차 시간이 남는 몫 (v9) = (1 − 능력치 상하차) × (1 − 큐브 상하차 속도 합).
@@ -372,7 +385,7 @@ static func _unit(b: Balance, s: GameState, i: int) -> int:
 	return roundi(b.unit_price * _route(b, s, i)["price_mult"] * (1.0 + _ability(b, s, i, "nego")) * (1.0 + Upgrade.value(b, s, "zone")))
 
 
-## 트럭 i의 노선 숫자 { price_mult, road_mult, stops_mult }
+## 트럭 i의 노선 숫자 { price_mult, road_mult, stops_mult, boxes_per_stop, stop_time_mult }
 static func _route(b: Balance, s: GameState, i: int) -> Dictionary:
 	return b.routes[route_id(s, i)]
 
@@ -484,9 +497,20 @@ static func _roll_cargo(b: Balance, s: GameState, i: int, rng: RandomNumberGener
 	return n
 
 
-## 평균 한 바퀴 초 = 안 걸린 바퀴 × (1 − p) + 걸린 바퀴 × p,  p = min(오버부스트 합, 1). 정차는 평균 적재량
+## 평균 한 바퀴 초 = 안 걸린 바퀴 × (1 − p) + 걸린 바퀴 × p,  p = min(오버부스트 합, 1). 정차는 평균 서는 곳 (_avg_stops)
 static func _avg_lap_at(b: Balance, s: GameState, i: int, star: int) -> float:
 	var t := s.truck(i)
 	var p := minf(Setting.total(b, t, "overboost"), 1.0)
 	var drive := _drive_at(b, s, i, star, false) * (1.0 - p) + _drive_at(b, s, i, star, true) * p
-	return _lap_from_drive(_load(b, s, i), cargo(b, s, i), drive, _stop(b, s, i))
+	return _lap_from_drive(_load(b, s, i), _avg_stops(b, s, i), drive, _stop(b, s, i))
+
+
+## 평균 서는 곳 = 실은 건수(floor / ceil, 소수점 확률 _roll_cargo)마다 ceil(건수 ÷ boxes_per_stop)의 기대값. 1개씩이면 평균 적재량 그대로
+static func _avg_stops(b: Balance, s: GameState, i: int) -> float:
+	var c := cargo(b, s, i)
+	var per: float = _route(b, s, i)["boxes_per_stop"]
+	if per == 1.0:
+		return c
+	var lo := floori(c)
+	var f := c - lo
+	return (1.0 - f) * ceili(lo / per) + f * ceili((lo + 1) / per)

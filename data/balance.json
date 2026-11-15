@@ -1,5 +1,5 @@
 {
-  "version": "0.23",
+  "version": "0.24",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -54,15 +54,16 @@
     "bonuses": { "destroy_cut": 0.3, "success_mult": 1.2, "double_step": 0.1 }
   },
   "visitors": {
-    "cooldown_weeks": [3, 4], "card_drop": 0.000002,
+    "cooldown_weeks": [3, 4], "card_per_day": 0.04,
+    "weights": { "master": 3, "magician": 3, "insurer": 1, "dealer": 1 },
     "insurer": { "fee_mult": 10, "events": { "partner_discount": 0.5, "recovery_star": 17 } },
     "magician": { "up_mult": 2 },
     "dealer": { "premium_spares": 1, "premium_drop_to": 17 }
   },
   "routes": {
-    "town": { "price_mult": 1.0, "road_mult": 1.0, "stops_mult": 1.0 },
-    "city": { "price_mult": 1.2, "road_mult": 0.4, "stops_mult": 2.0 },
-    "long": { "price_mult": 7.0, "road_mult": 5.0, "stops_mult": 1.0, "xp_per_parcel": 30, "unlock_star": 10 }
+    "town": { "price_mult": 1.0, "road_mult": 1.0, "stops_mult": 1.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
+    "city": { "price_mult": 1.2, "road_mult": 0.4, "stops_mult": 2.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
+    "long": { "price_mult": 7.0, "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "xp_per_parcel": 30, "unlock_star": 10 }
   },
   "contracts": {
     "reputation": [200000, 1700000, 3600000],
@@ -124,7 +125,8 @@
     "city_xp_per_parcel": 15,
     "rivals": [34900000, 37200000, 39700000, 42400000, 45200000, 48200000, 51400000, 54800000, 58500000, 62400000],
     "rival_growth": 0.0275,
-    "rival_growth_weeks": 3
+    "rival_growth_weeks": 3,
+    "rival_wobble": [0.01, 0.02]
   },
   "setting": {
     "lines_by_grade": [1, 2, 3, 3, 3],
