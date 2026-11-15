@@ -2,7 +2,10 @@
 ## v9 라이벌 성장: 라이벌 매출 = json rivals(다 자란 값) ÷ (1 + rival_growth)^(남은 주), 남은 주 = max(0, rival_growth_weeks − 창업 뒤 지난 주)
 ##   (창업한 주에 낮게 시작해 매주 자라고 rival_growth_weeks주 뒤 json 값에서 멈춤. rival_sales. 순위·1위 판정도 이 값).
 ##   창업 주 = state.agency_week (found가 지금 주로, 모르는 옛 저장은 Master.tick이 그 주로). 지금 주 = state.weekly_week (Master.tick이 채움)
-## 화면 없이 돌아가는 계산 코드. (scripts/core 규칙) 굴리기 없음.
+## v9b 오르락내리락: 다 자란 뒤(남은 주 0)에는 라이벌 k마다 × (1 + _wobble(주, k)), ±rival_wobble[최소~최대]. 저장 없이 (주 번호, 라이벌 번호)로
+##   정해짐 (같은 주에는 늘 같은 값, 부호 반반이라 평균은 다 자란 값). 자라는 동안·대리점 전은 안 흔들림.
+##   tools/tune_sim.py rival_wobble이 같은 식 (정수 계산이 같아야 함)
+## 화면 없이 돌아가는 계산 코드. (scripts/core 규칙) 굴리기 없음 (오르락내리락은 주 번호로 정해지는 값이라 난수 안 씀).
 ## 배송마다 직원 몫·세금을 떼는 것과 오늘 집계에 더하는 것은 trip.gd (_split), 날짜가 바뀌면 0으로는 master.gd tick.
 ## 회사 단계: GameState.company_stage (0 개인 기사, 1 대리점). 트럭 0 = 내 트럭, 1~ = 보조 트럭.
 extends RefCounted
@@ -91,16 +94,31 @@ static func hourly_net(b: Balance, state: GameState) -> float:
 
 ## 순위표 라이벌 시간당 매출 (json rivals 순서 = 오름차순). json 값 ÷ (1 + rival_growth)^max(0, rival_growth_weeks − 창업 뒤 지난 주)
 ## (창업한 주부터 매주 × (1 + rival_growth), 꺼둔 주 포함, rival_growth_weeks주 뒤 json 값에서 멈춤).
+## 다 자란 뒤에는 × (1 + _wobble(지금 주, k)) (v9b). 오르락내리락해도 오름차순은 그대로 (balance.gd가 라이벌 간격을 검사).
 ## 대리점 전·창업 주를 모름이면 json 그대로. 시계가 창업 주보다 앞이면 창업한 주 값
 static func rival_sales(b: Balance, state: GameState) -> PackedFloat64Array:
 	var left := 0
+	var grown := false
 	if state.company_stage >= GameState.AGENCY and state.agency_week >= 0:
 		left = maxi(0, b.rival_growth_weeks - maxi(0, state.weekly_week - state.agency_week))
+		grown = left == 0
 	var mult := pow(1.0 + b.rival_growth, -left)
 	var out := PackedFloat64Array()
-	for r in b.rivals:
-		out.append(r * mult)
+	for k in b.rivals.size():
+		out.append(b.rivals[k] * mult * (1.0 + (_wobble(b, state.weekly_week, k) if grown else 0.0)))
 	return out
+
+
+## 주 week에 라이벌 k의 오르락내리락 (부호 있는 비율): 크기 rival_wobble[0]~[1], + / − 반반. 저장 없이 (주, k)로 늘 같은 값.
+## 31비트 정수 섞기 두 번 (곱해도 2^62 아래라 넘치지 않음). tools/tune_sim.py rival_wobble과 같은 식
+static func _wobble(b: Balance, week: int, k: int) -> float:
+	var x := posmod(week * 31 + k, 2147483648)
+	for r in 2:
+		x = (x * 1103515245 + 12345) % 2147483648
+		x = x ^ (x >> 16)
+	var u := x / 2147483648.0   # 0 ~ 1
+	var size: float = b.rival_wobble[0] + (b.rival_wobble[1] - b.rival_wobble[0]) * fmod(u * 2.0, 1.0)
+	return -size if u < 0.5 else size
 
 
 ## 순위 1~(라이벌 수 + 1). 나보다 매출이 큰 라이벌 수 + 1 (같으면 내가 앞). 대리점 전이면 0. 라이벌은 자란 값 (rival_sales)

@@ -85,7 +85,7 @@ func set_stops(stops: PackedFloat64Array) -> void:
 
 
 ## 시내 (v7-bal U3): 집마다 섬. x = 계산 쪽 집 기준 자리 (Trip.lap_stop_progress: 0 = 물류센터, k = k번째 집 앞에 섬(정수),
-## 그 사이 = 다음 집까지 달린 몫, n ~ n+1 = 마지막 집 → 물류센터), n = 이번 바퀴 실은 수 (Trip.lap_cargo)
+## 그 사이 = 다음 집까지 달린 몫, n ~ n+1 = 마지막 집 → 물류센터), n = 이번 바퀴 서는 곳 수 (Trip.stops. 시내는 실은 수와 같음)
 func stop_and_go(x: float, n: int) -> void:
 	_lap_min = Feel.CITY_DRIVE_SECONDS_MIN
 	n = mini(n, _stops.size())

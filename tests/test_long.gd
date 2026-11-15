@@ -1,5 +1,7 @@
 ## v7b C1: 장거리 노선 (routes.long), 트럭마다 노선 스위치 (다음 바퀴부터), 잠금 (대리점 + 그 트럭 +10),
 ## 터보 "장거리 속도" (장거리 바퀴만), 장거리 경험치 30, 꺼둔 동안 (스위치 노선), 저장 형식 12
+## v9b: 장거리 새 규칙 (건수 = 시내와 같은 40건, 한 곳에 상자 5개 → 8곳, 한 곳 정차 2배). 서는 곳·상자 기준 집계는 test_v9b.gd.
+## 손으로 센 숫자가 C2 시뮬 단가에 안 흔들리게 여기서는 장거리 단가를 ×7로 고정한 사본(b, bn)을 씀. 진짜 json 검사는 real
 extends "res://tests/test_base.gd"
 
 const Ability = preload("res://scripts/core/ability.gd")
@@ -12,15 +14,19 @@ const Setting = preload("res://scripts/core/setting.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 
-var b: Balance = Balance.load_file()
-## 대형·VIP 끔 (배송 1건 돈이 늘 같아서 손으로 셈)
-var bn: Balance = _no_special()
+var real: Balance = Balance.load_file()
+## 장거리 단가 ×7 고정 (손으로 셈)
+var b: Balance = _long7(false)
+## + 대형·VIP 끔 (배송 1건 돈이 늘 같아서 손으로 셈)
+var bn: Balance = _long7(true)
 
 
-func _no_special() -> Balance:
+func _long7(no_special: bool) -> Balance:
 	var d := real_balance_dict()
-	d["special"]["large"]["share"] = 0.0
-	d["special"]["vip"]["share"] = 0.0
+	d["routes"]["long"]["price_mult"] = 7.0
+	if no_special:
+		d["special"]["large"]["share"] = 0.0
+		d["special"]["vip"]["share"] = 0.0
 	var bal: Balance = Balance.from_dict(d)
 	assert(bal.is_ok(), ", ".join(bal.errors))
 	return bal
@@ -49,9 +55,12 @@ func _rng(seed_value: int) -> RandomNumberGenerator:
 
 ## json: 장거리 숫자, 터보 부품·장거리 속도 옵션, 틀린 숫자는 막힘
 func test_json_long() -> void:
-	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq(b.routes["long"], { "price_mult": 7.0, "road_mult": 5.0, "stops_mult": 1.0, "xp_per_parcel": 30, "unlock_star": 10 },
-			"장거리: 단가 ×7 (v7b C4), 도로 ×5, 집 수 ×1, 경험치 30, +10")
+	check(real.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(real.errors))
+	var lr: Dictionary = real.routes["long"].duplicate()
+	check(lr["price_mult"] > 0.0, "장거리 단가 > 0 (값은 v9b C2 시뮬: %s)" % lr["price_mult"])
+	lr.erase("price_mult")
+	check_eq(lr, { "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "xp_per_parcel": 30, "unlock_star": 10 },
+			"장거리 (v9b): 도로 ×5, 건수 ×2 (시내와 같음), 한 곳 상자 5개, 정차 2배, 경험치 30, +10")
 	check_eq([Setting.unlock_stage(b, "turbo"), Setting.unlock_star(b, "turbo")], [GameState.AGENCY, 10], "터보 = 대리점 + +10")
 	check_eq(b.setting_parts["turbo"]["options"], PackedStringArray(["speed", "fuel_cut", "long_speed", "junk_ride", "junk_scent",
 			"junk_cupholder", "junk_radio", "junk_gloss"]), "터보 옵션")
@@ -89,7 +98,7 @@ func test_lock() -> void:
 	check_eq([Trip.route_choice(s, 0), s.truck(0).route], ["city", ""], "스위치 = 시내 (저장 값 \"\")")
 
 
-## 바꾸면 다음 바퀴부터: 이번 바퀴(시내 40집)는 실은 대로 끝내고, 다음 바퀴가 장거리 20집. 같은 진행 호출 안에서 바퀴가 바뀌어도 돈이 노선을 따름
+## 바꾸면 다음 바퀴부터: 이번 바퀴(시내 40집)는 실은 대로 끝내고, 다음 바퀴가 장거리 40건(8곳). 같은 진행 호출 안에서 바퀴가 바뀌어도 돈이 노선을 따름
 func test_switch_next_lap() -> void:
 	var s := _game([10], true)
 	var rng := _rng(1)
@@ -106,13 +115,17 @@ func test_switch_next_lap() -> void:
 			var r := "city" if houses["long"].is_empty() and (houses["city"].is_empty() or e["house"] > houses["city"].back()) else "long"
 			houses[r].append(e["house"])
 			pays[r][e["gross"]] = true
-	check_eq([Trip.route_id(s, 0), s.truck(0).lap_route, Trip.lap_cargo(bn, s, 0), s.long_laps], ["long", "long", 20, 1], "다음 바퀴: 장거리 20집, 장거리 1바퀴")
+	check_eq([Trip.route_id(s, 0), s.truck(0).lap_route, Trip.lap_cargo(bn, s, 0), Trip.stops(bn, s, 0), s.long_laps], ["long", "long", 40, 8, 1],
+			"다음 바퀴: 장거리 40건 8곳, 장거리 1바퀴")
 	check_eq(pays["city"].keys(), [city_pay], "시내 바퀴 배송 돈 2250")
 	check_eq(pays["long"].keys(), [Trip.parcel_pay(bn, s, 0)], "장거리 바퀴 배송 돈 = 장거리 단가")
 	check_eq(Trip.parcel_pay(bn, s, 0), 17500 - 3500 - 875, "장거리 단가 17500 → 1건 13125")
 	check_eq(houses["city"].back(), 39, "시내 바퀴는 40집까지")
-	# 장거리 300초: 집 k 끝 = 10 + 400 × k/21 + 0.5k → 14집 (k=14: 10 + 266.7 + 7 = 283.7, k=15: 303.2)
-	check_eq(houses["long"], range(14), "장거리 바퀴 300초에 14집 (집 사이가 김)")
+	# 장거리 300초: 곳 k 끝 = 싣기 20 + 400 × k/9 + k × 정차 1.0 → 6곳 (k=6: 20 + 266.7 + 6 = 292.7, k=7: 338.1), 곳마다 상자 5개
+	var want := []
+	for k in 6:
+		want.append_array([k, k, k, k, k])
+	check_eq(houses["long"], want, "장거리 바퀴 300초에 6곳 × 5건 (곳 사이가 김)")
 	# 다시 시내로: 이번 장거리 바퀴는 끝까지
 	check(Trip.set_route(bn, s, 0, "city"), "시내로 바꾸기")
 	check_eq(Trip.route_id(s, 0), "long", "바꾼 바퀴: 아직 장거리")
@@ -120,33 +133,33 @@ func test_switch_next_lap() -> void:
 	check_eq([Trip.route_id(s, 0), Trip.lap_cargo(bn, s, 0), s.long_laps], ["city", 40, 1], "다음 바퀴: 시내 40집")
 
 
-## 장거리 한 바퀴 시간·수입·경험치: +10 = 싣기 10 + 도로 60000칸 ÷ 150 + 20집 × 0.5 = 420초. 경험치 30/건 (내 트럭만)
+## 장거리 한 바퀴 시간·수입·경험치: +10 = 싣기 20 + 도로 60000칸 ÷ 150 + 8곳 × 1.0 = 428초. 경험치 30/건 (내 트럭만)
 func test_long_lap_numbers() -> void:
 	var s := _game([10, 10], true)
 	for i in 2:
 		s.truck(i).route = "long"   # 스위치도 장거리 (첫 진행에서 바퀴를 새로 출발해도 장거리)
 		s.truck(i).lap_route = "long"
 	check_eq(Trip.route_id(s, 0), "long", "route_id")
-	check_near(Trip.lap_seconds(b, s, 0), 10.0 + 400.0 + 10.0, 1e-9, "+10 장거리 한 바퀴 420초")
-	check_near(Trip.avg_lap_seconds(b, s, 0), 420.0, 1e-9, "평균 한 바퀴")
-	check_eq([Trip.cargo(b, s, 0), Trip.lap_cargo(b, s, 0)], [20.0, 20], "20집")
-	check_eq([Trip.parcel_pay(b, s, 0), Trip.tip_pay(b, s, 0), Trip.lap_income(b, s, 0)], [13125, 17500, 262500], "1건 13125, 팁 17500, 한 바퀴 26.25만")
-	check_near(Trip.hourly_income(b, s, 0), 20 * (13125 + 0.02 * 17500) * 3600.0 / 420.0, 1e-6, "시간당 = 20 × 13475 × 3600 ÷ 420 = 231만")
+	check_near(Trip.lap_seconds(b, s, 0), 20.0 + 400.0 + 8.0, 1e-9, "+10 장거리 한 바퀴 428초")
+	check_near(Trip.avg_lap_seconds(b, s, 0), 428.0, 1e-9, "평균 한 바퀴")
+	check_eq([Trip.cargo(b, s, 0), Trip.lap_cargo(b, s, 0), Trip.stops(b, s, 0)], [40.0, 40, 8], "40건, 8곳")
+	check_eq([Trip.parcel_pay(b, s, 0), Trip.tip_pay(b, s, 0), Trip.lap_income(b, s, 0)], [13125, 17500, 525000], "1건 13125, 팁 17500, 한 바퀴 52.5만")
+	check_near(Trip.hourly_income(b, s, 0), 40 * (13125 + 0.02 * 17500) * 3600.0 / 428.0, 1e-6, "시간당 = 40 × 13475 × 3600 ÷ 428 = 453만")
 	check_near(Trip.hourly_income(b, s, 1), Trip.hourly_income(b, s, 0), 1e-6, "보조 트럭도 같은 번 돈")
-	check_near(Trip.hourly_net(b, s, 1), 20 * ((13125 - 3938 - 394) + 0.02 * (17500 - 5250 - 525)) * 3600.0 / 420.0, 1e-6,
+	check_near(Trip.hourly_net(b, s, 1), 40 * ((13125 - 3938 - 394) + 0.02 * (17500 - 5250 - 525)) * 3600.0 / 428.0, 1e-6,
 			"보조 트럭 내 돈 = 직원 몫 30%·세금 3% 뗀 1건·팁 (3937.5·393.75는 반올림)")
-	# 경험치: 만렙이면 평판으로 그대로 → 한 바퀴 20건 × 30
+	# 경험치: 만렙이면 평판으로 그대로 → 한 바퀴 40건 × 30
 	s.driver_level = Driver.max_level(b)
 	var rng := _rng(2)
 	var rep0 := s.reputation
 	var n0 := 0
-	for e in Trip.advance(s, bn, 0, 420.0 - 0.001, rng):   # 바퀴 끝 직전 (20집 다 배송)
+	for e in Trip.advance(s, bn, 0, 428.0 - 0.001, rng):   # 바퀴 끝 직전 (8곳 40건 다 배송)
 		n0 += 1 if e["type"] == "parcel" else 0
-	check_eq([n0, s.reputation - rep0], [20, 600], "내 트럭 장거리 20건 → 경험치 600")
+	check_eq([n0, s.reputation - rep0], [40, 1200], "내 트럭 장거리 40건 → 경험치 1200")
 	var rep1 := s.reputation
-	Trip.advance(s, bn, 1, 420.0 - 0.001, rng)
+	Trip.advance(s, bn, 1, 428.0 - 0.001, rng)
 	check_eq(s.reputation, rep1, "보조 트럭 장거리 배송은 경험치 0")
-	note("+10 장거리 한 바퀴 420초, 시간당 번 돈 %d (시내 %d) — 단가 ×7 (v7b C4)" % [floori(Trip.hourly_income(b, s, 0)),
+	note("+10 장거리 한 바퀴 428초, 시간당 번 돈 %d (시내 %d) — 단가 ×7 고정 사본" % [floori(Trip.hourly_income(b, s, 0)),
 			floori(Trip.hourly_income_on(b, _game([10], true), 0, "city"))])
 
 
@@ -162,10 +175,11 @@ func test_long_hour() -> void:
 			if e["type"] == "parcel":
 				parcels += 1
 				gross += e["gross"]
-	var per_hour := 20.0 * 3600.0 / Trip.avg_lap_seconds(bn, s, 0)
-	check(absf(parcels - per_hour) <= 20.0, "1시간 배송 %d건 ≈ 평균 %.1f건 (한 바퀴 안쪽)" % [parcels, per_hour])
+	var per_hour := 40.0 * 3600.0 / Trip.avg_lap_seconds(bn, s, 0)
+	check(absf(parcels - per_hour) <= 40.0, "1시간 배송 %d건 ≈ 평균 %.1f건 (한 바퀴 안쪽)" % [parcels, per_hour])
+	check_eq(parcels % 5, 0, "한 곳에 5건씩 (40건 바퀴라 끝수 없음)")
 	check_eq(gross, parcels * Trip.parcel_pay(bn, s, 0), "배송 돈 = 건수 × 장거리 1건")
-	check_eq(s.long_laps, ceili(parcels / 20.0), "장거리로 출발한 바퀴 수")
+	check_eq(s.long_laps, ceili(parcels / 40.0), "장거리로 출발한 바퀴 수")
 	note("+20 장거리 1시간: %d건 (평균 %.1f), 번 돈 %d, %d바퀴" % [parcels, per_hour, gross, s.long_laps])
 
 
@@ -179,11 +193,11 @@ func test_turbo_long_only() -> void:
 	check_near(Trip.lap_seconds(b, s, 0), Trip.lap_seconds(b, plain, 0), 1e-9, "시내: 장거리 속도 효과 없음")
 	check_near(Trip.hourly_income(b, s, 0), Trip.hourly_income(b, plain, 0), 1e-6, "시내 시간당 그대로")
 	s.truck(0).lap_route = "long"
-	check_near(Trip.lap_seconds(b, s, 0), 10.0 + 60000.0 / (150.0 * 1.26) + 10.0, 1e-9, "장거리: 속도 150 × (1 + 0.26)")
-	check_near(Trip.hourly_income_on(b, s, 0, "long"), 20 * 13475 * 3600.0 / (20.0 + 60000.0 / 189.0), 1e-6, "장거리 시간당")
+	check_near(Trip.lap_seconds(b, s, 0), 20.0 + 60000.0 / (150.0 * 1.26) + 8.0, 1e-9, "장거리: 속도 150 × (1 + 0.26)")
+	check_near(Trip.hourly_income_on(b, s, 0, "long"), 40 * 13475 * 3600.0 / (28.0 + 60000.0 / 189.0), 1e-6, "장거리 시간당")
 	turbo["lines"] = ["long_speed", "speed", "long_speed"]   # 장거리 26 + 26, 이동 속도 20 (+ 다른 부품 이동 속도도 더함)
 	s.truck(0).part("ecu")["lines"] = ["speed"]   # 순정 3%
-	check_near(Trip.lap_seconds(b, s, 0), 20.0 + 60000.0 / (150.0 * (1.0 + 0.52 + 0.2 + 0.03)), 1e-9, "장거리: %끼리 더함 (1 + 0.52 + 0.2 + 0.03)")
+	check_near(Trip.lap_seconds(b, s, 0), 28.0 + 60000.0 / (150.0 * (1.0 + 0.52 + 0.2 + 0.03)), 1e-9, "장거리: %끼리 더함 (1 + 0.52 + 0.2 + 0.03)")
 	s.truck(0).lap_route = ""
 	check_near(Trip.lap_seconds(b, s, 0), 40.0 + 4800.0 / (150.0 * 1.23), 1e-9, "시내: 이동 속도 20% + 3%만")
 
@@ -193,13 +207,13 @@ func test_hourly_on_and_left() -> void:
 	var s := _game([10], true)
 	var city := Trip.hourly_income(b, s, 0)
 	check_near(Trip.hourly_income_on(b, s, 0, "city"), city, 1e-6, "시내 바퀴에서 시내 = hourly_income")
-	check_near(Trip.hourly_income_on(b, s, 0, "long"), 2310000.0, 1e-6, "장거리 231만 (20 × 13475 × 3600 ÷ 420)")
+	check_near(Trip.hourly_income_on(b, s, 0, "long"), 40 * 13475 * 3600.0 / 428.0, 1e-6, "장거리 453만 (40 × 13475 × 3600 ÷ 428)")
 	check_eq([s.truck(0).lap_route, Trip.route_id(s, 0)], ["", "city"], "물어봐도 이번 바퀴 그대로")
 	s.truck(0).lap_route = "long"
 	check_near(Trip.hourly_income_on(b, s, 0, "city"), city, 1e-6, "장거리 바퀴에서 물어본 시내")
 	check_eq(s.truck(0).lap_route, "long", "장거리 바퀴 그대로")
 	s.truck(0).lap_clock = 100.0
-	check_near(Trip.lap_seconds_left(b, s, 0), 320.0, 1e-9, "420초 중 100초 → 남은 320초")
+	check_near(Trip.lap_seconds_left(b, s, 0), 328.0, 1e-9, "428초 중 100초 → 남은 328초")
 	s.truck(0).lap_clock = 500.0
 	check_eq(Trip.lap_seconds_left(b, s, 0), 0.0, "넘으면 0")
 
@@ -215,7 +229,7 @@ func test_offline() -> void:
 	var want1 := Trip.hourly_income(b, s, 1)
 	var r := Trip.apply_offline(s, b, 3 * 3600.0)   # 창고 4시간 안, 야간팀 50%
 	check_eq(s.today_sales, floori(want0 * 3.0 * 0.5) + floori(want1 * 3.0 * 0.5), "번 돈 = 장거리 시간당 × 3 × 0.5 + 시내 트럭")
-	var n0 := floori(20 * 3600.0 / 420.0 * 3.0 * 0.5)
+	var n0 := floori(40 * 3600.0 / 428.0 * 3.0 * 0.5)
 	var n1 := floori(40 * 3600.0 / 72.0 * 3.0 * 0.5)
 	check_eq(r["parcels"], n0 + n1, "배송 = 장거리 %d + 시내 %d" % [n0, n1])
 	check_eq(r["xp"], floori(n0 * 30 * 0.5), "경험치 = 장거리 배송 × 30 × 노하우 50%")

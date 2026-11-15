@@ -1,18 +1,18 @@
 ## v9 U1·U2 화면 완료 기준 자동 확인 (U1 주간 방문: 예고 전화·요일 창·편지봉투·놓침 안내·[방문] 칸·전화번호부·명함 /
 ## U2 사이드 스텝·랩핑 5·순위표 라이벌 성장).
 ## 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣어서 확인한다. 이번 주 손님·고른 요일·명함 확률을 미리 넣는 것은 준비로만 하고,
-## 확인하는 동작은 진짜 클릭이나 진짜 프레임(main이 Master.tick → Visitor.tick → take_events, Trip.advance → on_parcels)으로 한다.
+## 확인하는 동작은 진짜 클릭이나 진짜 프레임(main이 Master.tick → Visitor.tick → take_events, Trip.advance → Visitor.on_time)으로 한다.
 ## ① 주간 전화: +10이 열리면 전화 아이콘 (작은 화면 오른쪽 위·보이는 곳 안, 막대 없음). 급송 벨과 같이 오면 급송 먼저 (누르면 급송을 받고
 ##    아이콘은 주간 전화로 남음) → 누르면 큰 화면 튜닝숍 [방문] 칸 + 요일 창 (수요일이면 수~일만), [나중에]면 닫히고 전화는 남음 →
 ##    일요일엔 [일]만 → 고르면 창 닫힘·전화 사라짐·저장·알림 "○요일에 뵙겠습니다" → 오늘을 골랐으니 바로 방문 (봉투)
 ## ② 방문한 날 편지봉투 + 느낌표 → NPC 창: 명장·보험사·마술사·부품상 4명 (명장은 대사 + 오늘 보너스)
 ## ③ 놓침 안내 멘트 ko·en: 고른 날을 지나침(no_show) / 요일을 안 고르고 주가 끝남(no_call) → 그 NPC 이름이 든 멘트 한 번,
 ##    설정 "알림 끄기"여도 보임. 멘트는 이유마다 4개 이상 (ko·en, 이름 자리 %s)
-## ④ [방문] 칸: 이번 주 손님·방문일 (못 만났으면 "못 만났어요"), 전화번호부 (명함 없음 → 놓친 주 배송에서 명함 → 알림 + 칸 이름 "!"),
+## ④ [방문] 칸: 이번 주 손님·방문일 (못 만났으면 "못 만났어요"), 전화번호부 (명함 없음 → 놓친 주 켜 둔 시간에 명함 (v9b) → 알림 + 칸 이름 "!"),
 ##    [전화] 성공 (오늘 방문·NPC 창·저장) / 거절 (이미 다시 부름, 놓친 사람이 아님) → 거절 멘트 (ko·en 4개 이상, 이름 자리 %s)
 ## ⑤ (U2) 사이드 스텝: 창업 전 잠김 → 5번째 부품 [돌리기]·[새 것] → 저장, 상하차 줄·설명(= Trip.unload_left), 트럭 그림 등급별 발판·레이싱 이상 파워게이트
 ## ⑥ (U2) 랩핑 5개: 카드 5장, 새내기 = 튜토리얼 완료 업적 보상 → 알림 → [입히기] → 띠 트럭
-## ⑦ (U2) 순위표: 라이벌 성장(시험 안에서만 0.1) → 라이벌 줄 = Company.rival_sales: 창업 주 json ÷ 1.1^N → N주 뒤 json에서 멈춤 (U4)
+## ⑦ (U2) 순위표: 라이벌 성장(시험 안에서만 0.1) → 라이벌 줄 = Company.rival_sales: 창업 주 json ÷ 1.1^N → N주 뒤 json에서 멈춤 (U4), 그 뒤 ±rival_wobble 흔들림 (v9b)
 ## ⑧ ko·en: 큰 화면 5가지에서 요일 창 (버튼 7개)·명장 NPC 창·[방문] 칸 (가장 긴 때)이 창 안, 작은 화면 3가지에서 놓침 안내·명함 알림이
 ##    동네 안·보이는 곳 안·전화 아이콘과 안 겹침, en 글자에 한글·키 없음. U2: [세팅] 사이드 스텝 (보통·고르는 화면)·[랩핑] 카드 5장.
 ##    U3: 대리점 뒤 2호차 +0 [세팅] 고르는 화면이면 잠김 줄·지금 줄을 숨겨 창 안·[작게]·[설정]과 안 겹침. U5: 고르기 전 화면도
@@ -265,15 +265,15 @@ func _visit_tab(b: Balance) -> void:
 	_report(Visitor.missed(s) == "magician" and who_text == "이번 주 손님: 마술사" and day_text == "방문일: 화요일 · 못 만났어요" and empty_ok,
 			"④ [방문] 칸 '%s' / '%s', 전화번호부 '%s', 명장 보너스 설명 %d줄" % [who_text, day_text, vt._book_empty.text, vt._rule.text.count("\n") + 1])
 
-	# 놓친 주에 켜 둔 배송 → 명함 (준비: 확률을 1로) → 알림 + [방문] 칸 이름 "!" → 칸을 열면 "!" 꺼짐, 전화번호부에 마술사 + [전화]
+	# 놓친 주에 켜 둔 시간 → 명함 (준비: 하루 확률을 1로, v9b Visitor.on_time) → 알림 + [방문] 칸 이름 "!" → 칸을 열면 "!" 꺼짐, 전화번호부에 마술사 + [전화]
 	_click(p.engine_tab_button.get_global_rect().get_center())
 	await _frames(2)
-	var drop: float = m.balance.visitor_card_drop
-	m.balance.visitor_card_drop = 1.0
+	var drop: float = m.balance.visitor_card_per_day
+	m.balance.visitor_card_per_day = 1.0
 	Engine.time_scale = Feel.CHEAT_TIME_SCALE
 	var dropped: bool = await _until(func(): return Visitor.cards(s).has("magician"), 30.0)
 	Engine.time_scale = 0.0
-	m.balance.visitor_card_drop = drop
+	m.balance.visitor_card_per_day = drop
 	await _frames(2)
 	var tab_alert: String = p.visit_tab_button.text
 	var card_notice: bool = _noticed(town, "명함을 받았어요: 마술사\n튜닝숍 [방문] 칸 전화번호부에서 다시 부를 수 있어요")
@@ -282,7 +282,7 @@ func _visit_tab(b: Balance) -> void:
 	var book_ok: bool = vt.call_buttons.has("magician") and vt.call_buttons["magician"].is_visible_in_tree() and vt.call_buttons["magician"].text == "전화" \
 			and vt._card_names["magician"].text == "마술사" and not vt._book_empty.visible
 	_report(dropped and card_notice and tab_alert == "방문 !" and p.visit_tab_button.text == "방문" and book_ok,
-			"④ 놓친 주 배송 → 명함 %s, 알림, 칸 이름 '%s' → 열면 '%s', 전화번호부 '마술사' [전화]" % [Visitor.cards(s), tab_alert, p.visit_tab_button.text])
+			"④ 놓친 주 켜 둔 시간 → 명함 %s, 알림, 칸 이름 '%s' → 열면 '%s', 전화번호부 '마술사' [전화]" % [Visitor.cards(s), tab_alert, p.visit_tab_button.text])
 
 	# [전화] 성공 → 오늘 방문 (NPC 창·봉투·저장) → 다시 [전화] 거절 / 놓친 사람이 아닌 명함 (준비) [전화] 거절
 	_click(vt.call_buttons["magician"].get_global_rect().get_center())
@@ -540,7 +540,7 @@ func _tutorial_quest(b: Balance) -> String:
 
 
 ## ⑦ 순위표: 라이벌 성장(시험 안에서만 0.1, N = json rival_growth_weeks) → [순위표] 라이벌 줄 = Company.rival_sales:
-##    창업 주 = json ÷ 1.1^N, 매주 자라서 N주 뒤 = json 매출에서 멈춤, 그 2주 뒤에도 그대로 (v9 C4)
+##    창업 주 = json ÷ 1.1^N, 매주 자라서 N주 뒤 = json 매출에서 멈춤 (v9 C4), 그 뒤로는 json × (1 ± rival_wobble 사이) (v9b)
 func _rivals(b: Balance) -> void:
 	TranslationServer.set_locale("ko")
 	Save.delete_file(TEST_SAVE)
@@ -564,15 +564,19 @@ func _rivals(b: Balance) -> void:
 		await _frames(3)
 		var got := Company.rival_sales(mb, s)
 		var ok: bool = got.size() == mb.rivals.size() and s.weekly_week - s.agency_week == wk
-		for k in got.size():   # 기대값은 식으로 따로 셈
-			ok = ok and is_equal_approx(got[k], mb.rivals[k] / pow(1.1, maxi(0, n - wk)))
+		for k in got.size():   # 기대값은 식으로 따로 셈. 다 자란 뒤(v9b)는 json × (1 ± rival_wobble 사이) (흔들림·순위는 check_v9b ④)
+			if wk < n:
+				ok = ok and is_equal_approx(got[k], mb.rivals[k] / pow(1.1, n - wk))
+			else:
+				var w := absf(got[k] / mb.rivals[k] - 1.0)
+				ok = ok and w >= mb.rival_wobble[0] - 1e-9 and w <= mb.rival_wobble[1] + 1e-9
 		var rows := _rival_rows_bad(o, got)
 		if not ok or not rows.is_empty():
 			bad.append("%d주 뒤 %s %s" % [wk, got, rows])
 		tops.append(Fmt.money(int(got[-1])))
 	_report(n > 0 and bad.is_empty() and o.is_visible_in_tree(),
-			"⑦ 성장 0.1·%d주: 순위표 라이벌 = 창업 주 json ÷ 1.1^%d → %d주 뒤 json 매출에서 멈춤 → %d주 뒤 그대로 (가장 큰 라이벌 %s원) %s" % [
-			n, n, n, n + 2, " → ".join(tops), bad])
+			"⑦ 성장 0.1·%d주: 순위표 라이벌 = 창업 주 json ÷ 1.1^%d → %d주 뒤 json 매출에서 멈춤 (v9b: 그 뒤 ±%s~%s 흔들림) → %d주 뒤도 (가장 큰 라이벌 %s원) %s" % [
+			n, n, n, Fmt.percent(mb.rival_wobble[0]), Fmt.percent(mb.rival_wobble[1]), n + 2, " → ".join(tops), bad])
 	await _close(m)
 
 

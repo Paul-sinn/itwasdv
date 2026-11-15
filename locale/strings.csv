@@ -160,7 +160,7 @@ NOTICE_MAX_LEVEL,Lv.%d 만렙! 이제 경험치는 회사 평판으로,Max level
 QUEST_FIRST_PARCEL,첫 배송,First delivery
 QUEST_FIRST_PARCEL_DESC,트럭이 택배를 1건 배송하면 끝나요,Done when your truck delivers 1 parcel
 QUEST_PARCELS_20,배송 20건,20 deliveries
-QUEST_PARCELS_20_DESC,택배를 모두 20건 배송하기,Deliver 20 parcels in total
+QUEST_PARCELS_20_DESC,팀장: 이장님이 마을 어르신들 택배 20건 맡기셨어. 첫 의뢰야!,Manager: The village head brought us 20 parcels from the elders. Our first job!
 QUEST_FIRST_ENHANCE,첫 엔진 강화,First engine upgrade
 QUEST_FIRST_ENHANCE_DESC,튜닝숍 [엔진 강화]에서 엔진을 +1로 올리기,Upgrade the engine to +1 in the Tuning Shop's Engine tab
 QUEST_FIRST_ABILITY,첫 능력치,First skill point
@@ -172,27 +172,27 @@ QUEST_FIRST_JUNK_DESC,세팅 돌리기 결과에 잡옵(효과 없는 줄)이 �
 QUEST_STAR_3,엔진 +3,Engine +3
 QUEST_STAR_3_DESC,엔진을 +3까지 강화하기,Upgrade the engine to +3
 QUEST_PARCELS_100,배송 100건,100 deliveries
-QUEST_PARCELS_100_DESC,택배를 모두 100건 배송하기,Deliver 100 parcels in total
+QUEST_PARCELS_100_DESC,팀장: 방앗간에서 햅쌀 포대 100건 보내 달래!,Manager: The rice mill wants 100 sacks of new rice sent out!
 QUEST_FIRST_UPGRADE,첫 물류센터 업그레이드,First depot upgrade
 QUEST_FIRST_UPGRADE_DESC,물류센터 [창고·할 일]에서 업그레이드 하나 사기,Buy one upgrade in the Depot's Warehouse & tasks tab
 QUEST_PARCELS_200,배송 200건,200 deliveries
-QUEST_PARCELS_200_DESC,택배를 모두 200건 배송하기,Deliver 200 parcels in total
+QUEST_PARCELS_200_DESC,팀장: 양봉장 꿀단지 200건이야. 살살 다뤄 줘!,Manager: 200 jars from the bee farm. Handle them gently!
 QUEST_PARCELS_600,배송 600건,600 deliveries
-QUEST_PARCELS_600_DESC,택배를 모두 600건 배송하기,Deliver 600 parcels in total
+QUEST_PARCELS_600_DESC,팀장: 과수원에서 사과 상자 600건 들어왔어!,Manager: The orchard just sent in 600 boxes of apples!
 QUEST_PARCELS_800,배송 800건,800 deliveries
-QUEST_PARCELS_800_DESC,택배를 모두 800건 배송하기,Deliver 800 parcels in total
+QUEST_PARCELS_800_DESC,팀장: 이번 주 마을회관 행사 물량 800건 부탁해,"Manager: Village hall event this week. 800 parcels, please!"
 QUEST_PARCELS_1200,"배송 1,200건","1,200 deliveries"
-QUEST_PARCELS_1200_DESC,"택배를 모두 1,200건 배송하기","Deliver 1,200 parcels in total"
+QUEST_PARCELS_1200_DESC,"팀장: 김장철이야! 절임배추 1,200건 들어왔어","Manager: Kimchi season! 1,200 boxes of salted cabbage just came in"
 QUEST_PARCELS_1400,"배송 1,400건","1,400 deliveries"
-QUEST_PARCELS_1400_DESC,"택배를 모두 1,400건 배송하기","Deliver 1,400 parcels in total"
+QUEST_PARCELS_1400_DESC,"팀장: 오일장 날이라 장터 물건이 1,400건이나 돼","Manager: It's market day. The stalls sent us 1,400 parcels!"
 QUEST_PARCELS_1700,"배송 1,700건","1,700 deliveries"
-QUEST_PARCELS_1700_DESC,"택배를 모두 1,700건 배송하기","Deliver 1,700 parcels in total"
+QUEST_PARCELS_1700_DESC,"팀장: 고구마 축제 끝나고 주문이 1,700건 밀렸어","Manager: After the sweet potato festival, 1,700 orders piled up"
 QUEST_PARCELS_2000,"배송 2,000건","2,000 deliveries"
-QUEST_PARCELS_2000_DESC,"택배를 모두 2,000건 배송하기","Deliver 2,000 parcels in total"
+QUEST_PARCELS_2000_DESC,"팀장: 명절 선물 세트 2,000건! 손주들이 기다린대","Manager: 2,000 holiday gift sets! The grandkids are waiting"
 QUEST_PARCELS_3500,"배송 3,500건","3,500 deliveries"
-QUEST_PARCELS_3500_DESC,"택배를 모두 3,500건 배송하기","Deliver 3,500 parcels in total"
+QUEST_PARCELS_3500_DESC,"팀장: 읍내 학교 새 학기 교과서 3,500건 왔어","Manager: 3,500 textbooks for the new term at the town school!"
 QUEST_PARCELS_3750,"배송 3,750건","3,750 deliveries"
-QUEST_PARCELS_3750_DESC,"택배를 모두 3,750건 배송하기","Deliver 3,750 parcels in total"
+QUEST_PARCELS_3750_DESC,"팀장: 군청에서 연말 이웃돕기 물품 3,750건 맡겼어","Manager: The county office sent 3,750 year-end charity boxes"
 QUEST_SETTING_STREET,스트리트 세팅,Street setup
 QUEST_SETTING_STREET_DESC,부품 하나를 스트리트 등급으로 (새 것 쓰기로 골라야 해요),Get any part to Street grade (choose Use new)
 QUEST_STAR_5,엔진 +5,Engine +5

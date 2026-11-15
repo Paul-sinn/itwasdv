@@ -1,13 +1,15 @@
 ## 주간 방문 (v9, 스냅샷 9번): 명장·마술사·보험사·중고 부품상 중 한 주에 한 명. 엔진 +10 첫 달성(master_unlocked) 때 열림.
 ## 주(월요일 0시, 현지)가 바뀌고 처음 tick에서 그 주 NPC를 굴려 저장하고 예고 전화 알림 { "type": "weekly_call", "who" }.
-##   지금 올 수 있는 NPC에서 같은 확률. 명장·마술사는 뽑힌 주 + cooldown_weeks(3~4, 랜덤)째 주까지 다시 안 뽑힘 (방문했든 놓쳤든, 서로 따로).
+##   지금 올 수 있는 NPC에서 visitors.weights 무게 비율로 (v9b: 명장·마술사 3, 보험사·부품상 1 → 평균 약 5.4주·3.2주에 한 번).
+##   명장·마술사는 뽑힌 주 + cooldown_weeks(3~4, 랜덤)째 주까지 다시 안 뽑힘 (방문했든 놓쳤든, 서로 따로).
 ##   처음 굴리는 주(열린 주, 옛 저장을 처음 켠 주)는 명장.
 ## 유저가 오늘~일요일 중 요일을 고름 (pick_day, 고르면 못 바꿈). 고른 날 0~24시에 처음 tick하면 방문:
 ##   { "type": "visitor", "who", "event": 보험사 이벤트 또는 "", "gift": 부품상 선물 수 또는 0, "bonus": 명장 보너스 또는 "" }
 ##   명장 → 보너스 3개 중 하나 (state.master_bonus, 그날 state.active_bonus → enhance.gd), 보험사 → 이벤트, 부품상 → 고급 스페어 바로.
 ##   마술사는 그날 setting.gd가 Visitor.today로 봄. 효과는 쓰는 곳이 이 파일 함수로 읽는다 (economy.gd·enhance.gd·setting.gd)
 ## 놓침: 요일을 안 고르고 주가 끝남(no_call) / 고른 날 한 번도 안 켬(no_show) → 그 뒤 처음 tick에 { "type": "visit_missed", "who", "reason" } 한 번.
-## 명함: no_show로 놓친 주의 남은 날, 켜 둔 배송 n건(on_parcels)마다 card_drop 확률로 놓친 NPC 명함 { "type": "card", "who" } (없는 것만, 안 사라짐).
+## 명함 (v9b): no_show로 놓친 주의 남은 날, 켜 둔 t초(on_time)마다 1 − (1 − card_per_day)^(t ÷ 86400) 확률로 놓친 NPC 명함
+##   { "type": "card", "who" } (없는 것만, 안 사라짐). 24시간 켜 두면 card_per_day(4%). 꺼 둔 동안·배송 수와는 상관없음.
 ##   명함이 있으면 놓친 그 주 안에 recall로 다시 부를 수 있음 → 그 자리에서 오늘 방문 (자정까지). 방문을 받았으니 그 주엔 더 못 부름
 ## 화면 없이 돌아가는 계산 코드. (scripts/core 규칙) 방문 NPC·쿨타임·명장 보너스·보험사 이벤트·명함 굴리기는 이 파일에만.
 ## master.gd를 불러오지 않는다 (Master.tick이 끝에서 이 파일의 tick을 부름). 날짜·요일·주 계산은 Master와 같은 식을 여기에도.
@@ -118,12 +120,13 @@ static func tick(state: GameState, b: Balance, now_local: int, rng: RandomNumber
 	_fill_today(state, day)
 
 
-## 켜 둔 동안 배송 n건 (Trip.advance가 부름): 이번 주 no_show로 놓친 NPC의 명함이 없으면 n건 중 한 번이라도 card_drop이면 얻음
-static func on_parcels(state: GameState, b: Balance, n: int, rng: RandomNumberGenerator) -> void:
+## 켜 둔 seconds초 (Trip.advance가 트럭 0 진행 때 부름): 이번 주 no_show로 놓친 NPC의 명함이 없으면
+## 1 − (1 − card_per_day)^(seconds ÷ 86400) 확률로 얻음. 놓친 주가 아니거나 이미 있으면 난수를 안 씀
+static func on_time(state: GameState, b: Balance, seconds: float, rng: RandomNumberGenerator) -> void:
 	var who := missed(state)
-	if who == "" or n <= 0 or state.visit_cards.has(who):
+	if who == "" or seconds <= 0.0 or state.visit_cards.has(who):
 		return
-	if Enhance.random01(rng) < 1.0 - pow(1.0 - b.visitor_card_drop, n):
+	if Enhance.random01(rng) < 1.0 - pow(1.0 - b.visitor_card_per_day, seconds / SECONDS_PER_DAY):
 		state.visit_cards.append(who)
 		state.add_event({ "type": "card", "who": who })
 
@@ -146,12 +149,18 @@ static func is_insured(state: GameState) -> bool:
 	return state.visitor_today == "insurer" and state.insured_day == state.visitor_day
 
 
-## 새 주: 요일·방문 기록을 비우고 NPC를 굴림 (처음이면 명장). 쿨타임 NPC면 그 주 + 3~4주째까지 막음
+## 새 주: 요일·방문 기록을 비우고 NPC를 굴림 (처음이면 명장, 그 뒤 쿨타임이 아닌 NPC 중 무게 비율). 쿨타임 NPC면 그 주 + 3~4주째까지 막음
 static func _roll_week(state: GameState, b: Balance, week: int, rng: RandomNumberGenerator) -> void:
 	var who := "master"
 	if state.visit_who != "":
 		var can := IDS.filter(func(id): return not _cooling(state, b, id, week))
-		who = can[rng.randi_range(0, can.size() - 1)]
+		var r: float = Enhance.random01(rng) * can.reduce(func(sum, id): return sum + b.visitor_weights[id], 0.0)
+		who = can.back()   # 실수 찌꺼기로 r이 합에 닿아도 마지막 NPC
+		for id in can:
+			r -= b.visitor_weights[id]
+			if r < 0.0:
+				who = id
+				break
 	state.visit_week = week
 	state.visit_who = who
 	state.visit_weekday = -1

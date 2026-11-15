@@ -1,4 +1,5 @@
 ## v9 C1: 주간 방문 (visitor.gd: 예고 전화·요일 고르기·방문·놓침·명함·다시 부르기), 저장 형식 14
+## v9b: 뽑힐 무게(명장·마술사 3, 보험사·부품상 1), 명함 = 켜 둔 시간 기준 (on_time). 평균 주기·24시간 4%·꺼 둔 동안 0은 test_v9b.gd
 ## v7-bal C1부터: NPC 효과 (보험·제휴 할인·복구 보험 economy.gd·enhance.gd, 고급 스페어, 마술사 ×2 setting.gd)
 ## 주간 돈 보상은 test_v6b.gd test_weekly, 급송 300초·50건은 test_rush, 싣는 시간은 test_ability.gd test_unload, 상한 따로는 test_trip.gd
 ## 명장 보너스 효과(퍼짐 감소·성공 확률·2단계)는 test_master.gd test_bonuses
@@ -73,10 +74,10 @@ func _balance_at(star: int, success: float, destroy: float) -> Balance:
 	return bal
 
 
-## 명함 확률만 바꾼 balance
+## 명함 확률(24시간 켜 둘 때)만 바꾼 balance
 func _card_balance(p: float) -> Balance:
 	var d := real_balance_dict()
-	d["visitors"]["card_drop"] = p
+	d["visitors"]["card_per_day"] = p
 	var bal: Balance = Balance.from_dict(d)
 	assert(bal.is_ok(), ", ".join(bal.errors))
 	return bal
@@ -99,7 +100,8 @@ func _no_show_master() -> GameState:
 ## json "visitors" = 지시서 "옮길 숫자"
 func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq([Array(b.visitor_cooldown_weeks), b.visitor_card_drop], [[3, 4], 0.000002], "쿨타임 3~4주, 명함 0.000002")
+	check_eq([Array(b.visitor_cooldown_weeks), b.visitor_card_per_day], [[3, 4], 0.04], "쿨타임 3~4주, 명함 24시간 4% (v9b)")
+	check_eq(b.visitor_weights, { "master": 3.0, "magician": 3.0, "insurer": 1.0, "dealer": 1.0 }, "뽑힐 무게 명장·마술사 3, 보험사·부품상 1 (v9b)")
 	check_eq([b.insure_fee_mult, b.partner_discount, b.recovery_star], [10.0, 0.5, 17], "보험료 × 10, 제휴 할인 50%, 복구 보험 +17")
 	check_eq([b.magician_up_mult, b.dealer_premium_spares, b.premium_drop_to], [2.0, 1, 17], "마술사 ×2, 고급 스페어 1개 → +17")
 	check_eq(Visitor.IDS, ["master", "magician", "insurer", "dealer"], "NPC 4명")
@@ -133,7 +135,7 @@ func test_first_week_master() -> void:
 	check_eq(_events(e, "weekly_call").size(), 0, "같은 주 다시 tick: 전화 안 옴")
 
 
-## ② 한 주에 한 명 (전화 한 번, 방문 한 번), 올 수 있는 NPC에서 같은 확률, 명장·마술사 쿨타임 3~4주 (1,000주)
+## ② 한 주에 한 명 (전화 한 번, 방문 한 번), 올 수 있는 NPC에서 무게 비율 (v9b), 명장·마술사 쿨타임 3~4주 (1,000주)
 func test_one_per_week_and_cooldown() -> void:
 	var s := _game(10)
 	var rng := _rng(4)
@@ -157,8 +159,9 @@ func test_one_per_week_and_cooldown() -> void:
 		var who := Visitor.week_who(s)
 		if w > 0:   # 열린 주는 늘 명장
 			got[who] += 1
+			var wsum: float = free.reduce(func(a, id): return a + b.visitor_weights[id], 0.0)
 			for id in free:
-				expect[id] += 1.0 / free.size()
+				expect[id] += b.visitor_weights[id] / wsum
 		if not free.has(who) and w > 0:
 			bad_cool += 1
 		if Visitor.COOLDOWN_IDS.has(who):
@@ -186,7 +189,7 @@ func test_one_per_week_and_cooldown() -> void:
 	for id in Visitor.COOLDOWN_IDS:
 		check_eq(gaps[id].min(), 4, "%s 다시 뽑힐 때까지 가장 짧은 간격 = 4주 (쿨타임 3주 + 바로)" % id)
 	for id in Visitor.IDS:
-		check_near(got[id] / expect[id], 1.0, 0.1, "%s: 뽑힌 수 / 같은 확률일 때 기대 = %d / %.1f" % [id, got[id], expect[id]])
+		check_near(got[id] / expect[id], 1.0, 0.1, "%s: 뽑힌 수 / 무게 비율일 때 기대 = %d / %.1f" % [id, got[id], expect[id]])
 	check_eq(bonuses.size(), 3, "명장 보너스 3개 다 나옴 (%s)" % [bonuses.keys()])
 	note("1000주: %s, 쿨타임 %s, 명장 간격 평균 %.1f주" % [got, lens, gaps["master"].reduce(func(a, x): return a + x, 0) / float(gaps["master"].size())])
 
@@ -304,42 +307,42 @@ func test_missed() -> void:
 	check_eq(_events(v, "visit_missed").size(), 0, "방문 받은 주: 놓침 없음")
 
 
-## ⑥ 명함: no_show로 놓친 주에만, 그 NPC 것만, 가진 명함은 안 나옴. 다시 부르기 조건
+## ⑥ 명함: no_show로 놓친 주에만, 그 NPC 것만, 가진 명함은 안 나옴 (v9b: 켜 둔 시간으로 굴림). 다시 부르기 조건
 func test_cards_and_recall() -> void:
 	var b1 := _card_balance(1.0)
 	var s := _game(10)
 	Master.tick(s, b, MON_1116 + 60, _rng(13))   # 명장 주, 전화 안 받음
-	Visitor.on_parcels(s, b1, 100, _rng(13))
+	Visitor.on_time(s, b1, 3600.0, _rng(13))
 	check_eq([Visitor.cards(s), _events(s, "card").size()], [[], 0], "놓친 주가 아님 (아직 기다림): 명함 없음")
 	Visitor.pick_day(s, 1, MON_1116 + 60)
 	Master.tick(s, b, NOW, _rng(13))   # 수요일: no_show
 	s.take_events()
 	var r := _rng(14)
-	Visitor.on_parcels(s, b1, 0, r)
-	check_eq(Visitor.cards(s), [], "배송 0건: 없음")
-	Visitor.on_parcels(s, b1, 1, r)
-	check_eq([Visitor.cards(s), _events(s, "card")], [["master"], [{ "type": "card", "who": "master" }]], "놓친 주 배송 1건 (확률 1): 명장 명함")
+	Visitor.on_time(s, b1, 0.0, r)
+	check_eq(Visitor.cards(s), [], "켜 둔 0초: 없음")
+	Visitor.on_time(s, b1, 1.0, r)
+	check_eq([Visitor.cards(s), _events(s, "card")], [["master"], [{ "type": "card", "who": "master" }]], "놓친 주 켜 둔 1초 (24시간 확률 1): 명장 명함")
 	var st := r.state
-	Visitor.on_parcels(s, b1, 100, r)
+	Visitor.on_time(s, b1, 3600.0, r)
 	check_eq([Visitor.cards(s), _events(s, "card").size(), r.state == st], [["master"], 0, true], "가진 명함은 안 나옴 (난수도 안 씀)")
-	# 확률: 1%씩 1건 10만 번 / 50건 2만 번
+	# 확률: 하루 1%로 24시간 10만 번 / 50일 치 2만 번
 	var p1 := _no_show_master()
 	var bp := _card_balance(0.01)
 	var rr := _rng(15)
 	var hits := 0
 	for k in 100000:
 		p1.visit_cards = []   # 준비: 다시 명함 없음
-		Visitor.on_parcels(p1, bp, 1, rr)
+		Visitor.on_time(p1, bp, DAY, rr)
 		hits += p1.visit_cards.size()
-	check_near(hits / 100000.0, 0.01, 0.002, "1건마다 1%: 10만 번")
+	check_near(hits / 100000.0, 0.01, 0.002, "24시간에 1%: 10만 번")
 	var hits50 := 0
 	for k in 20000:
 		p1.visit_cards = []
-		Visitor.on_parcels(p1, bp, 50, rr)
+		Visitor.on_time(p1, bp, 50.0 * DAY, rr)
 		hits50 += p1.visit_cards.size()
 	p1.take_events()
-	check_near(hits50 / 20000.0, 1.0 - pow(0.99, 50), 0.015, "50건에 한 번 이상 (1 − 0.99^50)")
-	# 켜 둔 배송(Trip.advance)이 명함을 굴림
+	check_near(hits50 / 20000.0, 1.0 - pow(0.99, 50), 0.015, "50일 치에 한 번 이상 (1 − 0.99^50)")
+	# 켜 둔 진행(Trip.advance 트럭 0)이 명함을 굴림
 	var t := _no_show_master()
 	Trip.advance(t, b1, 0, 600.0, _rng(16))
 	check_eq([Visitor.cards(t), _events(t, "card").size()], [["master"], 1], "켜 둔 배송 10분: 명함")
@@ -366,7 +369,7 @@ func test_cards_and_recall() -> void:
 	check(not Visitor.can_recall(got, "insurer", NOW), "이미 방문을 받은 주: 거절")
 	Master.tick(s, b, MON_1116 + WEEK + 60, _rng(19))
 	check_eq([_events(s, "visit_missed").size(), Visitor.missed(s), Visitor.cards(s)], [0, "", ["master", "magician"]], "다음 주: 놓침 알림 없음, 명함은 남음")
-	note("진짜 확률 %s: 배송 50만 건에 한 번" % b.visitor_card_drop)
+	note("진짜 확률: 놓친 주에 24시간 켜 두면 %s" % b.visitor_card_per_day)
 
 
 ## ⑦ 시계가 거꾸로 가도·몇 주를 건너뛰어도 오류 없이 상태가 맞음 (무작위 3000번: 요일 고르기·다시 부르기·배송 섞어서)
@@ -385,7 +388,7 @@ func test_clock_jumps() -> void:
 			4: Visitor.pick_day(s, rng.randi_range(-1, 7), now)
 			5: now = int(rng.randf_range(-1.0e9, 4.0e9))   # 1938년 ~ 2096년
 			6: Visitor.recall(s, b, Visitor.IDS[rng.randi_range(0, 3)], now, rng)
-			7: Visitor.on_parcels(s, b, rng.randi_range(0, 1000), rng)
+			7: Visitor.on_time(s, b, rng.randf_range(0.0, 3.0 * DAY), rng)
 		Master.tick(s, b, now, rng)
 		s.take_events()
 		var ok := Visitor.IDS.has(s.visit_who) and s.visit_weekday >= -1 and s.visit_weekday <= 6 and Visitor.STATUSES.has(s.visit_status)
@@ -723,9 +726,13 @@ func test_bad_numbers() -> void:
 		[func(d): d["visitors"]["cooldown_weeks"] = [0, 4], "visitors.cooldown_weeks[0] = 0"],
 		[func(d): d["visitors"]["cooldown_weeks"] = [3, 4.5], "visitors.cooldown_weeks[1] = 4.5"],
 		[func(d): d["visitors"]["cooldown_weeks"] = [3], "visitors.cooldown_weeks 길이가 1개"],
-		[func(d): d["visitors"].erase("card_drop"), "visitors.card_drop 이 없음"],
-		[func(d): d["visitors"]["card_drop"] = -0.1, "visitors.card_drop = -0.1"],
-		[func(d): d["visitors"]["card_drop"] = 1.5, "visitors.card_drop = 1.5"],
+		[func(d): d["visitors"].erase("card_per_day"), "visitors.card_per_day 이 없음"],
+		[func(d): d["visitors"]["card_per_day"] = -0.1, "visitors.card_per_day = -0.1"],
+		[func(d): d["visitors"]["card_per_day"] = 1.5, "visitors.card_per_day = 1.5"],
+		[func(d): d["visitors"].erase("weights"), "visitors.weights 가 없거나"],
+		[func(d): d["visitors"]["weights"].erase("dealer"), "visitors.weights.dealer 이 없음"],
+		[func(d): d["visitors"]["weights"]["master"] = 0, "visitors.weights.master = 0"],
+		[func(d): d["visitors"]["weights"]["clown"] = 1, "visitors.weights.clown 는 모르는 NPC"],
 		[func(d): d["visitors"]["insurer"]["fee_mult"] = -1, "visitors.insurer.fee_mult = -1"],
 		[func(d): d["visitors"]["insurer"]["events"]["partner_discount"] = 1.0, "visitors.insurer.events.partner_discount = 1"],
 		[func(d): d["visitors"]["insurer"]["events"]["recovery_star"] = 30, "visitors.insurer.events.recovery_star = 30"],
