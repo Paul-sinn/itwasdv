@@ -48,6 +48,8 @@
 | `Trip.stops(b, s, i) -> int` (새) | 트럭 i가 이번 바퀴에 서는 곳 수 (화면이 집·창고를 그릴 때 씀). 시내·동네는 실은 건수와 같음 |
 | `Balance` | `visitor_weights`, `visitor_card_per_day`, `rival_wobble` 읽기. `visitor_card_drop` 삭제 |
 
+- 배송 이벤트 `"house"`는 **서는 곳 번호** (장거리는 한 곳 상자 5개가 같은 번호로 5번. 화면 `main.merge_stops`가 이걸로 "+돈"을 곳마다 하나로 합침)
+- `Company.rival_sales` 반환은 `PackedFloat64Array` (v9부터)
 - 저장 형식은 안 바뀜 (새 상태 없음). 바꿔야 하면 보고에 이유를 적는다
 - 그 밖의 화면이 부르는 함수는 인자·반환을 안 바꾼다
 
@@ -66,6 +68,15 @@
 - 시뮬로 정하는 숫자 (사용자가 맡김): `routes.long.price_mult`, `company.helper_prices`, `company.rivals`(+ 필요하면 `rival_growth`). **그 밖의 숫자는 건드리지 않는다** (`engine.cost_base` 95,000 확정, `stop_time_mult` 2.0은 사용자 초안이라 그대로 두고, 안 맞으면 보고)
 - 목표끼리 부딪혀 다 못 맞추면 억지로 맞추지 말고 가장 가까운 값 + 무엇이 왜 안 맞는지를 보고
 - 넣은 숫자는 `docs/numbers-source.md`에 한 줄씩 (무엇, 전 → 후, 근거)
+
+## 넣은 숫자 (json 0.24, 2026-11-14 시뮬. 자세한 것은 `_reports/balance_v9b.md`, 정할 것은 QUESTIONS Q34)
+
+| 숫자 | 전 → 후 | 결과 |
+|---|---|---|
+| `routes.long.price_mult` | 7.0 → 3.6 | 사이드 스텝 30%↑ 트럭 93~96% 시내, 장거리 속도 30%↑ 트럭 87~98% 장거리. +25 넘으면 다 장거리로 기움 |
+| `company.helper_prices` | 8,000만·1.9억 → 3.5억·6억 | 2호차 창업 7일 뒤, 3호차 14일 뒤 (목표 3주 못 맞춤) |
+| `company.rivals` 1위 | 6,240만 → 6,200만 | 가볍게 82%·9.6주, 열심히 95%·6.9주 |
+| (그대로) | | 30일 +18 / +20, 첫 3시간 빈 구간 18 / 19분, 트럭 안 사는 유저 90일 안 1위 0% |
 
 ## 퀘스트 대사 (Q32-4)
 
