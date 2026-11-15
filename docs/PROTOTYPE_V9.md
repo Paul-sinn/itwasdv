@@ -41,12 +41,12 @@
 
 ### 3. 그 밖의 규칙
 
-- **라이벌 성장:** 순위표 라이벌 매출이 **대리점을 창업한 주부터** 매주 `company.rival_growth` 비율로 자람 (복리, 꺼둔 주 포함). (조율자가 정함: 창업 기준이라야 늦게 창업한 유저가 두 번 손해 보지 않음)
+- **라이벌 성장 (C4에서 바뀜):** json `rivals`는 다 자란 값. 라이벌 매출 = `rivals` ÷ (1 + `rival_growth`)^max(0, `rival_growth_weeks` − 창업 뒤 지난 주). 즉 **창업한 주에 낮게 시작해 매주 자라고 `rival_growth_weeks`주 뒤 멈춤** (꺼둔 주 포함). 끝없이 자라면 느린 유저가 못 따라잡아 "80%가 90일 안에 1위"가 깨짐. (조율자가 정함: 창업 기준이라야 늦게 창업한 유저가 두 번 손해 보지 않음)
 - **랩핑 5개:** 튜토리얼 완료 보상 `rookie`(이름 임시 "새내기") 추가. 업적 `tutorial_done` 보상. "튜토리얼 완료" = 첫 3시간 안의 퀘스트 하나를 끝냈을 때 (어느 퀘스트인지는 C3에서 빈 구간에 맞춰)
 - **첫 3시간용 작은 퀘스트·업적:** 첫 큐브 돌리기, 능력치 처음 찍기, 물류센터 업그레이드 처음 사기, 배달 100건, 잡옵 처음 뽑기 등. 가장 긴 빈 구간 20분 이하가 되게 (C3)
 - **보조 트럭:** 중후반 콘텐츠. 규칙은 그대로, 값만
 
-## 옮길 숫자 (`data/balance.json`, 버전 0.21. 기록은 `docs/numbers-source.md`)
+## 옮길 숫자 (`data/balance.json`, 버전 0.21 → 시뮬 뒤 0.23. 기록은 `docs/numbers-source.md`)
 
 | 항목 | 지금 | 바꿀 값 | 근거 |
 |---|---|---|---|
@@ -93,6 +93,7 @@ static func on_parcels(state, b, n, rng) -> void # 켜 둔 동안 배송 n건 �
 - `Setting`: 부품 `side_step`, 옵션 `unload_speed`는 지금 부품·옵션 함수로 그대로 읽힘. 상하차 계산은 `Trip` 안에서
 - 저장 형식 14. 옛 저장(13)은 지금 규칙대로 읽되 명장 요일·`visitor_next`는 버림
 - 약속에 없는 함수가 필요하면 계산 담당이 추가하고 보고에 적는다 (게임 규칙이 안 바뀌는 한)
+- **만든 뒤 더한 약속:** `Company.rival_sales(b, state) -> PackedFloat64Array` (자란 라이벌 매출. 순위표는 이것만 읽음), `Trip.unload_left(b, s, i) -> float` (상하차 남는 몫), `Quest.index_of(b, id) -> int`, 상수 `Visitor.COOLDOWN_IDS`·`VISITED`·`NO_SHOW`·`NO_CALL`·`STATUSES`, 상태 `agency_week`·`quest_id`(저장에 지금 퀘스트 id도 적어 순서가 바뀌어도 안 밀림). 지운 것: `Master.is_visiting`, `Visitor.next_day`
 
 ## 화면
 
@@ -120,7 +121,20 @@ static func on_parcels(state, b, n, rng) -> void # 켜 둔 동안 배송 n건 �
 | C3 | 계산 | `tools/tune_sim.py`를 새 규칙으로 (주간 전화: 시뮬 유저는 자기가 켜는 날을 고름, `--no-events`, 라이벌 성장, 사이드 스텝) → "시뮬" 숫자 맞추기 → 기준 맞춘 것은 json에 넣음 | `balance_v9.md` |
 | U1 | 화면 (`v9-ui`) | C1 뒤: 전화·요일 창, 봉투(명장 포함), 놓침 안내, [방문] 칸·전화번호부, 옛 요일 고르기 지움 | `ui_v9_u1.md` |
 | U2 | 화면 | C2 뒤: 사이드 스텝, 랩핑 5, 새 퀘스트·업적 글, 순위표 | `ui_v9_u2.md` |
+| C4 | 계산 | 라이벌: 성장을 N주 뒤 멈춤 (`rival_growth_weeks`), 6,240만·2.75%·3주, json 0.23 | `core_v9_c4.md` |
+| U3·U4·U5 | 화면 | 새 배송 퀘스트 9개 글자, 세팅 고르는 화면 겹침, C4에 맞춘 확인, QA 실패(고르기 전 겹침)·옛 주석 | `ui_v9_u3~u5.md` |
 | 합치기 + QA | 조율자, core 페인 | | `qa_v9.md` |
+
+## 넣은 숫자 (시뮬 뒤, json 0.23. 자세한 건 `_reports/balance_v9.md`)
+
+| 항목 | 전 | 후 | 결과 |
+|---|---|---|---|
+| `engine.cost_base` | 65,000 | 95,000 | 30일 가볍게 +18 / 열심히 +20 |
+| `depot_upgrades` 값 (zone / sort / box) | v8 값 | 7,500·11만·16만·21만·60만 / 1,700·3.6만·5.2만·6.8만·30만 / 1.6만·15만·31만·38만·70만 | Lv1 본전 20~21분 |
+| `company.helper_prices` | 500만·800만 | 8,000만·1.9억 | 본전 12.0·24.5시간 |
+| `company.rivals`·`rival_growth`·`rival_growth_weeks` | 2,700만~4,830만·-·- | 3,490만~6,240만·0.0275·3 | 가볍게 80.4%·9.9주, 열심히 6.3주 |
+| `quests` | 28개 | 41개 (작은 퀘스트 4 + 배송 N건 9) | 첫 3시간 가장 긴 빈 구간 18·19분 |
+| 튜토리얼 완료 | - | `setting_street` (켜 둔 28분쯤) | |
 
 ## 시뮬 보고에 꼭 넣을 것 (`balance_v9.md`)
 

@@ -85,6 +85,9 @@ PowerShell (사용자 터미널): 어느 폴더에서든 그대로 복사해서 
 # v8a (물류센터 업그레이드 줄, 튜닝숍 [랩핑] 칸·트럭 랩핑 그림, 물류센터 [기록] 칸: 통계·도감·업적, 업적 알림)
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v8a.gd
 
+# v9 (주간 예고 전화 → 요일 창, 방문한 날 봉투·NPC 창 4명, 놓침 안내, [방문] 칸·전화번호부, 사이드 스텝·트럭 발판, 랩핑 5개, 순위표 라이벌 성장)
+& "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v9.gd
+
 # v8b ([설정] 세 묶음, 언어·숫자 표기·알림, 띠 크기·자리·모니터 계산, 틀린 설정값, [기본값으로])
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v8b.gd
 
@@ -97,7 +100,7 @@ PowerShell (사용자 터미널): 어느 폴더에서든 그대로 복사해서 
 # v7a (창업 줄, 트럭 탭, 타이어·휠, 띠의 보조 트럭, 사무실 건물·화면, 순위표, 장부, "약 N분 뒤")
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v7a.gd
 
-# v6b (대형·VIP·급송 "+금액", 급송 전화 [받기], [설정] 급송 끄기, 주간 목표, 명장 요일·[명장] 칸, [보험], "N번 시도 가능")
+# v6b (대형·VIP·급송 "+금액", 급송 전화 [받기], [설정] 급송 끄기, 주간 목표, 명장 방문(v9부터 주간 전화로 고른 날)·[명장] 칸, [보험], "N번 시도 가능")
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v6b.gd
 
 # 기사 능력치 (물류센터 [능력치] 칸: [+], 두 번 누르는 [초기화], 팁, 포인트 점)
@@ -179,7 +182,12 @@ python -I -X utf8 "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwas
 - 프로젝트 안의 `.csv`는 Godot가 번역 파일로 가져간다 → 기록 파일은 `.gdignore`가 있는 폴더(`tests/soak_logs`)에
 
 ## 현재 작업
-**2026-11-14 v8a·v8b (물류센터 업그레이드·랩핑·통계·도감·업적, 설정) 끝:** 가지 `prototype-v8b`. 화면 없는 확인 16개 전부 통과, QA 통과 70 / 실패 0. 같은 날 v7-bal(69 / 0), v7b(63 / 0)도 끝. **기획서 16.9 "만드는 순서"의 코딩은 여기까지. 남은 것은 사용자 몫: 플레이 테스트, 진짜 창 확인, QUESTIONS Q26~Q30 답, 스팀 연동(앱 ID)·소리(음원)·그림.**
+**2026-11-14 v9 (사용자 답 4: 주간 방문·사이드 스텝·라이벌 성장·숫자 다시) 끝:** 가지 `prototype-v9`. 화면 없는 확인 17개 전부 통과, QA는 `_reports/qa_v9.md`. 지시서 `docs/PROTOTYPE_V9.md`.
+- v9에서 넣은 것: 주간 방문(`visitor.gd`가 전부 맡음: 한 주에 한 명, 예고 전화 → 오늘~일요일 중 고름, 명장·마술사 쿨타임 3~4주, 놓침 no_call/no_show, 명함 → 전화번호부·다시 부르기. 명장 요일 고르기·`day_picker`는 지움), 5번째 부품 사이드 스텝(상하차 속도, 능력치와 곱함), 라이벌이 창업 뒤 3주 자라다 멈춤(`Company.rival_sales`), 랩핑 5개(`rookie` = 튜토리얼 완료), 퀘스트 41개·업적 26개, 저장 형식 14(지금 퀘스트 id도 저장), json 0.23
+- 넣은 숫자 (시뮬): 강화비 95,000, 보조 트럭 8,000만·1.9억, 업그레이드 효과 원래 세기(+10%/−30%/+5건) + 값 다시, 주간 보상 6시간치, 터보 4~26%, 라이벌 3,490만~6,240만·2.75%·3주
+- 시뮬 (json 0.23): 30일 판정 가볍게 +18 / 열심히 +20. 창업 유저 90일 안 시내 1위 가볍게 80.4%·중앙 9.9주, 열심히 6.3주. 이벤트를 다 놓쳐도 같음. 첫 3시간 가장 긴 빈 구간 18·19분
+- **사용자 답 기다림 (바깥 `QUESTIONS.md` Q31 조율자가 정한 것, Q32 시뮬 결과):** 쿨타임 뜻(명장 평균 7주에 한 번), 라이벌 성장 3주 뒤 멈춤, 배송 N건 퀘스트 11개 등
+지난 단계 — **2026-11-14 v8a·v8b (물류센터 업그레이드·랩핑·통계·도감·업적, 설정) 끝:** 가지 `prototype-v8b`. 화면 없는 확인 16개 전부 통과, QA 통과 70 / 실패 0. 같은 날 v7-bal(69 / 0), v7b(63 / 0)도 끝. **기획서 16.9 "만드는 순서"의 코딩은 여기까지. 남은 것은 사용자 몫: 플레이 테스트, 진짜 창 확인, QUESTIONS Q26~Q30 답, 스팀 연동(앱 ID)·소리(음원)·그림.**
 - v8a에서 넣은 것: 물류센터 업그레이드 3개 × Lv5 (`upgrade.gd`, 개인 기사일 때만 삼, 효과는 유지: 단가 +1%·싣기 −3%·적재 +0.4건씩), 랩핑 4개(`wrap.gd`, 튜닝숍 [랩핑] 칸, 구매 2 + 업적 보상 2), 통계 12개·잡옵 도감 25칸(`stats.gd`), 업적 20개(`achievement.gd`), 물류센터 [기록] 칸. 저장 형식 13, json 0.19
 - v8b에서 넣은 것 (화면만): `scripts/ui/prefs.gd`, [설정] 세 묶음 (게임: 언어·숫자 표기·알림·급송 / 띠: 항상 위·투명도·크기·자리·모니터 / 큰 화면), [기본값으로]. **띠 설정은 진짜 창으로 아직 한 번도 안 봄** (`_reports/ui_v8b_u2.md` "눈으로 볼 것")
 - 시뮬 (지금 json): 30일 판정 가볍게 +19 (목표 +18, 주간 보상 24시간 때문 → Q27-1), 열심히 +21 (목표 +20, 경계). 창업 유저 90일 안 시내 1위 80.2%
