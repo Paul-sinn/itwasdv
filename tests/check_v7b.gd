@@ -278,11 +278,13 @@ func _long_money_xp(b: Balance) -> void:
 	var rep0: int = s.reputation
 	var tips0: int = m.tips_total
 	var log0: int = town.payout_log.size()
+	var parcels0: int = m.parcels_total
 	Engine.time_scale = 1.0
 	await _frames(2)
 	Engine.time_scale = 0.0
 	await _frames(2)
-	var entries: Array = town.payout_log.slice(log0)
+	var entries: Array = town.payout_log.slice(log0)   # v9b: "+금액"은 서는 곳마다 하나 (한 곳 상자 5개 몫) → 경험치는 배송 건수로
+	var parcels: int = m.parcels_total - parcels0
 	var shown: int = m.tips_total - tips0
 	var edge_ok := entries.size() > 0
 	for e: Array in entries:
@@ -290,7 +292,7 @@ func _long_money_xp(b: Balance) -> void:
 		edge_ok = edge_ok and e[0] == 0 and e[2] == Town.EDGE
 	var xp_each: int = b.routes["long"]["xp_per_parcel"]
 	var money_ok: bool = s.money - money0 == shown
-	var xp_ok: bool = s.reputation - rep0 == xp_each * entries.size()
+	var xp_ok: bool = parcels >= entries.size() and s.reputation - rep0 == xp_each * parcels
 	_click(m.town.building_rects()["depot"].get_center())
 	await _frames(3)
 	var d = m.panel.driver
@@ -300,8 +302,8 @@ func _long_money_xp(b: Balance) -> void:
 		await process_frame
 	noticed_once = noticed_once and _count_notice(town, LONG_NOTICE) == 1
 	_report(noticed_once and edge_ok and money_ok and xp_ok,
-			"② 장거리 내 트럭: 알림 '%s' 한 번 / 배송 %d건 '+금액'이 가장자리에, '+금액'·팁 합 %s원 = 늘어난 돈 %s원 / 경험치 %d × %d건 = 평판 +%d, 물류센터 '%s'" % [
-			LONG_NOTICE, entries.size(), Fmt.money(shown), Fmt.money(s.money - money0), xp_each, entries.size(), s.reputation - rep0, xp_text])
+			"② 장거리 내 트럭: 알림 '%s' 한 번 / 배송 %d건 '+금액' %d개가 가장자리에, '+금액'·팁 합 %s원 = 늘어난 돈 %s원 / 경험치 %d × %d건 = 평판 +%d, 물류센터 '%s'" % [
+			LONG_NOTICE, parcels, entries.size(), Fmt.money(shown), Fmt.money(s.money - money0), xp_each, parcels, s.reputation - rep0, xp_text])
 	await _close(m)
 
 

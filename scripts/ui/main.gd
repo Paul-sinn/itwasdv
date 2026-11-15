@@ -81,6 +81,7 @@ const Prefs = preload("res://scripts/ui/prefs.gd")
 const AUTOSAVE_SECONDS := 30.0        ## 30초마다 저장 (배속과 상관없이 진짜 30초)
 const TRUCK := 0   ## 내 트럭 번호 (구석 줄 "+N", 치트 키). 강화·세팅은 panel.truck (튜닝숍 트럭 탭)
 const SIDE_STEP := "side_step"   ## 트럭 그림에 등급 외형을 그리는 세팅 부품 (balance.json 부품 id)
+const KIND_RANK := { "normal": 0, "large": 1, "vip": 2 }   ## 장거리 한 곳 "+돈"을 합칠 때 앞에 붙일 글자 (VIP > 대형 > 보통)
 ## 방문을 놓쳤을 때 안내 멘트 (이유마다 하나를 골라 띄움. 연출이라 결과와 상관없음)
 const MISSED_KEYS := {
 	"no_show": ["VISIT_MISSED_SHOW_1", "VISIT_MISSED_SHOW_2", "VISIT_MISSED_SHOW_3", "VISIT_MISSED_SHOW_4"],
@@ -381,10 +382,11 @@ func _advance_truck(i: int, delta: float) -> void:
 	var events := Trip.advance(state, balance, i, delta, rng)
 	var sprite: Node2D = town.trucks[i]
 	var far := Trip.route_id(state, i) == "long"
-	if far:   # 장거리: 화면 밖으로 나갔다 바퀴 끝에 돌아옴, "+돈"은 나간 쪽 가장자리
+	if far:   # 장거리: 화면 밖으로 나갔다 바퀴 끝에 돌아옴, "+돈"은 나간 쪽 가장자리에 서는 곳마다 하나 (v9b: 한 곳 상자 5개 = 5건 몫)
 		sprite.far(Trip.lap_progress(balance, state, i))
+		events = merge_stops(events)
 	elif town.city:   # 시내: 집마다 서고, "+돈"은 배송된 그 집에 (정차할 곳 = 실을 수 있는 수만큼)
-		sprite.stop_and_go(Trip.lap_stop_progress(balance, state, i), Trip.lap_cargo(balance, state, i))
+		sprite.stop_and_go(Trip.lap_stop_progress(balance, state, i), Trip.stops(balance, state, i))
 	else:
 		sprite.follow(Trip.lap_progress(balance, state, i))
 	sprite.boosting = state.truck(i).boost_lap
@@ -399,7 +401,7 @@ func _advance_truck(i: int, delta: float) -> void:
 					house = e["house"]
 				town.show_payout(house, e["pay"], e.get("kind", "normal"), e.get("rush", false), i)
 				earned_total += e["pay"]
-				parcels_total += 1
+				parcels_total += e.get("boxes", 1)
 				if _measuring:
 					_measure_earned += e["pay"]
 			"spare":   # 바로 앞 배송에서 나옴 → 같은 집에
@@ -415,6 +417,41 @@ func _advance_truck(i: int, delta: float) -> void:
 				tips_total += e["pay"]
 				if _measuring:
 					_measure_earned += e["pay"]
+
+
+## 장거리 (v9b): 한 곳(같은 "house"가 이어짐)에서 내린 상자들의 배송 이벤트를 하나로 → "+돈" 하나 = 그 곳 상자 수(boxes)만큼의 돈.
+## 대형·VIP·급송 글자는 하나라도 있으면 붙임, 그 곳 팁도 합쳐 하나 (합친 "+돈" 바로 뒤라 그 옆에 붙음). 스페어·오버부스트는 그대로
+static func merge_stops(events: Array) -> Array:
+	var out := []
+	var at := -1       ## out에서 지금 곳 합친 배송의 자리
+	var tip_at := -1   ## out에서 지금 곳 합친 팁의 자리
+	for e: Dictionary in events:
+		match e["type"]:
+			"parcel":
+				if at >= 0 and out[at]["house"] == e["house"]:
+					var p: Dictionary = out[at]
+					p["pay"] += e["pay"]
+					p["gross"] += e["gross"]
+					p["boxes"] += 1
+					p["rush"] = p["rush"] or e["rush"]
+					if KIND_RANK[e["kind"]] > KIND_RANK[p["kind"]]:
+						p["kind"] = e["kind"]
+				else:
+					at = out.size()
+					tip_at = -1
+					out.append(e.merged({ "boxes": 1 }))
+			"tip":
+				if tip_at >= 0:
+					out[tip_at]["pay"] += e["pay"]
+					out[tip_at]["gross"] += e["gross"]
+				else:
+					tip_at = out.size()
+					out.append(e.duplicate())
+			_:
+				if e["type"] == "boost":   # 새 바퀴: 집 번호가 0부터 다시
+					at = -1
+				out.append(e)
+	return out
 
 
 ## 구석 "장거리 배송 중": 이번 바퀴가 장거리이고 물류센터를 떠난(싣기 끝난) 트럭 수 + 그중 가장 빨리 돌아오는 남은 초
