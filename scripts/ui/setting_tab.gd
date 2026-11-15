@@ -1,6 +1,6 @@
 ## 차고 [세팅] 칸: 부품(적재함·ECU·타이어·휠)을 골라 세팅 돌리기 (v7a: 튜닝숍 트럭 탭에서 고른 트럭 = truck).
-##   위: 부품 버튼 (잠긴 부품은 "엔진 +5에 열림"), 타이어·휠은 창업 전 꺼진 버튼 + 그 아래 작은 줄 "타이어·휠 · 대리점을 차리면 열려요"
-##       (버튼 안에 긴 글을 넣으면 1280x720 영어에서 차고가 창 밖으로 나가서)
+##   위: 부품 버튼 (잠긴 부품은 꺼진 버튼에 이름만) + 그 아래 작은 잠김 줄 "타이어·휠 · 대리점을 차리면 열려요" / "ECU · 엔진 +5에 열려요"
+##       (버튼 안에 긴 글을 넣으면 부품 버튼이 두 줄이 돼 1280x720에서 차고가 창 밖·[설정]과 겹쳐서. v9 U5: ECU도 줄로)
 ##   가운데: 고른 부품의 지금 상태 (등급 이름 + 줄들), 옵션 효과 (v6-bal: 적재함 → 한 바퀴 적재량 "21.6건",
 ##           ECU → 오버부스트 설명), 등급업 확률 · 천장 n/N, 한 줄에 나올 확률, 비용, [돌리기]
 ##   고르는 중(pending)이면: 지금 쓰는 것 / 새로 나온 것을 나란히 + 버튼 두 개 (v9 U3: 잠김 줄·위의 지금 줄은 숨김)
@@ -204,24 +204,23 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		_build_part_buttons(b)
 	if selected == "" or not Setting.unlocked(b, s, truck, selected):
 		selected = Setting.part_ids(b)[0]
-	var locks := PackedStringArray()   # 대리점 + 엔진 단계가 걸린 부품의 잠김 줄
+	var locks := PackedStringArray()   # 잠긴 부품의 이유 줄 (버튼은 이름만)
 	var agency_only := PackedStringArray()   # 대리점만 걸린 부품 이름 (v9: 한 줄로 묶음. 줄이 늘면 1280x720에서 차고가 창 밖)
 	for id: String in part_buttons:
 		var btn: Button = part_buttons[id]
 		var open := Setting.unlocked(b, s, truck, id)
-		if open:
-			btn.text = part_name(id)
-		elif Setting.unlock_stage(b, id) > 0:   # 타이어·휠·터보·사이드 스텝: 버튼은 이름만, 아래 줄에 안내 (터보는 창업 뒤 +10 전에도 같은 글)
-			btn.text = part_name(id)
-			var star := Setting.unlock_star(b, id)
-			if star > 0:
-				locks.append(tr("SETTING_LOCKED_AGENCY_STAR") % [part_name(id), star])
-			else:
-				agency_only.append(part_name(id))
-		else:
-			btn.text = tr("SETTING_LOCKED") % [part_name(id), Setting.unlock_star(b, id)]
+		btn.text = part_name(id)
 		btn.disabled = not open
 		btn.set_pressed_no_signal(id == selected)
+		if open:
+			continue
+		var star := Setting.unlock_star(b, id)
+		if Setting.unlock_stage(b, id) == 0:   # ECU: 엔진 단계만
+			locks.append(tr("SETTING_LOCKED") % [part_name(id), star])
+		elif star > 0:   # 터보: 대리점 + 엔진 단계 (창업 뒤 +10 전에도 같은 글)
+			locks.append(tr("SETTING_LOCKED_AGENCY_STAR") % [part_name(id), star])
+		else:   # 타이어·휠·사이드 스텝: 대리점만
+			agency_only.append(part_name(id))
 	if not agency_only.is_empty():
 		locks.insert(0, tr("SETTING_LOCKED_AGENCY") % ", ".join(agency_only))
 	_lock_note.text = "\n".join(locks)

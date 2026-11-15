@@ -1,5 +1,5 @@
 ## v4 U1 완료 기준 자동 확인: 차고 [세팅] 칸 (세팅 돌리기). 진짜 게임 화면(main.tscn)에 진짜 키·클릭을 넣어서 확인한다.
-## ① 적재함·ECU, +4에서 ECU 잠김 글("엔진 +5에 열림"), +5에서 열림
+## ① 적재함·ECU, +4에서 ECU 잠김 (버튼은 이름만 + 잠김 줄 "ECU · 엔진 +5에 열려요", v9 U5), +5에서 열림
 ## ② 돌리기 → 돈이 roll_cost만큼 줄고 예전 것 / 새 것 고르는 화면, 고르기 전엔 돌리기 버튼 꺼짐
 ## ③ 새 것 / 예전 것을 고르면 줄·등급 글자가 그대로 반영
 ## ④ "천장 n/N"이 돌릴 때마다 오르고 등급업 뒤 새 등급 기준으로. 등급업·천장 도달 알림
@@ -68,12 +68,12 @@ func _run() -> void:
 	var ecu_btn: Button = st.part_buttons.get("ecu")
 	var locked_ok: bool = st.part_buttons.size() == 5 and st.part_buttons["tire"].disabled and st.part_buttons["turbo"].disabled and st.part_buttons["side_step"].disabled \
 			and t.star == 4 and not cargo_btn.disabled and ecu_btn.disabled \
-			and ecu_btn.text.contains("엔진 +5에 열림")
-	var locked_text: String = ecu_btn.text
+			and ecu_btn.text == "ECU" and st._lock_note.is_visible_in_tree() and st._lock_note.text.split("\n").has("ECU · 엔진 +5에 열려요")
+	var locked_text: String = st._lock_note.text
 	_key(KEY_F4)
 	await _frames(2)
-	_report(locked_ok and not ecu_btn.disabled and ecu_btn.text == "ECU",
-			"① [세팅] 칸에 '%s'·ECU, +4에서 '%s'(꺼짐), +5에서 '%s'(켜짐)" % [cargo_btn.text, locked_text, ecu_btn.text])
+	_report(locked_ok and not ecu_btn.disabled and ecu_btn.text == "ECU" and not st._lock_note.text.contains("ECU"),
+			"① [세팅] 칸에 '%s'·ECU, +4에서 [ECU] 꺼짐 + 잠김 줄 '%s', +5에서 '%s'(켜짐)·ECU 줄 없어짐" % [cargo_btn.text, locked_text.replace("\n", " / "), ecu_btn.text])
 
 	# ⑤ 등급업 확률·옵션별 확률 (적재함 순정, ECU 순정)
 	var prob_ok := true

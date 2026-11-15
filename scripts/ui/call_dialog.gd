@@ -36,7 +36,7 @@ func _ready() -> void:
 	_row = HBoxContainer.new()
 	_box.add_child(_row)
 	for d in 7:
-		var b := _button(_row, Feel.MASTER_DAY_BUTTON_SIZE)
+		var b := _button(_row, Feel.CALL_DAY_BUTTON_SIZE)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(day_picked.emit.bind(d))
 		day_buttons.append(b)

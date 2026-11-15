@@ -90,7 +90,7 @@ func _start() -> void:
 	if _plain_only:   # 대형·VIP 몫 0 → 보통 배송만 (위 v6b 설명)
 		for k in _main.balance.special:
 			_main.balance.special[k]["share"] = 0.0
-	# 명장(v6b C2): +10 이상이면 첫 Master.tick이 명장을 열며 그 주 보너스를 굴려 rng를 한 번 씀 → seed 전에 미리 (굴림 순서를 v6b 전과 같게)
+	# 주간 방문(v9): +10 이상이면 첫 Master.tick이 명장을 열고 끝의 Visitor.tick이 이번 주 손님을 굴려 rng를 씀 → seed 전에 미리 (굴림 순서를 v6b 전과 같게)
 	Master.tick(_main.state, _main.balance, _main.now_local(), _main.rng)
 	_main.rng.seed = 20261113 + _case
 	# 급송 전화(v6b)는 이 확인과 상관없음 (받는 사람이 없음). 켜 두면 벨 간격 굴리기가 같은 rng를 써서
