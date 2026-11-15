@@ -87,7 +87,7 @@ SETTING_OPT_JUNK_SCENT,실내 방향제 향 개선,Nicer air freshener
 SETTING_OPT_JUNK_CUPHOLDER,컵홀더 추가,Extra cupholder
 SETTING_OPT_JUNK_RADIO,라디오 수신 감도,Better radio reception
 SETTING_OPT_JUNK_GLOSS,외관 광택,Shiny paint
-SETTING_LOCKED,%s · 엔진 +%d에 열림,%s · opens at engine +%d
+SETTING_LOCKED,%s · 엔진 +%d에 열려요,%s · opens at engine +%d
 SETTING_UP_CHANCE,등급업 확률 %s,Grade-up chance %s
 SETTING_CEILING,천장 %d/%d,Pity %d/%d
 SETTING_MAX_GRADE,최고 등급 (등급업 없음),Top grade (no more grade-ups)
@@ -408,7 +408,7 @@ SETTING_LOCKED_AGENCY_STAR,%s · 대리점 + 엔진 +%d에 열려요,%s · opens
 SETTING_LONG_SPEED_NOTE,장거리 속도: 장거리 노선에서만 빨라져요,Long-haul speed: only works on the long-haul route
 SETTING_PART_SIDE_STEP,사이드 스텝,Side step
 SETTING_OPT_UNLOAD_SPEED,상하차 속도,Unload speed
-SETTING_UNLOAD_NOTE,상하차 속도: 지금 싣는 시간·집 앞 정차 −%s (능력치와 곱해짐),Unload speed: loading and doorstep stops −%s now (multiplies with your skill)
+SETTING_UNLOAD_NOTE,상하차 속도: 지금 싣는 시간·집 앞 정차 −%s (능력치와 곱해짐),Unload speed: loading & stops −%s (incl. skill)
 NOTICE_LONG_UNLOCKED,장거리 노선이 열렸어요,The long-haul route is open
 BOOKS_CONTRACT,· 그중 기업 계약 %s원,· of which business contracts ₩%s
 BOOKS_CONTRACTS,기업 계약 %d / %d · 시간당 %s원,Business contracts %d / %d · ₩%s/h

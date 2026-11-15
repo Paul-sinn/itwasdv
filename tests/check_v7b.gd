@@ -42,6 +42,7 @@ const FIT_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(3440, 144
 const LONG_NOTICE := "장거리 노선이 열렸어요"
 const HOUR := 3600
 const TURBO_LOCK := "터보 · 대리점 + 엔진 +10에 열려요"
+const ECU_LOCK := "ECU · 엔진 +5에 열려요"   ## v9 U5: +0 트럭이면 ECU 이유도 잠김 줄 (버튼은 이름만)
 
 var fails := PackedStringArray()
 var checks := 0
@@ -325,7 +326,7 @@ func _turbo_slot(b: Balance) -> void:
 		var turbo: Button = st.part_buttons.get("turbo")
 		var solo_ok: bool = turbo != null and turbo.disabled and turbo.is_visible_in_tree() and st.part_buttons.size() == 5   # v9: 사이드 스텝까지 5개
 		if loc == "ko":
-			solo_ok = solo_ok and turbo.text == "터보" and note == "타이어·휠, 사이드 스텝 · 대리점을 차리면 열려요\n" + TURBO_LOCK
+			solo_ok = solo_ok and turbo.text == "터보" and note == "타이어·휠, 사이드 스텝 · 대리점을 차리면 열려요\n" + ECU_LOCK + "\n" + TURBO_LOCK
 		else:
 			en_texts.append_array(note.split("\n"))
 		for size: Vector2i in FIT_SIZES:
@@ -349,7 +350,7 @@ func _turbo_slot(b: Balance) -> void:
 		for size: Vector2i in FIT_SIZES:
 			root.size = size
 			await _frames(3)
-			_fit(m, bad, "3호차 +0 [세팅] (ECU 잠김 버튼 + 터보 줄)", size, turbo.is_visible_in_tree() and turbo.disabled and st.part_buttons["ecu"].disabled \
+			_fit(m, bad, "3호차 +0 [세팅] (ECU·터보 잠김 줄)", size, turbo.is_visible_in_tree() and turbo.disabled and st.part_buttons["ecu"].disabled \
 					and st._lock_note.is_visible_in_tree())
 		_click(p.truck_buttons[0].get_global_rect().get_center())
 		await _frames(2)
@@ -362,7 +363,7 @@ func _turbo_slot(b: Balance) -> void:
 				lines.append(l.text)
 		var open_ok: bool = not turbo.disabled and st.selected == "turbo" and st._effect.is_visible_in_tree() and not st._lock_note.visible
 		if loc == "ko":
-			open_ok = open_ok and helper_text == "터보" and helper_note == TURBO_LOCK and effect.contains("장거리 속도: 장거리 노선에서만 빨라져요") \
+			open_ok = open_ok and helper_text == "터보" and helper_note == ECU_LOCK + "\n" + TURBO_LOCK and effect.contains("장거리 속도: 장거리 노선에서만 빨라져요") \
 					and st._grade.text.begins_with("터보 · ") and lines[0].begins_with("장거리 속도 +")
 			_report(solo_ok and open_ok, "④ 터보: 창업 전 부품 4개, [터보] 꺼짐 + '%s' / 창업 뒤 3호차 +0 버튼 '%s' + '%s' / 내 트럭 +10 [터보] 켜짐 → '%s', 줄 %s, 설명 '%s'" % [
 					note.replace("\n", " / "), helper_text, helper_note, st._grade.text, lines, effect.replace("\n", " / ")])
