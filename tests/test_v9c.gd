@@ -14,10 +14,16 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 var b: Balance = Balance.load_file()
 ## 돌발 상황 없음 (손 계산 기준)
 var b0: Balance = _with(func(d): d["routes"]["long"]["incidents"] = {})
+## 손 계산 숫자 (C1 시작값, json이 시뮬로 바뀌어도 그대로): 돌발 상황 펑크 15%·60초 / 졸음 15%·40초 (평균 15초),
+## 운임 4~26%, 휴게소 패스 10~50%
+var bh: Balance = _with(func(d):
+	d["routes"]["long"]["incidents"] = { "flat": { "chance": 0.15, "seconds": 60 }, "drowsy": { "chance": 0.15, "seconds": 40 } }
+	for id in ["long_fare", "city_fare"]:
+		d["setting"]["options"][id]["values"] = [0.04, 0.065, 0.105, 0.17, 0.26]
+	d["setting"]["options"]["rest_pass"]["values"] = [0.1, 0.15, 0.25, 0.35, 0.5])
 ## 돌발 상황이 늘 걸림 (펑크 60초 + 졸음 40초)
 var b1: Balance = _with(func(d):
-	d["routes"]["long"]["incidents"]["flat"]["chance"] = 1.0
-	d["routes"]["long"]["incidents"]["drowsy"]["chance"] = 1.0)
+	d["routes"]["long"]["incidents"] = { "flat": { "chance": 1.0, "seconds": 60 }, "drowsy": { "chance": 1.0, "seconds": 40 } })
 ## 장거리 단가 ×20 (자동이 장거리를 고르게)
 var b20: Balance = _with(func(d): d["routes"]["long"]["price_mult"] = 20.0)
 
@@ -96,22 +102,22 @@ func test_json() -> void:
 		check(not bad.is_ok() and ", ".join(bad.errors).contains(c[1]), "%s 를 못 잡음: %s" % [c[1], bad.errors])
 
 
-## 운임: 그 노선 바퀴에서만 단가 × (1 + 줄 합). 동네(개인 기사)에서는 둘 다 0. 팁도 그 단가 기준
+## 운임 (손 계산 숫자 bh): 그 노선 바퀴에서만 단가 × (1 + 줄 합). 동네(개인 기사)에서는 둘 다 0. 팁도 그 단가 기준
 func test_fare_only_on_its_route() -> void:
 	var s := _game([10], true, "city")
 	_lines(s, 0, "cargo_box", 4, ["city_fare", "long_fare", "city_fare"])   # 주택가 52%, 장거리 26%
 	var u_city := roundi(2500 * 1.2 * 1.52)
-	check_eq(Trip.parcel_pay(b, s, 0), u_city - roundi(u_city * 0.2) - roundi(u_city * 0.05), "시내: 주택가 운임 52%만")
-	check_eq(Trip.tip_pay(b, s, 0), u_city, "시내 팁 = 운임 붙은 단가")
+	check_eq(Trip.parcel_pay(bh, s, 0), u_city - roundi(u_city * 0.2) - roundi(u_city * 0.05), "시내: 주택가 운임 52%만")
+	check_eq(Trip.tip_pay(bh, s, 0), u_city, "시내 팁 = 운임 붙은 단가")
 	s.truck(0).lap_route = "long"
-	var u_long := roundi(2500 * b.routes["long"]["price_mult"] * 1.26)
-	check_eq(Trip.parcel_pay(b, s, 0), u_long - roundi(u_long * 0.2) - roundi(u_long * 0.05), "장거리: 장거리 운임 26%만")
+	var u_long := roundi(2500 * bh.routes["long"]["price_mult"] * 1.26)
+	check_eq(Trip.parcel_pay(bh, s, 0), u_long - roundi(u_long * 0.2) - roundi(u_long * 0.05), "장거리: 장거리 운임 26%만")
 	var solo := _game([10], false)
 	_lines(solo, 0, "cargo_box", 4, ["city_fare", "long_fare", "city_fare"])   # 손으로 붙여도 (옛 저장 등)
-	check_eq(Trip.parcel_pay(b, solo, 0), 2500 - 500 - 125, "동네: 운임 없음")
+	check_eq(Trip.parcel_pay(bh, solo, 0), 2500 - 500 - 125, "동네: 운임 없음")
 	var plain := _game([10], true, "city")
 	s.truck(0).lap_route = ""
-	check_near(Trip.route_income(b, s, 0, "city") / Trip.route_income(b, plain, 0, "city"), u_city / 3000.0, 1e-3, "시내 시간당이 운임만큼")
+	check_near(Trip.route_income(bh, s, 0, "city") / Trip.route_income(bh, plain, 0, "city"), u_city / 3000.0, 1e-3, "시내 시간당이 운임만큼")
 
 
 ## 운임 두 개는 창업 전에는 굴려도 안 뜸 (뽑기표에서 빠짐). 이미 붙은 줄은 그대로. s 없이 물으면 다 넣음
@@ -247,7 +253,7 @@ func test_incident_lap() -> void:
 	check_eq(city.truck(0).lap_delay, 0.0, "시내 늦어짐 0")
 
 
-## 확률 × (1 − 휴게소 패스), 상한 60%. 10만 번 굴려 1%p 안쪽. 평균(시간당·꺼둔 동안) = 확률 × 초
+## 손 계산 숫자 bh. 확률 × (1 − 휴게소 패스), 상한 60%. 10만 번 굴려 1%p 안쪽. 평균(시간당·꺼둔 동안) = 확률 × 초
 func test_incident_chance_and_average() -> void:
 	var s := _game([10], true, "long")
 	_lines(s, 0, "tire", 2, ["rest_pass"])   # 25% → 15% × 0.75
@@ -256,24 +262,24 @@ func test_incident_chance_and_average() -> void:
 	var n := 100000
 	for k in n:
 		var ev := []
-		Trip._start_lap(s, b, 0, rng, ev)
+		Trip._start_lap(s, bh, 0, rng, ev)
 		for e in ev:
 			got[e["kind"]] += 1
 	check_near(got["flat"] / float(n), 0.15 * 0.75, 0.01, "펑크 11.25%")
 	check_near(got["drowsy"] / float(n), 0.15 * 0.75, 0.01, "졸음 11.25%")
 	note("휴게소 패스 25%%: 펑크 %.2f%% 졸음 %.2f%% (10만 바퀴)" % [got["flat"] * 100.0 / n, got["drowsy"] * 100.0 / n])
-	check_near(Trip._avg_delay(b, s, 0), (0.15 * 60 + 0.15 * 40) * 0.75, 1e-9, "평균 늦어짐 11.25초")
+	check_near(Trip._avg_delay(bh, s, 0), (0.15 * 60 + 0.15 * 40) * 0.75, 1e-9, "평균 늦어짐 11.25초")
 	_lines(s, 0, "tire", 4, ["rest_pass", "rest_pass", "rest_pass"])   # 150% → 상한 60%
-	check_near(Trip._avg_delay(b, s, 0), 15.0 * 0.4, 1e-9, "상한 60%: 15초 × 0.4 = 6초")
+	check_near(Trip._avg_delay(bh, s, 0), 15.0 * 0.4, 1e-9, "상한 60%: 15초 × 0.4 = 6초")
 	var plain := _game([10], true, "long")
 	var none := _game([10], true, "long")
 	plain.truck(0).lap_route = "long"
 	none.truck(0).lap_route = "long"
-	check_near(Trip.avg_lap_seconds(b, plain, 0), Trip.avg_lap_seconds(b0, none, 0) + 15.0, 1e-9, "평균 한 바퀴 = 428 + 15초")
-	check_near(Trip.route_income(b, plain, 0, "long") / Trip.route_income(b0, none, 0, "long"), 428.0 / 443.0, 1e-9, "시간당 = 428/443")
-	check_near(Trip.route_income(b, plain, 0, "city"), Trip.route_income(b0, none, 0, "city"), 1e-6, "시내 시간당 그대로")
-	var away := Trip.apply_offline(plain, b, 3 * 3600.0)   # 창고 4시간 안, 야간팀 50%
-	check_eq(plain.today_sales, floori(Trip.route_income(b, plain, 0, "long") * 3.0 * 0.5), "꺼둔 동안 = 평균 늦어짐을 넣은 시간당")
+	check_near(Trip.avg_lap_seconds(bh, plain, 0), Trip.avg_lap_seconds(b0, none, 0) + 15.0, 1e-9, "평균 한 바퀴 = 428 + 15초")
+	check_near(Trip.route_income(bh, plain, 0, "long") / Trip.route_income(b0, none, 0, "long"), 428.0 / 443.0, 1e-9, "시간당 = 428/443")
+	check_near(Trip.route_income(bh, plain, 0, "city"), Trip.route_income(b0, none, 0, "city"), 1e-6, "시내 시간당 그대로")
+	var away := Trip.apply_offline(plain, bh, 3 * 3600.0)   # 창고 4시간 안, 야간팀 50%
+	check_eq(plain.today_sales, floori(Trip.route_income(bh, plain, 0, "long") * 3.0 * 0.5), "꺼둔 동안 = 평균 늦어짐을 넣은 시간당")
 	check_eq(away["parcels"], floori(40 * 3600.0 / 443.0 * 3.0 * 0.5), "꺼둔 동안 배송 = 443초 바퀴")
 
 

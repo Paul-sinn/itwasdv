@@ -64,7 +64,7 @@
     "town": { "price_mult": 1.0, "road_mult": 1.0, "stops_mult": 1.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
     "city": { "price_mult": 1.2, "road_mult": 0.4, "stops_mult": 2.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
     "long": { "price_mult": 3.6, "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "xp_per_parcel": 30, "unlock_star": 10,
-      "incidents": { "flat": { "chance": 0.15, "seconds": 60 }, "drowsy": { "chance": 0.15, "seconds": 40 } } }
+      "incidents": { "flat": { "chance": 0.3, "seconds": 120 }, "drowsy": { "chance": 0.3, "seconds": 80 } } }
   },
   "contracts": {
     "reputation": [200000, 1700000, 3600000],
@@ -124,7 +124,7 @@
     "staff_share": 0.3,
     "helper_prices": [350000000, 600000000],
     "city_xp_per_parcel": 15,
-    "rivals": [34700000, 37000000, 39400000, 42100000, 44900000, 47900000, 51100000, 54400000, 58100000, 62000000],
+    "rivals": [34400000, 36700000, 39100000, 41800000, 44500000, 47500000, 50700000, 54000000, 57600000, 61500000],
     "rival_growth": 0.0275,
     "rival_growth_weeks": 3,
     "rival_wobble": [0.01, 0.02],
@@ -209,26 +209,26 @@
         "route": "long",
         "after": "agency",
         "weight": 10,
-        "values": [0.04, 0.065, 0.105, 0.17, 0.26]
+        "values": [0.03, 0.045, 0.07, 0.11, 0.17]
       },
       "city_fare": {
         "kind": "common",
         "route": "city",
         "after": "agency",
         "weight": 10,
-        "values": [0.04, 0.065, 0.105, 0.17, 0.26]
+        "values": [0.01, 0.02, 0.03, 0.05, 0.07]
       },
       "chain": {
         "kind": "own",
         "route": "city",
         "weight": 10,
-        "values": [0.03, 0.05, 0.08, 0.13, 0.2]
+        "values": [0.035, 0.055, 0.09, 0.14, 0.22]
       },
       "rest_pass": {
         "kind": "own",
         "route": "long",
         "weight": 10,
-        "values": [0.1, 0.15, 0.25, 0.35, 0.5]
+        "values": [0.15, 0.2, 0.35, 0.45, 0.6]
       },
       "junk_ride": { "kind": "junk", "weight": 12 },
       "junk_scent": { "kind": "junk", "weight": 12 },
