@@ -1,6 +1,6 @@
 # 택배 방치형 (가제)
 
-스팀용 데스크톱 방치형 게임. 작업표시줄 바로 위 얇은 띠에서 택배 트럭이 알아서 배송하고,
+스팀용 데스크톱 방치형 게임. 바탕화면 오른쪽 아래 작은 세로 창에서 택배 트럭이 알아서 배송하고 (누르면 가로 큰 화면),
 번 돈으로 엔진을 강화한다 (성공 / 실패(유지) / 퍼짐 → 스페어 엔진을 쓰고 +15).
 게임 안 결제 없음. 한 번 사면 끝나는 유료 게임.
 
@@ -42,8 +42,9 @@ locale/strings.csv       화면 글자 (keys, ko, en). 고치면 --import 뒤 .t
 docs/IDEAS.md            나중에 할 것 / 이미 정한 것
 tools/tune_sim.py        경제 시뮬레이터 (판정용. --table = 단계별 표)
 scripts/core/            계산 코드 (balance, trip 한 바퀴·스페어 드랍, economy 가격, enhance, setting 세팅 돌리기, driver 기사 레벨, ability 능력치, master 명장 방문일, visitor 특별 NPC·보험, rush 급송 전화, weekly 주간 목표, company 대리점·보조 트럭·세금·순위, contract 기업 계약, upgrade 물류센터 업그레이드, wrap 랩핑, stats 통계·도감, achievement 업적, depot 창고·야간팀, quest 다음 할 일, truck_state, game_state, save)
-scripts/ui/              화면 코드 (main, town 동네, route 꼬불길 계산, truck, garage_panel 차고,
-                         settings_panel 설정, screen_mode 두 화면 오가기, desktop_window 창, tray_icon 알림 영역)
+scripts/ui/              화면 코드 (main, town 운전 화면, village 마을, truck, garage_panel 건물 화면,
+                         settings_panel 설정, screen_mode 작은 창 ↔ 큰 화면, desktop_window 창 자리·크기 계산, tray_icon 알림 영역)
+docs/UI_PLAN.md          화면·연출·그림 기준 (기획서 6장보다 우선). docs/UI_RESTRUCTURE_PLAN.md = 화면 구조 바꾸는 순서 (v10a~d)
 scenes/                  Godot 씬
 tests/                   테스트·확인 스크립트 (error_watch.gd = 실행 중 스크립트 오류가 나면 확인을 실패로 끝냄)
                          (soak_logs/ = 오래 켜두기 기록)
@@ -76,10 +77,10 @@ PowerShell (사용자 터미널): 어느 폴더에서든 그대로 복사해서 
 # 동네 1시간 수익 (+0/+10/+20/+30, "+돈" 수 = 배송 수. 게임 1시간을 몇 초 만에)
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" --fixed-fps 60 -s tests/check_town_hour.gd
 
-# 차고 (작은 화면 클릭 → 큰 화면, +0~+30, 스페어 사기·필요 안내, 퍼짐 → 스페어 쓰고 +15, [설정], [작게])
+# 차고 (작은 창 누르기 → 큰 운전 화면 → 마을 튜닝숍, +0~+30, 스페어 사기·필요 안내, 퍼짐 → 스페어 쓰고 +15, [설정], [작게])
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_garage.gd
 
-# 건물 클릭 (띠의 건물 3개 + 작은 버튼만 반응, 건물 화면 오가기, 카센터에서 스페어 사기)
+# 건물 클릭 (마을 건물 4개 + 사무실, 마우스 올리기·이름표, 처음 말풍선, 건물 화면 오가기, 카센터에서 스페어 사기)
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_buildings.gd
 
 # v8a (물류센터 업그레이드 줄, 튜닝숍 [랩핑] 칸·트럭 랩핑 그림, 물류센터 [기록] 칸: 통계·도감·업적, 업적 알림)
@@ -88,7 +89,7 @@ PowerShell (사용자 터미널): 어느 폴더에서든 그대로 복사해서 
 # v9 (주간 예고 전화 → 요일 창, 방문한 날 봉투·NPC 창 4명, 놓침 안내, [방문] 칸·전화번호부, 사이드 스텝·트럭 발판, 랩핑 5개, 순위표 라이벌 성장)
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v9.gd
 
-# v8b ([설정] 세 묶음, 언어·숫자 표기·알림, 띠 크기·자리·모니터 계산, 틀린 설정값, [기본값으로])
+# v8b ([설정] 두 묶음, 언어·숫자 표기·알림, 틀린 설정값, [기본값으로])
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v8b.gd
 
 # v7b (사무실 노선 스위치, 띠의 장거리 트럭·"장거리 배송 중", 터보 칸, 장부 계약 줄, 계약 체결 알림)
@@ -121,32 +122,29 @@ PowerShell (사용자 터미널): 어느 폴더에서든 그대로 복사해서 
 # 저장·꺼둔 동안 수익·백업 복구·옛 형식 안내 (진짜 저장 파일은 안 건드림)
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_save.gd
 
-# 작은 화면 ↔ 큰 화면 오가기 (창은 안 건드림. 마지막 줄 "확인 N개 중 N개 통과")
-& "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_switch.gd
+# v10a 창 틀 (큰 화면 정수배 표, 작은 창 자리·끌기 판정, 작은 창 ↔ 큰 화면 200번, 운전 → 마을 → 건물 흐름, 글자 층, 띠가 안 남음)
+& "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v10a.gd
+
+# v9c (새 옵션 4개 이름·꼬리표, 확률 목록, 사무실 [자동 / 주택가 / 장거리] + 추천, 순위표 트럭 수, 돌발 상황 알림, 연속 배송 "+돈")
+& "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v9c.gd
 ```
 
 **진짜 창이 뜨는 확인** (화면이 깜빡이거나 덮임. 사용자에게 먼저 묻고 한 번에 몰아서. 마우스·키보드는 안 건드림)
 ```powershell
-# 작은 화면 ↔ 큰 화면 진짜 창으로 오가기 (전체 화면 100번 + 창 모드 100번 + 방식 바꾸기 20번. 약 1분 깜빡임)
-powershell -ExecutionPolicy Bypass -File "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv\tests\check_switch.ps1"
+# 작은 창 ↔ 큰 화면 진짜 창 (자리·크기·항상 위·끌기·화면 밖·메뉴, 창 모드 100번 + 전체화면 100번 + 방식 바꾸기 20번. 1~2분 깜빡임. 돌리는 동안 마우스를 게임 창 위에 두지 말 것. **아직 한 번도 안 돌림**)
+powershell -ExecutionPolicy Bypass -File "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv	ests\check_window.ps1"
 
-# 투명 창 클릭 통과 (작은 화면 + 큰 화면 두 방식. 몇 초 동안 큰 화면이 주 모니터를 덮음)
-powershell -ExecutionPolicy Bypass -File "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv\tests\check_desktop.ps1"
+# 위 확인 + 오래 켜두기 (작은 창으로 120분, 1분마다 메모리·GDI, 10분마다 큰 화면 3초)
+powershell -ExecutionPolicy Bypass -File "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv	ests\check_window.ps1" -soakMinutes 120
 
-# 오래 켜두기 (기본 2시간, 작은 화면, 시험용 저장. 10분마다 큰 화면 3초: 끝에 -switchEvery 10. 기록은 tests\soak_logs)
-powershell -ExecutionPolicy Bypass -File "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv\tests\soak_desktop.ps1"
-
-# 화면 사진 찍기 (평범한 창이 몇 초 떴다 꺼짐. 1280x720~3440x1440, 강화 연출, 설정 화면)
-& "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/shot_screens.gd -- --windowed "--out=<사진 폴더>"
+# 화면 사진 찍기 (창이 몇 초 떴다 꺼짐. 작은 창 1·2배, 큰 운전 화면 2·3·4배·넓은 모니터, 마을, 가게, 설정)
+& "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/shot_screens.gd -- "--out=<사진 폴더>"
 ```
 
 **실행**
 ```powershell
-# 게임 (작은 화면 = 주 모니터 오른쪽 아래 구석. 디버그 실행이라 F1~F5 치트 키가 켜져 있음)
+# 게임 (작은 창 = 주 모니터 오른쪽 아래, 작업표시줄 위. 짧게 누르면 큰 화면, 끌면 옮김, 오른쪽 클릭 메뉴. 디버그 실행이라 치트 키가 켜져 있음)
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64.exe" --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv"
-
-# 게임: 평범한 창 (개발용. 작은 화면 480x220 ↔ 큰 화면 1600x900)
-& "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64.exe" --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -- --windowed
 
 # 편집기 열기
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64.exe" --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" --editor
@@ -158,31 +156,29 @@ python -I -X utf8 "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwas
 그 밖에:
 - 저장 파일: `C:\Users\PAUL SHIN\AppData\Roaming\Godot\app_userdata\택배 방치형\save.json`
   (`saved_at_utc`는 세계 표준시. 손으로 3시간 전으로 바꾸면 꺼둔 동안 수익 확인 가능)
-- 설정 파일: 같은 폴더 `settings.cfg` (`[screen] full_style = "fullscreen"` 또는 `"windowed"`).
+- 설정 파일: 같은 폴더 `settings.cfg` (`[screen] full_style = "windowed"`(기본) 또는 `"fullscreen"`, `[small] scale` 1·2, `[small] position` = 옮긴 작은 창 자리).
   확인 스크립트는 main을 만들기 전에 `ScreenMode.settings_path`를 시험용으로 바꾼다
 - 설치된 버전 문서 뽑기 (규칙 7): `<GODOT_CONSOLE> --headless --doctool <빈 폴더>`
   → `<빈 폴더>/doc/classes/클래스이름.xml` 에서 함수·설정 이름 확인
 - Git Bash에서는 `&` 없이 경로를 따옴표로 감싸서 실행
-- 투명 창에서 알아둘 것 (Godot 4.6.3 + Windows에서 직접 확인):
-  - 창 전체 클릭 통과(`Window.mouse_passthrough`)는 다른 프로그램으로 클릭이 안 넘어간다.
-    `mouse_passthrough_polygon`만 되는데, 다각형 밖은 그려지지도 않는다 → "보이는 것 = 클릭 받는 곳".
-    작은 화면에 새로 그리는 것이 생기면 `visible_rects()`(main.gd / town.gd)에 넣어야 보인다.
-  - 클릭 통과 다각형을 빈 배열로 주면 창 전체가 클릭을 받는다 (큰 화면).
-  - 창의 `transparent`는 켜 둔 채 `transparent_bg`만 껐다 켜면 투명 ↔ 불투명이 깨지지 않는다.
-  - 큰 화면 전체 화면은 `Window.MODE_FULLSCREEN`을 안 쓴다: 그건 창을 2픽셀 크게 만들고 그림은 아래쪽부터
-    모니터 크기만큼만 그려서 맨 위 2줄로 바탕화면이 보인다. 창 크기를 모니터와 똑같이 맞추면 Godot이
-    독점 전체 화면으로 바꿔서 다시 작아지지 않는다 → 테두리 없는 보통 창을 모니터보다 위아래 1픽셀씩 크게
-    (`DesktopWindow.full_window_rect()`). `check_switch.ps1`이 모니터 맨 위 2줄까지 확인함.
-  - 전체 화면 → 창 모드로 바로 가면 안쪽이 4픽셀씩 줄어든다 → 작은 화면 처리를 거쳐 간다 (`desktop_window.gd`).
-  - PowerShell 5.1: `Start-Process -PassThru`로 띄우고 `HasExited`로만 기다리면 `ExitCode`가 빈다
-    → 띄우자마자 `$null = $p.Handle`.
-  - 새 알림 영역 아이콘은 Windows 11이 ^ 숨김 칸에 넣는다 (앱에서 못 바꿈).
+- 창에서 알아둘 것 (Godot 4.6.3 + Windows. v10a부터 투명 창·클릭 통과는 안 씀):
+  - 그림(도형)은 `SubViewport`(180×270 / 480×270)에 그려 정수배로 붙이고, 글자·버튼은 전부 바깥 원래 해상도 층에 (`check_v10a` ⑦). 창의 content scale은 안 씀 (글자까지 커져서)
+  - 작은 창 끌기는 직접 계산 (`DisplayServer.window_start_drag`는 떼는 순간을 못 받아 누르기 판정이 안 됨). 판정은 `DesktopWindow.press_kind`
+  - 큰 화면 전체 화면은 `Window.MODE_FULLSCREEN`을 안 쓴다 (맨 위 2줄로 바탕화면이 보임) → 테두리 없는 보통 창을 모니터보다 위아래 1픽셀씩 크게 (`DesktopWindow.full_window_rect()`)
+  - 전체 화면 → 창 모드로 바로 가면 안쪽이 4픽셀씩 줄어든다 → 작은 창 처리를 거쳐 간다
+  - PowerShell 5.1: `Start-Process -PassThru`로 띄우고 `HasExited`로만 기다리면 `ExitCode`가 빈다 → 띄우자마자 `$null = $p.Handle`
+  - 새 알림 영역 아이콘은 Windows 11이 ^ 숨김 칸에 넣는다 (앱에서 못 바꿈)
 - Godot 좌표와 Windows 좌표는 원점이 다르다 (주 모니터 왼쪽 위가 Windows 0,0)
 - `_console.exe`는 진짜 게임을 자식 프로세스로 띄운다 → 그 PID로 GDI를 재면 0. 게임이 찍은 PID로 잰다
 - 프로젝트 안의 `.csv`는 Godot가 번역 파일로 가져간다 → 기록 파일은 `.gdignore`가 있는 폴더(`tests/soak_logs`)에
 
 ## 현재 작업
-**2026-11-14 v9b (사용자 답 5: 장거리 새 규칙·방문 무게 3·명함 시간 기준·라이벌 오르락내리락·팀장 대사) 끝:** 가지 `prototype-v9b`. 테스트 243개 + 화면 없는 확인 17개 전부 통과, QA 통과 64 / 실패 3 (코드 실패 없음: 시뮬 목표 2개 못 맞춤 + 보고 글 1건 바로잡음, `_reports/qa_v9b.md`). 지시서 `docs/PROTOTYPE_V9B.md`. **`itwasdv` 폴더는 그대로.**
+**2026-11-17 v9c + v10a (사용자 답 6: 노선 옵션 4개·돌발 상황·노선 자동 / 화면 구조 1단계 = 창 틀) 끝:** 가지 `prototype-v10a`. 테스트 + 화면 없는 확인 18개 전부 통과, QA는 `_reports/qa_v10a.md`. 지시서 `docs/PROTOTYPE_V9C.md`, `docs/PROTOTYPE_V10A.md`. **`itwasdv` 폴더는 그대로.**
+- v10a에서 넣은 것 (화면만): **띠 모드를 지움.** 작은 세로 창(180×270 캔버스 1배·2배, 오른쪽 아래, 끌어 옮김, 자리 저장) ↔ 가로 큰 화면(480×270 캔버스 정수배, 남는 곳 검정): 운전 화면 → [마을로 가기] → 마을(`village.gd`) → 지금 건물 화면 그대로. 그림은 전부 도형. **진짜 창으로 아직 한 번도 안 봄** (`check_window.ps1`은 쓰기만 함)
+- v9c에서 넣은 것: 노선 옵션 4개(`long_fare`·`city_fare`·`chain`·`rest_pass`), 장거리 돌발 상황(`routes.long.incidents`, 시간만 늦어짐), 노선 스위치 자동(기본)/주택가/장거리 (`Trip.route_mode`·`best_route`·`route_income`), 순위표 라이벌 트럭 수, 저장 형식 15, json 0.25
+- 넣은 숫자 (시뮬): 돌발 상황 각각 30%·120초/80초, 주택가 운임 1~7%, 장거리 운임 3~17%, 연속 배송 3.5~22%, 휴게소 패스 15~60%, 라이벌 1위 6,150만. 시뮬: 30일 +18 / +20, 시내 1위 가볍게 82%·9.3주 / 열심히 95%·6.1주, 2호차 7일·3호차 14일
+- **다음: v10b 가짜 3D 운전 화면** (`docs/UI_RESTRUCTURE_PLAN.md`). **사용자 답 기다림 (바깥 `QUESTIONS.md` Q35):** 주택가 운임이 시트의 1/4, 장거리 트럭 7~13%, 돌발 상황 51%, 화면 이름 "시내 N위"·"동네" 등
+지난 단계 — **2026-11-14 v9b (사용자 답 5: 장거리 새 규칙·방문 무게 3·명함 시간 기준·라이벌 오르락내리락·팀장 대사) 끝:** 가지 `prototype-v9b`. 테스트 243개 + 화면 없는 확인 17개 전부 통과, QA 통과 64 / 실패 3 (코드 실패 없음: 시뮬 목표 2개 못 맞춤 + 보고 글 1건 바로잡음, `_reports/qa_v9b.md`). 지시서 `docs/PROTOTYPE_V9B.md`. **`itwasdv` 폴더는 그대로.**
 - 넣은 것: 장거리 = 건수는 시내와 같고 서는 곳 1/5·한 곳 상자 5개·정차 2배 (`Trip.stops`, 이벤트 `house` = 서는 곳 번호, 화면 `main.merge_stops`), 방문 뽑기 무게 3·3·1·1, 명함 = 켜 둔 시간 (`Visitor.on_time`, 24시간 4%), 라이벌 다 자란 뒤 매주 ±1~2% (`Company._wobble`, 저장 없음), "배송 N건" 퀘스트 11개 팀장 의뢰 대사
 - 넣은 숫자 (json 0.24): 장거리 단가 ×3.6, 보조 트럭 3.5억·6억, 라이벌 3,470만~6,200만. 시뮬: 30일 +18 / +20, 시내 1위 가볍게 82%·9.6주 / 열심히 95%·6.9주, 2호차 7일·3호차 14일, 트럭 안 사는 유저 90일 안 1위 0%
 - **화면·연출·그림 기준은 `docs/UI_PLAN.md`** (기획서 6장보다 우선). 띠 모드를 없애고 작은 세로 창 + 가로 큰 화면으로 바꾸는 계획은 `docs/UI_RESTRUCTURE_PLAN.md` (**계획만, 아직 안 만듦**)
