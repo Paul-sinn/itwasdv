@@ -17,6 +17,11 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 
 
+## 라이벌마다 순위표에 보이는 트럭 수 (v9c, rival_sales와 같은 순서. 표시용)
+static func rival_trucks(b: Balance) -> Array:
+	return Array(b.rival_trucks)
+
+
 ## 0 = 개인 기사, 1 = 대리점
 static func stage(state: GameState) -> int:
 	return state.company_stage

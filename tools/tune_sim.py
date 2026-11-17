@@ -28,6 +28,11 @@
   v9b: 장거리 한 곳에 상자 boxes_per_stop개·정차 × stop_time_mult (Trip.stops·_avg_stops: 평균 서는 곳 = ceil(건수 ÷ 5)의 기대값),
   방문 뽑힐 무게 (visitors.weights: 쿨타임이 아닌 NPC 중 무게 비율), 라이벌이 다 자란 뒤 매주 ±rival_wobble (Company._wobble과 같은 정수 식).
   새 유저: --no-helpers (보조 트럭을 안 사고 본차만 키움). --table v9b 표: 속도·터보 빌드 vs 상하차·사이드 스텝 빌드를 시내·장거리에
+  v9c: 노선 옵션 4개 (장거리 운임·주택가 운임 = 그 노선 단가 × (1 + 줄 합), 대리점부터 뜸(json "after") / 연속 배송 = 시내 평균 서는 곳
+  E[m] = 1 + p E[m−2] + (1 − p) E[m−1] (Trip._places) / 휴게소 패스 = 돌발 상황 확률 × (1 − min(합, rest_pass_cap))),
+  장거리 돌발 상황 (평균 늦어지는 초 = 확률 × 초의 합을 한 바퀴에 더함, Trip._avg_delay), 노선 자동 고르기 = 아래 "v7b 노선 규칙"과 같음
+  (Trip.best_route: 노선 옵션·돌발 상황까지 넣은 시간당 번 돈 비교). --table v9c 표: S3 빌드별 장거리 ÷ 시내, S5 노선 옵션 한 줄의 가치,
+  S6 쓸모 있는 줄이 뜰 확률
 
 계산식은 docs/PROTOTYPE_V3~V5.md "계산식" + PROTOTYPE_V6_BAL.md "바뀌는 규칙" + PROTOTYPE_V5B.md "정한 것" =
 scripts/core/trip.gd, economy.gd, enhance.gd, setting.gd, driver.gd, ability.gd, depot.gd, quest.gd, company.gd 와 같다.
@@ -269,7 +274,7 @@ class Bal:
         self.magician_mult = float(vi["magician"]["up_mult"])
         self.dealer_spares = int(vi["dealer"]["premium_spares"])
         self.premium_drop_to = int(vi["dealer"]["premium_drop_to"])
-        self.routes = {k: {kk: float(v) for kk, v in rt.items()} for k, rt in d["routes"].items()}
+        self.routes = {k: {kk: (v if isinstance(v, dict) else float(v)) for kk, v in rt.items()} for k, rt in d["routes"].items()}
         # --- v8a 물류센터 업그레이드 (upgrade.gd: 묶음이 없으면 꺼짐), 랩핑, 업적 ---
         self.upgrades = {k: (float(v["per_level"]), [int(x) for x in v["prices"]]) for k, v in d.get("depot_upgrades", {}).items()}
         self.up = {"zone": 0.0, "sort": 0.0, "box": 0.0}   # 지금 효과 (Upgrade.value). Player가 노선 사본마다 자기 값으로 바꿈
@@ -280,6 +285,7 @@ class Bal:
         self.boxes_per_stop = 1   # v9b 한 곳에서 내리는 상자 수 (장거리 5)
         self.stop_time_mult = 1.0 # v9b 한 곳 정차 배수 (장거리 2)
         self.route_xp = None      # 노선 xp_per_parcel (장거리. 없으면 동네·시내 규칙)
+        self.incidents = []       # v9c 노선 돌발 상황 [(확률, 초)] (장거리. json 그대로인 Bal은 없음)
         self.long_unlock = int(self.routes["long"].get("unlock_star", 0))   # Trip.can_long: 대리점 + 그 트럭 이 단계
         # --- v7b 기업 계약 ---
         self.contract_rep = [int(x) for x in d["contracts"]["reputation"]]
@@ -341,26 +347,29 @@ class Bal:
         self.fuel_cut_cap, self.maint_cut_cap = float(st_["fuel_cut_cap"]), float(st_["maint_cut_cap"])
         self.guard_cap = float(st_["engine_guard_cap"])
         self.ob_mult = float(st_["overboost_mult"])
+        self.rest_pass_cap = float(st_.get("rest_pass_cap", 0.0))   # v9c 휴게소 패스 합 상한
         self.options = {}
         for oid, o in st_["options"].items():
             values = [0.0] * len(self.lines_by_grade) if o["kind"] == "junk" else [float(v) for v in o["values"]]
-            self.options[oid] = {"kind": o["kind"], "weight": float(o["weight"]), "values": values}
+            self.options[oid] = {"kind": o["kind"], "weight": float(o["weight"]), "values": values, "route": o.get("route", ""),
+                                 "after": self.stages.index(o.get("after", "solo"))}   # v9c 노선 꼬리표, 이 회사 단계부터 뜸
         self.parts = list(st_["parts"].keys())   # json 순서
         self.unlock = {p: int(st_["parts"][p].get("unlock_star", 0)) for p in self.parts}
         self.unlock_stage = {p: self.stages.index(st_["parts"][p].get("unlock", "solo")) for p in self.parts}   # 타이어 = 1
         self.part_options = {p: list(st_["parts"][p]["options"]) for p in self.parts}
-        # 옵션 뽑기표 (Setting.option_chances): (부품, 등급) → (누적 가중치, 옵션 id)
+        # 옵션 뽑기표 (Setting.option_chances(…, s)): (부품, 등급, 회사 단계) → (누적 가중치, 옵션 id). 단계 전에는 "after" 옵션이 빠짐 (v9c)
         self.draw_table = {}
         for p in self.parts:
             for g in range(self.max_grade + 1):
-                cum, ids, s = [], [], 0.0
-                for op in self.part_options[p]:
-                    o = self.options[op]
-                    if o["kind"] == "junk" or o["values"][g] != 0.0:
-                        s += o["weight"]
-                        cum.append(s)
-                        ids.append(op)
-                self.draw_table[(p, g)] = (cum, ids, s)
+                for stage in range(len(self.stages)):
+                    cum, ids, s = [], [], 0.0
+                    for op in self.part_options[p]:
+                        o = self.options[op]
+                        if stage >= o["after"] and (o["kind"] == "junk" or o["values"][g] != 0.0):
+                            s += o["weight"]
+                            cum.append(s)
+                            ids.append(op)
+                    self.draw_table[(p, g, stage)] = (cum, ids, s)
 
     def routed(self, rid):
         """노선 rid 숫자로 바꾼 사본 (Trip._route): 단가 × price_mult, 도로 × road_mult, 싣는 시간·한 바퀴 싣는 수 × stops_mult,
@@ -377,6 +386,7 @@ class Bal:
         c.boxes_per_stop = int(rt.get("boxes_per_stop", 1))
         c.stop_time_mult = rt.get("stop_time_mult", 1.0)
         c.route_xp = int(rt["xp_per_parcel"]) if "xp_per_parcel" in rt else None
+        c.incidents = [(float(x["chance"]), float(x["seconds"])) for x in rt.get("incidents", {}).values()]
         c.up = dict(self.up)   # 업그레이드 효과는 사본(= 유저)마다 따로
         return c
 
@@ -394,23 +404,50 @@ class Bal:
         return float(round(c)) if abs(c - round(c)) < 1e-9 else c
 
     def stops(self, tot):
-        """평균 서는 곳 (Trip._avg_stops, v9b): 실은 건수 floor / ceil(소수점 확률)마다 ceil(건수 ÷ boxes_per_stop)의 기대값.
-        한 곳 1개면 평균 적재량 그대로"""
+        """평균 서는 곳 (Trip._avg_stops, v9b): 실은 건수 floor / ceil(소수점 확률)마다 places의 기대값.
+        한 곳 1개이고 연속 배송이 없으면 평균 적재량 그대로"""
         c = self.cargo(tot)
-        if self.boxes_per_stop == 1:
+        p = self.chain(tot)
+        if self.boxes_per_stop == 1 and p == 0.0:
             return c
         lo = math.floor(c)
         f = c - lo
-        return (1.0 - f) * math.ceil(lo / self.boxes_per_stop) + f * math.ceil((lo + 1) / self.boxes_per_stop)
+        return (1.0 - f) * self.places(lo, p) + f * self.places(lo + 1, p)
+
+    _PLACES = {}
+
+    def places(self, n, p):
+        """Trip._places (v9c): 곳 m = ceil(n ÷ boxes_per_stop). 연속 배송 확률 p면 E[m] = 1 + p E[m−2] + (1 − p) E[m−1]"""
+        m = math.ceil(n / self.boxes_per_stop)
+        if p == 0.0:
+            return m
+        key = (m, p)
+        if key not in Bal._PLACES:
+            e2 = e1 = 0.0
+            for _ in range(m):
+                e2, e1 = e1, 1.0 + p * e2 + (1.0 - p) * e1
+            Bal._PLACES[key] = e1
+        return Bal._PLACES[key]
+
+    def chain(self, tot):
+        """Trip._chain_chance (v9c): 시내 바퀴만 min(연속 배송 합, 1)"""
+        return min(tot.get("chain", 0.0), 1.0) if self.route == "city" else 0.0
+
+    def avg_delay(self, tot):
+        """Trip._avg_delay (v9c): 돌발 상황마다 확률 × (1 − min(휴게소 패스 합, 상한)) × 초의 합 (장거리 사본만)"""
+        keep = 1.0 - min(tot.get("rest_pass", 0.0), self.rest_pass_cap)
+        return sum(c * keep * sec for c, sec in self.incidents)
 
     # --- 능력치 (Trip._ability: 트럭 0만. 시뮬은 트럭 1대). ab = { id: 효과 값 } 또는 None ---
     def ab_values(self, points):
         """Ability.value: { id: 포인트 × per_point }"""
         return {k: p * self.abilities[k][0] for k, p in points.items()}
 
-    def unit(self, ab=None, mult=1.0):
-        """Trip._unit × 배수: round(round(단가(× 노선 price_mult) × (1 + 협상) × (1 + 배송 구역)) × mult) (대형·VIP·급송 배수. 보통 1)"""
-        return roundi(roundi(self.unit_price * (1.0 + (ab or {}).get("nego", 0.0)) * (1.0 + self.up["zone"])) * mult)
+    def unit(self, ab=None, mult=1.0, tot=None):
+        """Trip._unit × 배수: round(round(단가(× 노선 price_mult) × (1 + 노선 운임) × (1 + 협상) × (1 + 배송 구역)) × mult)
+        (대형·VIP·급송 배수. 보통 1). 노선 운임(v9c) = tot["<노선>_fare"] (시내 city_fare, 장거리 long_fare, 동네 0)"""
+        fare = (tot or {}).get(self.route + "_fare", 0.0)
+        return roundi(roundi(self.unit_price * (1.0 + fare) * (1.0 + (ab or {}).get("nego", 0.0)) * (1.0 + self.up["zone"])) * mult)
 
     def unload_left(self, tot, ab=None):
         """Trip.unload_left (v9): (1 − 능력치 상하차) × max(0, 1 − 큐브 상하차 속도 합). 큐브 줄끼리는 더하고 상한 없음"""
@@ -423,8 +460,8 @@ class Bal:
     def tip_chance(self, ab=None):
         return min(1.0, self.tip_base + (ab or {}).get("kind", 0.0))
 
-    def tip_pay(self, ab=None, mult=1.0):
-        return roundi(self.unit(ab, mult) * self.tip_rate)
+    def tip_pay(self, ab=None, mult=1.0, tot=None):
+        return roundi(self.unit(ab, mult, tot) * self.tip_rate)
 
     def drop_chance(self, ab=None):
         """Trip.spare_chance: 드랍 × (1 + 정비 지식)"""
@@ -442,7 +479,7 @@ class Bal:
         """Trip._pay: 단가 × mult인 배송 1건 돈 (보통이면 Trip.parcel_pay). 기름값·정비비 절감은 각자 상한에서 자름 (v7-bal)"""
         f = min(tot.get("fuel_cut", 0.0), self.fuel_cut_cap)
         m = min(tot.get("maint_cut", 0.0), self.maint_cut_cap)
-        u = self.unit(ab, mult)
+        u = self.unit(ab, mult, tot)
         return u - roundi(u * self.fuel_rate * (1.0 - f)) - roundi(u * self.maint_rate * (1.0 - m))
 
     def split(self, gross, helper, stage):
@@ -456,7 +493,7 @@ class Bal:
         mult = 급송 배수 (종류 배수에 곱함). cut = (보조 트럭인가, 회사 단계)면 1건 돈·팁마다 직원 몫·세금을 뗀 내 돈 (Trip.hourly_net)"""
         tc = self.tip_chance(ab)
         net = (lambda x: self.split(x, *cut)[2]) if cut else (lambda x: x)
-        return sum(share * (net(self.parcel_pay(tot, ab, km * mult)) + tc * net(self.tip_pay(ab, km * mult)))
+        return sum(share * (net(self.parcel_pay(tot, ab, km * mult)) + tc * net(self.tip_pay(ab, km * mult, tot)))
                    for km, share in self.kind_shares(star))
 
     def rush_per_hour(self, star, tot, ab=None, accept=RUSH_ACCEPT, cut=None):
@@ -476,7 +513,7 @@ class Bal:
         if boosted:
             drive /= self.ob_mult
         return (self.load * self.unload_left(tot, ab) * (1.0 - self.up["sort"]) + drive
-                + self.stops(tot) * self.stop_seconds(ab, tot))
+                + self.stops(tot) * self.stop_seconds(ab, tot)) + self.avg_delay(tot)
 
     def avg_lap_seconds(self, star, tot, ab=None):
         p = min(tot.get("overboost", 0.0), 1.0)
@@ -1257,7 +1294,7 @@ class Player:
             if up:
                 p["counters"][g] = 0
         ng = g + 1 if up else g
-        cum, ids, total = b.draw_table[(part, ng)]
+        cum, ids, total = b.draw_table[(part, ng, self.stage)]
         lines = [ids[min(len(ids) - 1, bisect.bisect_right(cum, rng.random() * total))] for _ in range(b.lines_by_grade[ng])]
         for op in lines:   # 잡옵 도감 (Stats.see_lines: 결과에 나온 순간, 고르기 전)
             if b.options[op]["kind"] == "junk":
@@ -1645,6 +1682,10 @@ def report(b, label, hours, players, seed, compare=None, v4=None, build=DEFAULT_
             f"{e} {st.mean(p.snaps[30]['tot'].get(e, 0.0) for p in players) * 100:.1f}% / "
             f"{st.mean(p.snaps[90]['tot'].get(e, 0.0) for p in players) * 100:.1f}%" for e in EFFECTS))
         print(f"    {SIM_DAYS}일 동안 돌리기 {st.median(p.rolls for p in players):,.0f}번 (중앙값)")
+        for d in GRADE_DAYS:   # v9c S6: 내 트럭 부품 중 레이싱 이상
+            k = [sum(1 for g in p.snaps[d]["grades"].values() if g >= 3) for p in players]
+            print(f"    {d}일째 레이싱 이상 부품 수 (내 트럭): 평균 {st.mean(k):.2f}개, 중앙값 {st.median(k):g}, "
+                  + ", ".join(f"{c}개 {sum(1 for x in k if x == c) / n * 100:.0f}%" for c in range(max(k) + 1)))
 
     # --- v5: 기사 레벨·물류센터·퀘스트 ---
     reached = [p.max_at for p in players if p.max_at is not None]
@@ -1937,7 +1978,9 @@ def report_v7b(b, players):
             if g:
                 cells.append(f"{name} {len(g)}대 단계 중앙값 +{st.median(x[1] for x in g):g}, 평균 이동 속도 "
                              f"{st.mean(x[0].get('speed', 0.0) for x in g) * 100:.0f}% · 장거리 속도 {st.mean(x[0].get('long_speed', 0.0) for x in g) * 100:.0f}% · "
-                             f"상하차 {st.mean(x[0].get('unload_speed', 0.0) for x in g) * 100:.0f}%")
+                             f"상하차 {st.mean(x[0].get('unload_speed', 0.0) for x in g) * 100:.0f}% · 장거리 운임 "
+                             f"{st.mean(x[0].get('long_fare', 0.0) for x in g) * 100:.0f}% · 휴게소 패스 {st.mean(x[0].get('rest_pass', 0.0) for x in g) * 100:.0f}% · "
+                             f"주택가 운임 {st.mean(x[0].get('city_fare', 0.0) for x in g) * 100:.0f}% · 연속 배송 {st.mean(x[0].get('chain', 0.0) for x in g) * 100:.0f}%")
         print(f"    {d}일째 노선별 트럭 (S3 실제 갈림): " + " / ".join(cells))
     print(f"  ▶ v7b 기업 계약 (평판 {' / '.join(won(r) for r in b.contract_rep)}, 순위 매출 × "
           + " / ".join(f"{s * 100:g}%" for s in b.contract_share) + ")")
@@ -2193,6 +2236,7 @@ def main():
         mults = [float(x) for x in a.long_mults.split(",")] if a.long_mults else sorted({cur, 6.0, 8.0, 10.0, 12.0})
         table_v7b(b, mults)
         table_v9b(b, mults)
+        table_v9c(b)
         return
     names = {h: name for name, h in PLAYER_TYPES}
     types = PLAYER_TYPES if a.hours is None else [(names.get(a.hours, "직접 정한 시간"), a.hours)]
@@ -2260,3 +2304,71 @@ def table_v9b(b, mults):
 
 if __name__ == "__main__":
     main()
+
+
+V9C_STARS = [10, 15, 18, 20, 22, 25, 30]
+
+
+def v9c_builds(b):
+    """S3 빌드: 등급 g마다 (이름, 세팅 합). 줄은 부품마다 3줄까지 (실제로 붙을 수 있는 자리)
+    장거리 빌드 = 이동 속도 (ECU 3) + 장거리 속도 (터보 3) + 휴게소 패스 (타이어 3) + 장거리 운임 (적재함 3) = 12줄 / 한 줄씩 = 각 1줄
+    주택가 빌드 = 상하차 속도 2 + 연속 배송 1 (사이드 스텝 3) + 주택가 운임 (적재함 3) = 6줄 / 한 줄씩 = 각 1줄"""
+    v = lambda o, g: b.options[o]["values"][g]
+    out = [("큐브 없음", {})]
+    for g in (2, 3, b.max_grade):
+        gn = GRADE_NAMES[g]
+        out += [
+            (f"장거리 빌드 {gn} 12줄", {"speed": 3 * v("speed", g), "long_speed": 3 * v("long_speed", g), "rest_pass": 3 * v("rest_pass", g),
+                                     "long_fare": 3 * v("long_fare", g)}),
+            (f"장거리 빌드 {gn} 한 줄씩", {"speed": v("speed", g), "long_speed": v("long_speed", g), "rest_pass": v("rest_pass", g),
+                                       "long_fare": v("long_fare", g)}),
+            (f"주택가 빌드 {gn} 6줄", {"unload_speed": 2 * v("unload_speed", g), "chain": v("chain", g), "city_fare": 3 * v("city_fare", g)}),
+            (f"주택가 빌드 {gn} 한 줄씩", {"unload_speed": v("unload_speed", g), "chain": v("chain", g), "city_fare": v("city_fare", g)}),
+        ]
+    return out
+
+
+def table_v9c(b):
+    """v9c S3 (빌드별 장거리 ÷ 시내), S5 (노선 옵션 한 줄의 가치 ÷ 자기 노선 이동 속도 한 줄), S6 (쓸모 있는 줄이 뜰 확률)"""
+    bc, bl = b.routed("city"), b.routed("long")
+    rt = b.routes["long"]
+    inc = ", ".join(f"{k} {x['chance'] * 100:g}%·{x['seconds']:g}초" for k, x in rt.get("incidents", {}).items())
+    print(f"■ v9c S3 장거리 ÷ 시내 시간당 번 돈 (단가 ×{rt['price_mult']:g}, 정차 ×{rt.get('stop_time_mult', 1):g}, 돌발 상황 {inc or '없음'}, "
+          f"휴게소 패스 상한 {b.rest_pass_cap * 100:g}%). 대리점 트럭 1대, 능력치 없음. 목표: 큐브 없음·주택가 < 1, 장거리 > 1")
+    print("  빌드 | " + " | ".join(f"+{s}" for s in V9C_STARS) + " | 맞는 칸")
+    for name, tot in v9c_builds(b):
+        rs = [bl.hourly(s, tot) / bc.hourly(s, tot) for s in V9C_STARS]
+        want_long = name.startswith("장거리")
+        ok = sum(1 for r in rs if (r > 1.0) == want_long)
+        print(f"  {name} | " + " | ".join(f"{r:.2f}" for r in rs) + f" | {ok}/{len(rs)}")
+    print("  (평균 늦어지는 초: 휴게소 패스 없음 " + f"{bl.avg_delay({}):.1f}초, 한 바퀴 +20 시내 {bc.avg_lap_seconds(20, {}):.1f}초 / 장거리 "
+          + f"{bl.avg_lap_seconds(20, {}):.1f}초)")
+
+    print("\n■ v9c S5 노선 옵션 한 줄의 가치 = 자기 노선 시간당 증가 ÷ 같은 등급 이동 속도 한 줄의 (같은 노선) 증가. 목표 약 1.3 (전용)")
+    print("  큐브 없음에서 한 줄만. 등급 순정/스트리트/스포츠/레이싱/프로토타입")
+    sp = b.options["speed"]["values"]
+    for star in (15, 22):
+        for o, bb, name in (("long_fare", bl, "장거리 운임 (장거리)"), ("rest_pass", bl, "휴게소 패스 (장거리)"),
+                            ("city_fare", bc, "주택가 운임 (시내)"), ("chain", bc, "연속 배송 (시내)")):
+            h0 = bb.hourly(star, {})
+            rs = [(bb.hourly(star, {o: b.options[o]["values"][g]}) / h0 - 1) / (bb.hourly(star, {"speed": sp[g]}) / h0 - 1)
+                  for g in range(b.max_grade + 1)]
+            print(f"  +{star} {name}: " + " / ".join(f"{r:.2f}" for r in rs))
+        for o, bb, name in (("long_speed", bl, "참고: 장거리 속도 (장거리)"), ("unload_speed", bc, "참고: 상하차 속도 (시내)")):
+            h0 = bb.hourly(star, {})
+            rs = [(bb.hourly(star, {o: b.options[o]["values"][g]}) / h0 - 1) / (bb.hourly(star, {"speed": sp[g]}) / h0 - 1)
+                  for g in range(b.max_grade + 1)]
+            print(f"  +{star} {name}: " + " / ".join(f"{r:.2f}" for r in rs))
+
+    print("\n■ v9c S6 한 줄에 뜨는 확률 (대리점, 스포츠 등급): 쓸모 있는 줄 = 잡옵이 아닌 줄 / 이동 속도 / 그 부품 전용 옵션")
+    old_opts = {"long_fare", "city_fare", "chain", "rest_pass"}
+    for part in b.parts:
+        cum, ids, total = b.draw_table[(part, 2, 1)]
+        w = {op: b.options[op]["weight"] for op in ids}
+        w_old = {op: x for op, x in w.items() if op not in old_opts}
+        def share(ws, pick):
+            return sum(x for op, x in ws.items() if pick(op)) / sum(ws.values()) * 100
+        useful = lambda op: b.options[op]["kind"] != "junk"
+        print(f"  {part}: 쓸모 있는 줄 {share(w_old, useful):.0f}% → {share(w, useful):.0f}%, 이동 속도 {share(w_old, lambda op: op == 'speed'):.1f}% → "
+              f"{share(w, lambda op: op == 'speed'):.1f}%, 노선 옵션 {share(w, lambda op: op in old_opts):.0f}%")
+    print()

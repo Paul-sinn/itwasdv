@@ -159,12 +159,14 @@ func test_box_counts() -> void:
 	# 꺼둔 동안도 상자 기준: 시간당 상자 = 40 × 3600 ÷ 평균 한 바퀴
 	var off := _agency([10])
 	var r := Trip.apply_offline(off, b, 3 * 3600.0)
-	check_eq(r["parcels"], floori(40 * 3600.0 / 428.0 * 3.0 * 0.5), "꺼둔 3시간 (야간팀 50%) 배송 = 상자")
+	check_eq(r["parcels"], floori(40 * 3600.0 / (428.0 + 15.0) * 3.0 * 0.5), "꺼둔 3시간 (야간팀 50%) 배송 = 상자 (v9c 돌발 상황 평균 15초)")
 
 
 ## 평균 서는 곳: 소수 적재량(40.6건)이면 40건(8곳) 40% · 41건(9곳) 60% → 8.6곳. 1시간 켜 둔 배송이 평균과 맞음
 func test_avg_stops() -> void:
-	var bf := _with(func(x): x["routes"]["long"]["stops_mult"] = 2.03)   # 20 × 2.03 = 40.6건
+	var bf := _with(func(x):
+		x["routes"]["long"]["stops_mult"] = 2.03   # 20 × 2.03 = 40.6건
+		x["routes"]["long"]["incidents"] = {})   # 돌발 상황(v9c)은 test_v9c.gd
 	var s := _agency([20])
 	check_near(Trip.cargo(bf, s, 0), 40.6, 1e-9, "평균 40.6건")
 	check_near(Trip._avg_stops(bf, s, 0), 0.4 * 8 + 0.6 * 9, 1e-9, "평균 서는 곳 8.6")
@@ -326,6 +328,7 @@ func test_rank_first_stays() -> void:
 	var mine := Company.hourly_sales(b, s)
 	var bt := _with(func(x):
 		x["company"]["rivals"] = [mine * 0.5, mine]   # 1위 라이벌 = 나와 같음 → 내려간 주엔 1위, 오른 주엔 2위
+		x["company"]["rival_trucks"] = [1, 1]
 		x["company"]["rival_growth_weeks"] = 0)
 	var down := -1
 	var up := -1

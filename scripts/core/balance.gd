@@ -3,7 +3,7 @@
 ## "driver"(기사 레벨), "abilities"(기사 능력치), "depot"(창고·야간팀), "quests"(다음 할 일 목록),
 ## "special"(대형·VIP), "rush"(급송 전화), "weekly"(주간 배송 목표), "master"(주간 방문 열림 단계·명장 보너스),
 ## "company"(회사 단계·세금·대리점·보조 트럭·순위 v7a), "visitors"(주간 방문 쿨타임·뽑힐 무게·명함 v9/v9b, NPC 효과: 보험사·마술사·중고 부품상 v7-bal),
-## "routes"(노선: 동네·시내 v7-bal C2, 장거리 v7b, 한 곳 상자 수·정차 배수 v9b), "contracts"(기업 계약 v7b),
+## "routes"(노선: 동네·시내 v7-bal C2, 장거리 v7b, 한 곳 상자 수·정차 배수 v9b, 돌발 상황 v9c), "contracts"(기업 계약 v7b),
 ## "depot_upgrades"(물류센터 업그레이드 v8a: 없어도 됨 → 기능 꺼짐), "wraps"(랩핑 v8a), "achievements"(업적 v8a).
 ##
 ## 쓰는 법:
@@ -118,6 +118,7 @@ var premium_drop_to: int                ## 고급 스페어를 쓰고 퍼지면 
 ##   + v9b "boxes_per_stop": 한 곳에서 내리는 상자 수 (서는 곳 = 건수 ÷ 이것, 올림. json에 없으면 1),
 ##     "stop_time_mult": 한 곳 정차 시간 × (없으면 1.0). 장거리 5개·2배 → 멈춰 있는 시간 합 = 시내의 40%
 ## json에 있을 때만 (v7b): "xp_per_parcel" 내 트럭 배송 1건 경험치 (없으면 동네·시내 규칙), "unlock_star" 그 트럭이 이 단계부터 (없으면 0)
+## v9c "incidents": 돌발 상황 id → { "chance": 바퀴 출발 때 걸릴 확률 0~1, "seconds": 늦어지는 초 ≥ 0 } (json 순서. 없으면 {} = 없음)
 var routes: Dictionary = {}
 
 ## 물류센터 업그레이드 (v8a: upgrade.gd). id → { "per_level": float, "prices": PackedInt64Array (길이 = 최고 레벨) }. 묶음이 없으면 {} (꺼짐)
@@ -143,6 +144,7 @@ var rivals: PackedFloat64Array            ## 순위표 라이벌 시간당 매�
 var rival_growth: float                   ## 창업한 주부터 라이벌 매출이 매주 × (1 + 이것) (복리, v9 Company.rival_sales)
 var rival_growth_weeks: int               ## 창업 뒤 이 주 수만큼 자라고 rivals 값에서 멈춤 (창업한 주 = rivals ÷ (1 + rival_growth)^이것, v9 C4)
 var rival_wobble: PackedFloat64Array      ## [최소, 최대]: 다 자란 뒤 매주 라이벌마다 ± 이 사이 (v9b. 평균은 다 자란 값 그대로, Company.rival_sales)
+var rival_trucks: PackedInt64Array        ## [라이벌] = 순위표에 보이는 트럭 수 (v9c, rivals와 같은 순서·길이. 표시용, 계산엔 안 씀)
 
 # --- depot (창고 확장·야간 배송팀). [레벨-1] ---
 var warehouse_hours: PackedFloat64Array   ## 꺼둔 동안 쌓이는 최대 시간
@@ -163,9 +165,12 @@ var fuel_cut_cap: float                 ## 기름값 절감 합의 상한
 var maint_cut_cap: float                ## 정비비 감소 합의 상한 (기름값과 따로, v7-bal)
 var engine_guard_cap: float             ## 엔진 보호 합의 상한
 var overboost_mult: float               ## 오버부스트: 걸린 바퀴 내내 운전 속도 몇 배
+var rest_pass_cap: float                ## 휴게소 패스 합의 상한 (v9c: 돌발 상황 확률 × (1 − min(합, 이것)))
 var setting_parts: Dictionary = {}      ## 부품 id → { "unlock_star": int, "unlock_stage": int, "options": PackedStringArray } (json 순서)
                                         ## json "unlock": 회사 단계 id (없으면 처음부터 = 0), "unlock_star" 없으면 0
-var setting_options: Dictionary = {}    ## 옵션 id → { "kind": String, "weight": float, "values": PackedFloat64Array (잡옵은 전부 0) }
+var setting_options: Dictionary = {}    ## 옵션 id → { "kind": String, "weight": float, "values": PackedFloat64Array (잡옵은 전부 0),
+                                        ##   "route": "" / "long" / "city" (v9c 노선 꼬리표, 없으면 ""), "after": 회사 단계 번호 (v9c json "after":
+                                        ##   단계 id. 그 단계 전에는 굴려도 안 뜸, 없으면 0) }
 
 
 func is_ok() -> bool:
@@ -277,7 +282,9 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	for id in ROUTE_IDS:
 		var r: Dictionary = d["routes"][id]
 		b.routes[id] = { "price_mult": float(r["price_mult"]), "road_mult": float(r["road_mult"]), "stops_mult": float(r["stops_mult"]),
-				"boxes_per_stop": int(r.get("boxes_per_stop", 1)), "stop_time_mult": float(r.get("stop_time_mult", 1.0)) }
+				"boxes_per_stop": int(r.get("boxes_per_stop", 1)), "stop_time_mult": float(r.get("stop_time_mult", 1.0)), "incidents": {} }
+		for k in r.get("incidents", {}):
+			b.routes[id]["incidents"][k] = { "chance": float(r["incidents"][k]["chance"]), "seconds": float(r["incidents"][k]["seconds"]) }
 		for k in ["xp_per_parcel", "unlock_star"]:
 			if r.has(k):
 				b.routes[id][k] = int(r[k])
@@ -302,6 +309,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.rival_growth = float(company["rival_growth"])
 	b.rival_growth_weeks = int(company["rival_growth_weeks"])
 	b.rival_wobble = PackedFloat64Array(company["rival_wobble"])
+	b.rival_trucks = PackedInt64Array(company["rival_trucks"])
 	var depot: Dictionary = d["depot"]
 	b.warehouse_hours = PackedFloat64Array(depot["warehouse_hours"])
 	b.warehouse_prices = PackedInt64Array(depot["warehouse_prices"])
@@ -320,13 +328,15 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.maint_cut_cap = float(setting["maint_cut_cap"])
 	b.engine_guard_cap = float(setting["engine_guard_cap"])
 	b.overboost_mult = float(setting["overboost_mult"])
+	b.rest_pass_cap = float(setting["rest_pass_cap"])
 	for id in setting["options"]:
 		var o: Dictionary = setting["options"][id]
 		var values := PackedFloat64Array()
 		values.resize(SETTING_GRADES)   # 잡옵은 0
 		if o["kind"] != "junk":
 			values = PackedFloat64Array(o["values"])
-		b.setting_options[id] = { "kind": o["kind"], "weight": float(o["weight"]), "values": values }
+		b.setting_options[id] = { "kind": o["kind"], "weight": float(o["weight"]), "values": values, "route": o.get("route", ""),
+				"after": maxi(0, b.company_stages.find(o.get("after", "solo"))) }
 	for id in setting["parts"]:
 		var pt: Dictionary = setting["parts"][id]
 		b.setting_parts[id] = { "unlock_star": int(pt.get("unlock_star", 0)), "unlock_stage": b.company_stages.find(pt.get("unlock", "solo")),
@@ -430,6 +440,17 @@ static func validate(d: Dictionary) -> PackedStringArray:
 			_check_number(d["routes"][id], "routes." + id, "boxes_per_stop", errs, "1 이상의 정수여야 함", func(x): return x >= 1.0 and x == floorf(x))
 		if d["routes"][id].has("stop_time_mult"):
 			_check_number(d["routes"][id], "routes." + id, "stop_time_mult", errs, "0보다 커야 함", func(x): return x > 0.0)
+		var incidents = d["routes"][id].get("incidents", {})
+		if typeof(incidents) != TYPE_DICTIONARY:
+			errs.append("routes.%s.incidents 가 { } 묶음이 아님" % id)
+			continue
+		for k in incidents:
+			var where := "routes.%s.incidents.%s" % [id, k]
+			if typeof(incidents[k]) != TYPE_DICTIONARY:
+				errs.append("%s 가 { } 묶음이 아님" % where)
+				continue
+			_check_number(incidents[k], where, "chance", errs, "0~1 사이여야 함", func(x): return x >= 0.0 and x <= 1.0)
+			_check_number(incidents[k], where, "seconds", errs, "0 이상이어야 함", func(x): return x >= 0.0)
 	var contract_count := _validate_contracts(d["contracts"], errs)
 	if d.has("depot_upgrades"):
 		_validate_upgrades(d["depot_upgrades"], errs)
@@ -656,6 +677,9 @@ static func _validate_company(c: Dictionary, errs: PackedStringArray) -> bool:
 	elif _check_list(c, "company", "rivals", rivals.size(), "", errs, "0보다 커야 함", func(v): return v > 0.0):
 		_check_not_decreasing(rivals, "company.rivals", errs)
 		rivals_ok = true
+	if rivals_ok:   # 순위표 트럭 수 (v9c): 라이벌마다 1 이상 정수
+		_check_list(c, "company", "rival_trucks", rivals.size(), "company.rivals %d개와 같아야 함" % rivals.size(), errs, "1 이상의 정수여야 함",
+				func(v): return v >= 1.0 and v == floorf(v))
 	_check_number(c, "company", "rival_growth", errs, "0 이상 1 미만이어야 함", func(v): return v >= 0.0 and v < 1.0)
 	_check_number(c, "company", "rival_growth_weeks", errs, "0 이상의 정수여야 함", whole)
 	if _check_list(c, "company", "rival_wobble", 2, "[최소, 최대]", errs, "0 이상 1 미만이어야 함", func(v): return v >= 0.0 and v < 1.0):
@@ -777,6 +801,7 @@ static func _validate_setting(setting: Dictionary, max_star: int, stages: Array,
 	_check_number(setting, "setting", "maint_cut_cap", errs, "0~1 사이여야 함", rate)
 	_check_number(setting, "setting", "engine_guard_cap", errs, "0~1 사이여야 함", rate)
 	_check_number(setting, "setting", "overboost_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
+	_check_number(setting, "setting", "rest_pass_cap", errs, "0~1 사이여야 함", rate)
 
 	var options = setting.get("options")
 	if typeof(options) != TYPE_DICTIONARY or options.is_empty():
@@ -796,6 +821,10 @@ static func _validate_setting(setting: Dictionary, max_star: int, stages: Array,
 			continue
 		if not _check_number(o, where, "weight", errs, "0 이상이어야 함", func(v): return v >= 0.0):
 			options_ok = false
+		if o.has("route") and not (o["route"] is String and ROUTE_IDS.has(o["route"])):   # v9c 노선 꼬리표
+			errs.append("%s.route = %s (%s 중 하나여야 함)" % [where, o["route"], "/".join(ROUTE_IDS)])
+		if o.has("after") and not stages.has(o["after"]):   # v9c 이 회사 단계부터 뜸
+			errs.append("%s.after = %s (company.stages 중 하나여야 함)" % [where, o["after"]])
 		if o["kind"] != "junk":
 			if _check_list(o, where, "values", g, per_grade, errs, "0 이상이어야 함", func(v): return v >= 0.0):
 				_check_not_decreasing(o["values"], where + ".values", errs)
