@@ -2,13 +2,16 @@
 ##   위: 부품 버튼 (잠긴 부품은 꺼진 버튼에 이름만) + 그 아래 작은 잠김 줄 "타이어·휠 · 대리점을 차리면 열려요" / "ECU · 엔진 +5에 열려요"
 ##       (버튼 안에 긴 글을 넣으면 부품 버튼이 두 줄이 돼 1280x720에서 차고가 창 밖·[설정]과 겹쳐서. v9 U5: ECU도 줄로)
 ##   가운데: 고른 부품의 지금 상태 (등급 이름 + 줄들), 옵션 효과 (v6-bal: 적재함 → 한 바퀴 적재량 "21.6건",
-##           ECU → 오버부스트 설명), 등급업 확률 · 천장 n/N, 한 줄에 나올 확률, 비용, [돌리기]
+##           ECU → 오버부스트 설명), 등급업 확률 · 천장 n/N, 한 줄에 나올 확률, 비용 + [돌리기] 한 줄, 못 돌리는 이유
 ##   고르는 중(pending)이면: 지금 쓰는 것 / 새로 나온 것을 나란히 + 버튼 두 개 (v9 U3: 잠김 줄·위의 지금 줄은 숨김)
 ## 확률·비용은 scripts/core/setting.gd 값을 그대로 보여 준다. 버튼은 신호만 → main.gd → Setting.try_roll / choose
 ## 부품·옵션·등급 이름은 번역 파일 키 SETTING_PART_<ID>, SETTING_OPT_<ID>, SETTING_GRADE_<등급> (id는 balance.json)
 ## v7b: 네 번째 부품 터보. 대리점 + 엔진 단계 둘 다 걸린 부품은 잠긴 동안(창업 전·창업 뒤 +10 전 모두) 버튼은 이름만 + 아래 줄 "터보 · 대리점 + 엔진 +10에 열려요",
 ##      장거리 속도 옵션이 나오는 부품이면 "장거리 노선에서만" 설명. 부품 버튼은 넘치면 다음 줄로 (HFlowContainer: 잠긴 버튼 글이 길어도 차고 폭 안)
 ## v9: 다섯 번째 부품 사이드 스텝 (대리점 때 열림, 타이어와 같은 잠김 줄). 상하차 속도 옵션이 나오면 "지금 싣기·정차 −N% (능력치와 곱해짐)"
+## v9c: 노선 옵션 4개(장거리·주택가 운임, 연속 배송, 휴게소 패스). 줄 앞 꼬리표 [장거리] / [주택가] (Setting.option_route) + 그 노선 색,
+##      확률 목록은 Setting.option_chances(…, s) (창업 전엔 운임 두 개가 안 뜸). 설명 줄은 연속 배송·휴게소 패스만
+##      (운임은 "[장거리] 장거리 운임 +4%"로 뜻이 보이고, 줄을 더하면 사이드 스텝 칸이 3배 큰 화면에서 [설정]과 겹쳐서)
 extends VBoxContainer
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -21,6 +24,9 @@ const Visitor = preload("res://scripts/core/visitor.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Town = preload("res://scripts/ui/town.gd")
+
+## 노선 꼬리표 (Setting.option_route → 번역 키)
+const ROUTE_TAGS := { "long": "SETTING_TAG_LONG", "city": "SETTING_TAG_CITY" }
 
 signal roll_pressed(part: String)
 signal choose_pressed(part: String, take_new: bool)
@@ -41,6 +47,7 @@ var _effect: Label          ## 이 부품에서 나오는 옵션의 효과: "한
 var _up: Label              ## "등급업 확률 8% · 천장 3/20"
 var _chances: Label         ## "한 줄에 나올 확률: …"
 var _cost: Label
+var _roll_row: HBoxContainer   ## 비용 + [돌리기]
 var _wait: Label            ## 못 돌리는 이유 (돈 모자람 / 고르는 중)
 var _choose: HBoxContainer  ## 고르는 화면 (두 칸)
 var _old_title: Label       ## "지금 쓰는 것"
@@ -66,10 +73,15 @@ func _ready() -> void:
 	_effect = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_up = _label(self, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_chances = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
-	_cost = _label(self, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
-	_wait = _label(self, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
-	roll_button = _button(self, "")
+	# 비용과 [돌리기]는 한 줄 (v9c: 사이드 스텝 확률 목록이 11개로 길어져 줄 하나를 아낌)
+	_roll_row = HBoxContainer.new()
+	add_child(_roll_row)
+	_cost = _label(_roll_row, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	_cost.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roll_button = _button(_roll_row, "")
+	roll_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	roll_button.pressed.connect(func(): roll_pressed.emit(selected))
+	_wait = _label(self, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
 
 	# 고르는 화면: 왼쪽 = 지금 쓰는 것, 오른쪽 = 새로 나온 것
 	_choose = HBoxContainer.new()
@@ -116,6 +128,7 @@ func set_ui_scale(s: float) -> void:
 	_parts_row.add_theme_constant_override("h_separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
 	_parts_row.add_theme_constant_override("v_separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
 	_choose.add_theme_constant_override("separation", int(roundf(Feel.SETTING_COLUMN_GAP * s)))
+	_roll_row.add_theme_constant_override("separation", int(roundf(Feel.SETTING_COLUMN_GAP * s)))
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", _px(_font_sizes[c]))
 
@@ -144,11 +157,13 @@ func option_name(option: String) -> String:
 	return tr("SETTING_OPT_" + option.to_upper())
 
 
-## 옵션 한 줄: "이동 속도 +8%". 잡옵은 이름만
+## 옵션 한 줄: "이동 속도 +8%". 잡옵은 이름만. 노선 옵션은 앞에 꼬리표 "[장거리] 장거리 운임 +4%"
 func line_text(b: Balance, option: String, grade: int) -> String:
 	if Setting.option_kind(b, option) == "junk":
 		return option_name(option)
-	return "%s +%s" % [option_name(option), Fmt.percent(Setting.option_value(b, option, grade))]
+	var text := "%s +%s" % [option_name(option), Fmt.percent(Setting.option_value(b, option, grade))]
+	var route := Setting.option_route(b, option)
+	return text if route == "" else "%s %s" % [tr(ROUTE_TAGS[route]), text]
 
 
 # ---------------- 연출 ----------------
@@ -238,7 +253,7 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	else:
 		_up.text = tr("SETTING_MAX_GRADE")
 	var parts := PackedStringArray()
-	var chances := Setting.option_chances(b, selected, grade)
+	var chances := Setting.option_chances(b, selected, grade, s)
 	for op: String in chances:
 		parts.append("%s %s" % [option_name(op), Fmt.percent(chances[op])])
 	_chances.text = tr("SETTING_CHANCES") % " · ".join(parts)
@@ -252,6 +267,10 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		notes.append(tr("SETTING_LONG_SPEED_NOTE"))
 	if chances.has("unload_speed"):   # v9 사이드 스텝: 지금 줄어든 몫 (능력치 × 큐브, 계산은 Trip.unload_left)
 		notes.append(tr("SETTING_UNLOAD_NOTE") % Fmt.percent(1.0 - Trip.unload_left(b, s, truck)))
+	if chances.has("chain"):
+		notes.append(tr("SETTING_CHAIN_NOTE"))
+	if chances.has("rest_pass"):
+		notes.append(tr("SETTING_REST_PASS_NOTE") % Fmt.percent(b.rest_pass_cap))
 	_effect.text = "\n".join(notes)
 
 	var cost := Setting.roll_cost(b, grade, s)
@@ -304,7 +323,7 @@ func _show_lines(box: VBoxContainer, b: Balance, grade: int, lines: Array) -> vo
 		var op: String = lines[i]
 		l.text = line_text(b, op, grade)
 		var junk := Setting.option_kind(b, op) == "junk"
-		l.add_theme_color_override("font_color", Feel.COLOR_SETTING_JUNK if junk else Feel.COLOR_TEXT)
+		l.add_theme_color_override("font_color", Feel.COLOR_SETTING_JUNK if junk else Feel.ROUTE_COLORS.get(Setting.option_route(b, op), Feel.COLOR_TEXT))
 
 
 func _build_part_buttons(b: Balance) -> void:

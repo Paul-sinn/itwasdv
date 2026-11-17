@@ -45,6 +45,7 @@
 ##     놓침(visit_missed) → 안내 멘트 하나 (알림 끄기여도 보임), 명함(card) → 알림 + [방문] 칸 "!",
 ##     [방문] 칸 전화번호부 [전화] → Visitor.recall → 되면 저장 + NPC 창, 안 되면 거절 멘트
 ##     U2: 트럭마다 사이드 스텝 등급 → 띠·큰 화면 트럭 그림 발판·파워게이트 (truck.step, 안 열렸으면 −1)
+## v9c: 장거리 돌발 상황(incident 이벤트 flat/drowsy) → 알림 한 줄 "내 트럭 · 타이어 펑크! …" (멈춘 그림·연속 배송 그림은 v10b)
 extends Control
 
 const Ability = preload("res://scripts/core/ability.gd")
@@ -90,6 +91,8 @@ const MISSED_KEYS := {
 	"no_show": ["VISIT_MISSED_SHOW_1", "VISIT_MISSED_SHOW_2", "VISIT_MISSED_SHOW_3", "VISIT_MISSED_SHOW_4"],
 	"no_call": ["VISIT_MISSED_CALL_1", "VISIT_MISSED_CALL_2", "VISIT_MISSED_CALL_3", "VISIT_MISSED_CALL_4"],
 }
+## v9c 장거리 돌발 상황 kind → 알림 글 (트럭 이름 하나)
+const INCIDENT_KEYS := { "flat": "NOTICE_INCIDENT_FLAT", "drowsy": "NOTICE_INCIDENT_DROWSY" }
 ## 처음 말풍선을 봤는지 (설정 파일 settings.cfg에. 게임 저장 파일 아님)
 const HINT_SECTION := "first_run"
 const HINT_KEY := "building_hint_seen"
@@ -488,6 +491,8 @@ func _advance_truck(i: int, delta: float) -> void:
 			"boost":   # 이 바퀴는 오버부스트 (트럭 뒤 불꽃은 boosting으로 바퀴 내내)
 				town.show_boost(i)
 				boosts_found += 1
+			"incident":   # 장거리 바퀴 출발 때 펑크·졸음 (돈은 그대로, 그 바퀴만 늦어짐)
+				town.notify(tr(INCIDENT_KEYS[e["kind"]]) % (tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)))
 			"tip":   # 바로 앞 배송에서 팁 (돈은 계산 쪽이 이미 더함) → "+금액" 옆에 "팁!"
 				town.show_tip(e["pay"], i)
 				earned_total += e["pay"]

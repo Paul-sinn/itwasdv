@@ -82,7 +82,7 @@ func _run() -> void:
 		_click(st.part_buttons[part].get_global_rect().get_center())
 		await _frames(3)
 		prob_ok = prob_ok and st.selected == part and st._up.text.contains("등급업 확률 " + Fmt.percent(Setting.up_chance(b, 0, m.state)))
-		var chances := Setting.option_chances(b, part, 0)
+		var chances := Setting.option_chances(b, part, 0, m.state)   # v9c: 지금 회사 단계 (창업 전엔 운임 두 개 빠짐)
 		for op in chances:
 			if not st._chances.text.contains("%s %s" % [st.option_name(op), Fmt.percent(chances[op])]):
 				prob_ok = false

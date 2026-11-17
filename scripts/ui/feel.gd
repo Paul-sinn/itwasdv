@@ -281,6 +281,8 @@ const COLOR_ALERT := Color(0.92, 0.22, 0.20)        ## 느낌표 동그라미
 
 # --- v7b U1: 장거리 노선. 큰 운전 화면 왼쪽 아래 "장거리 배송 중 · N분 N초" ---
 const COLOR_LONG := Color(0.62, 0.85, 1.0)
+## v9c: 세팅 노선 옵션 줄 색 (꼬리표 [장거리] / [주택가]). 노선 id → 색
+const ROUTE_COLORS := { "long": COLOR_LONG, "city": Color(0.66, 0.92, 0.62) }
 
 # --- v8a: 랩핑 (차체 색·무늬만. 코드로 그리는 임시 도형. 크기는 짐칸 폭·트럭 높이의 몇 배. Truck.draw_body) ---
 ## 랩핑 id → [짐칸 색, 운전석 색]. 없는 id(랩핑 없음, 반창고)는 트럭 원래 짐칸 색 + COLOR_TRUCK_CAB

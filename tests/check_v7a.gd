@@ -647,7 +647,7 @@ func _u2(b: Balance) -> void:
 				and o.rank_rows[row].get_theme_color("font_color") == Feel.COLOR_STAR \
 				and o.rank_rows[row].text == "%d. 우리 대리점 · 시간당 %s원" % [rank, Fmt.money(int(Company.hourly_sales(b, m.state)))] \
 				and o._rank_next.text == "다음 순위까지 시간당 %s원" % Fmt.money(ceili(Company.next_gap(b, m.state))) \
-				and _rivals_in_order(o.rank_rows, Company.rival_sales(b, m.state), row)
+				and _rivals_in_order(o.rank_rows, Company.rival_sales(b, m.state), Company.rival_trucks(b), row)
 	_report(rank_ok and ranks_seen[0][0] != ranks_seen[1][0],
 			"U2 ③ [순위표]: 잠긴 줄 %s, 내 줄 위치·Company.rank·다음 순위까지 %s, 라이벌 %d곳은 매출 큰 순서 (이름 balance 순서·금액 Company.rival_sales)" % [locked, ranks_seen, b.rivals.size()])
 
@@ -859,12 +859,12 @@ func _row_with(rows: Array, text: String) -> int:
 
 
 ## 내 줄을 뺀 순위 줄이 라이벌 이름·매출을 큰 순서로 보여 주나 (balance rivals는 오름차순)
-func _rivals_in_order(rows: Array, sales: PackedFloat64Array, mine: int) -> bool:   # sales = Company.rival_sales (v9: 창업 뒤 자라는 값)
+func _rivals_in_order(rows: Array, sales: PackedFloat64Array, trucks: Array, mine: int) -> bool:   # sales = Company.rival_sales (v9: 창업 뒤 자라는 값), trucks = Company.rival_trucks (v9c)
 	var rival := sales.size() - 1
 	for row in rows.size():
 		if row == mine:
 			continue
-		if rows[row].text != "%d. %s · 시간당 %s원" % [row + 1, tr("RIVAL_%d" % rival), Fmt.money(int(sales[rival]))]:
+		if rows[row].text != "%d. %s · 트럭 %d대 · 시간당 %s원" % [row + 1, tr("RIVAL_%d" % rival), trucks[rival], Fmt.money(int(sales[rival]))]:
 			return false
 		rival -= 1
 	return rival == -1
