@@ -1,9 +1,9 @@
 ## v9b 화면 완료 기준 자동 확인 (U1 퀘스트 대사 / U2 장거리 서는 곳·순위표 흔들림).
 ## ① "배송 N건" 할 일 11개(parcels_20 ~ parcels_3750, first_parcel 빼고)에 물류센터 팀장 의뢰 대사가 ko·en에 있음:
 ##    번역됨, "팀장: " / "Manager: "로 시작, en에 한글 없음, 대사 속 숫자 = 할 일 목표 하나뿐, 11개가 서로 다름
-## ② 작은 화면 물류센터 건물 클릭 → [창고·할 일] (진짜 클릭) → 큰 화면 5가지 × ko·en × 11개:
-##    짧은 이름은 그대로 ("배송 N건"), 설명 줄 = 대사, 창 안·스크롤 칸 안, 두 줄 이하
-## ③ (U2) 장거리 바퀴 (진짜 프레임): "+돈" 수 = Trip.stops (한 곳 상자 boxes_per_stop개 = "+돈" 하나), 전부 나간 쪽 가장자리,
+## ② 작은 창 → 마을 → 물류센터 건물 클릭 → [창고·할 일] (진짜 클릭) → 큰 화면 5가지(3배 이상) × ko·en × 11개:
+##    짧은 이름은 그대로 ("배송 N건"), 설명 줄 = 대사, 캔버스 안·스크롤 칸 안, 두 줄 이하
+## ③ (U2) 장거리 바퀴 (진짜 프레임): "+돈" 수 = Trip.stops (한 곳 상자 boxes_per_stop개 = "+돈" 하나), 전부 내 트럭 것,
 ##    배송 건수 = 실은 건수, "+돈"·팁 합 = 늘어난 돈. 시내는 Trip.stops = 실은 건수. main.merge_stops 자체 확인 (만든 이벤트로)
 ## ④ (U2) 순위표 흔들림: 라이벌이 다 자란 뒤 주를 바꿔 가며 (켠 채로) [순위표] 줄 = Company.rival_sales 큰 순서 + 내 줄 자리,
 ##    "다음 순위까지" = 나보다 큰 라이벌 중 가장 작은 값 − 내 매출, 라이벌 = 기준 × (1 ± rival_wobble), 같은 주엔 그대로.
@@ -25,13 +25,13 @@ const Trip = preload("res://scripts/core/trip.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Main = preload("res://scripts/ui/main.gd")
-const Town = preload("res://scripts/ui/town.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const Walk = preload("res://tests/ui_walk.gd")
 const DAY := 86400
 const WOBBLE_WEEKS := 12   ## ④ 다 자란 뒤 몇 주를 볼까 (흔들림 부호가 반반이라 이만큼이면 순위가 양쪽으로 다 나옴)
 const TEST_SAVE := "user://test_v9b.json"
 const TEST_SETTINGS := "user://test_v9b_settings.cfg"
-const FIT_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1280, 1300), Vector2i(2200, 800)]
+const FIT_SIZES := [Vector2i(1440, 810), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1500, 1300), Vector2i(2200, 900)]
 const PREFIX := { "ko": "팀장: ", "en": "Manager: " }
 const MAX_LINES := 2
 
@@ -92,17 +92,15 @@ func _lines(quests: Array) -> void:
 	TranslationServer.set_locale("ko")
 
 
-## ② 물류센터 [창고·할 일]: 이름 그대로, 설명 줄 = 대사, 큰 화면 5가지에서 안 넘침
+## ② 물류센터 [창고·할 일]: 이름 그대로, 설명 줄 = 대사, 큰 화면 5가지에서 캔버스 안
 func _shown(b: Balance, quests: Array) -> void:
 	for locale: String in ["ko", "en"]:
 		TranslationServer.set_locale(locale)
 		Save.delete_file(TEST_SAVE)
 		var m := await _launch()
-		var town = m.town
 		m.state.quest_index = b.quests.find(quests[0])   # 준비: 첫 배송 할 일 차례
 		await _frames(2)
-		_click(town.building_rects()["depot"].get_center())
-		await _frames(3)
+		await Walk.open_building(self, m, "depot")
 		var p = m.panel
 		var d = p.driver
 		_click(d.depot_page_button.get_global_rect().get_center())
@@ -113,7 +111,7 @@ func _shown(b: Balance, quests: Array) -> void:
 		for size: Vector2i in FIT_SIZES:
 			root.size = size
 			await _frames(2)
-			var view := Rect2(Vector2.ZERO, Vector2(size))
+			var view: Rect2 = m.canvas_rect
 			for q: Dictionary in quests:
 				m.state.quest_index = b.quests.find(q)   # 준비: 그 할 일 차례
 				await _frames(2)
@@ -126,7 +124,7 @@ func _shown(b: Balance, quests: Array) -> void:
 						or label.get_line_count() > MAX_LINES:
 					bad.append("%s %s 이름 '%s' 설명 '%s' %s 줄 %d" % [size, q["id"], d._quest_name.text, label.text, r, label.get_line_count()])
 		_report(opened and bad.is_empty(),
-				"② %s 물류센터 건물 클릭 → [창고·할 일]: 큰 화면 %d가지 × 할 일 %d개, 이름 '배송 N건' 그대로·설명 줄 = 대사, 창 안·스크롤 칸 안·%d줄 이하 (가장 많은 줄 %d) %s" % [
+				"② %s 마을 물류센터 건물 클릭 → [창고·할 일]: 큰 화면 %d가지 × 할 일 %d개, 이름 '배송 N건' 그대로·설명 줄 = 대사, 캔버스 안·스크롤 칸 안·%d줄 이하 (가장 많은 줄 %d) %s" % [
 				locale, FIT_SIZES.size(), quests.size(), MAX_LINES, most_lines, bad])
 		await _close(m)
 	TranslationServer.set_locale("ko")
@@ -162,15 +160,15 @@ func _long_stops(b: Balance) -> void:
 	await _frames(2)
 	var entries: Array = town.payout_log.slice(log0)
 	var shown: int = m.tips_total - tips0
-	var edge_ok := true
+	var mine_ok := true
 	for e: Array in entries:
 		shown += e[1]
-		edge_ok = edge_ok and e[0] == 0 and e[2] == Town.EDGE
+		mine_ok = mine_ok and e[0] == 0
 	var parcels: int = m.parcels_total - parcels0
-	_report(city_ok and done and Trip.route_id(s, 0) == "long" and stops < n and entries.size() == stops and edge_ok and parcels == n
+	_report(city_ok and done and Trip.route_id(s, 0) == "long" and stops < n and entries.size() == stops and mine_ok and parcels == n
 			and s.money - money0 == shown,
-			"③ %s / 장거리 바퀴: 실은 %d건 → '+돈' %d개 = Trip.stops %d (한 곳 %d개), 전부 가장자리 %s, 배송 %d건, '+돈'·팁 합 %s원 = 늘어난 돈 %s원" % [
-			city_text, n, entries.size(), stops, b.routes["long"]["boxes_per_stop"], edge_ok, parcels, Fmt.money(shown), Fmt.money(s.money - money0)])
+			"③ %s / 장거리 바퀴: 실은 %d건 → '+돈' %d개 = Trip.stops %d (한 곳 %d개), 전부 내 트럭 %s, 배송 %d건, '+돈'·팁 합 %s원 = 늘어난 돈 %s원" % [
+			city_text, n, entries.size(), stops, b.routes["long"]["boxes_per_stop"], mine_ok, parcels, Fmt.money(shown), Fmt.money(s.money - money0)])
 	await _close(m)
 
 
@@ -213,8 +211,7 @@ func _wobble_rank(b: Balance) -> void:
 	for k in mb.rivals.size():
 		base.append(mine * pow(1.1, k - mid))
 	mb.rivals = base
-	_click(m.town.building_rects()[Town.OFFICE].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "office")
 	var o = m.panel.office
 	_click(o.page_buttons[o.Page.RANK].get_global_rect().get_center())
 	await _frames(2)
@@ -234,7 +231,7 @@ func _wobble_rank(b: Balance) -> void:
 			if got[k] > mine:
 				rank += 1
 				gap = minf(gap, got[k] - mine)
-		var want_rows := _rank_rows(got, mine, rank)
+		var want_rows := _rank_rows(got, mine, rank, Company.rival_trucks(mb))
 		var rows: Array = o.rank_rows.map(func(l): return l.text)
 		var want_next := tr("RANK_TOP") if rank == 1 else tr("RANK_NEXT") % Fmt.money(ceili(gap))
 		var next_text: String = o._rank_next.text
@@ -249,15 +246,16 @@ func _wobble_rank(b: Balance) -> void:
 	await _close(m)
 
 
-## 순위표에 있어야 할 줄 (위에서부터): 라이벌은 매출 큰 순서, 내 줄은 rank번째
-func _rank_rows(got: PackedFloat64Array, mine: float, rank: int) -> Array:
+## 순위표에 있어야 할 줄 (위에서부터): 라이벌은 매출 큰 순서 + "트럭 N대" (v9c, trucks = Company.rival_trucks), 내 줄은 rank번째
+func _rank_rows(got: PackedFloat64Array, mine: float, rank: int, trucks: Array) -> Array:
 	var order := range(got.size())
 	order.sort_custom(func(x, y): return got[x] > got[y])
-	var names := order.map(func(k): return [tr("RIVAL_%d" % k), Fmt.money(int(got[k]))])
-	names.insert(rank - 1, [tr("RANK_ME"), Fmt.money(int(mine))])
+	var rows := order.map(func(k): return [tr("RIVAL_%d" % k), trucks[k], Fmt.money(int(got[k]))])
+	rows.insert(rank - 1, [tr("RANK_ME"), Fmt.money(int(mine))])
 	var out := []
-	for row in names.size():
-		out.append(tr("RANK_ROW") % [row + 1, names[row][0], names[row][1]])
+	for row in rows.size():
+		var r: Array = rows[row]
+		out.append(tr("RANK_ROW") % [row + 1, r[0], r[1]] if r.size() == 2 else tr("RANK_RIVAL_ROW") % [row + 1, r[0], r[1], r[2]])
 	return out
 
 
@@ -266,16 +264,16 @@ func _numbers(text: String) -> Array:
 	return _number.search_all(text).map(func(x): return int(x.get_string().replace(",", "")))
 
 
-## 작은 화면 크기로 띄움 (현지 시각 고정, 게임 시간은 멈춤, 급송 벨 끔)
+## 작은 창 크기로 띄움 (현지 시각 고정, 게임 시간은 멈춤, 급송 벨 끔)
 func _launch() -> Node:
 	Engine.time_scale = 1.0
-	root.size = Feel.SMALL_SIZE
+	root.size = Feel.SMALL_CANVAS
 	var m: Node = load(MAIN_SCENE).instantiate()
 	m.save_path = TEST_SAVE   # 진짜 저장 파일은 건드리지 않음
 	m.now_local_override = now
 	root.add_child(m)
 	m.screen.mode_changed.connect(func(mode):
-		root.size = Feel.SMALL_SIZE if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
+		root.size = Feel.SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
 	m.state.rush_enabled = false
 	Engine.time_scale = 0.0
 	await _frames(3)

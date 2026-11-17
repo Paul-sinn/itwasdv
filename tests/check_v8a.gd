@@ -2,15 +2,16 @@
 ## 값은 전부 진짜 계산 (scripts/core/ upgrade·wrap·stats·achievement). 지난 기록·돈·단계를 state에 넣는 것만 준비로 한다.
 ## ① 랩핑 그림: Truck.body_shapes 6가지(랩핑 없음 + 5개, v9 새내기 포함)가 서로 다르고, 점이 전부 트럭 몸통 안 (보이는 곳 그대로), 양쪽 방향, 반창고는 원래 색 위에
 ## ② 튜닝숍 [랩핑]: 카드 5개 (v9 새내기 포함. 미리 보기·이름), 구매용 [값] 클릭 → Wrap.buy (모자라면 꺼짐·눌러도 그대로), 보상용 "업적 '…' 달성하면 받아요"(버튼 없음),
-##    [입히기] → 띠 트럭 랩핑 (큰 화면·작은 화면 같은 트럭), "입는 중" + [벗기기] → 랩핑 없음, 2호차 탭 → 보조 트럭에만
+##    [입히기] → 운전 화면 트럭 랩핑 (큰 화면·작은 창 같은 트럭), "입는 중" + [벗기기] → 랩핑 없음, 2호차 탭 → 보조 트럭에만
 ## ③ 물류센터 [기록]: 통계 12줄 값, 도감 25칸 ("?"·본 횟수·3줄 별·채운 칸 수), 업적 줄 = json 업적 수 (v9: 26. 달성·진행·랩핑 보상·목표 수 설명), 휠로 스크롤
 ## ④ 물류센터 [창고·할 일] 업그레이드 3줄: "이름 Lv.N / 5", 지금 → 다음 효과, [값] 클릭 → Upgrade.buy·알림, 모자라면 꺼짐,
 ##    다 사면 "(최고 단계)", 대리점이면 버튼 대신 "동네에서만 살 수 있어요 (효과는 유지)", Upgrade.enabled 거짓이면 숨김
-##    + 업그레이드 3개를 산 뒤 화면 한 바퀴 표시 = 계산: 튜닝숍 시간당 줄(Trip.hourly_income), [세팅] "한 바퀴 적재량 N건"(Trip.cargo),
-##      대리점 뒤 시내 정차할 곳 수(ceil(Trip.cargo), 기본 적재함 효과 유지)
+##    + 업그레이드 3개를 산 뒤 화면 한 바퀴 표시 = 계산: 튜닝숍 시간당 줄(Trip.hourly_income), [세팅] "한 바퀴 적재량 N건"(Trip.cargo)
+##      (v10a: 띠 시내 그림이 없어져 "대리점 뒤 시내 정차할 곳 수" 확인은 지움. 노선별 맵 그림은 v10b)
 ## ⑦ 업적 알림: 한 프레임에 여러 개면 "업적 N개 달성!" 하나, [강화] 클릭 +18 성공 → "업적 달성: 꿈의 +18 / 랩핑 '골드 +18' 받음" → [입히기],
 ##    퍼짐 → 반창고, 옛 저장 첫 프레임에 한꺼번에 달성해도 알림 하나
-## ⑤ ko·en 큰 화면 5가지에서 [랩핑]·[창고·할 일](개인 기사·대리점)·[기록]이 창 안, 동네·[작게]·[설정]과 안 겹침   ⑥ en 글자에 한글·키 없음
+## ⑤ ko·en 큰 화면 3배 이상 5가지에서 [랩핑]·[창고·할 일](개인 기사·대리점)·[기록]이 캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침   ⑥ en 글자에 한글·키 없음
+## (v10a 창 틀: 건물은 작은 창 → 운전 → 마을 → 건물 클릭으로 감)
 ## 진짜 저장·설정 파일은 건드리지 않는다.
 ##
 ## 실행:
@@ -35,9 +36,10 @@ const Stats = preload("res://scripts/core/stats.gd")
 const Achievement = preload("res://scripts/core/achievement.gd")
 const Enhance = preload("res://scripts/core/enhance.gd")
 const Setting = preload("res://scripts/core/setting.gd")
+const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_v8a.json"
 const TEST_SETTINGS := "user://test_v8a_settings.cfg"
-const FIT_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1280, 1300), Vector2i(2200, 800)]
+const FIT_SIZES := [Vector2i(1440, 810), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1500, 1300), Vector2i(2600, 900)]
 const WRAPS := ["", "stripe", "flame", "gold18", "bandage", "rookie"]
 
 var fails := PackedStringArray()
@@ -70,7 +72,7 @@ func _run() -> void:
 	for loc in ["ko", "en"]:
 		TranslationServer.set_locale(loc)
 		var bad := await _fit_all(b, loc == "en")
-		_report(bad.is_empty(), "⑤ %s [랩핑](트럭 3대)·[창고·할 일](개인 기사·대리점)·[기록] 큰 화면 %d가지에서 창 안, 동네·[작게]·[설정]과 안 겹침 %s" % [loc, FIT_SIZES.size(), bad])
+		_report(bad.is_empty(), "⑤ %s [랩핑](트럭 3대)·[창고·할 일](개인 기사·대리점)·[기록] 큰 화면 %d가지에서 캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침 %s" % [loc, FIT_SIZES.size(), bad])
 	TranslationServer.set_locale("ko")
 	var bad := en_texts.filter(func(x): return _untranslated(String(x)))
 	var ach_en := en_texts.filter(func(x): return String(x).contains("chievement"))
@@ -126,8 +128,7 @@ func _wrap_tab(b: Balance) -> void:
 	var town = m.town
 	s.money = Wrap.price(b, "stripe") + Wrap.price(b, "flame") / 2   # 준비: 줄무늬는 살 수 있고 불꽃은 모자람
 	await _frames(2)
-	_click(town.building_rects()["tuning"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "tuning")
 	var p = m.panel
 	_click(p.wrap_tab_button.get_global_rect().get_center())
 	await _frames(2)
@@ -159,7 +160,7 @@ func _wrap_tab(b: Balance) -> void:
 			"② [랩핑] 카드 %d개 %s (미리 보기), [%s] [%s 꺼짐 → 눌러도 그대로], 보상용 '%s' / '%s' 버튼 없음, [값] 클릭 → Wrap.buy·돈 −%s → [%s]" % [
 			w.buttons.size(), names, "%s원" % Fmt.money(Wrap.price(b, "stripe")), flame.text, gold_note, band_note, Fmt.money(Wrap.price(b, "stripe")), stripe.text])
 
-	# [입히기] → 띠 트럭 (큰 화면 · 작은 화면), "입는 중" + [벗기기] → 없음
+	# [입히기] → 운전 화면 트럭 (큰 화면 · 작은 창), "입는 중" + [벗기기] → 없음
 	_click(stripe.get_global_rect().get_center())
 	await _frames(2)
 	var worn_note: String = w.notes["stripe"].text
@@ -168,17 +169,15 @@ func _wrap_tab(b: Balance) -> void:
 	var wear_ok: bool = s.truck(0).wrap == "stripe" and town.trucks[0].wrap == "stripe" and w.notes["stripe"].is_visible_in_tree() \
 			and worn_note == "입는 중" and stripe.text == "벗기기" \
 			and saved != null and saved.wraps.has("stripe") and saved.truck(0).wrap == "stripe"
-	m.screen.enter_small()
-	await _frames(3)
-	var small_ok: bool = not m.is_full() and town.trucks[0].wrap == "stripe"
-	_click(town.building_rects()["tuning"].get_center())
-	await _frames(3)
-	var back_ok: bool = m.is_full() and w.is_visible_in_tree()   # 튜닝숍은 마지막에 보던 칸으로
+	await Walk.to_small(self, m)
+	var small_ok: bool = not m.is_full() and town.trucks[0].wrap == "stripe" and town.trucks[0].is_visible_in_tree()
+	await Walk.open_building(self, m, "wrap")   # 마을 랩핑샵 = 튜닝숍 [랩핑] 칸
+	var back_ok: bool = m.is_full() and w.is_visible_in_tree()
 	_click(stripe.get_global_rect().get_center())
 	await _frames(2)
 	var off_ok: bool = s.truck(0).wrap == "" and town.trucks[0].wrap == "" and stripe.text == "입히기" and not w.notes["stripe"].visible
 	_report(wear_ok and small_ok and back_ok and off_ok,
-			"② [입히기] → 내 트럭 랩핑 '%s' (TruckState.wrap·저장, 큰 화면·띠 같은 트럭), '%s' + [벗기기] → 랩핑 없음 → [%s]" % [worn_wrap, worn_note, stripe.text])
+			"② [입히기] → 내 트럭 랩핑 '%s' (TruckState.wrap·저장, 큰 화면·작은 창 같은 트럭), '%s' + [벗기기] → 랩핑 없음 → [%s]" % [worn_wrap, worn_note, stripe.text])
 
 	# 2호차 탭 → 보조 트럭에만
 	_agency_with_helpers(b, s, 1)
@@ -189,7 +188,7 @@ func _wrap_tab(b: Balance) -> void:
 	await _frames(2)
 	var helper_ok: bool = p.truck == 1 and w._truck == 1 and s.truck(1).wrap == "stripe" and s.truck(0).wrap == "" \
 			and town.trucks.size() == 2 and town.trucks[1].wrap == "stripe" and town.trucks[0].wrap == "" and stripe.text == "벗기기"
-	_report(helper_ok, "② 트럭 탭 [2호차] → [입히기] → 2호차만 랩핑 (띠 2호차 '%s', 내 트럭 '%s'), 미리 보기는 2호차 색" % [
+	_report(helper_ok, "② 트럭 탭 [2호차] → [입히기] → 2호차만 랩핑 (운전 화면 2호차 '%s', 내 트럭 '%s'), 미리 보기는 2호차 색" % [
 			town.trucks[1].wrap if town.trucks.size() > 1 else "?", town.trucks[0].wrap])
 	await _close(m)
 
@@ -215,8 +214,7 @@ func _record_tab(b: Balance) -> void:
 	await _frames(3)
 
 	# 도감: 튜닝숍 [세팅] 적재함을 진짜로 돌려 잡옵이 나올 때까지 (나오면 고르지 않아도 칸이 채워짐)
-	_click(m.town.building_rects()["tuning"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "tuning")
 	var st = p.setting
 	_click(p.setting_tab_button.get_global_rect().get_center())
 	await _frames(2)
@@ -325,8 +323,7 @@ func _reward_wraps(b: Balance) -> void:
 			and _count_notice(town, two) == 1 and _count_notice(town, "업적 달성: 쓸 만한 엔진") == 0 and _count_notice(town, "업적 달성: 튜닝에 빠지다") == 0
 	_report(group_ok, "⑦ 한 프레임에 업적 2개 (+10·+15) → 알림 하나 '%s' (하나씩 따로 안 뜸)" % two)
 
-	_click(town.building_rects()["tuning"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "tuning")
 	m.suspense_scale = 0.05
 	_seed_for(m, Enhance.Result.SUCCESS, 17)
 	_click(p._enhance_button.get_global_rect().get_center())
@@ -343,7 +340,7 @@ func _reward_wraps(b: Balance) -> void:
 	await _frames(2)
 	var gold_wear: bool = s.truck(0).wrap == "gold18" and town.trucks[0].wrap == "gold18"
 	_report(gold_ok and gold_card_ok and gold_wear,
-			"⑦ [강화] 클릭 +17 → +18 성공 → 알림 '%s', [랩핑] 골드 +18 [입히기] → 띠 트럭 '%s'" % [gold_note.replace("\n", " / "), town.trucks[0].wrap])
+			"⑦ [강화] 클릭 +17 → +18 성공 → 알림 '%s', [랩핑] 골드 +18 [입히기] → 운전 화면 트럭 '%s'" % [gold_note.replace("\n", " / "), town.trucks[0].wrap])
 
 	_click(p.engine_tab_button.get_global_rect().get_center())
 	await _frames(2)
@@ -364,7 +361,7 @@ func _reward_wraps(b: Balance) -> void:
 	var band_wear: bool = s.truck(0).wrap == "bandage" and town.trucks[0].wrap == "bandage" and saved != null \
 			and saved.wraps.has("gold18") and saved.wraps.has("bandage") and saved.truck(0).wrap == "bandage" and saved.achievements_done.has("first_destroy")
 	_report(band_ok and band_wear,
-			"⑦ [강화] 클릭 +18 → 퍼짐 → 알림 '%s', [랩핑] 반창고 [입히기] → 띠 트럭 '%s', 저장에 랩핑·업적" % [band_note.replace("\n", " / "), town.trucks[0].wrap])
+			"⑦ [강화] 클릭 +18 → 퍼짐 → 알림 '%s', [랩핑] 반창고 [입히기] → 운전 화면 트럭 '%s', 저장에 랩핑·업적" % [band_note.replace("\n", " / "), town.trucks[0].wrap])
 	await _close(m)
 
 
@@ -396,8 +393,7 @@ func _upgrades(b: Balance) -> void:
 	var s: GameState = m.state
 	s.money = Upgrade.price(b, s, "box") * 3 / 2   # 준비: 첫 레벨 셋은 다 살 수 있고 구역 Lv1을 산 뒤엔 Lv2가 모자람 (json 0.19: Lv1 중 적재함이 가장 비쌈)
 	await _frames(2)
-	_click(m.town.building_rects()["depot"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "depot")
 	var d = m.panel.driver
 	_click(d.depot_page_button.get_global_rect().get_center())
 	await _frames(3)
@@ -472,8 +468,7 @@ func _upgrade_lap(b: Balance) -> void:
 	for id: String in Upgrade.IDS:
 		s.money += Upgrade.price(b, s, id)   # 준비: 첫 레벨 셋 다 살 돈
 	await _frames(2)
-	_click(m.town.building_rects()["tuning"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "tuning")
 	var hour0: String = p._income.text
 	var hourly0 := Trip.hourly_income(b, s, 0)
 	_click(p.setting_tab_button.get_global_rect().get_center())
@@ -511,14 +506,6 @@ func _upgrade_lap(b: Balance) -> void:
 	_report(bought and cargo_ok and frac_ok and hour_ok,
 			"④ 업그레이드 3개 (클릭) 산 뒤 화면 = 계산: [세팅] 적재함 '%s' → '%s' (Trip.cargo %s → %s, 소수 한 자리), 튜닝숍 '%s' → '%s' (Trip.hourly_income)" % [
 			cargo_text0.get_slice("\n", 0), cargo_text1.get_slice("\n", 0), Fmt.num(cargo0, 1), Fmt.num(cargo1, 1), hour0, hour1])
-
-	# 대리점 뒤: 시내 정차할 곳 = ceil(Trip.cargo) (기본 적재함 +1이 시내 배수만큼 남음)
-	_agency_with_helpers(b, s, 0)
-	await _frames(3)
-	var spots: int = m.town._houses.size()
-	var plain := ceili(b.base_cargo * float(b.routes["city"]["stops_mult"]))   # 업그레이드 없을 때
-	var city_ok: bool = m.town.city and spots == ceili(Trip.cargo(b, s, 0)) and spots > plain and Upgrade.level(s, "box") == 1
-	_report(city_ok, "④ 대리점 뒤 시내 정차할 곳 %d곳 = ceil(Trip.cargo %s) (업그레이드 없으면 %d곳, 효과 유지)" % [spots, Fmt.num(Trip.cargo(b, s, 0), 1), plain])
 	await _close(m)
 
 
@@ -543,8 +530,7 @@ func _fit_all(b: Balance, en: bool) -> Array:
 	s.junk_seen[Stats.cell("junk_gloss", 3)] = 2
 	s.junk_triples.append(Stats.cell("junk_gloss", 3))
 	await _frames(2)
-	_click(m.town.building_rects()["depot"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "depot")
 	for size: Vector2i in FIT_SIZES:
 		root.size = size
 		await _frames(3)
@@ -710,10 +696,10 @@ func _collect_labels(node: Node, out: Array) -> void:
 		_collect_labels(c, out)
 
 
-## 큰 화면 한 칸이 창 안이고 동네·[작게]·[설정]과 안 겹치나. shown = 그 칸에서 꼭 보여야 하는 것들이 보이나
+## 큰 화면 한 칸이 캔버스(정수배 3 이상) 안이고 [뒤로]·[작게]·[설정]과 안 겹치나. shown = 그 칸에서 꼭 보여야 하는 것들이 보이나
 func _fit(m: Node, bad: Array, what: String, size: Vector2i, shown: bool) -> void:
 	var pr: Rect2 = m.panel.get_global_rect()
-	if not shown or not Rect2(Vector2.ZERO, Vector2(size)).encloses(pr) or pr.intersects(m.town.area()) \
+	if not shown or m.canvas_scale < 3 or not m.canvas_rect.encloses(pr) or pr.intersects(m.back_button.get_global_rect()) \
 			or pr.intersects(m.small_button.get_global_rect()) or pr.intersects(m.settings_button.get_global_rect()):
 		bad.append("%s %dx%d %s%s" % [what, size.x, size.y, pr, "" if shown else " (보여야 할 줄이 안 보임)"])
 
@@ -741,16 +727,16 @@ func _untranslated(x: String) -> bool:
 	return _hangul.search(x) != null
 
 
-## 작은 화면 크기로 띄움 (현지 시각 고정, 게임 시간은 멈춤, 급송 벨 끔)
+## 작은 창 크기로 띄움 (현지 시각 고정, 게임 시간은 멈춤, 급송 벨 끔)
 func _launch(b: Balance) -> Node:
 	Engine.time_scale = 1.0
-	root.size = Feel.SMALL_SIZE
+	root.size = Feel.SMALL_CANVAS
 	var m: Node = load(MAIN_SCENE).instantiate()
 	m.save_path = TEST_SAVE   # 진짜 저장 파일은 건드리지 않음
 	m.now_local_override = now
 	root.add_child(m)
 	m.screen.mode_changed.connect(func(mode):
-		root.size = Feel.SMALL_SIZE if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
+		root.size = Feel.SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
 	m.state.rush_enabled = false   # 벨이 난수·아이콘을 끼우지 않게
 	Engine.time_scale = 0.0
 	await _frames(3)

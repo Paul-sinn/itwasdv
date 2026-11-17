@@ -3,7 +3,7 @@
 ## 여기 숫자는 바꿔도 돈 계산에는 영향이 없다.
 extends RefCounted
 
-# --- 트럭 그림 (트럭 자기 좌표. 동네에서는 TOWN_TRUCK_SCALE 배, 동네를 확대하면 같이 커짐) ---
+# --- 트럭 옆모습 (튜닝숍 [랩핑] 미리 보기 Truck.draw_body. 트럭 자기 좌표) ---
 const TRUCK_SIZE := Vector2(44, 22)
 const WHEEL_RADIUS := 4.5
 
@@ -23,19 +23,59 @@ const PAYOUT_RISE := 24.0        ## 위로 올라가는 거리 (픽셀)
 const PAYOUT_DURATION := 1.2     ## 사라지기까지 초
 const PAYOUT_FONT_SIZE := 13
 
-# --- 투명 창 (5단계) ---
-const CLICK_REGION_INTERVAL := 1.0 / 30.0  ## 클릭 받는 영역(=보이는 영역)을 몇 초마다 고치나
-const WINDOW_RECHECK_SECONDS := 2.0        ## 작업표시줄 위치·화면 크기가 바뀌었나 몇 초마다 보나
-const TEXT_OUTLINE_SIZE := 4               ## 바탕화면 위에서도 글자가 읽히게 두르는 테두리
+# --- 글자 테두리 (그림 위에서도 글자가 읽히게) ---
+const TEXT_OUTLINE_SIZE := 4
 const COLOR_TEXT_OUTLINE := Color(0.05, 0.06, 0.08, 0.9)
 
-# --- v1: 화면 두 개 (창 담당. 이 칸만 고친다) ---
-const SMALL_SIZE := Vector2i(480, 220)        ## 작은 화면 크기 (사용자 결정 2026-11-10)
-const BIG_WINDOW_SIZE := Vector2i(1600, 900)      ## 큰 화면 "창 모드"의 처음 크기 (사용자 결정 2026-11-10)
-const BIG_WINDOW_MIN_SIZE := Vector2i(1280, 720)  ## 큰 화면 "창 모드"에서 이보다 작게 못 줄임 (사용자 결정 2026-11-10)
-const WINDOWED_FULL_SIZE := BIG_WINDOW_SIZE       ## --windowed 개발용 창에서 큰 화면 대신 쓰는 크기
+# --- v10a: 창 틀 (UI_PLAN 4장·9.1). 그림은 작은 캔버스에 그려 정수배로 키움, 글자는 원래 해상도 ---
+const SMALL_CANVAS := Vector2i(180, 270)   ## 작은 세로 창 캔버스 (1배 = 창 크기)
+const BIG_CANVAS := Vector2i(480, 270)     ## 큰 가로 화면 캔버스
+const SMALL_SCALES := [1, 2]               ## [초안] 작은 창 크기 단계 (1배 180x270 / 2배 360x540)
+const BIG_MIN_SCALE := 2                   ## 큰 화면 가장 작게 2배 (960x540)
+const DRAG_START_PX := 6.0                 ## [초안] 작은 창: 누른 채 이만큼(화면 픽셀) 움직이면 옮기기
+const TAP_MAX_SECONDS := 0.5               ## [초안] 작은 창: 안 움직이고 이 시간 안에 떼면 누르기 (큰 화면). 더 길면 아무 일 없음
+const WINDOW_RECHECK_SECONDS := 2.0        ## 작은 창이 화면 밖으로 나갔나(해상도·모니터 바뀜) 몇 초마다 보나
+const COLOR_LETTERBOX := Color(0, 0, 0)    ## 큰 화면 정수배로 남는 곳 (무늬 없음)
 const TRAY_ICON_SIZE := 32                    ## 알림 영역 아이콘 그림 크기 (픽셀. Windows가 알아서 줄여 그림)
 const TRAY_MENU_DELAY := 0.3                  ## 아이콘 오른쪽 클릭 뒤 메뉴를 띄우기까지 초 (버튼을 뗀 뒤에 뜨게)
+## 큰 화면 글자 배수 = 정수배 × 이 값 (캔버스 높이가 270으로 같아도 큰 화면은 정보가 많아 글자를 작게). 작은 창은 정수배 그대로
+const BIG_TEXT_PER_SCALE := 0.55
+
+# --- v10a: 운전 화면 도형 (캔버스 좌표. 작은 창 180 폭·큰 화면 480 폭 둘 다, 높이 270) ---
+const HORIZON_Y := 120.0                   ## 지평선 (하늘 아래 끝)
+const ROAD_TOP_WIDTH := 16.0               ## 지평선에서 길 폭
+const ROAD_BOTTOM_WIDTH := 150.0           ## 화면 아래 끝에서 길 폭
+const ROAD_DASH := Vector2(3, 14)          ## 가운데 점선 하나 (폭, 길이)
+const ROAD_DASH_GAP := 14.0
+const ROAD_DASH_SPEED := 30.0              ## 점선이 다가오는 빠르기 (캔버스 픽셀/초. 진짜 배수는 v10b)
+const TRUCK_REAR_SIZE := Vector2(48, 40)   ## 트럭 뒷모습 짐칸 (폭, 높이)
+const TRUCK_REAR_BOTTOM := 262.0           ## 트럭 바퀴 바닥 (캔버스 y)
+const PAYOUT_ABOVE_TRUCK := 6.0            ## "+돈"이 트럭 위 몇 칸에서 떠오르나
+const COLOR_SKY := Color(0.42, 0.62, 0.86)
+const COLOR_HILL := Color(0.30, 0.52, 0.36)
+const COLOR_TRUCK_LIGHT := Color(0.95, 0.20, 0.18)   ## 뒷모습 브레이크등
+const DRIVE_HUD_POS := Vector2(6, 4)       ## 왼쪽 위 글자 줄 (캔버스 좌표)
+const DRIVE_ICON_RIGHT_TOP := Vector2(-4, 4)   ## 아이콘 줄 오른쪽 위 (캔버스 오른쪽 끝에서). 큰 화면은 위 버튼 줄 아래로
+const DRIVE_BOTTOM_LEFT := Vector2(6, -6)  ## 왼쪽 아래 글자 (다음 할 일·장거리, 캔버스 아래 끝에서)
+
+# --- v10a: 마을 화면 (캔버스 480x270 좌표) ---
+## 건물 자리: 정비소·튜닝숍·랩핑샵·물류센터 + 창업 뒤 사무실 (UI_PLAN 5.4). 마우스 올리면 빛남 + 이름표
+const VILLAGE_SPOTS := {
+	"car_center": Rect2(24, 104, 80, 70), "tuning": Rect2(116, 104, 80, 70), "wrap": Rect2(208, 104, 80, 70),
+	"depot": Rect2(300, 94, 80, 80), "office": Rect2(392, 98, 70, 76),
+}
+const VILLAGE_ROAD := Rect2(0, 184, 480, 22)
+const COLOR_WRAP_SHOP := Color(0.85, 0.42, 0.30)
+## 처음 말풍선 "건물을 눌러보세요": 위쪽 가운데 자리와 꼬리 끝 (튜닝숍 위)
+const HINT_POS := Vector2(156, 74)
+const HINT_TAIL_TIP := Vector2(156, 102)
+const HINT_TAIL_HALF := 5.0
+
+# --- v10a: 가게 화면 (지금 건물 화면을 그대로 띄우고, 왼쪽 절반은 NPC 자리 도형. 새 가게 틀은 v10c) ---
+const SHOP_NPC_RECT := Rect2(70, 70, 90, 150)    ## NPC 자리 (캔버스 좌표)
+const SHOP_COUNTER := Rect2(0, 200, 240, 70)     ## 카운터
+const COLOR_SHOP_NPC := Color(0.20, 0.20, 0.24)
+const COLOR_SHOP_COUNTER := Color(0.36, 0.26, 0.18)
 
 # --- 글자 크기 (작은 화면 기준) ---
 const HUD_FONT_SIZE := 13        ## 구석 "+N"·돈
@@ -43,14 +83,11 @@ const LABEL_FONT_SIZE := 10      ## "물류센터"
 const DEBUG_FONT_SIZE := 11      ## 디버그 줄 (전체 화면에서만, 높이 900 기준)
 
 # --- 색 (임시 그림) ---
-const COLOR_BG := Color(0.13, 0.15, 0.19)          ## 창 배경 (투명 창이 아닐 때)
-const COLOR_TOWN_GROUND := Color(0.16, 0.20, 0.18) ## 전체 화면에서 동네 바닥
+const COLOR_BG := Color(0.13, 0.15, 0.19)          ## 숫자 파일이 틀렸을 때 배경
+const COLOR_TOWN_GROUND := Color(0.16, 0.20, 0.18) ## 땅 (운전·마을 화면)
 const COLOR_ROAD := Color(0.50, 0.53, 0.58)
-const COLOR_ROAD_EDGE := Color(0.22, 0.24, 0.27)   ## 길 테두리 (바탕화면 위에서도 길이 보이게)
+const COLOR_ROAD_EDGE := Color(0.22, 0.24, 0.27)   ## 길 테두리, 건물 문
 const COLOR_DEPOT := Color(0.30, 0.45, 0.70)
-const COLOR_HOUSE := Color(0.75, 0.52, 0.30)
-const COLOR_HOUSE_ROOF := Color(0.60, 0.25, 0.20)
-const COLOR_DOOR := Color(0.36, 0.22, 0.14)
 const COLOR_TRUCK_BOX := Color(0.92, 0.92, 0.90)
 const COLOR_TRUCK_CAB := Color(0.95, 0.75, 0.20)
 const COLOR_WHEEL := Color(0.10, 0.10, 0.10)
@@ -61,14 +98,13 @@ const COLOR_DIM := Color(0.65, 0.68, 0.72)
 const COLOR_DEBUG := Color(0.60, 0.80, 1.00)
 const COLOR_ERROR := Color(1.0, 0.45, 0.45)
 
-# --- 퍼짐 연기 (트럭 자기 좌표) ---
+# --- 퍼짐 연기 (캔버스 좌표, 트럭 짐칸 위에서) ---
 const SMOKE_LIFE := 1.6          ## 한 덩이가 사라지기까지 (초)
 const SMOKE_RISE := 34.0         ## 사라질 때까지 올라가는 거리 (픽셀)
 const SMOKE_SIZE := Vector2(5.0, 12.0)  ## 처음 반지름 → 마지막 반지름
 const COLOR_SMOKE := Color(0.40, 0.40, 0.43, 0.85)  ## 작은 화면에서도 보이게 진하게
 
 # --- 차고 (v0 패널 크기. 전체 화면에서는 GARAGE_SCALE × 화면 배수로 키움) ---
-const TRUCK_CLICK_PADDING := 4.0 ## 트럭 둘레 "보이는 곳" 여유 (픽셀)
 const PANEL_WIDTH := 360.0
 const PANEL_PADDING := 14.0
 const PANEL_GAP := 8.0           ## 차고 줄 사이 간격
@@ -111,7 +147,7 @@ const DESTROY_SHAKE_DURATION := 0.7
 const DESTROY_SMOKE_BURST := 14       ## 퍼짐 순간 한 번에 나오는 연기 덩이 수
 const DESTROY_TEXT_SIZE := 30         ## 빨간 "엔진 퍼짐!" 글자 크기
 
-# --- 복귀 팝업 (작은 화면 480x220 안에 들어가는 크기) ---
+# --- 복귀 팝업 (큰 화면 가운데) ---
 const POPUP_WIDTH := 380.0
 const POPUP_MAIN_SIZE := 18      ## "자리 비운 N시간 동안 +금액"
 const POPUP_NOTE_SIZE := 12      ## 아래 설명 한 줄
@@ -119,36 +155,8 @@ const POPUP_NOTE_SIZE := 12      ## 아래 설명 한 줄
 # --- 치트 (디버그 실행일 때만) ---
 const CHEAT_TIME_SCALE := 60.0   ## F2: 시간 몇 배속
 
-# --- v1: 작은 화면 동네 (동네 담당. 이 칸과 위쪽 기존 칸을 고친다) ---
-const TOWN_HOUSES := 5            ## 꼬불길 가의 집 수 (사용자 결정 2026-11-10). 배송 N건은 이 집들에 나눠 대응
-## 화면 트럭은 계산 쪽 한 바퀴 진행을 따라 물류센터 → 마지막 집 → 물류센터를 돈다 (짐 싣는 동안은 물류센터).
-## 그래서 강화·세팅으로 빨라지면 같이 빨라지고, 한 바퀴를 이 초보다 빨리 돌지는 않는다 (= 화면 트럭 속도 상한)
-const TOWN_DRIVE_SECONDS_MIN := 8.0
-
-## 동네 설계 크기 = 작은 화면 크기. 아래 좌표는 전부 이 안 (왼쪽 위가 0,0).
-## 전체 화면에서는 이 동네를 통째로 확대해서 보여준다.
-const TOWN_SIZE := Vector2(480, 220)
-## 꼬불길: 물류센터 앞에서 시작해 가로·세로로 꺾이는 점들 (마지막 점 = 막다른 길 끝)
-const TOWN_ROAD: Array[Vector2] = [
-	Vector2(62, 200), Vector2(458, 200), Vector2(458, 134),
-	Vector2(38, 134), Vector2(38, 68), Vector2(446, 68),
-]
-const TOWN_ROAD_CORNER := 22.0    ## 모서리 둥글게 깎는 반지름
-const TOWN_ROAD_WIDTH := 9.0
-## 집 자리: 길 가운데 선 위의 점 (트럭이 서는 곳). 집은 그 뒤(위)에 선다. 물류센터에서 가까운 순서
-const TOWN_HOUSE_SPOTS: Array[Vector2] = [
-	Vector2(200, 200), Vector2(360, 200), Vector2(250, 134), Vector2(240, 68), Vector2(430, 68),
-]
-const TOWN_HOUSE_SIZE := Vector2(30, 22)   ## 벽
-const TOWN_ROOF_HEIGHT := 12.0
-const TOWN_ROOF_OVERHANG := 3.0
-const TOWN_DEPOT_RECT := Rect2(8, 150, 58, 46)
-const TOWN_TRUCK_SCALE := 0.6     ## 트럭 그림(TRUCK_SIZE) 배수
-const TOWN_TRUCK_LIFT := 3.0      ## 바퀴 바닥이 길 가운데 선보다 얼마나 아래 (길 위에 올라탄 느낌)
-const TOWN_HUD_POS := Vector2(8, 4)   ## 구석 "+N"·돈
-
-# --- v1: 전체 화면 (동네 담당) ---
-const FULL_REF_SIZE := Vector2(1600, 900)  ## 글자·간격은 이 창 크기 기준. 창이 크면 비례해서 키움 (높이·폭 중 덜 큰 쪽)
+# --- 큰 화면 건물 화면·설정·대화 창 크기 ---
+const FULL_REF_SIZE := Vector2(1600, 900)  ## 글자·간격은 캔버스가 이 크기일 때 기준. 크면 비례해서 키움 (높이·폭 중 덜 큰 쪽)
 const FULL_UI_SCALE_MIN := 0.75
 const FULL_UI_SCALE_MAX := 2.0
 const FULL_MARGIN := 28.0         ## 창 가장자리·동네·차고 사이 간격 (높이 900 기준)
@@ -156,7 +164,6 @@ const GARAGE_SCALE := 1.5         ## 전체 화면 차고 = v0 패널의 몇 배
 const SETTINGS_WIDTH := 300.0     ## [설정] 화면 폭 (v0 패널 크기 기준, 차고와 같은 배수로 키움)
 const SETTINGS_PANEL_WIDTH := 440.0   ## v8b [설정] 세 묶음 화면 폭 (같은 기준. 요일 고르기·NPC 창은 SETTINGS_WIDTH 그대로)
 const SETTINGS_ROW_GAP := 3.0          ## v8b [설정] 표 줄 사이 (1280x720에 세 묶음이 다 들어가게 촘촘히)
-const FULL_TOWN_TEXT_MAX := 2.5   ## 동네를 확대해도 동네 글자("+N"·돈·+금액)는 이 배수(× 화면 배수)까지만
 
 
 # --- v3: 스페어 엔진 ---
@@ -183,12 +190,10 @@ const SETTING_FLASH_DURATION := 0.5
 const SETTING_COLUMN_GAP := 10        ## 고르는 화면 두 칸 사이
 
 # --- v5: 기사 레벨·다음 할 일·물류센터 ---
-const TOWN_QUEST_POS := Vector2(8, 22)   ## 작은 화면 "다음 할 일" 한 줄 왼쪽 위 (구석 "+N"·돈 아래)
-const QUEST_FONT_SIZE := 10              ## 그 줄 글자 (작은 화면 기준)
+const QUEST_FONT_SIZE := 10              ## 큰 운전 화면 "다음 할 일" 줄 글자
 const COLOR_LEVEL := Color(0.55, 0.80, 1.0)   ## "Lv.N"
 const COLOR_QUEST := Color(0.85, 0.88, 0.92)  ## "다음 할 일" 줄
-## 알림 (할 일 끝·레벨업·만렙·강화 첫 달성): 동네 오른쪽 위에 작게, 하나씩 차례로 (기획서: 방해되지 않게)
-const NOTICE_RIGHT_TOP := Vector2(472, 4)     ## 알림 오른쪽 위 끝 (동네 설계 좌표. 오른쪽에 맞춤)
+## 알림 (할 일 끝·레벨업·만렙·강화 첫 달성): 큰 화면 오른쪽 위 아이콘 왼쪽에 작게, 하나씩 차례로 (기획서: 방해되지 않게)
 const NOTICE_FONT_SIZE := 11
 const NOTICE_SECONDS := 2.5       ## 알림 하나가 떠 있는 시간 (진짜 시간)
 const NOTICE_FADE := 0.25         ## 나타나기·사라지기 시간
@@ -200,27 +205,19 @@ const XP_BAR_HEIGHT := 10.0
 const COLOR_XP_BAR := Color(0.35, 0.62, 1.0)
 const COLOR_XP_BAR_BG := Color(0.22, 0.24, 0.28)
 
-# --- v6a: 띠의 건물 (튜닝숍·물류센터·카센터) + 작은 버튼, 큰 화면 건물 화면 ---
-## 건물 자리 (동네 설계 좌표). 물류센터는 TOWN_DEPOT_RECT. 튜닝숍·카센터는 가운데 길(y 134) 위에 나란히
-## (맞붙어 있어서 보이는 곳 사각형 하나로 합쳐짐 → 작은 화면 사각형 수를 안 늘림)
-const TOWN_TUNING_RECT := Rect2(60, 84, 64, 44)
-const TOWN_CAR_CENTER_RECT := Rect2(126, 84, 64, 44)
+# --- v6a: 건물 색·빛남·이름표 (v10a부터 마을 화면), 건물 화면 NPC ---
 const COLOR_TUNING := Color(0.62, 0.30, 0.55)
 const COLOR_CAR_CENTER := Color(0.28, 0.56, 0.42)
 const BUILDING_DOOR_SIZE := Vector2(0.35, 0.45)   ## 문 크기 (건물 폭·높이의 몇 배)
 const BUILDING_DOOR_RIGHT := 0.45                 ## 문 왼쪽 끝 = 건물 오른쪽 끝에서 폭의 몇 배 안쪽
-const SIGN_TOP := 4.0                ## 간판 글자 위쪽 여백 (설계 좌표)
+const SIGN_TOP := 4.0                ## 간판 글자 위쪽 여백 (캔버스 좌표)
 ## 마우스를 올린 건물: 둘레 빛 + 밝게 + 위에 이름표
-const BUILDING_GLOW_PX := 2.0        ## 둘레 빛 두께 (설계 좌표)
+const BUILDING_GLOW_PX := 2.0        ## 둘레 빛 두께 (캔버스 좌표)
 const COLOR_BUILDING_GLOW := Color(1.0, 0.92, 0.55)
-const BUILDING_GLOW_LIGHTEN := 0.25  ## 건물 색을 이만큼 밝게 (작은 버튼에 마우스를 올렸을 때도)
+const BUILDING_GLOW_LIGHTEN := 0.25  ## 건물 색을 이만큼 밝게
 const NAME_TAG_FONT_SIZE := 12
-const NAME_TAG_GAP := 2.0            ## 이름표와 건물 사이 (설계 좌표)
+const NAME_TAG_GAP := 2.0            ## 이름표와 건물 사이 (캔버스 좌표)
 const COLOR_NAME_TAG := Color(1.0, 0.95, 0.75)
-## 작은 버튼 [강화] (구석 "+N"·돈·Lv 줄 끝 → 튜닝숍)
-const TOWN_BUTTON_FONT_SIZE := 11
-const TOWN_BUTTON_PAD := Vector2(5, 1)   ## 버튼 안 여백 (좌우, 위아래)
-const TOWN_BUTTON_RADIUS := 3
 ## 큰 화면 건물 화면 NPC (임시 사각형 얼굴. 크기는 v0 패널 기준)
 const NPC_FACE_SIZE := 34.0
 const NPC_FACE_COLORS := {
@@ -229,11 +226,7 @@ const NPC_FACE_COLORS := {
 	"master": Color(0.40, 0.90, 1.0), "insurer": Color(0.55, 0.85, 1.0), "magician": Color(0.74, 0.45, 1.0), "dealer": Color(0.80, 0.62, 0.35),
 }
 
-# --- v6-bal: 처음 켰을 때 말풍선 "건물을 눌러보세요" (작은 화면에서만, 건물·작은 버튼을 한 번 누를 때까지) ---
-## 튜닝숍·카센터 아래, 가운데 길 밑 빈자리 (왼쪽 물류센터·오른쪽 집 사이). 꼬리는 위로 튜닝숍을 가리킴
-const HINT_POS := Vector2(124, 143)        ## 말풍선 위쪽 가운데 (동네 설계 좌표)
-const HINT_TAIL_TIP := Vector2(92, 130)    ## 꼬리 끝 (튜닝숍 아래 가운데)
-const HINT_TAIL_HALF := 5.0                ## 꼬리 밑변 반 폭
+# --- v6-bal: 처음 말풍선 "건물을 눌러보세요" (v10a부터 마을 화면, 건물을 한 번 누를 때까지. 자리는 위 마을 칸) ---
 const HINT_FONT_SIZE := 11
 const HINT_PAD := Vector2(6, 2)            ## 말풍선 안 여백 (좌우, 위아래)
 const HINT_RADIUS := 5
@@ -258,77 +251,38 @@ const COLOR_RUSH_BUTTON := Color(0.90, 0.42, 0.20)   ## 전화 아이콘 바탕
 const COLOR_RUSH_BAR_BG := Color(0.55, 0.25, 0.12)   ## 남은 시간 막대 (지나간 쪽)
 const COLOR_RUSH_LEFT := Color(1.0, 0.65, 0.40)      ## 구석 줄 "급송 N건 남음"
 
-# --- v6b: 명장·보험 (v9: 튜닝숍 [방문] 칸, 주간 전화 요일 창, 강화 칸 보험 줄, 띠의 튜닝숍 표시) ---
+# --- v6b: 명장·보험 (v9: 튜닝숍 [방문] 칸, 주간 전화 요일 창, 강화 칸 보험 줄, 마을의 튜닝숍 표시) ---
 const COLOR_MASTER := Color(0.40, 0.90, 1.0)          ## 명장 글자·방문 중 튜닝숍 테두리
 const COLOR_INSURED := Color(0.55, 0.85, 1.0)         ## "퍼져도 단계 유지"·"보험 덕분에 살았어요"
-## 방문 중 띠의 튜닝숍 테두리 두께 (설계 좌표). 건물 가장자리를 가운데로 그려서 바깥 절반이 빛남 두께(보이는 곳) 안에 들어감
+## 방문 중 마을 튜닝숍 테두리 두께 (캔버스 좌표). 건물 가장자리를 가운데로 그림
 const MASTER_MARK_WIDTH := BUILDING_GLOW_PX * 2.0
 const CALL_DAY_BUTTON_SIZE := 14                      ## 주간 전화 요일 창의 요일 버튼 글자 (v0 패널 크기 기준)
 
-# --- v7a: 대리점 창업 줄, 띠의 보조 트럭 ---
+# --- v7a: 대리점 창업 줄, 보조 트럭 ---
 const AGENCY_FOUND_ARM_SECONDS := 3.0      ## [창업]을 한 번 누른 뒤 이 시간 안에 또 눌러야 창업 (진짜 시간)
 ## 보조 트럭 짐칸 색 (2호차, 3호차 순. 내 트럭은 COLOR_TRUCK_BOX). 그림은 내 트럭과 같고 색만 다름
 const HELPER_TRUCK_COLORS := [Color(0.45, 0.75, 0.95), Color(0.95, 0.55, 0.45)]
 
-# --- v7a U2: 대리점 사무실 (띠의 네 번째 건물 + 큰 화면 사무실 화면), 구석 줄 "시내 N위" ---
-## 사무실 자리 (동네 설계 좌표): 가운데 길(y 134)과 아래 길(y 200) 사이, 아래 길 집 두 채(x 200·360) 사이. 창업 뒤에만
-const TOWN_OFFICE_RECT := Rect2(262, 146, 64, 44)
+# --- v7a U2: 대리점 사무실 (마을 다섯 번째 건물, 창업 뒤에만), 구석 줄 "시내 N위" ---
 const COLOR_OFFICE := Color(0.72, 0.56, 0.22)
 const COLOR_RANK := Color(1.0, 0.72, 0.45)            ## 구석 줄 "시내 N위"
 const COLOR_RANK_FIRST := Color(1.0, 0.55, 0.20)      ## 순위표 내 줄이 1위일 때 (보통 내 줄은 COLOR_STAR)
 const COLOR_LOCKED := Color(0.45, 0.47, 0.50)         ## 잠긴 순위표 줄 (지역·전국·세계)
 const OFFICE_ROW_SIZE := 12                           ## 순위표·세율표 한 줄 글자 (v0 패널 기준. 11줄이 1280x720에 들어가게)
 
-# --- v7-bal: 띠 오른쪽 위 아이콘 (편지봉투 = NPC가 온 날, 전화 = 급송 벨), NPC 대화 창 ---
+# --- v7-bal: 오른쪽 위 아이콘 (편지봉투 = NPC가 온 날, 전화 = 급송 벨), NPC 대화 창 ---
 ## 오른쪽 끝부터 편지봉투 → 전화 순으로 붙여 놓음 (보이는 것만). 알림은 그 왼쪽에 오른쪽 맞춤
-const TOWN_ICON_RIGHT_TOP := Vector2(472, 4)   ## 아이콘 줄 오른쪽 위 끝 (동네 설계 좌표)
-const TOWN_ICON_SIZE := Vector2(24, 18)        ## 아이콘 하나 (작은 화면 기준. 큰 화면은 동네 글자 배수만큼)
+const TOWN_ICON_SIZE := Vector2(24, 18)        ## 아이콘 하나 (글자 배수 1일 때. 글자 배수만큼 키움)
 const TOWN_ICON_GAP := 4.0                     ## 아이콘 사이·아이콘과 알림 사이
 const TOWN_ICON_BAR := 0.14                    ## 전화 아이콘 아래 남은 시간 막대 높이 (아이콘 높이의 몇 배)
 const COLOR_LETTER := Color(0.97, 0.93, 0.82)       ## 편지봉투 종이
 const COLOR_LETTER_LINE := Color(0.45, 0.36, 0.25)  ## 봉투 테두리·덮개 선
 const COLOR_ALERT := Color(0.92, 0.22, 0.20)        ## 느낌표 동그라미
 
-# --- v7-bal U3: 시내 (창업 뒤 = Trip.route_id "city"). 같은 꼬불길에 작은 집·회사 건물이 촘촘히, 뒤쪽 빌딩 실루엣 ---
-## 시내 집 자리를 놓는 길 구간 [길 y, 시작 x, 끝 x] (물류센터에서 가까운 순, 시작 → 끝 = 트럭이 가는 쪽).
-## 집 가운데가 이 안에 옴. 물류센터·사무실·튜닝숍·카센터·모서리를 피함. 정차할 곳 수만큼 구간 길이를 이어 붙여 고르게 나눔
-const CITY_SPANS := [[200.0, 84.0, 246.0], [200.0, 342.0, 425.0], [134.0, 425.0, 205.0], [68.0, 64.0, 440.0]]
-## 시내 집·회사 건물의 가장 큰 크기. 정차할 곳이 많아 간격이 좁으면 폭만 (간격 − CITY_HOUSE_GAP)으로 줄임
-## (적재량 옵션 없음 40곳: 간격 약 21 → 집 18, 적재량 3줄 최고 등급 66곳: 간격 약 12.7 → 9.7)
-const CITY_HOUSE_SIZE := Vector2(20, 22)     ## 시내 집 (지붕 포함 바깥 크기. 동네 집보다 작게)
-const CITY_HOUSE_GAP := 3.0                  ## 이웃한 집 사이 가장 좁은 틈
-const CITY_ROOF_HEIGHT := 8.0
-const CITY_ROOF_OVERHANG := 2.0
-const CITY_COMPANY_SIZE := Vector2(18, 25)   ## 회사 건물 (지붕 없이 높은 상자 + 창문)
-const CITY_COMPANY_EVERY := 3                ## 정차할 곳 세 곳마다 하나가 회사 건물 (2, 5, 8, …번째)
-const CITY_WINDOW := Vector2(4, 3)           ## 회사 건물 창문 하나 (2줄씩, 위에서부터 CITY_WINDOW_GAP 간격)
-const CITY_WINDOW_GAP := 3.0
-const COLOR_COMPANY := Color(0.52, 0.60, 0.70)
-const COLOR_COMPANY_WINDOW := Color(0.95, 0.88, 0.55)
-## 뒤쪽 빌딩 실루엣 (위 길 뒤, 아래 끝 = 위 길 집 바닥). 띠에서도 그림 → 보이는 곳. 위 끝은 구석 줄·알림·아이콘(y 22까지) 아래
-const CITY_SKYLINE: Array[Rect2] = [
-	Rect2(0, 40, 24, 22), Rect2(24, 30, 18, 32), Rect2(42, 36, 28, 26), Rect2(70, 26, 16, 36), Rect2(86, 34, 30, 28),
-	Rect2(116, 42, 20, 20), Rect2(136, 28, 22, 34), Rect2(158, 38, 26, 24), Rect2(184, 25, 18, 37), Rect2(202, 34, 30, 28),
-	Rect2(232, 30, 20, 32), Rect2(252, 40, 26, 22), Rect2(278, 26, 22, 36), Rect2(300, 36, 28, 26), Rect2(328, 30, 18, 32),
-	Rect2(346, 42, 24, 20), Rect2(370, 28, 26, 34), Rect2(396, 36, 20, 26), Rect2(416, 25, 22, 37), Rect2(438, 34, 24, 28),
-	Rect2(462, 40, 18, 22),
-]
-const COLOR_CITY_SKYLINE := Color(0.20, 0.24, 0.33)
-const COLOR_CITY_SKY := Color(0.33, 0.42, 0.60)      ## 큰 화면 시내 하늘 (위 끝 ~ CITY_SKY_BOTTOM)
-const COLOR_CITY_GROUND := Color(0.19, 0.19, 0.22)   ## 큰 화면 시내 바닥 (동네는 COLOR_TOWN_GROUND)
-const CITY_SKY_BOTTOM := 62.0
-## 시내 화면 트럭 속도 상한 (TOWN_DRIVE_SECONDS_MIN 대신): 계산 쪽은 집 사이마다 같은 시간을 줘서, 집 사이가 먼 곳
-## (가운데 길 끝 → 위 길 첫 집 약 260px)을 짧게 달려야 함. +30·상하차 30%면 약 0.5초 → 동네 상한(8초)으로는 늦음
-const CITY_DRIVE_SECONDS_MIN := 3.0
-
-# --- v7b U1: 장거리 노선 (Trip.route_id "long"). 트럭이 물류센터 앞에서 왼쪽 화면 밖으로 나갔다가 바퀴 끝에 돌아옴 ---
-## 물류센터 앞(길 시작점, x 62)에서 왼쪽으로 이만큼 가면 트럭이 동네 밖으로 다 나감 (트럭 반 폭 약 13 + 여유)
-const LONG_EXIT_PX := 80.0
-## 장거리 한 바퀴를 동네 한 바퀴의 몇 배 길이로 보나 (나가고 들어오는 빠르기가 동네에서 달릴 때와 비슷하게. 계산 쪽 도로 ×5)
-const LONG_VIEW_LOOPS := 5.0
-## "장거리 배송 중 · N분 N초" 줄 왼쪽 위 (동네 설계 좌표): 아래 길(y 200) 밑, 트럭이 나가는 왼쪽 구석
-const TOWN_LONG_POS := Vector2(8, 204)
+# --- v7b U1: 장거리 노선. 큰 운전 화면 왼쪽 아래 "장거리 배송 중 · N분 N초" ---
 const COLOR_LONG := Color(0.62, 0.85, 1.0)
+## v9c: 세팅 노선 옵션 줄 색 (꼬리표 [장거리] / [주택가]). 노선 id → 색
+const ROUTE_COLORS := { "long": COLOR_LONG, "city": Color(0.66, 0.92, 0.62) }
 
 # --- v8a: 랩핑 (차체 색·무늬만. 코드로 그리는 임시 도형. 크기는 짐칸 폭·트럭 높이의 몇 배. Truck.draw_body) ---
 ## 랩핑 id → [짐칸 색, 운전석 색]. 없는 id(랩핑 없음, 반창고)는 트럭 원래 짐칸 색 + COLOR_TRUCK_CAB

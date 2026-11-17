@@ -1,10 +1,10 @@
-## 저장과 꺼둔 동안 자동 확인 (4단계 → v3 U2 ③). 진짜 게임 화면(main.tscn)을 작은 화면 크기로 띄워서 확인한다.
+## 저장과 꺼둔 동안 자동 확인 (4단계 → v3 U2 ③ → v10a 창 틀). 진짜 게임 화면(main.tscn)을 작은 창 크기로 띄워서 확인한다.
 ## - 껐다 켜도 상태 유지 (돈·단계·스페어·통계), 30초 자동 저장
 ## - ③ 저장 시각을 3시간 전 / 20시간 전 / 미래로 → 꺼둔 동안 돈·배송·스페어(Trip.apply_offline)가 상태에 들어가고 복귀 창에 보임
 ##   (v5: 다음 할 일은 다 끝낸 상태로 저장해 둔다. 켜자마자 할 일이 끝나면 보상 돈이 섞여서)
 ## - ③ 옛 형식(형식 2) 파일 → save.v2.json으로 남기고 새 게임 + 안내, 본 파일이 깨지면 백업에서 살리고 안내,
 ##   백업까지 깨지면 새로 시작 + 안내
-## - F3이면 저장 지움, 복귀 창은 작은 화면(480x220) 안
+## - F3이면 저장 지움, 복귀 창은 작은 창에서는 안 뜨고 큰 화면을 처음 열 때(짧게 누름) 캔버스 안
 ## 진짜 저장 파일은 건드리지 않는다 (시험용 폴더. 옛 형식 파일을 옮겨 두는 save.v2.json도 그 폴더에).
 ##
 ## 실행:
@@ -23,11 +23,13 @@ const Quest = preload("res://scripts/core/quest.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const Walk = preload("res://tests/ui_walk.gd")
 const TEST_DIR := "user://test_town_save"
 const TEST_SAVE := TEST_DIR + "/save.json"
 const OLD_KEPT := TEST_DIR + "/save.v2.json"
-const TEST_SETTINGS := "user://test_town_settings.cfg"   ## 진짜 설정 파일 말고 (읽기만 하지만 따로)
+const TEST_SETTINGS := "user://test_save_settings.cfg"   ## 진짜 설정 파일 말고 (읽기만 하지만 따로)
 const HOUR := 3600
+const FULL_SIZE := Vector2i(1600, 900)   ## 큰 화면을 열 때 창 크기 (화면 없는 실행이라 대신 바꿔 줌)
 
 var fails := PackedStringArray()
 var checks := 0
@@ -41,7 +43,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	TranslationServer.set_locale("ko")   # 아래에서 한국어 글자를 비교함 (OS 언어와 상관없이)
-	root.size = Feel.SMALL_SIZE
+	root.size = Feel.SMALL_CANVAS
 	(ScreenMode as Object).set("settings_path", TEST_SETTINGS)   # screen_mode.gd에 settings_path가 없으면 아무 일 없음
 	DirAccess.make_dir_recursive_absolute(TEST_DIR)
 	_clean()
@@ -49,6 +51,7 @@ func _run() -> void:
 
 	# 1) 껐다 켜도 상태 유지 (끌 때 저장 → 다시 켬)
 	var m := await _launch()
+	await _open_big(m)
 	_check(not m.popup.visible, "저장 없이 처음 켰는데 팝업이 뜸")
 	var t = m.state.truck(0)
 	m.state.money = 98765
@@ -65,6 +68,7 @@ func _run() -> void:
 	_check(t.star == 19 and t.success_count == 5 and t.fail_count == 6 and t.destroy_count == 1 and m.state.spares == 3,
 			"다시 켰는데 단계/통계/스페어가 다름: +%d %d/%d/%d 스페어 %d" % [t.star, t.success_count, t.fail_count, t.destroy_count, m.state.spares])
 	_check(m.state.money >= 98765 and m.state.money < 98765 + Trip.lap_income(b, m.state, 0), "다시 켰는데 돈이 다름: %s" % m.state.money)
+	await _open_big(m)
 	_check(not m.popup.visible, "바로 다시 켰는데(3분 미만) 복귀 팝업이 뜸")
 	var timer: Timer = m.get_node("Autosave")
 	_check(timer.wait_time == 30.0 and timer.ignore_time_scale and not timer.is_stopped(), "30초 자동 저장 타이머가 이상함")
@@ -92,9 +96,10 @@ func _run() -> void:
 		var slack: float = Trip.hourly_income(b, m.state, 0) * Depot.rate(b, m.state) * 5.0 / HOUR + 1.0
 		var ok: bool = absf(got_money - want["money"]) <= slack and got_money == r["money"] \
 				and absi(r["parcels"] - want["parcels"]) <= 1 and r["spares"] == want["spares"] and m.state.spares == want["spares"]
+		await _open_big(m)
 		var main_text: String = m.popup.main_text()
 		var note: String = m.popup.note_text()
-		var shown: bool = m.popup.visible and Rect2(Vector2.ZERO, Vector2(Feel.SMALL_SIZE)).encloses(m.popup.get_rect())
+		var shown: bool = m.popup.visible and m.canvas_rect.encloses(m.popup.get_rect())
 		if c.has("note"):
 			shown = shown and main_text == tr("RETURN_MAIN_ZERO") and note.contains(c["note"])
 		else:
@@ -114,6 +119,7 @@ func _run() -> void:
 	var old_text := JSON.stringify({ "version": 2, "saved_at_utc": "2026-11-12T10:00:00", "money": 123.0, "star": 5 })
 	_write(TEST_SAVE, old_text)
 	m = await _launch()
+	await _open_big(m)
 	var old_ok: bool = m.state.truck(0).star == 0 and m.state.money < Trip.lap_income(b, m.state, 0) \
 			and FileAccess.get_file_as_string(OLD_KEPT) == old_text
 	_report(old_ok and m.popup.visible and m.popup.main_text() == tr("LOAD_OLD_KEPT") % OLD_KEPT.get_file(),
@@ -132,21 +138,23 @@ func _run() -> void:
 	Save.write_file(TEST_SAVE, s2, at)   # 앞의 것은 bak1으로
 	_write(TEST_SAVE, "{ 이건 깨진 파일")
 	m = await _launch()
+	await _open_big(m)
 	_report(m.state.truck(0).star == 12 and m.popup.visible and m.popup.main_text() == tr("LOAD_RECOVERED") % "save.json.broken"
 			and m.popup.note_text().contains(tr("RETURN_DETAIL") % [m.offline_report["parcels"], m.offline_report["spares"]])
 			and FileAccess.file_exists(TEST_SAVE + ".broken"),
 			"③ 본 파일이 깨짐 → 백업에서 +%d로 살림, 복귀 창 '%s' / '%s'" % [
 			m.state.truck(0).star, m.popup.main_text().replace("\n", " / "), m.popup.note_text().replace("\n", " / ")])
-	_check(Rect2(Vector2.ZERO, Vector2(Feel.SMALL_SIZE)).encloses(m.popup.get_rect()), "백업 복구 안내가 작은 화면 밖: %s" % m.popup.get_rect())
+	_check(m.canvas_rect.encloses(m.popup.get_rect()), "백업 복구 안내가 캔버스 밖: %s" % m.popup.get_rect())
 	await _close(m)
 
 	# 5) 백업까지 전부 깨짐 → 새로 시작 + 알림, .broken 으로 남김
 	_clean()
 	_write(TEST_SAVE, "{ 이건 깨진 파일")
 	m = await _launch()
+	await _open_big(m)
 	_check(m.state.truck(0).star == 0 and m.state.money < Trip.lap_income(b, m.state, 0), "깨진 저장인데 새로 시작 안 함")
 	_check(m.popup.visible and m.popup.main_text() == tr("LOAD_BROKEN") % "save.json.broken", "깨진 저장 알림이 없음: '%s'" % m.popup.main_text())
-	_check(Rect2(Vector2.ZERO, Vector2(Feel.SMALL_SIZE)).encloses(m.popup.get_rect()), "깨진 저장 알림이 작은 화면 밖: %s" % m.popup.get_rect())
+	_check(m.canvas_rect.encloses(m.popup.get_rect()), "깨진 저장 알림이 캔버스 밖: %s" % m.popup.get_rect())
 	_check(FileAccess.file_exists(TEST_SAVE + ".broken"), "깨진 파일을 .broken 으로 안 남김")
 
 	# 6) F3 → 저장 초기화
@@ -186,12 +194,23 @@ func _write(path: String, text: String) -> void:
 
 
 func _launch() -> Node:
+	root.size = Feel.SMALL_CANVAS   # 늘 작은 창으로 켜짐 (앞 main이 큰 화면이었어도)
 	var m: Node = load(MAIN_SCENE).instantiate()
 	m.save_path = TEST_SAVE
 	root.add_child(m)
+	m.screen.mode_changed.connect(func(mode):
+		root.size = Feel.SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else FULL_SIZE)
 	await process_frame
 	await process_frame
 	return m
+
+
+## 작은 창에서는 복귀 팝업이 안 뜸 → 짧게 눌러 큰 화면을 엶 (미뤄 둔 팝업이 이때 뜸)
+func _open_big(m: Node) -> void:
+	_check(not m.popup.visible, "작은 창에 복귀 팝업이 뜸")
+	Walk.tap_small(self, m)
+	await Walk.frames(self, 3)
+	_check(m.screen.mode == ScreenMode.Mode.FULL, "작은 창을 짧게 눌렀는데 큰 화면이 아님")
 
 
 func _close(m: Node) -> void:

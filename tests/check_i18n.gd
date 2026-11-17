@@ -25,6 +25,7 @@ const Ability = preload("res://scripts/core/ability.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_i18n_save.json"
 const TEST_SETTINGS := "user://test_i18n_settings.cfg"
 const MONEY_CASES := [9999, 12000, 123456789, 340000000, 1200000000000]
@@ -183,15 +184,14 @@ func _check_screen_ko() -> void:
 	var m := await _launch()
 	var p = m.panel
 	_report(m.town._star_label.text == "+0" and m.town._money_label.text == "0원",
-			"ko 작은 화면 구석: '%s' '%s' (기대 '+0' '0원')" % [m.town._star_label.text, m.town._money_label.text])
+			"ko 작은 창 구석: '%s' '%s' (기대 '+0' '0원')" % [m.town._star_label.text, m.town._money_label.text])
 	for i in 3:
 		_key(KEY_F4)
 	await _frames(1)
 	_report(m.town._star_label.text == "+3", "ko F4 세 번 → 동네 구석 '%s' (기대 '+3')" % m.town._star_label.text)
-	_click(m.town.building_rects()["tuning"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "tuning")
 	_report(m.is_full() and p.visible and p._title.text == "엔진 +3",
-			"ko 작은 화면 튜닝숍 클릭 → 큰 화면 튜닝숍 제목 '%s' (기대 '엔진 +3')" % p._title.text)
+			"ko 작은 창 → 마을 튜닝숍 클릭 → 큰 화면 튜닝숍 제목 '%s' (기대 '엔진 +3')" % p._title.text)
 
 	# 강화 버튼을 진짜로 눌러 성공이 나올 때까지 (낮은 단계라 거의 첫 번에 성공)
 	m.suspense_scale = 0.01
@@ -232,12 +232,11 @@ func _check_screen_en() -> void:
 	var m := await _launch()
 	var p = m.panel
 	_report(m.town._star_label.text == "+0" and m.town._money_label.text == "₩0",
-			"en 작은 화면 구석: '%s' '%s' (기대 '+0' '₩0')" % [m.town._star_label.text, m.town._money_label.text])
+			"en 작은 창 구석: '%s' '%s' (기대 '+0' '₩0')" % [m.town._star_label.text, m.town._money_label.text])
 	m.state.money = 12345
 	await _frames(1)
 	_report(m.town._money_label.text == "₩12.3K", "en 돈 표기 '%s' (기대 '₩12.3K')" % m.town._money_label.text)
-	_click(m.town.building_rects()["tuning"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "tuning")
 	_report(m.is_full() and p.visible and p._title.text == "Engine +0" and p._enhance_button.text == "Upgrade",
 			"en 큰 화면 차고 제목 '%s', 버튼 '%s'" % [p._title.text, p._enhance_button.text])
 	_click(m.settings_button.get_global_rect().get_center())
@@ -296,7 +295,7 @@ func _visible_texts(m: Node) -> Array:
 
 
 func _launch() -> Node:
-	root.size = Feel.SMALL_SIZE
+	root.size = Feel.SMALL_CANVAS
 	(ScreenMode as Object).set("settings_path", TEST_SETTINGS)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	Save.delete_file(TEST_SAVE)
@@ -304,7 +303,7 @@ func _launch() -> Node:
 	m.save_path = TEST_SAVE   # 진짜 저장 파일은 건드리지 않음
 	root.add_child(m)
 	m.screen.mode_changed.connect(func(mode):
-		root.size = Feel.SMALL_SIZE if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
+		root.size = Feel.SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
 	await _frames(3)
 	return m
 

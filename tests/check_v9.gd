@@ -2,20 +2,21 @@
 ## U2 사이드 스텝·랩핑 5·순위표 라이벌 성장).
 ## 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣어서 확인한다. 이번 주 손님·고른 요일·명함 확률을 미리 넣는 것은 준비로만 하고,
 ## 확인하는 동작은 진짜 클릭이나 진짜 프레임(main이 Master.tick → Visitor.tick → take_events, Trip.advance → Visitor.on_time)으로 한다.
-## ① 주간 전화: +10이 열리면 전화 아이콘 (작은 화면 오른쪽 위·보이는 곳 안, 막대 없음). 급송 벨과 같이 오면 급송 먼저 (누르면 급송을 받고
-##    아이콘은 주간 전화로 남음) → 누르면 큰 화면 튜닝숍 [방문] 칸 + 요일 창 (수요일이면 수~일만), [나중에]면 닫히고 전화는 남음 →
-##    일요일엔 [일]만 → 고르면 창 닫힘·전화 사라짐·저장·알림 "○요일에 뵙겠습니다" → 오늘을 골랐으니 바로 방문 (봉투)
+## ① 주간 전화: +10이 열리면 전화 아이콘 (작은 창 캔버스 오른쪽 위, 막대 없음). 급송 벨과 같이 오면 급송 먼저 (누르면 급송을 받고
+##    아이콘은 주간 전화로 남음) → 누르면 큰 화면 튜닝숍 [방문] 칸 + 요일 창 (수요일이면 수~일만), [나중에]면 닫히고 전화는 남음 (마을에서 봄) →
+##    일요일엔 [일]만 → 고르면 창 닫힘·전화 사라짐·저장·알림 "○요일에 뵙겠습니다" → 오늘을 골랐으니 바로 방문 (마을에 봉투)
+## (v10a 창 틀: 건물은 작은 창 → 운전 → 마을 → 건물 클릭으로 감. 전화·봉투 아이콘은 작은 창·운전·마을에만 보여서 가게에서는 [뒤로] 마을에서 누름)
 ## ② 방문한 날 편지봉투 + 느낌표 → NPC 창: 명장·보험사·마술사·부품상 4명 (명장은 대사 + 오늘 보너스)
 ## ③ 놓침 안내 멘트 ko·en: 고른 날을 지나침(no_show) / 요일을 안 고르고 주가 끝남(no_call) → 그 NPC 이름이 든 멘트 한 번,
 ##    설정 "알림 끄기"여도 보임. 멘트는 이유마다 4개 이상 (ko·en, 이름 자리 %s)
 ## ④ [방문] 칸: 이번 주 손님·방문일 (못 만났으면 "못 만났어요"), 전화번호부 (명함 없음 → 놓친 주 켜 둔 시간에 명함 (v9b) → 알림 + 칸 이름 "!"),
 ##    [전화] 성공 (오늘 방문·NPC 창·저장) / 거절 (이미 다시 부름, 놓친 사람이 아님) → 거절 멘트 (ko·en 4개 이상, 이름 자리 %s)
 ## ⑤ (U2) 사이드 스텝: 창업 전 잠김 → 5번째 부품 [돌리기]·[새 것] → 저장, 상하차 줄·설명(= Trip.unload_left), 트럭 그림 등급별 발판·레이싱 이상 파워게이트
-## ⑥ (U2) 랩핑 5개: 카드 5장, 새내기 = 튜토리얼 완료 업적 보상 → 알림 → [입히기] → 띠 트럭
+## ⑥ (U2) 랩핑 5개: 카드 5장, 새내기 = 튜토리얼 완료 업적 보상 → 알림 → [입히기] → 운전 화면 트럭
 ## ⑦ (U2) 순위표: 라이벌 성장(시험 안에서만 0.1) → 라이벌 줄 = Company.rival_sales: 창업 주 json ÷ 1.1^N → N주 뒤 json에서 멈춤 (U4), 그 뒤 ±rival_wobble 흔들림 (v9b)
-## ⑧ ko·en: 큰 화면 5가지에서 요일 창 (버튼 7개)·명장 NPC 창·[방문] 칸 (가장 긴 때)이 창 안, 작은 화면 3가지에서 놓침 안내·명함 알림이
-##    동네 안·보이는 곳 안·전화 아이콘과 안 겹침, en 글자에 한글·키 없음. U2: [세팅] 사이드 스텝 (보통·고르는 화면)·[랩핑] 카드 5장.
-##    U3: 대리점 뒤 2호차 +0 [세팅] 고르는 화면이면 잠김 줄·지금 줄을 숨겨 창 안·[작게]·[설정]과 안 겹침. U5: 고르기 전 화면도
+## ⑧ ko·en: 큰 화면 3배 이상 5가지에서 요일 창 (버튼 7개)·명장 NPC 창·[방문] 칸 (가장 긴 때)이 캔버스 안, 놓침 안내·명함 알림이
+##    큰 운전 화면 캔버스 안·전화 아이콘·위 버튼과 안 겹침 (작은 창은 알림 글자를 안 보임), en 글자에 한글·키 없음. U2: [세팅] 사이드 스텝 (보통·고르는 화면)·[랩핑] 카드 5장.
+##    U3: 대리점 뒤 2호차 +0 [세팅] 고르는 화면이면 잠김 줄·지금 줄을 숨겨 캔버스 안·[작게]·[설정]과 안 겹침. U5: 고르기 전 화면도
 ## (⑨ 기존 확인은 run_tests + check_*.gd 전부)
 ## 현지 시각은 main.now_local_override로 고정 (2026-11-18 수요일 12:00부터). 진짜 저장·설정 파일은 건드리지 않는다.
 ##
@@ -35,7 +36,6 @@ const Setting = preload("res://scripts/core/setting.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 const Wrap = preload("res://scripts/core/wrap.gd")
-const Town = preload("res://scripts/ui/town.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
@@ -43,11 +43,11 @@ const Prefs = preload("res://scripts/ui/prefs.gd")
 const NpcDialog = preload("res://scripts/ui/npc_dialog.gd")
 const VisitTab = preload("res://scripts/ui/visit_tab.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_v9.json"
 const TEST_SETTINGS := "user://test_v9_settings.cfg"
 const DAY := 86400
-const SMALL_SIZES := [Vector2i(480, 220), Vector2i(720, 330), Vector2i(960, 440)]
-const FIT_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1280, 1300), Vector2i(2200, 800)]
+const FIT_SIZES := [Vector2i(1440, 810), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1500, 1300), Vector2i(2600, 900)]   ## 큰 화면 3배 이상
 
 var fails := PackedStringArray()
 var checks := 0
@@ -105,16 +105,16 @@ func _call(b: Balance) -> void:
 	m.state.truck(0).star = b.master_unlock_star   # 준비: +10 (Master.tick이 열고 이번 주 손님을 굴림)
 	await _frames(3)
 	var bad_small := []
-	for size: Vector2i in SMALL_SIZES:
-		root.size = size
+	for k: int in Feel.SMALL_SCALES:
+		m.screen.set_small_scale(k)   # 오른쪽 클릭 메뉴 [작은 창 N배]가 부르는 함수
 		await _frames(3)
-		if not _top_right(m, phone) or phone.bar:
-			bad_small.append("%s 전화 %s 막대 %s" % [size, phone.get_global_rect(), phone.bar])
-	root.size = Feel.SMALL_SIZE
+		if not _top_right(m, phone) or phone.bar or root.size != Feel.SMALL_CANVAS * k:
+			bad_small.append("%d배 전화 %s 막대 %s" % [k, phone.get_global_rect(), phone.bar])
+	m.screen.set_small_scale(1)
 	await _frames(2)
 	_report(none_before and m.state.master_unlocked and Visitor.week_who(m.state) == "master" and Visitor.call_pending(m.state)
 			and bad_small.is_empty() and not dc.visible and not m.is_full(),
-			"① +10 전 전화 없음 → 열리면 주간 전화 (첫 손님 명장), 작은 화면 3가지 오른쪽 위·보이는 곳 안·막대 없음 %s" % [bad_small])
+			"① +10 전 전화 없음 → 열리면 주간 전화 (첫 손님 명장), 작은 창 %d가지 캔버스 오른쪽 위·막대 없음 %s" % [Feel.SMALL_SCALES.size(), bad_small])
 
 	# 급송 벨이 같이 오면 급송 먼저: 막대가 보이고, 누르면 급송을 받음 (큰 화면 안 됨) → 아이콘은 주간 전화로 남음 (막대 없음)
 	m.state.rush_enabled = true
@@ -125,7 +125,7 @@ func _call(b: Balance) -> void:
 	var rush_first: bool = ring_bar and not Rush.is_ringing(m.state) and Rush.parcels_left(m.state) > 0 and not m.is_full() and not dc.visible \
 			and phone.is_visible_in_tree() and not phone.bar and Visitor.call_pending(m.state)
 	m.state.rush_enabled = false
-	_report(rush_first, "① 급송 벨 + 주간 전화 → 급송 먼저 (막대 → 누르면 급송 %d건, 작은 화면 그대로) → 아이콘은 주간 전화로 남음 (막대 없음)" % Rush.parcels_left(m.state))
+	_report(rush_first, "① 급송 벨 + 주간 전화 → 급송 먼저 (막대 → 누르면 급송 %d건, 작은 창 그대로) → 아이콘은 주간 전화로 남음 (막대 없음)" % Rush.parcels_left(m.state))
 
 	# 주간 전화 → 큰 화면 튜닝숍 [방문] 칸 + 요일 창 (수요일: 수~일) → [나중에] → 닫힘, 전화는 남음
 	_click(phone.get_global_rect().get_center())
@@ -133,14 +133,16 @@ func _call(b: Balance) -> void:
 	var wed_days := _shown_days(dc)
 	var title: String = dc._title.text
 	var ask: String = dc._ask.text
-	var open_ok: bool = m.is_full() and dc.visible and _in_window(dc) and p.building == "tuning" and p.current_tab() == p.Tab.VISIT \
+	var open_ok: bool = m.is_full() and m.view == m.View.SHOP and dc.visible and _in_window(m, dc) and p.building == "tuning" and p.current_tab() == p.Tab.VISIT \
 			and wed_days == [2, 3, 4, 5, 6] and title == "전화가 왔어요" and ask == "이번 주에 명장님이 방문할 예정이에요. 무슨 요일이 좋아요?"
 	_click(dc.later_button.get_global_rect().get_center())
 	await _frames(2)
-	var later_ok: bool = not dc.visible and phone.is_visible_in_tree() and Visitor.visit_day(m.state) == -1
-	_report(open_ok and later_ok, "① 전화 → 큰 화면 [방문] 칸 + 요일 창 '%s' / '%s' 수요일 버튼 %s → [나중에] → 닫힘, 전화는 남음" % [title, ask, wed_days])
+	_click(m.back_button.get_global_rect().get_center())   # 가게엔 아이콘이 없어서 마을에서 봄
+	await _frames(2)
+	var later_ok: bool = not dc.visible and m.view == m.View.VILLAGE and phone.is_visible_in_tree() and Visitor.visit_day(m.state) == -1
+	_report(open_ok and later_ok, "① 전화 → 큰 화면 [방문] 칸 + 요일 창 '%s' / '%s' 수요일 버튼 %s → [나중에] → 닫힘, 전화는 남음 (마을)" % [title, ask, wed_days])
 
-	# 일요일: [일]만 → 고르면 창 닫힘·전화 사라짐·저장·알림 → 오늘이라 바로 방문 (봉투)
+	# 일요일: [일]만 → 고르면 창 닫힘·전화 사라짐·저장·알림 → 오늘이라 바로 방문 (마을에 봉투)
 	m.now_local_override = now + 4 * DAY
 	await _frames(2)
 	_click(phone.get_global_rect().get_center())
@@ -149,16 +151,18 @@ func _call(b: Balance) -> void:
 	_click(dc.day_buttons[6].get_global_rect().get_center())
 	var saved = _saved_state(b)
 	await _frames(3)
-	var picked: bool = not dc.visible and not phone.visible and Visitor.visit_day(m.state) == 6 and saved != null and saved.visit_weekday == 6 \
+	_click(m.back_button.get_global_rect().get_center())
+	await _frames(2)
+	var picked: bool = not dc.visible and m.view == m.View.VILLAGE and not phone.is_visible_in_tree() and Visitor.visit_day(m.state) == 6 and saved != null and saved.visit_weekday == 6 \
 			and _noticed(town, "명장님: 일요일에 뵙겠습니다")
 	var visit_now: bool = Visitor.today(m.state) == "master" and town.letter_button.is_visible_in_tree() and town.letter_button.alert \
 			and _noticed(town, "오늘 명장이 와 있어요: " + Fmt.master_bonus(b.master_bonuses, m.state.active_bonus))
 	_report(sun_days == [6] and picked and visit_now,
-			"① 일요일 요일 창 버튼 %s → [일] → 창 닫힘·전화 사라짐·저장·알림 '명장님: 일요일에 뵙겠습니다' → 오늘이라 바로 방문 (봉투 + 느낌표, 방문 알림)" % [sun_days])
+			"① 일요일 요일 창 버튼 %s → [일] → 창 닫힘·전화 사라짐·저장·알림 '명장님: 일요일에 뵙겠습니다' → 오늘이라 바로 방문 (마을에 봉투 + 느낌표, 방문 알림)" % [sun_days])
 	await _close(m)
 
 
-## ② 4명: 주마다 이번 주 손님을 그 NPC로 (준비) → 진짜 전화 → 오늘 고름 → 봉투 → NPC 창
+## ② 4명: 주마다 이번 주 손님을 그 NPC로 (준비) → 작은 창 진짜 전화 → 오늘 고름 → [뒤로] 마을 봉투 → NPC 창
 func _letters(b: Balance) -> void:
 	Save.delete_file(TEST_SAVE)
 	var m := await _launch(b)
@@ -175,13 +179,15 @@ func _letters(b: Balance) -> void:
 		await _frames(3)
 		_click(m.call_dialog.day_buttons[Master.weekday(m.now_local())].get_global_rect().get_center())
 		await _frames(3)
+		_click(m.back_button.get_global_rect().get_center())   # 봉투는 마을에서 (가게엔 아이콘 없음)
+		await _frames(2)
 		var letter = town.letter_button
 		var alert: bool = letter.is_visible_in_tree() and letter.alert
 		_click(letter.get_global_rect().get_center())
 		await _frames(3)
 		var effect: String = d._effect.text
 		var ok: bool = alert and d.is_visible_in_tree() and d.who == id and d._name.text == tr(NpcDialog.NAMES[id]) \
-				and d._line.text == tr(NpcDialog.HELLOS[id]) and effect != "" and _in_window(d) and not letter.alert
+				and d._line.text == tr(NpcDialog.HELLOS[id]) and effect != "" and _in_window(m, d) and not letter.alert
 		if id == "master":
 			ok = ok and m.state.active_bonus != "" and effect == "오늘 효과: " + Fmt.master_bonus(b.master_bonuses, m.state.active_bonus)
 		if not ok:
@@ -248,8 +254,7 @@ func _visit_tab(b: Balance) -> void:
 	var p = m.panel
 	var vt = p.visit
 	var s = m.state
-	_click(town.building_rects()["tuning"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "tuning")
 	_click(p.visit_tab_button.get_global_rect().get_center())
 	await _frames(2)
 	s.master_unlocked = true
@@ -289,10 +294,15 @@ func _visit_tab(b: Balance) -> void:
 	var saved = _saved_state(b)
 	await _frames(3)
 	var d = m.npc_dialog
-	var recall_ok: bool = Visitor.today(s) == "magician" and d.is_visible_in_tree() and d.who == "magician" and town.letter_button.is_visible_in_tree() \
+	var recall_ok: bool = Visitor.today(s) == "magician" and d.is_visible_in_tree() and d.who == "magician" \
 			and saved != null and saved.visit_status == Visitor.VISITED and not vt._reply.visible
 	_click(d.close_button.get_global_rect().get_center())
 	await _frames(2)
+	_click(m.back_button.get_global_rect().get_center())   # 봉투는 마을에서 보고 튜닝숍 [방문] 칸으로 돌아옴
+	await _frames(2)
+	recall_ok = recall_ok and town.letter_button.is_visible_in_tree()
+	await Walk.open_building(self, m, "tuning")
+	recall_ok = recall_ok and vt.is_visible_in_tree()
 	_click(vt.call_buttons["magician"].get_global_rect().get_center())
 	await _frames(2)
 	var again: String = vt._reply.text
@@ -312,7 +322,7 @@ func _visit_tab(b: Balance) -> void:
 			keys_bad.append_array(_line_problems(key))
 	TranslationServer.set_locale("ko")
 	_report(recall_ok and again_ok and other_ok and keys_bad.is_empty(),
-			"④ [전화] 마술사 → 오늘 방문·NPC 창·저장, 다시 [전화] → '%s', 보험사 [전화] → '%s' (거절 멘트 ko·en %d개) %s" % [
+			"④ [전화] 마술사 → 오늘 방문·NPC 창·저장·마을 봉투, 다시 [전화] → '%s', 보험사 [전화] → '%s' (거절 멘트 ko·en %d개) %s" % [
 			again, other, VisitTab.REFUSE_KEYS.size(), keys_bad])
 	await _close(m)
 
@@ -329,7 +339,8 @@ func _fits(b: Balance) -> void:
 		var town = m.town
 		var p = m.panel
 		var s = m.state
-		# 작은 화면: 같은 주 월요일 전화가 와 있음 (전화 아이콘) → 놓침 안내 8개·명함 알림이 동네 안·보이는 곳 안·아이콘과 안 겹침
+		# 큰 운전 화면: 같은 주 월요일 전화가 와 있음 (전화 아이콘) → 놓침 안내 8개·명함 알림이 캔버스 안·아이콘·위 버튼과 안 겹침
+		# (작은 창은 알림 글자를 안 보임 → 알림이 보이는 큰 운전 화면에서 잼)
 		m.now_local_override = now - 2 * DAY
 		await _pending(m, "dealer")
 		var lines := []
@@ -338,18 +349,19 @@ func _fits(b: Balance) -> void:
 				lines.append_array(_missed_texts(reason, id))
 		for id: String in Visitor.IDS:
 			lines.append(tr("NOTICE_CARD") % tr(NpcDialog.NAMES[id]))
-		for size: Vector2i in SMALL_SIZES:
+		await Walk.to_drive(self, m)
+		for size: Vector2i in FIT_SIZES:
 			root.size = size
 			await _frames(3)
 			for text: String in lines:
 				_show_notice(town, text)
 				var nr: Rect2 = town._notice.get_global_rect()
-				var area := Rect2(town.global_position + town.area().position, town.area().size)
-				if not area.encloses(nr) or not _enclosed(m.visible_rects(), nr) or nr.intersects(town.rush_button.get_global_rect()):
-					bad[locale].append("작은 화면 %s 알림 %s '%s'" % [size, nr, text.get_slice("\n", 0)])
+				if not town.rush_button.is_visible_in_tree() or not m.canvas_rect.encloses(nr) or nr.intersects(town.rush_button.get_global_rect()) \
+						or nr.intersects(m.settings_button.get_global_rect()) or nr.intersects(m.small_button.get_global_rect()):
+					bad[locale].append("운전 화면 %s 알림 %s '%s'" % [size, nr, text.get_slice("\n", 0)])
 					break
 		town._notice.visible = false
-		root.size = Feel.SMALL_SIZE
+		root.size = Vector2i(1600, 900)
 		await _frames(2)
 		en_texts.append_array(lines)
 		# 큰 화면 5가지: 요일 창 (버튼 7개, 이름이 긴 부품상), [방문] 칸 (보너스 설명 + 명함 4장 + 거절 멘트), 명장 NPC 창
@@ -359,9 +371,11 @@ func _fits(b: Balance) -> void:
 		for size: Vector2i in FIT_SIZES:
 			root.size = size
 			await _frames(3)
-			var view := Rect2(Vector2.ZERO, Vector2(size))
+			var view: Rect2 = m.canvas_rect
 			var dc = m.call_dialog
 			if not dc.visible:
+				_click(m.back_button.get_global_rect().get_center())   # 전화 아이콘은 마을에서 (가게엔 없음)
+				await _frames(2)
 				_click(town.rush_button.get_global_rect().get_center())
 				await _frames(3)
 			var buttons: int = dc.day_buttons.filter(func(x): return x.is_visible_in_tree()).size()
@@ -375,25 +389,29 @@ func _fits(b: Balance) -> void:
 			_click(p.visit.call_buttons["dealer"].get_global_rect().get_center())   # 놓친 주가 아님 → 거절 멘트
 			await _frames(3)
 			var vr: Rect2 = p.get_global_rect()
-			if not p.visit._reply.is_visible_in_tree() or not p.visit._rule.is_visible_in_tree() or not view.encloses(vr) \
-					or vr.intersects(town.area()) or vr.intersects(m.settings_button.get_global_rect()) or vr.intersects(m.small_button.get_global_rect()):
+			if not p.visit._reply.is_visible_in_tree() or not p.visit._rule.is_visible_in_tree() or m.canvas_scale < 3 or not view.encloses(vr) \
+					or vr.intersects(m.back_button.get_global_rect()) or vr.intersects(m.settings_button.get_global_rect()) or vr.intersects(m.small_button.get_global_rect()):
 				bad[locale].append("[방문] 칸 %s %s" % [size, vr])
 			en_texts.append_array(_visible_texts(p.visit))
-		# 명장이 온 날 NPC 창 (다음 주 월요일 명장 → 오늘 고름 → 봉투)
+		# 명장이 온 날 NPC 창 (다음 주 월요일 명장 → 마을 전화 → 오늘 고름 → 마을 봉투)
 		root.size = Vector2i(1600, 900)
 		m.now_local_override = now + 5 * DAY
 		await _pending(m, "master")
+		_click(m.back_button.get_global_rect().get_center())
+		await _frames(2)
 		_click(town.rush_button.get_global_rect().get_center())
 		await _frames(3)
 		_click(m.call_dialog.day_buttons[0].get_global_rect().get_center())
 		await _frames(3)
+		_click(m.back_button.get_global_rect().get_center())
+		await _frames(2)
 		_click(town.letter_button.get_global_rect().get_center())
 		await _frames(3)
 		var d = m.npc_dialog
 		for size: Vector2i in FIT_SIZES:
 			root.size = size
 			await _frames(3)
-			if not d.visible or d.who != "master" or not _in_window(d):
+			if not d.visible or d.who != "master" or not _in_window(m, d):
 				bad[locale].append("명장 NPC 창 %s %s" % [size, d.get_global_rect()])
 		en_texts.append_array(_visible_texts(d))
 		en_texts.append_array(_visible_texts(p.visit))
@@ -410,13 +428,13 @@ func _fits(b: Balance) -> void:
 		await _close(m)
 	TranslationServer.set_locale("ko")
 	_report(bad["ko"].is_empty() and bad["en"].is_empty(),
-			"⑧ ko·en 작은 화면 %d가지: 놓침 안내 8개 × NPC 4명·명함 알림이 동네 안·보이는 곳 안·전화 아이콘과 안 겹침, 큰 화면 %d가지: 요일 창 (버튼 7개)·[방문] 칸 (보너스 설명·명함 4장·거절 멘트)·명장 NPC 창이 창 안 %s %s" % [
-			SMALL_SIZES.size(), FIT_SIZES.size(), bad["ko"], bad["en"]])
+			"⑧ ko·en 큰 화면 %d가지: 놓침 안내 8개 × NPC 4명·명함 알림이 운전 화면 캔버스 안·전화 아이콘·위 버튼과 안 겹침, 요일 창 (버튼 7개)·[방문] 칸 (보너스 설명·명함 4장·거절 멘트)·명장 NPC 창이 캔버스 안 %s %s" % [
+			FIT_SIZES.size(), bad["ko"], bad["en"]])
 
 
 ## ⑤ 사이드 스텝: 창업 전 잠김 (타이어와 한 줄 잠김 글, 트럭 그림 없음) → 창업 → 5번째 부품 버튼 → [돌리기]·[새 것] 진짜 클릭 → 저장,
 ##    상하차 속도 줄·설명 (= Trip.unload_left), 트럭 그림: 등급 5가지 도형이 서로 다르고 양쪽 방향 몸통 안, 레이싱 이상만 파워게이트,
-##    띠·큰 화면 트럭이 그 등급 (보조 트럭도)
+##    작은 창·큰 화면 트럭(뒷모습, truck.step)이 그 등급 (보조 트럭도)
 func _side_step(b: Balance) -> void:
 	TranslationServer.set_locale("ko")
 	Save.delete_file(TEST_SAVE)
@@ -425,8 +443,7 @@ func _side_step(b: Balance) -> void:
 	var p = m.panel
 	var town = m.town
 	var st = p.setting
-	_click(town.building_rects()["tuning"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "tuning")
 	_click(p.setting_tab_button.get_global_rect().get_center())
 	await _frames(2)
 	var btn: Button = st.part_buttons.get("side_step")
@@ -456,7 +473,7 @@ func _side_step(b: Balance) -> void:
 	_report(locked_ok and open_ok and take_ok, "⑤ 창업 전 '%s'(꺼짐) · '%s', 그림 없음 → 창업 → 5번째 부품 '%s' → [돌리기]·[새 것] → %s 저장, 트럭 그림 등급 %d" % [
 			btn.text, lock_text.get_slice("\n", 0), stock, part["lines"], town.trucks[0].step])
 
-	# 준비: 레이싱 + 상하차 두 줄 → 줄·설명이 계산 값, 띠·큰 화면 트럭이 레이싱 (보조 트럭은 순정)
+	# 준비: 레이싱 + 상하차 두 줄 → 줄·설명이 계산 값, 작은 창·큰 화면 트럭이 레이싱 (보조 트럭은 순정)
 	part["grade"] = 3
 	part["lines"] = ["unload_speed", "unload_speed", "speed"]
 	s.money += Company.helper_price(b, s)
@@ -469,7 +486,7 @@ func _side_step(b: Balance) -> void:
 	_click(m.small_button.get_global_rect().get_center())
 	await _frames(3)
 	var trucks_ok: bool = big_step == 3 and town.trucks[0].step == 3 and town.trucks.size() == 2 and town.trucks[1].step == 0
-	_report(note_ok and trucks_ok, "⑤ 레이싱 상하차 2줄 %s, 설명 '%s', 트럭 그림: 큰 화면 %d · 띠 %d (보조 트럭 %d)" % [
+	_report(note_ok and trucks_ok, "⑤ 레이싱 상하차 2줄 %s, 설명 '%s', 트럭 그림: 큰 화면 %d · 작은 창 %d (보조 트럭 %d)" % [
 			unload_lines, want_note, big_step, town.trucks[0].step, town.trucks[1].step])
 
 	# 도형: 등급 −1(없음) ~ 최고, 양쪽 방향
@@ -496,7 +513,7 @@ func _side_step(b: Balance) -> void:
 
 
 ## ⑥ 랩핑 5개: [랩핑] 카드 5장 (새내기 = "업적 '이제 진짜 기사' 달성하면 받아요", 버튼 없음) → 튜토리얼 할 일을 넘기면 업적 알림 + 랩핑 →
-##    [입히기] → 띠 트럭이 새내기 무늬·저장
+##    [입히기] → 운전 화면 트럭이 새내기 무늬·저장
 func _wraps(b: Balance) -> void:
 	TranslationServer.set_locale("ko")
 	Save.delete_file(TEST_SAVE)
@@ -504,8 +521,7 @@ func _wraps(b: Balance) -> void:
 	var s = m.state
 	var p = m.panel
 	var town = m.town
-	_click(town.building_rects()["tuning"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "tuning")
 	_click(p.wrap_tab_button.get_global_rect().get_center())
 	await _frames(2)
 	var w = p.wrap
@@ -526,7 +542,7 @@ func _wraps(b: Balance) -> void:
 	await _frames(2)
 	_report(cards_ok and got and wear_ok and s.truck(0).wrap == "rookie" and town.trucks[0].wrap == "rookie" and saved != null and saved.truck(0).wrap == "rookie"
 			and w.notes["rookie"].text == "입는 중",
-			"⑥ [랩핑] 카드 %d장 %s, 새내기 '%s' → 할 일 넘김 → 알림 '%s' → [입히기] → 띠 트럭 '%s'·저장" % [
+			"⑥ [랩핑] 카드 %d장 %s, 새내기 '%s' → 할 일 넘김 → 알림 '%s' → [입히기] → 운전 화면 트럭 '%s'·저장" % [
 			w.buttons.size(), card_names, before_note, notice.replace("\n", " / "), town.trucks[0].wrap])
 	await _close(m)
 
@@ -552,8 +568,7 @@ func _rivals(b: Balance) -> void:
 	s.money += Company.agency_price(mb)   # 준비: 창업 (창업 주 = 지금 주)
 	Company.found(mb, s)
 	await _frames(2)
-	_click(m.town.building_rects()[Town.OFFICE].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "office")
 	var o = m.panel.office
 	_click(o.page_buttons[o.Page.RANK].get_global_rect().get_center())
 	await _frames(2)
@@ -570,7 +585,7 @@ func _rivals(b: Balance) -> void:
 			else:
 				var w := absf(got[k] / mb.rivals[k] - 1.0)
 				ok = ok and w >= mb.rival_wobble[0] - 1e-9 and w <= mb.rival_wobble[1] + 1e-9
-		var rows := _rival_rows_bad(o, got)
+		var rows := _rival_rows_bad(o, got, Company.rival_trucks(mb))
 		if not ok or not rows.is_empty():
 			bad.append("%d주 뒤 %s %s" % [wk, got, rows])
 		tops.append(Fmt.money(int(got[-1])))
@@ -580,19 +595,19 @@ func _rivals(b: Balance) -> void:
 	await _close(m)
 
 
-## 순위표 줄에 라이벌마다 "이름 · 시간당 금액원"이 있나 (없는 것 목록)
-func _rival_rows_bad(o: Node, sales) -> Array:
+## 순위표 줄에 라이벌마다 "이름 · 트럭 N대 · 시간당 금액원"이 있나 (없는 것 목록. v9c 트럭 수 = Company.rival_trucks)
+func _rival_rows_bad(o: Node, sales, trucks: Array) -> Array:
 	var rows: Array = o.rank_rows.map(func(l): return l.text)
 	var bad := []
 	for k in sales.size():
-		var want := "%s · 시간당 %s원" % [tr("RIVAL_%d" % k), Fmt.money(int(sales[k]))]
+		var want := "%s · 트럭 %d대 · 시간당 %s원" % [tr("RIVAL_%d" % k), trucks[k], Fmt.money(int(sales[k]))]
 		if not rows.any(func(x): return String(x).ends_with(want)):
 			bad.append(want)
 	return bad
 
 
 ## ⑧ U2 화면 ko·en 큰 화면 5가지: [세팅] 사이드 스텝 고르는 화면 (가장 긴 때: 상하차 설명 + 3줄씩 + 트럭 탭 2개), [랩핑] 카드 5장이
-##    창 안, 동네·[작게]·[설정]과 안 겹침. en 글자에 한글·키 없음. U3·U5: 2호차 +0 (ECU·터보 잠김) 보통 (잠김 줄 보임) / 고르는 화면 (잠김 줄·지금 줄 숨김) 둘 다 겹침 판정
+##    캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침. en 글자에 한글·키 없음. U3·U5: 2호차 +0 (ECU·터보 잠김) 보통 (잠김 줄 보임) / 고르는 화면 (잠김 줄·지금 줄 숨김) 둘 다 겹침 판정
 func _fits_u2(b: Balance) -> void:
 	var bad := {}
 	var bad_helper := { "ko": [], "en": [] }   ## U3: 2호차 +0 [세팅]
@@ -617,8 +632,7 @@ func _fits_u2(b: Balance) -> void:
 		helper["grade"] = 3
 		helper["lines"] = part["lines"].duplicate()
 		s.money = 0
-		_click(town.building_rects()["tuning"].get_center())
-		await _frames(3)
+		await Walk.open_building(self, m, "tuning")
 		_click(p.setting_tab_button.get_global_rect().get_center())
 		await _frames(2)
 		_click(p.setting.part_buttons["side_step"].get_global_rect().get_center())
@@ -637,7 +651,7 @@ func _fits_u2(b: Balance) -> void:
 					"세팅 고르는 화면": shown = p.setting._choose.is_visible_in_tree()
 					_: shown = p.wrap.buttons.size() == 5 and p.wrap.is_visible_in_tree()
 				var pr: Rect2 = p.get_global_rect()
-				if not shown or not Rect2(Vector2.ZERO, Vector2(size)).encloses(pr) or pr.intersects(town.area()) \
+				if not shown or m.canvas_scale < 3 or not m.canvas_rect.encloses(pr) or pr.intersects(m.back_button.get_global_rect()) \
 						or pr.intersects(m.small_button.get_global_rect()) or pr.intersects(m.settings_button.get_global_rect()):
 					bad[locale].append("%s %s %s" % [what, size, pr])
 				if locale == "en":
@@ -657,7 +671,7 @@ func _fits_u2(b: Balance) -> void:
 						and st._lock_note.text.split("\n").size() == 2 \
 						and st._choose.is_visible_in_tree() == choosing and st._lock_note.is_visible_in_tree() != choosing and st._lines.is_visible_in_tree() != choosing
 				var hr: Rect2 = p.get_global_rect()
-				var fits: bool = Rect2(Vector2.ZERO, Vector2(size)).encloses(hr) and not hr.intersects(town.area()) \
+				var fits: bool = m.canvas_rect.encloses(hr) and not hr.intersects(m.back_button.get_global_rect()) \
 						and not hr.intersects(m.small_button.get_global_rect()) and not hr.intersects(m.settings_button.get_global_rect())
 				var where := "%s %s %s, [설정] %s" % ["고르는 화면" if choosing else "보통", size, hr, m.settings_button.get_global_rect()]
 				if not state_ok or not fits:
@@ -674,10 +688,10 @@ func _fits_u2(b: Balance) -> void:
 	_report(untranslated.is_empty() and en_texts.has("Side step") and en_texts.has("Rookie"),
 			"⑧ en [세팅] 사이드 스텝·[랩핑] 글자 %d개에 한글·키 없음 %s" % [en_texts.size(), untranslated])
 	_report(bad["ko"].is_empty() and bad["en"].is_empty(),
-			"⑧ ko·en 큰 화면 %d가지: [세팅] 사이드 스텝 (트럭 탭 2개, 상하차 설명 / 고르는 화면)·[랩핑] 카드 5장이 창 안, 동네·[작게]·[설정]과 안 겹침 %s %s" % [
+			"⑧ ko·en 큰 화면 %d가지: [세팅] 사이드 스텝 (트럭 탭 2개, 상하차 설명 / 고르는 화면)·[랩핑] 카드 5장이 캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침 %s %s" % [
 			FIT_SIZES.size(), bad["ko"], bad["en"]])
 	_report(bad_helper["ko"].is_empty() and bad_helper["en"].is_empty(),
-			"⑧ (U3·U5) ko·en 큰 화면 %d가지: 대리점 뒤 2호차 +0 [세팅] 사이드 스텝 (돈 모자람) 고르기 전 = [ECU] 이름만 + 잠김 줄 2줄 (ECU·터보) 보임 / 고르는 화면 = 잠김 줄·지금 줄 숨김, 둘 다 창 안·동네·[작게]·[설정]과 안 겹침 %s %s" % [
+			"⑧ (U3·U5) ko·en 큰 화면 %d가지: 대리점 뒤 2호차 +0 [세팅] 사이드 스텝 (돈 모자람) 고르기 전 = [ECU] 이름만 + 잠김 줄 2줄 (ECU·터보) 보임 / 고르는 화면 = 잠김 줄·지금 줄 숨김, 둘 다 캔버스 안·[뒤로]·[작게]·[설정]과 안 겹침 %s %s" % [
 			FIT_SIZES.size(), bad_helper["ko"], bad_helper["en"]])
 
 
@@ -737,17 +751,17 @@ func _shown_days(dc: Node) -> Array:
 	return out
 
 
-## 아이콘이 작은 화면 동네 오른쪽 위(오른쪽 1/4, 위 1/4)이고 동네 안·보이는 곳 안인가
+## 아이콘이 작은 창 캔버스 오른쪽 위(오른쪽 1/4, 위 1/4)이고 캔버스 안인가
 func _top_right(m: Node, icon: Control) -> bool:
-	var town = m.town
 	var r: Rect2 = icon.get_global_rect()
-	var area := Rect2(town.global_position + town.area().position, town.area().size)
-	return icon.is_visible_in_tree() and area.encloses(r) and _enclosed(m.visible_rects(), r) \
+	var area: Rect2 = m.canvas_rect
+	return icon.is_visible_in_tree() and area.encloses(r) \
 			and r.position.x > area.position.x + area.size.x * 0.75 and r.end.y < area.position.y + area.size.y * 0.25
 
 
-func _in_window(c: Control) -> bool:
-	return Rect2(Vector2.ZERO, Vector2(root.size)).encloses(c.get_global_rect())
+## 창(설정·요일·NPC)이 캔버스 안인가 (큰 화면은 정수배 캔버스 밖이 검은 여백)
+func _in_window(m: Node, c: Control) -> bool:
+	return m.canvas_rect.encloses(c.get_global_rect())
 
 
 ## 동네 알림에 text가 떴거나 차례를 기다리나
@@ -777,13 +791,6 @@ func _untranslated(x: String) -> bool:
 	return _hangul.search(x) != null
 
 
-func _enclosed(rects: Array, r: Rect2) -> bool:
-	for v: Rect2 in rects:
-		if v.encloses(r):
-			return true
-	return false
-
-
 ## node 아래 보이는 Label·Button 글자 전부
 func _visible_texts(node: Node) -> Array:
 	var out := []
@@ -793,17 +800,18 @@ func _visible_texts(node: Node) -> Array:
 	return out
 
 
-## 작은 화면 크기로 띄움 (현지 시각 고정, 게임 시간은 멈춤, 할 일 다 끝냄·급송 벨 끔: 알림·난수가 덜 끼게).
-## quests_done = false면 할 일을 처음부터 (튜토리얼 완료 업적·새내기 랩핑을 아직 안 받음)
+## 작은 창 크기로 띄움 (현지 시각 고정, 게임 시간은 멈춤, 할 일 다 끝냄·급송 벨 끔: 알림·난수가 덜 끼게).
+## quests_done = false면 할 일을 처음부터 (튜토리얼 완료 업적·새내기 랩핑을 아직 안 받음). 화면 없는 실행은 창 크기를 대신 바꿈
 func _launch(b: Balance, quests_done := true) -> Node:
 	Engine.time_scale = 1.0
-	root.size = Feel.SMALL_SIZE
+	root.size = Feel.SMALL_CANVAS
 	var m: Node = load(MAIN_SCENE).instantiate()
 	m.save_path = TEST_SAVE   # 진짜 저장 파일은 건드리지 않음
 	m.now_local_override = now
 	root.add_child(m)
 	m.screen.mode_changed.connect(func(mode):
-		root.size = Feel.SMALL_SIZE if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
+		root.size = Feel.SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
+	m.screen.small_scale_changed.connect(func(_k): if m.screen.mode == ScreenMode.Mode.SMALL: root.size = Feel.SMALL_CANVAS * m.screen.small_scale)
 	if quests_done:
 		m.state.quest_index = Quest.count(b)
 	m.state.rush_enabled = false

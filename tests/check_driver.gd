@@ -1,15 +1,16 @@
 ## v5 U1 완료 기준 자동 확인: 기사 레벨·다음 할 일·창고 확장·야간 배송팀·돌아왔을 때 요약.
 ## 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣어서 확인한다. 상태를 미리 만들어 두는 것(할 일 차례, 레벨 등)은 준비로만 하고,
 ## 확인하는 동작은 진짜 클릭이나 진짜 프레임(main이 Trip.advance → Quest.check → take_events)으로 한다.
-## ① 작은 화면 "Lv.N" + 다음 할 일 한 줄 (이름 + 진행 "3/20")
+## ① 큰 운전 화면 "Lv.N" + 다음 할 일 한 줄 (이름 + 진행 "3/20"). 작은 창은 돈만이라 둘 다 숨김
+##    (v10a 창 틀: 건물은 작은 창 → 운전 → 마을 → 건물 클릭으로 감, 작은 창 알림은 글자 없이 차례만 지나감)
 ## ② 물류센터 화면 (v6a 전 [기사·물류센터] 칸): 레벨, 경험치 막대(driver_xp / xp_need), 포인트, 지금 할 일(이름·설명·진행·보상), 끝낸 수 n/전체
 ##    (v5b: 할 일·창고·야간팀은 물류센터 화면 [창고·할 일] 칸. 처음 열면 [능력치] 칸이라 [창고·할 일]을 진짜 클릭으로 누름)
 ## ③ 할 일 끝 → 알림(이름 + 보상), 돈 + 보상, 다음 할 일로   ④ 레벨업 알림("Lv.N" + 포인트), 만렙 알림
 ## ⑤ 창고·야간팀: 지금 값 → 다음 값, 가격, 사면 돈 −가격·레벨 +1, 돈 모자라면 버튼 꺼짐 + 모자란 금액, 창고 Lv3 "대리점부터"
 ## ⑥ 올리기·강화·세팅 직후 Quest.check (main의 프레임을 멈춰도 바로 다음 할 일로)
-## ⑦ 돌아왔을 때 요약: 3시간 / 20시간(창고 꽉 참) / 179초(창 안 뜸) / 시계가 거꾸로(0원 안내)
+## ⑦ 돌아왔을 때 요약 (큰 화면을 열 때 캔버스 안): 3시간 / 20시간(창고 꽉 참) / 179초(창 안 뜸) / 시계가 거꾸로(0원 안내)
 ## ⑧ 다 끝나면 "다음 할 일 없음"   ⑨ 산 직후 저장   ⑩ en: 칸이 뜨고 키·한글 없음 (할 일 전부 이름·설명 포함)
-## ⑪ 알림이 여러 개 겹치면 하나씩 차례로 (작은 화면 보이는 곳 안)
+## ⑪ 알림이 여러 개 겹치면 하나씩 차례로 (작은 창은 글자 없이 notices_shown 차례로)
 ## 확인하는 동안 게임 시간을 멈춘다 (배송 돈이 섞이지 않게. 알림·뜸은 진짜 시간이라 그대로 지나감).
 ## 진짜 저장·설정 파일은 건드리지 않는다.
 ##
@@ -29,6 +30,8 @@ const Save = preload("res://scripts/core/save.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const Walk = preload("res://tests/ui_walk.gd")
+const FIT_SIZES := [Vector2i(1440, 810), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1500, 1300), Vector2i(2600, 900)]   ## 큰 화면 3배 이상
 const TEST_SAVE := "user://test_town_driver.json"
 const TEST_SETTINGS := "user://test_driver_settings.cfg"
 const SEED := 20261113   ## 강화·돌리기 결과 고정 (⑥에서 +0 → +1 성공이 나오게)
@@ -52,21 +55,21 @@ func _run() -> void:
 	Save.delete_file(TEST_SAVE)
 	var b := Balance.load_file()
 
-	# ① 작은 화면: "Lv.N" + 다음 할 일 한 줄. 할 일 전부 모두 동네 안, 집과 안 겹침, 보이는 곳 안
+	# ① 큰 운전 화면: "Lv.N" + 다음 할 일 한 줄. 할 일 전부 캔버스 안, [마을로 가기]와 안 겹침. 작은 창은 둘 다 숨김
 	var m := await _launch(false)
-	var bad_lines := await _check_quest_lines(m, b)   # 새 게임이라 이미 찬 할 일 없음 (차례만 바꿔 봄)
+	var town = m.town
+	var small_hidden: bool = not town._level_label.is_visible_in_tree() and not town._quest_label.is_visible_in_tree()
+	var bad_lines := await _check_quest_lines(m, b)   # 새 게임이라 이미 찬 할 일 없음 (차례만 바꿔 봄). 큰 운전 화면으로 감
 	m.state.quest_index = _qi(b, "parcels_20")
 	m.state.parcels_total = 3
 	await _frames(2)
-	var town = m.town
-	var line_ok: bool = town._level_label.text == "Lv.1" and town._quest_label.text == "다음 할 일: 배송 20건 3/20"
+	var line_ok: bool = town._level_label.is_visible_in_tree() and town._level_label.text == "Lv.1" and town._quest_label.text == "다음 할 일: 배송 20건 3/20"
 	var first_line: String = town._quest_label.text
-	_report(not m.is_full() and line_ok and bad_lines.is_empty(),
-			"① 작은 화면 '%s' + '%s', 할 일 전부 줄이 동네 안·집과 안 겹침·보이는 곳 안 %s" % [town._level_label.text, first_line, bad_lines])
+	_report(small_hidden and m.is_full() and m.view == m.View.DRIVE and line_ok and bad_lines.is_empty(),
+			"① 큰 운전 화면 '%s' + '%s' (작은 창은 숨김 %s), 할 일 전부 줄이 캔버스 안·[마을로 가기]와 안 겹침 %s" % [town._level_label.text, first_line, small_hidden, bad_lines])
 
-	# ② 작은 화면 물류센터 건물 클릭 → 큰 화면 물류센터 화면 → [창고·할 일]
-	_click(town.building_rects()["depot"].get_center())
-	await _frames(3)
+	# ② 운전 → 마을 → 물류센터 건물 클릭 → 큰 화면 물류센터 화면 → [창고·할 일]
+	await Walk.open_building(self, m, "depot")
 	var p = m.panel
 	var d = p.driver
 	_click(d.depot_page_button.get_global_rect().get_center())
@@ -107,7 +110,7 @@ func _run() -> void:
 	await _frames(2)
 	_report(money_ok and shown3 and town._notice.visible and town._notice.text == want3
 			and d._quest_name.text == "기사 Lv.5" and town._quest_label.text.begins_with("다음 할 일: 기사 Lv.5"),
-			"③ 창고 확장 [올리기] → 돈 %s원 (가격 −%s, 보상 +%s), 알림 '%s', 다음 할 일 '%s' / 작은 줄 '%s'" % [
+			"③ 창고 확장 [올리기] → 돈 %s원 (가격 −%s, 보상 +%s), 알림 '%s', 다음 할 일 '%s' / 운전 화면 줄 '%s'" % [
 			Fmt.money(m.state.money), Fmt.money(w_price), Fmt.money(wq["money"]), town._notice.text.replace("\n", " / "),
 			d._quest_name.text, town._quest_label.text])
 
@@ -212,9 +215,9 @@ func _run() -> void:
 	await _frames(3)
 	_report(d._quest_name.text == "다음 할 일 없음" and not d._quest_desc.visible and not d._quest_progress.visible
 			and d._quest_head.text == "다음 할 일 · 끝낸 것 %d/%d" % [Quest.count(b), Quest.count(b)] and town._quest_label.text == "다음 할 일 없음",
-			"⑧ 할 일을 다 끝내면 물류센터 '%s' '%s', 동네 '%s'" % [d._quest_head.text, d._quest_name.text, town._quest_label.text])
+			"⑧ 할 일을 다 끝내면 물류센터 '%s' '%s', 운전 화면 줄 '%s'" % [d._quest_head.text, d._quest_name.text, town._quest_label.text])
 
-	# 물류센터 화면이 가장 길 때(돈이 없어 두 줄 다 모자람, 긴 설명) 여러 창 크기에서 창 안, 동네와 안 겹침
+	# 물류센터 화면이 가장 길 때(돈이 없어 두 줄 다 모자람, 긴 설명) 여러 큰 화면 크기에서 캔버스 안, 위 버튼과 안 겹침
 	m.state.driver_level = 7
 	m.state.warehouse_level = 1
 	m.state.night_level = 1
@@ -263,10 +266,12 @@ func _check_return(b: Balance) -> void:
 		Save.write_file(TEST_SAVE, s, (ceili(now) if c["away"] == 179 else floori(now)) - int(c["away"]))
 		var m := await _launch(false)
 		var r: Dictionary = m.offline_report
+		var hidden_small: bool = not m.popup.visible   # 작은 창에서는 안 뜨고 큰 화면을 처음 열 때
+		Walk.tap_small(self, m)
+		await _frames(3)
 		var main_text: String = m.popup.main_text()
 		var note: String = m.popup.note_text()
-		var fits: bool = Rect2(Vector2.ZERO, Vector2(Feel.SMALL_SIZE)).encloses(m.popup.get_rect()) \
-				and _enclosed(m.visible_rects(), m.popup.get_rect())
+		var fits: bool = hidden_small and m.is_full() and m.canvas_rect.encloses(m.popup.get_rect())
 		var cap := Depot.cap_hours(b, m.state)
 		var this_ok: bool
 		match c["name"]:
@@ -287,7 +292,8 @@ func _check_return(b: Balance) -> void:
 	_report(ok, "⑦ 돌아왔을 때 요약 %s" % [lines])
 
 
-## ⑪ 할 일 5개가 이미 찬 상태로 작은 화면을 켬 → 한 프레임에 하나씩 끝나고, 알림은 앞의 것이 사라진 뒤 차례로
+## ⑪ 할 일 5개가 이미 찬 상태로 작은 창을 켬 → 한 프레임에 하나씩 끝나고, 알림은 앞의 것이 사라진 뒤 차례로.
+## 작은 창은 알림 글자를 안 보이고 차례만 지나감 → 띄운 차례·시각은 notices_shown이 늘 때로 잼
 func _check_queue(b: Balance) -> void:
 	var s := GameState.new_game()
 	s.parcels_total = 25
@@ -305,20 +311,22 @@ func _check_queue(b: Balance) -> void:
 	var seen := []          ## 띄운 알림 첫 줄, 띄운 순서
 	var started := []       ## 띄운 시각 (ms)
 	var max_waiting := 0
-	var outside := []
-	var last := ""
+	var outside := []   ## 작은 창인데 알림 글자가 보인 때
+	var shown_n := 0
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 25000:
 		await process_frame
 		max_waiting = maxi(max_waiting, town._notice_queue.size())
-		if town._notice.visible and town._notice.text != last:
-			last = town._notice.text
-			if last.begins_with("업적 "):   # v8a: 첫 배송이면 업적 "첫 배달" 알림도 끼어듦 (할 일 순서만 봄)
+		if town._notice.visible:
+			outside.append("작은 창 알림 글자 '%s'" % town._notice.text.replace("\n", " / "))
+		while shown_n < town.notices_shown.size():
+			var text: String = town.notices_shown[shown_n]
+			shown_n += 1
+			if text.begins_with("업적 "):   # v8a: 첫 배송이면 업적 "첫 배달" 알림도 끼어듦 (할 일 순서만 봄)
 				continue
-			seen.append(last.get_slice("\n", 0))
+			seen.append(text.get_slice("\n", 0))
 			started.append(Time.get_ticks_msec())
-			outside.append_array(_notice_fits(m))
-		if seen.size() >= want.size() and not town._notice.visible and town._notice_queue.is_empty():
+		if seen.size() >= want.size() and not town._busy() and town._notice_queue.is_empty():
 			break
 	var order_ok := seen.size() == want.size()
 	for i in mini(seen.size(), want.size()):
@@ -328,13 +336,13 @@ func _check_queue(b: Balance) -> void:
 	var gaps := []
 	for i in range(1, started.size()):
 		gaps.append(started[i] - started[i - 1])
-	_report(order_ok and max_waiting >= 3 and gaps.all(func(g): return g >= min_gap) and outside.is_empty() and m.state.quest_index == 5,
-			"⑪ 할 일 5개가 한꺼번에 끝남 → 알림 %d개가 차례로 (가장 많이 기다린 수 %d, 사이 간격 %s ms ≥ %d) %s %s" % [
-			seen.size(), max_waiting, gaps, min_gap, seen, outside])
+	_report(order_ok and max_waiting >= 3 and gaps.all(func(g): return g >= min_gap) and outside.is_empty() and m.state.quest_index == 5 and not m.is_full(),
+			"⑪ 할 일 5개가 한꺼번에 끝남 → 작은 창 알림 %d개가 차례로 (가장 많이 기다린 수 %d, 사이 간격 %s ms ≥ %d, 글자는 안 보임) %s %s" % [
+			seen.size(), max_waiting, gaps, min_gap, seen, outside.slice(0, 3)])
 	await _close(m)
 
 
-## ⑩ en: 작은 화면 할 일 줄, 차고 [Driver & Depot] 칸 (할 일 전부 + 다 끝남), 알림, 차고 크기
+## ⑩ en: 큰 운전 화면 할 일 줄, 차고 [Driver & Depot] 칸 (할 일 전부 + 다 끝남), 알림, 차고 크기
 func _check_en(b: Balance) -> void:
 	TranslationServer.set_locale("en")
 	Save.delete_file(TEST_SAVE)
@@ -345,8 +353,7 @@ func _check_en(b: Balance) -> void:
 		m.state.quest_index = i
 		await _frames(1)
 		texts.append(m.town._quest_label.text)
-	_click(m.town.building_rects()["depot"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "depot")
 	var p = m.panel
 	_click(p.driver.depot_page_button.get_global_rect().get_center())
 	await _frames(2)
@@ -373,7 +380,7 @@ func _check_en(b: Balance) -> void:
 		names_ok = names_ok and texts.has(Fmt.quest_name(q["id"])) and texts.has(Fmt.quest_desc(q["id"]))
 	_report(p.driver.visible and p.building_buttons["depot"].text == "Depot" and names_ok and bad.is_empty() and bad_lines.is_empty()
 			and max_notice.contains("Max level"),
-			"⑩ en에서도 [%s] 화면이 뜨고, 할 일 전부 이름·설명과 알림 포함 보이는 글자 %d개에 한글·키 없음 %s, 작은 줄 %s" % [
+			"⑩ en에서도 [%s] 화면이 뜨고, 할 일 전부 이름·설명과 알림 포함 보이는 글자 %d개에 한글·키 없음 %s, 운전 화면 줄 %s" % [
 			p.building_buttons["depot"].text, texts.size(), bad, bad_lines])
 	print("    en 알림: '%s'" % m.town._notice.text.replace("\n", " / "))
 	m.state.driver_level = 7
@@ -384,8 +391,9 @@ func _check_en(b: Balance) -> void:
 	TranslationServer.set_locale("ko")
 
 
-## 할 일 전부마다 작은 화면 한 줄이 동네 안, 집과 안 겹침, 보이는 곳 안인가. 문제 있는 줄을 돌려줌
+## 할 일 전부마다 큰 운전 화면 왼쪽 아래 한 줄이 보이고 캔버스 안, [마을로 가기]와 안 겹치나 (큰 운전 화면으로 감). 문제 있는 줄을 돌려줌
 func _check_quest_lines(m: Node, b: Balance) -> Array:
+	await Walk.to_drive(self, m)
 	var bad := []
 	var town = m.town
 	var before: int = m.state.quest_index
@@ -393,44 +401,43 @@ func _check_quest_lines(m: Node, b: Balance) -> Array:
 		m.state.quest_index = i
 		await _frames(1)
 		var l: Label = town._quest_label
-		var r := Rect2(l.position, l.size)
-		var hits_house := false
-		for spot in town._houses:
-			hits_house = hits_house or r.intersects(town.view_rect(town._house_rect(spot)))
-		var win := Rect2(r.position + town.position + m.position, r.size)
-		if not town.area().encloses(r) or hits_house or not _enclosed(m.visible_rects(), win):
+		var r := l.get_global_rect()
+		if not l.is_visible_in_tree() or not m.canvas_rect.encloses(r) or r.intersects(m.to_village_button.get_global_rect()):
 			bad.append("'%s' %s" % [l.text, r])
 	m.state.quest_index = before
 	await _frames(1)
 	return bad
 
 
-## 지금 떠 있는 알림이 동네 안, 왼쪽 위 글자("+N"·돈·Lv·할 일 줄)와 안 겹침, 작은 화면이면 보이는 곳 안인가
+## 지금 떠 있는 알림이 캔버스 안, 왼쪽 위 글자("+N"·돈·Lv)·보이는 할 일 줄·건물 화면과 안 겹치나
 func _notice_fits(m: Node) -> Array:
 	var town = m.town
 	var n: Label = town._notice
 	if not n.visible:
 		return []
-	var r := Rect2(n.position, n.size)
-	var hud := Rect2(town._hud.position, town._hud.size).merge(Rect2(town._quest_label.position, town._quest_label.size))
-	var win := Rect2(r.position + town.position + m.position, r.size)
-	if not town.area().encloses(r) or r.intersects(hud) or (not m.is_full() and not _enclosed(m.visible_rects(), win)):
-		return ["알림 '%s' %s (왼쪽 위 글자 %s)" % [n.text.replace("\n", " / "), r, hud]]
+	var r := n.get_global_rect()
+	var hud: Rect2 = town._hud.get_global_rect()
+	if town._quest_label.is_visible_in_tree():
+		hud = hud.merge(town._quest_label.get_global_rect())
+	var over_panel: bool = m.panel.visible and r.intersects(m.panel.get_global_rect())
+	if not m.canvas_rect.encloses(r) or r.intersects(hud) or over_panel:
+		return ["알림 '%s' %s (왼쪽 위 글자 %s, 건물 화면과 겹침 %s)" % [n.text.replace("\n", " / "), r, hud, over_panel]]
 	return []
 
 
-## 창 크기 1280x720 / 1600x900 / 3440x1440 + 좁은 창 모드 크기에서 차고가 창 안에 들어오고 동네와 안 겹치나
+## 큰 화면 3배 이상 크기 5가지(창 모드 포함)에서 차고가 캔버스 안에 들어오고 [뒤로]·[작게]·[설정]과 안 겹치나
 func _check_fits(m: Node, tag: String) -> void:
 	var bad := []
-	for size in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1280, 1300), Vector2i(2200, 800)]:
+	for size: Vector2i in FIT_SIZES:
 		root.size = size
 		await _frames(4)
 		var pr: Rect2 = m.panel.get_global_rect()
-		if not Rect2(Vector2.ZERO, Vector2(size)).encloses(pr) or pr.intersects(m.town.area()):
+		if m.canvas_scale < 3 or not m.canvas_rect.encloses(pr) or pr.intersects(m.back_button.get_global_rect()) \
+				or pr.intersects(m.small_button.get_global_rect()) or pr.intersects(m.settings_button.get_global_rect()):
 			bad.append("%dx%d 차고 %s" % [size.x, size.y, pr])
 	root.size = Vector2i(1600, 900)
 	await _frames(3)
-	_report(bad.is_empty(), "%s: 가장 길 때 창 크기 5가지에서 차고가 창 안, 동네와 안 겹침 %s" % [tag, bad])
+	_report(bad.is_empty(), "%s: 가장 길 때 큰 화면 크기 5가지에서 차고가 캔버스 안, 위 버튼과 안 겹침 %s" % [tag, bad])
 
 
 ## 야간팀 값 글자 (다음 레벨을 살 수 있을 때 "지금 → 다음")
@@ -460,13 +467,6 @@ func _saved_state(b: Balance):
 	return r["state"] if r["status"] == Save.Status.OK else null
 
 
-func _enclosed(rects: Array, r: Rect2) -> bool:
-	for v: Rect2 in rects:
-		if v.encloses(r):
-			return true
-	return false
-
-
 ## main 아래 보이는 Label·Button 글자 전부
 func _visible_texts(m: Node) -> Array:
 	var out := []
@@ -476,20 +476,19 @@ func _visible_texts(m: Node) -> Array:
 	return out
 
 
-## 작은 화면 크기로 띄움. full이면 물류센터를 클릭해 큰 화면으로. 게임 시간은 멈춤
+## 작은 창 크기로 띄움. full이면 마을 물류센터를 클릭해 큰 화면으로. 게임 시간은 멈춤
 func _launch(full: bool) -> Node:
 	Engine.time_scale = 1.0
-	root.size = Feel.SMALL_SIZE
+	root.size = Feel.SMALL_CANVAS
 	var m: Node = load(MAIN_SCENE).instantiate()
 	m.save_path = TEST_SAVE   # 진짜 저장 파일은 건드리지 않음
 	root.add_child(m)
 	m.screen.mode_changed.connect(func(mode):
-		root.size = Feel.SMALL_SIZE if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
+		root.size = Feel.SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
 	Engine.time_scale = 0.0
 	await _frames(3)
 	if full:   # 물류센터 → [창고·할 일]
-		_click(m.town.building_rects()["depot"].get_center())
-		await _frames(3)
+		await Walk.open_building(self, m, "depot")
 		_click(m.panel.driver.depot_page_button.get_global_rect().get_center())
 		await _frames(2)
 	return m

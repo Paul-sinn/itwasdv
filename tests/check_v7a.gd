@@ -1,17 +1,19 @@
-## v7a U1 완료 기준 자동 확인: 대리점 창업 줄, 튜닝숍 트럭 탭, 타이어·휠, 띠의 보조 트럭, 꺼둔 동안 직원 몫·세금 줄.
+## v7a U1 완료 기준 자동 확인 (v10a 창 틀): 대리점 창업 줄, 튜닝숍 트럭 탭, 타이어·휠, 보조 트럭, 꺼둔 동안 직원 몫·세금 줄.
 ## 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣어서 확인한다. 돈·단계·보조 트럭을 미리 넣는 것은 준비로만 하고,
 ## 확인하는 동작은 진짜 클릭이나 진짜 프레임(main이 모든 트럭을 Trip.advance)으로 한다.
 ## ① 창업 줄: 돈이 모자라면 [창업] 꺼짐 + 모자란 금액, 두 번 눌러야 창업 (3초 지나면 다시 처음부터), 창업 뒤 "대리점 (시내)"·알림·저장
 ## ② 트럭 1대면 탭 없음, 2대면 탭 2개, 탭을 누르면 그 트럭의 단계·세팅이 보이고 [강화]·[돌리기]가 그 트럭에 들어감
 ## ③ 타이어·휠: 창업 전 꺼짐 + "대리점을 차리면 열려요", 창업 뒤 [돌리기]로 돌려짐
-## ④ 띠에 트럭 수만큼 그려지고 visible_rects() 안, 보조 트럭 "+금액" = 이벤트 pay (번 돈 − 직원 몫 − 세금), "+금액"·팁 합 = 늘어난 돈
-## ⑤ 꺼둔 동안 요약: 대리점이면 "직원 몫 −N원 · 세금 −N원" (= Trip.apply_offline 결과), 개인 기사면 그 줄 없음, 작은 화면 안
+## ④ 트럭 수만큼 town.trucks (짐칸 색 다름), 운전 장면엔 보는 트럭 하나만: 작은 창은 늘 내 트럭, 큰 운전 화면 트럭 탭으로 바꿈.
+##    보조 트럭 "+금액" 기록 = 이벤트 pay (번 돈 − 직원 몫 − 세금), "+금액"·팁 합 = 늘어난 돈
+## ⑤ 꺼둔 동안 요약: 대리점이면 "직원 몫 −N원 · 세금 −N원" (= Trip.apply_offline 결과), 개인 기사면 그 줄 없음,
+##    작은 창에서는 안 뜨고 큰 화면을 처음 열 때 캔버스 안
 ## ⑥ en: 위 글자들에 한글·키 없음
-## ⑦ 창 크기: 큰 화면 5가지에서 물류센터 [창고·할 일](창업 전·뒤), 튜닝숍 트럭 탭 + [엔진 강화](가장 길 때)·[세팅](고르는 화면)이
-##    창 안, 동네·[작게]·[설정]과 안 겹침 / 작은 화면 3가지에서 트럭 3대가 보이는 곳 안, 글자 10개 떠도 사각형 30개 이하
-## U2 (사무실): ① 창업 전 사무실 건물 없음, 뒤에는 띠·큰 화면 건물 줄에 있고 클릭하면 사무실 화면, 작은 화면 3가지에서 다른 건물·집·말풍선과 안 겹침
+## ⑦ 창 크기: 큰 화면 3배 이상 5가지에서 물류센터 [창고·할 일](창업 전·뒤), 튜닝숍 트럭 탭 + [엔진 강화](가장 길 때)·[세팅](고르는 화면)이
+##    캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침 / 작은 창 1배·2배: 트럭 3대 중 내 트럭만 그려지고, "+금액" 10개(트럭 섞임) 중 내 트럭 것만 창 안에 뜸
+## U2 (사무실): ① 창업 전 사무실 건물 없음, 뒤에는 마을·큰 화면 건물 줄에 있고 클릭하면 사무실 화면, 큰 화면 5가지에서 다른 건물·아이콘·말풍선·구석 줄과 안 겹침
 ##    ② [트럭] 사기 → 돈 −값·트럭 +1·저장, 다 사면 "더 살 수 없어요"   ③ [순위표] 내 줄 = Company.rank, "다음 순위까지" = next_gap, 잠긴 줄 3개
-##    ④ [장부] 숫자 = Company.today, 세율표 5줄·지금 단계 강조   ⑤ 구석 줄 "시내 N위"   ⑥ 1위 알림 한 번   ⑦ en, 창 크기
+##    ④ [장부] 숫자 = Company.today, 세율표 5줄·지금 단계 강조   ⑤ 구석 줄 "시내 N위" (큰 운전 화면, 작은 창은 숨김)   ⑥ 1위 알림 한 번   ⑦ en, 창 크기
 ## U3: "N원 모자람 · 약 N분 뒤" = Economy.seconds_to_afford(값, 돈, Company.hourly_net) (대리점 트럭 3대: 강화·세팅·창고·카센터)
 ## 현지 시각은 main.now_local_override로 고정 (2026-11-18 수요일 낮 12시). 진짜 저장·설정 파일은 건드리지 않는다.
 ##
@@ -35,12 +37,13 @@ const Trip = preload("res://scripts/core/trip.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
-const Town = preload("res://scripts/ui/town.gd")
+const Village = preload("res://scripts/ui/village.gd")
+const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_v7a.json"
 const TEST_SETTINGS := "user://test_v7a_settings.cfg"
 const HOUR := 3600
-const SMALL_SIZES := [Vector2i(480, 220), Vector2i(720, 330), Vector2i(960, 440)]
-const FIT_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1280, 1300), Vector2i(2200, 800)]
+const FIT_SIZES := [Vector2i(1440, 810), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1500, 1300), Vector2i(2000, 1200)]   ## 큰 화면 3배 이상 (2배는 check_v10a [참고])
+const FULL_SIZE := Vector2i(1600, 900)
 
 var fails := PackedStringArray()
 var checks := 0
@@ -68,8 +71,7 @@ func _run() -> void:
 	var p = m.panel
 	var d = p.driver
 	m.state.money = price - 1000
-	_click(m.town.building_rects()["depot"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "depot")
 	_click(d.depot_page_button.get_global_rect().get_center())
 	await _frames(2)
 	var short_text: String = d._agency.text
@@ -157,8 +159,7 @@ func _run() -> void:
 	p = m.panel
 	st = p.setting
 	m.state.money = price + 50000000
-	_click(m.town.building_rects()["tuning"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "tuning")
 	_click(p.setting_tab_button.get_global_rect().get_center())
 	await _frames(2)
 	var tire: Button = st.part_buttons["tire"]
@@ -182,7 +183,8 @@ func _run() -> void:
 			tire.text, lock_text, tire_grade, st.grade_name(tp["pending"]["grade"]) if tp["pending"] != null else "없음"])
 	await _close(m)
 
-	# ④ 띠: 트럭 3대 (준비: 창업 + 보조 트럭 2대) → 3대 그려짐, 보이는 곳 안. 빨리 돌려서 보조 트럭 "+금액" = 떼고 난 금액
+	# ④ 트럭 3대 (준비: 창업 + 보조 트럭 2대) → town.trucks 3대, 작은 창은 내 트럭만 그림, 큰 운전 화면 트럭 탭 3개 → [3호차]를 누르면 그 트럭만.
+	#    빨리 돌려서 보조 트럭 "+금액" = 떼고 난 금액. [작게] → 다시 내 트럭
 	Save.delete_file(TEST_SAVE)
 	m = await _launch(b)
 	var town = m.town
@@ -190,25 +192,27 @@ func _run() -> void:
 	m.state.quest_index = Quest.count(b)   # 할 일 보상 돈이 안 끼게
 	m.state.rush_enabled = false
 	await _frames(3)
-	var drawn_ok: bool = town.trucks.size() == 3 and m.state.trucks.size() == 3
+	var drawn_small: Array = _drawn(town)
 	var colors := {}
 	for tk in town.trucks:
-		drawn_ok = drawn_ok and tk.is_visible_in_tree() and tk.get_parent() == town
 		colors[tk.box_color] = true
+	await Walk.to_drive(self, m)
+	var tab_names := _shown_buttons(town.truck_tabs)
+	_click(town.truck_tabs[2].get_global_rect().get_center())
+	await _frames(2)
+	var drawn_tab: Array = _drawn(town)
+	var drawn_ok: bool = town.trucks.size() == 3 and m.state.trucks.size() == 3 and drawn_small == [0] and m.view == m.View.DRIVE \
+			and tab_names == ["내 트럭", "2호차", "3호차"] and town.view_truck == 2 and town.truck_tabs[2].button_pressed and drawn_tab == [2]
 	var money_before: int = m.state.money
 	var tips_before: int = m.tips_total
 	var log_before: int = town.payout_log.size()
-	var inside_ok := true
 	Engine.time_scale = Feel.CHEAT_TIME_SCALE
-	var t_start := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t_start < 6000:
-		await process_frame
-		var rects: Array = m.visible_rects()
-		for tk in town.trucks:
-			var r: Rect2 = tk.click_rect()
-			inside_ok = inside_ok and _enclosed(rects, Rect2(r.position + town.global_position, r.size).intersection(Rect2(Vector2.ZERO, Vector2(root.size))))
+	await _wait(6.0)
 	Engine.time_scale = 0.0
 	await _frames(1)
+	await Walk.to_small(self, m)
+	var drawn_back: Array = _drawn(town)
+	drawn_ok = drawn_ok and town.view_truck == 0 and drawn_back == [0]
 	var got := 0
 	var per_truck := [0, 0, 0]
 	var helper_ok := true
@@ -222,9 +226,9 @@ func _run() -> void:
 			helper_ok = helper_ok and e[1] == net and net < gross
 			helper_amounts[e[1]] = true
 	var money_ok: bool = m.state.money - money_before == got + (m.tips_total - tips_before)
-	_report(drawn_ok and colors.size() == 3 and inside_ok and helper_ok and money_ok and per_truck[1] > 0 and per_truck[2] > 0,
-			"④ 띠에 트럭 %d대 (짐칸 색 %d가지), 달리는 동안 전부 작은 화면 보이는 곳 안, '+금액' 트럭별 %s건, 보조 트럭 '+금액' %s = 번 돈 %s − 직원 몫 − 세금, '+금액'·팁 합 %s = 늘어난 돈 %s" % [
-			town.trucks.size(), colors.size(), per_truck, helper_amounts.keys(), Fmt.money(Trip.parcel_pay(b, m.state, 1)),
+	_report(drawn_ok and colors.size() == 3 and helper_ok and money_ok and per_truck[1] > 0 and per_truck[2] > 0,
+			"④ 트럭 %d대 (짐칸 색 %d가지), 그려진 트럭: 작은 창 %s / 큰 운전 화면 탭 %s → [3호차] %s / [작게] 뒤 %s, '+금액' 트럭별 %s건, 보조 트럭 '+금액' %s = 번 돈 %s − 직원 몫 − 세금, '+금액'·팁 합 %s = 늘어난 돈 %s" % [
+			town.trucks.size(), colors.size(), drawn_small, tab_names, drawn_tab, drawn_back, per_truck, helper_amounts.keys(), Fmt.money(Trip.parcel_pay(b, m.state, 1)),
 			Fmt.money(got + m.tips_total - tips_before), Fmt.money(m.state.money - money_before)])
 	await _close(m)
 
@@ -240,11 +244,11 @@ func _run() -> void:
 		s.quest_index = Quest.count(b)
 		Save.write_file(TEST_SAVE, s, int(Time.get_unix_time_from_system()) - 20 * HOUR)
 		m = await _launch(b, false)
+		await _open_big(m)
 		var r: Dictionary = m.offline_report
 		var note: String = m.popup.note_text()
 		var line := "직원 몫 −%s원 · 세금 −%s원" % [Fmt.money(r.get("staff", -1)), Fmt.money(r.get("tax", -1))]
-		var fits: bool = m.popup.visible and Rect2(Vector2.ZERO, Vector2(Feel.SMALL_SIZE)).encloses(m.popup.get_rect()) \
-				and _enclosed(m.visible_rects(), m.popup.get_global_rect())
+		var fits: bool = m.popup.visible and m.canvas_rect.encloses(m.popup.get_global_rect())
 		if agency:
 			away_lines.append(note.split("\n"))
 			_check(fits and note.contains(line) and r["staff"] > 0 and r["tax"] > 0 and r["xp"] > 0, "대리점 요약 '%s' (기대 '%s')" % [note, line])
@@ -252,7 +256,7 @@ func _run() -> void:
 			_check(fits and not note.contains("직원 몫") and not note.contains("세금"), "개인 기사 요약에 직원 몫·세금 줄: '%s'" % note)
 		await _close(m)
 	_report(fails.size() == fails_before,
-			"⑤ 꺼둔 동안 요약: 대리점(보조 트럭 2대) '%s' = apply_offline staff·tax, 작은 화면 안 / 개인 기사는 그 줄 없음" % [away_lines])
+			"⑤ 꺼둔 동안 요약: 대리점(보조 트럭 2대) '%s' = apply_offline staff·tax, 작은 창에선 안 뜨고 큰 화면을 열 때 캔버스 안 / 개인 기사는 그 줄 없음" % [away_lines])
 
 	# ⑥ en: 창업 줄(모자람·한 번 더·창업 뒤), 트럭 탭, 타이어 잠김 글, 창업 알림, 꺼둔 동안 줄
 	TranslationServer.set_locale("en")
@@ -262,8 +266,7 @@ func _run() -> void:
 	d = p.driver
 	var texts := []
 	m.state.money = price - 1000
-	_click(m.town.building_rects()["depot"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "depot")
 	_click(d.depot_page_button.get_global_rect().get_center())
 	await _frames(2)
 	texts.append(d._agency.text)
@@ -292,6 +295,7 @@ func _run() -> void:
 	_agency_with_helpers(b, s_en, 1)
 	Save.write_file(TEST_SAVE, s_en, int(Time.get_unix_time_from_system()) - 3 * HOUR)
 	m = await _launch(b, false)
+	await _open_big(m)
 	var en_note: String = m.popup.note_text()
 	texts.append_array(en_note.split("\n"))
 	await _close(m)
@@ -310,8 +314,8 @@ func _run() -> void:
 		await _close(m)
 	TranslationServer.set_locale("ko")
 	_report(fit["ko"].is_empty() and fit["en"].is_empty(),
-			"⑦ ko·en 큰 화면 %d가지: 물류센터 [창고·할 일](창업 전 모자람·뒤), 튜닝숍 트럭 탭 3개 + [엔진 강화](명장 방문·퍼짐·스페어 없음·결과 두 줄)·[세팅](고르는 화면)이 창 안, 동네·[작게]·[설정]과 안 겹침 / 작은 화면 %d가지: 트럭 3대가 동네 안·보이는 곳 안, 글자 10개에도 사각형 30개 이하 %s %s" % [
-			FIT_SIZES.size(), SMALL_SIZES.size(), fit["ko"], fit["en"]])
+			"⑦ ko·en 큰 화면 %d가지: 물류센터 [창고·할 일](창업 전 모자람·뒤), 튜닝숍 트럭 탭 3개 + [엔진 강화](명장 방문·퍼짐·스페어 없음·결과 두 줄)·[세팅](고르는 화면)이 캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침 / 작은 창 1배·2배: 트럭 3대 중 내 트럭만 캔버스 안에 그려지고 '+금액' 10개 중 내 트럭 것만 창 안 %s %s" % [
+			FIT_SIZES.size(), fit["ko"], fit["en"]])
 
 	await _u2(b)
 	await _u3(b)
@@ -326,7 +330,7 @@ func _run() -> void:
 	quit(0 if fails.is_empty() else 1)
 
 
-## ⑦: 큰 화면 5가지 (물류센터 창업 전·뒤, 튜닝숍 트럭 탭 + [엔진 강화]·[세팅]) + 작은 화면 3가지 (트럭 3대). 문제 목록
+## ⑦: 큰 화면 5가지 (물류센터 창업 전·뒤, 튜닝숍 트럭 탭 + [엔진 강화]·[세팅]) + 작은 창 1배·2배 (트럭 3대). 문제 목록
 func _check_fits(m: Node, b: Balance) -> Array:
 	var p = m.panel
 	var d = p.driver
@@ -335,8 +339,7 @@ func _check_fits(m: Node, b: Balance) -> Array:
 	var bad := []
 	s.quest_index = 0
 	s.money = Company.agency_price(b) / 3   # 창업 줄 모자란 금액, 창고·야간팀도 모자람 (가장 길 때)
-	_click(town.building_rects()["depot"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "depot")
 	for phase in ["창업 전", "창업 뒤"]:
 		if phase == "창업 뒤":
 			_agency_with_helpers(b, s, 2)
@@ -378,24 +381,29 @@ func _check_fits(m: Node, b: Balance) -> Array:
 		_click(p.setting.part_buttons["tire"].get_global_rect().get_center())
 		await _frames(3)
 		_fit(m, bad, "세팅 칸", size, p._truck_row.is_visible_in_tree() and p.setting._choose.is_visible_in_tree())
-	# 작은 화면: 트럭 3대 + 글자 10개
-	m.screen.enter_small()
-	for size: Vector2i in SMALL_SIZES:
-		root.size = size
+	# 작은 창 1배·2배: 트럭 3대 중 내 트럭만 캔버스 안에 그려짐, "+금액" 10개(트럭 0·1·2 섞임) 중 내 트럭 것만 창 안에 뜸
+	await Walk.to_small(self, m)
+	for k in Feel.SMALL_SCALES:
+		m.screen.set_small_scale(k)   # 준비: 메뉴의 작은 창 1배·2배 (메뉴는 화면 없는 실행에 없음)
+		root.size = Feel.SMALL_CANVAS * k
 		await _frames(3)
+		var body: Rect2 = town.truck.body_rect()
+		var body_win := Rect2(town.to_view(body.position), body.size * town.zoom)
+		if town.trucks.size() != 3 or _drawn(town) != [0] or not m.canvas_rect.encloses(body_win):
+			bad.append("작은 창 %d배: 트럭 %d대, 그려진 트럭 %s, 내 트럭 %s (캔버스 %s)" % [k, town.trucks.size(), _drawn(town), body_win, m.canvas_rect])
+		var before: int = town.payouts().size()
 		for i in 10:
-			town.show_payout(i % Feel.TOWN_HOUSES, 1875 * (i + 1), ["normal", "large", "vip"][i % 3], i % 2 == 0, i % 3)
+			town.show_payout(1875 * (i + 1), ["normal", "large", "vip"][i % 3], i % 2 == 0, i % 3)
 		await _frames(1)
-		var rects: Array = m.visible_rects()
-		for tk in town.trucks:
-			var r: Rect2 = tk.click_rect()
-			if not town.area().grow(Feel.TRUCK_CLICK_PADDING + 1.0).encloses(r) or not _enclosed(rects, Rect2(r.position + town.global_position, r.size).intersection(Rect2(Vector2.ZERO, Vector2(size)))):
-				bad.append("%s 트럭 %s 동네 밖이거나 보이는 곳 밖" % [size, r])
-		if town.trucks.size() != 3:
-			bad.append("%s 트럭 %d대" % [size, town.trucks.size()])
-		if rects.size() > 30:
-			bad.append("%s 트럭 3대 + 글자 10개: 보이는 곳 사각형 %d개 (30개 이하)" % [size, rects.size()])
-	root.size = Vector2i(1600, 900)
+		var floating: Array = town.payouts()
+		if floating.size() - before != 4:   # i % 3 == 0 → 0, 3, 6, 9
+			bad.append("작은 창 %d배: 내 트럭 '+금액' 4개여야 하는데 %d개" % [k, floating.size() - before])
+		for l: Label in floating:
+			var r := l.get_global_rect()
+			if not m.canvas_rect.encloses(r) or r.position.y - float(l.get_meta(&"rise")) < m.canvas_rect.position.y - 0.5:
+				bad.append("작은 창 %d배: '%s' 글자가 창 밖 %s" % [k, l.text, r])
+	m.screen.set_small_scale(1)
+	root.size = Feel.SMALL_CANVAS
 	await _frames(2)
 	return bad
 
@@ -409,10 +417,10 @@ func _longest_bonus(b: Balance) -> String:
 	return longest
 
 
-## 큰 화면 한 칸이 창 안이고 동네·[작게]·[설정]과 안 겹치나. shown = 그 칸에서 꼭 보여야 하는 것들이 보이나
+## 큰 화면 한 칸이 캔버스(정수배 3배 이상) 안이고 [뒤로]·[작게]·[설정]과 안 겹치나. shown = 그 칸에서 꼭 보여야 하는 것들이 보이나
 func _fit(m: Node, bad: Array, what: String, size: Vector2i, shown: bool) -> void:
 	var pr: Rect2 = m.panel.get_global_rect()
-	if not shown or not Rect2(Vector2.ZERO, Vector2(size)).encloses(pr) or pr.intersects(m.town.area()) \
+	if not shown or m.canvas_scale < 3 or not m.canvas_rect.encloses(pr) or pr.intersects(m.back_button.get_global_rect()) \
 			or pr.intersects(m.small_button.get_global_rect()) or pr.intersects(m.settings_button.get_global_rect()):
 		bad.append("%s %dx%d %s%s" % [what, size.x, size.y, pr, "" if shown else " (보여야 할 줄이 안 보임)"])
 
@@ -455,23 +463,38 @@ func _saved_state(b: Balance):
 	return r["state"] if r["status"] == Save.Status.OK else null
 
 
-func _enclosed(rects: Array, r: Rect2) -> bool:
-	for v: Rect2 in rects:
-		if v.encloses(r):
-			return true
-	return false
+## 운전 장면에 그려진 트럭 번호들 (보는 트럭 하나만이어야 함)
+func _drawn(town: Node) -> Array:
+	var out := []
+	for i in town.trucks.size():
+		if town.trucks[i].visible:
+			out.append(i)
+	return out
 
 
-## 작은 화면 크기로 띄움 (현지 시각 고정, 게임 시간은 멈춤). fresh = 새 게임이라 급송 벨을 끔 (저장을 읽어 켤 때는 false)
+## 작은 창에서는 복귀 팝업이 안 뜸 → 짧게 눌러 큰 화면을 엶 (미뤄 둔 팝업이 이때 뜸)
+func _open_big(m: Node) -> void:
+	_check(not m.popup.visible, "작은 창에 복귀 팝업이 뜸")
+	Walk.tap_small(self, m)
+	await _frames(3)
+
+
+## 큰 운전 화면으로 (가게·마을이면 작은 창을 거쳐서: 작은 창으로 가면 다음 큰 화면은 운전부터)
+func _to_drive(m: Node) -> void:
+	await Walk.to_small(self, m)
+	await Walk.to_drive(self, m)
+
+
+## 작은 창 크기로 띄움 (현지 시각 고정, 게임 시간은 멈춤). fresh = 새 게임이라 급송 벨을 끔 (저장을 읽어 켤 때는 false)
 func _launch(b: Balance, fresh := true) -> Node:
 	Engine.time_scale = 1.0
-	root.size = Feel.SMALL_SIZE
+	root.size = Feel.SMALL_CANVAS
 	var m: Node = load(MAIN_SCENE).instantiate()
 	m.save_path = TEST_SAVE   # 진짜 저장 파일은 건드리지 않음
 	m.now_local_override = now
 	root.add_child(m)
 	m.screen.mode_changed.connect(func(mode):
-		root.size = Feel.SMALL_SIZE if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
+		root.size = Feel.SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else FULL_SIZE)
 	if fresh:
 		m.state.rush_enabled = false   # 벨이 난수·말풍선을 끼우지 않게
 	Engine.time_scale = 0.0
@@ -534,45 +557,43 @@ func _u2(b: Balance) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	var m := await _launch(b)
 	var town = m.town
+	var vil = m.village
 	var p = m.panel
 	var o = p.office
 	m.state.quest_index = Quest.count(b)   # 할 일 보상 돈이 안 끼게
-	var spot: Vector2 = town.global_position + town.view_rect(Feel.TOWN_OFFICE_RECT).get_center()
 
-	# ① 창업 전: 띠에 사무실 없음 (그 자리를 눌러도 그대로), 큰 화면 건물 줄에도 없음, 구석 줄 순위 없음
+	# ① 창업 전: 마을에 사무실 없음 (그 자리를 눌러도 그대로), 큰 화면 건물 줄에도 없음, 구석 줄 순위 없음
+	await Walk.to_village(self, m)
+	var spot: Vector2 = vil.view_rect(Feel.VILLAGE_SPOTS[Village.OFFICE]).get_center()
 	_click(spot)
 	await _frames(2)
-	var none_ok: bool = not m.is_full() and not town.building_rects().has(Town.OFFICE) and not town._signs[Town.OFFICE].visible \
-			and town.building_at(spot - town.global_position) == "" and not town._rank_label.visible
-	_click(town.building_rects()["depot"].get_center())
+	var none_ok: bool = m.view == m.View.VILLAGE and not vil.building_rects().has(Village.OFFICE) and not vil._signs[Village.OFFICE].visible \
+			and vil.building_at(spot) == "" and not town._rank_label.visible
+	_click(vil.building_rects()["depot"].get_center())
 	await _frames(3)
-	none_ok = none_ok and m.is_full() and not p.building_buttons[Town.OFFICE].is_visible_in_tree()
-	m.screen.enter_small()
-	await _frames(2)
+	none_ok = none_ok and m.view == m.View.SHOP and not p.building_buttons[Village.OFFICE].is_visible_in_tree()
 	_agency_with_helpers(b, m.state, 0)   # 준비: 창업 (창업 클릭은 U1 ①)
 	await _frames(3)
-	var r_office: Rect2 = town.building_rects().get(Town.OFFICE, Rect2())
-	var shown_ok: bool = town._signs[Town.OFFICE].visible and town._signs[Town.OFFICE].text == "사무실" \
-			and _enclosed(m.visible_rects(), Rect2(r_office.position + town.global_position, r_office.size))
+	await Walk.to_village(self, m)
+	var r_office: Rect2 = vil.building_rects().get(Village.OFFICE, Rect2())
+	var shown_ok: bool = vil._signs[Village.OFFICE].is_visible_in_tree() and vil._signs[Village.OFFICE].text == "사무실" \
+			and r_office.has_area() and m.canvas_rect.encloses(r_office)
 	_click(spot)
 	await _frames(3)
-	var open_ok: bool = m.is_full() and p.building == Town.OFFICE and o.is_visible_in_tree() and p._npc_name.text == "사무실 실장"
+	var open_ok: bool = m.view == m.View.SHOP and p.building == Village.OFFICE and o.is_visible_in_tree() and p._npc_name.text == "사무실 실장"
 	_click(p.building_buttons["tuning"].get_global_rect().get_center())
 	await _frames(2)
-	_click(p.building_buttons[Town.OFFICE].get_global_rect().get_center())
+	_click(p.building_buttons[Village.OFFICE].get_global_rect().get_center())
 	await _frames(2)
-	open_ok = open_ok and p.building_buttons[Town.OFFICE].is_visible_in_tree() and p.building_buttons[Town.OFFICE].text == "사무실" \
+	open_ok = open_ok and p.building_buttons[Village.OFFICE].is_visible_in_tree() and p.building_buttons[Village.OFFICE].text == "사무실" \
 			and o.is_visible_in_tree() and not p.driver.visible
-	m.screen.enter_small()
-	await _frames(2)
 	var overlap: Array = await _office_overlaps(m)
 	_report(none_ok and shown_ok and open_ok and overlap.is_empty(),
-			"U2 ① 창업 전: 띠·큰 화면 건물 줄에 사무실 없음 (그 자리 눌러도 그대로) / 창업 뒤: 띠에 '사무실' (보이는 곳 안), 띠 클릭·건물 줄 [사무실] → 사무실 화면, 작은 화면 %d가지에서 다른 건물·집·급송 말풍선·처음 말풍선·구석 줄과 안 겹침 %s" % [
-			SMALL_SIZES.size(), overlap])
+			"U2 ① 창업 전: 마을·큰 화면 건물 줄에 사무실 없음 (그 자리 눌러도 그대로) / 창업 뒤: 마을에 '사무실' (캔버스 안), 마을 클릭·건물 줄 [사무실] → 사무실 화면, 큰 화면 %d가지에서 다른 건물·전화 아이콘·처음 말풍선·구석 줄·[작게]·[설정]과 안 겹침 %s" % [
+			FIT_SIZES.size(), overlap])
 
-	# ② [트럭] 칸: 모자라면 꺼짐 + 모자란 금액 → 사기 → 돈 −값·트럭 +1·저장·띠에 트럭 → 다 사면 "더 살 수 없어요"
-	_click(spot)
-	await _frames(3)
+	# ② [트럭] 칸: 모자라면 꺼짐 + 모자란 금액 → 사기 → 돈 −값·트럭 +1·저장·운전 장면 트럭 → 다 사면 "더 살 수 없어요"
+	await Walk.open_building(self, m, Village.OFFICE)
 	_click(o.page_buttons[o.Page.TRUCKS].get_global_rect().get_center())
 	var price1 := Company.helper_price(b, m.state)
 	m.state.money = price1 - 1
@@ -603,7 +624,7 @@ func _u2(b: Balance) -> void:
 			and not o.buy_button.visible and o._buy_note.is_visible_in_tree() and o._buy_note.text == "더 살 수 없어요" \
 			and o.truck_lines[1].text.begins_with("3호차  +0")
 	_report(short_ok and buy1_ok and full_ok,
-			"U2 ② [트럭]: '%s', 모자라면 [%s] 꺼짐 + '%s' / 사기 → 돈 −%s원·트럭 2대·저장·띠 2대, '%s' / 한 대 더 (−%s원) → 3대, 버튼 없어지고 '%s'" % [
+			"U2 ② [트럭]: '%s', 모자라면 [%s] 꺼짐 + '%s' / 사기 → 돈 −%s원·트럭 2대·저장·운전 장면 트럭 2대, '%s' / 한 대 더 (−%s원) → 3대, 버튼 없어지고 '%s'" % [
 			empty_text, buy_text, short_note, Fmt.money(price1), line1, Fmt.money(price2), o._buy_note.text])
 
 	# ③ [순위표]: 잠긴 줄 3개, 내 줄 = Company.rank, "다음 순위까지" = next_gap, 라이벌은 매출이 큰 순서. 시작(꼴찌 쪽)과 중간 두 경우
@@ -626,7 +647,7 @@ func _u2(b: Balance) -> void:
 				and o.rank_rows[row].get_theme_color("font_color") == Feel.COLOR_STAR \
 				and o.rank_rows[row].text == "%d. 우리 대리점 · 시간당 %s원" % [rank, Fmt.money(int(Company.hourly_sales(b, m.state)))] \
 				and o._rank_next.text == "다음 순위까지 시간당 %s원" % Fmt.money(ceili(Company.next_gap(b, m.state))) \
-				and _rivals_in_order(o.rank_rows, Company.rival_sales(b, m.state), row)
+				and _rivals_in_order(o.rank_rows, Company.rival_sales(b, m.state), Company.rival_trucks(b), row)
 	_report(rank_ok and ranks_seen[0][0] != ranks_seen[1][0],
 			"U2 ③ [순위표]: 잠긴 줄 %s, 내 줄 위치·Company.rank·다음 순위까지 %s, 라이벌 %d곳은 매출 큰 순서 (이름 balance 순서·금액 Company.rival_sales)" % [locked, ranks_seen, b.rivals.size()])
 
@@ -650,13 +671,14 @@ func _u2(b: Balance) -> void:
 			and taxes == ["개인 기사 · 0%", "대리점 · 3%", "지역 택배사 · 5%", "전국 택배사 · 7%", "글로벌 · 10%"] and lit == [1]
 	_report(books_ok, "U2 ④ [장부]: %s = Company.today, 세율표 %s, 강조 줄 %s (대리점)" % [books, taxes, lit])
 
-	# ⑤ 구석 줄 "시내 N위" = Company.rank, 작은 화면 보이는 곳 안 (창업 전 없음은 ①)
-	m.screen.enter_small()
-	await _frames(3)
+	# ⑤ 구석 줄 "시내 N위" = Company.rank: 큰 운전 화면에 캔버스 안, 작은 창은 돈만 보여서 숨김 (창업 전 없음은 ①)
+	await _to_drive(m)
 	var rl: Rect2 = town._rank_label.get_global_rect()
-	_report(town._rank_label.is_visible_in_tree() and town._rank_label.text == "시내 %d위" % Company.rank(b, m.state) and _enclosed(m.visible_rects(), rl) \
-			and town.area().encloses(Rect2(town._hud.position, town._hud.size)),
-			"U2 ⑤ 구석 줄 '%s' = Company.rank %d, 동네 안·보이는 곳 안" % [town._rank_label.text, Company.rank(b, m.state)])
+	var drive_ok: bool = town._rank_label.is_visible_in_tree() and town._rank_label.text == "시내 %d위" % Company.rank(b, m.state) \
+			and m.canvas_rect.encloses(rl) and m.canvas_rect.encloses(town._hud.get_global_rect())
+	await Walk.to_small(self, m)
+	_report(drive_ok and not town._rank_label.is_visible_in_tree() and town._rank_label.text == "시내 %d위" % Company.rank(b, m.state),
+			"U2 ⑤ 구석 줄 '%s' = Company.rank %d, 큰 운전 화면 캔버스 안 %s / 작은 창은 숨김" % [town._rank_label.text, Company.rank(b, m.state), rl])
 
 	# ⑥ 1위: 매출이 라이벌을 다 넘으면(준비: 트럭 3대 전부 최대) 알림 한 번, 순위표 맨 위 내 줄 1위 색, 껐다 켜도 다시 안 뜸
 	var first_text := "시내 1위 대리점이 됐어요! 다음 업데이트에서 지역 진출"
@@ -666,8 +688,7 @@ func _u2(b: Balance) -> void:
 	await _wait(0.5)
 	Engine.time_scale = 0.0
 	var count1 := _count_notice(town, first_text)
-	_click(town.building_rects()[Town.OFFICE].get_center())
-	await _frames(2)
+	await Walk.open_building(self, m, Village.OFFICE)
 	_click(o.page_buttons[o.Page.RANK].get_global_rect().get_center())
 	await _frames(2)
 	var top_ok: bool = _row_with(o.rank_rows, "우리 대리점") == 0 and o.rank_rows[0].get_theme_color("font_color") == Feel.COLOR_RANK_FIRST \
@@ -699,19 +720,17 @@ func _u2(b: Balance) -> void:
 		_agency_with_helpers(b, m.state, 1)
 		m.state.money = 0
 		await _frames(3)
-		_click(m.town.building_rects()[Town.OFFICE].get_center())
-		await _frames(3)
+		await Walk.open_building(self, m, Village.OFFICE)
 		fit[loc] = await _check_fits_u2(m, b)
 		if loc == "en":   # 큰 화면 사무실을 다시 열고 세 칸 글자
-			_click(m.town.building_rects()[Town.OFFICE].get_center())
-			await _frames(3)
+			await Walk.open_building(self, m, Village.OFFICE)
 			o = m.panel.office
 			for pg in [o.Page.TRUCKS, o.Page.RANK, o.Page.BOOKS]:
 				_click(o.page_buttons[pg].get_global_rect().get_center())
 				await _frames(2)
 				texts.append_array(_visible_texts(o))
-			texts.append_array([m.panel._npc_name.text, m.panel._npc_hello.text, m.panel.building_buttons[Town.OFFICE].text,
-					m.town._signs[Town.OFFICE].text, m.town._rank_label.text])
+			texts.append_array([m.panel._npc_name.text, m.panel._npc_hello.text, m.panel.building_buttons[Village.OFFICE].text,
+					m.village._signs[Village.OFFICE].text, m.town._rank_label.text])
 			_max_out(b, m.state)
 			Engine.time_scale = 1.0
 			await _wait(0.3)
@@ -728,40 +747,41 @@ func _u2(b: Balance) -> void:
 			"U2 ⑦ en 사무실 세 칸·건물·구석 줄·1위 알림 글자 %d개에 한글·키 없음 %s" % [texts.size(), bad])
 	print("    en: %s" % [texts])
 	_report(fit["ko"].is_empty() and fit["en"].is_empty(),
-			"U2 ⑦ ko·en 큰 화면 %d가지: 사무실 [트럭]·[순위표]·[장부]가 창 안, 동네·[작게]·[설정]과 안 겹침 / 작은 화면 %d가지: 사무실·'시내 N위'가 동네 안·보이는 곳 안, 트럭 3대 + 글자 10개에도 사각형 30개 이하 %s %s" % [
-			FIT_SIZES.size(), SMALL_SIZES.size(), fit["ko"], fit["en"]])
+			"U2 ⑦ ko·en 큰 화면 %d가지: 사무실 [트럭]·[순위표]·[장부]가 캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침 / 큰 운전 화면: '시내 N위'·트럭 탭 3개가 캔버스 안 %s %s" % [
+			FIT_SIZES.size(), fit["ko"], fit["en"]])
 
 
-## U2 ①: 작은 화면 3가지에서 사무실(빛남·간판 포함)이 동네 안이고 다른 건물·집·급송 말풍선·처음 말풍선·구석 줄과 안 겹치나. 문제 목록
+## U2 ①: 큰 화면 5가지 마을에서 사무실(빛남·간판 포함)이 캔버스 안이고 다른 건물·전화 아이콘·처음 말풍선·구석 줄·[작게]·[설정]과 안 겹치나. 문제 목록
 func _office_overlaps(m: Node) -> Array:
 	var town = m.town
+	var vil = m.village
 	var bad := []
-	town.set_rush(true, 1.0, 0)   # 준비: 급송 전화 아이콘·처음 말풍선을 띄운 채로 (자리만 봄)
-	town.set_hint(true)
-	for size: Vector2i in SMALL_SIZES:
+	await Walk.to_village(self, m)
+	for size: Vector2i in FIT_SIZES:
 		root.size = size
 		await _frames(3)
-		var sign: Label = town._signs[Town.OFFICE]
-		var r: Rect2 = town.building_rects()[Town.OFFICE].grow(Feel.BUILDING_GLOW_PX * town.zoom).merge(Rect2(sign.position, sign.size))
-		var others := [["전화 아이콘", Rect2(town.rush_button.position, town.rush_button.size)], ["처음 말풍선", Rect2(town.hint.position, town.hint.size)],
-				["구석 줄", Rect2(town._hud.position, town._hud.size).merge(Rect2(town._quest_label.position, town._quest_label.size))]]
-		for id: String in Town.BUILDINGS:
-			others.append([id, town.building_rects()[id].grow(Feel.BUILDING_GLOW_PX * town.zoom)])
-		for h in town._houses:
-			others.append(["집", town.view_rect(town._house_rect(h))])
-		if not town.area().encloses(r):
-			bad.append("%s 사무실 %s 동네 밖" % [size, r])
+		town.set_rush(true, 1.0, 0)   # 준비: 급송 전화 아이콘·처음 말풍선을 띄운 채로 (자리만 봄. 다음 프레임에 main이 되돌림)
+		vil.set_hint(true)
+		var sign: Label = vil._signs[Village.OFFICE]
+		var glow: float = Feel.BUILDING_GLOW_PX * vil.zoom
+		var r: Rect2 = vil.building_rects()[Village.OFFICE].grow(glow).merge(sign.get_global_rect())
+		var others := [["전화 아이콘", town.rush_button.get_global_rect()], ["처음 말풍선", vil.hint.get_global_rect()],
+				["구석 줄", town._hud.get_global_rect()], ["[작게]", m.small_button.get_global_rect()], ["[설정]", m.settings_button.get_global_rect()]]
+		for id: String in Village.BUILDINGS:
+			others.append([id, vil.building_rects()[id].grow(glow)])
+		if not town.rush_button.is_visible_in_tree() or not m.canvas_rect.encloses(r):
+			bad.append("%dx%d 사무실 %s 캔버스 %s 밖 (전화 아이콘 보임 %s)" % [size.x, size.y, r, m.canvas_rect, town.rush_button.is_visible_in_tree()])
 		for o in others:
 			if r.intersects(o[1]):
-				bad.append("%s 사무실 ↔ %s" % [size, o[0]])
+				bad.append("%dx%d 사무실 ↔ %s" % [size.x, size.y, o[0]])
 	town.set_rush(false, 0.0, 0)
-	town.set_hint(false)
-	root.size = Feel.SMALL_SIZE
+	vil.set_hint(false)
+	root.size = FULL_SIZE
 	await _frames(2)
 	return bad
 
 
-## U2 ⑦: 큰 화면 5가지 × 사무실 세 칸 + 작은 화면 3가지 (사무실·"시내 N위", 트럭 3대 + 글자 10개). 문제 목록
+## U2 ⑦: 큰 화면 5가지 × 사무실 세 칸 + 큰 운전 화면 5가지 ("시내 N위"·트럭 탭 3개). 문제 목록
 func _check_fits_u2(m: Node, b: Balance) -> Array:
 	var p = m.panel
 	var o = p.office
@@ -779,22 +799,18 @@ func _check_fits_u2(m: Node, b: Balance) -> Array:
 			_fit(m, bad, "사무실 %s" % ["트럭", "순위표", "장부"][pg], size, shown)
 	_agency_with_helpers(b, m.state, 2)
 	m.state.money = 0
-	m.screen.enter_small()
-	for size: Vector2i in SMALL_SIZES:
+	await _to_drive(m)
+	for size: Vector2i in FIT_SIZES:
 		root.size = size
 		await _frames(3)
-		for i in 10:
-			town.show_payout(i % Feel.TOWN_HOUSES, 1875 * (i + 1), ["normal", "large", "vip"][i % 3], i % 2 == 0, i % 3)
-		await _frames(1)
-		var rects: Array = m.visible_rects()
-		var r: Rect2 = town.building_rects()[Town.OFFICE]
 		var rl: Rect2 = town._rank_label.get_global_rect()
-		if not _enclosed(rects, Rect2(r.position + town.global_position, r.size)) or not town._rank_label.is_visible_in_tree() \
-				or not _enclosed(rects, rl) or not town.area().encloses(Rect2(town._hud.position, town._hud.size)):
-			bad.append("%s 사무실 %s·구석 줄 %s 동네 밖이거나 보이는 곳 밖" % [size, r, rl])
-		if rects.size() > 30:
-			bad.append("%s 사무실 + 트럭 3대 + 글자 10개: 보이는 곳 사각형 %d개 (30개 이하)" % [size, rects.size()])
-	root.size = Feel.SMALL_SIZE
+		var tabs := Rect2()
+		for t: Button in town.truck_tabs:
+			tabs = t.get_global_rect() if not tabs.has_area() else tabs.merge(t.get_global_rect())
+		if not town._rank_label.is_visible_in_tree() or not m.canvas_rect.encloses(rl) or not m.canvas_rect.encloses(town._hud.get_global_rect()) \
+				or _shown_buttons(town.truck_tabs).size() != 3 or not m.canvas_rect.encloses(tabs):
+			bad.append("%dx%d 운전 화면 구석 줄 %s·트럭 탭 %s 캔버스 %s 밖" % [size.x, size.y, rl, tabs, m.canvas_rect])
+	root.size = FULL_SIZE
 	await _frames(2)
 	return bad
 
@@ -843,12 +859,12 @@ func _row_with(rows: Array, text: String) -> int:
 
 
 ## 내 줄을 뺀 순위 줄이 라이벌 이름·매출을 큰 순서로 보여 주나 (balance rivals는 오름차순)
-func _rivals_in_order(rows: Array, sales: PackedFloat64Array, mine: int) -> bool:   # sales = Company.rival_sales (v9: 창업 뒤 자라는 값)
+func _rivals_in_order(rows: Array, sales: PackedFloat64Array, trucks: Array, mine: int) -> bool:   # sales = Company.rival_sales (v9: 창업 뒤 자라는 값), trucks = Company.rival_trucks (v9c)
 	var rival := sales.size() - 1
 	for row in rows.size():
 		if row == mine:
 			continue
-		if rows[row].text != "%d. %s · 시간당 %s원" % [row + 1, tr("RIVAL_%d" % rival), Fmt.money(int(sales[rival]))]:
+		if rows[row].text != "%d. %s · 트럭 %d대 · 시간당 %s원" % [row + 1, tr("RIVAL_%d" % rival), trucks[rival], Fmt.money(int(sales[rival]))]:
 			return false
 		rival -= 1
 	return rival == -1
@@ -882,8 +898,7 @@ func _u3(b: Balance) -> void:
 	s.truck(0).star = 5
 	s.money = 1000
 	await _frames(2)
-	_click(m.town.building_rects()["tuning"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "tuning")
 	_click(p.engine_tab_button.get_global_rect().get_center())
 	await _frames(2)
 	var cost := Economy.enhance_cost(b, 5, s)

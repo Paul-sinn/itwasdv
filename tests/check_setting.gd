@@ -28,8 +28,9 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_town_setting.json"
-const TEST_SETTINGS := "user://test_town_settings.cfg"
+const TEST_SETTINGS := "user://test_setting_settings.cfg"
 const RICH := 1000000000   ## 돌리기에 넉넉한 돈
 ## 돌리기 결과를 고정 (④가 운에 달리지 않게: 이 seed면 등급업 전에 천장 +1을 2번 넘게 봄)
 const SEED := 20261113
@@ -81,7 +82,7 @@ func _run() -> void:
 		_click(st.part_buttons[part].get_global_rect().get_center())
 		await _frames(3)
 		prob_ok = prob_ok and st.selected == part and st._up.text.contains("등급업 확률 " + Fmt.percent(Setting.up_chance(b, 0, m.state)))
-		var chances := Setting.option_chances(b, part, 0)
+		var chances := Setting.option_chances(b, part, 0, m.state)   # v9c: 지금 회사 단계 (창업 전엔 운임 두 개 빠짐)
 		for op in chances:
 			if not st._chances.text.contains("%s %s" % [st.option_name(op), Fmt.percent(chances[op])]):
 				prob_ok = false
@@ -90,7 +91,7 @@ func _run() -> void:
 		print("    %s: %s / %s" % [part, st._up.text, st._chances.text])
 	_report(prob_ok, "⑤ 등급업 확률·옵션별 확률 글자 = Setting.up_chance·option_chances (적재함·ECU 순정, 엔진 보호는 순정에서 안 보임)")
 
-	# v6-bal U1 ① ECU: 오버부스트 설명 (줄 3개일 때 큰 화면 여러 크기에서 차고가 창 안)
+	# v6-bal U1 ① ECU: 오버부스트 설명 (줄 3개일 때 큰 화면 여러 크기에서 차고가 캔버스 안)
 	var ecu_was: Dictionary = t.part("ecu").duplicate(true)
 	_click(ecu_btn.get_global_rect().get_center())
 	await _frames(3)
@@ -234,7 +235,7 @@ func _run() -> void:
 			and speed.text == "이동 속도 +%s" % Fmt.percent(Setting.option_value(b, "speed", 1)) and speed.get_theme_color("font_color") != Feel.COLOR_SETTING_JUNK,
 			"⑪ 잡옵 줄은 '%s'(회색), 보통 줄은 '%s'" % [junk.text, speed.text])
 
-	# 고르는 화면이 가장 길 때(레이싱 3줄 → 프로토타입 3줄, 긴 이름) 여러 창 크기에서 차고가 창 안, 동네와 안 겹침
+	# 고르는 화면이 가장 길 때(레이싱 3줄 → 프로토타입 3줄, 긴 이름) 여러 창 크기에서 차고가 캔버스 안
 	c2["grade"] = 3
 	c2["lines"] = ["junk_scent", "junk_radio", "fuel_cut"]
 	c2["pending"] = { "grade": 4, "lines": ["junk_scent", "junk_radio", "junk_scent"] }
@@ -306,18 +307,19 @@ func _run() -> void:
 	quit(0 if fails.is_empty() else 1)
 
 
-## 창 크기 1280x720 / 1600x900 / 3440x1440 + 좁은 창 모드 크기에서 차고가 창 안에 들어오고 동네와 안 겹치나
+## 큰 화면 3배 이상 창 크기(1440x810 / 1600x900 / 3440x1440 + 창 모드 크기 2개)에서 차고가 캔버스(정수배, 남는 곳 검정) 안에 들어오나
+## (2배 960x540에서 넘치는 것은 check_v10a [참고])
 func _check_fits(m: Node, tag: String) -> void:
 	var bad := []
-	for size in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1280, 1300), Vector2i(2200, 800)]:
+	for size in [Vector2i(1440, 810), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1500, 1300), Vector2i(2000, 1200)]:
 		root.size = size
 		await _frames(4)
 		var pr: Rect2 = m.panel.get_global_rect()
-		if not Rect2(Vector2.ZERO, Vector2(size)).encloses(pr) or pr.intersects(m.town.area()):
-			bad.append("%dx%d 차고 %s" % [size.x, size.y, pr])
+		if m.canvas_scale < 3 or not m.canvas_rect.encloses(pr):
+			bad.append("%dx%d 차고 %s 캔버스 %s" % [size.x, size.y, pr, m.canvas_rect])
 	root.size = Vector2i(1600, 900)
 	await _frames(3)
-	_report(bad.is_empty(), "%s: 가장 길 때 창 크기 5가지에서 차고가 창 안, 동네와 안 겹침 %s" % [tag, bad])
+	_report(bad.is_empty(), "%s: 가장 길 때 창 크기 5가지에서 차고가 캔버스 안 %s" % [tag, bad])
 
 
 ## 세팅 칸 글자가 그 등급·줄을 보여 주나
@@ -355,18 +357,17 @@ func _visible_texts(m: Node) -> Array:
 	return out
 
 
-## 작은 화면 크기로 띄우고 물류센터를 클릭해 큰 화면으로
+## 작은 창 크기로 띄우고 마을 튜닝숍을 클릭해 큰 화면 건물 화면으로
 func _launch() -> Node:
 	Engine.time_scale = 1.0
-	root.size = Feel.SMALL_SIZE
+	root.size = Feel.SMALL_CANVAS
 	var m: Node = load(MAIN_SCENE).instantiate()
 	m.save_path = TEST_SAVE   # 진짜 저장 파일은 건드리지 않음
 	root.add_child(m)
 	m.screen.mode_changed.connect(func(mode):
-		root.size = Feel.SMALL_SIZE if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
+		root.size = Feel.SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
 	await _frames(3)
-	_click(m.town.building_rects()["tuning"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "tuning")
 	_check(m.is_full() and m.panel.visible, "큰 화면으로 안 감")
 	return m
 

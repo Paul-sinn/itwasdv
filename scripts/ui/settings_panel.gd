@@ -1,11 +1,11 @@
-## 큰 화면 [설정]을 누르면 가운데 뜨는 화면. v8b: 세 묶음 + [기본값으로] [닫기]
-##   게임: 언어, 숫자 표기, 알림, 급송 요청 전화 / 띠: 항상 위, 투명도, 크기, 자리, 모니터 / 큰 화면: 전체 화면·창 모드
+## 큰 화면 [설정]을 누르면 가운데 뜨는 화면. v8b: 묶음 + [기본값으로] [닫기]
+##   게임: 언어, 숫자 표기, 알림, 급송 요청 전화 / 큰 화면: 전체 화면·창 모드
+##   v10a: 띠 묶음(항상 위·투명도·크기·자리·모니터)은 띠 모드와 같이 지움 (작은 창 설정은 v10d)
 ## 고르면 신호만 보낸다. 저장·적용은 main.gd (Prefs 값: pref_picked → Prefs.set_value, 급송 전화: 게임 저장,
 ## 큰 화면 방식: screen_mode.gd). 지금 값은 main.gd가 show_style()·show_rush()·show_prefs()로 알려준다.
 extends PanelContainer
 
 const Feel = preload("res://scripts/ui/feel.gd")
-const Fmt = preload("res://scripts/ui/fmt.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 
@@ -15,15 +15,12 @@ signal rush_picked(on: bool)   ## 급송 요청 전화 켜기 / 끄기
 signal pref_picked(key: String, value: Variant)   ## Prefs 키와 고른 값
 signal defaults_pressed
 
-## 묶음별 Prefs 줄 [이름 번역 키, Prefs 키]. 값 버튼은 Prefs.CHOICES 순서 (모니터는 주 모니터 + 연결된 수만큼)
+## 묶음별 Prefs 줄 [이름 번역 키, Prefs 키]. 값 버튼은 Prefs.CHOICES 순서
 const GAME_ROWS := [["SETTINGS_LANGUAGE", "ui/locale"], ["SETTINGS_NUMBERS", "ui/number_style"], ["SETTINGS_NOTICES", "ui/notices"]]
-const STRIP_ROWS := [["SETTINGS_ON_TOP", "strip/always_on_top"], ["SETTINGS_OPACITY", "strip/opacity"],
-		["SETTINGS_STRIP_SIZE", "strip/scale"], ["SETTINGS_CORNER", "strip/corner"], ["SETTINGS_MONITOR", "strip/screen"]]
-## 값 버튼 글 번역 키 (켜기/끄기·퍼센트·모니터 번호는 _value_text가 만듦)
+## 값 버튼 글 번역 키 (켜기/끄기는 _value_text가 만듦)
 const VALUE_KEYS := {
 	"ui/locale": { "ko": "SETTINGS_LOCALE_KO", "en": "SETTINGS_LOCALE_EN" },
 	"ui/number_style": { "auto": "SETTINGS_NUMBERS_AUTO", "ko": "SETTINGS_NUMBERS_KO", "en": "SETTINGS_NUMBERS_EN" },
-	"strip/corner": { "right": "SETTINGS_CORNER_RIGHT", "left": "SETTINGS_CORNER_LEFT" },
 }
 
 var fullscreen_button: Button
@@ -38,7 +35,6 @@ var _style: StyleBoxFlat
 var _box: VBoxContainer
 var _rows: Array[BoxContainer] = []      ## 버튼 줄 (간격을 배수로)
 var _grids: Array[GridContainer] = []    ## 묶음마다 [이름 | 버튼 줄] 표
-var _monitor_row: HBoxContainer
 var _keys := {}         ## 글자 → 번역 키 (언어를 바꾸면 retranslate가 다시 씀)
 var _font_sizes := {}   ## 글자 → 배수 곱하기 전 크기
 var _scale := 1.0
@@ -62,10 +58,6 @@ func _ready() -> void:
 	rush_off_button = _toggle(rush, "SETTINGS_OFF")
 	rush_on_button.pressed.connect(func(): rush_picked.emit(true))
 	rush_off_button.pressed.connect(func(): rush_picked.emit(false))
-
-	var strip := _group("SETTINGS_GROUP_STRIP")
-	for r: Array in STRIP_ROWS:
-		_pref_row(strip, r[0], r[1])
 
 	var big := _group("SETTINGS_GROUP_BIG")
 	var screen := _row(big, "SETTINGS_SCREEN")
@@ -97,15 +89,12 @@ func show_rush(on: bool) -> void:
 	rush_off_button.set_pressed_no_signal(not on)
 
 
-## Prefs 지금 값 표시 (누른 상태로). 언어는 지금 쓰는 언어, 뽑힌 모니터는 주 모니터로 보임. 신호는 안 보냄
+## Prefs 지금 값 표시 (누른 상태로). 언어는 지금 쓰는 언어. 신호는 안 보냄
 func show_prefs() -> void:
-	_monitor_buttons()
 	for key: String in pref_buttons:
 		var cur: Variant = Prefs.get_value(key)
 		if key == "ui/locale":
 			cur = "ko" if TranslationServer.get_locale().begins_with("ko") else "en"
-		elif key == "strip/screen" and not pref_buttons[key].has(cur):
-			cur = -1
 		for v: Variant in pref_buttons[key]:
 			pref_buttons[key][v].set_pressed_no_signal(v == cur)
 
@@ -164,9 +153,6 @@ func _row(grid: GridContainer, key: String) -> HBoxContainer:
 func _pref_row(grid: GridContainer, name_key: String, key: String) -> void:
 	var row := _row(grid, name_key)
 	pref_buttons[key] = {}
-	if key == "strip/screen":
-		_monitor_row = row   # 버튼은 연결된 모니터 수만큼 (_monitor_buttons)
-		return
 	for v: Variant in Prefs.CHOICES[key]:
 		_pref_button(row, key, v)
 
@@ -178,29 +164,9 @@ func _pref_button(row: HBoxContainer, key: String, v: Variant) -> void:
 	pref_buttons[key][v] = btn
 
 
-## 모니터 버튼: [주 모니터] [1] [2] … (연결된 수가 바뀌었으면 다시 만듦)
-func _monitor_buttons() -> void:
-	var n := DisplayServer.get_screen_count()
-	var have: Dictionary = pref_buttons["strip/screen"]
-	if have.size() == n + 1:
-		return
-	for btn: Button in have.values():
-		_font_sizes.erase(btn)
-		btn.free()
-	have.clear()
-	for v in range(-1, n):
-		_pref_button(_monitor_row, "strip/screen", v)
-	set_ui_scale(_scale)
-
-
 func _value_text(key: String, v: Variant) -> String:
-	match key:
-		"ui/notices", "strip/always_on_top":
-			return tr("SETTINGS_ON" if v else "SETTINGS_OFF")
-		"strip/opacity", "strip/scale":
-			return Fmt.percent(v)
-		"strip/screen":
-			return tr("SETTINGS_MONITOR_PRIMARY") if v < 0 else str(v + 1)
+	if key == "ui/notices":
+		return tr("SETTINGS_ON" if v else "SETTINGS_OFF")
 	return tr(VALUE_KEYS[key][v])
 
 

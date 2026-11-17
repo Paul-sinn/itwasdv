@@ -28,6 +28,7 @@ const Visitor = preload("res://scripts/core/visitor.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Town = preload("res://scripts/ui/town.gd")
+const Village = preload("res://scripts/ui/village.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const DriverTab = preload("res://scripts/ui/driver_tab.gd")
 const VisitTab = preload("res://scripts/ui/visit_tab.gd")
@@ -40,7 +41,9 @@ signal premium_toggled(on: bool)   ## [고급 스페어 쓰기] (main이 state.u
 
 
 enum Tab { ENGINE, SETTING, VISIT, WRAP }   ## 튜닝숍 안 네 칸
-## 건물마다 NPC 이름·인사말 번역 키 (건물 이름은 Town.BUILDING_NAMES)
+## 위쪽 줄 건물 (사무실은 창업 뒤에 따로 켬). v10a 마을의 랩핑샵은 튜닝숍 [랩핑] 칸을 엶 (가게 틀은 v10c)
+const BUILDINGS := ["tuning", "depot", "car_center"]
+## 건물마다 NPC 이름·인사말 번역 키 (건물 이름은 Village.BUILDING_NAMES)
 const NPC_KEYS := {
 	"tuning": ["NPC_TUNING", "NPC_TUNING_HELLO"],
 	"depot": ["NPC_DEPOT", "NPC_DEPOT_HELLO"],
@@ -48,7 +51,7 @@ const NPC_KEYS := {
 	"office": ["NPC_OFFICE", "NPC_OFFICE_HELLO"],
 }
 
-var building := "tuning"         ## 지금 보는 건물 (Town.BUILDINGS 중 하나 또는 Town.OFFICE)
+var building := "tuning"         ## 지금 보는 건물 (BUILDINGS 중 하나 또는 Village.OFFICE)
 var truck := 0                   ## 튜닝숍 트럭 탭에서 고른 트럭 (0 = 내 트럭). 강화·세팅·보험이 이 트럭에
 var truck_buttons: Array[Button] = []   ## 트럭 탭 (계산 쪽 트럭 수만큼 refresh에서 만듦)
 var building_buttons := {}       ## 건물 id → 위쪽 줄 버튼
@@ -123,7 +126,7 @@ func _ready() -> void:
 	_building_row = HBoxContainer.new()
 	_box.add_child(_building_row)
 	var bgroup := ButtonGroup.new()
-	for id: String in Town.BUILDINGS + [Town.OFFICE]:
+	for id: String in BUILDINGS + [Village.OFFICE]:
 		var bb := _toggle(_building_row, "", bgroup)
 		bb.pressed.connect(func(): show_building(id))
 		building_buttons[id] = bb
@@ -214,7 +217,7 @@ func _ready() -> void:
 	_box.add_child(office)
 	wrap = WrapTab.new()
 	_box.add_child(wrap)
-	building_buttons[Town.OFFICE].visible = false   # 창업 뒤에 refresh가 켬
+	building_buttons[Village.OFFICE].visible = false   # 창업 뒤에 refresh가 켬
 
 	# 카센터: 스페어 엔진 (들고 있는 개수, 설명, [사기], 모자란 금액, 산 결과)
 	_car_box = VBoxContainer.new()
@@ -240,7 +243,7 @@ func _ready() -> void:
 ## 한 번만 넣는 글자 (언어를 바꾸면 main.gd가 다시 부름). 바뀌는 글자는 refresh가 매 프레임
 func retranslate() -> void:
 	for id: String in building_buttons:
-		building_buttons[id].text = tr(Town.BUILDING_NAMES[id])
+		building_buttons[id].text = tr(Village.BUILDING_NAMES[id])
 	engine_tab_button.text = tr("GARAGE_TAB_ENGINE")
 	setting_tab_button.text = tr("GARAGE_TAB_SETTING")
 	visit_tab_button.text = tr("GARAGE_TAB_VISIT")
@@ -327,7 +330,7 @@ func _show_parts() -> void:
 	visit.visible = tuning and _tab == Tab.VISIT
 	wrap.visible = tuning and _tab == Tab.WRAP
 	driver.visible = building == "depot"
-	office.visible = building == Town.OFFICE
+	office.visible = building == Village.OFFICE
 	_car_box.visible = building == "car_center"
 	for id: String in building_buttons:
 		building_buttons[id].set_pressed_no_signal(id == building)
@@ -377,8 +380,8 @@ func flash(color: Color, seconds: float) -> void:
 ## 상태에 맞게 글자와 버튼을 고친다 (열려 있는 동안 매 프레임)
 func refresh(b: Balance, s: GameState) -> void:
 	var agency := Company.stage(s) >= GameState.AGENCY
-	building_buttons[Town.OFFICE].visible = agency
-	if building == Town.OFFICE and not agency:   # F3 처음부터
+	building_buttons[Village.OFFICE].visible = agency
+	if building == Village.OFFICE and not agency:   # F3 처음부터
 		show_building("tuning")
 	_refresh_trucks(s)
 	var t := s.truck(truck)
