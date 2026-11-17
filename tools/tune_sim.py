@@ -146,7 +146,7 @@ v4 숫자 비교: 같은 유저를 꺼둔 동안 V4_OFFLINE(8시간 × 50%) 고�
   - v7a 순위: 매일 켜 둔 시간이 끝날 때 모든 트럭 시간당 매출(번 돈, 급송 뺌)을 라이벌과 비교. 같거나 넘으면 그 라이벌 위
       (v9b: 라이벌 값 = rivals × 성장 배수 × (1 + 오르락내리락). 주 번호 = SIM_WEEK0 + 0일부터 주. 1위 = 그날 가장 큰 라이벌 이상)
   - v9b 보조 트럭 안 사는 유저 (--no-helpers): 보조 트럭 규칙만 끔 (그 돈으로 본차 강화·세팅)
-  - v7b 노선 규칙: 살펴볼 때마다 장거리를 갈 수 있는 트럭은 시내·장거리 중 시간당 번 돈(Trip.hourly_income_on)이 큰 쪽으로 바꿈.
+  - v7b 노선 규칙: 살펴볼 때마다 장거리를 갈 수 있는 트럭은 시내·장거리 중 시간당 번 돈(Trip.route_income)이 큰 쪽으로 바꿈.
       게임은 다음 바퀴부터지만 시뮬은 평균이라 바로 (한 바퀴 차이). 세팅 고르기 값도 갈 수 있는 노선 중 큰 쪽
   - v7b 기업 계약: 살펴볼 때·켜 둔 구간 끝·꺼둔 동안 경험치 뒤에 평판을 봄 (게임은 프레임마다). 계약 돈도 번 돈처럼 세팅 몫·강화 몫으로
   - v7b 장거리 첫 바퀴 퀘스트: 장거리 트럭이 켜 둔 동안 달리면 끝 (게임은 장거리로 바퀴를 출발할 때)
@@ -773,7 +773,7 @@ class Player:
         return self.stage >= 1 and t.star >= self.b0.long_unlock
 
     def _pick_routes(self):
-        """v7b 노선 규칙: 장거리를 갈 수 있는 트럭은 시간당 번 돈이 큰 쪽 (Trip.hourly_income_on 비교), 못 가면 기본"""
+        """v7b 노선 규칙: 장거리를 갈 수 있는 트럭은 시간당 번 돈이 큰 쪽 (Trip.route_income 비교), 못 가면 기본"""
         for t in self.trucks:
             ab = self._ab_of(t)
             t.route = "long" if self._can_long(t) and self.bl.hourly(t.star, t.tot, ab) > self.bc.hourly(t.star, t.tot, ab) else ""

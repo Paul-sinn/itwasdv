@@ -292,8 +292,6 @@ func test_auto_route() -> void:
 	Trip.advance(s, b20, 0, 0.001, rng)
 	Trip.advance(s, b20, 1, 0.001, rng)
 	check_eq([Trip.route_id(s, 0), Trip.route(s, 0), Trip.route_id(s, 1), Trip.route(s, 1)], ["long", "long", "city", "city"], "자동: 출발 때 고름")
-	check_eq(Trip.route_choice(s, 0), "long", "옛 이름 route_choice = route")
-	check_near(Trip.hourly_income_on(b20, s, 0, "city"), Trip.route_income(b20, s, 0, "city"), 0.0, "옛 이름 hourly_income_on = route_income")
 	var g := _game([10])
 	Trip.advance(g, b, 0, 0.001, rng)
 	check_eq([Trip.route_id(g, 0), Trip.route(g, 0)], ["city", "city"], "진짜 json +10: 시내")
