@@ -67,8 +67,8 @@ const VILLAGE_SPOTS := {
 const VILLAGE_ROAD := Rect2(0, 184, 480, 22)
 const COLOR_WRAP_SHOP := Color(0.85, 0.42, 0.30)
 ## 처음 말풍선 "건물을 눌러보세요": 위쪽 가운데 자리와 꼬리 끝 (튜닝숍 위)
-const HINT_POS := Vector2(156, 60)
-const HINT_TAIL_TIP := Vector2(156, 100)
+const HINT_POS := Vector2(156, 74)
+const HINT_TAIL_TIP := Vector2(156, 102)
 const HINT_TAIL_HALF := 5.0
 
 # --- v10a: 가게 화면 (지금 건물 화면을 그대로 띄우고, 왼쪽 절반은 NPC 자리 도형. 새 가게 틀은 v10c) ---

@@ -4,8 +4,9 @@
 ## ① 물류센터 화면에 능력치 5줄(이름 n/최대 · 효과, 설명, [+]) + 남은 포인트 + 예시 빌드 4줄
 ## ② [+] → 남은 포인트 −1, 그 줄 +1, 효과 글 바뀜, 직후 저장   ③ 포인트 0이거나 최대면 [+] 꺼짐 (눌러도 그대로)
 ## ④ [초기화] 한 번 = 안 바뀜 + 글 바뀜, 두 번 = 전부 0, 3초 지나면 원래 글   ⑤ 협상을 찍으면 강화 칸 "시간당 수입"이 커짐
-## ⑥ 팁 이벤트 → 동네 "+금액" 옆에 "팁!" (다른 색, 보이는 곳 안)   ⑦ 포인트가 남으면 작은 화면 레벨 옆 점 (보이는 곳 안), 다 찍으면 없음
-## ⑧ 꺼둔 동안 요약에 경험치 줄 (노하우 있을 때만)   ⑨ en에서 한글·키 안 보임   ⑩ 창 크기 5가지에서 물류센터 화면이 창 안
+## ⑥ 팁 이벤트 → 작은 창 "+금액" 옆에 "팁!" (다른 색, 캔버스 안)   ⑦ 포인트가 남으면 큰 화면 레벨 옆 점 (캔버스 안. 작은 창은 숨김), 다 찍으면 없음
+## ⑧ 꺼둔 동안 요약에 경험치 줄 (노하우 있을 때만. 큰 화면을 열 때 뜸)   ⑨ en에서 한글·키 안 보임   ⑩ 큰 화면 3배 이상 5가지에서 물류센터 화면이 캔버스 안
+## (v10a 창 틀: 건물은 작은 창 → 운전 → 마을 → 건물 클릭으로 감)
 ## 확인하는 동안 게임 시간을 멈춘다 (⑥만 빨리 돌림). 진짜 저장·설정 파일은 건드리지 않는다.
 ##
 ## 실행:
@@ -23,11 +24,12 @@ const Trip = preload("res://scripts/core/trip.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_ability.json"
 const TEST_SETTINGS := "user://test_ability_settings.cfg"
 const HOUR := 3600
 const NAMES_KO := { "unload": "상하차 속도", "kind": "친절", "nego": "협상", "knowhow": "노하우", "mech": "정비 지식" }
-const FIT_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1280, 1300), Vector2i(2200, 800)]
+const FIT_SIZES := [Vector2i(1440, 810), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1500, 1300), Vector2i(2600, 900)]
 
 var fails := PackedStringArray()
 var checks := 0
@@ -47,19 +49,20 @@ func _run() -> void:
 	Save.delete_file(TEST_SAVE)
 	var b := Balance.load_file()
 
-	# ⑦ (앞): 포인트가 없으면 점 없음 → 포인트를 받으면 작은 화면 레벨 옆에 점 (보이는 곳 안)
+	# ⑦ (앞): 포인트가 없으면 점 없음 → 포인트를 받으면 큰 운전 화면 레벨 옆에 점 (캔버스 안. 작은 창은 돈만이라 숨김)
 	var m := await _launch()
 	var town = m.town
 	var dot_none: bool = not town.point_dot.visible
 	m.state.ability_points = 2
 	await _frames(2)
+	var dot_small_hidden: bool = not town.point_dot.is_visible_in_tree()
+	await Walk.to_drive(self, m)
 	var dot_rect: Rect2 = town.point_dot.get_global_rect()
-	var dot_on: bool = town.point_dot.is_visible_in_tree() and dot_rect.has_area() and _enclosed(m.visible_rects(), dot_rect) \
+	var dot_on: bool = dot_small_hidden and town.point_dot.is_visible_in_tree() and dot_rect.has_area() and m.canvas_rect.encloses(dot_rect) \
 			and dot_rect.position.x >= town._level_label.get_global_rect().end.x
 
-	# ① 물류센터 건물 클릭 → [능력치] 칸: 5줄 + 남은 포인트 + 예시 빌드
-	_click(town.building_rects()["depot"].get_center())
-	await _frames(3)
+	# ① 운전 → 마을 → 물류센터 건물 클릭 → [능력치] 칸: 5줄 + 남은 포인트 + 예시 빌드
+	await Walk.open_building(self, m, "depot")
 	var p = m.panel
 	var d = p.driver
 	var rows := []
@@ -155,25 +158,27 @@ func _run() -> void:
 			and income1.begins_with(tr("GARAGE_HOURLY") % Fmt.money(int(hourly1))) and income1 != income0,
 			"⑤ 협상 0 → 5: 강화 칸 '%s' → '%s'" % [income0, income1])
 
-	# ⑦ (뒤): 포인트를 다 찍으면 점 없음
-	_key(KEY_ESCAPE)
+	# ⑦ (뒤): 포인트를 다 찍으면 점 없음 (가게 [뒤로] → 마을 화면 돈 줄에서 봄)
+	_click(m.back_button.get_global_rect().get_center())
 	await _frames(2)
-	var dot_left: bool = town.point_dot.is_visible_in_tree()   # 아직 남음 (59 − 6)
+	var dot_left: bool = m.view == m.View.VILLAGE and town.point_dot.is_visible_in_tree()   # 아직 남음 (59 − 6)
 	var spent: int = m.state.ability_points - Ability.points_left(m.state)
 	m.state.ability_points = spent + 1   # 준비: 1개만 남게
 	await _frames(2)
 	var dot_one: bool = town.point_dot.is_visible_in_tree()
-	_click(town.building_rects()["depot"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "depot")
 	_click(d.add_buttons["kind"].get_global_rect().get_center())
 	await _frames(2)
+	_click(m.back_button.get_global_rect().get_center())
+	await _frames(2)
+	var dot_gone: bool = m.view == m.View.VILLAGE and not town.point_dot.visible
 	_key(KEY_ESCAPE)
 	await _frames(2)
-	_report(dot_none and dot_on and dot_left and dot_one and Ability.points_left(m.state) == 0 and not town.point_dot.visible and not m.is_full(),
-			"⑦ 포인트 없으면 점 없음, 2개 받으면 레벨 옆 점 %s (보이는 곳 안), 마지막 1개를 [+]로 찍으면 점 없음" % dot_rect)
+	_report(dot_none and dot_on and dot_left and dot_one and dot_gone and Ability.points_left(m.state) == 0 and not m.is_full(),
+			"⑦ 포인트 없으면 점 없음, 2개 받으면 큰 화면 레벨 옆 점 %s (캔버스 안, 작은 창은 숨김), 마지막 1개를 [+]로 찍으면 점 없음" % dot_rect)
 	await _close(m)
 
-	# ⑥ 팁: 친절 최대로 동네를 빨리 돌려 팁 이벤트가 나면 그 "+금액" 옆에 "팁! +금액" (다른 색, 보이는 곳 안)
+	# ⑥ 팁: 친절 최대로 작은 창을 빨리 돌려 팁 이벤트가 나면 그 "+금액" 옆에 "팁! +금액" (다른 색, 캔버스 안)
 	Save.delete_file(TEST_SAVE)
 	m = await _launch()
 	town = m.town
@@ -197,9 +202,9 @@ func _run() -> void:
 		var tip_rect := Rect2(tip.global_position, tip.size)
 		tip_ok = m.tips_found > 0 and town.tips_shown.has(tip_want) and pay.text.begins_with("+") \
 				and tip.get_theme_color("font_color") == Feel.COLOR_TIP and pay.get_theme_color("font_color") != Feel.COLOR_TIP \
-				and tip.position.x >= pay.size.x and _enclosed(m.visible_rects(), tip_rect) and town.area().encloses(Rect2(tip_rect.position - town.global_position, tip_rect.size))
-		tip_desc = "'%s' 옆에 '%s' (팁 %d번, 보이는 곳 안 %s)" % [pay.text, tip.text, m.tips_found, _enclosed(m.visible_rects(), tip_rect)]
-	_report(tip_ok, "⑥ 팁 이벤트 → 동네 %s" % tip_desc)
+				and tip.position.x >= pay.size.x and m.canvas_rect.encloses(tip_rect)
+		tip_desc = "'%s' 옆에 '%s' (팁 %d번, 캔버스 안 %s)" % [pay.text, tip.text, m.tips_found, m.canvas_rect.encloses(tip_rect)]
+	_report(tip_ok, "⑥ 팁 이벤트 → 작은 창 %s" % tip_desc)
 	await _close(m)
 
 	# ⑧ 꺼둔 동안 요약: 노하우 20이면 "노하우로 경험치 +N" 줄, 노하우 0이면 그 줄 없음
@@ -216,23 +221,24 @@ func _run() -> void:
 		Save.write_file(TEST_SAVE, s, int(Time.get_unix_time_from_system()) - 3 * HOUR)
 		m = await _launch()
 		var r: Dictionary = m.offline_report
+		var hidden_small: bool = not m.popup.visible   # 작은 창에서는 안 뜨고 큰 화면을 처음 열 때
+		Walk.tap_small(self, m)
+		await _frames(3)
 		var note: String = m.popup.note_text()
-		var fits: bool = m.popup.visible and Rect2(Vector2.ZERO, Vector2(Feel.SMALL_SIZE)).encloses(m.popup.get_rect()) \
-				and _enclosed(m.visible_rects(), m.popup.get_rect())
+		var fits: bool = hidden_small and m.is_full() and m.popup.visible and m.canvas_rect.encloses(m.popup.get_rect())
 		if knowhow > 0:
 			sum_ok = sum_ok and fits and r["xp"] > 0 and note.contains("노하우로 경험치 +%d" % r["xp"])
 		else:
 			sum_ok = sum_ok and fits and r["xp"] == 0 and not note.contains("경험치")
 		summary.append("노하우 %d: '%s'" % [knowhow, note.replace("\n", " / ")])
 		await _close(m)
-	_report(sum_ok, "⑧ 꺼둔 3시간 요약 (작은 화면 안) %s" % [summary])
+	_report(sum_ok, "⑧ 꺼둔 3시간 요약 (작은 창에선 안 뜨고 큰 화면을 열면 캔버스 안) %s" % [summary])
 
-	# ⑩ ko: 창 크기 5가지 × [능력치]·[창고·할 일] 칸에서 물류센터 화면이 창 안, 동네·[작게]·[설정]과 안 겹침
+	# ⑩ ko: 큰 화면 크기 5가지 × [능력치]·[창고·할 일] 칸에서 물류센터 화면이 캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침
 	Save.delete_file(TEST_SAVE)
 	m = await _launch()
 	_widest(m, b)
-	_click(m.town.building_rects()["depot"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "depot")
 	var fit_ko: Array = await _check_fits(m)
 	await _close(m)
 
@@ -241,8 +247,7 @@ func _run() -> void:
 	Save.delete_file(TEST_SAVE)
 	m = await _launch()
 	_widest(m, b)
-	_click(m.town.building_rects()["depot"].get_center())
-	await _frames(3)
+	await Walk.open_building(self, m, "depot")
 	d = m.panel.driver
 	var texts := _visible_texts(m)
 	_click(d.reset_button.get_global_rect().get_center())
@@ -258,7 +263,7 @@ func _run() -> void:
 	var fit_en: Array = await _check_fits(m)
 	await _close(m)
 	_report(fit_ko.is_empty() and fit_en.is_empty(),
-			"⑩ ko·en 창 크기 %d가지 × [능력치]·[창고·할 일] 칸 (능력치 최대·초기화 글이 가장 길 때): 물류센터 화면이 창 안, 동네·[작게]·[설정]과 안 겹침 %s %s" % [
+			"⑩ ko·en 큰 화면 크기 %d가지 × [능력치]·[창고·할 일] 칸 (능력치 최대·초기화 글이 가장 길 때): 물류센터 화면이 캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침 %s %s" % [
 			FIT_SIZES.size(), fit_ko, fit_en])
 
 	Engine.time_scale = 1.0
@@ -280,7 +285,7 @@ func _widest(m: Node, b: Balance) -> void:
 	m.state.ability_points = total
 
 
-## 큰 화면 창 크기 5가지 × 두 칸: 물류센터 화면이 창 안, 동네·[작게]·[설정]과 안 겹침. [초기화]는 한 번 누른 글로
+## 큰 화면 창 크기 5가지 × 두 칸: 물류센터 화면이 캔버스(정수배 3 이상) 안, [뒤로]·[작게]·[설정]과 안 겹침. [초기화]는 한 번 누른 글로
 func _check_fits(m: Node) -> Array:
 	var d = m.panel.driver
 	var bad := []
@@ -293,7 +298,7 @@ func _check_fits(m: Node) -> Array:
 				_click(d.reset_button.get_global_rect().get_center())
 			await _frames(4)
 			var pr: Rect2 = m.panel.get_global_rect()
-			if not Rect2(Vector2.ZERO, Vector2(size)).encloses(pr) or pr.intersects(m.town.area()) \
+			if m.canvas_scale < 3 or not m.canvas_rect.encloses(pr) or pr.intersects(m.back_button.get_global_rect()) \
 					or pr.intersects(m.small_button.get_global_rect()) or pr.intersects(m.settings_button.get_global_rect()):
 				bad.append("%s %dx%d %s" % [page_button.text, size.x, size.y, pr])
 	root.size = Vector2i(1600, 900)
@@ -324,13 +329,6 @@ func _saved_state(b: Balance):
 	return r["state"] if r["status"] == Save.Status.OK else null
 
 
-func _enclosed(rects: Array, r: Rect2) -> bool:
-	for v: Rect2 in rects:
-		if v.encloses(r):
-			return true
-	return false
-
-
 ## main 아래 보이는 Label·Button 글자 전부
 func _visible_texts(m: Node) -> Array:
 	var out := []
@@ -340,15 +338,15 @@ func _visible_texts(m: Node) -> Array:
 	return out
 
 
-## 작은 화면 크기로 띄움 (게임 시간은 멈춤)
+## 작은 창 크기로 띄움 (게임 시간은 멈춤)
 func _launch() -> Node:
 	Engine.time_scale = 1.0
-	root.size = Feel.SMALL_SIZE
+	root.size = Feel.SMALL_CANVAS
 	var m: Node = load(MAIN_SCENE).instantiate()
 	m.save_path = TEST_SAVE   # 진짜 저장 파일은 건드리지 않음
 	root.add_child(m)
 	m.screen.mode_changed.connect(func(mode):
-		root.size = Feel.SMALL_SIZE if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
+		root.size = Feel.SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
 	Engine.time_scale = 0.0
 	await _frames(3)
 	return m

@@ -151,7 +151,7 @@ func _small_window() -> void:
 	_check(m.canvas_scale == 1 and m.stage.size == Feel.SMALL_CANVAS, "작은 창 캔버스 %s × %d" % [m.stage.size, m.canvas_scale])
 	_check(not m.panel.visible and not m.small_button.visible and not m.settings_button.visible and not m.to_village_button.visible, "작은 창에 큰 화면 버튼·건물 화면이 보임")
 	_check(town._money_label.is_visible_in_tree() and win.encloses(town._money_label.get_global_rect()), "작은 창 돈이 창 안에 안 보임")
-	_check(town._speed_label.is_visible_in_tree() and town._speed_label.text == "×1" and win.encloses(town._speed_label.get_global_rect()),
+	_check(town._speed_label.is_visible_in_tree() and town._speed_label.text == "×1.0" and win.encloses(town._speed_label.get_global_rect()),
 			"속도 배수 자리 '%s'가 창 안에 안 보임" % town._speed_label.text)
 	_check(not town._quest_label.is_visible_in_tree() and not town._star_label.is_visible_in_tree() and not town._hourly_label.is_visible_in_tree(),
 			"작은 창에 돈·배수·아이콘 밖의 글자가 보임")
@@ -291,6 +291,14 @@ func _flow() -> void:
 		_click(m.back_button.get_global_rect().get_center())
 		await _frames(2)
 		_check(m.view == m.View.VILLAGE and not m.panel.visible, "%s 화면 [뒤로] → 마을이 아님" % id)
+	# 랩핑샵을 본 뒤 튜닝숍 → [랩핑] 칸이 아니라 [엔진 강화] (랩핑샵이 따로 있음)
+	for id: String in ["wrap", "tuning"]:
+		_click(m.village.building_rects()[id].get_center())
+		await _frames(3)
+		if id == "tuning":
+			_check(m.panel.current_tab() == m.panel.Tab.ENGINE, "랩핑샵 다음 튜닝숍이 [엔진 강화]가 아님 (칸 %d)" % m.panel.current_tab())
+		_click(m.back_button.get_global_rect().get_center())
+		await _frames(2)
 	# 빈 땅을 누르면 아무 일 없음
 	_click(m.village.to_view(Vector2(240, 250)))
 	await _frames(2)
@@ -419,11 +427,10 @@ func _overflow_at_2x() -> void:
 	for d: Array in [["설정", m.settings, func(): m.open_settings()], ["NPC 대화", m.npc_dialog, func(): m.npc_dialog.open(m.balance, { "who": "insurer", "event": "recovery", "insured": false, "bonus": "" })],
 			["요일 고르기", m.call_dialog, func(): m.call_dialog.open("master", [0, 1, 2, 3, 4, 5, 6])]]:
 		d[2].call()
-		d[1].visible = true
-		await _frames(3)
-		var r: Rect2 = d[1].get_global_rect()
-		if not canvas.encloses(r):
-			over.append("%s %dx%d" % [d[0], r.size.x, r.size.y])
+		await _frames(2)
+		var sz: Vector2 = d[1].get_combined_minimum_size()   # NPC 창은 그 NPC가 오늘 안 왔으면 main이 바로 닫아서 크기로 잼
+		if sz.x > canvas.size.x or sz.y > canvas.size.y:
+			over.append("%s %dx%d" % [d[0], sz.x, sz.y])
 		d[1].visible = false
 	m.state.company_stage = GameState.SOLO
 	print("[참고] 2배(960x540)에서 캔버스 밖으로 넘침 %d개: %s" % [over.size(), ", ".join(over) if not over.is_empty() else "없음"])

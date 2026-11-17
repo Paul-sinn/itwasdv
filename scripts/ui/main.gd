@@ -446,6 +446,10 @@ func _process(delta: float) -> void:
 	if panel.visible:
 		panel.refresh(balance, state)
 		_place_panel()
+		var shop_color: Color = Village.BUILDING_COLORS[panel.building]   # 위쪽 건물 줄로 건물을 바꾸면 왼쪽 바탕색도
+		if shop_picture.color != shop_color:
+			shop_picture.color = shop_color
+			shop_picture.queue_redraw()
 	if popup.visible:
 		_place_popup()
 	if settings.visible:
@@ -1148,10 +1152,13 @@ func _screen_pos(p: Vector2) -> Vector2i:
 ## 큰 화면 그 건물 화면으로 ("car_center" / "tuning" / "wrap" / "depot" / "office").
 ## 랩핑샵은 지금 튜닝숍 [랩핑] 칸 (새 가게 틀은 v10c). 작은 창이면 큰 화면으로
 func open_building(id: String) -> void:
-	if id == "wrap":
-		panel.show_tab(panel.Tab.WRAP)
-	else:
-		panel.show_building(id)
+	match id:
+		"wrap":
+			panel.show_tab(panel.Tab.WRAP)
+		"tuning":   # 마지막에 보던 칸으로, 단 랩핑샵에서 본 [랩핑] 칸이면 [엔진 강화]로 (마을에 랩핑샵이 따로 있음)
+			panel.show_tab(panel.Tab.ENGINE if panel.current_tab() == panel.Tab.WRAP else panel.current_tab())
+		_:
+			panel.show_building(id)
 	view = View.SHOP
 	if is_full():
 		_layout()

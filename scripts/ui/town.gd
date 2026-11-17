@@ -160,7 +160,7 @@ func _ready() -> void:
 
 ## 한 번만 넣는 글자 (언어를 바꾸면 main.gd가 다시 부름)
 func retranslate() -> void:
-	_speed_label.text = tr("DRIVE_SPEED") % Fmt.num(1.0)
+	_speed_label.text = tr("DRIVE_SPEED") % "1.0"   # 지시서: "×1.0" 글자만, 진짜 값은 v10b
 	for i in truck_tabs.size():
 		truck_tabs[i].text = tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)
 
