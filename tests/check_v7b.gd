@@ -2,9 +2,9 @@
 ## 돈·단계·보조 트럭·기사 레벨을 미리 넣는 것과 바퀴를 끝내는 것(_roll: 계산 쪽 Trip.advance)은 준비로만 하고,
 ## 확인하는 동작은 진짜 클릭이나 진짜 프레임(main이 모든 트럭을 Trip.advance)으로 한다.
 ## ① 사무실 [트럭]: 트럭마다 [자동] [시내] [장거리] (v9c: 처음은 자동 눌림, 더 버는 쪽 "· 추천" = Trip.best_route)
-##    + "시간당 시내 N원 · 장거리 M원" (= Trip.route_income),
+##    + "시간당 주택가 N원 · 장거리 M원" (= Trip.route_income. U4: 노선 이름은 화면에서 "주택가", UI_PLAN 5.6),
 ##    잠겼으면(Trip.can_long) 꺼짐 + "장거리는 엔진 +10부터", [장거리] 클릭 → Trip.set_route·저장 → "다음 바퀴부터 장거리",
-##    바퀴가 바뀌면(Trip.route_id = long) 안내 사라짐, [시내] → "다음 바퀴부터 시내", 잠긴 트럭은 눌러도 그대로
+##    바퀴가 바뀌면(Trip.route_id = long) 안내 사라짐, [주택가] → "다음 바퀴부터 주택가", 잠긴 트럭은 눌러도 그대로
 ## ② 큰 운전 화면 "장거리 배송 중 · N분 N초" (= Trip.lap_seconds_left), 두 대면 "2대 · 가장 빨리 돌아오는 시간", 장거리 바퀴가 없으면 숨김
 ##    + 장거리 "+금액"(전부 그 트럭 것)·팁 합 = 늘어난 돈, 경험치 = routes.long.xp_per_parcel × 배송 (물류센터 경험치 줄), 알림 "장거리 노선이 열렸어요" 한 번
 ## ③ 장거리 줄은 큰 운전 화면에서만 보임: 캔버스 안, 다른 글자·트럭 탭·[마을로 가기]와 안 겹침. 마을·가게·작은 창은 숨김 (값은 계속 바뀜)
@@ -107,11 +107,11 @@ func _office_switch(b: Balance) -> void:
 	for i in 3:
 		for id in ["auto", "city", "long"]:
 			var btn: Button = o.route_buttons[i][id]
-			var name: String = {"auto": "자동", "city": "시내", "long": "장거리"}[id]
+			var name: String = {"auto": "자동", "city": "주택가", "long": "장거리"}[id]
 			var want := name + " · 추천" if id == Trip.best_route(b, s, i) else name
 			texts_ok = texts_ok and btn.is_visible_in_tree() and btn.text == want and btn.button_pressed == (id == "auto")
 			shown.append(btn.text)
-		var income := "시간당 시내 %s원 · 장거리 %s원" % [Fmt.money(int(Trip.route_income(b, s, i, "city"))), Fmt.money(int(Trip.route_income(b, s, i, "long")))]
+		var income := "시간당 주택가 %s원 · 장거리 %s원" % [Fmt.money(int(Trip.route_income(b, s, i, "city"))), Fmt.money(int(Trip.route_income(b, s, i, "long")))]
 		texts_ok = texts_ok and o.route_incomes[i].is_visible_in_tree() and o.route_incomes[i].text == income
 		shown.append(o.route_incomes[i].text)
 	var lock_text: String = o.route_notes[0].text
@@ -136,9 +136,9 @@ func _office_switch(b: Balance) -> void:
 	await _frames(2)
 	var back_text: String = o.route_notes[1].text
 	var back_ok: bool = Trip.route_mode(s, 1) == "city" and Trip.route_id(s, 1) == "long" and o.route_buttons[1]["city"].button_pressed \
-			and back_text == "다음 바퀴부터 시내" and o.route_notes[1].is_visible_in_tree()
+			and back_text == "다음 바퀴부터 주택가" and o.route_notes[1].is_visible_in_tree()
 	_report(texts_ok and lock_ok and pick_ok and locked_click_ok and applied_ok and back_ok,
-			"① 사무실 [트럭] 트럭 3대: '%s', 버튼·시간당 %s (= best_route·route_income, 자동 눌림) / 잠긴 트럭 [장거리] 꺼짐 + '%s', 눌러도 그대로 / [장거리] → set_route·저장, '%s', 다음 바퀴가 장거리면 안내 사라짐, [시내] → '%s'" % [
+			"① 사무실 [트럭] 트럭 3대: '%s', 버튼·시간당 %s (= best_route·route_income, 자동 눌림) / 잠긴 트럭 [장거리] 꺼짐 + '%s', 눌러도 그대로 / [장거리] → set_route·저장, '%s', 다음 바퀴가 장거리면 안내 사라짐, [주택가] → '%s'" % [
 			o.mine_line.text, shown, lock_text, next_text, back_text])
 	await _close(m)
 

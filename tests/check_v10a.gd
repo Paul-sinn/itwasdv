@@ -3,6 +3,11 @@
 ## ② 작은 창 사각형: 처음 자리(오른쪽 아래·작업표시줄 위), 저장된 자리, 화면 밖 → 되돌림, 1배·2배, 모니터 2개
 ## ③ 누르기 vs 끌기 판정 (순수 함수)
 ## ④ 작은 창 ↔ 큰 화면 200번 오가도 상태가 맞음 (누르기·[작게] 진짜 클릭, 방식 바꾸기·저장 포함)
+##    + 지운 check_switch.gd에서 옮긴 것 (띠와 무관, 화면 없이 돌던 것): 설정 파일이 없으면 큰 화면 기본 = 창 모드,
+##      이미 그 화면이면 아무 일 없음 (작은 창에서 enter_small → 신호 없음, enter_full 두 번 → 신호 한 번),
+##      set_full_style → full_style_changed 한 번·저장, 같은 방식 또 → 신호 없음, 큰 화면에서 방식 바꿔도 큰 화면 그대로·mode_changed 없음,
+##      Esc → 작은 창, 작은 창에서 Esc → 그대로, 작은 창 오른쪽 버튼 누르기만 → 메뉴 없음·뗄 때 한 번, 큰 화면 오른쪽 클릭 → 메뉴 없음,
+##      끄기 (메뉴 "끄기"와 같은 quit_game) → 저장 파일 (맨 끝)
 ## ⑤ 큰 화면 흐름: 운전 → 마을 → 건물 4개 + 사무실 → 뒤로 → 닫기, 그동안 돈이 계속 오름
 ## ⑥ 작은 창: 돈·배수·아이콘이 창 안, 급송 전화는 바로 받음, 봉투는 큰 화면 + NPC 창, 끌기·오래 누르기·오른쪽 클릭·2배
 ## ⑦ 글자 노드는 원래 해상도 층 (캔버스 SubViewport 안에 글자·버튼 0)
@@ -34,6 +39,7 @@ const BIG_SIZE := Vector2i(1440, 810)   ## 큰 화면 창 (1080p 모니터의 �
 const ROUNDS := 200
 
 var m: Node
+var start_style := -1   ## 켰을 때 큰 화면 방식 (설정 파일 없음 → 창 모드여야 함, ④)
 var checks := 0
 var fails := 0
 var _now: PackedStringArray = []   ## 지금 기준의 실패들
@@ -65,6 +71,7 @@ func _run() -> void:
 	# 화면 없는 실행은 창 크기가 안 바뀌어서 대신 바꿈 (작은 창 = 캔버스 × 배수, 큰 화면 = 1440x810)
 	m.screen.mode_changed.connect(func(mode): root.size = _small_size() if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
 	m.screen.small_scale_changed.connect(func(_k): if m.screen.mode == ScreenMode.Mode.SMALL: root.size = _small_size())
+	start_style = m.screen.full_style
 	await _frames(3)
 
 	await _small_window()
@@ -73,16 +80,21 @@ func _run() -> void:
 	_report("⑤ 큰 화면 흐름: 운전 → 마을 → 건물 4개 + 사무실 → 뒤로 → 닫기, 돈이 계속 오름")
 	await _text_layer()
 	_report("⑦ 글자·버튼은 원래 해상도 층 (캔버스 안 글자 0), 작은 창·운전·마을·가게 모두")
+	await _switch_signals()
 	await _round_trips()
-	_report("④ 작은 창 ↔ 큰 화면 %d번 (누르기·[작게] 클릭, 방식 바꾸기·저장)" % ROUNDS)
+	_report("④ 작은 창 ↔ 큰 화면 %d번 (누르기·[작게] 클릭, 방식 바꾸기·저장) + 같은 화면 다시 → 신호 없음, 방식 신호 한 번, Esc, 오른쪽 버튼" % ROUNDS)
 	_grep_strip()
 	_report("⑧ 띠 코드·글자·설정 값이 안 남음")
 	print("[참고] ⑨ 기존 확인(run_tests + check_*.gd)은 이 파일 밖에서 따로 돌림")
 	await _overflow_at_2x()
 
 	Engine.time_scale = 1.0
-	m.queue_free()
-	await _frames(2)
+	# ④ (check_switch에서 옮김) 끄기 = 메뉴 "끄기"와 같은 길 → main이 WM_CLOSE_REQUEST에서 저장. quit_game이 부른 quit()보다
+	# 아래 quit()가 나중이라 이 종료 코드가 남음 (그래서 맨 끝, 기다림 없이)
+	Save.delete_file(TEST_SAVE)
+	m.screen.quit_game()
+	_check(FileAccess.file_exists(TEST_SAVE), "끄기(quit_game): 저장 파일이 안 생김")
+	_report("④ 끄기 (메뉴 '끄기'와 같은 quit_game) → 저장 파일 생김")
 	Save.delete_file(TEST_SAVE)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	print("확인 %d개 중 %d개 통과" % [checks, checks - fails])
@@ -333,6 +345,63 @@ func _money_rises(where: String) -> void:
 
 
 # ---------------- ④ 200번 오가기 ----------------
+
+## 지운 check_switch.gd(prototype-v9b 83~89줄·199~208줄·_check_tray·_check_town_menu)의 띠와 무관한 화면 없는 확인
+func _switch_signals() -> void:
+	var screen = m.screen
+	if screen.mode == ScreenMode.Mode.FULL:
+		screen.enter_small()
+		await _frames(1)
+	_check(start_style == ScreenMode.FullStyle.WINDOWED, "설정 파일이 없으면 큰 화면 기본은 창 모드 (켰을 때 %d)" % start_style)
+	var modes := []
+	var styles := []
+	var asks := [0]
+	var on_mode := func(md): modes.append(md)
+	var on_style := func(st): styles.append(st)
+	var on_ask := func(): asks[0] += 1
+	screen.mode_changed.connect(on_mode)
+	screen.full_style_changed.connect(on_style)
+	screen.menu_asked.connect(on_ask)
+	# 이미 그 화면이면 아무 일 없음 (신호 안 보냄)
+	screen.enter_small()
+	_check(modes.is_empty(), "작은 창에서 enter_small() → 신호가 오면 안 됨: %s" % [modes])
+	screen.enter_full()
+	screen.enter_full()
+	_check(modes == [ScreenMode.Mode.FULL], "enter_full() 두 번 → 신호는 FULL 한 번: %s" % [modes])
+	await _frames(1)
+	# 방식 바꾸기 (큰 화면에서): full_style_changed 한 번 + 설정 파일, 같은 방식으로 또 → 신호 없음. 큰 화면 그대로, mode_changed 없음
+	for style in [ScreenMode.FullStyle.FULLSCREEN, ScreenMode.FullStyle.WINDOWED]:
+		styles.clear()
+		screen.set_full_style(style)
+		_check(screen.full_style == style and styles == [style] and ScreenMode.load_full_style() == style,
+				"set_full_style(%d): 값 %d, 신호 %s (한 번이어야 함), 설정 파일 %d" % [style, screen.full_style, styles, ScreenMode.load_full_style()])
+		styles.clear()
+		screen.set_full_style(style)
+		_check(styles.is_empty(), "같은 방식(%d)으로 또 바꾸면 신호가 오면 안 됨: %s" % [style, styles])
+	_check(screen.mode == ScreenMode.Mode.FULL and modes == [ScreenMode.Mode.FULL], "큰 화면에서 방식을 바꿨더니 화면이 바뀜: %s" % [modes])
+	# 큰 화면 오른쪽 클릭 → 메뉴 없음
+	_click(m.canvas_rect.get_center(), MOUSE_BUTTON_RIGHT)
+	await _frames(1)
+	_check(asks[0] == 0 and screen.mode == ScreenMode.Mode.FULL, "큰 화면 오른쪽 클릭: 메뉴를 띄우면 안 됨 (%d번)" % asks[0])
+	# Esc → 작은 창, 작은 창에서 Esc → 그대로
+	_key(KEY_ESCAPE)
+	await _frames(1)
+	_check(screen.mode == ScreenMode.Mode.SMALL and modes == [ScreenMode.Mode.FULL, ScreenMode.Mode.SMALL], "Esc: 작은 창이 아니거나 신호 %s" % [modes])
+	_key(KEY_ESCAPE)
+	await _frames(1)
+	_check(screen.mode == ScreenMode.Mode.SMALL and modes.size() == 2, "작은 창에서 Esc: 그대로여야 함 (신호 %s)" % [modes])
+	# 작은 창 오른쪽 버튼: 누르기만 하면 메뉴 없음, 뗄 때 한 번, 창 그대로
+	var spot := Vector2(root.size) * Vector2(0.5, 0.6)
+	_mouse(spot, true, MOUSE_BUTTON_RIGHT)
+	await _frames(1)
+	_check(asks[0] == 0, "작은 창 오른쪽 버튼을 누르기만 했는데 메뉴를 띄우려 함")
+	_mouse(spot, false, MOUSE_BUTTON_RIGHT)
+	await _frames(1)
+	_check(asks[0] == 1 and screen.mode == ScreenMode.Mode.SMALL and modes.size() == 2, "작은 창 오른쪽 클릭: 메뉴 한 번·작은 창 그대로여야 함 (%d번)" % asks[0])
+	screen.mode_changed.disconnect(on_mode)
+	screen.full_style_changed.disconnect(on_style)
+	screen.menu_asked.disconnect(on_ask)
+
 
 func _round_trips() -> void:
 	var changes := [0]

@@ -5,7 +5,7 @@
 ##    다른 줄은 꼬리표·색 없음. 고르는 화면 두 칸도 같음. en "[City]" / "[Long haul]"
 ## ③ 확률 목록 = Setting.option_chances(b, 부품, 등급, s): 창업 전엔 운임 두 개가 안 보이고, 창업 뒤엔 보임
 ## ④ 사무실 [트럭]: 트럭마다 [자동] [시내] [장거리], 처음은 자동 눌림 (Trip.route_mode), 더 버는 쪽에 "· 추천" (Trip.best_route),
-##    "시간당 시내 N원 · 장거리 M원" (Trip.route_income), 잠긴 트럭 [장거리] 꺼짐. 클릭 → set_route·저장, 수동이면 "다음 바퀴부터",
+##    "시간당 주택가 N원 · 장거리 M원" (Trip.route_income. U4: 노선 이름 "시내"는 화면에서 "주택가"), 잠긴 트럭 [장거리] 꺼짐. 클릭 → set_route·저장, 수동이면 "다음 바퀴부터",
 ##    [자동]이면 안내 없음, 다음 바퀴 노선 = best_route
 ## ⑤ [순위표] 라이벌마다 "이름 · 트럭 N대 · 시간당 M원" (Company.rival_trucks, rival_sales와 같은 순서), 내 줄엔 트럭 수 없음
 ## ⑥ 돌발 상황 알림 한 줄 (incident 이벤트, 진짜 프레임): "내 트럭 · 타이어 펑크! 갓길에서 교체 중", "2호차 · 잠깐 쉬어갈게요" (확률은 시험 안에서만 1)
@@ -255,7 +255,7 @@ func _office_switch(b: Balance) -> void:
 	await _frames(2)
 	var next_ok: bool = Trip.route_id(s, 0) == best and not o.route_notes[0].visible and _switch_bad(b, s, o, 2).is_empty()
 	_report(first.is_empty() and start_ok and long_ok and city_ok and locked_ok and auto_ok and next_ok,
-			"④ 사무실 [트럭] 2대: %s (자동 눌림, '· 추천' = best_route, 시간당 = route_income) / 잠긴 2호차 [장거리] 꺼짐·눌러도 자동 / [장거리] → 저장 '%s' / [시내] / [자동] → 안내 없음, 다음 바퀴 %s %s" % [
+			"④ 사무실 [트럭] 2대: %s (자동 눌림, '· 추천' = best_route, 시간당 = route_income) / 잠긴 2호차 [장거리] 꺼짐·눌러도 자동 / [장거리] → 저장 '%s' / [주택가] / [자동] → 안내 없음, 다음 바퀴 %s %s" % [
 			shown, long_note, Trip.route_id(s, 0), first])
 	await _close(m)
 
