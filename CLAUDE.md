@@ -132,10 +132,10 @@ PowerShell (사용자 터미널): 어느 폴더에서든 그대로 복사해서 
 **진짜 창이 뜨는 확인** (화면이 깜빡이거나 덮임. 사용자에게 먼저 묻고 한 번에 몰아서. 마우스·키보드는 안 건드림)
 ```powershell
 # 작은 창 ↔ 큰 화면 진짜 창 (자리·크기·항상 위·끌기·화면 밖·메뉴, 창 모드 100번 + 전체화면 100번 + 방식 바꾸기 20번. 1~2분 깜빡임. 돌리는 동안 마우스를 게임 창 위에 두지 말 것. **아직 한 번도 안 돌림**)
-powershell -ExecutionPolicy Bypass -File "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv	ests\check_window.ps1"
+powershell -ExecutionPolicy Bypass -File "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv\tests\check_window.ps1"
 
 # 위 확인 + 오래 켜두기 (작은 창으로 120분, 1분마다 메모리·GDI, 10분마다 큰 화면 3초)
-powershell -ExecutionPolicy Bypass -File "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv	ests\check_window.ps1" -soakMinutes 120
+powershell -ExecutionPolicy Bypass -File "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv\tests\check_window.ps1" -soakMinutes 120
 
 # 화면 사진 찍기 (창이 몇 초 떴다 꺼짐. 작은 창 1·2배, 큰 운전 화면 2·3·4배·넓은 모니터, 마을, 가게, 설정)
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/shot_screens.gd -- "--out=<사진 폴더>"
