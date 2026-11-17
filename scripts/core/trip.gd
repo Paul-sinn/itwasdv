@@ -93,11 +93,6 @@ static func route(s: GameState, i: int) -> String:
 	return "long" if mode == "long" else "city"
 
 
-## shortcut: v7b 이름 (scripts/ui/office_tab.gd·tests/check_v7b.gd가 부름). 화면이 route로 옮기면 지움
-static func route_choice(s: GameState, i: int) -> String:
-	return route(s, i)
-
-
 ## 트럭 i가 지금 더 버는 노선 "city" / "long" ("추천". route_income 비교, 같으면 시내). 장거리가 잠겼으면 "city"
 static func best_route(b: Balance, s: GameState, i: int) -> String:
 	return "long" if can_long(b, s, i) and route_income(b, s, i, "long") > route_income(b, s, i, "city") else "city"
@@ -120,11 +115,6 @@ static func set_route(b: Balance, s: GameState, i: int, id: String) -> bool:
 ## "long" 말고는 기본 노선 (대리점이면 시내). 상태는 안 바꿈
 static func route_income(b: Balance, s: GameState, i: int, id: String) -> float:
 	return _as_route(s, i, "long" if id == "long" else "", func(): return hourly_income(b, s, i))
-
-
-## shortcut: v7b 이름 (scripts/ui/office_tab.gd·tests/check_v7b.gd가 부름). 화면이 route_income으로 옮기면 지움
-static func hourly_income_on(b: Balance, s: GameState, i: int, id: String) -> float:
-	return route_income(b, s, i, id)
 
 
 ## 트럭 i의 이번 바퀴 남은 초 ("장거리 배송 중 · 남은 시간"). 0 이상

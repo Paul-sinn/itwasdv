@@ -91,13 +91,13 @@ func test_lock() -> void:
 	check_eq([Trip.can_long(b, s, 0), Trip.can_long(b, s, 1)], [true, false], "대리점: +10 트럭만 장거리")
 	check_eq([Setting.unlocked(b, s, 0, "turbo"), Setting.unlocked(b, s, 1, "turbo")], [true, false], "대리점: +10 트럭만 터보")
 	check(not Trip.set_route(b, s, 1, "long"), "+9 트럭이 장거리로 바뀜")
-	check_eq(Trip.route_choice(s, 1), "city", "+9 트럭 스위치 그대로 시내")
+	check_eq(Trip.route(s, 1), "city", "+9 트럭 스위치 그대로 시내")
 	check(Trip.set_route(b, s, 1, "city"), "+9 트럭도 시내는 고를 수 있음")
 	check(not Trip.set_route(b, s, 0, "town") and not Trip.set_route(b, s, 0, "moon"), "모르는 노선을 받음")
 	check(Trip.set_route(b, s, 0, "long"), "+10 트럭이 장거리로 안 바뀜")
-	check_eq([Trip.route_choice(s, 0), s.truck(0).route], ["long", "long"], "스위치 = 장거리")
+	check_eq([Trip.route(s, 0), s.truck(0).route], ["long", "long"], "스위치 = 장거리")
 	check(Trip.set_route(b, s, 0, "city"), "장거리 → 시내가 안 됨")
-	check_eq([Trip.route_choice(s, 0), s.truck(0).route], ["city", "city"], "스위치 = 시내 (v9c 저장 값 \"city\")")
+	check_eq([Trip.route(s, 0), s.truck(0).route], ["city", "city"], "스위치 = 시내 (v9c 저장 값 \"city\")")
 
 
 ## 바꾸면 다음 바퀴부터: 이번 바퀴(시내 40집)는 실은 대로 끝내고, 다음 바퀴가 장거리 40건(8곳). 같은 진행 호출 안에서 바퀴가 바뀌어도 돈이 노선을 따름
@@ -106,7 +106,7 @@ func test_switch_next_lap() -> void:
 	var rng := _rng(1)
 	Trip.advance(s, bn, 0, 30.0, rng)   # 시내 첫 바퀴 중간 (싣기 20초 + 10초)
 	check(Trip.set_route(bn, s, 0, "long"), "장거리로 바꾸기")
-	check_eq([Trip.route_id(s, 0), Trip.route_choice(s, 0), Trip.lap_cargo(bn, s, 0)], ["city", "long", 40], "바꾼 바퀴: 아직 시내 40집")
+	check_eq([Trip.route_id(s, 0), Trip.route(s, 0), Trip.lap_cargo(bn, s, 0)], ["city", "long", 40], "바꾼 바퀴: 아직 시내 40집")
 	var left := Trip.lap_seconds_left(bn, s, 0)
 	check_near(left, 72.0 - 30.0, 1e-9, "+10 시내 한 바퀴 72초 중 남은 42초")
 	var city_pay := Trip.parcel_pay(bn, s, 0)
@@ -162,7 +162,7 @@ func test_long_lap_numbers() -> void:
 	Trip.advance(s, bn, 1, 428.0 - 0.001, rng)
 	check_eq(s.reputation, rep1, "보조 트럭 장거리 배송은 경험치 0")
 	note("+10 장거리 한 바퀴 428초, 시간당 번 돈 %d (시내 %d) — 단가 ×7 고정 사본" % [floori(Trip.hourly_income(b, s, 0)),
-			floori(Trip.hourly_income_on(b, _game([10], true), 0, "city"))])
+			floori(Trip.route_income(b, _game([10], true), 0, "city"))])
 
 
 ## 1시간 켜 둔 장거리: 배송 수·돈이 평균과 맞음
@@ -196,7 +196,7 @@ func test_turbo_long_only() -> void:
 	check_near(Trip.hourly_income(b, s, 0), Trip.hourly_income(b, plain, 0), 1e-6, "시내 시간당 그대로")
 	s.truck(0).lap_route = "long"
 	check_near(Trip.lap_seconds(b, s, 0), 20.0 + 60000.0 / (150.0 * 1.26) + 8.0, 1e-9, "장거리: 속도 150 × (1 + 0.26)")
-	check_near(Trip.hourly_income_on(b, s, 0, "long"), 40 * 13475 * 3600.0 / (28.0 + 60000.0 / 189.0), 1e-6, "장거리 시간당")
+	check_near(Trip.route_income(b, s, 0, "long"), 40 * 13475 * 3600.0 / (28.0 + 60000.0 / 189.0), 1e-6, "장거리 시간당")
 	turbo["lines"] = ["long_speed", "speed", "long_speed"]   # 장거리 26 + 26, 이동 속도 20 (+ 다른 부품 이동 속도도 더함)
 	s.truck(0).part("ecu")["lines"] = ["speed"]   # 순정 3%
 	check_near(Trip.lap_seconds(b, s, 0), 28.0 + 60000.0 / (150.0 * (1.0 + 0.52 + 0.2 + 0.03)), 1e-9, "장거리: %끼리 더함 (1 + 0.52 + 0.2 + 0.03)")
@@ -204,15 +204,15 @@ func test_turbo_long_only() -> void:
 	check_near(Trip.lap_seconds(b, s, 0), 40.0 + 4800.0 / (150.0 * 1.23), 1e-9, "시내: 이동 속도 20% + 3%만")
 
 
-## 스위치 옆 비교 표시: hourly_income_on은 상태를 안 바꿈. 이번 바퀴 남은 초
+## 스위치 옆 비교 표시: route_income은 상태를 안 바꿈. 이번 바퀴 남은 초
 func test_hourly_on_and_left() -> void:
 	var s := _game([10], true)
 	var city := Trip.hourly_income(b, s, 0)
-	check_near(Trip.hourly_income_on(b, s, 0, "city"), city, 1e-6, "시내 바퀴에서 시내 = hourly_income")
-	check_near(Trip.hourly_income_on(b, s, 0, "long"), 40 * 13475 * 3600.0 / 428.0, 1e-6, "장거리 453만 (40 × 13475 × 3600 ÷ 428)")
+	check_near(Trip.route_income(b, s, 0, "city"), city, 1e-6, "시내 바퀴에서 시내 = hourly_income")
+	check_near(Trip.route_income(b, s, 0, "long"), 40 * 13475 * 3600.0 / 428.0, 1e-6, "장거리 453만 (40 × 13475 × 3600 ÷ 428)")
 	check_eq([s.truck(0).lap_route, Trip.route_id(s, 0)], ["", "city"], "물어봐도 이번 바퀴 그대로")
 	s.truck(0).lap_route = "long"
-	check_near(Trip.hourly_income_on(b, s, 0, "city"), city, 1e-6, "장거리 바퀴에서 물어본 시내")
+	check_near(Trip.route_income(b, s, 0, "city"), city, 1e-6, "장거리 바퀴에서 물어본 시내")
 	check_eq(s.truck(0).lap_route, "long", "장거리 바퀴 그대로")
 	s.truck(0).lap_clock = 100.0
 	check_near(Trip.lap_seconds_left(b, s, 0), 328.0, 1e-9, "428초 중 100초 → 남은 328초")
@@ -227,7 +227,7 @@ func test_offline() -> void:
 	for k in 20:
 		Ability.add(b, s, "knowhow")   # 노하우 50% → 꺼둔 동안 경험치
 	Trip.set_route(b, s, 0, "long")   # 트럭 0: 장거리 (이번 바퀴는 시내), 트럭 1: 시내
-	var want0 := Trip.hourly_income_on(b, s, 0, "long")
+	var want0 := Trip.route_income(b, s, 0, "long")
 	var want1 := Trip.hourly_income(b, s, 1)
 	var r := Trip.apply_offline(s, b, 3 * 3600.0)   # 창고 4시간 안, 야간팀 50%
 	check_eq(s.today_sales, floori(want0 * 3.0 * 0.5) + floori(want1 * 3.0 * 0.5), "번 돈 = 장거리 시간당 × 3 × 0.5 + 시내 트럭")
@@ -277,7 +277,7 @@ func test_save() -> void:
 	check_eq(r["status"], Save.Status.OK, "읽힘 (%s)" % r["error"])
 	var got: GameState = r["state"]
 	check_eq(got.trucks.map(func(t): return [t.route, t.lap_route]), [["long", "long"], ["long", ""], ["auto", ""]], "트럭 노선 (v9c 기본 = 자동)")
-	check_eq([got.long_laps, got.long_unlocked, Trip.route_id(got, 0), Trip.route_choice(got, 1)], [5, true, "long", "long"], "장거리 칸")
+	check_eq([got.long_laps, got.long_unlocked, Trip.route_id(got, 0), Trip.route(got, 1)], [5, true, "long", "long"], "장거리 칸")
 	var d11 := d.duplicate(true)
 	d11["version"] = 11
 	for key in ["long_laps", "long_unlocked"]:
