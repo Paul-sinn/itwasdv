@@ -1,4 +1,5 @@
-## v10a U3: 진짜 창 확인 (작은 세로 창 ↔ 가로 큰 화면). 진짜 창이 뜨고 깜빡인다 → tests/check_window.ps1 로 돌린다
+## v10a U3: 진짜 창 확인 (작은 세로 창 ↔ 가로 큰 화면). 이름이 check_*.gd가 아닌 건 화면 없는 확인 목록(check_*.gd 규칙)에 안 섞이게.
+## 진짜 창이 뜨고 깜빡인다 → tests/check_window.ps1 로 돌린다
 ## (ps1이 Windows 쪽 창 크기·테두리·항상 위, 메모리·GDI를 같이 잼). 화면 없는 부분(오가기 200번·저장)은 check_v10a ④.
 ##   1. 처음 작은 창: 1배 180x270, 주 모니터 쓸 수 있는 영역 오른쪽 아래 (작업표시줄 위), 테두리 없음·크기 고정·항상 위·투명 아님
 ##   2. 작은 창 2배 (360x540, 오른쪽 아래), 다시 1배
@@ -14,7 +15,7 @@
 ## 오래 켜두기: 끝에 -- --soak=분 (작은 창으로 그 시간 동안 1분마다 SAMPLE, 10분마다 큰 화면 3초)
 ##
 ## 실행 (ps1이 이렇게 띄움. 혼자 돌려도 됨. 창이 뜸):
-##   <GODOT_CONSOLE> --path <프로젝트> -s tests/check_window.gd [-- --soak=120]
+##   <GODOT_CONSOLE> --path <프로젝트> -s tests/real_window.gd [-- --soak=120]
 extends SceneTree
 
 const ErrorWatch = preload("res://tests/error_watch.gd")   ## 실행 중 스크립트 오류가 나면 실패로 끝냄

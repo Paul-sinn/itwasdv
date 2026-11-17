@@ -1,6 +1,6 @@
-﻿# v10a U3: 진짜 창 확인 (작은 세로 창 <-> 가로 큰 화면). tests/check_window.gd 를 진짜 창으로 띄우고 Windows 쪽에서 같이 잰다.
+﻿# v10a U3: 진짜 창 확인 (작은 세로 창 <-> 가로 큰 화면). tests/real_window.gd 를 진짜 창으로 띄우고 Windows 쪽에서 같이 잰다.
 # 확인하는 것:
-#   - Godot 안 (check_window.gd): 작은 창 1배·2배 자리·크기·테두리 없음·항상 위·투명 아님, 오가기 220번 (작은 창 누르기 → 큰 화면, [작게]),
+#   - Godot 안 (real_window.gd): 작은 창 1배·2배 자리·크기·테두리 없음·항상 위·투명 아님, 오가기 220번 (작은 창 누르기 → 큰 화면, [작게]),
 #     큰 화면 창 모드·전체화면 자리·크기·캔버스 정수배, 창 크기 바꾸기·최소 2배·기억·최대화·최소화, 끌기·자리 저장, 화면 밖 → 오른쪽 아래,
 #     Esc·알림 영역 아이콘·오른쪽 클릭·메뉴, 끝내기 → 저장
 #   - 25번마다: Windows가 아는 진짜 창 크기·위치·테두리·크기 조절·항상 위 (여기서 Windows에 물어봄)
@@ -66,7 +66,7 @@ function TopRowsDiff($x, $y, $w, $png) {
 }
 $log = Join-Path $env:TEMP "check_window_godot.log"
 Remove-Item $log, "$log.err" -ErrorAction SilentlyContinue
-$gargs = @("--path", "`"$proj`"", "-s", "tests/check_window.gd")
+$gargs = @("--path", "`"$proj`"", "-s", "tests/real_window.gd")
 if ($soakMinutes -gt 0) { $gargs += @("--", "--soak=$soakMinutes") }
 # 콘솔용 실행 파일은 진짜 게임을 자식으로 띄운다 → 게임이 찍은 "PID n"으로 진짜 게임을 잰다
 $p = Start-Process -FilePath $G -ArgumentList $gargs -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -WindowStyle Hidden
