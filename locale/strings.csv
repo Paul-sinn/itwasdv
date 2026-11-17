@@ -17,8 +17,10 @@ SETTINGS_FULLSCREEN,전체 화면,Fullscreen
 SETTINGS_WINDOWED,창 모드,Windowed
 SETTINGS_WINDOWED_NOTE,창 모드는 창 크기를 마음대로 바꿀 수 있어요.,In windowed mode you can resize the window freely.
 SETTINGS_CLOSE,닫기,Close
-TRAY_FULL,전체 화면,Full screen
-TRAY_SMALL,작게,Small
+TRAY_FULL,큰 화면 열기,Open big screen
+TRAY_SCALE_1,작은 창 1배,Small window 1x
+TRAY_SCALE_2,작은 창 2배,Small window 2x
+TRAY_SETTINGS,설정,Settings
 TRAY_QUIT,끝내기,Quit
 TOWN_DEPOT,물류센터,Depot
 GARAGE_TITLE,엔진 +%d,Engine +%d
@@ -229,7 +231,6 @@ QUEST_STAR_18,엔진 +18,Engine +18
 QUEST_STAR_18_DESC,엔진을 +18까지 강화하기,Upgrade the engine to +18
 BUILDING_TUNING,튜닝숍,Tuning Shop
 BUILDING_CAR_CENTER,카센터,Car Center
-TOWN_TUNING_BUTTON,강화,Upgrade
 TOWN_HINT_BUILDING,건물을 눌러보세요,Click a building
 GARAGE_TO_CAR,카센터로,Car Center
 CAR_NOTE,+%d부터 강화하려면 1개가 있어야 해요. 퍼지면 자동으로 써요,From +%d you need one to upgrade. It's used automatically if the engine blows up
@@ -322,6 +323,11 @@ TRUCK_TAB_HELPER,%d호차,Truck %d
 RETURN_STAFF_TAX,직원 몫 −%s원 · 세금 −%s원,Staff share −₩%s · tax −₩%s
 AGENCY_SHORT,%s원 모자람,₩%s short
 BUILDING_OFFICE,사무실,Office
+BUILDING_WRAP,랩핑샵,Wrap Shop
+DRIVE_TO_VILLAGE,마을로 가기,To the village
+VIEW_BACK,뒤로,Back
+DRIVE_SPEED,×%s,×%s
+DRIVE_HOURLY,시간당 +%s원,+₩%s per hour
 NPC_OFFICE,사무실 실장,Office manager
 NPC_OFFICE_HELLO,"사장님, 오늘 장부 보실래요?","Boss, want to check today's books?"
 OFFICE_PAGE_TRUCKS,트럭,Trucks
@@ -527,7 +533,6 @@ NOTICE_ACHIEVEMENTS,업적 %d개 달성!,%d achievements unlocked!
 NOTICE_WRAP_GOT,랩핑 '%s' 받음,Got the '%s' wrap
 NOTICE_WRAPS_GOT,랩핑 %d개 받음,Got %d wraps
 SETTINGS_GROUP_GAME,게임,Game
-SETTINGS_GROUP_STRIP,띠,Strip
 SETTINGS_GROUP_BIG,큰 화면,Big screen
 SETTINGS_LANGUAGE,언어,Language
 SETTINGS_LOCALE_KO,한국어,Korean
@@ -537,12 +542,4 @@ SETTINGS_NUMBERS_AUTO,언어 따라,By language
 SETTINGS_NUMBERS_KO,만·억,Korean units
 SETTINGS_NUMBERS_EN,K·M,K·M
 SETTINGS_NOTICES,알림,Notices
-SETTINGS_ON_TOP,항상 위,Always on top
-SETTINGS_OPACITY,투명도,Opacity
-SETTINGS_STRIP_SIZE,크기,Size
-SETTINGS_CORNER,자리,Position
-SETTINGS_CORNER_RIGHT,오른쪽 아래,Bottom right
-SETTINGS_CORNER_LEFT,왼쪽 아래,Bottom left
-SETTINGS_MONITOR,모니터,Monitor
-SETTINGS_MONITOR_PRIMARY,주 모니터,Primary
 SETTINGS_DEFAULTS,기본값으로,Reset to defaults

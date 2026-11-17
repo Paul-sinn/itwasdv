@@ -1,238 +1,148 @@
-## 바탕화면 위 진짜 창 다루기 (v1: 작은 화면 / 전체 화면). screen_mode.gd가 부른다.
+## v10a 창 틀: 창 하나가 작은 세로 창(캔버스 180x270 × 1·2배) ↔ 큰 가로 화면(캔버스 480x270 × 정수배)으로 모양만 바뀐다.
+## screen_mode.gd가 부른다. 위쪽 static 함수는 화면 없이 시험하는 순수 계산 (tests/check_v10a.gd),
+## 진짜 창에 넣는 곳(apply_small / apply_big)은 얇게.
 ##
-## 작은 화면: 주 모니터 쓸 수 있는 영역(작업표시줄 뺀 곳)의 오른쪽 아래 구석, 크기 Feel.SMALL_SIZE.
-##   테두리 없음 / 항상 위 / 배경 투명 / 보이는 것만 클릭 받음 (click_region.gd 설명 참고).
-##   작업표시줄 위치·해상도가 바뀌면 다시 붙인다.
-## 큰 화면 (어떻게 띄울지는 사용자가 고름. screen_mode.gd의 FullStyle):
-##   전체 화면: 주 모니터를 꽉 채움. 테두리 없는 보통 창을 모니터보다 위아래 1픽셀씩 크게 (full_window_rect)
-##   창 모드: 테두리 있는 보통 창. 크기 조절 가능. 처음엔 주 모니터 가운데 Feel.BIG_WINDOW_SIZE,
-##            최소 Feel.BIG_WINDOW_MIN_SIZE. 게임을 켜 둔 동안은 마지막 크기·위치(최대화 여부)를 기억
-##   둘 다: 배경 칠함 / 클릭 통과 없음 / 항상 위 아님 / 앞으로 가져오기
+## 작은 창: 테두리 없음, 네모(투명 안 씀), 항상 위. 처음 자리 = 주 모니터 쓸 수 있는 영역(작업표시줄 뺀 곳) 오른쪽 아래.
+##   옮긴 자리는 설정 파일에. 다음에 켜면 그 자리. 해상도·모니터가 바뀌어 화면 밖이면 오른쪽 아래로.
+## 큰 화면 (UI_PLAN 9.1): 그림은 정수배로만 키우고 남는 곳은 검정 (main.gd가 캔버스를 가운데에).
+##   창 모드(기본): 처음 크기 = 모니터에 들어가는 가장 큰 정수배보다 한 칸 작게, 가장 작게 2배.
+##   전체화면: 테두리 없는 보통 창을 모니터보다 위아래 1픽셀씩 크게 (full_window_rect: MODE_FULLSCREEN은 맨 위 2줄이 비고,
+##   모니터와 똑같은 크기는 독점 전체 화면으로 바뀌어 다시 안 작아짐. 4.6.3 Windows에서 v1 때 확인)
 ##
-## Godot 4.6.3 + Windows에서 직접 확인한 것 (v1 0단계):
-##   - 창 크기를 모니터 크기와 똑같이 직접 맞추면 Godot이 "독점 전체 화면"(MODE_EXCLUSIVE_FULLSCREEN)으로
-##     바꿔버리고, 그 뒤로는 크기를 바꿔도 작아지지 않는다.
-##   - Godot의 MODE_FULLSCREEN은 창을 모니터보다 2픽셀 크게 만드는데 그림은 모니터 크기만큼 아래쪽부터 그려서
-##     화면 맨 위 2줄이 비고, 그 2줄로 뒤의 바탕화면이 보인다 (창 투명을 꺼도 같음).
-##   → 테두리 없는 보통 창을 모니터보다 위아래 1픽셀씩 크게 직접 놓는다. Godot이 창 크기 그대로 다 그려서
-##     빈 줄이 없고, 크기가 모니터와 달라서 독점 전체 화면으로 안 바뀌고, 작업표시줄도 덮인다 (3440x1440에서 실측).
-##     (주 모니터 바로 위에 다른 모니터가 있으면 그 모니터 맨 아래 1줄에 이 창이 보일 수 있음)
-##   - 창의 투명 설정(transparent)은 켜 둔 채로 두고, 배경 투명(transparent_bg)만 껐다 켜도 깨지지 않는다.
-##   - 클릭 통과 다각형을 빈 배열로 주면 창 전체가 클릭을 받는다.
-##
-## 평범한 창으로 띄우려면(개발용): 실행 명령 끝에 -- --windowed
-##
-## v8b 설정 (Prefs [strip]): 띠 크기(Feel.SMALL_SIZE × 배율)·자리(오른쪽 아래 / 왼쪽 아래)·모니터·항상 위.
-##   자리·크기 계산은 화면 없이 시험되는 순수 함수(strip_rect, pick_screen), 진짜 창에 넣는 곳은 small_rect / place_window / apply_small.
-##   고른 모니터가 없으면(뽑힘) 주 모니터에 놓고 설정값은 남김. 큰 화면도 그 모니터에. 투명도는 그림 쪽(main.gd)
-extends Node
+## Godot 4.6.3 문서로 확인한 것 (v10a 기술 확인, --doctool):
+##   - Window.content_scale_size / content_scale_mode / content_scale_stretch(INTEGER)는 실행 중에 바꿀 수 있다.
+##     하지만 글자까지 같이 키워서 [확정] "글자는 원래 해상도"를 못 지킴 → 안 씀.
+##   - 그림은 SubViewport(size를 실행 중에 180x270 ↔ 480x270)에 그리고 TextureRect(NEAREST)로 정수배로 붙인다 (main.gd).
+##   - DisplayServer.window_start_drag()도 있지만 Windows가 끌기를 가져가 떼는 순간을 못 받음 → 끌기는 직접 (screen_mode.gd)
+extends RefCounted
 
-const ClickRegion = preload("res://scripts/ui/click_region.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
-const Prefs = preload("res://scripts/ui/prefs.gd")
-
-## 클릭 받을 사각형 목록(창 좌표)을 돌려주는 함수. main.gd가 넣어준다.
-var rects_provider: Callable
-
-var _full := false
-var _big_window := false               ## 큰 화면을 창 모드로 띄운 중
-var _big_rect := Rect2i()              ## 창 모드 큰 화면의 마지막 자리 (없으면 크기 0)
-var _big_maximized := false            ## 창 모드 큰 화면을 최대화해 둔 채 나갔나
-var _last_polygon := PackedVector2Array()
-var _next_region_usec := 0
-var _next_recheck_usec := 0
-var _placed_for := Rect2i()   ## 마지막으로 놓은 띠 자리 (small_rect가 달라지면 다시 놓음)
 
 
-## 투명 창으로 띄울까? (화면 없는 테스트 실행이거나 --windowed면 아님)
-static func wanted() -> bool:
-	return DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--windowed")
+# ---------------- 순수 계산 (화면 없이 시험) ----------------
+
+## area 안에 canvas가 정수배로 몇 배까지 들어가나 (0 = 1배도 안 들어감)
+static func fit_scale(area: Vector2i, canvas: Vector2i) -> int:
+	return maxi(0, mini(area.x / canvas.x, area.y / canvas.y))
 
 
-## 평범한 창으로 되돌리기 (--windowed 개발용). 안쪽 크기를 size로.
-static func make_plain_window(win: Window, size: Vector2i) -> void:
-	win.borderless = false
-	win.always_on_top = false
-	win.transparent = false
-	win.transparent_bg = false
-	# 테두리가 생기면 그만큼 안쪽이 줄어든다 (1280x460 → 1264x421, 4.6.3 Windows에서 확인).
-	# 안쪽 크기를 다시 맞춘다.
-	win.size = size
+## 큰 화면 정수배: 창(또는 모니터)에 들어가는 가장 큰 배수. 가장 작게 BIG_MIN_SCALE (UI_PLAN 9.1 표)
+static func big_scale(area: Vector2i) -> int:
+	return maxi(Feel.BIG_MIN_SCALE, fit_scale(area, Feel.BIG_CANVAS))
 
 
-## 띠 크기: 작은 화면 크기 × 배율 (1.25 → 600x275)
-static func strip_size(scale: float) -> Vector2i:
-	return Vector2i((Vector2(Feel.SMALL_SIZE) * scale).round())
+## 큰 화면 창 모드 처음 배수: 모니터에 들어가는 가장 큰 정수배보다 한 칸 작게, 가장 작게 BIG_MIN_SCALE (1080p → 3배, 1366x768 → 2배)
+static func big_default_scale(monitor: Vector2i) -> int:
+	return maxi(Feel.BIG_MIN_SCALE, fit_scale(monitor, Feel.BIG_CANVAS) - 1)
 
 
-## 띠 자리 (순수 함수): 모니터 screen 안의 쓸 수 있는 영역 usable(작업표시줄 뺀 곳) 아래 구석에 붙임.
-## corner = "right"(오른쪽 아래) / "left"(왼쪽 아래). 영역보다 크면 영역 크기로 자름
-static func strip_rect(screen: Rect2i, usable: Rect2i, scale: float, corner: String) -> Rect2i:
-	var area := usable.intersection(screen) if usable.intersects(screen) else screen   # 쓸 수 있는 영역이 이상하게 오면 모니터 전체
-	var size := strip_size(scale).min(area.size)
-	var x := area.position.x if corner == "left" else area.end.x - size.x
-	return Rect2i(Vector2i(x, area.end.y - size.y), size)
+## 캔버스를 area 가운데에 k배로 놓은 사각형 (밖은 검은 여백). 여백이 홀수면 왼쪽·위가 1 작음
+static func canvas_rect(area: Vector2i, canvas: Vector2i, k: int) -> Rect2i:
+	var size := canvas * k
+	return Rect2i((area - size) / 2, size)
 
 
-## 띠·큰 화면을 놓을 모니터 (순수 함수): 고른 번호가 지금 연결돼 있으면 그것, 아니면(-1 = 주 모니터, 뽑힘) 주 모니터
-static func pick_screen(pick: int, count: int, primary: int) -> int:
-	return pick if pick >= 0 and pick < count else primary
+## 작은 창 사각형 (Godot 화면 좌표). usables = 모니터마다 쓸 수 있는 영역(작업표시줄 뺀 곳), primary = 주 모니터 번호,
+## saved = 저장된 왼쪽 위 (Vector2i, 없으면 null), k = 1배·2배.
+## 저장된 자리의 가운데가 어느 모니터 영역 안이면 그 영역 안으로 당겨서, 아니면(모니터를 뺐거나 해상도가 줄어 밖) 주 모니터 오른쪽 아래
+static func small_rect(usables: Array, primary: int, saved: Variant, k: int) -> Rect2i:
+	var size := Feel.SMALL_CANVAS * k
+	if saved is Vector2i:
+		var want := Rect2i(saved, size)
+		for u: Rect2i in usables:
+			if u.has_point(want.get_center()):
+				return Rect2i(_clamp_into(want.position, size, u), size)
+	if usables.is_empty():
+		return Rect2i(Vector2i.ZERO, size)
+	var area: Rect2i = usables[clampi(primary, 0, usables.size() - 1)]
+	return Rect2i(area.end - size, size)
 
 
-## 지금 띠·큰 화면을 놓을 모니터 (설정 + 연결된 모니터)
-static func screen_index() -> int:
-	return pick_screen(Prefs.get_value("strip/screen"), DisplayServer.get_screen_count(), DisplayServer.get_primary_screen())
+## 왼쪽 위 pos인 size 사각형이 area 안에 들어오게 (area보다 크면 왼쪽 위에 맞춤)
+static func _clamp_into(pos: Vector2i, size: Vector2i, area: Rect2i) -> Vector2i:
+	return Vector2i(clampi(pos.x, area.position.x, maxi(area.position.x, area.end.x - size.x)),
+			clampi(pos.y, area.position.y, maxi(area.position.y, area.end.y - size.y)))
 
 
-## 작은 화면이 놓일 자리 (Godot 화면 좌표): 설정 모니터 쓸 수 있는 영역의 구석 (기본 = 주 모니터 오른쪽 아래, 480x220)
-static func small_rect() -> Rect2i:
-	var s := screen_index()
-	return strip_rect(Rect2i(DisplayServer.screen_get_position(s), DisplayServer.screen_get_size(s)),
-			DisplayServer.screen_get_usable_rect(s), Prefs.get_value("strip/scale"), Prefs.get_value("strip/corner"))
+## 작은 창을 누른 것: 끌기인가 누르기인가. moved = 누른 곳에서 움직인 거리(화면 픽셀), held = 누른 초, released = 뗐나.
+## "drag" = 옮기기 (DRAG_START_PX 이상 움직임), 뗐을 때 "tap" = 큰 화면 (TAP_MAX_SECONDS 안), "none" = 오래 누르고 뗌,
+## 안 뗐고 아직 모름 = "wait"
+static func press_kind(moved: float, held: float, released: bool) -> String:
+	if moved >= Feel.DRAG_START_PX:
+		return "drag"
+	if not released:
+		return "wait"
+	return "tap" if held <= Feel.TAP_MAX_SECONDS else "none"
 
 
-## 전체 화면이 덮을 곳 (Godot 화면 좌표): 설정 모니터 전체 (기본 = 주 모니터)
-static func full_rect() -> Rect2i:
-	var s := screen_index()
+# ---------------- 진짜 창 (얇게) ----------------
+
+## 지금 연결된 모니터들의 쓸 수 있는 영역
+static func usable_rects() -> Array:
+	var out := []
+	for s in DisplayServer.get_screen_count():
+		out.append(DisplayServer.screen_get_usable_rect(s))
+	return out
+
+
+## 큰 화면을 띄울 모니터 사각형 (Godot 화면 좌표): 주 모니터
+static func monitor_rect() -> Rect2i:
+	var s := DisplayServer.get_primary_screen()
 	return Rect2i(DisplayServer.screen_get_position(s), DisplayServer.screen_get_size(s))
 
 
-## 전체 화면 창의 실제 자리: 주 모니터보다 위아래 1픽셀씩 큼 (맨 위 설명 참고)
+## 전체화면 창의 실제 자리: 주 모니터보다 위아래 1픽셀씩 큼 (맨 위 설명)
 static func full_window_rect() -> Rect2i:
-	var r := full_rect()
+	var r := monitor_rect()
 	return Rect2i(r.position - Vector2i(0, 1), r.size + Vector2i(0, 2))
 
 
-func _ready() -> void:
-	apply_small()
+## 창 모드 큰 화면 처음 자리: 주 모니터 쓸 수 있는 영역 가운데, 처음 배수 크기
+static func big_window_first_rect() -> Rect2i:
+	var usable := DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen())
+	var size := Feel.BIG_CANVAS * big_default_scale(monitor_rect().size)
+	return Rect2i(usable.position + (usable.size - size) / 2, size)
 
 
-## 작은 화면으로: 투명, 항상 위, 구석에 붙이기. 클릭 영역은 refresh_region()에서.
-func apply_small() -> void:
-	_remember_big_window()
-	_full = false
-	_big_window = false
-	var win := get_window()
+## 작은 창으로: 테두리 없음, 크기 고정, 항상 위, rect 자리 (screen_mode가 small_rect로 정함)
+static func apply_small(win: Window, rect: Rect2i) -> void:
 	if win.mode != Window.MODE_WINDOWED:
 		win.mode = Window.MODE_WINDOWED
 	win.borderless = true          # 크기를 맞추기 전에 (테두리가 있으면 안쪽 크기가 달라짐)
-	win.min_size = Vector2i.ZERO   # 창 모드 큰 화면의 최소 크기가 남아 있으면 작아지지 않음
-	win.always_on_top = Prefs.get_value("strip/always_on_top")
-	win.transparent_bg = true
-	place_window()
+	win.unresizable = true
+	win.min_size = Vector2i.ZERO   # 큰 화면 창 모드 최소 크기가 남아 있으면 작아지지 않음
+	win.always_on_top = true
+	win.size = rect.size
+	win.position = rect.position
 
 
-## 큰 화면으로. windowed: 창 모드(테두리 있는 보통 창), 아니면 주 모니터 꽉 채우는 전체 화면.
-## 배경 칠함, 창 전체가 클릭 받음, 앞으로 가져오기. 이미 큰 화면이어도 불러도 된다 (방식 바꾸기).
-func apply_full(windowed: bool) -> void:
-	var win := get_window()
-	if windowed and _full and not _big_window:
-		# 전체 화면에서 바로 테두리 있는 창으로 바꾸면 안쪽 높이가 4픽셀씩 모자라게 되고,
-		# 그 뒤 작은 화면도 480x216이 된다 (4.6.3 Windows, MODE_FULLSCREEN 쓰던 때 확인).
-		# 작은 화면 상태를 한 번 거쳐 가면 괜찮다 (같은 프레임 안이라 작은 화면이 보이지는 않음).
-		apply_small()
-	_remember_big_window()
-	_full = true
-	_big_window = windowed
-	win.mouse_passthrough_polygon = PackedVector2Array()   # 빈 배열 = 창 전체가 클릭 받음
-	_last_polygon = PackedVector2Array()
-	win.transparent_bg = false
-	# 항상 위는 끈다: 켜 두면 Alt+Tab으로 다른 창을 골라도 그 창이 이 화면 뒤로 숨는다
+## 큰 화면으로. windowed: 테두리 있는 창 (크기 조절, 가장 작게 2배), 아니면 전체화면. rect = 창 모드 자리 (기억한 자리 또는 처음 자리).
+## 항상 위는 끈다: 켜 두면 Alt+Tab으로 다른 창을 골라도 그 창이 이 화면 뒤로 숨는다
+static func apply_big(win: Window, windowed: bool, rect: Rect2i, maximized: bool) -> void:
 	win.always_on_top = false
+	if win.mode != Window.MODE_WINDOWED:
+		win.mode = Window.MODE_WINDOWED
 	if windowed:
-		if win.mode != Window.MODE_WINDOWED:
-			win.mode = Window.MODE_WINDOWED
 		win.borderless = false
 		win.unresizable = false
-		win.min_size = Feel.BIG_WINDOW_MIN_SIZE
-		var r := _big_rect if _big_rect.has_area() and _on_some_screen(_big_rect) else big_window_first_rect()
-		win.size = r.size
-		win.position = r.position
-		if _big_maximized:
+		win.min_size = Feel.BIG_CANVAS * Feel.BIG_MIN_SCALE
+		win.size = rect.size
+		win.position = rect.position
+		if maximized:
 			win.mode = Window.MODE_MAXIMIZED
 	else:
 		win.min_size = Vector2i.ZERO
-		if win.mode != Window.MODE_WINDOWED:
-			win.mode = Window.MODE_WINDOWED
 		win.borderless = true
+		win.unresizable = true
 		var r := full_window_rect()
 		win.size = r.size
 		win.position = r.position
 	win.grab_focus()
 
 
-## 큰 화면인데 최소화됐거나 다른 창 뒤에 있을 때 (알림 영역 아이콘): 다시 앞으로
-func bring_front(windowed: bool) -> void:
-	var win := get_window()
-	if windowed:
-		if win.mode == Window.MODE_MINIMIZED:
-			win.mode = Window.MODE_MAXIMIZED if _big_maximized else Window.MODE_WINDOWED
-		win.grab_focus()
-	else:
-		apply_full(false)
-
-
-## 창 모드 큰 화면이 처음 놓일 자리 (Godot 화면 좌표): 설정 모니터(기본 = 주 모니터) 쓸 수 있는 영역 가운데
-static func big_window_first_rect() -> Rect2i:
-	var usable := DisplayServer.screen_get_usable_rect(screen_index())
-	var size := Feel.BIG_WINDOW_SIZE.min(usable.size)
-	return Rect2i(usable.position + (usable.size - size) / 2, size)
-
-
-## 창 모드 큰 화면에서 나갈 때 지금 크기·위치를 기억 (다음에 그대로 띄우게)
-func _remember_big_window() -> void:
-	if not (_full and _big_window):
-		return
-	var win := get_window()
-	if win.mode == Window.MODE_WINDOWED or win.mode == Window.MODE_MAXIMIZED:   # 최소화돼 있으면 전에 기억한 대로
-		_big_maximized = win.mode == Window.MODE_MAXIMIZED
-	if win.mode == Window.MODE_WINDOWED:
-		_big_rect = Rect2i(win.position, win.size)
-
-
-## 기억한 자리가 아직 어느 화면 위에 있나 (모니터를 뺐으면 처음 자리로)
-static func _on_some_screen(r: Rect2i) -> bool:
-	for s in DisplayServer.get_screen_count():
-		if DisplayServer.screen_get_usable_rect(s).has_point(r.get_center()):
+## 기억한 창 모드 자리가 아직 어느 화면 위에 있나 (모니터를 뺐으면 처음 자리로)
+static func on_some_screen(r: Rect2i) -> bool:
+	for u: Rect2i in usable_rects():
+		if u.has_point(r.get_center()):
 			return true
 	return false
-
-
-## 작업표시줄 바로 위 구석에 붙이기 (작은 화면일 때만). 설정 모니터·자리·크기대로
-func place_window() -> void:
-	var r := small_rect()
-	_placed_for = r
-	var win := get_window()
-	win.size = r.size
-	win.position = r.position
-
-
-## 클릭 받는 영역(=보이는 영역)을 지금 바로 다시 만든다 (작은 화면일 때만)
-func refresh_region() -> void:
-	_next_region_usec = 0
-	_update_region(Time.get_ticks_usec())
-
-
-func _process(_delta: float) -> void:
-	if _full:
-		# 창 모드 큰 화면: 최대화해 뒀나 기억 (최소화했다가 알림 영역 아이콘으로 되살릴 때 그대로)
-		var md := get_window().mode
-		if _big_window and (md == Window.MODE_WINDOWED or md == Window.MODE_MAXIMIZED):
-			_big_maximized = md == Window.MODE_MAXIMIZED
-		return
-	var now := Time.get_ticks_usec()   # 배속(F2)과 상관없는 진짜 시간
-	if now >= _next_recheck_usec:
-		_next_recheck_usec = now + int(Feel.WINDOW_RECHECK_SECONDS * 1e6)
-		if small_rect() != _placed_for:   # 작업표시줄·해상도가 바뀌었거나 고른 모니터를 뽑음
-			place_window()
-	_update_region(now)
-
-
-func _update_region(now: int) -> void:
-	if _full or now < _next_region_usec or not rects_provider.is_valid():
-		return
-	_next_region_usec = now + int(Feel.CLICK_REGION_INTERVAL * 1e6)
-	var poly := ClickRegion.build(rects_provider.call(), get_window().size.y)
-	if poly != _last_polygon:
-		_last_polygon = poly
-		get_window().mouse_passthrough_polygon = poly

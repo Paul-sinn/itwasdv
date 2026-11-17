@@ -1,0 +1,202 @@
+## v10a 마을 화면 (큰 화면 ②, UI_PLAN 5.4): 정비소·튜닝숍·랩핑샵·물류센터 자리 네모 + 창업 뒤 사무실.
+## 마우스를 올리면 빛남 + 이름표, 누르면 그 건물 화면 (main.gd가 building_at으로 가름. 예전 띠의 건물 규칙을 옮김).
+## 그림(하늘·땅·길·건물 네모·빛남·명장 테두리·말풍선 꼬리)은 picture가 캔버스에, 간판·이름표·처음 말풍선 글자는 이 노드가 원래 해상도 층에.
+## 명장 방문 중이면 튜닝숍에 색 테두리 (v6b). 처음 말풍선 "건물을 눌러보세요"는 건물을 한 번 누를 때까지 (v6-bal, 켜고 끄기는 main.gd)
+extends Control
+
+const Feel = preload("res://scripts/ui/feel.gd")
+const Town = preload("res://scripts/ui/town.gd")
+
+## 건물 id (왼쪽부터)와 이름 번역 키. 사무실(OFFICE)은 창업 뒤에만 있어서 BUILDINGS에 안 넣음
+const BUILDINGS := ["car_center", "tuning", "wrap", "depot"]
+const OFFICE := "office"
+const BUILDING_NAMES := { "car_center": "BUILDING_CAR_CENTER", "tuning": "BUILDING_TUNING", "wrap": "BUILDING_WRAP",
+		"depot": "TOWN_DEPOT", "office": "BUILDING_OFFICE" }
+const BUILDING_COLORS := { "car_center": Feel.COLOR_CAR_CENTER, "tuning": Feel.COLOR_TUNING, "wrap": Feel.COLOR_WRAP_SHOP,
+		"depot": Feel.COLOR_DEPOT, "office": Feel.COLOR_OFFICE }
+
+
+## 마을 도형 (캔버스 480x270 좌표)
+class Picture extends Node2D:
+	var village: Node   ## 빛남·사무실·명장·말풍선 상태를 읽음
+
+	func _draw() -> void:
+		var c := Vector2(Feel.BIG_CANVAS)
+		draw_rect(Rect2(0, 0, c.x, Feel.HORIZON_Y), Feel.COLOR_SKY)
+		draw_rect(Rect2(0, Feel.HORIZON_Y, c.x, c.y - Feel.HORIZON_Y), Feel.COLOR_TOWN_GROUND)
+		draw_rect(Feel.VILLAGE_ROAD, Feel.COLOR_ROAD)
+		for id: String in village.spots():
+			var d: Rect2 = Feel.VILLAGE_SPOTS[id]
+			var color: Color = BUILDING_COLORS[id]
+			var lit: bool = id == village.hovered
+			if lit:
+				draw_rect(d.grow(Feel.BUILDING_GLOW_PX), Feel.COLOR_BUILDING_GLOW)
+			draw_rect(d, color.lightened(Feel.BUILDING_GLOW_LIGHTEN) if lit else color)
+			var door := Feel.BUILDING_DOOR_SIZE
+			draw_rect(Rect2(d.end.x - d.size.x * Feel.BUILDING_DOOR_RIGHT, d.end.y - d.size.y * door.y, d.size.x * door.x, d.size.y * door.y), Feel.COLOR_ROAD_EDGE)
+			if id == "tuning" and village.master_visit:
+				draw_rect(d, Feel.COLOR_MASTER, false, Feel.MASTER_MARK_WIDTH)
+		if village.hint.visible:   # 말풍선 꼬리 (글상자는 hint 글자가 그 위에)
+			var tip := Feel.HINT_TAIL_TIP
+			var y := Feel.HINT_POS.y + 1.0
+			draw_colored_polygon(PackedVector2Array([Vector2(tip.x - Feel.HINT_TAIL_HALF, y), tip, Vector2(tip.x + Feel.HINT_TAIL_HALF, y)]), Feel.COLOR_HINT_BG)
+
+
+var picture := Picture.new()   ## 캔버스 쪽 그림 (main.gd가 SubViewport에 넣음)
+var hovered := ""            ## 마우스가 올라가 있는 건물 id ("" = 없음)
+var office_open := false     ## 사무실 건물이 있나 (창업 뒤. set_office)
+var master_visit := false    ## 명장 방문 중 → 튜닝숍에 색 테두리 (set_master_visit)
+var hint: Label              ## 처음 말풍선 "건물을 눌러보세요" (켜고 끄기는 main.gd → set_hint)
+var origin := Vector2.ZERO   ## 캔버스 (0,0)이 화면 어디에 오나
+var zoom := 2                ## 캔버스 정수배
+var text_scale := 1.0
+
+var _signs := {}          ## 건물 id → 간판 글자
+var _name_tag: Label      ## 마우스 올린 건물 위 이름표
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE   # 건물 클릭은 main.gd가 building_at으로
+	picture.village = self
+
+
+func _ready() -> void:
+	for id: String in Feel.VILLAGE_SPOTS:
+		var board := Town.make_label(Feel.LABEL_FONT_SIZE, Feel.COLOR_TEXT)
+		board.visible = id != OFFICE
+		add_child(board)
+		_signs[id] = board
+	_name_tag = Town.make_label(Feel.NAME_TAG_FONT_SIZE, Feel.COLOR_NAME_TAG)
+	_name_tag.visible = false
+	add_child(_name_tag)
+	hint = Label.new()
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 말풍선을 눌러도 아무 일 없음
+	hint.add_theme_color_override("font_color", Feel.COLOR_HINT_TEXT)
+	hint.visible = false
+	add_child(hint)
+	retranslate()
+
+
+## 한 번만 넣는 글자 (언어를 바꾸면 main.gd가 다시 부름. 자리는 그 뒤 main이 layout으로)
+func retranslate() -> void:
+	for id: String in _signs:
+		_signs[id].text = tr(BUILDING_NAMES[id])
+	hint.text = tr("TOWN_HINT_BUILDING")
+	if hovered != "":
+		_name_tag.text = tr(BUILDING_NAMES[hovered])
+
+
+## top_left = 캔버스 왼쪽 위 (창 좌표), k = 캔버스 정수배, text_k = 글자 배수
+func layout(top_left: Vector2, k: int, text_k: float) -> void:
+	origin = top_left
+	zoom = k
+	text_scale = text_k
+	for id: String in _signs:   # 간판: 건물 위쪽 가운데 (사무실은 창업 전에도 자리만 잡아 둠)
+		var board: Label = _signs[id]
+		_set_font(board, Feel.LABEL_FONT_SIZE)
+		board.reset_size()
+		var r := view_rect(Feel.VILLAGE_SPOTS[id])
+		board.position = Vector2(r.get_center().x - board.size.x / 2.0, r.position.y + Feel.SIGN_TOP * zoom)
+	_set_font(_name_tag, Feel.NAME_TAG_FONT_SIZE)
+	_place_name_tag()
+	_place_hint()
+	picture.queue_redraw()
+
+
+func to_view(p: Vector2) -> Vector2:
+	return origin + p * zoom
+
+
+func view_rect(r: Rect2) -> Rect2:
+	return Rect2(to_view(r.position), r.size * zoom)
+
+
+## 지금 있는 건물 id (사무실은 창업 뒤에만)
+func spots() -> Array:
+	return BUILDINGS + [OFFICE] if office_open else BUILDINGS
+
+
+## 건물 id → 건물 사각형 (창 좌표). 클릭·마우스 올림이 같이 씀
+func building_rects() -> Dictionary:
+	var out := {}
+	for id: String in spots():
+		out[id] = view_rect(Feel.VILLAGE_SPOTS[id])
+	return out
+
+
+## p(창 좌표)에 있는 건물 id. 없으면 ""
+func building_at(p: Vector2) -> String:
+	var rects := building_rects()
+	for id: String in rects:
+		if rects[id].has_point(p):
+			return id
+	return ""
+
+
+## 사무실 건물 켜고 끄기 (main.gd: 대리점이면 켬. F3 처음부터면 꺼짐)
+func set_office(on: bool) -> void:
+	if office_open == on:
+		return
+	office_open = on
+	_signs[OFFICE].visible = on
+	if not on and hovered == OFFICE:
+		set_hover("")
+	picture.queue_redraw()
+
+
+## 마우스를 올린 건물: 빛남 + 이름표 ("" = 끔)
+func set_hover(id: String) -> void:
+	if id == hovered:
+		return
+	hovered = id
+	_name_tag.visible = id != ""
+	if id != "":
+		_name_tag.text = tr(BUILDING_NAMES[id])
+		_place_name_tag()
+	picture.queue_redraw()
+
+
+## 이름표: 건물 바로 위 가운데. 캔버스 밖으로는 안 나감
+func _place_name_tag() -> void:
+	if hovered == "":
+		return
+	_name_tag.reset_size()
+	var r: Rect2 = building_rects()[hovered]
+	var box := Rect2(origin, Vector2(Feel.BIG_CANVAS) * zoom)
+	var x := clampf(r.get_center().x - _name_tag.size.x / 2.0, box.position.x, box.end.x - _name_tag.size.x)
+	var y := maxf(box.position.y, r.position.y - _name_tag.size.y - Feel.NAME_TAG_GAP * zoom)
+	_name_tag.position = Vector2(x, y)
+
+
+## 명장 방문 중이면 튜닝숍 둘레에 색 테두리
+func set_master_visit(on: bool) -> void:
+	if master_visit != on:
+		master_visit = on
+		picture.queue_redraw()
+
+
+## 처음 말풍선 켜고 끄기 (main.gd: 아직 건물을 안 눌렀을 때만 켬)
+func set_hint(on: bool) -> void:
+	if hint.visible != on:
+		hint.visible = on
+		picture.queue_redraw()   # 꼬리
+
+
+## 말풍선: 글자 크기·여백·둥글기를 글자 배수에 맞추고, 위쪽 가운데를 HINT_POS에
+func _place_hint() -> void:
+	hint.add_theme_font_size_override("font_size", maxi(1, int(roundf(Feel.HINT_FONT_SIZE * text_scale))))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Feel.COLOR_HINT_BG
+	sb.set_corner_radius_all(int(roundf(Feel.HINT_RADIUS * text_scale)))
+	sb.content_margin_left = Feel.HINT_PAD.x * text_scale
+	sb.content_margin_right = Feel.HINT_PAD.x * text_scale
+	sb.content_margin_top = Feel.HINT_PAD.y * text_scale
+	sb.content_margin_bottom = Feel.HINT_PAD.y * text_scale
+	hint.add_theme_stylebox_override("normal", sb)
+	hint.reset_size()
+	hint.position = to_view(Feel.HINT_POS) - Vector2(hint.size.x / 2.0, 0.0)
+
+
+func _set_font(l: Label, base: int) -> void:
+	l.add_theme_font_size_override("font_size", maxi(1, int(roundf(base * text_scale))))
+	l.add_theme_constant_override("outline_size", maxi(1, int(roundf(Feel.TEXT_OUTLINE_SIZE * text_scale))))

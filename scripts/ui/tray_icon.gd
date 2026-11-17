@@ -1,7 +1,7 @@
 ## 알림 영역(시계 옆) 아이콘. screen_mode.gd가 만든다 (화면 없는 테스트에서는 안 만듦).
 ##   왼쪽 클릭 → full_pressed
-##   오른쪽 클릭 → (버튼을 뗀 뒤) 메뉴: 전체 화면 / 작게 / 끝내기
-##   작은 동네를 오른쪽 클릭해도 같은 메뉴 (screen_mode.open_menu_at_mouse → open_menu_at_mouse)
+##   오른쪽 클릭 → (버튼을 뗀 뒤) 메뉴: 큰 화면 열기 / 작은 창 1배 / 작은 창 2배 / 설정 / 끝내기 (v10a)
+##   작은 창을 오른쪽 클릭해도 같은 메뉴 (screen_mode.open_menu_at_mouse → open_menu_at_mouse)
 ##
 ## Godot 4.6.3 + Windows에서 직접 확인한 것:
 ##   - StatusIndicator 노드로 아이콘이 뜨고, 왼쪽 클릭이 pressed 신호로 들어온다.
@@ -17,21 +17,22 @@ extends Node
 const Feel = preload("res://scripts/ui/feel.gd")
 
 signal full_pressed
-signal small_pressed
+signal scale_picked(k: int)   ## 작은 창 크기 (1배·2배)
+signal settings_pressed
 signal quit_pressed
 ## 오른쪽 클릭으로 메뉴를 띄우려고 함 (확인 스크립트용)
 signal menu_requested
 
-enum Item { FULL = 1, SMALL = 2, QUIT = 3 }
-## 메뉴 줄 순서: 번역 키 ("" = 구분선)와 항목
-const MENU_KEYS := ["TRAY_FULL", "TRAY_SMALL", "", "TRAY_QUIT"]
-const MENU_ITEMS := [Item.FULL, Item.SMALL, 0, Item.QUIT]
+enum Item { FULL = 1, SCALE_1 = 2, SCALE_2 = 3, SETTINGS = 4, QUIT = 5 }
+## 메뉴 줄 순서: 번역 키 ("" = 구분선)와 항목. 작은 창 크기 둘은 지금 크기에 점 (radio)
+const MENU_KEYS := ["TRAY_FULL", "", "TRAY_SCALE_1", "TRAY_SCALE_2", "", "TRAY_SETTINGS", "", "TRAY_QUIT"]
+const MENU_ITEMS := [Item.FULL, 0, Item.SCALE_1, Item.SCALE_2, 0, Item.SETTINGS, 0, Item.QUIT]
 
 var indicator: StatusIndicator
 ## false면 메뉴를 진짜로 띄우지 않고 menu_requested만 보낸다 (확인 스크립트가 끔. 띄우면 메뉴가 닫힐 때까지 멈춤)
 var popup_enabled := true
-## false면 메뉴의 "작게"를 흐리게 (이미 작은 화면일 때. screen_mode.gd가 바꿈)
-var small_enabled := true
+## 지금 작은 창 배수 (메뉴 크기 줄에 점. screen_mode.gd가 바꿈)
+var small_scale := 1
 
 var _menu_rid := RID()
 var _menu_pending := false
@@ -47,6 +48,8 @@ func _ready() -> void:
 		for i in MENU_KEYS.size():
 			if MENU_KEYS[i] == "":
 				NativeMenu.add_separator(_menu_rid)
+			elif MENU_ITEMS[i] == Item.SCALE_1 or MENU_ITEMS[i] == Item.SCALE_2:
+				NativeMenu.add_radio_check_item(_menu_rid, tr(MENU_KEYS[i]), choose, Callable(), MENU_ITEMS[i])
 			else:
 				NativeMenu.add_item(_menu_rid, tr(MENU_KEYS[i]), choose, Callable(), MENU_ITEMS[i])
 
@@ -75,7 +78,9 @@ func _exit_tree() -> void:
 func choose(id: Variant) -> void:
 	match int(id):
 		Item.FULL: full_pressed.emit()
-		Item.SMALL: small_pressed.emit()
+		Item.SCALE_1: scale_picked.emit(1)
+		Item.SCALE_2: scale_picked.emit(2)
+		Item.SETTINGS: settings_pressed.emit()
 		Item.QUIT: quit_pressed.emit()
 
 
@@ -96,7 +101,7 @@ func _open_menu_later() -> void:
 	open_menu(menu_position())
 
 
-## 메뉴를 마우스 자리에 (작은 동네 오른쪽 클릭. 부르는 쪽이 버튼을 뗀 뒤에 부른다)
+## 메뉴를 마우스 자리에 (작은 창 오른쪽 클릭. 부르는 쪽이 버튼을 뗀 뒤에 부른다)
 func open_menu_at_mouse() -> void:
 	open_menu(to_windows(DisplayServer.mouse_get_position()))
 
@@ -106,9 +111,10 @@ func open_menu(at: Vector2i) -> void:
 	menu_requested.emit()
 	if not popup_enabled or not _menu_rid.is_valid():
 		return
-	var small := NativeMenu.find_item_index_with_tag(_menu_rid, Item.SMALL)
-	if small >= 0:
-		NativeMenu.set_item_disabled(_menu_rid, small, not small_enabled)
+	for item: int in [Item.SCALE_1, Item.SCALE_2]:
+		var idx := NativeMenu.find_item_index_with_tag(_menu_rid, item)
+		if idx >= 0:
+			NativeMenu.set_item_checked(_menu_rid, idx, small_scale == (1 if item == Item.SCALE_1 else 2))
 	NativeMenu.popup(_menu_rid, at)
 
 
