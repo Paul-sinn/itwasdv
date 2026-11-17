@@ -71,17 +71,25 @@ static func option_kind(b: Balance, option: String) -> String:
 	return b.setting_options[option]["kind"]
 
 
+## 노선 꼬리표 (v9c): "" (노선 없음) / "long" (장거리) / "city" (주택가)
+static func option_route(b: Balance, option: String) -> String:
+	return b.setting_options[option]["route"]
+
+
 ## 그 등급에서 줄 하나의 수치 (0.05 = 5%). 잡옵은 0
 static func option_value(b: Balance, option: String, grade: int) -> float:
 	return b.setting_options[option]["values"][grade]
 
 
-## 옵션 id → 한 줄에 뽑힐 확률 (합 1). 그 등급 수치가 0인 옵션은 빠짐, 잡옵은 늘 포함. 순서 = json 부품 옵션 순서
-static func option_chances(b: Balance, part: String, grade: int) -> Dictionary:
+## 옵션 id → 한 줄에 뽑힐 확률 (합 1). 그 등급 수치가 0인 옵션은 빠짐, 잡옵은 늘 포함. 순서 = json 부품 옵션 순서.
+## s를 주면 그 회사 단계 전에는 안 뜨는 옵션("after", v9c: 운임 두 개는 대리점부터)도 빠짐. 안 주면(null) 다 넣음
+static func option_chances(b: Balance, part: String, grade: int, s: GameState = null) -> Dictionary:
 	var weights := {}
 	var sum := 0.0
 	for op in b.setting_parts[part]["options"]:
 		var o: Dictionary = b.setting_options[op]
+		if s != null and s.company_stage < o["after"]:
+			continue
 		if o["kind"] == "junk" or o["values"][grade] != 0.0:
 			weights[op] = o["weight"]
 			sum += o["weight"]
@@ -127,7 +135,7 @@ static func try_roll(state: GameState, b: Balance, i: int, part: String, rng: Ra
 		if up:
 			p["counters"][grade] = 0
 	var new_grade := grade + 1 if up else grade
-	var chances := option_chances(b, part, new_grade)
+	var chances := option_chances(b, part, new_grade, state)
 	var lines := []
 	for k in line_count(b, new_grade):
 		lines.append(_draw(chances, rng))

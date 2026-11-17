@@ -131,7 +131,7 @@ func test_write_then_read_same() -> void:
 
 func test_format_14_dict() -> void:
 	var d := Save.to_dict(_sample_state(), 1794000000)
-	check_eq(d["version"], 14, "저장 형식")
+	check_eq(d["version"], 15, "저장 형식")
 	var keys := d.keys()
 	keys.sort()
 	check_eq(keys, ["abilities", "ability_points", "achievements_done", "agency_week", "company_stage", "contract_carry", "contracts", "depot_upgrades", "driver_level", "driver_xp", "insured_day", "insurer_event", "junk_seen", "junk_triples", "long_laps", "long_unlocked", "master_bonus",

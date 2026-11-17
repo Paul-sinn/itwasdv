@@ -25,6 +25,8 @@
 ##            agency_week (창업한 주. 대리점인데 없으면 다음 Master.tick이 그 주로)
 ##            quest_id (지금 차례 퀘스트 id. 목록에 있으면 quest_index 대신 이것으로 차례를 찾음 → 퀘스트 순서가 바뀌어도 안 밀림.
 ##                      ""·모르는 id·없는 칸이면 quest_index. Quest.check가 적은 뒤 번호를 직접 바꿨으면 ""로 씀)
+##   (형식 15) trucks[].route = "auto" / "city" / "long" (v9c 노선 자동 고르기). 형식 14까지의 노선 스위치는 안 살리고 "auto" (출시 전)
+##            (이번 바퀴 연속 배송·돌발 상황 TruckState.lap_chain·lap_delay는 저장 안 함: 불러오면 그 바퀴는 둘 다 없이)
 ## 모르는 키는 버리고 범위 밖 값은 자른다. 음수 돈·스페어, 빠진 칸, 틀린 모양은 깨진 저장.
 ## 세팅: 모르는 부품·그 부품에 없는 옵션 id는 버리고, 등급·카운터는 범위로 자르고, 줄은 그 등급 줄 수까지 (앞에서부터).
 ## 형식 5 칸: 숫자가 아니면 깨진 저장, 숫자는 범위로 자름 (레벨 1~만렙, 경험치 0~다음 레벨 필요량−1, 창고·야간팀 1~표 끝,
@@ -36,7 +38,8 @@
 ## 형식 10 칸: 숫자·참거짓이 아니면 깨진 저장. 회사 단계 0~1(대리점), 오늘 집계 0 이상으로 자름. 날짜 번호·창업 주(형식 14)는 정수면 그대로.
 ##   트럭은 1 + company.helper_prices 길이(3대)까지 (넘으면 뒤를 버림).
 ## 형식 11 칸: 숫자·참거짓·글자가 아니면 깨진 저장. 고급 스페어 0 이상, 모르는 보험사 이벤트는 "". 날짜 번호는 정수면 그대로 (시계 조작 허용).
-## 형식 12 칸: 글자·숫자·참거짓이 아니면 깨진 저장. 노선은 "long" 말고는 "" (기본), 장거리를 못 가는 트럭(대리점 전·+10 아래)은 ""로.
+## 형식 12 칸: 글자·숫자·참거짓이 아니면 깨진 저장. 이번 바퀴 노선은 "long" 말고는 "" (기본), 장거리를 못 가는 트럭(대리점 전·+10 아래)은
+##   이번 바퀴 ""·스위치 "long" → "auto" (형식 15: 스위치는 "auto"/"city"/"long", 모르는 값은 "auto").
 ##   장거리 바퀴 수 0 이상으로 자름. 계약은 contracts.reputation 수까지 (뒤를 버림), 금액은 0 이상 정수로, 이월은 0~1 미만, 오늘 계약 몫 0 이상.
 ## 형식 13 칸: { } 묶음·[ ] 목록·숫자·글자가 아니면 깨진 저장. 업그레이드는 모르는 id를 버리고 0~최고 레벨로 자름 (json 묶음이 없으면 최고 0 → 버림).
 ##   랩핑·업적·도감 칸은 모르는 id·겹친 것을 버리고, 통계·본 횟수는 0 이상으로 자름. 입힌 랩핑이 가진 랩핑이 아니면 "".
@@ -69,11 +72,12 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 14  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 15  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
                             ## 13: 물류센터 업그레이드 (v8a) / 14: 주간 방문, 명장 요일·특별 NPC 날짜 지움 (v9)
+                            ## 15: 노선 스위치 "auto"/"city"/"long" (v9c, 옛 스위치는 "auto")
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -93,8 +97,9 @@ const COMPANY_FIELDS := ["company_stage", "today_day", "today_sales", "today_sta
 const VISITOR_FIELDS := ["premium_spares", "use_premium", "visitor_day", "insurer_event", "insured_day"]
 ## 형식 14 주간 방문 칸 (GameState 변수 이름 그대로). 읽기는 _v14_from
 const WEEKLY_VISIT_FIELDS := ["visit_week", "visit_who", "visit_weekday", "visit_status", "visit_cooldown", "visit_cards"]
-## 형식 12에 더한 트럭 칸 (TruckState 변수 이름 그대로, 글자 ""/"long")
+## 형식 12에 더한 트럭 칸 (TruckState 변수 이름 그대로, 글자. 스위치 route는 형식 15부터 "auto"/"city"/"long", 이번 바퀴 lap_route는 ""/"long")
 const TRUCK_ROUTES := ["route", "lap_route"]
+const ROUTE_MODES := ["auto", "city", "long"]
 const MAX_WHOLE := 1 << 53   # JSON 숫자가 정확한 정수로 왕복하는 한계
 const MAX_MONEY := 999_999_999_999_999_999   ## 돈 글자 18자리까지. 넘으면 이 값으로 자름 (to_int가 넘치면 음수로 돌아감)
 
@@ -181,6 +186,7 @@ static func from_dict(d, b: Balance) -> Dictionary:
 		return _broken("spare_drop_carry 가 숫자가 아님: %s" % [carry])
 	s.spare_drop_carry = clampf(float(carry), 0.0, 0.999999)
 
+	var fmt := float(d["version"]) if _is_number(d.get("version")) else 0.0
 	var trucks = d.get("trucks")
 	if typeof(trucks) != TYPE_ARRAY or trucks.is_empty():
 		return _broken("trucks 가 트럭 1대 이상의 [ ] 목록이 아님: %s" % [trucks])
@@ -209,7 +215,8 @@ static func from_dict(d, b: Balance) -> Dictionary:
 			var route = td.get(key, "")
 			if typeof(route) != TYPE_STRING:
 				return _broken("trucks[%d].%s 가 글자가 아님: %s" % [k, key, route])
-			t.set(key, "long" if route == "long" else "")
+		t.lap_route = "long" if td.get("lap_route") == "long" else ""
+		t.route = td["route"] if fmt >= 15 and ROUTE_MODES.has(td.get("route")) else "auto"   # 형식 14까지의 스위치는 안 살림 (v9c)
 		var wrap = td.get("wrap", "")   # 형식 12까지는 없음 → 랩핑 없음. 가진 랩핑인지는 _v13_from에서
 		if typeof(wrap) != TYPE_STRING:
 			return _broken("trucks[%d].wrap 이 글자가 아님: %s" % [k, wrap])
@@ -489,7 +496,8 @@ static func _v12_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	s.today_contract = clampi(floori(d.get("today_contract", 0)), 0, MAX_WHOLE)
 	for i in s.trucks.size():
 		if not Trip.can_long(b, s, i):
-			s.truck(i).route = ""
+			if s.truck(i).route == "long":
+				s.truck(i).route = "auto"
 			s.truck(i).lap_route = ""
 	return ""
 

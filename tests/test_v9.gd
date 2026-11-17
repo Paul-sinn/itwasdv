@@ -64,7 +64,7 @@ func _agency(trucks: int = 1) -> GameState:
 ## 지시서 "옮길 숫자" (C2) + C3 시뮬 숫자 (_reports/balance_v9.md)
 func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq(real_balance_dict()["version"], "0.24", "json 0.24 (v9b)")
+	check_eq(real_balance_dict()["version"], "0.25", "json 0.25 (v9c)")
 	check_eq(b.weekly_reward_hours, 6.0, "주간 보상 6시간치 (Q27-1)")
 	check_eq(b.setting_options["long_speed"]["values"], PackedFloat64Array([0.04, 0.065, 0.105, 0.17, 0.26]), "터보 장거리 속도 (Q28-2)")
 	check_eq(b.setting_options["unload_speed"]["values"], PackedFloat64Array([0.05, 0.08, 0.12, 0.2, 0.3]), "상하차 속도 5~30% (Q27-3)")
@@ -82,8 +82,8 @@ func test_side_step_part() -> void:
 	check_eq(Setting.part_ids(b)[4], "side_step", "5번째 부품")
 	check_eq([Setting.unlock_stage(b, "side_step"), Setting.unlock_star(b, "side_step")],
 			[Setting.unlock_stage(b, "tire"), Setting.unlock_star(b, "tire")], "타이어와 같은 조건 (대리점, 단계 조건 없음)")
-	check_eq(b.setting_parts["side_step"]["options"], PackedStringArray(["speed", "fuel_cut", "unload_speed", "junk_ride", "junk_scent",
-			"junk_cupholder", "junk_radio", "junk_gloss"]), "옵션")
+	check_eq(b.setting_parts["side_step"]["options"], PackedStringArray(["speed", "fuel_cut", "unload_speed", "chain", "long_fare", "city_fare",
+			"junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]), "옵션 (v9c: 연속 배송·운임 두 개)")
 	check_eq(Setting.option_kind(b, "unload_speed"), "own", "전용 옵션")
 	var c := Setting.option_chances(b, "side_step", 0)
 	var tire := Setting.option_chances(b, "tire", 0)
@@ -155,6 +155,7 @@ func test_rival_growth() -> void:
 	var mine := Company.hourly_sales(b, s)
 	var grow := func(d):
 		d["company"]["rivals"] = [mine * 1.2, mine * 1.3]
+		d["company"]["rival_trucks"] = [1, 1]
 		d["company"]["rival_growth"] = 0.1
 		d["company"]["rival_growth_weeks"] = 3
 		d["company"]["rival_wobble"] = [0.0, 0.0]   # 다 자란 뒤 오르락내리락(v9b)은 test_v9b.gd

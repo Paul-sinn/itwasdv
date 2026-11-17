@@ -59,6 +59,10 @@ func test_json_matches_spec() -> void:
 		"maint_cut": ["own", 10.0, [0.18, 0.30, 0.45, 0.55, 0.60]],   # v7-bal C4 시뮬 (순정 15 → 18%)
 		"long_speed": ["own", 10.0, [0.04, 0.065, 0.105, 0.17, 0.26]],   # v7b 터보, v9 Q28-2 (스냅샷 5번)
 		"unload_speed": ["own", 10.0, [0.05, 0.08, 0.12, 0.20, 0.30]],   # v9 사이드 스텝 (스냅샷 5번)
+		"long_fare": ["common", b.setting_options["long_fare"]["weight"], b.setting_options["long_fare"]["values"]],   # v9c 노선 옵션 (C2 시뮬 값, test_v9c.gd)
+		"city_fare": ["common", b.setting_options["city_fare"]["weight"], b.setting_options["city_fare"]["values"]],
+		"chain": ["own", b.setting_options["chain"]["weight"], b.setting_options["chain"]["values"]],
+		"rest_pass": ["own", b.setting_options["rest_pass"]["weight"], b.setting_options["rest_pass"]["values"]],
 	}
 	for j in JUNK:
 		want[j] = ["junk", 12.0, [0.0, 0.0, 0.0, 0.0, 0.0]]
@@ -70,8 +74,9 @@ func test_json_matches_spec() -> void:
 		note("%s: %s, 가중치 %s, 수치 %s" % [id, o["kind"], o["weight"], o["values"]])
 	check_eq(Setting.part_ids(b), ["cargo_box", "ecu", "tire", "turbo", "side_step"], "부품 (json 순서)")
 	check_eq([Setting.unlock_star(b, "cargo_box"), Setting.unlock_star(b, "ecu")], [0, 5], "열리는 단계")
-	check_eq(b.setting_parts["cargo_box"]["options"], PackedStringArray(["speed", "fuel_cut", "cargo"] + JUNK), "적재함 옵션")
-	check_eq(b.setting_parts["ecu"]["options"], PackedStringArray(["speed", "fuel_cut", "engine_guard", "overboost"] + JUNK), "ECU 옵션")
+	check_eq(b.setting_parts["cargo_box"]["options"], PackedStringArray(["speed", "fuel_cut", "cargo", "long_fare", "city_fare"] + JUNK), "적재함 옵션")
+	check_eq(b.setting_parts["ecu"]["options"], PackedStringArray(["speed", "fuel_cut", "engine_guard", "overboost", "long_fare", "city_fare"] + JUNK),
+			"ECU 옵션")
 	note("줄 수 %s / 등급업 %s / 천장 %s / 돌리기 비용 %s" % [b.lines_by_grade, b.up_chance, b.ceiling, b.roll_cost])
 
 
@@ -166,7 +171,7 @@ func test_option_draws() -> void:
 	var b2 := _balance_with({ "up_chance": [0, 0, 0, 0], "ceiling": [1000000000, 1000000000, 1000000000, 1000000000] })
 	var rng := _rng(99)
 	for part in ["cargo_box", "ecu"]:
-		var chances := Setting.option_chances(b2, part, 2)
+		var chances := Setting.option_chances(b2, part, 2, _game(10))   # 개인 기사: 운임 두 개(v9c 대리점부터) 빠짐
 		var sum := 0.0
 		for op in chances:
 			sum += chances[op]
@@ -202,9 +207,9 @@ func test_option_draws() -> void:
 			Setting.choose(s, 0, "ecu", false)
 		check_eq(guard, 0, "ECU 등급 %d에서 엔진 보호가 뽑힘" % grade)
 	check(Setting.option_chances(b2, "ecu", 2).has("engine_guard"), "ECU 스포츠부터는 엔진 보호가 뽑혀야 함")
-	# 가중치 비율: 적재함 순정 = 이동 속도 10, 기름값 10, 적재량 10, 잡옵 12 × 5 → 합 90
-	check_near(Setting.option_chances(b, "cargo_box", 0)["speed"], 10.0 / 90.0, 1e-12, "적재함 이동 속도 확률")
-	check_near(Setting.option_chances(b, "cargo_box", 0)["junk_gloss"], 12.0 / 90.0, 1e-12, "적재함 잡옵 하나 확률")
+	# 가중치 비율 (개인 기사: 운임 두 개는 v9c 대리점부터): 적재함 순정 = 이동 속도 10, 기름값 10, 적재량 10, 잡옵 12 × 5 → 합 90
+	check_near(Setting.option_chances(b, "cargo_box", 0, _game(10))["speed"], 10.0 / 90.0, 1e-12, "적재함 이동 속도 확률")
+	check_near(Setting.option_chances(b, "cargo_box", 0, _game(10))["junk_gloss"], 12.0 / 90.0, 1e-12, "적재함 잡옵 하나 확률")
 
 
 ## v4 C1 ⑥: 줄 수 1/2/3/3/3 (새 상태 줄 수도)

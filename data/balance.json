@@ -1,5 +1,5 @@
 {
-  "version": "0.24",
+  "version": "0.25",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -63,7 +63,8 @@
   "routes": {
     "town": { "price_mult": 1.0, "road_mult": 1.0, "stops_mult": 1.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
     "city": { "price_mult": 1.2, "road_mult": 0.4, "stops_mult": 2.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
-    "long": { "price_mult": 3.6, "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "xp_per_parcel": 30, "unlock_star": 10 }
+    "long": { "price_mult": 3.6, "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "xp_per_parcel": 30, "unlock_star": 10,
+      "incidents": { "flat": { "chance": 0.15, "seconds": 60 }, "drowsy": { "chance": 0.15, "seconds": 40 } } }
   },
   "contracts": {
     "reputation": [200000, 1700000, 3600000],
@@ -126,7 +127,8 @@
     "rivals": [34700000, 37000000, 39400000, 42100000, 44900000, 47900000, 51100000, 54400000, 58100000, 62000000],
     "rival_growth": 0.0275,
     "rival_growth_weeks": 3,
-    "rival_wobble": [0.01, 0.02]
+    "rival_wobble": [0.01, 0.02],
+    "rival_trucks": [1, 1, 1, 2, 2, 2, 2, 3, 3, 3]
   },
   "setting": {
     "lines_by_grade": [1, 2, 3, 3, 3],
@@ -137,27 +139,28 @@
     "maint_cut_cap": 0.6,
     "engine_guard_cap": 0.3,
     "overboost_mult": 2,
+    "rest_pass_cap": 0.6,
     "parts": {
       "cargo_box": {
         "unlock_star": 0,
-        "options": ["speed", "fuel_cut", "cargo", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
+        "options": ["speed", "fuel_cut", "cargo", "long_fare", "city_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
       },
       "ecu": {
         "unlock_star": 5,
-        "options": ["speed", "fuel_cut", "engine_guard", "overboost", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
+        "options": ["speed", "fuel_cut", "engine_guard", "overboost", "long_fare", "city_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
       },
       "tire": {
         "unlock": "agency",
-        "options": ["speed", "fuel_cut", "maint_cut", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
+        "options": ["speed", "fuel_cut", "maint_cut", "rest_pass", "long_fare", "city_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
       },
       "turbo": {
         "unlock": "agency",
         "unlock_star": 10,
-        "options": ["speed", "fuel_cut", "long_speed", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
+        "options": ["speed", "fuel_cut", "long_speed", "long_fare", "city_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
       },
       "side_step": {
         "unlock": "agency",
-        "options": ["speed", "fuel_cut", "unload_speed", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
+        "options": ["speed", "fuel_cut", "unload_speed", "chain", "long_fare", "city_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
       }
     },
     "options": {
@@ -200,6 +203,32 @@
         "kind": "own",
         "weight": 10,
         "values": [0.05, 0.08, 0.12, 0.2, 0.3]
+      },
+      "long_fare": {
+        "kind": "common",
+        "route": "long",
+        "after": "agency",
+        "weight": 10,
+        "values": [0.04, 0.065, 0.105, 0.17, 0.26]
+      },
+      "city_fare": {
+        "kind": "common",
+        "route": "city",
+        "after": "agency",
+        "weight": 10,
+        "values": [0.04, 0.065, 0.105, 0.17, 0.26]
+      },
+      "chain": {
+        "kind": "own",
+        "route": "city",
+        "weight": 10,
+        "values": [0.03, 0.05, 0.08, 0.13, 0.2]
+      },
+      "rest_pass": {
+        "kind": "own",
+        "route": "long",
+        "weight": 10,
+        "values": [0.1, 0.15, 0.25, 0.35, 0.5]
       },
       "junk_ride": { "kind": "junk", "weight": 12 },
       "junk_scent": { "kind": "junk", "weight": 12 },

@@ -72,8 +72,8 @@ func test_json_matches_spec() -> void:
 	check_eq(b.rivals, PackedFloat64Array([34700000, 37000000, 39400000, 42100000, 44900000, 47900000, 51100000, 54400000, 58100000, 62000000]),
 			"라이벌 10곳 다 자란 값 (v9b C2 시뮬: 3,470만 ~ 6,200만)")
 	check_eq([Setting.unlock_star(b, "tire"), Setting.unlock_stage(b, "tire"), Setting.unlock_stage(b, "ecu")], [0, 1, 0], "타이어 = 대리점에 열림")
-	check_eq(b.setting_parts["tire"]["options"], PackedStringArray(["speed", "fuel_cut", "maint_cut", "junk_ride", "junk_scent",
-			"junk_cupholder", "junk_radio", "junk_gloss"]), "타이어 옵션")
+	check_eq(b.setting_parts["tire"]["options"], PackedStringArray(["speed", "fuel_cut", "maint_cut", "rest_pass", "long_fare", "city_fare",
+			"junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]), "타이어 옵션 (v9c: 휴게소 패스·운임 두 개)")
 	check_eq([b.setting_options["maint_cut"]["kind"], b.setting_options["maint_cut"]["weight"], b.setting_options["maint_cut"]["values"]],
 			["own", 10.0, PackedFloat64Array([0.18, 0.30, 0.45, 0.55, 0.60])], "정비비 감소 (v7-bal C4 시뮬)")
 	var tail := []
@@ -344,6 +344,7 @@ func test_rank() -> void:
 	check_eq([Company.rank(b, s), Company.next_gap(b, s)], [11, b.rivals[0] - mine], "진짜 json +10 1대: 11위, 첫 라이벌까지")
 	var d := real_balance_dict()
 	d["company"]["rivals"] = [mine * 0.5, mine * 0.9, mine, mine * 1.1, mine * 2.0, mine * 3.0]
+	d["company"]["rival_trucks"] = [1, 1, 1, 1, 1, 1]
 	var b2: Balance = Balance.from_dict(d)
 	check(b2.is_ok(), "시험 json: %s" % [b2.errors])
 	check_eq(Company.rank(b2, s), 4, "라이벌 셋이 위 (같은 매출은 내가 앞)")
@@ -351,6 +352,7 @@ func test_rank() -> void:
 	Trip.advance(s, b2, 0, 1.0, _rng(10))
 	check(not s.rank_first_done and _events(s, "rank_first").is_empty(), "4위인데 1위 이벤트")
 	d["company"]["rivals"] = [mine * 0.5, mine * 0.99]
+	d["company"]["rival_trucks"] = [1, 1]
 	var b3: Balance = Balance.from_dict(d)
 	check_eq([Company.rank(b3, s), Company.next_gap(b3, s)], [1, 0.0], "전부 넘으면 1위, gap 0")
 	var solo3 := _game([10], false)

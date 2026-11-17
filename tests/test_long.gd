@@ -24,6 +24,7 @@ var bn: Balance = _long7(true)
 func _long7(no_special: bool) -> Balance:
 	var d := real_balance_dict()
 	d["routes"]["long"]["price_mult"] = 7.0
+	d["routes"]["long"]["incidents"] = {}   # 돌발 상황(v9c)은 test_v9c.gd
 	if no_special:
 		d["special"]["large"]["share"] = 0.0
 		d["special"]["vip"]["share"] = 0.0
@@ -59,11 +60,12 @@ func test_json_long() -> void:
 	var lr: Dictionary = real.routes["long"].duplicate()
 	check(lr["price_mult"] > 0.0, "장거리 단가 > 0 (값은 v9b C2 시뮬: %s)" % lr["price_mult"])
 	lr.erase("price_mult")
+	lr.erase("incidents")   # v9c 돌발 상황: test_v9c.gd
 	check_eq(lr, { "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "xp_per_parcel": 30, "unlock_star": 10 },
 			"장거리 (v9b): 도로 ×5, 건수 ×2 (시내와 같음), 한 곳 상자 5개, 정차 2배, 경험치 30, +10")
 	check_eq([Setting.unlock_stage(b, "turbo"), Setting.unlock_star(b, "turbo")], [GameState.AGENCY, 10], "터보 = 대리점 + +10")
-	check_eq(b.setting_parts["turbo"]["options"], PackedStringArray(["speed", "fuel_cut", "long_speed", "junk_ride", "junk_scent",
-			"junk_cupholder", "junk_radio", "junk_gloss"]), "터보 옵션")
+	check_eq(b.setting_parts["turbo"]["options"], PackedStringArray(["speed", "fuel_cut", "long_speed", "long_fare", "city_fare", "junk_ride",
+			"junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]), "터보 옵션 (v9c: 운임 두 개)")
 	check_eq(b.setting_options["long_speed"]["values"], PackedFloat64Array([0.04, 0.065, 0.105, 0.17, 0.26]), "장거리 속도 4/6.5/10.5/17/26% (v9 Q28-2)")
 	check(Setting.option_chances(b, "turbo", 0).has("long_speed"), "순정 터보에서 장거리 속도가 안 뜸")
 	for c in [
@@ -95,7 +97,7 @@ func test_lock() -> void:
 	check(Trip.set_route(b, s, 0, "long"), "+10 트럭이 장거리로 안 바뀜")
 	check_eq([Trip.route_choice(s, 0), s.truck(0).route], ["long", "long"], "스위치 = 장거리")
 	check(Trip.set_route(b, s, 0, "city"), "장거리 → 시내가 안 됨")
-	check_eq([Trip.route_choice(s, 0), s.truck(0).route], ["city", ""], "스위치 = 시내 (저장 값 \"\")")
+	check_eq([Trip.route_choice(s, 0), s.truck(0).route], ["city", "city"], "스위치 = 시내 (v9c 저장 값 \"city\")")
 
 
 ## 바꾸면 다음 바퀴부터: 이번 바퀴(시내 40집)는 실은 대로 끝내고, 다음 바퀴가 장거리 40건(8곳). 같은 진행 호출 안에서 바퀴가 바뀌어도 돈이 노선을 따름
@@ -274,7 +276,7 @@ func test_save() -> void:
 	var r := Save.from_dict(d, b)
 	check_eq(r["status"], Save.Status.OK, "읽힘 (%s)" % r["error"])
 	var got: GameState = r["state"]
-	check_eq(got.trucks.map(func(t): return [t.route, t.lap_route]), [["long", "long"], ["long", ""], ["", ""]], "트럭 노선")
+	check_eq(got.trucks.map(func(t): return [t.route, t.lap_route]), [["long", "long"], ["long", ""], ["auto", ""]], "트럭 노선 (v9c 기본 = 자동)")
 	check_eq([got.long_laps, got.long_unlocked, Trip.route_id(got, 0), Trip.route_choice(got, 1)], [5, true, "long", "long"], "장거리 칸")
 	var d11 := d.duplicate(true)
 	d11["version"] = 11
@@ -284,18 +286,19 @@ func test_save() -> void:
 		td.erase("route")
 		td.erase("lap_route")
 	var g11: GameState = Save.from_dict(d11, b)["state"]
-	check_eq([g11.trucks.map(func(t): return t.route + t.lap_route), g11.long_laps, g11.long_unlocked], [["", "", ""], 0, false], "형식 11: 기본")
+	check_eq([g11.trucks.map(func(t): return t.route + t.lap_route), g11.long_laps, g11.long_unlocked], [["auto", "auto", "auto"], 0, false],
+			"형식 11: 기본 (스위치 자동, 이번 바퀴 기본)")
 	var dx := d.duplicate(true)
 	dx["trucks"][2]["route"] = "long"   # +9 (손으로 고침)
 	dx["trucks"][2]["lap_route"] = "long"
-	dx["trucks"][1]["route"] = "city"   # 저장 값은 ""/"long"
+	dx["trucks"][1]["route"] = "city"   # 형식 15 저장 값 (v9c)
 	dx["long_laps"] = -3
 	var gx: GameState = Save.from_dict(dx, b)["state"]
-	check_eq([gx.truck(2).route, gx.truck(2).lap_route, gx.truck(1).route, gx.long_laps], ["", "", "", 0], "+9 장거리 → 기본, \"city\" → \"\", 음수 → 0")
+	check_eq([gx.truck(2).route, gx.truck(2).lap_route, gx.truck(1).route, gx.long_laps], ["auto", "", "city", 0], "+9 장거리 → 자동, \"city\" 그대로, 음수 → 0")
 	var ds := d.duplicate(true)
 	ds["company_stage"] = 0   # 개인 기사면 장거리 없음
 	var gs: GameState = Save.from_dict(ds, b)["state"]
-	check_eq([gs.truck(0).route, gs.truck(0).lap_route, Trip.route_id(gs, 0)], ["", "", "town"], "개인 기사 → 동네")
+	check_eq([gs.truck(0).route, gs.truck(0).lap_route, Trip.route_id(gs, 0)], ["auto", "", "town"], "개인 기사 → 동네")
 	for bad in [["route", 1], ["lap_route", null]]:
 		var db := d.duplicate(true)
 		db["trucks"][0][bad[0]] = bad[1]
