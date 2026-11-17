@@ -110,6 +110,7 @@ func test_stops() -> void:
 func test_lap_events() -> void:
 	var d := real_balance_dict()
 	d["trip"]["base_cargo"] = 21   # 21 × 2 = 42건 → 9곳
+	d["routes"]["long"]["incidents"] = {}   # v9c 돌발 상황 없이 (손으로 센 바퀴 시간)
 	var b42: Balance = Balance.from_dict(d)
 	var s := _agency([10])
 	var rng := _rng(1)
@@ -159,7 +160,8 @@ func test_box_counts() -> void:
 	# 꺼둔 동안도 상자 기준: 시간당 상자 = 40 × 3600 ÷ 평균 한 바퀴
 	var off := _agency([10])
 	var r := Trip.apply_offline(off, b, 3 * 3600.0)
-	check_eq(r["parcels"], floori(40 * 3600.0 / (428.0 + 15.0) * 3.0 * 0.5), "꺼둔 3시간 (야간팀 50%) 배송 = 상자 (v9c 돌발 상황 평균 15초)")
+	var delay: float = b.routes["long"]["incidents"].values().reduce(func(acc, x): return acc + x["chance"] * x["seconds"], 0.0)
+	check_eq(r["parcels"], floori(40 * 3600.0 / (428.0 + delay) * 3.0 * 0.5), "꺼둔 3시간 (야간팀 50%%) 배송 = 상자 (v9c 돌발 상황 평균 %.0f초)" % delay)
 
 
 ## 평균 서는 곳: 소수 적재량(40.6건)이면 40건(8곳) 40% · 41건(9곳) 60% → 8.6곳. 1시간 켜 둔 배송이 평균과 맞음

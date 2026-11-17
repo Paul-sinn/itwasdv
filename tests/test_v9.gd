@@ -69,7 +69,7 @@ func test_json_matches_spec() -> void:
 	check_eq(b.setting_options["long_speed"]["values"], PackedFloat64Array([0.04, 0.065, 0.105, 0.17, 0.26]), "터보 장거리 속도 (Q28-2)")
 	check_eq(b.setting_options["unload_speed"]["values"], PackedFloat64Array([0.05, 0.08, 0.12, 0.2, 0.3]), "상하차 속도 5~30% (Q27-3)")
 	check_eq(Upgrade.IDS.map(func(id): return b.depot_upgrades[id]["per_level"]), [0.02, 0.06, 1.0], "물류센터 효과 원래 세기 (Q30-1)")
-	check_eq([b.rival_growth, b.rival_growth_weeks, b.rivals[-1]], [0.0275, 3, 62000000.0], "라이벌 (v9b C2: 다 자란 1위 6,200만, 주 2.75%, 3주 뒤 멈춤)")
+	check_eq([b.rival_growth, b.rival_growth_weeks, b.rivals[-1]], [0.0275, 3, 61500000.0], "라이벌 (v9c C2: 다 자란 1위 6,150만, 주 2.75%, 3주 뒤 멈춤)")
 	check_eq(Upgrade.IDS.map(func(id): return Array(b.depot_upgrades[id]["prices"])),
 			[[7500, 110000, 160000, 210000, 600000], [1700, 36000, 52000, 68000, 300000], [16000, 150000, 310000, 380000, 700000]],
 			"업그레이드 값 (C3: Lv1 본전 약 20분, Lv5는 열심히 첫 3시간 끝·가볍게 이틀째)")

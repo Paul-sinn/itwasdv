@@ -69,8 +69,8 @@ func test_json_matches_spec() -> void:
 	check_eq(b.tax_rates, PackedFloat64Array([0.0, 0.03, 0.05, 0.07, 0.10]), "세율표")
 	check_eq([b.agency_price, b.staff_share, b.city_xp_per_parcel], [300000000, 0.3, 15], "창업 3억 (v7-bal), 직원 몫 30%, 시내 경험치 15")
 	check_eq(b.helper_prices, PackedInt64Array([350000000, 600000000]), "보조 트럭 3.5억·6억 (v9b C2: 가볍게 창업 뒤 약 7일·20일에 삼)")
-	check_eq(b.rivals, PackedFloat64Array([34700000, 37000000, 39400000, 42100000, 44900000, 47900000, 51100000, 54400000, 58100000, 62000000]),
-			"라이벌 10곳 다 자란 값 (v9b C2 시뮬: 3,470만 ~ 6,200만)")
+	check_eq(b.rivals, PackedFloat64Array([34400000, 36700000, 39100000, 41800000, 44500000, 47500000, 50700000, 54000000, 57600000, 61500000]),
+			"라이벌 10곳 다 자란 값 (v9c C2 시뮬: 3,440만 ~ 6,150만)")
 	check_eq([Setting.unlock_star(b, "tire"), Setting.unlock_stage(b, "tire"), Setting.unlock_stage(b, "ecu")], [0, 1, 0], "타이어 = 대리점에 열림")
 	check_eq(b.setting_parts["tire"]["options"], PackedStringArray(["speed", "fuel_cut", "maint_cut", "rest_pass", "long_fare", "city_fare",
 			"junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]), "타이어 옵션 (v9c: 휴게소 패스·운임 두 개)")
