@@ -71,32 +71,73 @@ const COLOR_SIGN := Color(0.16, 0.50, 0.30)        ## 고속도로 표지판
 const COLOR_WAREHOUSE := Color(0.58, 0.56, 0.52)   ## 나들목 창고
 const COLOR_TRUNK := Color(0.36, 0.24, 0.16)
 ## 길가 물체 크기 (단계 64일 때. 작은 단계는 같은 비율로 줄임. UI_PLAN 8.1 초안)
-const ROAD_ITEM_SIZE := { "tree": Vector2(40, 64), "house": Vector2(64, 64), "sign": Vector2(32, 48), "warehouse": Vector2(64, 64) }
+const ROAD_ITEM_SIZE := { "tree": Vector2(40, 64), "house": Vector2(64, 64), "sign": Vector2(32, 48), "warehouse": Vector2(64, 64), "rest": Vector2(64, 40) }
 ## 맵 3개 (Trip.route_id, UI_PLAN 3.7). 하늘·먼 곳·땅·길가만 다르고 길·트럭은 같음.
 ## far_shape "peaks" = 산 세모 / "blocks" = 먼 지붕 줄, far = [색, 높이, 캔버스 180칸에 몇 개].
-## sides = 길가 묶음 [종류, 옆 자리 (길 반폭의 몇 배, − 왼쪽), 간격 (거리), 처음 자리]. house·tree 색은 번호대로 돌아가며
+## sides = 길가 묶음 [종류, 옆 자리 (길 반폭의 몇 배, − 왼쪽), 간격 (거리), 처음 자리]. house·tree 색은 번호대로 돌아가며.
+## stop = 트럭이 서는 곳 그림 (고속도로는 길가 집에 안 서고 나들목 창고에만: UI_PLAN 3.7 [확정])
 const ROAD_MAPS := {
 	"town": {   # 시골: 나무(벚꽃)·산·집 몇 채
 		"sky": Color(0.50, 0.72, 0.92), "far_shape": "peaks", "far": [Color(0.36, 0.56, 0.44), 26.0, 3],
-		"grass": [Color(0.38, 0.62, 0.30), Color(0.34, 0.57, 0.27)], "guardrail": false,
+		"grass": [Color(0.38, 0.62, 0.30), Color(0.34, 0.57, 0.27)], "guardrail": false, "stop": "house",
 		"house": [Color(0.90, 0.82, 0.66), Color(0.86, 0.64, 0.52)], "roof": Color(0.62, 0.28, 0.24),
 		"tree": [Color(0.24, 0.50, 0.26), Color(0.96, 0.74, 0.82)],
 		"sides": [["tree", -1.5, 1.6, 0.0], ["tree", 1.5, 2.2, 0.9], ["house", -2.6, 5.0, 2.5], ["house", 2.8, 7.0, 0.4]],
 	},
 	"city": {   # 주택가: 집이 촘촘
 		"sky": Color(0.62, 0.74, 0.88), "far_shape": "blocks", "far": [Color(0.52, 0.56, 0.64), 14.0, 9],
-		"grass": [Color(0.62, 0.62, 0.60), Color(0.57, 0.57, 0.55)], "guardrail": false,
+		"grass": [Color(0.62, 0.62, 0.60), Color(0.57, 0.57, 0.55)], "guardrail": false, "stop": "house",
 		"house": [Color(0.92, 0.86, 0.72), Color(0.70, 0.80, 0.88), Color(0.88, 0.70, 0.62), Color(0.80, 0.84, 0.70)],
 		"roof": Color(0.40, 0.30, 0.34), "tree": [Color(0.26, 0.48, 0.28)],
 		"sides": [["house", -1.7, 1.2, 0.0], ["house", 1.7, 1.2, 0.6], ["house", 3.4, 1.6, 0.3], ["tree", -3.2, 3.0, 1.5]],
 	},
-	"long": {   # 고속도로: 가드레일·표지판·먼 산, 집 없음, 나들목 창고
+	"long": {   # 고속도로: 가드레일·표지판·먼 산, 집 없음 (창고는 설 때만)
 		"sky": Color(0.56, 0.70, 0.90), "far_shape": "peaks", "far": [Color(0.40, 0.48, 0.62), 40.0, 2],
-		"grass": [Color(0.42, 0.56, 0.32), Color(0.38, 0.51, 0.29)], "guardrail": true,
-		"house": [], "roof": Color(0.40, 0.30, 0.34), "tree": [Color(0.26, 0.48, 0.28)],
-		"sides": [["sign", 1.6, 12.0, 3.0], ["warehouse", -2.2, 30.0, 8.0]],
+		"grass": [Color(0.42, 0.56, 0.32), Color(0.38, 0.51, 0.29)], "guardrail": true, "stop": "warehouse",
+		"house": [Color(0.86, 0.80, 0.70)], "roof": Color(0.40, 0.30, 0.34), "tree": [Color(0.26, 0.48, 0.28)],   # 길가 집은 없음. 앞 바퀴에 선 집이 지나가는 동안만
+		"sides": [["sign", 1.6, 12.0, 3.0], ["sign", -1.6, 17.0, 9.0]],
 	},
 }
+
+# --- v10b U2: 배수 글자·속도 단계·배달 모습·돌발 (UI_PLAN 3.4·3.5·3.7). 기준은 [초안] ---
+const SPEED_STAGE_AT := [2.0, 5.0, 12.0]       ## 속도 단계 1·2·3이 시작되는 진짜 배수 (그 아래 = 0 칠 단계: 배기 연기만)
+const DELIVERY_STAGE_AT := [0.70, 0.40, 0.15]  ## 남는 정차 몫(Trip.unload_left)이 이 아래면 배달 모습 1·2·3 (서서 내림 → 잠깐 서서 던짐 → 속도만 줄이고 던짐 → 안 서고 날림)
+const STOP_FLOW := [0.0, 0.0, 0.35, 1.0]       ## 집·창고 앞에서 길 흐름 배수, 배달 모습 0~3별 (보이는 것만. 계산 시간은 그대로)
+const MULT_SPARKLE_HZ := 4.0                   ## 오버부스트 바퀴 배수 글자 반짝임 (초당 번)
+const FX_CYCLE := 0.5                          ## 바람선·속도선이 한 번 지나가는 초 (1배 흐름. 빠를수록 짧게)
+const WIND_LINES := 3                          ## 단계 1+: 양옆 바람선 (한쪽 개수)
+const WIND_LINE_LENGTH := 12.0
+const SPEED_LINES := 5                         ## 단계 2+: 화면 가장자리 속도선 (한쪽 개수)
+const AFTERIMAGES := 2                         ## 단계 2+: 트럭 잔상 개수
+const AFTERIMAGE_GAP := 4.0                    ## 잔상끼리 아래로 띄우는 칸
+const AFTERIMAGE_ALPHA := 0.4
+const LIGHT_STREAK_WIDTH := 3.0                ## 단계 3: 브레이크등에서 화면 아래로 뻗는 빛줄기 굵기
+const EXHAUST_PUFFS := 3                       ## 배기 연기 덩이 (움직이는 동안 늘)
+const EXHAUST_SECONDS := 0.9                   ## 연기 덩이 하나가 사라지기까지
+const STOP_Z := 2.0                            ## 서는 곳(집·창고·휴게소)이 놓이는 거리 (트럭 오른쪽 앞)
+const STOP_SIDE := 1.6                         ## 서는 곳 옆 자리 (길 반폭의 몇 배, 오른쪽)
+const CHAIN_GAP := 0.7                         ## 연속 배송 옆집: 서는 곳보다 이만큼 먼 거리
+const CHAIN_RUN_SECONDS := 1.2                 ## 기사가 옆집까지 뛰어갔다 오는 초
+const WALK_SECONDS := 1.6                      ## 배달 모습 0: 기사가 문 앞까지 갔다 오는 한 번
+const THROW_SECONDS := 0.7                     ## 배달 모습 1·2: 상자 던지기 한 번
+const THROW_ARC := 16.0                        ## 던진 상자가 뜨는 높이
+const FLY_SECONDS := 0.45                      ## 배달 모습 3: 양쪽으로 날아가는 상자 한 번
+const DRIVER_SIZE := Vector2(5, 9)             ## 기사 (캔버스 칸)
+const PARCEL_SIZE := Vector2(5, 4)             ## 상자
+const SPARE_TIRE_RADIUS := 4.0                 ## 펑크: 갓길에 세워 둔 타이어
+const INCIDENT_TRUCK_SHIFT := 24.0             ## 돌발: 트럭이 갓길·휴게소 쪽(오른쪽)으로 비키는 칸
+const BUBBLE_FONT_SIZE := 11                   ## 휴게소 말풍선 "잠깐 쉬어갈게요" (원래 해상도 층)
+const BUBBLE_PAD := 4                          ## 말풍선 안쪽 여백
+const BUBBLE_ABOVE_TRUCK := 4.0                ## 말풍선이 트럭 위 몇 칸에
+const COLOR_DRIVER := Color(0.20, 0.36, 0.70)
+const COLOR_PARCEL := Color(0.78, 0.58, 0.34)
+const COLOR_WIND := Color(1, 1, 1, 0.7)
+const COLOR_SPEED_LINE := Color(1, 1, 1, 0.55)
+const COLOR_AFTERIMAGE := Color(1, 1, 1)       ## 잔상 (알파는 AFTERIMAGE_ALPHA)
+const COLOR_LIGHT_STREAK := Color(1.0, 0.35, 0.30, 0.75)
+const COLOR_REST_STOP := Color(0.86, 0.80, 0.60)   ## 휴게소 건물
+const COLOR_BUBBLE_BG := Color(1, 1, 1, 0.92)
+const COLOR_BUBBLE_TEXT := Color(0.10, 0.10, 0.12)
 
 # --- v10a: 마을 화면 (캔버스 480x270 좌표) ---
 ## 건물 자리: 정비소·튜닝숍·랩핑샵·물류센터 + 창업 뒤 사무실 (UI_PLAN 5.4). 마우스 올리면 빛남 + 이름표
@@ -303,9 +344,9 @@ const AGENCY_FOUND_ARM_SECONDS := 3.0      ## [창업]을 한 번 누른 뒤 이
 ## 보조 트럭 짐칸 색 (2호차, 3호차 순. 내 트럭은 COLOR_TRUCK_BOX). 그림은 내 트럭과 같고 색만 다름
 const HELPER_TRUCK_COLORS := [Color(0.45, 0.75, 0.95), Color(0.95, 0.55, 0.45)]
 
-# --- v7a U2: 대리점 사무실 (마을 다섯 번째 건물, 창업 뒤에만), 구석 줄 "시내 N위" ---
+# --- v7a U2: 대리점 사무실 (마을 다섯 번째 건물, 창업 뒤에만), 구석 줄 "N위" ---
 const COLOR_OFFICE := Color(0.72, 0.56, 0.22)
-const COLOR_RANK := Color(1.0, 0.72, 0.45)            ## 구석 줄 "시내 N위"
+const COLOR_RANK := Color(1.0, 0.72, 0.45)            ## 구석 줄 "N위"
 const COLOR_RANK_FIRST := Color(1.0, 0.55, 0.20)      ## 순위표 내 줄이 1위일 때 (보통 내 줄은 COLOR_STAR)
 const COLOR_LOCKED := Color(0.45, 0.47, 0.50)         ## 잠긴 순위표 줄 (지역·전국·세계)
 const OFFICE_ROW_SIZE := 12                           ## 순위표·세율표 한 줄 글자 (v0 패널 기준. 11줄이 1280x720에 들어가게)

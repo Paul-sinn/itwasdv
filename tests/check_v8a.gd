@@ -5,7 +5,7 @@
 ##    [입히기] → 운전 화면 트럭 랩핑 (큰 화면·작은 창 같은 트럭), "입는 중" + [벗기기] → 랩핑 없음, 2호차 탭 → 보조 트럭에만
 ## ③ 물류센터 [기록]: 통계 12줄 값, 도감 25칸 ("?"·본 횟수·3줄 별·채운 칸 수), 업적 줄 = json 업적 수 (v9: 26. 달성·진행·랩핑 보상·목표 수 설명), 휠로 스크롤
 ## ④ 물류센터 [창고·할 일] 업그레이드 3줄: "이름 Lv.N / 5", 지금 → 다음 효과, [값] 클릭 → Upgrade.buy·알림, 모자라면 꺼짐,
-##    다 사면 "(최고 단계)", 대리점이면 버튼 대신 "동네에서만 살 수 있어요 (효과는 유지)", Upgrade.enabled 거짓이면 숨김
+##    다 사면 "(최고 단계)", 대리점이면 버튼 대신 "시골에서만 살 수 있어요 (효과는 유지)", Upgrade.enabled 거짓이면 숨김
 ##    + 업그레이드 3개를 산 뒤 화면 한 바퀴 표시 = 계산: 튜닝숍 시간당 줄(Trip.hourly_income), [세팅] "한 바퀴 적재량 N건"(Trip.cargo)
 ##      (v10a: 띠 시내 그림이 없어져 "대리점 뒤 시내 정차할 곳 수" 확인은 지움. 노선별 맵 그림은 v10b)
 ## ⑦ 업적 알림: 한 프레임에 여러 개면 "업적 N개 달성!" 하나, [강화] 클릭 +18 성공 → "업적 달성: 꿈의 +18 / 랩핑 '골드 +18' 받음" → [입히기],
@@ -442,7 +442,7 @@ func _upgrades(b: Balance) -> void:
 	await _frames(3)
 	var solo_text: String = d.center_notes["zone"].text
 	var agency_ok: bool = Company.stage(s) == GameState.AGENCY and not zone.visible and not d.center_buttons["box"].visible \
-			and d.center_notes["zone"].is_visible_in_tree() and solo_text == "동네에서만 살 수 있어요 (효과는 유지)" \
+			and d.center_notes["zone"].is_visible_in_tree() and solo_text == "시골에서만 살 수 있어요 (효과는 유지)" \
 			and d.center_notes["box"].is_visible_in_tree() and not d.center_notes["sort"].visible \
 			and d.center_values["zone"].text == "배송 단가 %s" % _uv(b, "zone", 1) and d.center_values["box"].text == "한 바퀴 기본 적재량 %s" % _uv(b, "box", 0)
 	_report(agency_ok, "④ 대리점: 버튼 대신 '%s', 효과는 지금 값 '%s' (다 산 줄은 '최고 단계' 그대로)" % [solo_text, d.center_values["zone"].text])

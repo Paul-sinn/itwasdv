@@ -327,6 +327,7 @@ BUILDING_WRAP,랩핑샵,Wrap Shop
 DRIVE_TO_VILLAGE,마을로 가기,To the village
 VIEW_BACK,뒤로,Back
 DRIVE_SPEED,×%s,×%s
+DRIVE_REST_BUBBLE,잠깐 쉬어갈게요,Taking a quick break
 DRIVE_HOURLY,시간당 +%s원,+₩%s per hour
 NPC_OFFICE,사무실 실장,Office manager
 NPC_OFFICE_HELLO,"사장님, 오늘 장부 보실래요?","Boss, want to check today's books?"
@@ -341,9 +342,9 @@ RANK_LOCKED,%s 순위표 · 잠김,%s rankings · locked
 RANK_SCOPE_REGIONAL,지역,Regional
 RANK_SCOPE_NATIONAL,전국,National
 RANK_SCOPE_GLOBAL,세계,World
-RANK_HEAD,시내 순위표 (시간당 매출),City rankings (sales per hour)
+RANK_HEAD,택배 회사 순위 (시간당 매출),Delivery company rankings (sales per hour)
 RANK_NEXT,다음 순위까지 시간당 %s원,₩%s/h more to the next rank
-RANK_TOP,시내 1위! 다음 업데이트에서 지역 진출,#1 in the city! Regional comes in a future update
+RANK_TOP,1위! 다음 업데이트에서 지역 진출,#1! Regional comes in a future update
 RANK_ROW,%d. %s · 시간당 %s원,%d. %s · ₩%s/h
 RANK_ME,우리 대리점,Our agency
 RIVAL_0,거북이특송,Turtle Express
@@ -368,8 +369,8 @@ STAGE_AGENCY,대리점,Agency
 STAGE_REGIONAL,지역 택배사,Regional courier
 STAGE_NATIONAL,전국 택배사,National courier
 STAGE_GLOBAL,글로벌,Global
-TOWN_RANK,시내 %d위,City #%d
-NOTICE_RANK_FIRST,시내 1위 대리점이 됐어요! 다음 업데이트에서 지역 진출,You're the #1 agency in the city! Regional expansion comes in a future update
+TOWN_RANK,%d위,#%d
+NOTICE_RANK_FIRST,1위 대리점이 됐어요! 다음 업데이트에서 지역 진출,You're the #1 agency! Regional expansion comes in a future update
 NPC_MASTER,명장,Master Mechanic
 NPC_MASTER_HELLO,"오늘 하루, 엔진은 내가 봐 주지.","Today, I'll look after your engine."
 NPC_INSURER,보험사 직원,Insurance agent
@@ -477,7 +478,7 @@ ACH_FIRST_UPGRADE,물류센터 단장,Depot makeover
 ACH_FIRST_UPGRADE_DESC,물류센터 업그레이드 %s번 사기,Buy %s depot upgrade
 ACH_TUTORIAL_DONE,이제 진짜 기사,A real driver now
 ACH_TUTORIAL_DONE_DESC,처음 할 일들을 끝내기,Finish the starter tasks
-ACH_PARCELS_10K,동네 단골 기사,Neighborhood regular
+ACH_PARCELS_10K,시골 단골 기사,Countryside regular
 ACH_PARCELS_10K_DESC,택배 %s건 배달,Deliver %s parcels
 ACH_PARCELS_1M,백만 개의 상자,A million boxes
 ACH_PARCELS_1M_DESC,택배 %s건 배달,Deliver %s parcels
@@ -513,8 +514,8 @@ ACH_CONTRACTS_3,거래처 부자,Client magnet
 ACH_CONTRACTS_3_DESC,기업 계약 %s개 맺기,Sign %s business contracts
 ACH_MASTER_10,명장의 단골,The Master's regular
 ACH_MASTER_10_DESC,명장 방문 %s번,Get %s visits from the Master
-ACH_RANK_FIRST,시내 1등,Top of the city
-ACH_RANK_FIRST_DESC,시내 순위 1위,Reach #1 in the city ranking
+ACH_RANK_FIRST,1위!,Number one!
+ACH_RANK_FIRST_DESC,택배 회사 순위 1위,Reach #1 in the delivery company rankings
 UPGRADE_TITLE,%s Lv.%d / %d,%s Lv.%d / %d
 UPGRADE_ZONE,배송 구역 확장,Wider delivery zone
 UPGRADE_SORT,분류 속도,Faster sorting
@@ -525,7 +526,7 @@ UPGRADE_BOX_VALUE,한 바퀴 기본 적재량 %s,Base cargo per trip %s
 UPGRADE_ZONE_UNIT,+%s,+%s
 UPGRADE_SORT_UNIT,−%s,−%s
 UPGRADE_BOX_UNIT,+%s건,+%s
-UPGRADE_SOLO_ONLY,동네에서만 살 수 있어요 (효과는 유지),Only before your agency (effect stays)
+UPGRADE_SOLO_ONLY,시골에서만 살 수 있어요 (효과는 유지),Only before your agency (effect stays)
 NOTICE_UPGRADE,물류센터 업그레이드! %s Lv.%d,Depot upgrade! %s Lv.%d
 NOTICE_ACHIEVEMENT,업적 달성: %s,Achievement unlocked: %s
 NOTICE_ACHIEVEMENTS,업적 %d개 달성!,%d achievements unlocked!

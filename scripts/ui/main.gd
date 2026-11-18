@@ -23,7 +23,7 @@
 ## v7a: 매 프레임 모든 트럭을 Trip.advance (보조 트럭도 띠에서 달리고 "+금액" = 내 돈으로 들어온 금액).
 ##      강화·세팅은 튜닝숍 트럭 탭에서 고른 트럭(panel.truck). 능력치·급송·구석 줄 "+N"은 늘 내 트럭(트럭 0).
 ##      물류센터 [창업] 두 번째 누름 → Company.found → 알림·저장. 꺼둔 동안 요약에 대리점이면 직원 몫·세금 줄
-##      U2: 대리점이면 띠에 사무실 건물·구석 줄 "시내 N위"(Company.rank), 사무실 [보조 트럭 사기] → Company.buy_helper → 저장,
+##      U2: 대리점이면 띠에 사무실 건물·구석 줄 "N위"(Company.rank), 사무실 [보조 트럭 사기] → Company.buy_helper → 저장,
 ##      처음 1위(rank_first 이벤트) → 알림
 ## v7-bal: NPC가 온 날(명장·보험사·마술사·부품상) 띠·큰 화면 오른쪽 위 편지봉투 + 느낌표 → 누르면 큰 화면 + NPC 대화 창(npc_dialog.gd).
 ##      한 번 열면 그날은 느낌표만 꺼짐. 보험사 [예] → 가입 → 저장. 급송 전화는 전화 아이콘 → 큰 화면 없이 Rush.accept.
@@ -150,6 +150,7 @@ var _popup_pending: Array = []
 ##   { money, parcels, spares, hours, xp, full, ignored, away_seconds }.
 ## 저장이 없었으면 빈 묶음
 var offline_report := {}
+var incident_kinds := {}   ## 트럭 번호 → 이번 바퀴 돌발 종류 "flat"/"drowsy" (incident 이벤트. 운전 장면 갓길·휴게소 그림)
 
 ## 켠 뒤로 배송 이벤트로 번 돈(팁 포함) · 배송 수 · 받은 스페어 수 · 팁 수와 팁 돈 (확인용)
 var earned_total := 0
@@ -428,9 +429,10 @@ func _process(delta: float) -> void:
 	town.set_truck_count(state.trucks.size())
 	for i in state.trucks.size():
 		_advance_truck(i, delta)
-	# 운전 장면 길: 보이는 트럭의 노선(맵)·속도 배수 (v10b. 이 둘은 여기서만 넣음)
-	town.picture.route = Trip.route_id(state, town.view_truck)
-	town.picture.mult = 1.0   # shortcut: 배수 임시 1.0 (Trip.speed_mult는 v10b C1이 만드는 중), U2에서 Trip.speed_mult(balance, state, town.view_truck)로
+	# 운전 장면 (v10b): 보이는 트럭의 노선·진짜 배수·하는 일·남는 정차 몫·오버부스트·돌발 종류 (여기서만 넣음)
+	var v := town.view_truck
+	town.set_drive(Trip.route_id(state, v), Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
+			Trip.unload_left(balance, state, v), state.truck(v).boost_lap, incident_kinds.get(v, ""))
 	_show_long()
 	_show_events(state.take_events())
 	town.set_hud(state.money, t.star, state.driver_level)
@@ -484,6 +486,8 @@ func _advance_truck(i: int, delta: float) -> void:
 		match e["type"]:
 			"parcel":
 				town.show_payout(e["pay"], e.get("kind", "normal"), e.get("rush", false), i)
+				if e.get("chain", false):   # 연속 배송: 옆집까지 뛰어가는 그림 (v10b)
+					town.show_chain(i)
 				earned_total += e["pay"]
 				parcels_total += e.get("boxes", 1)
 				if _measuring:
@@ -495,6 +499,7 @@ func _advance_truck(i: int, delta: float) -> void:
 				town.show_boost(i)
 				boosts_found += 1
 			"incident":   # 장거리 바퀴 출발 때 펑크·졸음 (돈은 그대로, 그 바퀴만 늦어짐)
+				incident_kinds[i] = e["kind"]   # 운전 장면 갓길·휴게소 그림 (둘 다 걸리면 나중 것)
 				town.notify(tr(INCIDENT_KEYS[e["kind"]]) % (tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)))
 			"tip":   # 바로 앞 배송에서 팁 (돈은 계산 쪽이 이미 더함) → "+금액" 옆에 "팁!"
 				town.show_tip(e["pay"], i)

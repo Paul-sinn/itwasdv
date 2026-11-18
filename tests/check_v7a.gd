@@ -13,7 +13,7 @@
 ##    캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침 / 작은 창 1배·2배: 트럭 3대 중 내 트럭만 그려지고, "+금액" 10개(트럭 섞임) 중 내 트럭 것만 창 안에 뜸
 ## U2 (사무실): ① 창업 전 사무실 건물 없음, 뒤에는 마을·큰 화면 건물 줄에 있고 클릭하면 사무실 화면, 큰 화면 5가지에서 다른 건물·아이콘·말풍선·구석 줄과 안 겹침
 ##    ② [트럭] 사기 → 돈 −값·트럭 +1·저장, 다 사면 "더 살 수 없어요"   ③ [순위표] 내 줄 = Company.rank, "다음 순위까지" = next_gap, 잠긴 줄 3개
-##    ④ [장부] 숫자 = Company.today, 세율표 5줄·지금 단계 강조   ⑤ 구석 줄 "시내 N위" (큰 운전 화면, 작은 창은 숨김)   ⑥ 1위 알림 한 번   ⑦ en, 창 크기
+##    ④ [장부] 숫자 = Company.today, 세율표 5줄·지금 단계 강조   ⑤ 구석 줄 "N위" (큰 운전 화면, 작은 창은 숨김)   ⑥ 1위 알림 한 번   ⑦ en, 창 크기
 ## U3: "N원 모자람 · 약 N분 뒤" = Economy.seconds_to_afford(값, 돈, Company.hourly_net) (대리점 트럭 3대: 강화·세팅·창고·카센터)
 ## 현지 시각은 main.now_local_override로 고정 (2026-11-18 수요일 낮 12시). 진짜 저장·설정 파일은 건드리지 않는다.
 ##
@@ -671,17 +671,17 @@ func _u2(b: Balance) -> void:
 			and taxes == ["개인 기사 · 0%", "대리점 · 3%", "지역 택배사 · 5%", "전국 택배사 · 7%", "글로벌 · 10%"] and lit == [1]
 	_report(books_ok, "U2 ④ [장부]: %s = Company.today, 세율표 %s, 강조 줄 %s (대리점)" % [books, taxes, lit])
 
-	# ⑤ 구석 줄 "시내 N위" = Company.rank: 큰 운전 화면에 캔버스 안, 작은 창은 돈만 보여서 숨김 (창업 전 없음은 ①)
+	# ⑤ 구석 줄 "N위" (v10b Q35-13: 지역 이름 뺌) = Company.rank: 큰 운전 화면에 캔버스 안, 작은 창은 돈만 보여서 숨김 (창업 전 없음은 ①)
 	await _to_drive(m)
 	var rl: Rect2 = town._rank_label.get_global_rect()
-	var drive_ok: bool = town._rank_label.is_visible_in_tree() and town._rank_label.text == "시내 %d위" % Company.rank(b, m.state) \
+	var drive_ok: bool = town._rank_label.is_visible_in_tree() and town._rank_label.text == "%d위" % Company.rank(b, m.state) \
 			and m.canvas_rect.encloses(rl) and m.canvas_rect.encloses(town._hud.get_global_rect())
 	await Walk.to_small(self, m)
-	_report(drive_ok and not town._rank_label.is_visible_in_tree() and town._rank_label.text == "시내 %d위" % Company.rank(b, m.state),
+	_report(drive_ok and not town._rank_label.is_visible_in_tree() and town._rank_label.text == "%d위" % Company.rank(b, m.state),
 			"U2 ⑤ 구석 줄 '%s' = Company.rank %d, 큰 운전 화면 캔버스 안 %s / 작은 창은 숨김" % [town._rank_label.text, Company.rank(b, m.state), rl])
 
 	# ⑥ 1위: 매출이 라이벌을 다 넘으면(준비: 트럭 3대 전부 최대) 알림 한 번, 순위표 맨 위 내 줄 1위 색, 껐다 켜도 다시 안 뜸
-	var first_text := "시내 1위 대리점이 됐어요! 다음 업데이트에서 지역 진출"
+	var first_text := "1위 대리점이 됐어요! 다음 업데이트에서 지역 진출"
 	_max_out(b, m.state)
 	await _frames(3)
 	Engine.time_scale = 1.0
@@ -692,7 +692,7 @@ func _u2(b: Balance) -> void:
 	_click(o.page_buttons[o.Page.RANK].get_global_rect().get_center())
 	await _frames(2)
 	var top_ok: bool = _row_with(o.rank_rows, "우리 대리점") == 0 and o.rank_rows[0].get_theme_color("font_color") == Feel.COLOR_RANK_FIRST \
-			and o._rank_next.text == "시내 1위! 다음 업데이트에서 지역 진출" and town._rank_label.text == "시내 1위"
+			and o._rank_next.text == "1위! 다음 업데이트에서 지역 진출" and town._rank_label.text == "1위"
 	var top_next: String = o._rank_next.text
 	var top_hud: String = town._rank_label.text
 	m.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)   # 창을 닫을 때처럼 (main이 저장)

@@ -6,7 +6,7 @@
 ##                   1280x720에 맞게 모자란 금액도 같은 줄, "약 N분 뒤"는 안 붙임: 붙이면 두 줄이 되어 차고가 창 밖),
 ##                   다음 할 일 (끝낸 수 n/25, 이름·설명·진행·보상), 주간 배송 목표 (v6b),
 ##                   창고 확장·야간 배송팀 (지금 값 → 다음 값, 가격, [올리기], 모자란 금액),
-##                   v8a 물류센터 업그레이드 3줄 (이름 Lv N / 5 + [값] / 대리점이면 버튼 대신 "동네에서만 살 수 있어요 (효과는 유지)",
+##                   v8a 물류센터 업그레이드 3줄 (이름 Lv N / 5 + [값] / 대리점이면 버튼 대신 "시골에서만 살 수 있어요 (효과는 유지)",
 ##                   아래 "지금 효과 → 다음 효과". Upgrade.enabled가 거짓이면 숨김)
 ##     [기록] (v8a): 통계·잡옵 도감·업적 (record_tab.gd)
 ##   v8a: [창고·할 일]도 [기록]과 같은 높이(DRIVER_PAGE_HEIGHT)의 스크롤 칸 안에 (업그레이드 3줄을 더하면 1280x720에서 창 밖이라).
@@ -60,7 +60,7 @@ var depot_page_button: Button
 var record_page_button: Button
 var record: RecordTab     ## [기록] 칸
 var center_buttons := {}  ## 물류센터 업그레이드 id → [값]
-var center_notes := {}    ## id → 대리점이면 버튼 대신 "동네에서만 살 수 있어요 (효과는 유지)"
+var center_notes := {}    ## id → 대리점이면 버튼 대신 "시골에서만 살 수 있어요 (효과는 유지)"
 var center_titles := {}   ## id → "배송 구역 확장 Lv.2 / 5"
 var center_values := {}   ## id → "배송 단가 +1% → +2%"
 var _center_rows: Array[Control] = []   ## 업그레이드 줄들 (Upgrade.enabled가 거짓이면 숨김)

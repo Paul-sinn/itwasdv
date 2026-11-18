@@ -14,6 +14,7 @@ const ART_PATH := "res://art/style/truck_back_base.png"
 const SMOKE_SPREAD := 10.0   ## 퍼짐 연기가 처음 옆으로 흩어지는 폭 (캔버스 픽셀)
 
 var boosting := false  ## 오버부스트가 걸린 바퀴 (트럭 뒤 불꽃)
+var turbo := false     ## v10b 속도 단계 2+ 터보 불꽃 (town.set_drive가 보이는 트럭만)
 var box_color := Feel.COLOR_TRUCK_BOX   ## 짐칸 색 (v7a: 보조 트럭은 색만 다름. base_color)
 var wrap := ""         ## 입힌 랩핑 id ("" = 없음). 뒷모습은 짐칸 색만 (무늬는 옆모습 미리 보기)
 var step := -1         ## 사이드 스텝 등급 (−1 = 아직 안 열림, 0 순정 … 레이싱 이상이면 파워게이트)
@@ -88,9 +89,9 @@ func smoke_rect() -> Rect2:
 	return Rect2(o.x - side, o.y - up, side * 2.0, up + Feel.SMOKE_SIZE.y)
 
 
-## 불꽃이 나오나: 오버부스트 바퀴 동안, 강화 성공 순간
+## 불꽃이 나오나: 오버부스트 바퀴 동안, 속도 단계 2+, 강화 성공 순간
 func flaming() -> bool:
-	return boosting or _flame_left > 0.0
+	return boosting or turbo or _flame_left > 0.0
 
 
 ## 연기가 나오는 곳: 짐칸 위 가운데 (노드 자기 좌표)

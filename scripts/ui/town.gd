@@ -2,8 +2,9 @@
 ## 도형으로, 글자·아이콘·버튼은 이 노드가 원래 해상도 층에 (UI_PLAN 3.3 [확정 2026-11-17] 글자는 또렷한 일반 글꼴).
 ## v10b: 길은 가짜 3D (road.gd) + 맵 3개 (보이는 트럭의 노선: 시골·주택가·고속도로), 흐름 속도 = 진짜 배수 1~3배 (3배 고정).
 ##
-## 작은 창 (UI_PLAN 4장): 돈 + 속도 배수 자리("×1.0", 진짜 값은 v10b) + 편지봉투·전화 아이콘 + 트럭 위 "+돈". 트럭은 늘 본차(1호차)
-## 큰 운전 화면 (UI_PLAN 5.3): 왼쪽 위 "+N"·돈·"Lv.N"·점·"시내 N위"·"급송 N건 남음", 그 아래 시간당 수입·배수,
+## 작은 창 (UI_PLAN 4장): 돈 + 속도 배수("×3.6", v10b: Trip.speed_mult, 오버부스트 바퀴는 반짝임) + 편지봉투·전화 아이콘 + 트럭 위 "+돈". 트럭은 늘 본차(1호차)
+## v10b U2: 속도 단계 효과·배달 모습·돌발(갓길·휴게소 + 말풍선)·연속 배송 그림 (Picture.acts). 말풍선 글자는 원래 해상도 층
+## 큰 운전 화면 (UI_PLAN 5.3): 왼쪽 위 "+N"·돈·"Lv.N"·점·"N위"·"급송 N건 남음", 그 아래 시간당 수입·배수,
 ##   위쪽 가운데 트럭 탭(2대 이상), 오른쪽 위 아이콘(위 버튼 줄 아래) + 그 왼쪽 알림, 왼쪽 아래 다음 할 일·"장거리 배송 중"
 ## 마을·가게 화면에서는 돈 줄과 알림만 (아이콘은 마을까지. 가게는 오른쪽에 건물 화면이 있어 알림을 왼쪽 절반에)
 ## 지난 버전 연출(그대로 옮김): 대형·VIP·급송 "+금액" 글자·색(v6b), 팁(v5b), 스페어 엔진 +1(v3), 오버부스트!(v6-bal),
@@ -28,16 +29,48 @@ const PAY_COLORS := { "large": Feel.COLOR_PAYOUT_LARGE, "vip": Feel.COLOR_PAYOUT
 
 
 ## 운전 장면 도형 (캔버스 좌표, 가짜 3D 길 = road.gd). 트럭들은 이 노드의 자식.
-## 층 (UI_PLAN 3.2): 하늘 → 먼 산·지붕 → 땅·길 줄무늬 → 가드레일 → 길가 물체 (먼 것부터) → 트럭(자식)
+## 층 (UI_PLAN 3.2): 하늘 → 먼 산·지붕 → 땅·길 줄무늬 → 가드레일 → 길가 물체 (먼 것부터) → 서는 곳 → 효과·기사·상자 → 트럭(자식)
+## 무엇을 그리나는 acts (Road.acts). 보이는 모습만 바꾸고 계산(Trip)은 안 건드림
 class Picture extends Node2D:
 	var canvas := Vector2(Feel.SMALL_CANVAS)
-	var route := "town"   ## 보이는 트럭의 노선 (Trip.route_id. main.gd가 매 프레임)
-	var mult := 1.0       ## 보이는 트럭의 진짜 속도 배수 (main.gd가 매 프레임. 화면 흐름은 Road.flow_mult)
+	var route := "town"   ## 보이는 트럭의 노선 (Trip.route_id)
+	var mult := 1.0       ## 보이는 트럭의 진짜 속도 배수 (Trip.speed_mult)
+	var phase := "drive"  ## 보이는 트럭이 지금 하는 일 (Trip.phase)
+	var delivery := 0     ## 배달 모습 0~3 (Road.delivery_stage)
 	var travel := 0.0     ## 지금까지 달린 거리 (연출. 진짜 시간)
+	var truck_box := Rect2()   ## 보이는 트럭 그림 사각형 (캔버스 좌표. town이 넣음)
+	var acts: Array[String] = []   ## 지금 그리는 연출 이름들 (Road.acts. 확인도 이걸 봄)
+	var _t := 0.0                 ## 연출 시계 (진짜 초)
+	var _stop_world := -INF       ## 서는 곳 자리 (달린 거리). 섰을 때 정함, 다시 달리면 지나감
+	var _stop_kind := ""          ## 서는 곳 그림 "house" / "warehouse" / "rest" ("" = 없음: 펑크는 갓길)
+	var _stop_t := 0.0            ## 선 뒤 지난 초
+	var _chain_left := 0.0        ## 연속 배송: 기사가 옆집까지 뛰어가는 남은 초
+
+	## main.gd → town.set_drive가 매 프레임. 막 섰으면(싣는 중 빼고) 서는 곳을 트럭 옆에 놓음
+	func set_state(r: String, m: float, p: String, d: int, incident: String) -> void:
+		var halt := p == "stop" or p == "incident"
+		if halt and not (phase == "stop" or phase == "incident"):
+			_stop_world = travel + Feel.STOP_Z
+			_stop_t = 0.0
+			_stop_kind = Road.map(r)["stop"] if p == "stop" else ("rest" if incident == "drowsy" else "")
+		route = r
+		mult = m
+		phase = p
+		delivery = d
+		acts = Road.acts(m, p, d, incident, r, _chain_left > 0.0)
+
+	## 연속 배송 이벤트: 기사가 옆집까지 뛰어감
+	func chain_run() -> void:
+		_chain_left = Feel.CHAIN_RUN_SECONDS
+		if not acts.has("chain"):
+			acts.append("chain")
 
 	func _process(delta: float) -> void:
 		var real := delta / Engine.time_scale if Engine.time_scale > 0.0 else delta
-		travel += Feel.ROAD_FLOW_SPEED * Road.flow_mult(mult) * real
+		travel += Feel.ROAD_FLOW_SPEED * Road.flow(mult, phase, delivery) * real
+		_t += real
+		_stop_t += real
+		_chain_left = maxf(0.0, _chain_left - real)
 		queue_redraw()
 
 	func _draw() -> void:
@@ -65,6 +98,74 @@ class Picture extends Node2D:
 							a - Vector2(0, Feel.ROAD_GUARDRAIL_HEIGHT / z0)]), PackedColorArray([Feel.COLOR_GUARDRAIL]), PackedVector2Array())
 		for item: Array in Road.roadside(route, travel):
 			_draw_item(m, item[0], item[1], item[2], item[3])
+		var z := _stop_world - travel   # 서는 곳 (다시 달리면 지나가서 캔버스 아래로)
+		var door := Road.project(maxf(z, Feel.ROAD_NEAR_CLIP), Feel.STOP_SIDE, canvas)
+		if _stop_kind != "" and z >= Feel.ROAD_NEAR_CLIP and z <= Road.far():
+			if _chain_left > 0.0:
+				_draw_item(m, _stop_kind, z + Feel.CHAIN_GAP, Feel.STOP_SIDE, 1)
+			_draw_item(m, _stop_kind, z, Feel.STOP_SIDE, 0)
+			if _chain_left > 0.0:   # 옆집까지 뛰어갔다 옴
+				var k := 1.0 - absf(1.0 - 2.0 * (1.0 - _chain_left / Feel.CHAIN_RUN_SECONDS))
+				_draw_driver(door.lerp(Road.project(z + Feel.CHAIN_GAP, Feel.STOP_SIDE, canvas), k))
+		_draw_fx(door)
+
+	## 속도 단계 효과·배달 모습·돌발 (acts대로). door = 서는 곳 문 앞 (캔버스)
+	func _draw_fx(door: Vector2) -> void:
+		var box := truck_box
+		var cycle := Feel.FX_CYCLE / maxf(Road.flow(mult, phase, delivery), 0.001)
+		if acts.has("light_streak"):   # 브레이크등에서 화면 아래로
+			for x: float in [box.position.x + 4.0, box.end.x - 4.0]:
+				draw_line(Vector2(x, box.end.y - 8.0), Vector2(x + (x - box.get_center().x) * 0.8, canvas.y), Feel.COLOR_LIGHT_STREAK, Feel.LIGHT_STREAK_WIDTH)
+		if acts.has("afterimage"):   # 트럭 아래로 흐린 잔상 (트럭이 위에 그려져서 아래 끝만 보임)
+			for k in range(Feel.AFTERIMAGES, 0, -1):
+				var c := Feel.COLOR_AFTERIMAGE
+				c.a = Feel.AFTERIMAGE_ALPHA / k
+				draw_rect(Rect2(box.position + Vector2(0, Feel.AFTERIMAGE_GAP * k), box.size), c)
+		if acts.has("wind"):   # 트럭 양옆으로 지나가는 하얀 줄
+			for k in Feel.WIND_LINES:
+				var f := fmod(_t / cycle + float(k) / Feel.WIND_LINES, 1.0)
+				var y := box.position.y + f * (canvas.y - box.position.y)
+				for x: float in [box.position.x - 5.0 - k * 4.0, box.end.x + 5.0 + k * 4.0]:
+					draw_line(Vector2(x, y), Vector2(x, y + Feel.WIND_LINE_LENGTH), Feel.COLOR_WIND, 1.0)
+		if acts.has("speed_lines"):   # 소실점에서 화면 가장자리로 뻗는 줄
+			var v := Vector2(canvas.x / 2.0, Feel.HORIZON_Y)
+			for k in Feel.SPEED_LINES:
+				var f := fmod(_t / cycle * 1.5 + float(k) / Feel.SPEED_LINES, 1.0)
+				var y := Feel.HORIZON_Y - 30.0 + (canvas.y - Feel.HORIZON_Y + 30.0) * (k + 0.5) / Feel.SPEED_LINES
+				for edge: Vector2 in [Vector2(0, y), Vector2(canvas.x, y)]:
+					draw_line(v.lerp(edge, 0.55 + 0.4 * f), v.lerp(edge, minf(1.0, 0.7 + 0.4 * f)), Feel.COLOR_SPEED_LINE, 1.0)
+		if acts.has("exhaust"):   # 배기구(왼쪽 아래)에서 뒤로 퍼지는 연기
+			for k in Feel.EXHAUST_PUFFS:
+				var f := fmod(_t / Feel.EXHAUST_SECONDS + float(k) / Feel.EXHAUST_PUFFS, 1.0)
+				var c := Feel.COLOR_SMOKE
+				c.a *= 0.6 * (1.0 - f)
+				draw_circle(Vector2(box.position.x + 6.0 - 6.0 * f, box.end.y - 2.0 + 10.0 * f), 1.5 + 3.0 * f, c)
+		var side := Vector2(box.end.x, box.end.y - 4.0)   # 트럭 오른쪽 (기사가 내리는 곳)
+		if acts.has("walk"):   # 서서 기사가 문 앞까지 갔다 옴
+			var p := fmod(_stop_t, Feel.WALK_SECONDS) / Feel.WALK_SECONDS
+			_draw_driver(side.lerp(door, 1.0 - absf(1.0 - 2.0 * p)))
+		if acts.has("throw"):   # 상자를 문 앞으로 휙
+			_draw_parcel(side, door, fmod(_stop_t, Feel.THROW_SECONDS) / Feel.THROW_SECONDS)
+		if acts.has("fly"):   # 안 서고 양쪽으로 슝슝
+			var p := fmod(_stop_t, Feel.FLY_SECONDS) / Feel.FLY_SECONDS
+			for to: Vector2 in [Vector2(-4.0, box.position.y), Vector2(canvas.x + 4.0, box.position.y)]:
+				_draw_parcel(Vector2(box.get_center().x, box.position.y), to, p)
+		if acts.has("flat"):   # 갓길: 기사가 오른쪽 뒷바퀴 옆에서 타이어 교체
+			draw_circle(Vector2(box.end.x + 10.0, box.end.y - Feel.SPARE_TIRE_RADIUS), Feel.SPARE_TIRE_RADIUS, Feel.COLOR_WHEEL)
+			_draw_driver(Vector2(box.end.x + 3.0, box.end.y + sin(_t * 8.0)))
+		if acts.has("rest"):   # 휴게소 앞에 서 있음 (말풍선 글자는 town이 원래 해상도 층에)
+			_draw_driver(Vector2(box.end.x + 4.0, box.end.y))
+
+	## 기사 (바닥 가운데 at): 몸 + 머리
+	func _draw_driver(at: Vector2) -> void:
+		var s := Feel.DRIVER_SIZE
+		draw_rect(Rect2(at.x - s.x / 2.0, at.y - s.y * 0.7, s.x, s.y * 0.7), Feel.COLOR_DRIVER)
+		draw_circle(Vector2(at.x, at.y - s.y * 0.85), s.x * 0.4, Feel.COLOR_TRUNK)
+
+	## 상자가 from → to로 포물선 (p = 0~1)
+	func _draw_parcel(from: Vector2, to: Vector2, p: float) -> void:
+		var at := from.lerp(to, p) - Vector2(0, Feel.THROW_ARC * 4.0 * p * (1.0 - p))
+		draw_rect(Rect2(at - Feel.PARCEL_SIZE / 2.0, Feel.PARCEL_SIZE), Feel.COLOR_PARCEL)
 
 	## 길 위 사다리꼴: 거리 z0(먼 쪽) ~ z1, 옆 자리 left ~ right (길 반폭의 몇 배).
 	## draw_primitive = 네 점 그대로 (draw_colored_polygon은 지평선 쪽 1칸도 안 되는 띠를 못 나눠서 오류)
@@ -106,6 +207,10 @@ class Picture extends Node2D:
 			"warehouse":
 				draw_rect(r, Feel.COLOR_WAREHOUSE)
 				draw_rect(Rect2(r.position.x + r.size.x * 0.25, r.position.y + r.size.y * 0.45, r.size.x * 0.5, r.size.y * 0.55), Feel.COLOR_ROAD_EDGE)
+			"rest":   # 휴게소: 낮고 넓은 건물 + 지붕 간판
+				draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.3, r.size.x, r.size.y * 0.7), Feel.COLOR_REST_STOP)
+				draw_rect(Rect2(r.position.x + r.size.x * 0.2, r.position.y, r.size.x * 0.6, r.size.y * 0.25), Feel.COLOR_SIGN)
+				draw_rect(Rect2(r.position.x + r.size.x * 0.4, r.end.y - r.size.y * 0.4, r.size.x * 0.2, r.size.y * 0.4), Feel.COLOR_ROAD_EDGE)
 
 
 var picture := Picture.new()   ## 캔버스 쪽 그림 (main.gd가 SubViewport에 넣음)
@@ -140,11 +245,14 @@ var _star_label: Label
 var _money_label: Label
 var _level_label: Label
 var _hourly_label: Label  ## "시간당 +N" (큰 운전 화면)
-var _speed_label: Label   ## 속도 배수 자리 "×1.0" (v10b에서 진짜 값)
+var _speed_label: Label   ## 속도 배수 "×3.6" / "×24" (보이는 트럭의 Trip.speed_mult. set_drive)
+var _mult := 1.0          ## 보이는 트럭의 진짜 배수 (글자용)
+var _boosting := false    ## 보이는 트럭이 오버부스트 바퀴 (배수 글자 반짝임)
+var _bubble: Label        ## 휴게소 말풍선 "잠깐 쉬어갈게요" (돌발 졸음운전으로 서 있는 동안)
 var _quest_label: Label   ## "다음 할 일: 배송 20건 3/20"
 var _long_label: Label    ## "장거리 배송 중 · N분 N초" (장거리 트럭이 나가 있을 때. set_long)
 var _rush_left: Label     ## "급송 N건 남음" (받은 급송이 남아 있을 때)
-var _rank_label: Label    ## "시내 N위" (창업 뒤)
+var _rank_label: Label    ## "N위" (창업 뒤)
 var _notice: Label        ## 지금 떠 있는 알림 (하나만)
 var _notice_queue: Array[String] = []   ## 차례를 기다리는 알림
 var _tab_row: HBoxContainer
@@ -194,6 +302,16 @@ func _ready() -> void:
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_notice.visible = false
 	add_child(_notice)
+	_bubble = Label.new()
+	_bubble.add_theme_color_override("font_color", Feel.COLOR_BUBBLE_TEXT)
+	var bubble_bg := StyleBoxFlat.new()
+	bubble_bg.bg_color = Feel.COLOR_BUBBLE_BG
+	bubble_bg.set_corner_radius_all(Feel.BUBBLE_PAD)
+	bubble_bg.set_content_margin_all(Feel.BUBBLE_PAD)
+	_bubble.add_theme_stylebox_override("normal", bubble_bg)
+	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bubble.visible = false
+	add_child(_bubble)
 	_tab_row = HBoxContainer.new()
 	add_child(_tab_row)
 	rush_button = TownIcon.new("phone")
@@ -208,7 +326,8 @@ func _ready() -> void:
 
 ## 한 번만 넣는 글자 (언어를 바꾸면 main.gd가 다시 부름)
 func retranslate() -> void:
-	_speed_label.text = tr("DRIVE_SPEED") % "1.0"   # 지시서: "×1.0" 글자만, 진짜 값은 v10b
+	_speed_label.text = tr("DRIVE_SPEED") % Road.mult_text(_mult)
+	_bubble.text = tr("DRIVE_REST_BUBBLE")
 	for i in truck_tabs.size():
 		truck_tabs[i].text = tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)
 
@@ -232,6 +351,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	for l in [_hourly_label, _quest_label, _long_label]:
 		_set_font(l, Feel.QUEST_FONT_SIZE)
 	_set_font(_notice, Feel.NOTICE_FONT_SIZE)
+	_bubble.add_theme_font_size_override("font_size", maxi(1, int(roundf(Feel.BUBBLE_FONT_SIZE * text_scale))))
 	var d := Feel.POINT_DOT_SIZE * text_scale
 	point_dot.custom_minimum_size = Vector2(d, d)
 	_dot_style.set_corner_radius_all(int(ceilf(d / 2.0)))
@@ -332,6 +452,42 @@ func set_truck_count(n: int) -> void:
 	layout(origin, zoom, text_scale, view, _top_px)
 
 
+## 운전 장면 (main.gd가 매 프레임, 보이는 트럭 하나): 노선(Trip.route_id)·진짜 배수(Trip.speed_mult)·하는 일(Trip.phase)·
+## 남는 정차 몫(Trip.unload_left → 배달 모습)·오버부스트 바퀴·돌발 종류("flat"/"drowsy", 그 바퀴 incident 이벤트)
+func set_drive(route: String, mult: float, phase: String, unload_left: float, boost: bool, incident: String) -> void:
+	picture.set_state(route, mult, phase, Road.delivery_stage(unload_left), incident)
+	for i in trucks.size():
+		trucks[i].turbo = i == view_truck and picture.acts.has("turbo")
+	var t := trucks[view_truck]
+	t.position.x = picture.canvas.x / 2.0 + (Feel.INCIDENT_TRUCK_SHIFT if phase == "incident" else 0.0)   # 갓길·휴게소로 비킴
+	picture.truck_box = t.body_rect()
+	_mult = mult
+	_boosting = boost
+	var text := tr("DRIVE_SPEED") % Road.mult_text(mult)
+	if _speed_label.text != text:
+		_speed_label.text = text
+		_speed_label.reset_size()
+	_bubble.visible = picture.acts.has("rest") and _shows(view_truck)
+	if _bubble.visible:   # 트럭 위 가운데, 캔버스 밖으로는 안 나감
+		_bubble.reset_size()
+		var top := to_view(Vector2(picture.truck_box.get_center().x, picture.truck_box.position.y - Feel.BUBBLE_ABOVE_TRUCK))
+		var box := area()
+		_bubble.position = Vector2(clampf(top.x - _bubble.size.x / 2.0, box.position.x, maxf(box.position.x, box.end.x - _bubble.size.x)),
+				maxf(box.position.y, top.y - _bubble.size.y))
+
+
+## 연속 배송 (배송 이벤트 chain): 보이는 트럭이면 기사가 옆집까지 뛰어감
+func show_chain(which := 0) -> void:
+	if _shows(which):
+		picture.chain_run()
+
+
+## 오버부스트 바퀴: 배수 글자 반짝임 (진짜 시간)
+func _process(_delta: float) -> void:
+	var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * Feel.MULT_SPARKLE_HZ) if _boosting else 0.0
+	_speed_label.modulate = Color.WHITE.lerp(Feel.COLOR_FLAME, k)
+
+
 ## 큰 운전 화면 트럭 탭: 그 트럭을 운전 장면에 (작은 창은 늘 본차)
 func pick_truck(i: int) -> void:
 	view_truck = clampi(i, 0, trucks.size() - 1)
@@ -340,7 +496,7 @@ func pick_truck(i: int) -> void:
 	_place_trucks()
 
 
-## "시내 N위" (rank 0 = 대리점 전 → 숨김)
+## "N위" (rank 0 = 대리점 전 → 숨김)
 func set_rank(rank: int) -> void:
 	_rank_on = rank > 0
 	if rank > 0:

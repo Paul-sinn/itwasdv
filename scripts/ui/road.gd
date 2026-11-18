@@ -72,3 +72,65 @@ static func roadside(route: String, travel: float) -> Array:
 			k += 1
 	out.sort_custom(func(a, b): return a[1] > b[1])
 	return out
+
+
+## v10b U2 ---------------------------------------------------------------
+
+## 배수 숫자 (앞의 "×"는 번역 글자 DRIVE_SPEED): 10 미만은 소수 한 자리, 10 이상은 정수. 둘 다 버림 (9.97 → "9.9", 24.8 → "24")
+static func mult_text(mult: float) -> String:
+	if mult < 10.0:
+		return "%.1f" % (floorf(mult * 10.0 + 0.0001) / 10.0)
+	return str(floori(mult + 0.0001))
+
+
+## 속도 단계 0~3 (UI_PLAN 3.4): SPEED_STAGE_AT[k] 이상이면 k+1 단계 (기준 배수에서 바로 올라감)
+static func speed_stage(mult: float) -> int:
+	var out := 0
+	for at: float in Feel.SPEED_STAGE_AT:
+		if mult >= at:
+			out += 1
+	return out
+
+
+## 배달 모습 0~3 (UI_PLAN 3.5): 남는 정차 몫(Trip.unload_left)이 DELIVERY_STAGE_AT[k] 아래면 k+1 (0.70 = 0단계, 0.69 = 1단계)
+static func delivery_stage(unload_left: float) -> int:
+	var out := 0
+	for at: float in Feel.DELIVERY_STAGE_AT:
+		if unload_left < at:
+			out += 1
+	return out
+
+
+## 화면 흐름 배수: 달리는 중은 flow_mult, 집·창고 앞은 배달 모습대로 (STOP_FLOW), 싣는 중·돌발은 멈춤. 보이는 것만 (계산 시간은 Trip 그대로)
+static func flow(mult: float, phase: String, delivery: int) -> float:
+	match phase:
+		"drive":
+			return flow_mult(mult)
+		"stop":
+			return flow_mult(mult) * Feel.STOP_FLOW[delivery]
+	return 0.0
+
+
+## 이번 프레임에 그릴 연출 이름들 (town.gd Picture 그리기와 확인이 같이 씀).
+## 움직이는 동안: "exhaust" (늘), 속도 단계 1+ "wind", 2+ "afterimage"·"turbo"·"speed_lines", 3 "light_streak".
+## 섬: 서는 곳 ("house"·"warehouse" = 맵 stop) + 배달 모습 "walk"/"throw"/"throw"/"fly". 돌발: "flat"(갓길 타이어 교체) / "rest"(휴게소).
+## 연속 배송 뛰어가는 중: "chain"
+static func acts(mult: float, phase: String, delivery: int, incident: String, route: String, chaining: bool) -> Array[String]:
+	var out: Array[String] = []
+	if flow(mult, phase, delivery) > 0.0:
+		out.append("exhaust")
+		var st := speed_stage(mult)
+		if st >= 1:
+			out.append("wind")
+		if st >= 2:
+			out.append_array(["afterimage", "turbo", "speed_lines"])
+		if st >= 3:
+			out.append("light_streak")
+	if phase == "stop":
+		out.append(map(route)["stop"])
+		out.append(["walk", "throw", "throw", "fly"][delivery])
+	elif phase == "incident":
+		out.append("rest" if incident == "drowsy" else "flat")
+	if chaining:
+		out.append("chain")
+	return out
