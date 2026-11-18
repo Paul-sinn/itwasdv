@@ -71,6 +71,13 @@ static func speed(b: Balance, t: TruckState) -> float:
 	return _speed_at(b, t, t.star)
 
 
+## 트럭 i의 진짜 속도 배수 (v10b 화면 "×12.4") = 지금 바퀴 속도 ÷ 처음 속도(+0, 큐브 없음) × (오버부스트 바퀴면 overboost_mult).
+## 장거리 속도는 장거리 바퀴만 (_drive_at과 같은 식). 능력치는 이동 속도에 안 닿음 (상하차는 싣기·정차 시간만)
+static func speed_mult(b: Balance, s: GameState, i: int) -> float:
+	var t := s.truck(i)
+	return _speed_at(b, t, t.star, route_id(s, i) == "long") / power(b, 0) * (b.overboost_mult if t.boost_lap else 1.0)
+
+
 ## 트럭 i의 이번 바퀴 노선 "town" / "city" / "long" (계산·화면 모두 이것). 장거리 바퀴가 아니면 회사 단계로:
 ## 개인 기사 = 동네, 대리점 = 시내 (창업하면 그 바퀴부터 시내: v7-bal 그대로)
 static func route_id(s: GameState, i: int) -> String:
@@ -160,25 +167,38 @@ static func lap_progress(b: Balance, s: GameState, i: int) -> float:
 ## 구간 하나 = 달리기/(n+1) 달리고 그 집에서 정차. 연속 배송(v9c)으로 건너뛰는 집은 안 서고 지나감.
 ## 돌발 상황(v9c)이 걸린 바퀴는 복귀 길 한가운데(n + 0.5)에 lap_delay초 동안 서 있음
 static func lap_stop_progress(b: Balance, s: GameState, i: int) -> float:
+	return _where(b, s, i)[1]
+
+
+## 트럭 i가 지금 "load"(싣는 중) / "drive" / "stop"(집·창고 앞, 연속 배송으로 건너뛴 곳은 안 섬) / "incident"(돌발 상황으로 섬, v10b).
+## lap_stop_progress와 같은 시간 식. 돌발 종류는 바퀴 출발 때의 incident 이벤트 kind
+static func phase(b: Balance, s: GameState, i: int) -> String:
+	return _where(b, s, i)[0]
+
+
+## [phase, lap_stop_progress] 를 한 번에 (두 함수가 같은 시간 식을 쓰게)
+static func _where(b: Balance, s: GameState, i: int) -> Array:
 	var t := s.truck(i)
 	var n := stops(b, s, i)
 	var leg := _drive_at(b, s, i, t.star, t.boost_lap) / (n + 1)
 	var stop := _stop(b, s, i)
 	var tau := t.lap_clock - _load(b, s, i)
-	if tau <= 0.0:
-		return 0.0
+	if tau < 0.0:
+		return ["load", 0.0]
 	for h in range(1, n + 1):
 		if tau < leg:
-			return h - 1 + tau / leg
+			return ["drive", h - 1 + tau / leg]
 		tau -= leg
 		if not _chained(t, h):
 			if tau < stop:
-				return float(h)
+				return ["stop", float(h)]
 			tau -= stop
 	var into := tau - leg / 2.0   # 복귀 길 한가운데 뒤로 지난 초
 	if into > 0.0:
-		into = maxf(into - t.lap_delay, 0.0)
-	return minf(n + 0.5 + into / leg, n + 1.0)
+		if into < t.lap_delay:
+			return ["incident", n + 0.5]
+		into -= t.lap_delay
+	return ["drive", minf(n + 0.5 + into / leg, n + 1.0)]
 
 
 ## 트럭 i의 평균 한 바퀴 초 = 안 걸린 바퀴 × (1 − p) + 걸린 바퀴 × p,  p = min(오버부스트 합, 1)
