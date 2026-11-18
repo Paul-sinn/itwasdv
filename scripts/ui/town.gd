@@ -808,7 +808,7 @@ func _set_font(l: Label, base: int) -> void:
 	l.add_theme_constant_override("outline_size", maxi(1, int(roundf(Feel.TEXT_OUTLINE_SIZE * text_scale))))
 
 
-## 글자를 커졌다 돌아오게 (garage_panel.gd 제목, 튜닝 등급 글자에도 씀)
+## 글자를 커졌다 돌아오게 (engine_tab.gd 제목, 튜닝 등급 글자에도 씀)
 ## pivot: 어디를 기준으로 커지나 (0.5, 0.5 = 가운데, 0, 0.5 = 왼쪽 끝에서 오른쪽으로)
 static func pop(c: Control, pivot := Vector2(0.5, 0.5), k := Feel.STAR_POP_SCALE,
 		seconds := Feel.STAR_POP_DURATION) -> void:

@@ -2,11 +2,11 @@
 ## 진짜 게임 화면(main.tscn)에 진짜 클릭·마우스 이동·오른쪽 클릭·키를 넣어서 확인한다. 화면 사이는 tests/ui_walk.gd로 걷는다.
 ## ① 마을 건물 네 개가 큰 화면 4가지(3배 이상)에서 캔버스 안, 서로·구석 줄·위 버튼과 안 겹침, 간판은 건물 안
 ## ② 마우스를 올리면 빛남 + 이름표(캔버스 안), 벗어나거나 창 밖으로 나가면 꺼짐   ③ 건물을 누르면 그 건물 화면, [뒤로] → 마을
-## ⑤ 마을 길·빈 땅·돈 표시·알림을 눌러도 마을 그대로   ⑥ 건물 화면 위쪽 줄로 세 건물을 오감
-## ⑦ 튜닝숍 강화·세팅 두 칸 / 물류센터 레벨·다음 할 일·창고·야간팀 / 카센터 스페어 개수·가격·[사기]
-## ⑧ 카센터에서 사면 돈 −Economy.spare_price·개수 +1·직후 저장, 모자라면 버튼 꺼짐 + 모자란 금액
-## ⑨ +18 스페어 0개면 강화 칸에 이유 글 + [카센터로] → 카센터   ⑩ 고르다 만 세팅이 있으면 켤 때 튜닝숍 세팅 칸
-## ⑪ [작게]·Esc 뒤 다시 마을에서 건물을 누르면 그 건물 화면, 알림 영역 아이콘 → 큰 운전 화면 (작은 창 뒤 큰 화면은 운전부터)
+## ⑤ 마을 길·빈 땅·돈 표시·알림을 눌러도 마을 그대로   ⑥ (v10c) 정비소 탭 줄 [강화] [상점]: 고른 탭만 눌림, 나갔다 와도 마지막 탭
+## ⑦ 정비소 [강화] / 튜닝숍 부품 탭·세팅 / 물류센터 레벨·다음 할 일·창고·야간팀 / 정비소 [상점] 스페어 개수·가격·[사기]
+## ⑧ [상점]에서 사면 돈 −Economy.spare_price·개수 +1·직후 저장, 모자라면 버튼 꺼짐 + 모자란 금액
+## ⑨ +18 스페어 0개면 [강화]에 이유 글 + [상점으로] → [상점]   ⑩ 고르다 만 세팅이 있으면 켤 때 튜닝숍 그 부품 탭
+## ⑪ [작게] 뒤 다시 마을에서 건물을 누르면 그 가게, Esc = 한 단계 뒤로 (가게 → 마을 → 운전 → 작은 창), 알림 영역 아이콘 → 큰 운전 화면
 ## ⑫ en에서도 건물 이름·NPC 인사말에 한글·키 없음 (ko는 "차고"라는 말이 안 보임)   ⑬ 작은 창 어디를 오른쪽 클릭해도 메뉴
 ## v6-bal U1 ④ 처음 말풍선: 새 설정이면 마을 화면에 뜸(캔버스 안, 작은 창·운전 화면엔 없음) → 길·말풍선 클릭엔 그대로
 ##   → 건물 클릭 뒤 사라짐 → 다시 켜도 안 뜸 (settings.cfg). en 글자에 한글 없음
@@ -35,8 +35,8 @@ const TEST_SAVE := "user://test_town_buildings.json"
 const TEST_SETTINGS := "user://test_buildings_settings.cfg"
 const RICH := 1000000000
 const BIG_SIZE := Vector2i(1600, 900)
-const NAMES_KO := { "car_center": "카센터", "tuning": "튜닝숍", "wrap": "랩핑샵", "depot": "물류센터" }
-const SHOP_OF := { "car_center": "car_center", "tuning": "tuning", "wrap": "tuning", "depot": "depot" }   ## 마을 건물 → 건물 화면 (랩핑샵 = 튜닝숍 [랩핑] 칸)
+const NAMES_KO := { "car_center": "정비소", "tuning": "튜닝숍", "wrap": "랩핑샵", "depot": "물류센터" }
+const SHOP_OF := { "car_center": "car_center", "tuning": "tuning", "wrap": "wrap", "depot": "depot" }   ## 마을 건물 → 가게 (v10c: 랩핑샵도 따로)
 const FULL_SIZES := [Vector2i(1440, 810), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(3440, 1440)]   ## 큰 화면 3배 이상
 
 var fails := PackedStringArray()
@@ -122,85 +122,75 @@ func _run() -> void:
 		await _frames(2)
 		open_ok = open_ok and m.view == m.View.VILLAGE and not p.visible
 	_report(open_ok, "③ 마을 건물을 누르면 그 건물 화면 %s, [뒤로] → 마을" % [opened])
-	# 참고: 랩핑샵 뒤 튜닝숍을 누르면 튜닝숍은 마지막에 보던 칸([랩핑])으로 열림 (garage_panel.show_building)
-	_click(village.building_rects()["tuning"].get_center())
-	await _frames(3)
-	print("    참고: 랩핑샵을 본 뒤 마을 튜닝숍 → 보이는 칸 '%s'" % _shown(p))
-	_click(p.engine_tab_button.get_global_rect().get_center())
-	await _frames(2)
-
-	# ⑥ 큰 화면 위쪽 줄로 세 건물을 오감, 고른 건물만 눌린 상태
+	# ⑥ (v10c) 정비소 탭 줄: 고른 탭만 눌림, 다른 가게에 갔다 와도 마지막 탭
 	var row_ok := true
 	var row := []
-	for id: String in ["depot", "car_center", "tuning", "car_center"]:
-		_click(p.building_buttons[id].get_global_rect().get_center())
-		await _frames(2)
-		row_ok = row_ok and p.building == id and _shown(p) == id
-		for other: String in p.building_buttons:
-			row_ok = row_ok and p.building_buttons[other].button_pressed == (other == id)
-		row.append(p.building_buttons[id].text)
-	_report(row_ok and m.is_full(), "⑥ 큰 화면 위쪽 줄 %s 로 오감, 고른 건물만 눌림" % [row])
+	for tab: String in ["store", "enhance", "store"]:
+		await Walk.open_tab(self, m, "car_center", tab)
+		row_ok = row_ok and p.current_tab() == tab and p.engine._car_box.is_visible_in_tree() == (tab == "store")
+		for other: String in ["enhance", "store"]:
+			row_ok = row_ok and p.tab_buttons[other].button_pressed == (other == tab)
+		row.append(p.tab_buttons[tab].text)
+	await Walk.open_building(self, m, "tuning")
+	await Walk.open_building(self, m, "car_center")
+	row_ok = row_ok and p.current_tab() == "store" and p.engine._car_box.is_visible_in_tree() and p.tab_buttons["store"].button_pressed
+	_report(row_ok and m.is_full(), "⑥ 정비소 탭 줄 %s 로 오감, 고른 탭만 눌림, 튜닝숍에 갔다 와도 마지막 탭 [상점]" % [row])
 
-	# ⑦ 건물마다 내용
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())
-	await _frames(2)
-	var tuning_ok: bool = p.engine_tab_button.is_visible_in_tree() and p.setting_tab_button.is_visible_in_tree() \
-			and p._enhance_button.is_visible_in_tree() and not p.setting.is_visible_in_tree()
-	_click(p.setting_tab_button.get_global_rect().get_center())
-	await _frames(2)
-	tuning_ok = tuning_ok and p.setting.is_visible_in_tree() and p.setting.roll_button.is_visible_in_tree() and not p._enhance_button.is_visible_in_tree()
-	_click(p.engine_tab_button.get_global_rect().get_center())
-	_click(p.building_buttons["depot"].get_global_rect().get_center())
-	await _frames(2)
+	# ⑦ 가게마다 내용
+	await Walk.open_tab(self, m, "car_center", "enhance")
+	var tuning_ok: bool = p.engine._enhance_button.is_visible_in_tree() and not p.setting.is_visible_in_tree()
+	await Walk.open_building(self, m, "tuning")
+	tuning_ok = tuning_ok and p.setting.is_visible_in_tree() and p.setting.roll_button.is_visible_in_tree() and not p.engine.is_visible_in_tree() \
+			and p.tab_buttons["cargo_box"].is_visible_in_tree()
+	await Walk.open_building(self, m, "depot")
 	var d = p.driver
 	_click(d.depot_page_button.get_global_rect().get_center())   # v5b: 할 일·창고·야간팀은 [창고·할 일] 칸
 	await _frames(2)
 	var depot_ok: bool = d._level.is_visible_in_tree() and d._quest_name.is_visible_in_tree() \
 			and d._titles["warehouse"].is_visible_in_tree() and d._titles["night"].is_visible_in_tree()
 	m.state.spares = 2
-	_click(p.building_buttons["car_center"].get_global_rect().get_center())
-	await _frames(2)
+	await Walk.open_tab(self, m, "car_center", "store")
 	var price := Economy.spare_price(b)
-	var car_ok: bool = p._car_spares.is_visible_in_tree() and p._car_spares.text == "스페어 엔진 2개" \
-			and p._spare_button.is_visible_in_tree() and p._spare_button.text == "스페어 엔진 사기 (%s원)" % Fmt.money(price) \
-			and p._car_note.text.begins_with("+")
+	var car_ok: bool = p.engine._car_spares.is_visible_in_tree() and p.engine._car_spares.text == "스페어 엔진 2개" \
+			and p.engine._spare_button.is_visible_in_tree() and p.engine._spare_button.text == "스페어 엔진 사기 (%s원)" % Fmt.money(price) \
+			and p.engine._car_note.text.begins_with("+")
 	_report(tuning_ok and depot_ok and car_ok,
-			"⑦ 튜닝숍 [%s] [%s], 물류센터 '%s' · '%s' · '%s' · '%s', 카센터 '%s' [%s] '%s'" % [
-			p.engine_tab_button.text, p.setting_tab_button.text, d._level.text, d._quest_name.text, d._titles["warehouse"].text,
-			d._titles["night"].text, p._car_spares.text, p._spare_button.text, p._car_note.text])
+			"⑦ 정비소 [%s] [%s], 튜닝숍 부품 탭 [%s], 물류센터 '%s' · '%s' · '%s' · '%s', [상점] '%s' [%s] '%s'" % [
+			p.tab_buttons["enhance"].text, p.tab_buttons["store"].text, p.tab_buttons["cargo_box"].text, d._level.text, d._quest_name.text, d._titles["warehouse"].text,
+			d._titles["night"].text, p.engine._car_spares.text, p.engine._spare_button.text, p.engine._car_note.text])
 
-	# ⑧ 카센터에서 사기: 돈 −spare_price, 개수 +1, 직후 저장 / 모자라면 꺼짐 + 모자란 금액
+	# ⑧ 정비소 [상점]에서 사기: 돈 −spare_price, 개수 +1, 직후 저장 / 모자라면 꺼짐 + 모자란 금액
 	m.state.money = price + 777
 	await _frames(2)
-	_click(p._spare_button.get_global_rect().get_center())
+	_click(p.engine._spare_button.get_global_rect().get_center())
 	var bought_ok: bool = m.state.money == 777 and m.state.spares == 3
 	var saved = _saved_state(b)
 	await _frames(2)
 	m.state.money = price - 1234
 	await _frames(2)
-	var short_ok: bool = p._spare_button.disabled and p._car_wait.visible and p._car_wait.text.begins_with("1,234원 모자람")
-	var short_text: String = p._car_wait.text
-	_click(p._spare_button.get_global_rect().get_center())
+	var short_ok: bool = p.engine._spare_button.disabled and p.engine._car_wait.visible and p.engine._car_wait.text.begins_with("1,234원 모자람")
+	var short_text: String = p.engine._car_wait.text
+	_click(p.engine._spare_button.get_global_rect().get_center())
 	short_ok = short_ok and m.state.money == price - 1234 and m.state.spares == 3
-	_report(bought_ok and saved != null and saved.spares == 3 and p._car_result.text.contains("3") and short_ok,
-			"⑧ 카센터 [사기] → 돈 −%s원, 스페어 2 → 3개, 저장 파일 %s개, '%s' / 모자라면 꺼짐 '%s'" % [
-			Fmt.money(price), saved.spares if saved != null else -1, p._car_result.text, short_text])
+	_report(bought_ok and saved != null and saved.spares == 3 and p.engine._car_result.text.contains("3") and short_ok,
+			"⑧ [상점] [사기] → 돈 −%s원, 스페어 2 → 3개, 저장 파일 %s개, '%s' / 모자라면 꺼짐 '%s'" % [
+			Fmt.money(price), saved.spares if saved != null else -1, p.engine._car_result.text, short_text])
 
-	# ⑨ +18 스페어 0개: 강화 칸에 이유 글 + [카센터로] → 카센터
+	# ⑨ +18 스페어 0개: [강화]에 이유 글 + [상점으로] → [상점]
 	m.state.master_unlocked = true   # 준비: 명장이 열린 채로 (v6b~v8: +10을 넘길 때 요일 고르기 창이 버튼을 가려서. v9는 창 없이 전화 아이콘만, 난수 순서가 그대로이게 둠)
 	m.state.truck(0).star = 18
 	m.state.spares = 0
 	m.state.money = RICH
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())
-	await _frames(3)
-	var block_ok: bool = p._wait.visible and p._wait.text == tr("GARAGE_NEED_SPARE") and p.to_car_button.is_visible_in_tree() and p._enhance_button.disabled
-	var wait_text: String = p._wait.text
-	_click(p.to_car_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "car_center", "enhance")
+	await _frames(1)
+	var block_ok: bool = p.engine._wait.visible and p.engine._wait.text == tr("GARAGE_NEED_SPARE") and p.engine.to_car_button.is_visible_in_tree() and p.engine._enhance_button.disabled
+	var wait_text: String = p.engine._wait.text
+	_click(p.engine.to_car_button.get_global_rect().get_center())
 	await _frames(2)
-	_report(block_ok and p.building == "car_center" and _shown(p) == "car_center",
-			"⑨ +18 스페어 0개: '%s' + [%s] → %s 화면" % [wait_text, p.to_car_button.text, p.building_buttons[p.building].text])
+	_report(block_ok and p.building == "car_center" and _shown(p) == "car_center" and p.current_tab() == "store" and p.engine._car_box.is_visible_in_tree(),
+			"⑨ +18 스페어 0개: '%s' + [%s] → [%s] 탭" % [wait_text, p.engine.to_car_button.text, p.tab_buttons[p.current_tab()].text])
 
-	# ⑪ [작게]·Esc 뒤 다시 마을에서 건물 → 그 건물 화면. 알림 영역 아이콘 → 큰 운전 화면
+	# ⑪ [작게] 뒤 다시 마을에서 건물 → 그 가게. Esc = 한 단계 뒤로 (가게 → 마을 → 운전 → 작은 창). 알림 영역 아이콘 → 큰 운전 화면
 	_click(m.small_button.get_global_rect().get_center())
 	await _frames(2)
 	var after_small: bool = not m.is_full() and not p.visible
@@ -208,7 +198,13 @@ func _run() -> void:
 	var depot_again: bool = m.is_full() and m.view == m.View.SHOP and p.building == "depot"
 	_key(KEY_ESCAPE)
 	await _frames(2)
-	var after_esc: bool = not m.is_full()
+	var esc_steps: bool = m.is_full() and m.view == m.View.VILLAGE
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	esc_steps = esc_steps and m.is_full() and m.view == m.View.DRIVE
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	var after_esc: bool = esc_steps and not m.is_full()
 	m.screen._on_tray_full()   # 알림 영역 아이콘 왼쪽 클릭 (화면 없는 실행에는 아이콘이 없어 그 함수를 부름)
 	await _frames(2)
 	var tray_drive: bool = m.is_full() and m.view == m.View.DRIVE and not p.visible and m.to_village_button.is_visible_in_tree()
@@ -217,7 +213,7 @@ func _run() -> void:
 	_key(KEY_ESCAPE)
 	await _frames(2)
 	_report(after_small and depot_again and after_esc and tray_drive and car_again,
-			"⑪ [작게] 뒤 마을 물류센터 → 물류센터, Esc 뒤 알림 영역 아이콘 → 큰 운전 화면, 마을 카센터 → 카센터")
+			"⑪ [작게] 뒤 마을 물류센터 → 물류센터, Esc 세 번 = 마을 → 운전 → 작은 창 %s, 알림 영역 아이콘 → 큰 운전 화면, 마을 정비소 → 정비소" % esc_steps)
 	await _close(m)
 
 	# ⑬ 작은 창 길·트럭·돈 표시 어디를 오른쪽 클릭해도 메뉴 (작은 창 그대로)
@@ -280,15 +276,14 @@ func _run() -> void:
 	Save.write_file(TEST_SAVE, s, int(Time.get_unix_time_from_system()))
 	m = await _launch()
 	p = m.panel
-	var pending_set: bool = p.building == "tuning" and p.current_tab() == p.Tab.SETTING
+	var pending_set: bool = p.building == "tuning" and p.current_tab() == "cargo_box"
 	await Walk.open_building(self, m, "tuning")
 	_report(s.truck(0).part("cargo_box")["pending"] != null and pending_set and m.is_full() and p.setting.is_visible_in_tree()
 			and p.setting._choose.visible and p.setting.selected == "cargo_box",
-			"⑩ 고르다 만 세팅(적재함)이 있으면 켤 때 튜닝숍 [%s] 칸, 마을 튜닝숍을 누르면 고르는 화면" % p.setting_tab_button.text)
+			"⑩ 고르다 만 세팅(적재함)이 있으면 켤 때 튜닝숍 [%s] 탭, 마을 튜닝숍을 누르면 고르는 화면" % p.tab_buttons["cargo_box"].text)
 	var ko_texts := []
 	for id: String in ["tuning", "depot", "car_center"]:
-		_click(p.building_buttons[id].get_global_rect().get_center())
-		await _frames(2)
+		await Walk.open_building(self, m, id)
 		ko_texts.append_array(_visible_texts(m))
 	await _close(m)
 
@@ -318,7 +313,7 @@ func _run() -> void:
 		await _frames(2)
 	var bad := en_texts.filter(_untranslated)
 	var garage_ko := ko_texts.filter(func(x): return String(x).contains("차고"))
-	_report(bad.is_empty() and garage_ko.is_empty() and p.building_buttons["car_center"].text == "Car Center"
+	_report(bad.is_empty() and garage_ko.is_empty() and village._signs["car_center"].text == "Garage"
 			and village._signs["tuning"].text == "Tuning Shop",
 			"⑫ en 마을·건물·NPC 글자 %d개에 한글·키 없음 %s, ko 보이는 글자 %d개에 '차고' 없음 %s" % [
 			en_texts.size(), bad, ko_texts.size(), garage_ko])
@@ -389,15 +384,15 @@ func _check_hint(m: Node) -> Array:
 	return bad
 
 
-## 지금 보이는 건물 화면 id (위쪽 줄과 상관없이 실제로 보이는 칸으로 판단). 랩핑샵 = 튜닝숍 [랩핑] 칸
+## 지금 보이는 가게 id (p.building과 상관없이 실제로 보이는 내용으로 판단)
 func _shown(p) -> String:
 	if p.wrap.is_visible_in_tree():
 		return "wrap"
-	if p._engine_box.is_visible_in_tree() or p.setting.is_visible_in_tree():
+	if p.setting.is_visible_in_tree() or p.visit.is_visible_in_tree():
 		return "tuning"
 	if p.driver.is_visible_in_tree():
 		return "depot"
-	if p._car_box.is_visible_in_tree():
+	if p.engine.is_visible_in_tree():
 		return "car_center"
 	return ""
 

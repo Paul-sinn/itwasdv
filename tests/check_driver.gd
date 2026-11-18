@@ -84,14 +84,14 @@ func _run() -> void:
 	m.state.ability_points = 2
 	await _frames(3)
 	var q := Quest.current(b, m.state)
-	_report(m.is_full() and p.building == "depot" and d.visible and not p.setting.visible and not p._engine_box.visible
+	_report(m.is_full() and p.building == "depot" and d.visible and not p.setting.visible and not p.engine.visible
 			and d._level.text == "기사 Lv.3" and d._xp_bar.value == xp3 and d._xp_bar.max_value == need3
 			and d._xp.text == "경험치 %d / %d" % [xp3, need3] and d._points.text.contains("포인트 2")
 			and d._quest_head.text == "다음 할 일 · 끝낸 것 1/%d" % Quest.count(b) and d._quest_name.text == "배송 20건"
 			and d._quest_desc.text == Fmt.quest_desc("parcels_20") and d._quest_desc.visible
 			and d._quest_progress.text == "진행 3/20 · 보상 +%s원 · 경험치 +%d" % [Fmt.money(q["money"]), q["xp"]],
 			"② [%s] 화면: '%s', 막대 %d/%d, '%s', '%s', '%s' / '%s' / '%s' / '%s'" % [
-			p.building_buttons["depot"].text, d._level.text, d._xp_bar.value, d._xp_bar.max_value, d._xp.text, d._points.text,
+			p._tab_name.text, d._level.text, d._xp_bar.value, d._xp_bar.max_value, d._xp.text, d._points.text,
 			d._quest_head.text, d._quest_name.text, d._quest_desc.text, d._quest_progress.text])
 
 	# ③ 할 일 끝 (창고 확장 Lv.2를 진짜 클릭으로 삼) → 돈 −가격 +보상, 알림, 다음 할 일로   ⑨ 산 직후 저장
@@ -179,23 +179,21 @@ func _run() -> void:
 	_click(n_btn.get_global_rect().get_center())
 	var after_upgrade: int = m.state.quest_index
 	m.set_process(true)
-	# 강화 (+0 → +1, 첫 엔진 강화): 튜닝숍 [엔진 강화]
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())
-	await _frames(2)
-	_click(p.engine_tab_button.get_global_rect().get_center())
+	# 강화 (+0 → +1, 첫 엔진 강화): 정비소 [강화]
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	m.state.quest_index = _qi(b, "first_enhance")
 	m.state.truck(0).star = 0
 	m.state.money = RICH
 	m.suspense_scale = 0.05
 	await _frames(3)
 	m.set_process(false)
-	_click(p._enhance_button.get_global_rect().get_center())
+	_click(p.engine._enhance_button.get_global_rect().get_center())
 	await _until(func(): return not m.enhancing, 5.0)
 	var after_enhance: int = m.state.quest_index
 	var star_after: int = m.state.truck(0).star
 	m.set_process(true)
 	# 세팅 돌리기 (첫 세팅)
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	m.state.quest_index = _qi(b, "first_setting")
 	await _frames(3)
 	m.set_process(false)
@@ -210,7 +208,7 @@ func _run() -> void:
 	_click(p.setting.keep_button.get_global_rect().get_center())
 
 	# ⑧ 다 끝나면 "다음 할 일 없음"
-	_click(p.building_buttons["depot"].get_global_rect().get_center())
+	await Walk.open_building(self, m, "depot")
 	m.state.quest_index = Quest.count(b)
 	await _frames(3)
 	_report(d._quest_name.text == "다음 할 일 없음" and not d._quest_desc.visible and not d._quest_progress.visible
@@ -378,10 +376,10 @@ func _check_en(b: Balance) -> void:
 	var names_ok := true
 	for q: Dictionary in b.quests:
 		names_ok = names_ok and texts.has(Fmt.quest_name(q["id"])) and texts.has(Fmt.quest_desc(q["id"]))
-	_report(p.driver.visible and p.building_buttons["depot"].text == "Depot" and names_ok and bad.is_empty() and bad_lines.is_empty()
+	_report(p.driver.visible and p._tab_name.text == "Depot" and names_ok and bad.is_empty() and bad_lines.is_empty()
 			and max_notice.contains("Max level"),
 			"⑩ en에서도 [%s] 화면이 뜨고, 할 일 전부 이름·설명과 알림 포함 보이는 글자 %d개에 한글·키 없음 %s, 운전 화면 줄 %s" % [
-			p.building_buttons["depot"].text, texts.size(), bad, bad_lines])
+			p._tab_name.text, texts.size(), bad, bad_lines])
 	print("    en 알림: '%s'" % m.town._notice.text.replace("\n", " / "))
 	m.state.driver_level = 7
 	m.state.quest_index = _qi(b, "warehouse_2")

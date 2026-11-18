@@ -196,7 +196,7 @@ func _ready() -> void:
 	set_ui_scale(_scale)
 
 
-## 크기 배수 (1 = v0 패널). garage_panel.gd가 같이 부른다
+## 크기 배수 (1 = v0 패널). shop.gd가 같이 부른다
 ## 한 번만 넣는 글자 (언어를 바꾸면 main.gd가 다시 부름). 바뀌는 글자는 refresh가 매 프레임
 func retranslate() -> void:
 	ability_page_button.text = tr("DRIVER_PAGE_ABILITY")
@@ -457,7 +457,7 @@ func _label(parent: Node, font_size: int, color: Color) -> Label:
 	return l
 
 
-## 한 줄에서 하나만 눌린 채로 있는 버튼 ([능력치] [창고·할 일]. garage_panel.gd 건물 줄과 같은 모양)
+## 한 줄에서 하나만 눌린 채로 있는 버튼 ([능력치] [창고·할 일]. shop.gd 탭 줄과 같은 모양)
 func _toggle(parent: Node, text: String, group: ButtonGroup) -> Button:
 	var b := _button(parent, text, Feel.SETTING_TAB_SIZE)
 	b.toggle_mode = true

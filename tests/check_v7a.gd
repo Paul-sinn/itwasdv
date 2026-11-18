@@ -103,9 +103,9 @@ func _run() -> void:
 			short_text, armed_text, Feel.AGENCY_FOUND_ARM_SECONDS, Fmt.money(price), d._agency.text, saved.company_stage if saved != null else "없음"])
 
 	# ② 트럭 탭: 1대면 없음 → 보조 트럭 1대 (준비) → 탭 2개 → [2호차] 누르면 그 트럭 단계·세팅, [강화]·[돌리기]가 그 트럭에
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())
+	await Walk.open_building(self, m, "tuning")
 	await _frames(2)
-	_click(p.engine_tab_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
 	var one_ok: bool = not p._truck_row.is_visible_in_tree()
 	m.state.money = Company.helper_price(b, m.state)
@@ -120,21 +120,21 @@ func _run() -> void:
 	await _frames(3)
 	var tabs := _shown_buttons(p.truck_buttons)
 	var two_ok: bool = p._truck_row.is_visible_in_tree() and tabs == ["내 트럭", "2호차"] and p.truck_buttons[0].button_pressed \
-			and p._title.text == "엔진 +7"
+			and p.engine._title.text == "엔진 +7"
 	_click(p.truck_buttons[1].get_global_rect().get_center())
 	await _frames(2)
-	var title1: String = p._title.text
-	var hourly_ok: bool = p._income.text.begins_with("시간당 %s원" % Fmt.money(int(Trip.hourly_income(b, m.state, 1))))
+	var title1: String = p.engine._title.text
+	var hourly_ok: bool = p.engine._income.text.begins_with("시간당 %s원" % Fmt.money(int(Trip.hourly_income(b, m.state, 1))))
 	var money0: int = m.state.money
 	var cost1 := Economy.enhance_cost(b, 3, m.state)
 	m.suspense_scale = 0.01
-	_click(p._enhance_button.get_global_rect().get_center())
+	_click(p.engine._enhance_button.get_global_rect().get_center())
 	await _until(func(): return not m.enhancing, 5.0)
 	await _frames(2)
 	var pressed1: int = t1.success_count + t1.fail_count + t1.destroy_count
 	var pressed0: int = t0.success_count + t0.fail_count + t0.destroy_count
 	var enhance_ok: bool = title1 == "엔진 +3" and pressed1 == 1 and pressed0 == 0 and t0.star == 7 and m.state.money == money0 - cost1
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	await _frames(2)
 	var st = p.setting
 	var grade1_text: String = st._grade.text
@@ -160,7 +160,7 @@ func _run() -> void:
 	st = p.setting
 	m.state.money = price + 50000000
 	await Walk.open_building(self, m, "tuning")
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	await _frames(2)
 	var tire: Button = st.part_buttons["tire"]
 	var lock_text: String = st._lock_note.text
@@ -280,9 +280,9 @@ func _run() -> void:
 	texts.append(d._agency.text)
 	texts.append_array(m.town.notices_shown + m.town._notice_queue)
 	m.state.company_stage = 0   # 준비: 잠김 글을 보려고 잠깐 개인 기사로
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())
+	await Walk.open_building(self, m, "tuning")
 	await _frames(2)
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	await _frames(2)
 	texts.append(p.setting._lock_note.text)
 	texts.append(p.setting.part_buttons["tire"].text)
@@ -364,19 +364,19 @@ func _check_fits(m: Node, b: Balance) -> Array:
 	tp["grade"] = 3
 	tp["lines"] = ["junk_scent", "junk_radio", "maint_cut"]
 	tp["pending"] = { "grade": 4, "lines": ["junk_scent", "junk_radio", "junk_cupholder"] }
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())
+	await Walk.open_building(self, m, "tuning")
 	await _frames(2)
 	_click(p.truck_buttons[2].get_global_rect().get_center())
 	await _frames(2)
 	for size: Vector2i in FIT_SIZES:
 		root.size = size
 		await _frames(3)
-		_click(p.engine_tab_button.get_global_rect().get_center())
+		await Walk.open_tab(self, m, "car_center", "enhance")
 		p.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, tr("RESULT_DESTROY_NOTE") % [b.broken_drop_to, 0])   # 준비: 결과 두 줄
 		await _frames(3)
-		_fit(m, bad, "강화 칸", size, p._truck_row.is_visible_in_tree() and p._master_line.is_visible_in_tree() and s.active_bonus == _longest_bonus(b) and p._danger_note.visible \
-				and p._wait.visible and p.to_car_button.visible and p._title.text == tr("GARAGE_TITLE") % 18)
-		_click(p.setting_tab_button.get_global_rect().get_center())
+		_fit(m, bad, "강화 칸", size, p._truck_row.is_visible_in_tree() and p.engine._master_line.is_visible_in_tree() and s.active_bonus == _longest_bonus(b) and p.engine._danger_note.visible \
+				and p.engine._wait.visible and p.engine.to_car_button.visible and p.engine._title.text == tr("GARAGE_TITLE") % 18)
+		await Walk.open_setting(self, m)
 		await _frames(1)
 		_click(p.setting.part_buttons["tire"].get_global_rect().get_center())
 		await _frames(3)
@@ -571,7 +571,7 @@ func _u2(b: Balance) -> void:
 			and vil.building_at(spot) == "" and not town._rank_label.visible
 	_click(vil.building_rects()["depot"].get_center())
 	await _frames(3)
-	none_ok = none_ok and m.view == m.View.SHOP and not p.building_buttons[Village.OFFICE].is_visible_in_tree()
+	none_ok = none_ok and m.view == m.View.SHOP and p.building == "depot" and not p.office.is_visible_in_tree()
 	_agency_with_helpers(b, m.state, 0)   # 준비: 창업 (창업 클릭은 U1 ①)
 	await _frames(3)
 	await Walk.to_village(self, m)
@@ -581,15 +581,15 @@ func _u2(b: Balance) -> void:
 	_click(spot)
 	await _frames(3)
 	var open_ok: bool = m.view == m.View.SHOP and p.building == Village.OFFICE and o.is_visible_in_tree() and p._npc_name.text == "사무실 실장"
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())
+	await Walk.open_building(self, m, "tuning")
 	await _frames(2)
-	_click(p.building_buttons[Village.OFFICE].get_global_rect().get_center())
+	await Walk.open_building(self, m, Village.OFFICE)
 	await _frames(2)
-	open_ok = open_ok and p.building_buttons[Village.OFFICE].is_visible_in_tree() and p.building_buttons[Village.OFFICE].text == "사무실" \
+	open_ok = open_ok and p.building == Village.OFFICE and p._tab_name.text == "사무실" \
 			and o.is_visible_in_tree() and not p.driver.visible
 	var overlap: Array = await _office_overlaps(m)
 	_report(none_ok and shown_ok and open_ok and overlap.is_empty(),
-			"U2 ① 창업 전: 마을·큰 화면 건물 줄에 사무실 없음 (그 자리 눌러도 그대로) / 창업 뒤: 마을에 '사무실' (캔버스 안), 마을 클릭·건물 줄 [사무실] → 사무실 화면, 큰 화면 %d가지에서 다른 건물·전화 아이콘·처음 말풍선·구석 줄·[작게]·[설정]과 안 겹침 %s" % [
+			"U2 ① 창업 전: 마을에 사무실 없음 (그 자리 눌러도 그대로) / 창업 뒤: 마을에 '사무실' (캔버스 안), 마을 클릭 → 사무실 가게 (다른 가게에 갔다 와도), 큰 화면 %d가지에서 다른 건물·전화 아이콘·처음 말풍선·구석 줄·[작게]·[설정]과 안 겹침 %s" % [
 			FIT_SIZES.size(), overlap])
 
 	# ② [트럭] 칸: 모자라면 꺼짐 + 모자란 금액 → 사기 → 돈 −값·트럭 +1·저장·운전 장면 트럭 → 다 사면 "더 살 수 없어요"
@@ -729,7 +729,7 @@ func _u2(b: Balance) -> void:
 				_click(o.page_buttons[pg].get_global_rect().get_center())
 				await _frames(2)
 				texts.append_array(_visible_texts(o))
-			texts.append_array([m.panel._npc_name.text, m.panel._npc_hello.text, m.panel.building_buttons[Village.OFFICE].text,
+			texts.append_array([m.panel._npc_name.text, m.panel._talk.text, m.panel._tab_name.text,
 					m.village._signs[Village.OFFICE].text, m.town._rank_label.text])
 			_max_out(b, m.state)
 			Engine.time_scale = 1.0
@@ -899,29 +899,28 @@ func _u3(b: Balance) -> void:
 	s.money = 1000
 	await _frames(2)
 	await Walk.open_building(self, m, "tuning")
-	_click(p.engine_tab_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
 	var cost := Economy.enhance_cost(b, 5, s)
-	var got := { "강화": p._wait.text }
+	var got := { "강화": p.engine._wait.text }
 	var want := { "강화": tr("GARAGE_SHORT_WAIT") % _wait_for(b, s, cost) }
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	await _frames(1)
 	_click(p.setting.part_buttons["cargo_box"].get_global_rect().get_center())
 	await _frames(2)
 	var rc := Setting.roll_cost(b, s.truck(0).part("cargo_box")["grade"], s)
 	got["세팅"] = p.setting._wait.text
 	want["세팅"] = tr("SETTING_SHORT") % [Fmt.money(rc - 1000), _wait_for(b, s, rc)]
-	_click(p.building_buttons["depot"].get_global_rect().get_center())
+	await Walk.open_building(self, m, "depot")
 	await _frames(2)
 	_click(p.driver.depot_page_button.get_global_rect().get_center())
 	await _frames(2)
 	var wp := Depot.price(b, s, "warehouse")
 	got["창고"] = p.driver._waits["warehouse"].text
 	want["창고"] = tr("DEPOT_SHORT") % [Fmt.money(wp - 1000), _wait_for(b, s, wp)]
-	_click(p.building_buttons["car_center"].get_global_rect().get_center())
-	await _frames(2)
+	await Walk.open_tab(self, m, "car_center", "store")
 	var sp := Economy.spare_price(b)
-	got["카센터"] = p._car_wait.text
+	got["카센터"] = p.engine._car_wait.text
 	want["카센터"] = tr("CAR_SHORT") % [Fmt.money(sp - 1000), _wait_for(b, s, sp)]
 	var net := Company.hourly_net(b, s)
 	_report(got == want and net != Trip.hourly_income(b, s, 0),

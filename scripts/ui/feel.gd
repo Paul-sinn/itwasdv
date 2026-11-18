@@ -169,11 +169,19 @@ const HINT_POS := Vector2(156, 74)
 const HINT_TAIL_TIP := Vector2(156, 102)
 const HINT_TAIL_HALF := 5.0
 
-# --- v10a: 가게 화면 (지금 건물 화면을 그대로 띄우고, 왼쪽 절반은 NPC 자리 도형. 새 가게 틀은 v10c) ---
-const SHOP_NPC_RECT := Rect2(70, 70, 90, 150)    ## NPC 자리 (캔버스 좌표)
-const SHOP_COUNTER := Rect2(0, 200, 240, 70)     ## 카운터
+# --- v10c: 가게 틀 (shop.gd. 왼쪽 240 = 배경 + NPC + 대화창, 오른쪽 240 = 메뉴 판). 캔버스 좌표 [초안] ---
+const SHOP_PAD := 4.0                            ## 메뉴 판·대화창과 캔버스 가장자리 사이
+const SHOP_DIALOG_H := 66.0                      ## 대화창 높이 (글이 길면 위로 커짐)
+const SHOP_DIALOG_PAD := 0.6                     ## 대화창 안 여백 = 차고 여백의 몇 배
+const COLOR_SHOP_DIALOG_BG := Color(0.08, 0.09, 0.12, 0.88)
+const SHOP_TALK_SECONDS := 1.6                   ## 들어가서 잡담 → 용건 멘트까지 (진짜 초)
+const SHOP_BG_DARKEN := 0.55                     ## 그림이 없을 때 배경 = 건물 색을 이만큼 어둡게
+const SHOP_NPC_SIZE := Vector2(140, 160)         ## 그림이 없을 때 NPC 네모 (바닥 가운데)
+const SHOP_NPC_FACE := Rect2(50, 16, 40, 40)     ## 그림이 없을 때 얼굴 자리 (NPC 네모 안)
+const SHOP_COUNTER := Rect2(0, 220, 240, 50)     ## 그림이 없을 때 카운터
 const COLOR_SHOP_NPC := Color(0.20, 0.20, 0.24)
 const COLOR_SHOP_COUNTER := Color(0.36, 0.26, 0.18)
+const COLOR_SHOP_BOARD_BACK := Color(0.06, 0.07, 0.09)   ## 메뉴 판 뒤 캔버스 바탕
 
 # --- 글자 크기 (작은 화면 기준) ---
 const HUD_FONT_SIZE := 13        ## 구석 "+N"·돈
@@ -320,7 +328,7 @@ const COLOR_NAME_TAG := Color(1.0, 0.95, 0.75)
 const NPC_FACE_SIZE := 34.0
 const NPC_FACE_COLORS := {
 	"tuning": Color(0.85, 0.62, 0.45), "depot": Color(0.55, 0.70, 0.90), "car_center": Color(0.75, 0.80, 0.55),
-	"office": Color(0.80, 0.70, 0.95),
+	"office": Color(0.80, 0.70, 0.95), "wrap": Color(0.95, 0.70, 0.60),
 	"master": Color(0.40, 0.90, 1.0), "insurer": Color(0.55, 0.85, 1.0), "magician": Color(0.74, 0.45, 1.0), "dealer": Color(0.80, 0.62, 0.35),
 }
 

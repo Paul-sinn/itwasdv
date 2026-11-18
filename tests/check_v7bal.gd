@@ -179,26 +179,26 @@ func _visitors(b: Balance) -> void:
 
 	# ② 가입한 날 강화 칸: +17 할인 비용만 → +18 보험료 줄·합계·N번 → 스페어 0개로 눌러 퍼짐 → "보험 덕분에"
 	await Walk.open_building(self, m, "tuning")
-	_click(p.engine_tab_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	t.star = 17
 	m.state.spares = 0
 	var cost17 := Economy.enhance_cost(b, 17, m.state)
 	m.state.money = cost17 * 10
 	await _frames(2)
-	var line17: String = p._cost.text
-	var ok17: bool = cost17 == roundi(Economy.base_enhance_cost(b, 17) * (1.0 - b.partner_discount)) and not p._insure.visible \
+	var line17: String = p.engine._cost.text
+	var ok17: bool = cost17 == roundi(Economy.base_enhance_cost(b, 17) * (1.0 - b.partner_discount)) and not p.engine._insure.visible \
 			and line17 == "비용 %s원 (제휴 할인 %s)" % [Fmt.money(cost17), Fmt.percent(b.partner_discount)] and Enhance.insure_fee(m.state, b, 0) == 0
 	t.star = 18
 	var cost := Economy.enhance_cost(b, 18, m.state)
 	var fee := Enhance.insure_fee(m.state, b, 0)
 	m.state.money = (cost + fee) * 2 + 1
 	await _frames(2)
-	var line18: String = p._insure.text
-	var ok18: bool = fee > 0 and fee == roundi(Economy.base_enhance_cost(b, 18) * b.destroy[18] * b.insure_fee_mult) and p._insure.is_visible_in_tree() \
+	var line18: String = p.engine._insure.text
+	var ok18: bool = fee > 0 and fee == roundi(Economy.base_enhance_cost(b, 18) * b.destroy[18] * b.insure_fee_mult) and p.engine._insure.is_visible_in_tree() \
 			and line18 == "보험 가입 중 · 보험료 +%s원 · 합계 %s원" % [Fmt.money(fee), Fmt.money(cost + fee)] \
-			and p._cost.text == "비용 %s원 (제휴 할인 %s)" % [Fmt.money(cost), Fmt.percent(b.partner_discount)] \
-			and p._danger.text == "보험: 퍼져도 단계 유지" and Economy.tries(m.state, b, 0) == 2 and p._tries.text == "지금 돈이면 2번 시도 가능" \
-			and not p._enhance_button.disabled and not p._danger_note.visible
+			and p.engine._cost.text == "비용 %s원 (제휴 할인 %s)" % [Fmt.money(cost), Fmt.percent(b.partner_discount)] \
+			and p.engine._danger.text == "보험: 퍼져도 단계 유지" and Economy.tries(m.state, b, 0) == 2 and p.engine._tries.text == "지금 돈이면 2번 시도 가능" \
+			and not p.engine._enhance_button.disabled and not p.engine._danger_note.visible
 	var c18 := Enhance.chances(b, 18)   # 새 트럭 (세팅·명장 없음) = 굴리는 확률
 	var lo: float = c18["success"]
 	var hi: float = lo + c18["destroy"]
@@ -208,7 +208,7 @@ func _visitors(b: Balance) -> void:
 	var saved_text: String = p._result.text
 	_report(ok17 and ok18 and saved_text == "보험 덕분에 살았어요! (+18 그대로)" and t.star == 18 and m.state.spares == 0 and money0 - m.state.money == cost + fee,
 			"② 가입한 날 강화 칸: +17 '%s' (보험료 줄 없음) / +18 '%s' · '%s' · '%s', 스페어 0개로 눌러 퍼짐 → '%s', 빠진 돈 %s원 = 할인 비용 + 보험료" % [
-			line17, p._cost.text, line18, p._tries.text, saved_text, Fmt.money(money0 - m.state.money)])
+			line17, p.engine._cost.text, line18, p.engine._tries.text, saved_text, Fmt.money(money0 - m.state.money)])
 
 	# ③ 다음 날 보험사 (복구 보험, 가입 안 함): 이벤트 글 → 강화 칸 설명 줄 → 퍼짐 → "+17에서 다시"
 	m.now_local_override = now + DAY
@@ -220,17 +220,17 @@ func _visitors(b: Balance) -> void:
 	var want_rec := "오늘 이벤트 · 복구 보험: 가입 안 해도 오늘 퍼지면 +%d 대신 +%d에서 다시" % [b.broken_drop_to, b.recovery_star]
 	var rec_dialog: bool = d.is_visible_in_tree() and d._effect.text == want_rec and d.yes_button.is_visible_in_tree()
 	_click(d.no_button.get_global_rect().get_center())
-	await Walk.open_building(self, m, "tuning")
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	t.star = 18
 	m.state.spares = 1
 	cost = Economy.enhance_cost(b, 18, m.state)
 	m.state.money = cost * 3
 	await _frames(2)
-	var rec_note: String = p._danger_note.text
-	var rec_panel: bool = not p._insure.visible and p._cost.text == "비용 %s원" % Fmt.money(cost) \
+	var rec_note: String = p.engine._danger_note.text
+	var rec_panel: bool = not p.engine._insure.visible and p.engine._cost.text == "비용 %s원" % Fmt.money(cost) \
 			and rec_note == "퍼지면 스페어 엔진 1개를 자동으로 써서 +%d로 (트럭은 계속 달림)\n오늘은 복구 보험: 가입 안 해도 퍼지면 +%d에서 다시" % [
 				Enhance.drop_to(m.state, b, 0), b.recovery_star] and Enhance.drop_to(m.state, b, 0) == b.recovery_star \
-			and p._danger.text.begins_with("퍼질 확률")
+			and p.engine._danger.text.begins_with("퍼질 확률")
 	m.rng.seed = _seed_for(func(r1: float, _r2: float): return r1 >= lo and r1 < hi)
 	await _press_enhance(m)
 	var rec_result: String = p._result_note.text
@@ -254,18 +254,18 @@ func _visitors(b: Balance) -> void:
 	var dealer_dialog: bool = d.is_visible_in_tree() and d._name.text == "중고 부품상" and d._line.text == "좋은 물건 하나 들고 왔어. 선물이야." \
 			and d._effect.text == want_gift and d.close_button.is_visible_in_tree() and not d.yes_button.is_visible_in_tree()
 	_click(d.close_button.get_global_rect().get_center())
-	await Walk.open_building(self, m, "tuning")
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	cost = Economy.enhance_cost(b, 18, m.state)
 	m.state.money = cost * 3
 	await _frames(2)
-	var pb = p.premium_button
-	var before_ok: bool = p._spares.text == "스페어 엔진 0개 · 고급 1개" and pb.is_visible_in_tree() and not pb.button_pressed \
-			and p._enhance_button.disabled and p._wait.text == tr("GARAGE_NEED_SPARE")
+	var pb = p.engine.premium_button
+	var before_ok: bool = p.engine._spares.text == "스페어 엔진 0개 · 고급 1개" and pb.is_visible_in_tree() and not pb.button_pressed \
+			and p.engine._enhance_button.disabled and p.engine._wait.text == tr("GARAGE_NEED_SPARE")
 	_click(pb.get_global_rect().get_center())
 	var saved_p = _saved_state(b)
 	await _frames(2)
-	var on_ok: bool = m.state.use_premium and pb.button_pressed and saved_p != null and saved_p.use_premium and not p._enhance_button.disabled \
-			and p._danger_note.text == "퍼지면 고급 스페어 엔진(1개 있음)을 먼저 써서 +%d로 (트럭은 계속 달림)" % b.premium_drop_to
+	var on_ok: bool = m.state.use_premium and pb.button_pressed and saved_p != null and saved_p.use_premium and not p.engine._enhance_button.disabled \
+			and p.engine._danger_note.text == "퍼지면 고급 스페어 엔진(1개 있음)을 먼저 써서 +%d로 (트럭은 계속 달림)" % b.premium_drop_to
 	m.rng.seed = _seed_for(func(r1: float, _r2: float): return r1 >= lo and r1 < hi)
 	await _press_enhance(m)
 	var prem_result: String = p._result_note.text
@@ -287,7 +287,7 @@ func _visitors(b: Balance) -> void:
 			and not d._rule.visible
 	_click(d.close_button.get_global_rect().get_center())
 	await Walk.open_building(self, m, "tuning")
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	await _frames(3)
 	var st = p.setting
 	var up_mag: String = st._up.text
@@ -448,7 +448,7 @@ func _lang_and_fit(b: Balance) -> void:
 				texts.append(d._status.text)
 				_click(d.close_button.get_global_rect().get_center())
 				await Walk.open_building(self, m, "tuning")
-				_click(p.engine_tab_button.get_global_rect().get_center())
+				await Walk.open_tab(self, m, "car_center", "enhance")
 				t.star = 18
 				m.state.premium_spares = 1   # 준비: [고급 스페어 쓰기]가 보이게
 				m.state.money = 1
@@ -472,7 +472,7 @@ func _lang_and_fit(b: Balance) -> void:
 		await _frames(2)
 		_click(d.no_button.get_global_rect().get_center())
 		await Walk.open_building(self, m, "tuning")
-		_click(p.engine_tab_button.get_global_rect().get_center())
+		await Walk.open_tab(self, m, "car_center", "enhance")
 		t.star = 18
 		m.state.spares = 0
 		m.state.premium_spares = 1
@@ -481,7 +481,7 @@ func _lang_and_fit(b: Balance) -> void:
 		await _frames(2)
 		texts.append_array(_visible_texts(p))
 		await _fit_engine(m, b, fit[locale], "복구 보험 + 스페어 없음")
-		_click(p.setting_tab_button.get_global_rect().get_center())
+		await Walk.open_setting(self, m)
 		await _frames(2)
 		texts.append(tr("SETTING_MAGICIAN") % "2")
 		for key in ["RESULT_DESTROY_PREMIUM", "RESULT_DESTROY_RECOVERY"]:
@@ -517,7 +517,7 @@ func _fit_engine(m: Node, b: Balance, bad: Array, what: String) -> void:
 		root.size = size
 		await _frames(3)
 		var pr: Rect2 = p.get_global_rect()
-		var shown: bool = p.premium_button.is_visible_in_tree() and (p._insure.is_visible_in_tree() if what == "보험료 줄" else p.to_car_button.is_visible_in_tree())
+		var shown: bool = p.engine.premium_button.is_visible_in_tree() and (p.engine._insure.is_visible_in_tree() if what == "보험료 줄" else p.engine.to_car_button.is_visible_in_tree())
 		if not shown or not m.canvas_rect.encloses(pr) or pr.intersects(m.back_button.get_global_rect()) \
 				or pr.intersects(m.small_button.get_global_rect()) or pr.intersects(m.settings_button.get_global_rect()):
 			bad.append("강화 칸 %s %s %s" % [what, size, pr])
@@ -579,7 +579,7 @@ func _ring(m: Node) -> void:
 
 ## 차고 [강화] 진짜 클릭 → 결과가 나올 때까지
 func _press_enhance(m: Node) -> void:
-	_click(m.panel._enhance_button.get_global_rect().get_center())
+	_click(m.panel.engine._enhance_button.get_global_rect().get_center())
 	await _until(func(): return not m.enhancing, 5.0)
 	await _frames(1)
 

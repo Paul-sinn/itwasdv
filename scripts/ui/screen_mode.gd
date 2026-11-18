@@ -10,7 +10,7 @@
 ##   open_menu_at_mouse() / signal menu_asked / signal settings_asked (메뉴 "설정") / quit_game()
 ##   static var settings_path: 설정 파일 위치. 확인 스크립트는 main을 만들기 전에 바꾼다 (진짜 설정을 안 건드리게)
 ## 화면 없음(headless 테스트): 창은 안 건드리고 값·신호·설정 저장만. 끌기는 small_pos만 바뀜
-## Esc → 작은 창, 알림 영역 아이콘 → 큰 화면 (이미 큰 화면이면 앞으로 가져오기)
+## (Esc는 v10c부터 main.gd: 한 단계 뒤로) 알림 영역 아이콘 → 큰 화면 (이미 큰 화면이면 앞으로 가져오기)
 extends Node
 
 const DesktopWindow = preload("res://scripts/ui/desktop_window.gd")
@@ -312,10 +312,3 @@ func _on_tray_full() -> void:
 		return
 	enter_full()
 
-
-## Esc → 작은 창
-func _unhandled_input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and mode == Mode.FULL:
-		enter_small()
-		get_viewport().set_input_as_handled()

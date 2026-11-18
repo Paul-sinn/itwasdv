@@ -127,31 +127,31 @@ func _language() -> void:
 	_click(d.ability_page_button.get_global_rect().get_center())
 	await _frames(3)
 	var ko_built: bool = not d.record.stat_values.is_empty() and not d._ability_descs.is_empty() and _hangul.search(d._builds.text) != null
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(3)
-	var ko_shop: String = p.engine_tab_button.text
+	var ko_shop: String = p.tab_buttons["enhance"].text
 	_click(m.settings_button.get_global_rect().get_center())
 	await _frames(2)
 	_click(m.settings.pref_buttons["ui/locale"]["en"].get_global_rect().get_center())
 	await _frames(2)
 
-	# 열린 채로: 설정 창, 운전 화면 글자(단계·돈·레벨·할 일 줄), 튜닝숍 (설정 창 뒤)
+	# 열린 채로: 설정 창, 운전 화면 글자(단계·돈·레벨·할 일 줄), 정비소 [강화] (설정 창 뒤)
 	var st = m.settings
 	var set_texts := _visible_texts(st)
 	var corner := [m.town._star_label.text, m.town._money_label.text, m.town._level_label.text, m.town._quest_label.text]
 	var shop := _visible_texts(p)
 	var now_ok: bool = TranslationServer.get_locale() == "en" and st.visible and st.pref_buttons["ui/locale"]["en"].button_pressed \
 			and st.close_button.text == "Close" and m.settings_button.text == "Settings" and m.town._money_label.text == "₩12K" \
-			and p.engine_tab_button.text != ko_shop and p.engine_tab_button.text == tr("GARAGE_TAB_ENGINE")
+			and p.tab_buttons["enhance"].text != ko_shop and p.tab_buttons["enhance"].text == tr("SHOP_TAB_ENHANCE")
 	var bad := (set_texts + corner + shop).filter(func(t): return _untranslated(t, true))
 	_report(ko_built and now_ok and bad.is_empty() and set_texts.size() > 20 and shop.size() > 8,
-			"② [설정] [%s] → 그 자리에서 영어: 설정 창 %d개, 운전 화면 글자 %s, 튜닝숍 %d개 글자에 한글·키 없음 %s" % [
+			"② [설정] [%s] → 그 자리에서 영어: 설정 창 %d개, 운전 화면 글자 %s, 정비소 %d개 글자에 한글·키 없음 %s" % [
 			st.pref_buttons["ui/locale"]["en"].text, set_texts.size(), corner, shop.size(), bad])
 
 	# 한국어로 만들어 둔 물류센터 [능력치]·[기록]도 영어로
 	_click(st.close_button.get_global_rect().get_center())
 	await _frames(2)
-	_click(p.building_buttons["depot"].get_global_rect().get_center())
+	await Walk.open_building(self, m, "depot")
 	await _frames(3)
 	var depot := _visible_texts(p)
 	_click(d.record_page_button.get_global_rect().get_center())
@@ -178,9 +178,9 @@ func _language() -> void:
 	_click(m.settings.pref_buttons["ui/locale"]["ko"].get_global_rect().get_center())
 	await _frames(2)
 	var back: bool = TranslationServer.get_locale() == "ko" and m.settings_button.text == "설정" and m.town._money_label.text == "1.2만원" \
-			and m.settings.close_button.text == "닫기" and m.panel.engine_tab_button.text == ko_shop
-	_report(kept and back, "② 다시 켜도 영어 (구석 '%s'), [%s] → 다시 한국어 ('%s', 튜닝숍 '%s')" % [
-			"₩12K" if kept else "?", m.settings.pref_buttons["ui/locale"]["ko"].text, m.settings_button.text, m.panel.engine_tab_button.text])
+			and m.settings.close_button.text == "닫기" and m.panel.tab_buttons["enhance"].text == ko_shop
+	_report(kept and back, "② 다시 켜도 영어 (구석 '%s'), [%s] → 다시 한국어 ('%s', 정비소 탭 '%s')" % [
+			"₩12K" if kept else "?", m.settings.pref_buttons["ui/locale"]["ko"].text, m.settings_button.text, m.panel.tab_buttons["enhance"].text])
 	await _close(m)
 
 

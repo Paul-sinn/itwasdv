@@ -1,6 +1,6 @@
 ## 큰 화면 차고 자동 확인 (v1 3단계 → v3 U2 ② → v10a 창 틀): 진짜 게임 화면(main.tscn)에 진짜 키·마우스 입력을 넣어서 확인한다.
 ## - 작은 창: 차고 안 보임, 치트 F1~F6, "+돈"·"스페어 엔진 +1" 글자가 180x270 안, 복귀 팝업은 큰 화면을 열 때
-## - 작은 창 → 마을 → 튜닝숍 클릭 → 큰 화면 건물 화면 (차고 + [설정] + [작게])
+## - 작은 창 → 마을 → 정비소 클릭 → 큰 화면 가게 (v10c 정비소 [강화]·[상점] + [설정] + [작게])
 ## - ② +0~+29 강화 비용이 Economy.enhance_cost와 같음, 스페어 개수 표시,
 ##   +18에서 스페어 0이면 강화 버튼 꺼짐 + 이유 글, 스페어를 사면(진짜 클릭) 켜짐,
 ##   퍼지면 스페어 −1·+15·통계 +1·트럭 계속 달림, 강화 직후 저장
@@ -126,26 +126,24 @@ func _run() -> void:
 		var r := Rect2(l.position, l.get_combined_minimum_size())
 		_check(small_win.encloses(r) and r.position.y - float(l.get_meta(&"rise")) >= -0.5, "작은 창 '%s' 글자가 창 밖으로 나감: %s" % [l.text, r])
 
-	# 2) 작은 창 → 마을 → 튜닝숍 클릭 → 큰 화면 튜닝숍
-	await Walk.open_building(self, m, "tuning")
-	_check(m.screen.mode == ScreenMode.Mode.FULL, "마을 튜닝숍을 클릭했는데 큰 화면이 아님")
-	_check(p.visible and p.building == "tuning" and m.small_button.visible and m.settings_button.visible, "큰 화면인데 튜닝숍/[작게]/[설정]이 안 보임")
+	# 2) 작은 창 → 마을 → 정비소 클릭 → 큰 화면 정비소 [강화] (v10c)
+	await Walk.open_tab(self, m, "car_center", "enhance")
+	_check(m.screen.mode == ScreenMode.Mode.FULL, "마을 정비소를 클릭했는데 큰 화면이 아님")
+	_check(p.visible and p.building == "car_center" and m.small_button.visible and m.settings_button.visible, "큰 화면인데 정비소/[작게]/[설정]이 안 보임")
 	m.state.money = 0
 	await _frames(1)
-	_check(p._enhance_button.visible and p._enhance_button.disabled, "0원인데 강화 버튼이 눌림 상태")
-	_check(p._wait.visible and p._wait.text.begins_with("강화 비용 부족 · 약 "), "돈 모자랄 때 '강화 비용 부족 · 약 N분 뒤 가능'이 없음: '%s'" % p._wait.text)
-	# 스페어 사기 버튼은 카센터 화면에 (v6a)
-	_click(p.building_buttons["car_center"].get_global_rect().get_center())
-	await _frames(2)
-	_check(p._spare_button.is_visible_in_tree() and p._spare_button.disabled, "0원인데 카센터 스페어 사기 버튼이 눌림 상태")
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())
-	await _frames(2)
+	_check(p.engine._enhance_button.visible and p.engine._enhance_button.disabled, "0원인데 강화 버튼이 눌림 상태")
+	_check(p.engine._wait.visible and p.engine._wait.text.begins_with("강화 비용 부족 · 약 "), "돈 모자랄 때 '강화 비용 부족 · 약 N분 뒤 가능'이 없음: '%s'" % p.engine._wait.text)
+	# 스페어 사기 버튼은 정비소 [상점] 탭에 (v10c)
+	await Walk.open_tab(self, m, "car_center", "store")
+	_check(p.engine._spare_button.is_visible_in_tree() and p.engine._spare_button.disabled, "0원인데 정비소 [상점] 스페어 사기 버튼이 눌림 상태")
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	_check(m.canvas_rect == Rect2(DesktopWindow.canvas_rect(full_size, Feel.BIG_CANVAS, DesktopWindow.big_scale(full_size))),
 			"큰 화면 캔버스가 정수배 가운데가 아님: %s" % m.canvas_rect)
 	# 건물 화면 왼쪽(NPC 자리)을 클릭해도 아무 일 없음 (작은 창으로 안 감, 건물 화면도 그대로)
 	_click(m.canvas_rect.position + Vector2(60, 200) * m.canvas_scale)
 	await _frames(2)
-	_check(m.screen.mode == ScreenMode.Mode.FULL and p.building == "tuning" and m.view == m.View.SHOP, "건물 화면 빈 곳을 클릭했더니 화면이 바뀜")
+	_check(m.screen.mode == ScreenMode.Mode.FULL and p.building == "car_center" and m.view == m.View.SHOP, "가게 왼쪽(NPC·대화창)을 클릭했더니 화면이 바뀜")
 	_check_layout("큰 화면 처음")
 
 	# 3) F4로 +0 → +30. 단계마다 비용 = Economy.enhance_cost, 퍼질 수 있으면 스페어 없을 때 이유 글
@@ -154,23 +152,23 @@ func _run() -> void:
 	for star in range(0, b.max_star):
 		_check(t.star == star, "F4 %d번째: 단계 %d (기대 %d)" % [star, t.star, star])
 		var want_cost := tr("GARAGE_COST") % Fmt.money(Economy.enhance_cost(b, star, m.state))
-		if p._cost.text != want_cost:
+		if p.engine._cost.text != want_cost:
 			cost_ok = false
-			print("    +%d 비용 글자 '%s' (기대 '%s')" % [star, p._cost.text, want_cost])
+			print("    +%d 비용 글자 '%s' (기대 '%s')" % [star, p.engine._cost.text, want_cost])
 		var danger: bool = b.destroy[star] > 0.0
-		_check(p._danger.visible == danger and p._danger_note.visible == danger,
+		_check(p.engine._danger.visible == danger and p.engine._danger_note.visible == danger,
 				"+%d: '퍼질 확률'·'퍼지면 스페어로 +15' 표시가 %s여야 함" % [star, "보임" if danger else "숨김"])
-		if danger != (p._wait.visible and p._wait.text == tr("GARAGE_NEED_SPARE") and p._enhance_button.disabled):
+		if danger != (p.engine._wait.visible and p.engine._wait.text == tr("GARAGE_NEED_SPARE") and p.engine._enhance_button.disabled):
 			spare_rule_ok = false
-			print("    +%d 스페어 0개: 버튼 꺼짐 %s, 이유 글 '%s'" % [star, p._enhance_button.disabled, p._wait.text])
-		_check(p._chances.text.contains("성공"), "+%d: 확률 줄이 비어 있음" % star)
+			print("    +%d 스페어 0개: 버튼 꺼짐 %s, 이유 글 '%s'" % [star, p.engine._enhance_button.disabled, p.engine._wait.text])
+		_check(p.engine._chances.text.contains("성공"), "+%d: 확률 줄이 비어 있음" % star)
 		_check(m.canvas_rect.encloses(p.get_global_rect()), "+%d: 차고가 캔버스 밖으로 나감 %s" % [star, p.get_global_rect()])
 		_key(KEY_F4)
 		await _frames(1)
 	_report(cost_ok, "② +0~+%d 강화 비용 글자 = Economy.enhance_cost" % (b.max_star - 1))
 	_report(spare_rule_ok, "② 퍼질 수 있는 단계(+18~)에서만 스페어 0개면 강화 버튼 꺼짐 + 이유 글 '%s'" % tr("GARAGE_NEED_SPARE"))
 	_check(t.star == b.max_star, "F4를 30번 눌렀는데 +30이 아님: %d" % t.star)
-	_check(not p._enhance_button.visible and p._title.text.contains("최대"), "+30인데 강화 버튼이 보이거나 '(최대)'가 없음")
+	_check(not p.engine._enhance_button.visible and p.engine._title.text.contains("최대"), "+30인데 강화 버튼이 보이거나 '(최대)'가 없음")
 	_key(KEY_F4)
 	await _frames(1)
 	_check(t.star == b.max_star, "+30에서 F4를 더 눌렀더니 넘어감: %d" % t.star)
@@ -180,28 +178,26 @@ func _run() -> void:
 	m.state.spares = 0
 	m.state.money = Economy.enhance_cost(b, 18, m.state) + Economy.spare_price(b)
 	await _frames(1)
-	var blocked: bool = p._enhance_button.disabled and p._wait.visible and p._wait.text == tr("GARAGE_NEED_SPARE")
+	var blocked: bool = p.engine._enhance_button.disabled and p.engine._wait.visible and p.engine._wait.text == tr("GARAGE_NEED_SPARE")
 	var before_block: int = t.success_count + t.fail_count + t.destroy_count
-	_click(p._enhance_button.get_global_rect().get_center())
+	_click(p.engine._enhance_button.get_global_rect().get_center())
 	await _frames(2)
 	blocked = blocked and not m.enhancing and t.success_count + t.fail_count + t.destroy_count == before_block
-	_report(blocked and p._spares.text == "스페어 엔진 0개",
-			"② +18 스페어 0개: 강화 버튼 꺼짐 + 이유 글 '%s', 눌러도 강화 안 됨, 개수 표시 '%s'" % [p._wait.text, p._spares.text])
+	_report(blocked and p.engine._spares.text == "스페어 엔진 0개",
+			"② +18 스페어 0개: 강화 버튼 꺼짐 + 이유 글 '%s', 눌러도 강화 안 됨, 개수 표시 '%s'" % [p.engine._wait.text, p.engine._spares.text])
 
-	# 5) 카센터에서 스페어 사기 버튼을 진짜로 클릭 → 스페어 1개, 튜닝숍 강화 버튼 켜짐
-	_click(p.building_buttons["car_center"].get_global_rect().get_center())
+	# 5) 정비소 [상점]에서 스페어 사기 버튼을 진짜로 클릭 → 스페어 1개, [강화] 버튼 켜짐
+	await Walk.open_tab(self, m, "car_center", "store")
+	_check(not p.engine._spare_button.disabled, "+18: 스페어값이 있는데 [상점] 사기 버튼이 꺼짐")
+	_click(p.engine._spare_button.get_global_rect().get_center())
 	await _frames(2)
-	_check(not p._spare_button.disabled, "+18: 스페어값이 있는데 카센터 사기 버튼이 꺼짐")
-	_click(p._spare_button.get_global_rect().get_center())
-	await _frames(2)
-	var car_result: String = p._car_result.text
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())
-	await _frames(2)
+	var car_result: String = p.engine._car_result.text
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	var cost18 := Economy.enhance_cost(b, 18, m.state)
-	_report(m.state.spares == 1 and m.state.money >= cost18 and m.state.money < cost18 + Economy.spare_price(b) and p._spares.text == "스페어 엔진 1개"
-			and not p._enhance_button.disabled and not p._wait.visible and car_result.contains("스페어"),
-			"② 카센터 스페어 사기 클릭 → 스페어 %d개 ('%s'), 돈 −%s, 튜닝숍 강화 버튼 켜짐, 결과 '%s'" % [
-			m.state.spares, p._spares.text, Fmt.money(Economy.spare_price(b)), car_result])
+	_report(m.state.spares == 1 and m.state.money >= cost18 and m.state.money < cost18 + Economy.spare_price(b) and p.engine._spares.text == "스페어 엔진 1개"
+			and not p.engine._enhance_button.disabled and not p.engine._wait.visible and car_result.contains("스페어"),
+			"② 정비소 [상점] 스페어 사기 클릭 → 스페어 %d개 ('%s'), 돈 −%s, [강화] 버튼 켜짐, 결과 '%s'" % [
+			m.state.spares, p.engine._spares.text, Fmt.money(Economy.spare_price(b)), car_result])
 	_check(Save.read_file(TEST_SAVE, b)["state"].spares == 1, "스페어를 산 뒤 바로 저장이 안 됨")
 
 	# 6) 퍼짐: 다음 굴리기가 퍼짐이 나오게 씨앗을 골라 진짜로 클릭 → 스페어 −1, +15, 통계 +1, 트럭 계속 달림
@@ -209,12 +205,12 @@ func _run() -> void:
 	m.suspense_scale = 0.05
 	Engine.time_scale = 0.0
 	_seed_for(Enhance.Result.DESTROY, 18)
-	_click(p._enhance_button.get_global_rect().get_center())
+	_click(p.engine._enhance_button.get_global_rect().get_center())
 	await _until_done()
 	Engine.time_scale = 1.0
 	await _frames(1)
 	var saved = Save.read_file(TEST_SAVE, b)["state"]
-	_report(m.state.spares == 0 and t.star == b.broken_drop_to and t.destroy_count == 1 and p._spares.text == "스페어 엔진 0개"
+	_report(m.state.spares == 0 and t.star == b.broken_drop_to and t.destroy_count == 1 and p.engine._spares.text == "스페어 엔진 0개"
 			and p._result.text == tr("RESULT_DESTROY") and p._result_note.text == tr("RESULT_DESTROY_NOTE") % [b.broken_drop_to, 0],
 			"② 퍼짐 → 스페어 %d개, +%d, 퍼짐 %d번, 결과 '%s' / '%s'" % [m.state.spares, t.star, t.destroy_count, p._result.text, p._result_note.text])
 	_report(saved.truck(0).star == b.broken_drop_to and saved.spares == 0, "강화 직후 저장 (저장 파일: +%d, 스페어 %d개)" % [saved.truck(0).star, saved.spares])
@@ -234,22 +230,22 @@ func _run() -> void:
 	await _frames(3)   # 이유 줄이 사라져 버튼 자리가 바뀜 → 다시 배치된 뒤에 누름
 	for i in 5:
 		var before: int = t.success_count + t.fail_count + t.destroy_count
-		_click(p._enhance_button.get_global_rect().get_center())
+		_click(p.engine._enhance_button.get_global_rect().get_center())
 		await _frames(1)
-		_check(m.enhancing and p._enhance_button.disabled, "%d번째: 누른 뒤 뜸(버튼 잠김)이 없음" % i)
+		_check(m.enhancing and p.engine._enhance_button.disabled, "%d번째: 누른 뒤 뜸(버튼 잠김)이 없음" % i)
 		_check(t.success_count + t.fail_count + t.destroy_count == before, "%d번째: 뜸이 끝나기 전에 결과가 나옴" % i)
-		_click(p._enhance_button.get_global_rect().get_center())   # 뜸 중에 또 눌러도 무시돼야 함
+		_click(p.engine._enhance_button.get_global_rect().get_center())   # 뜸 중에 또 눌러도 무시돼야 함
 		await _until_done()
 		var after: int = t.success_count + t.fail_count + t.destroy_count
 		_check(after == before + 1, "%d번째: 한 번 눌렀는데 횟수가 %d 늘어남" % [i, after - before])
 	_check(p._result.text != "", "강화 결과가 안 보임")
 	_check(p._result.get_theme_font_size("font_size") > Feel.PANEL_TEXT_SIZE, "결과 글자가 v0 패널보다 크지 않음")
-	_check(p._title.get_theme_font_size("font_size") > Feel.PANEL_TITLE_SIZE, "차고 제목이 v0 패널보다 크지 않음")
-	_check(p._stats.text.contains("누른 횟수 %d" % (t.success_count + t.fail_count + t.destroy_count)), "통계 줄이 안 맞음: '%s'" % p._stats.text)
+	_check(p.engine._title.get_theme_font_size("font_size") > Feel.PANEL_TITLE_SIZE, "차고 제목이 v0 패널보다 크지 않음")
+	_check(p.engine._stats.text.contains("누른 횟수 %d" % (t.success_count + t.fail_count + t.destroy_count)), "통계 줄이 안 맞음: '%s'" % p.engine._stats.text)
 	# 흔들림 연출(진짜 시간)이 끝날 때까지 기다림. 흔들리는 동안은 화면 전체가 조금씩 밀려 있음
 	await create_timer(maxf(Feel.DESTROY_SHAKE_DURATION, Feel.FAIL_SHAKE_DURATION) + 0.1, true, false, true).timeout
 	await _frames(2)
-	_check(m.position == Vector2.ZERO and m._panel_shake == Vector2.ZERO, "흔들림이 끝났는데 제자리로 안 돌아옴")
+	_check(m.position == Vector2.ZERO and p.position == p.home, "흔들림이 끝났는데 제자리로 안 돌아옴")
 
 	# 8) 여러 창 크기에서 차고가 가장 길 때 / +30일 때 다 들어오나
 	for size in FULL_SIZES:

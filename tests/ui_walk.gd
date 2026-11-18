@@ -13,6 +13,25 @@ static func open_building(tree: SceneTree, m: Node, id: String) -> void:
 	await frames(tree, 3)
 
 
+## 가게 탭 누르기 (v10c. tab = 정비소 "enhance"/"store", 튜닝숍 부품 id/"visit"). 다른 화면이면 마을을 거쳐 그 가게부터
+static func open_tab(tree: SceneTree, m: Node, id: String, tab: String) -> void:
+	if m.screen.mode != ScreenMode.Mode.FULL or m.view != m.View.SHOP or m.panel.building != id:
+		await open_building(tree, m, id)
+	click(tree, m.panel.tab_buttons[tab].get_global_rect().get_center())
+	await frames(tree, 2)
+
+
+## 튜닝숍 세팅 (부품 탭). [방문] 탭을 보고 있었으면 마지막 부품 탭으로
+static func open_setting(tree: SceneTree, m: Node) -> void:
+	if m.screen.mode != ScreenMode.Mode.FULL or m.view != m.View.SHOP or m.panel.building != "tuning":
+		await open_building(tree, m, "tuning")
+	if m.panel.current_tab() == "visit":
+		var st = m.panel.setting
+		var part: String = st.selected if st.selected != "" else st.part_buttons.keys()[0]
+		click(tree, m.panel.tab_buttons[part].get_global_rect().get_center())
+		await frames(tree, 2)
+
+
 ## 마을 화면으로 (작은 창이면 누르기 → 운전 → [마을로 가기], 가게면 [뒤로])
 static func to_village(tree: SceneTree, m: Node) -> void:
 	await to_drive(tree, m)

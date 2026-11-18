@@ -135,7 +135,7 @@ func retranslate() -> void:
 		_heads[i].text = tr(HEAD_KEYS[i])
 
 
-## 크기 배수 (1 = v0 패널). garage_panel.gd가 같이 부른다
+## 크기 배수 (1 = v0 패널). shop.gd가 같이 부른다
 func set_ui_scale(s: float) -> void:
 	_scale = s
 	if _tax_list == null:

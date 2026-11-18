@@ -7,8 +7,8 @@
 ##   그림은 작은 캔버스(stage: SubViewport. 작은 창 180x270 / 큰 화면 480x270)에 도형으로 그리고 정수배로 붙임(NEAREST),
 ##   남는 곳은 검정. 글자·버튼·건물 화면·설정·대화 창은 원래 해상도 층(이 노드 아래)에. 창 크기가 바뀔 때마다 _layout()
 ##   작은 세로 창: 운전 장면(town.gd) + 돈·"×1.0"·아이콘·"+돈". 짧게 누르면 큰 화면, 누른 채 움직이면 옮기기, 오른쪽 클릭 메뉴
-##   큰 가로 화면: ① 운전(town) → [마을로 가기] → ② 마을(village.gd) → 건물 → ③ 지금 건물 화면 그대로(garage_panel.gd).
-##     각 화면 [뒤로], 오른쪽 위 [설정] [작게](Esc). 어느 화면이든 트럭은 계속 달림 (계산은 _process가 매 프레임)
+##   큰 가로 화면: ① 운전(town) → [마을로 가기] → ② 마을(village.gd) → 건물 → ③ 가게(shop.gd, v10c: 왼쪽 NPC·대화창, 오른쪽 메뉴 판).
+##     각 화면 [뒤로], 오른쪽 위 [설정] [작게]. Esc = 한 단계 뒤로 (가게 → 마을 → 운전 → 작은 창). 어느 화면이든 트럭은 계속 달림 (계산은 _process가 매 프레임)
 ##   v1~v9의 띠(투명 창·클릭 통과·꼬불길 동네)는 v10a에서 지움 (git에는 남음)
 ## v3: 돈은 정수. 화면 트럭은 연출이고, 자리만 계산 쪽 바퀴 진행(Trip.lap_progress)에서 정한다
 ## v4: 차고 [세팅] 칸 → Setting.try_roll / Setting.choose (굴리기·고르기는 scripts/core/setting.gd)
@@ -74,7 +74,7 @@ const Town = preload("res://scripts/ui/town.gd")
 const Village = preload("res://scripts/ui/village.gd")
 const DesktopWindow = preload("res://scripts/ui/desktop_window.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
-const GaragePanel = preload("res://scripts/ui/garage_panel.gd")
+const Shop = preload("res://scripts/ui/shop.gd")
 const ReturnPopup = preload("res://scripts/ui/return_popup.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 const CallDialog = preload("res://scripts/ui/call_dialog.gd")
@@ -107,27 +107,15 @@ enum View { DRIVE, VILLAGE, SHOP }
 const VIEW_NAMES := ["drive", "village", "shop"]   ## town.layout에 넘기는 이름 (View 순서)
 
 
-## 가게 화면 왼쪽 자리 (캔버스 도형: 건물 색 바탕 + NPC 자리 + 카운터. 새 가게 틀은 v10c)
-class ShopPicture extends Node2D:
-	var color := Feel.COLOR_TUNING
-
-	func _draw() -> void:
-		var c := Vector2(Feel.BIG_CANVAS)
-		draw_rect(Rect2(Vector2.ZERO, c), color.darkened(0.55))
-		draw_rect(Feel.SHOP_NPC_RECT, Feel.COLOR_SHOP_NPC)
-		draw_rect(Feel.SHOP_COUNTER, Feel.COLOR_SHOP_COUNTER)
-
-
 var balance: Balance
 var state: GameState
 var town: Town               ## 운전 화면 (작은 창 + 큰 화면 ①)
 var village: Village         ## 마을 화면 (큰 화면 ②)
-var panel: GaragePanel       ## 건물 화면 (큰 화면 ③에서만 보임)
+var panel: Shop             ## 가게 오른쪽 메뉴 판 (큰 화면 ③에서만 보임. 왼쪽 그림·대화창도 panel이 가짐)
 var popup: ReturnPopup
 var screen: ScreenMode       ## 작은 창 / 큰 화면 오가기 (창 다루기는 전부 여기)
 var stage: SubViewport       ## 그림 캔버스 (작은 창 180x270 / 큰 화면 480x270)
 var stage_rect: TextureRect  ## 캔버스를 정수배로 붙이는 곳 (NEAREST)
-var shop_picture: ShopPicture
 var view := View.DRIVE       ## 큰 화면 안 지금 화면 (작은 창으로 가면 운전으로)
 var canvas_rect := Rect2()   ## 캔버스가 놓인 곳 (창 좌표). 밖은 검은 여백
 var canvas_scale := 1        ## 캔버스 정수배
@@ -169,8 +157,6 @@ var _debug_label: Label
 var _last_cheat := ""
 var _bg: ColorRect
 var _ui_scale := 1.0               ## 큰 화면 건물 화면·설정·대화 창 배수 (캔버스가 1600x900이면 1)
-var _panel_spot := Vector2.ZERO    ## 건물 화면 오른쪽 위 모서리 (흔들림 빼고)
-var _panel_shake := Vector2.ZERO   ## 실패 연출: 차고 흔들림
 
 ## 강화 뜸 중 (결과 기다리는 중). 이때는 강화·돌리기 버튼을 또 눌러도 무시
 var enhancing := false
@@ -234,14 +220,14 @@ func _ready() -> void:
 	village = Village.new()
 	add_child(village)
 	stage.add_child(village.picture)
-	shop_picture = ShopPicture.new()
-	stage.add_child(shop_picture)
 
-	panel = GaragePanel.new()
+	panel = Shop.new()
 	add_child(panel)
-	panel.enhance_pressed.connect(_on_enhance_pressed)
-	panel.spare_pressed.connect(_on_spare_pressed)
-	panel.premium_toggled.connect(_on_premium_toggled)
+	add_child(panel.dialog)
+	stage.add_child(panel.picture)
+	panel.engine.enhance_pressed.connect(_on_enhance_pressed)
+	panel.engine.spare_pressed.connect(_on_spare_pressed)
+	panel.engine.premium_toggled.connect(_on_premium_toggled)
 	panel.setting.roll_pressed.connect(_on_roll_pressed)
 	panel.setting.choose_pressed.connect(_on_choose_pressed)
 	panel.driver.upgrade_pressed.connect(_on_upgrade_pressed)
@@ -356,9 +342,7 @@ func _layout() -> void:
 	town.picture.visible = not full or view == View.DRIVE
 	village.picture.visible = full and view == View.VILLAGE
 	village.visible = full and view == View.VILLAGE
-	shop_picture.visible = full and view == View.SHOP
-	shop_picture.color = Village.BUILDING_COLORS[panel.building]
-	shop_picture.queue_redraw()
+	panel.picture.visible = full and view == View.SHOP
 	panel.visible = full and view == View.SHOP
 	small_button.visible = full
 	settings_button.visible = full
@@ -397,19 +381,9 @@ func _layout() -> void:
 	npc_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	_debug_label.add_theme_font_size_override("font_size", int(roundf(Feel.DEBUG_FONT_SIZE * _ui_scale)))
 	panel.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
-	# 건물 화면: 캔버스 오른쪽, 위 버튼 줄 아래
-	_panel_spot = Vector2(canvas_rect.end.x - m * 0.5, canvas_rect.position.y + top)
-	_place_panel()
+	panel.layout(canvas_rect.position, canvas_scale, top)   # 가게: 오른쪽 메뉴 판은 위 버튼 줄 아래, 대화창은 왼쪽 아래
 	var debug_h := _debug_label.get_combined_minimum_size().y if _debug_label.visible else 0.0
 	_debug_label.position = Vector2(canvas_rect.position.x + m * 0.5, canvas_rect.end.y - m * 0.25 - debug_h)
-
-
-## 건물 화면: 오른쪽에 붙여서 (내용에 따라 폭이 바뀌어도 오른쪽 끝은 그대로). 아래가 캔버스 밖으로 나가면 올림
-func _place_panel() -> void:
-	panel.reset_size()
-	var m := Feel.FULL_MARGIN * _ui_scale
-	var y := minf(_panel_spot.y, canvas_rect.end.y - m * 0.5 - panel.size.y)
-	panel.position = Vector2(_panel_spot.x - panel.size.x, maxf(canvas_rect.position.y + m * 0.5, y)) + _panel_shake
 
 
 ## 가운데에 놓을 창 (설정·요일·NPC·복귀 팝업): 캔버스 가운데
@@ -453,11 +427,6 @@ func _process(delta: float) -> void:
 	town.set_rank(Company.rank(balance, state))
 	if panel.visible:
 		panel.refresh(balance, state)
-		_place_panel()
-		var shop_color: Color = Village.BUILDING_COLORS[panel.building]   # 위쪽 건물 줄로 건물을 바꾸면 왼쪽 바탕색도
-		if shop_picture.color != shop_color:
-			shop_picture.color = shop_color
-			shop_picture.queue_redraw()
 	if popup.visible:
 		_place_popup()
 	if settings.visible:
@@ -664,7 +633,7 @@ func _show_events(events: Array) -> void:
 			"card":   # 명함 (튜닝숍 [방문] 칸 "!"는 그 칸을 열 때까지)
 				_notify(cur)
 				cur = { "head": tr("NOTICE_CARD") % _npc_name(e["who"]) }
-				panel.visit_alert = true
+				panel.visit_alert = true   # 튜닝숍 [방문] 탭 "!" (U2에서 전화 아이콘으로)
 			"agency_founded":   # 창업 할 일 끝 알림은 다음 Quest.check에서 따로
 				_notify(cur)
 				cur = { "head": tr("NOTICE_AGENCY") }
@@ -856,13 +825,13 @@ func now_local() -> int:
 	return Time.get_unix_time_from_datetime_dict(Time.get_datetime_dict_from_system())
 
 
-## 전화 아이콘 (급송 벨이 없을 때) → 큰 화면 튜닝숍 [방문] 칸 + 요일 고르는 창 (남은 요일만)
+## 전화 아이콘 (급송 벨이 없을 때) → 큰 화면 튜닝숍 [방문] 탭 + 요일 고르는 창 (남은 요일만)
 func _open_call() -> void:
 	var days := Visitor.pick_days(state, now_local())
 	if days.is_empty():
 		return
 	open_building("tuning")
-	panel.show_tab(panel.Tab.VISIT)
+	panel.show_tab(Shop.VISIT)
 	call_dialog.open(Visitor.week_who(state), days)
 
 
@@ -927,7 +896,7 @@ func _on_enhance_pressed() -> void:
 			panel.show_result(tr("RESULT_INSURED") % t.star, Feel.COLOR_INSURED)
 		Enhance.Result.FAIL:
 			panel.show_result(tr("RESULT_FAIL"), Feel.COLOR_FAIL)
-			_shake(func(o): _panel_shake = o, Feel.FAIL_SHAKE_PX * fx, Feel.FAIL_SHAKE_DURATION)
+			_shake(func(o): panel.position = panel.home + o, Feel.FAIL_SHAKE_PX * fx, Feel.FAIL_SHAKE_DURATION)
 		Enhance.Result.DESTROY:
 			# 스페어 엔진을 자동으로 써서 내려감 (보통 +15, 고급 스페어·복구 보험이면 +17). 트럭은 계속 달림
 			var note := tr("RESULT_DESTROY_NOTE") % [r["drop_to"], state.spares]
@@ -1087,15 +1056,15 @@ func _on_ability_reset() -> void:
 	panel.refresh(balance, state)
 
 
-## 고르다 만 부품이 있으면 차고를 [세팅] 칸 그 트럭·그 부품으로 열어 둔다 (껐다 켜도 고르는 화면이 다시 뜸)
+## 고르다 만 부품이 있으면 튜닝숍을 그 트럭·그 부품 탭으로 열어 둔다 (껐다 켜도 고르는 화면이 다시 뜸)
 func _open_pending_setting() -> void:
 	for i in state.trucks.size():
 		var t := state.truck(i)
 		for part in Setting.part_ids(balance):
 			if t.settings.has(part) and t.part(part)["pending"] != null:
-				panel.show_tab(panel.Tab.SETTING)
+				panel.show_building("tuning")
 				panel.pick_truck(i)
-				panel.setting.select(part)
+				panel.show_tab(part)
 				return
 
 
@@ -1141,9 +1110,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		if motion != null:
 			village.set_hover(village.building_at(motion.position))
 			return
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and is_full():   # Esc = 한 단계 뒤로
+		get_viewport().set_input_as_handled()
+		match view:
+			View.SHOP: show_view(View.VILLAGE)
+			View.VILLAGE: show_view(View.DRIVE)
+			_: screen.enter_small()
+		return
 	if not OS.is_debug_build():
 		return
-	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
 	match key.keycode:
@@ -1162,16 +1138,9 @@ func _screen_pos(p: Vector2) -> Vector2i:
 	return get_window().position + Vector2i(p)
 
 
-## 큰 화면 그 건물 화면으로 ("car_center" / "tuning" / "wrap" / "depot" / "office").
-## 랩핑샵은 지금 튜닝숍 [랩핑] 칸 (새 가게 틀은 v10c). 작은 창이면 큰 화면으로
+## 큰 화면 그 가게로 ("car_center" / "tuning" / "wrap" / "depot" / "office"). 마지막에 본 탭으로. 작은 창이면 큰 화면으로
 func open_building(id: String) -> void:
-	match id:
-		"wrap":
-			panel.show_tab(panel.Tab.WRAP)
-		"tuning":   # 마지막에 보던 칸으로, 단 랩핑샵에서 본 [랩핑] 칸이면 [엔진 강화]로 (마을에 랩핑샵이 따로 있음)
-			panel.show_tab(panel.Tab.ENGINE if panel.current_tab() == panel.Tab.WRAP else panel.current_tab())
-		_:
-			panel.show_building(id)
+	panel.show_building(id)
 	view = View.SHOP
 	if is_full():
 		_layout()

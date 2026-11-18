@@ -123,7 +123,7 @@ func _setting_lines(b: Balance, en: bool) -> void:
 	await Walk.open_building(self, m, "tuning")
 	var p = m.panel
 	var st = p.setting
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	await _frames(2)
 	var tags: Dictionary = EN_TAGS if en else KO_TAGS
 	var line_bad := []
@@ -188,7 +188,7 @@ func _chances(b: Balance) -> void:
 	await Walk.open_building(self, m, "tuning")
 	var p = m.panel
 	var st = p.setting
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	await _frames(2)
 	_click(st.part_buttons["cargo_box"].get_global_rect().get_center())
 	await _frames(3)
@@ -406,7 +406,7 @@ func _fit(b: Balance, en: bool) -> Array:
 	await Walk.open_building(self, m, "tuning")
 	var p = m.panel
 	var st = p.setting
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	await _frames(2)
 	for size: Vector2i in FIT_SIZES:
 		root.size = size

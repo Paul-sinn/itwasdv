@@ -138,22 +138,20 @@ func _run() -> void:
 			"④ [초기화] 한 번 → '%s' (찍은 %d개 그대로), 두 번 → 전부 0·저장, %s초 지나면 '초기화' (그 뒤 한 번은 다시 첫 번째)" % [
 			armed_text, spent_before, Fmt.num(Feel.ABILITY_RESET_ARM_SECONDS)])
 
-	# ⑤ 협상을 찍으면 강화 칸 "시간당 수입"이 커짐 (= Trip.hourly_income)
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())
-	await _frames(2)
-	_click(p.engine_tab_button.get_global_rect().get_center())
+	# ⑤ 협상을 찍으면 정비소 [강화] "시간당 수입"이 커짐 (= Trip.hourly_income)
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
 	var hourly0 := Trip.hourly_income(b, m.state, 0)
-	var income0: String = p._income.text
-	_click(p.building_buttons["depot"].get_global_rect().get_center())
+	var income0: String = p.engine._income.text
+	await Walk.open_building(self, m, "depot")
 	await _frames(2)
 	for i in 5:
 		_click(d.add_buttons["nego"].get_global_rect().get_center())
 		await _frames(1)
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())
+	await Walk.open_building(self, m, "car_center")   # 마지막 탭 [강화]
 	await _frames(2)
 	var hourly1 := Trip.hourly_income(b, m.state, 0)
-	var income1: String = p._income.text
+	var income1: String = p.engine._income.text
 	_report(Ability.points(m.state, "nego") == 5 and hourly1 > hourly0 and income0.begins_with(tr("GARAGE_HOURLY") % Fmt.money(int(hourly0)))
 			and income1.begins_with(tr("GARAGE_HOURLY") % Fmt.money(int(hourly1))) and income1 != income0,
 			"⑤ 협상 0 → 5: 강화 칸 '%s' → '%s'" % [income0, income1])
@@ -172,8 +170,9 @@ func _run() -> void:
 	_click(m.back_button.get_global_rect().get_center())
 	await _frames(2)
 	var dot_gone: bool = m.view == m.View.VILLAGE and not town.point_dot.visible
-	_key(KEY_ESCAPE)
-	await _frames(2)
+	for i in 2:   # v10c: Esc = 한 단계 뒤로 (마을 → 운전 → 작은 창)
+		_key(KEY_ESCAPE)
+		await _frames(2)
 	_report(dot_none and dot_on and dot_left and dot_one and dot_gone and Ability.points_left(m.state) == 0 and not m.is_full(),
 			"⑦ 포인트 없으면 점 없음, 2개 받으면 큰 화면 레벨 옆 점 %s (캔버스 안, 작은 창은 숨김), 마지막 1개를 [+]로 찍으면 점 없음" % dot_rect)
 	await _close(m)

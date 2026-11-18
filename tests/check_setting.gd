@@ -59,9 +59,9 @@ func _run() -> void:
 	var t = m.state.truck(0)
 
 	# ① [세팅] 칸: 적재함·ECU·타이어·휠(v7a, 창업 전 잠김)·터보(v7b, 대리점 + +10), +4에서 ECU 잠김, +5에서 열림
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	await _frames(3)
-	_check(p.current_tab() == p.Tab.SETTING and st.visible and not p._engine_box.visible, "[세팅]을 눌렀는데 세팅 칸이 아님")
+	_check(p.building == "tuning" and p.current_tab() != "visit" and st.visible and not p.engine.visible, "튜닝숍인데 세팅(부품 탭)이 아님")
 	for i in 4:
 		_key(KEY_F4)
 	await _frames(2)
@@ -217,7 +217,7 @@ func _run() -> void:
 	p = m.panel
 	st = p.setting
 	t = m.state.truck(0)
-	_report(t.part("ecu")["pending"] != null and p.current_tab() == p.Tab.SETTING and st.selected == "ecu" and st._choose.visible,
+	_report(t.part("ecu")["pending"] != null and p.building == "tuning" and p.current_tab() == "ecu" and st.selected == "ecu" and st._choose.visible,
 			"⑦ 고르는 화면에서 껐다 켜도 [세팅] 칸 ECU 고르는 화면이 다시 뜸")
 	_click(st.take_button.get_global_rect().get_center())
 	await _frames(3)
@@ -247,17 +247,17 @@ func _run() -> void:
 	ecu["lines"] = ["engine_guard", "engine_guard", "engine_guard"]
 	ecu["pending"] = null
 	t.star = 20
-	_click(p.engine_tab_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(3)
 	var c := Enhance.chances_for(b, m.state, 0)
 	var plain := GameState.new_game()   # 같은 단계, 세팅·능력치 없음
 	plain.truck(0).star = t.star
 	var hourly := Trip.hourly_income(b, m.state, 0)
-	_report(p._danger.text == tr("GARAGE_DANGER") % Fmt.percent(c["destroy"]) and c["destroy"] < Enhance.chances(b, 20)["destroy"]
-			and p._chances.text == tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])]
-			and p._income.text.begins_with(tr("GARAGE_HOURLY") % Fmt.money(int(hourly))) and hourly != Trip.hourly_income(b, plain, 0),
+	_report(p.engine._danger.text == tr("GARAGE_DANGER") % Fmt.percent(c["destroy"]) and c["destroy"] < Enhance.chances(b, 20)["destroy"]
+			and p.engine._chances.text == tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])]
+			and p.engine._income.text.begins_with(tr("GARAGE_HOURLY") % Fmt.money(int(hourly))) and hourly != Trip.hourly_income(b, plain, 0),
 			"⑨ 강화 칸 '%s' / '%s' (엔진만이면 퍼짐 %s), '%s' (세팅 없으면 시간당 %s원)" % [
-			p._danger.text, p._chances.text, Fmt.percent(Enhance.chances(b, 20)["destroy"]), p._income.text, Fmt.money(int(Trip.hourly_income(b, plain, 0)))])
+			p.engine._danger.text, p.engine._chances.text, Fmt.percent(Enhance.chances(b, 20)["destroy"]), p.engine._income.text, Fmt.money(int(Trip.hourly_income(b, plain, 0)))])
 	await _close(m)
 
 	# ⑩ en: 탭이 뜨고, 돌리고 고르는 동안 보이는 글자에 한글·키가 없음
@@ -269,7 +269,7 @@ func _run() -> void:
 	st = p.setting
 	m.state.money = RICH
 	m.suspense_scale = 0.1
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	await _frames(3)
 	var texts := _visible_texts(m)
 	_click(st.roll_button.get_global_rect().get_center())
@@ -277,8 +277,8 @@ func _run() -> void:
 	await _frames(3)
 	texts.append_array(_visible_texts(m))
 	var bad := texts.filter(func(x): return _hangul.search(x) != null or x.begins_with("SETTING_") or x.begins_with("GARAGE_"))
-	_report(st.visible and st._choose.visible and bad.is_empty() and p.setting_tab_button.text == "Setups",
-			"⑩ en에서도 [%s] 칸이 뜨고 돌린 뒤 보이는 글자 %d개에 한글·키 없음 %s" % [p.setting_tab_button.text, texts.size(), bad])
+	_report(st.visible and st._choose.visible and bad.is_empty() and p.tab_buttons["cargo_box"].text == tr("SETTING_PART_CARGO_BOX") and _hangul.search(p.tab_buttons["cargo_box"].text) == null,
+			"⑩ en에서도 튜닝숍 [%s] 탭이 뜨고 돌린 뒤 보이는 글자 %d개에 한글·키 없음 %s" % [p.tab_buttons["cargo_box"].text, texts.size(), bad])
 	print("    en 보이는 글자: %s" % [texts])
 	# v6-bal U1 ① en ECU 오버부스트 설명 (ECU는 +5에 열림)
 	m.state.truck(0).star = 5

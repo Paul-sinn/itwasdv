@@ -189,9 +189,9 @@ func _check_screen_ko() -> void:
 		_key(KEY_F4)
 	await _frames(1)
 	_report(m.town._star_label.text == "+3", "ko F4 세 번 → 동네 구석 '%s' (기대 '+3')" % m.town._star_label.text)
-	await Walk.open_building(self, m, "tuning")
-	_report(m.is_full() and p.visible and p._title.text == "엔진 +3",
-			"ko 작은 창 → 마을 튜닝숍 클릭 → 큰 화면 튜닝숍 제목 '%s' (기대 '엔진 +3')" % p._title.text)
+	await Walk.open_tab(self, m, "car_center", "enhance")
+	_report(m.is_full() and p.visible and p.engine._title.text == "엔진 +3",
+			"ko 작은 창 → 마을 정비소 클릭 → 큰 화면 정비소 [강화] 제목 '%s' (기대 '엔진 +3')" % p.engine._title.text)
 
 	# 강화 버튼을 진짜로 눌러 성공이 나올 때까지 (낮은 단계라 거의 첫 번에 성공)
 	m.suspense_scale = 0.01
@@ -200,7 +200,7 @@ func _check_screen_ko() -> void:
 	for i in 20:
 		var before: int = m.state.truck(0).star
 		await _frames(1)
-		_click(p._enhance_button.get_global_rect().get_center())
+		_click(p.engine._enhance_button.get_global_rect().get_center())
 		await _frames(1)
 		var waited := 0
 		while m.enhancing and waited < 600:
@@ -209,9 +209,9 @@ func _check_screen_ko() -> void:
 		await _frames(1)   # 동네 구석 글자는 다음 프레임에 바뀜
 		if m.state.truck(0).star == before + 1:
 			success_text = p._result.text
-			_report(success_text == "성공!  +%d → +%d" % [before, before + 1] and p._title.text == "엔진 +%d" % m.state.truck(0).star
+			_report(success_text == "성공!  +%d → +%d" % [before, before + 1] and p.engine._title.text == "엔진 +%d" % m.state.truck(0).star
 					and m.town._star_label.text == "+%d" % m.state.truck(0).star,
-					"ko 강화 성공 결과 '%s', 차고 제목 '%s', 동네 '%s'" % [success_text, p._title.text, m.town._star_label.text])
+					"ko 강화 성공 결과 '%s', 차고 제목 '%s', 동네 '%s'" % [success_text, p.engine._title.text, m.town._star_label.text])
 			break
 	_report(success_text != "", "ko 강화 버튼을 눌러 성공이 나옴")
 	_report(not _visible_texts(m).any(func(t): return t.contains("★") or _n_gang.search(t) != null),
@@ -222,7 +222,7 @@ func _check_screen_ko() -> void:
 		_key(KEY_F4)
 		await _frames(1)
 	await _frames(1)
-	_report(p._title.text == "엔진 +%d (최대)" % b.max_star, "ko 최대 단계 차고 제목 '%s'" % p._title.text)
+	_report(p.engine._title.text == "엔진 +%d (최대)" % b.max_star, "ko 최대 단계 차고 제목 '%s'" % p.engine._title.text)
 	await _close(m)
 
 
@@ -236,9 +236,9 @@ func _check_screen_en() -> void:
 	m.state.money = 12345
 	await _frames(1)
 	_report(m.town._money_label.text == "₩12.3K", "en 돈 표기 '%s' (기대 '₩12.3K')" % m.town._money_label.text)
-	await Walk.open_building(self, m, "tuning")
-	_report(m.is_full() and p.visible and p._title.text == "Engine +0" and p._enhance_button.text == "Upgrade",
-			"en 큰 화면 차고 제목 '%s', 버튼 '%s'" % [p._title.text, p._enhance_button.text])
+	await Walk.open_tab(self, m, "car_center", "enhance")
+	_report(m.is_full() and p.visible and p.engine._title.text == "Engine +0" and p.engine._enhance_button.text == "Upgrade",
+			"en 큰 화면 차고 제목 '%s', 버튼 '%s'" % [p.engine._title.text, p.engine._enhance_button.text])
 	_click(m.settings_button.get_global_rect().get_center())
 	await _frames(2)
 	_report(m.settings.visible, "en [Settings] 클릭 → 설정 창이 뜸")
@@ -253,7 +253,7 @@ func _check_screen_en() -> void:
 	await _frames(2)
 	texts.append_array(_visible_texts(m))
 	var bad := texts.filter(func(t): return _hangul.search(t) != null or _csv.has(t))
-	_report(bad.is_empty() and texts.size() > 20 and p._wait.text == tr("GARAGE_NEED_SPARE") and m.popup.visible,
+	_report(bad.is_empty() and texts.size() > 20 and p.engine._wait.text == tr("GARAGE_NEED_SPARE") and m.popup.visible,
 			"(U2 ⑤) en 언어로도 차고·설정·복귀 창이 뜨고, 보이는 글자 %d개에 한글·키 없음 %s" % [texts.size(), bad])
 	print("    en 보이는 글자: %s" % [texts])
 	await _close(m)

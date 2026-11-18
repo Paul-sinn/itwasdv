@@ -198,10 +198,13 @@ func _small_window() -> void:
 	_check(m.screen.mode == ScreenMode.Mode.FULL and m.call_dialog.is_visible_in_tree(), "주간 전화 아이콘 → 큰 화면 요일 창이 아님")
 	_click(m.call_dialog.day_buttons[Master.weekday(m.now_local())].get_global_rect().get_center())
 	await _frames(3)
-	_key(KEY_ESCAPE)
-	await _frames(3)
+	var steps := []   # v10c: Esc = 한 단계 뒤로 (가게 → 마을 → 운전 → 작은 창)
+	for i in 3:
+		_key(KEY_ESCAPE)
+		await _frames(3)
+		steps.append(m.view if m.screen.mode == ScreenMode.Mode.FULL else -1)
 	win = Rect2(Vector2.ZERO, Vector2(root.size))
-	_check(m.screen.mode == ScreenMode.Mode.SMALL and Visitor.today(m.state) == "magician", "오늘 방문을 고르고 Esc → 작은 창이 아님")
+	_check(steps == [m.View.VILLAGE, m.View.DRIVE, -1] and Visitor.today(m.state) == "magician", "오늘 방문을 고르고 Esc 세 번 → 마을·운전·작은 창이 아님 %s" % [steps])
 	await _until(func(): return town.letter_button.is_visible_in_tree(), 2.0)
 	var letter: Rect2 = town.letter_button.get_global_rect()
 	_check(win.encloses(letter) and town.letter_button.alert, "봉투(느낌표)가 작은 창 안에 없음: %s" % letter)
@@ -289,8 +292,6 @@ func _flow() -> void:
 	_check(m.view == m.View.VILLAGE and m.village.is_visible_in_tree() and m.back_button.is_visible_in_tree(), "[마을로 가기] → 마을 화면이 아님")
 	_check(m.village.hint.is_visible_in_tree(), "처음 마을에 '건물을 눌러보세요'가 없음")
 	await _money_rises("마을 화면")
-	var want := { "car_center": ["car_center", -1], "tuning": ["tuning", m.panel.Tab.ENGINE], "wrap": ["tuning", m.panel.Tab.WRAP], "depot": ["depot", -1] }
-	m.panel.show_tab(m.panel.Tab.ENGINE)
 	for id: String in Village.BUILDINGS:
 		var r: Rect2 = m.village.building_rects()[id]
 		_move(r.get_center())
@@ -298,23 +299,14 @@ func _flow() -> void:
 		_check(m.village.hovered == id and m.village._name_tag.is_visible_in_tree(), "%s에 마우스를 올렸는데 빛남·이름표가 없음" % id)
 		_click(r.get_center())
 		await _frames(3)
-		var tab_ok: bool = want[id][1] < 0 or m.panel.current_tab() == want[id][1]
-		_check(m.view == m.View.SHOP and m.panel.is_visible_in_tree() and m.panel.building == want[id][0] and tab_ok,
-				"마을 %s → 건물 화면 %s (기대 %s)" % [id, m.panel.building, want[id][0]])
+		_check(m.view == m.View.SHOP and m.panel.is_visible_in_tree() and m.panel.building == id,
+				"마을 %s → 가게 %s" % [id, m.panel.building])
 		_check(not m.village.hint.visible, "건물을 눌렀는데 말풍선이 남음")
 		if id == "depot":
 			await _money_rises("건물 화면")
 		_click(m.back_button.get_global_rect().get_center())
 		await _frames(2)
 		_check(m.view == m.View.VILLAGE and not m.panel.visible, "%s 화면 [뒤로] → 마을이 아님" % id)
-	# 랩핑샵을 본 뒤 튜닝숍 → [랩핑] 칸이 아니라 [엔진 강화] (랩핑샵이 따로 있음)
-	for id: String in ["wrap", "tuning"]:
-		_click(m.village.building_rects()[id].get_center())
-		await _frames(3)
-		if id == "tuning":
-			_check(m.panel.current_tab() == m.panel.Tab.ENGINE, "랩핑샵 다음 튜닝숍이 [엔진 강화]가 아님 (칸 %d)" % m.panel.current_tab())
-		_click(m.back_button.get_global_rect().get_center())
-		await _frames(2)
 	# 빈 땅을 누르면 아무 일 없음
 	_click(m.village.to_view(Vector2(240, 250)))
 	await _frames(2)
@@ -504,16 +496,16 @@ func _overflow_at_2x() -> void:
 	await _frames(3)
 	var canvas: Rect2 = m.canvas_rect
 	var p = m.panel
-	var screens := [["정비소(카센터)", "car_center", -1, -1], ["튜닝숍 [엔진 강화]", "tuning", p.Tab.ENGINE, -1], ["튜닝숍 [세팅]", "tuning", p.Tab.SETTING, -1],
-		["튜닝숍 [방문]", "tuning", p.Tab.VISIT, -1], ["랩핑샵(튜닝숍 [랩핑])", "tuning", p.Tab.WRAP, -1],
-		["물류센터 [능력치]", "depot", -1, p.driver.Page.ABILITY], ["물류센터 [창고·할 일]", "depot", -1, p.driver.Page.DEPOT], ["물류센터 [기록]", "depot", -1, p.driver.Page.RECORD]]
+	var screens := [["정비소 [강화]", "car_center", "enhance", -1], ["정비소 [상점]", "car_center", "store", -1], ["튜닝숍 [적재함]", "tuning", "cargo_box", -1],
+		["튜닝숍 [방문]", "tuning", "visit", -1], ["랩핑샵", "wrap", "", -1],
+		["물류센터 [능력치]", "depot", "", p.driver.Page.ABILITY], ["물류센터 [창고·할 일]", "depot", "", p.driver.Page.DEPOT], ["물류센터 [기록]", "depot", "", p.driver.Page.RECORD]]
 	m.state.company_stage = GameState.AGENCY
 	for pg in [p.office.Page.TRUCKS, p.office.Page.RANK, p.office.Page.BOOKS]:
-		screens.append(["사무실 %s" % ["[트럭]", "[순위표]", "[장부]"][pg], "office", -1, pg])
+		screens.append(["사무실 %s" % ["[트럭]", "[순위표]", "[장부]"][pg], "office", "", pg])
 	var over := []
 	for sc: Array in screens:
 		m.open_building(sc[1])
-		if sc[2] >= 0:
+		if sc[2] != "":
 			p.show_tab(sc[2])
 		if sc[3] >= 0:
 			(p.office if sc[1] == "office" else p.driver).show_page(sc[3])

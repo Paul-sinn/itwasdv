@@ -133,7 +133,7 @@ func _call(b: Balance) -> void:
 	var wed_days := _shown_days(dc)
 	var title: String = dc._title.text
 	var ask: String = dc._ask.text
-	var open_ok: bool = m.is_full() and m.view == m.View.SHOP and dc.visible and _in_window(m, dc) and p.building == "tuning" and p.current_tab() == p.Tab.VISIT \
+	var open_ok: bool = m.is_full() and m.view == m.View.SHOP and dc.visible and _in_window(m, dc) and p.building == "tuning" and p.current_tab() == "visit" \
 			and wed_days == [2, 3, 4, 5, 6] and title == "전화가 왔어요" and ask == "이번 주에 명장님이 방문할 예정이에요. 무슨 요일이 좋아요?"
 	_click(dc.later_button.get_global_rect().get_center())
 	await _frames(2)
@@ -255,7 +255,7 @@ func _visit_tab(b: Balance) -> void:
 	var vt = p.visit
 	var s = m.state
 	await Walk.open_building(self, m, "tuning")
-	_click(p.visit_tab_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "tuning", "visit")
 	await _frames(2)
 	s.master_unlocked = true
 	s.visit_week = Master.week_index(now)   # 준비: 이번 주 마술사, 화요일을 골랐음 (그날 안 켬) → 수요일에 켜면 놓침
@@ -271,7 +271,7 @@ func _visit_tab(b: Balance) -> void:
 			"④ [방문] 칸 '%s' / '%s', 전화번호부 '%s', 명장 보너스 설명 %d줄" % [who_text, day_text, vt._book_empty.text, vt._rule.text.count("\n") + 1])
 
 	# 놓친 주에 켜 둔 시간 → 명함 (준비: 하루 확률을 1로, v9b Visitor.on_time) → 알림 + [방문] 칸 이름 "!" → 칸을 열면 "!" 꺼짐, 전화번호부에 마술사 + [전화]
-	_click(p.engine_tab_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
 	var drop: float = m.balance.visitor_card_per_day
 	m.balance.visitor_card_per_day = 1.0
@@ -280,14 +280,14 @@ func _visit_tab(b: Balance) -> void:
 	Engine.time_scale = 0.0
 	m.balance.visitor_card_per_day = drop
 	await _frames(2)
-	var tab_alert: String = p.visit_tab_button.text
+	var tab_alert: String = p.tab_buttons["visit"].text
 	var card_notice: bool = _noticed(town, "명함을 받았어요: 마술사\n튜닝숍 [방문] 칸 전화번호부에서 다시 부를 수 있어요")
-	_click(p.visit_tab_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "tuning", "visit")
 	await _frames(3)
 	var book_ok: bool = vt.call_buttons.has("magician") and vt.call_buttons["magician"].is_visible_in_tree() and vt.call_buttons["magician"].text == "전화" \
 			and vt._card_names["magician"].text == "마술사" and not vt._book_empty.visible
-	_report(dropped and card_notice and tab_alert == "방문 !" and p.visit_tab_button.text == "방문" and book_ok,
-			"④ 놓친 주 켜 둔 시간 → 명함 %s, 알림, 칸 이름 '%s' → 열면 '%s', 전화번호부 '마술사' [전화]" % [Visitor.cards(s), tab_alert, p.visit_tab_button.text])
+	_report(dropped and card_notice and tab_alert == "방문 !" and p.tab_buttons["visit"].text == "방문" and book_ok,
+			"④ 놓친 주 켜 둔 시간 → 명함 %s, 알림, 칸 이름 '%s' → 열면 '%s', 전화번호부 '마술사' [전화]" % [Visitor.cards(s), tab_alert, p.tab_buttons["visit"].text])
 
 	# [전화] 성공 → 오늘 방문 (NPC 창·봉투·저장) → 다시 [전화] 거절 / 놓친 사람이 아닌 명함 (준비) [전화] 거절
 	_click(vt.call_buttons["magician"].get_global_rect().get_center())
@@ -384,7 +384,7 @@ func _fits(b: Balance) -> void:
 			en_texts.append_array(_visible_texts(dc))
 			_click(dc.later_button.get_global_rect().get_center())
 			await _frames(2)
-			_click(p.visit_tab_button.get_global_rect().get_center())
+			await Walk.open_tab(self, m, "tuning", "visit")
 			await _frames(2)
 			_click(p.visit.call_buttons["dealer"].get_global_rect().get_center())   # 놓친 주가 아님 → 거절 멘트
 			await _frames(3)
@@ -444,7 +444,7 @@ func _side_step(b: Balance) -> void:
 	var town = m.town
 	var st = p.setting
 	await Walk.open_building(self, m, "tuning")
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	await _frames(2)
 	var btn: Button = st.part_buttons.get("side_step")
 	var lock_text: String = st._lock_note.text
@@ -522,7 +522,7 @@ func _wraps(b: Balance) -> void:
 	var p = m.panel
 	var town = m.town
 	await Walk.open_building(self, m, "tuning")
-	_click(p.wrap_tab_button.get_global_rect().get_center())
+	await Walk.open_building(self, m, "wrap")
 	await _frames(2)
 	var w = p.wrap
 	var card_names := []
@@ -633,7 +633,7 @@ func _fits_u2(b: Balance) -> void:
 		helper["lines"] = part["lines"].duplicate()
 		s.money = 0
 		await Walk.open_building(self, m, "tuning")
-		_click(p.setting_tab_button.get_global_rect().get_center())
+		await Walk.open_setting(self, m)
 		await _frames(2)
 		_click(p.setting.part_buttons["side_step"].get_global_rect().get_center())
 		await _frames(2)
@@ -641,9 +641,11 @@ func _fits_u2(b: Balance) -> void:
 			root.size = size
 			await _frames(3)
 			for what in ["세팅", "세팅 고르는 화면", "랩핑"]:
-				var tab_button: Button = p.wrap_tab_button if what == "랩핑" else p.setting_tab_button
 				part["pending"] = { "grade": 4, "lines": ["unload_speed", "speed", "fuel_cut"] } if what == "세팅 고르는 화면" else null   # 준비
-				_click(tab_button.get_global_rect().get_center())
+				if what == "랩핑":
+					await Walk.open_building(self, m, "wrap")
+				else:
+					await Walk.open_setting(self, m)
 				await _frames(3)
 				var shown: bool
 				match what:
@@ -660,7 +662,7 @@ func _fits_u2(b: Balance) -> void:
 			# U5: 고르기 전(보통)도 창 안·안 겹침 (잠긴 부품 버튼은 이름만 → 부품 버튼 한 줄, 이유는 잠김 줄)
 			for choosing in [false, true]:
 				helper["pending"] = { "grade": 4, "lines": ["unload_speed", "speed", "fuel_cut"] } if choosing else null   # 준비
-				_click(p.setting_tab_button.get_global_rect().get_center())
+				await Walk.open_setting(self, m)
 				await _frames(2)
 				_click(p.truck_buttons[1].get_global_rect().get_center())
 				await _frames(2)

@@ -278,7 +278,7 @@ func _turbo_slot(b: Balance) -> void:
 		var bad := []
 		# 창업 전: 타이어·터보 잠김 줄 두 개, ECU 잠김 버튼 글 (+0)
 		await Walk.open_building(self, m, "tuning")
-		_click(p.setting_tab_button.get_global_rect().get_center())
+		await Walk.open_setting(self, m)
 		await _frames(2)
 		var note: String = st._lock_note.text
 		var turbo: Button = st.part_buttons.get("turbo")
@@ -299,7 +299,7 @@ func _turbo_slot(b: Balance) -> void:
 		tp["grade"] = 3
 		tp["lines"] = ["long_speed", "long_speed", "junk_cupholder"]
 		await _frames(2)
-		_click(p.setting_tab_button.get_global_rect().get_center())
+		await Walk.open_setting(self, m)
 		await _frames(2)
 		_click(p.truck_buttons[2].get_global_rect().get_center())
 		await _frames(2)

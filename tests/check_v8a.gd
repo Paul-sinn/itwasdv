@@ -130,11 +130,11 @@ func _wrap_tab(b: Balance) -> void:
 	await _frames(2)
 	await Walk.open_building(self, m, "tuning")
 	var p = m.panel
-	_click(p.wrap_tab_button.get_global_rect().get_center())
+	await Walk.open_building(self, m, "wrap")
 	await _frames(2)
 	var w = p.wrap
 	var names := []
-	var cards_ok: bool = w.is_visible_in_tree() and w.buttons.size() == Wrap.ids(b).size() and Wrap.ids(b).size() == 5 and p.current_tab() == p.Tab.WRAP
+	var cards_ok: bool = w.is_visible_in_tree() and w.buttons.size() == Wrap.ids(b).size() and Wrap.ids(b).size() == 5 and p.building == "wrap"
 	for id: String in Wrap.ids(b):
 		names.append(w.names[id].text)
 		var pv: Control = w.previews[id]
@@ -216,7 +216,7 @@ func _record_tab(b: Balance) -> void:
 	# 도감: 튜닝숍 [세팅] 적재함을 진짜로 돌려 잡옵이 나올 때까지 (나오면 고르지 않아도 칸이 채워짐)
 	await Walk.open_building(self, m, "tuning")
 	var st = p.setting
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	await _frames(2)
 	_click(st.part_buttons["cargo_box"].get_global_rect().get_center())
 	await _frames(2)
@@ -234,7 +234,7 @@ func _record_tab(b: Balance) -> void:
 		await _frames(2)
 	m.suspense_scale = 1.0
 
-	_click(p.building_buttons["depot"].get_global_rect().get_center())
+	await Walk.open_building(self, m, "depot")
 	await _frames(3)
 	var d = p.driver
 	_click(d.record_page_button.get_global_rect().get_center())
@@ -323,15 +323,15 @@ func _reward_wraps(b: Balance) -> void:
 			and _count_notice(town, two) == 1 and _count_notice(town, "업적 달성: 쓸 만한 엔진") == 0 and _count_notice(town, "업적 달성: 튜닝에 빠지다") == 0
 	_report(group_ok, "⑦ 한 프레임에 업적 2개 (+10·+15) → 알림 하나 '%s' (하나씩 따로 안 뜸)" % two)
 
-	await Walk.open_building(self, m, "tuning")
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	m.suspense_scale = 0.05
 	_seed_for(m, Enhance.Result.SUCCESS, 17)
-	_click(p._enhance_button.get_global_rect().get_center())
+	_click(p.engine._enhance_button.get_global_rect().get_center())
 	await _until_done(m)
 	await _frames(3)
 	var gold_note := "업적 달성: 꿈의 +18\n랩핑 '골드 +18' 받음"
 	var gold_ok: bool = s.truck(0).star == 18 and Achievement.is_done(s, "star_18") and Wrap.owned(s, "gold18") and _count_notice(town, gold_note) == 1
-	_click(p.wrap_tab_button.get_global_rect().get_center())
+	await Walk.open_building(self, m, "wrap")
 	await _frames(2)
 	var w = p.wrap
 	var gold_btn: Button = w.buttons["gold18"]
@@ -342,17 +342,17 @@ func _reward_wraps(b: Balance) -> void:
 	_report(gold_ok and gold_card_ok and gold_wear,
 			"⑦ [강화] 클릭 +17 → +18 성공 → 알림 '%s', [랩핑] 골드 +18 [입히기] → 운전 화면 트럭 '%s'" % [gold_note.replace("\n", " / "), town.trucks[0].wrap])
 
-	_click(p.engine_tab_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
 	_seed_for(m, Enhance.Result.DESTROY, 18)
-	_click(p._enhance_button.get_global_rect().get_center())
+	_click(p.engine._enhance_button.get_global_rect().get_center())
 	await _until_done(m)
 	await _frames(3)
 	var band_note := "업적 달성: 괜찮아, 다시 하면 돼\n랩핑 '반창고' 받음"
 	var band_ok: bool = s.truck(0).destroy_count == 1 and s.truck(0).star == b.broken_drop_to and Achievement.is_done(s, "first_destroy") \
 			and Wrap.owned(s, "bandage") and _count_notice(town, band_note) == 1
 	await _wait(Feel.DESTROY_SHAKE_DURATION + 0.1)   # 퍼짐 흔들림이 끝나야 버튼 자리가 맞음
-	_click(p.wrap_tab_button.get_global_rect().get_center())
+	await Walk.open_building(self, m, "wrap")
 	await _frames(2)
 	var band_btn: Button = w.buttons["bandage"]
 	_click(band_btn.get_global_rect().get_center())
@@ -468,17 +468,17 @@ func _upgrade_lap(b: Balance) -> void:
 	for id: String in Upgrade.IDS:
 		s.money += Upgrade.price(b, s, id)   # 준비: 첫 레벨 셋 다 살 돈
 	await _frames(2)
-	await Walk.open_building(self, m, "tuning")
-	var hour0: String = p._income.text
+	await Walk.open_tab(self, m, "car_center", "enhance")
+	var hour0: String = p.engine._income.text
 	var hourly0 := Trip.hourly_income(b, s, 0)
-	_click(p.setting_tab_button.get_global_rect().get_center())
+	await Walk.open_setting(self, m)
 	await _frames(2)
 	_click(st.part_buttons["cargo_box"].get_global_rect().get_center())
 	await _frames(2)
 	var cargo0 := Trip.cargo(b, s, 0)
 	var cargo_text0: String = st._effect.text
 
-	_click(p.building_buttons["depot"].get_global_rect().get_center())
+	await Walk.open_building(self, m, "depot")
 	await _frames(3)
 	_click(d.depot_page_button.get_global_rect().get_center())
 	await _frames(3)
@@ -488,7 +488,7 @@ func _upgrade_lap(b: Balance) -> void:
 		await _frames(2)
 	var bought: bool = Upgrade.level(s, "zone") == 1 and Upgrade.level(s, "sort") == 1 and Upgrade.level(s, "box") == 1 and s.money == 0
 
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())   # 튜닝숍은 마지막 칸 ([세팅] 적재함)
+	await Walk.open_building(self, m, "tuning")   # 튜닝숍은 마지막 칸 ([세팅] 적재함)
 	await _frames(3)
 	var cargo1 := Trip.cargo(b, s, 0)
 	var cargo_text1: String = st._effect.text
@@ -497,10 +497,10 @@ func _upgrade_lap(b: Balance) -> void:
 	var box1_frac := not is_equal_approx(Upgrade.value_at(b, "box", 1), roundf(Upgrade.value_at(b, "box", 1)))
 	var frac_ok: bool = not box1_frac or (not is_equal_approx(cargo1, roundf(cargo1)) and _effect_has(cargo_text1, "한 바퀴 적재량 %.1f건" % cargo1))
 	var cargo_ok: bool = st.is_visible_in_tree() and _effect_has(cargo_text0, "한 바퀴 적재량 %s건" % Fmt.num(cargo0, 1)) 			and _effect_has(cargo_text1, "한 바퀴 적재량 %s건" % Fmt.num(cargo1, 1)) 			and is_equal_approx(cargo1, cargo0 + Upgrade.value(b, s, "box")) and cargo1 > cargo0
-	_click(p.engine_tab_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
 	var hourly1 := Trip.hourly_income(b, s, 0)
-	var hour1: String = p._income.text
+	var hour1: String = p.engine._income.text
 	var want1 := "시간당 %s원 → 성공하면 %s원" % [Fmt.money(int(hourly1)), Fmt.money(int(Trip.hourly_income_at(b, s, 0, 1)))]
 	var hour_ok: bool = hour1 == want1 and hour1 != hour0 and hourly1 > hourly0
 	_report(bought and cargo_ok and frac_ok and hour_ok,
@@ -577,17 +577,17 @@ func _fit_all(b: Balance, en: bool) -> Array:
 	if en:
 		for id: String in Upgrade.IDS:
 			en_texts.append(d.center_notes[id].text)
-	_click(p.building_buttons["tuning"].get_global_rect().get_center())
+	await Walk.open_building(self, m, "tuning")
 	await _frames(3)
 	for size: Vector2i in FIT_SIZES:
 		root.size = size
 		await _frames(3)
-		_click(p.wrap_tab_button.get_global_rect().get_center())
+		await Walk.open_building(self, m, "wrap")
 		await _frames(3)
 		_fit(m, bad, "[랩핑]", size, w.is_visible_in_tree() and p.truck_buttons[2].is_visible_in_tree() and w.notes["flame"].is_visible_in_tree() \
 				and w.notes["gold18"].is_visible_in_tree() and w.buttons["stripe"].is_visible_in_tree())
 	if en:
-		en_texts.append_array([p.wrap_tab_button.text, d.record_page_button.text, w._note.text])
+		en_texts.append_array([p._tab_name.text, d.record_page_button.text, w._note.text])
 		for id: String in w.buttons:
 			en_texts.append_array([w.names[id].text, w.buttons[id].text, w.notes[id].text])
 	await _close(m)

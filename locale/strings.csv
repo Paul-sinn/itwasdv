@@ -68,8 +68,6 @@ LOAD_OLD_KEPT,"예전 버전 저장 파일은 이번 버전과 맞지 않아 새
 CHEAT_BREAK,F5 강제 퍼짐 → +%d (스페어 %d개),F5 forced blow-up → +%d (%d spares)
 CHEAT_SPARE,F6 스페어 엔진 +1 (%d개),F6 spare engine +1 (%d)
 DEBUG_KEYS,[디버그] F1 돈 · F2 %s배속(%s) · F3 처음부터 · F4 단계 +1 · F5 퍼짐 · F6 스페어 +1,[debug] F1 money · F2 ×%s speed (%s) · F3 restart · F4 +1 · F5 blow-up · F6 spare +1
-GARAGE_TAB_ENGINE,엔진 강화,Engine
-GARAGE_TAB_SETTING,세팅 돌리기,Setups
 SETTING_ROLL,돌리기,Roll
 SETTING_ROLLING,돌리는 중…,Rolling…
 SETTING_PART_CARGO_BOX,적재함,Cargo
@@ -220,7 +218,7 @@ QUEST_WAREHOUSE_3_DESC,창고 확장을 Lv.3으로,Upgrade the warehouse to Lv.3
 QUEST_STAR_12,엔진 +12,Engine +12
 QUEST_STAR_12_DESC,엔진을 +12까지 강화하기,Upgrade the engine to +12
 QUEST_FIRST_SPARE,스페어 엔진 사기,Buy a spare engine
-QUEST_FIRST_SPARE_DESC,카센터에서 스페어 엔진을 1개 사기 (퍼질 수 있는 단계에서 필요),Buy 1 spare engine at the Car Center (needed where the engine can blow up)
+QUEST_FIRST_SPARE_DESC,정비소 [상점]에서 스페어 엔진을 1개 사기 (퍼질 수 있는 단계에서 필요),Buy 1 spare engine at the Garage store (needed where the engine can blow up)
 QUEST_STAR_15,엔진 +15,Engine +15
 QUEST_STAR_15_DESC,엔진을 +15까지 강화하기,Upgrade the engine to +15
 QUEST_LEVEL_20,기사 Lv.20,Driver Lv.20
@@ -230,17 +228,14 @@ QUEST_SETTING_RACING_DESC,부품 하나를 레이싱 등급으로,Get any part t
 QUEST_STAR_18,엔진 +18,Engine +18
 QUEST_STAR_18_DESC,엔진을 +18까지 강화하기,Upgrade the engine to +18
 BUILDING_TUNING,튜닝숍,Tuning Shop
-BUILDING_CAR_CENTER,카센터,Car Center
+BUILDING_CAR_CENTER,정비소,Garage
 TOWN_HINT_BUILDING,건물을 눌러보세요,Click a building
-GARAGE_TO_CAR,카센터로,Car Center
+GARAGE_TO_CAR,상점으로,To Store
 CAR_NOTE,+%d부터 강화하려면 1개가 있어야 해요. 퍼지면 자동으로 써요,From +%d you need one to upgrade. It's used automatically if the engine blows up
 CAR_SHORT,%s원 모자람 · %s,₩%s short · %s
 NPC_TUNING,튜닝숍 사장,Tuning Shop owner
-NPC_TUNING_HELLO,어서 와요. 오늘은 엔진을 올려 볼까요?,Welcome! Shall we tune that engine today?
 NPC_DEPOT,물류센터 팀장,Depot manager
-NPC_DEPOT_HELLO,오늘도 안전 운전! 다음 할 일은 여기서 봐요.,Drive safe! Check your next task here.
-NPC_CAR_CENTER,카센터 사장,Car Center owner
-NPC_CAR_CENTER_HELLO,스페어 엔진 하나쯤은 챙겨 두는 게 좋아요.,It's smart to keep a spare engine around.
+NPC_CAR_CENTER,정비소 사장,Garage owner
 TOWN_PAY_LARGE,대형,Large
 TOWN_PAY_VIP,VIP,VIP
 TOWN_PAY_RUSH,급송,Rush
@@ -330,7 +325,6 @@ DRIVE_SPEED,×%s,×%s
 DRIVE_REST_BUBBLE,잠깐 쉬어갈게요,Taking a quick break
 DRIVE_HOURLY,시간당 +%s원,+₩%s per hour
 NPC_OFFICE,사무실 실장,Office manager
-NPC_OFFICE_HELLO,"사장님, 오늘 장부 보실래요?","Boss, want to check today's books?"
 OFFICE_PAGE_TRUCKS,트럭,Trucks
 OFFICE_PAGE_RANK,순위표,Rankings
 OFFICE_PAGE_BOOKS,장부,Books
@@ -428,7 +422,6 @@ QUEST_TURBO_FIRST,첫 터보,First turbo
 QUEST_TURBO_FIRST_DESC,터보 세팅 한 번 돌리기,Roll a turbo setup once
 QUEST_CONTRACT_FIRST,첫 기업 계약,First business contract
 QUEST_CONTRACT_FIRST_DESC,회사 평판을 모아 기업 계약 1개 맺기,Build company reputation to sign 1 business contract
-GARAGE_TAB_WRAP,랩핑,Wraps
 WRAP_NOTE,차체 색·무늬만 바뀌어요 (성능은 그대로),Changes only the truck's paint and pattern (no stat bonus)
 WRAP_BUY,%s원,₩%s
 WRAP_WEAR,입히기,Apply
@@ -557,3 +550,26 @@ OFFICE_ROUTE_INCOME,시간당 주택가 %s원 · 장거리 %s원,Per hour: city 
 RANK_RIVAL_ROW,%d. %s · 트럭 %d대 · 시간당 %s원,%d. %s · %d truck(s) · ₩%s/h
 NOTICE_INCIDENT_FLAT,%s · 타이어 펑크! 갓길에서 교체 중,%s · Flat tire! Changing it on the shoulder
 NOTICE_INCIDENT_DROWSY,%s · 잠깐 쉬어갈게요,%s · Taking a short break
+SHOP_TAB_ENHANCE,강화,Upgrade
+SHOP_TAB_STORE,상점,Store
+NPC_WRAP,랩핑샵 사장,Wrap Shop owner
+SHOP_ASK_GARAGE,"자, 뭘 하러 왔어?","So, what brings you in?"
+SHOP_ASK_TUNING,"자, 오늘은 뭘 만져 볼까요?","So, what are we tuning today?"
+SHOP_ASK_WRAP,어떤 옷을 입혀 볼까요?,What look are we going for?
+SHOP_ASK_DEPOT,"자, 뭘 보러 왔어?","So, what do you need?"
+SHOP_ASK_OFFICE,"사장님, 무엇부터 보실래요?","Boss, where shall we start?"
+SHOP_TALK_GARAGE_1,오늘 기름값 또 올랐더라.,Fuel prices went up again today.
+SHOP_TALK_GARAGE_2,어제 들어온 트럭은 브레이크가 다 닳았더라고.,The truck from yesterday had its brakes worn flat.
+SHOP_TALK_GARAGE_3,손님 없을 땐 공구 닦는 게 일이야.,"When it's quiet, I just polish my tools."
+SHOP_TALK_TUNING_1,요즘 터보 소리 좋은 차가 많아졌어요.,Lots of cars with a nice turbo sound lately.
+SHOP_TALK_TUNING_2,어젯밤엔 ECU 만지다 잠들었어요.,I fell asleep tinkering with an ECU last night.
+SHOP_TALK_TUNING_3,세팅은 운이에요. 근데 운도 실력이죠.,Setups are luck. But luck is a skill too.
+SHOP_TALK_WRAP_1,요즘은 무광이 유행이래요.,Matte finishes are trending these days.
+SHOP_TALK_WRAP_2,스티커 하나로 트럭 인상이 확 바뀌어요.,One sticker changes a truck's whole look.
+SHOP_TALK_WRAP_3,"어제 붙인 랩핑, 아직 기포 하나 없어요.",Not a single bubble in yesterday's wrap.
+SHOP_TALK_DEPOT_1,오늘 물량 장난 아니다.,Today's volume is no joke.
+SHOP_TALK_DEPOT_2,허리 조심해. 상자는 무릎으로 드는 거야.,Mind your back. Lift with your knees.
+SHOP_TALK_DEPOT_3,커피 자판기 또 고장 났더라.,The coffee machine broke down again.
+SHOP_TALK_OFFICE_1,"사장님, 오늘 전화가 많이 왔어요.","Boss, the phone's been ringing all day."
+SHOP_TALK_OFFICE_2,커피 타 드릴까요?,Shall I make you a coffee?
+SHOP_TALK_OFFICE_3,라이벌 회사 트럭을 오늘 또 봤어요.,Saw a rival company's truck again today.

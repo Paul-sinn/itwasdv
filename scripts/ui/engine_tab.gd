@@ -1,0 +1,277 @@
+## v10c 정비소 메뉴 판 내용: [강화] = 엔진 강화, [상점] = 스페어 엔진 사기 (garage_panel.gd에서 떼어 옮김, 내용·연출 그대로).
+##   [강화]: "엔진 +N" + 스페어 개수, 명장 보너스 줄, 시간당 수입, 성공·실패·퍼짐 확률, 퍼짐 설명, 비용(제휴 할인), 보험료 줄,
+##          "지금 돈이면 N번 시도 가능", 못 누르는 이유(스페어 없음 / 돈 모자람 · 약 N분 뒤), [강화] [고급 스페어 쓰기] [상점으로], 통계
+##   [상점]: 들고 있는 스페어 개수, 설명, [스페어 엔진 사기], 모자란 금액, 산 결과
+## 확률·비용·보험료·횟수는 Enhance·Economy 값을 그대로. 버튼은 신호만 → shop.gd → main.gd → scripts/core
+## 강화 결과 한마디는 가게 대화창(shop.gd show_result)에 뜬다
+extends VBoxContainer
+
+const Balance = preload("res://scripts/core/balance.gd")
+const Company = preload("res://scripts/core/company.gd")
+const Economy = preload("res://scripts/core/economy.gd")
+const Enhance = preload("res://scripts/core/enhance.gd")
+const GameState = preload("res://scripts/core/game_state.gd")
+const Trip = preload("res://scripts/core/trip.gd")
+const Visitor = preload("res://scripts/core/visitor.gd")
+const Feel = preload("res://scripts/ui/feel.gd")
+const Fmt = preload("res://scripts/ui/fmt.gd")
+const Town = preload("res://scripts/ui/town.gd")
+
+signal enhance_pressed
+signal spare_pressed
+signal premium_toggled(on: bool)   ## [고급 스페어 쓰기] (main이 state.use_premium에 넣고 저장)
+signal to_store_pressed            ## 스페어가 없어 막혔을 때 [상점으로]
+
+enum Page { ENHANCE, STORE }
+
+var page := Page.ENHANCE
+var danger := false              ## 지금 단계가 퍼질 수 있나 (보험 안 듦). 가게 테두리 빨강 (refresh가 채움)
+var premium_button: Button       ## [강화] 옆 [고급 스페어 쓰기] 켜기/끄기 (고급 스페어가 있을 때만 보임. 눌린 모양 = state.use_premium)
+var to_car_button: Button        ## 스페어가 없어 강화가 막혔을 때 [상점으로]
+
+var _engine_box: VBoxContainer   ## [강화]
+var _title_row: HBoxContainer    ## [엔진 +N] ... [스페어 엔진 N개]
+var _title: Label
+var _master_line: Label          ## "명장 방문 중: 강화 비용 20% 할인" (방문 중에만)
+var _spares: Label               ## "스페어 엔진 N개"
+var _income: Label
+var _chances: Label
+var _danger: Label
+var _danger_note: Label          ## "퍼지면 스페어 엔진 1개를 써서 +15로"
+var _cost: Label                 ## "비용 N원" (제휴 할인 날 가입했으면 "(제휴 할인 50%)")
+var _insure: Label               ## 가입한 날 +18 이상: "보험 가입 중 · 보험료 +N원 · 합계 N원"
+var _tries: Label                ## "지금 돈이면 N번 시도 가능" (보험료 포함)
+var _wait: Label                 ## 못 누르는 이유: 스페어 없음 / 돈 모자람 (약 N분 뒤)
+var _enhance_row: HFlowContainer ## [강화] [고급 스페어 쓰기] [상점으로] (판 폭을 넘으면 다음 줄로)
+var _enhance_button: Button
+var _stats: Label
+var _car_box: VBoxContainer      ## [상점]
+var _car_spares: Label
+var _car_note: Label             ## "+18부터 강화하려면 1개가 있어야 해요…"
+var _spare_button: Button
+var _car_wait: Label             ## 모자란 금액
+var _car_result: Label
+var _busy := false               ## 강화 결과를 기다리는 중 (뜸)
+var _scale := 1.0
+var _font_sizes := {}            ## 글자 → 배수 곱하기 전 크기
+
+
+func _ready() -> void:
+	var e := VBoxContainer.new()
+	_engine_box = e
+	add_child(e)
+	_title_row = HBoxContainer.new()
+	e.add_child(_title_row)
+	_title = _label(_title_row, Feel.PANEL_TITLE_SIZE, Feel.COLOR_STAR)
+	_title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 글자 폭만큼만 (커질 때 기준점이 글자에 맞게)
+	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_spares = _label(_title_row, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	_spares.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_spares.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_spares.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_spares.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_master_line = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_MASTER)
+	_income = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	_chances = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	_danger = _label(e, Feel.PANEL_DANGER_SIZE, Feel.COLOR_DANGER)
+	_danger_note = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	_cost = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	_insure = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_INSURED)
+	_tries = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	_wait = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
+
+	# [강화] [고급 스페어 쓰기] [상점으로] 한 줄 (영어 등 길면 다음 줄로). [상점으로]는 스페어가 없어 막혔을 때만
+	_enhance_row = HFlowContainer.new()
+	e.add_child(_enhance_row)
+	_enhance_button = _button(_enhance_row, "")
+	_enhance_button.pressed.connect(func(): enhance_pressed.emit())
+	premium_button = _button(_enhance_row, "")
+	premium_button.toggle_mode = true
+	premium_button.add_theme_color_override("font_pressed_color", Feel.COLOR_SPARE)
+	premium_button.add_theme_color_override("font_hover_pressed_color", Feel.COLOR_SPARE)
+	premium_button.toggled.connect(func(on: bool): premium_toggled.emit(on))
+	to_car_button = _button(_enhance_row, "")
+	to_car_button.pressed.connect(func(): to_store_pressed.emit())
+	for btn in [_enhance_button, premium_button, to_car_button]:
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stats = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+
+	_car_box = VBoxContainer.new()
+	add_child(_car_box)
+	_car_spares = _label(_car_box, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
+	_car_note = _label(_car_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	_spare_button = _button(_car_box, "")
+	_spare_button.pressed.connect(func(): spare_pressed.emit())
+	_car_wait = _label(_car_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
+	_car_result = _label(_car_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_SUCCESS)
+	_car_result.visible = false
+	show_page(page)
+	retranslate()
+	set_ui_scale(_scale)
+
+
+## 한 번만 넣는 글자 (언어를 바꾸면 main.gd가 다시 부름). 바뀌는 글자는 refresh가 매 프레임
+func retranslate() -> void:
+	_enhance_button.text = tr("GARAGE_ENHANCING" if _busy else "GARAGE_ENHANCE")
+	premium_button.text = tr("GARAGE_USE_PREMIUM")
+	to_car_button.text = tr("GARAGE_TO_CAR")
+
+
+func set_ui_scale(s: float) -> void:
+	_scale = s
+	if _engine_box == null:
+		return
+	add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
+	var gap := int(roundf(Feel.PANEL_GAP_SMALL * s))
+	for row: Control in [_engine_box, _car_box, _title_row]:
+		row.add_theme_constant_override("separation", gap)
+	_enhance_row.add_theme_constant_override("h_separation", gap)
+	_enhance_row.add_theme_constant_override("v_separation", gap)
+	for c: Control in _font_sizes:
+		c.add_theme_font_size_override("font_size", _px(_font_sizes[c]))
+
+
+func show_page(p: Page) -> void:
+	page = p
+	_engine_box.visible = p == Page.ENHANCE
+	_car_box.visible = p == Page.STORE
+	_car_result.visible = false
+
+
+func is_busy() -> bool:
+	return _busy
+
+
+## 뜸 시작: 버튼 잠그고 "강화 중…"
+func begin_suspense() -> void:
+	_busy = true
+	_enhance_button.disabled = true
+	_enhance_button.text = tr("GARAGE_ENHANCING")
+
+
+func end_suspense() -> void:
+	_busy = false
+	_enhance_button.text = tr("GARAGE_ENHANCE")
+
+
+## 성공: 제목 "+N" 커졌다 돌아옴
+func pop_title() -> void:
+	Town.pop(_title, Feel.POP_PIVOT_LEFT)
+
+
+## 상점에서 스페어를 산 결과 한 줄
+func show_spare_bought(text: String) -> void:
+	_car_result.text = text
+	_car_result.visible = true
+
+
+## 상태에 맞게 글자와 버튼을 고친다 (보이는 동안 매 프레임). truck = 가게 트럭 고르기에서 고른 트럭, locked = 세팅 돌리기 뜸 중
+func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
+	var t := s.truck(truck)
+	var at_max := t.star >= b.max_star
+	danger = false
+	_title.text = tr("GARAGE_TITLE_MAX" if at_max else "GARAGE_TITLE") % t.star
+	_master_line.visible = s.active_bonus != ""   # 방문 중에만 (Master.tick이 채움)
+	if _master_line.visible:
+		_master_line.text = tr("GARAGE_MASTER_VISIT") % Fmt.master_bonus(b.master_bonuses, s.active_bonus)
+	_spares.text = tr("GARAGE_SPARES") % s.spares if s.premium_spares == 0 else tr("GARAGE_SPARES_BOTH") % [s.spares, s.premium_spares]
+	var now := Trip.hourly_income(b, s, truck)
+	var mine := Company.hourly_net(b, s)   # "약 N분 뒤": 모든 트럭 시간당 내 돈 (직원 몫·세금 뗀 뒤)
+	premium_button.set_pressed_no_signal(s.use_premium)
+	premium_button.disabled = _busy or locked
+	if at_max:
+		_income.text = tr("GARAGE_HOURLY") % Fmt.money(int(now))
+		_set_visible([_income], [_chances, _danger, _danger_note, _cost, _insure, _tries, _wait, _enhance_row, _enhance_button, to_car_button])
+	else:
+		var c := Enhance.chances_for(b, s, truck)   # 오늘 보험이 덮으면 퍼짐 0 (그만큼 실패)
+		var insured := Economy.insured_at(b, t.star, s)
+		var cost := Economy.enhance_cost(b, t.star, s)
+		var fee := Enhance.insure_fee(s, b, truck)
+		var block := Enhance.block_reason(s, b, truck)
+		_income.text = tr("GARAGE_HOURLY_NEXT") % [Fmt.money(int(now)), Fmt.money(int(Trip.hourly_income_at(b, s, truck, t.star + 1)))]
+		_chances.text = tr("GARAGE_CHANCES") % [
+			Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])]
+		danger = c["destroy"] > 0.0
+		if insured:   # 퍼짐 확률 자리에 "보험: 퍼져도 단계 유지"
+			_danger.text = tr("GARAGE_INSURED_SAFE")
+			_danger.add_theme_color_override("font_color", Feel.COLOR_INSURED)
+		else:
+			_danger.text = tr("GARAGE_DANGER") % Fmt.percent(c["destroy"])
+			_danger.add_theme_color_override("font_color", Feel.COLOR_DANGER)
+		var drop := Enhance.drop_to(s, b, truck)   # 지금 퍼지면 내려갈 단계 (고급 스페어·복구 보험 규칙은 계산 쪽)
+		var notes := PackedStringArray([tr("GARAGE_DANGER_NOTE_PREMIUM") % [s.premium_spares, drop] if s.use_premium and s.premium_spares > 0 \
+				else tr("GARAGE_DANGER_NOTE") % drop])   # 글만 [고급 스페어 쓰기] 켬 + 남음으로 고름
+		if Visitor.insurer_event(s) == "recovery":   # 오늘 복구 보험 (가입 안 하고 퍼져도 이 단계 밑으로 안 내려감)
+			notes.append(tr("GARAGE_RECOVERY_NOTE") % b.recovery_star)
+		_danger_note.text = "\n".join(notes)
+		var partner := cost < Economy.base_enhance_cost(b, t.star)   # 할인은 제휴 할인뿐 (가입한 날, 계산 쪽 Economy.enhance_cost)
+		_cost.text = tr("GARAGE_COST_PARTNER") % [Fmt.money(cost), Fmt.percent(b.partner_discount)] if partner \
+				else tr("GARAGE_COST") % Fmt.money(cost)
+		_insure.text = tr("GARAGE_INSURE_LINE") % [Fmt.money(fee), Fmt.money(cost + fee)]
+		_tries.text = tr("GARAGE_TRIES") % Economy.tries(s, b, truck)
+		match block:
+			Enhance.Block.NO_SPARE:
+				_wait.text = tr("GARAGE_NEED_SPARE")
+			Enhance.Block.NO_MONEY:
+				_wait.text = tr("GARAGE_SHORT_WAIT") % Fmt.wait_text(Economy.seconds_to_afford(cost + fee, s.money, mine))
+		_enhance_button.disabled = block != Enhance.Block.NONE or _busy or locked
+		_set_visible([_income, _chances, _cost, _enhance_row, _enhance_button], [])
+		_insure.visible = fee > 0   # +17 이하·가입 안 함이면 보험료 줄 없음
+		_danger.visible = danger or insured
+		_danger_note.visible = danger
+		_wait.visible = block != Enhance.Block.NONE
+		_tries.visible = not _wait.visible   # 못 누르면 이유 줄이 대신 (0번 줄은 안 보여 줌)
+		to_car_button.visible = block == Enhance.Block.NO_SPARE
+	premium_button.visible = s.premium_spares > 0   # 부품상 선물을 받은 뒤에만
+	_stats.text = tr("GARAGE_STATS") % [
+		t.success_count + t.fail_count + t.destroy_count, t.success_count, t.fail_count, t.destroy_count]
+
+	# [상점]: 스페어 엔진
+	var price := Economy.spare_price(b)
+	_car_spares.text = tr("GARAGE_SPARES") % s.spares
+	_car_note.text = tr("CAR_NOTE") % _first_spare_star(b)
+	_spare_button.text = tr("GARAGE_BUY_SPARE") % Fmt.money(price)
+	_spare_button.disabled = not s.can_buy_spare(b)
+	_car_wait.visible = _spare_button.disabled
+	if _car_wait.visible:
+		_car_wait.text = tr("CAR_SHORT") % [Fmt.money(price - s.money), Fmt.wait_text(Economy.seconds_to_afford(price, s.money, mine))]
+
+
+## 스페어가 있어야 강화할 수 있는 첫 단계 (Enhance.needs_spare를 단계마다 물어봄. 설명 글 "+18부터")
+func _first_spare_star(b: Balance) -> int:
+	for star in b.max_star:
+		if Enhance.needs_spare(b, star):
+			return star
+	return b.max_star
+
+
+func _set_visible(shown: Array, hidden: Array) -> void:
+	for c in shown:
+		c.visible = true
+	for c in hidden:
+		c.visible = false
+
+
+func _px(base: float) -> int:
+	return maxi(1, int(roundf(base * _scale)))
+
+
+func _label(parent: Node, font_size: int, color: Color) -> Label:
+	var l := Label.new()
+	_font_sizes[l] = font_size
+	l.add_theme_font_size_override("font_size", _px(font_size))
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # 긴 줄(영어 등)은 판 폭 안에서 줄바꿈
+	parent.add_child(l)
+	return l
+
+
+func _button(parent: Node, text: String, font_size: int = Feel.PANEL_BUTTON_SIZE) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	_font_sizes[btn] = font_size
+	btn.add_theme_font_size_override("font_size", _px(font_size))
+	btn.focus_mode = Control.FOCUS_NONE   # 스페이스/엔터로 실수로 눌리지 않게
+	parent.add_child(btn)
+	return btn

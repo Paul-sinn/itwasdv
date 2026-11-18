@@ -92,16 +92,18 @@ func _run() -> void:
 	await _shot("village_hover_tuning")
 	m.village.set_hover("")
 
-	# 4) 가게: 튜닝숍 +18 스페어 없음 (차고가 가장 길 때), 물류센터 [능력치] (2배에서 넘침)
+	# 4) 가게 (v10c 틀): 정비소 [강화] +18 스페어 없음 (가장 길 때)·[상점], 튜닝숍, 랩핑샵, 물류센터 [능력치]
 	t.star = 18
 	m.state.spares = 0
 	m.state.money = 1000000000
-	m.open_building("tuning")
-	m.panel.show_tab(m.panel.Tab.ENGINE)
-	for size in BIG_SIZES.slice(0, 3):
-		vp.size = size
-		await _wait(0.3)
-		await _shot("shop_tuning_%dx%d" % [size.x, size.y])
+	for shop: Array in [["car_center", "enhance"], ["car_center", "store"], ["tuning", ""], ["wrap", ""]]:
+		m.open_building(shop[0])
+		if shop[1] != "":
+			m.panel.show_tab(shop[1])
+		for size in BIG_SIZES.slice(0, 2):
+			vp.size = size
+			await _wait(0.3)
+			await _shot("shop_%s%s_%dx%d" % [shop[0], "_" + shop[1] if shop[1] != "" else "", size.x, size.y])
 	m.open_building("depot")
 	m.panel.driver.show_page(m.panel.driver.Page.ABILITY)
 	for size in BIG_SIZES.slice(0, 2):

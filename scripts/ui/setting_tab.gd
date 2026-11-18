@@ -1,4 +1,6 @@
 ## 차고 [세팅] 칸: 부품(적재함·ECU·타이어·휠)을 골라 세팅 돌리기 (v7a: 튜닝숍 트럭 탭에서 고른 트럭 = truck).
+## v10c: 튜닝숍 가게 안. 부품 버튼(part_buttons)은 가게 탭 줄에 있음 (shop.gd가 만들어 넣음. 잠김·눌림은 여기 refresh가 정함),
+##       돌린 결과 한마디는 가게 대화창으로 (result_shown)
 ##   위: 부품 버튼 (잠긴 부품은 꺼진 버튼에 이름만) + 그 아래 작은 잠김 줄 "타이어·휠 · 대리점을 차리면 열려요" / "ECU · 엔진 +5에 열려요"
 ##       (버튼 안에 긴 글을 넣으면 부품 버튼이 두 줄이 돼 1280x720에서 차고가 창 밖·[설정]과 겹쳐서. v9 U5: ECU도 줄로)
 ##   가운데: 고른 부품의 지금 상태 (등급 이름 + 줄들), 옵션 효과 (v6-bal: 적재함 → 한 바퀴 적재량 "21.6건",
@@ -30,16 +32,16 @@ const ROUTE_TAGS := { "long": "SETTING_TAG_LONG", "city": "SETTING_TAG_CITY" }
 
 signal roll_pressed(part: String)
 signal choose_pressed(part: String, take_new: bool)
+signal result_shown(text: String, color: Color)   ## 결과 한마디 → 가게 대화창 ("" = 지움)
 
-var truck := 0   ## 고른 트럭 번호 (garage_panel.gd 트럭 탭이 넣음. 0 = 내 트럭)
+var truck := 0   ## 고른 트럭 번호 (shop.gd 트럭 고르기가 넣음. 0 = 내 트럭)
 
 var selected := ""          ## 고른 부품 id (처음 refresh 때 첫 부품)
-var part_buttons := {}      ## 부품 id → Button
+var part_buttons := {}      ## 부품 id → Button (가게 탭 줄. shop.gd가 넣음)
 var roll_button: Button
 var keep_button: Button     ## 예전 것 쓰기
 var take_button: Button     ## 새 것 쓰기
 
-var _parts_row: HFlowContainer
 var _lock_note: Label       ## 부품 버튼 아래 "타이어·휠 · 대리점을 차리면 열려요" (잠긴 부품이 있을 때만, 고르는 동안은 숨김)
 var _grade: Label           ## "적재함 · 스트리트" (등급 색)
 var _lines: VBoxContainer   ## 지금 쓰는 줄
@@ -56,15 +58,13 @@ var _old_lines: VBoxContainer
 var _new_title: Label
 var _new_grade: Label
 var _new_lines: VBoxContainer
-var _result: Label
+var _result := ""          ## 결과 한마디 (가게 대화창에 뜬 글)
 var _busy := false          ## 돌리기 뜸 중
 var _scale := 1.0
 var _font_sizes := {}       ## 글자 → 배수 곱하기 전 크기
 
 
 func _ready() -> void:
-	_parts_row = HFlowContainer.new()
-	add_child(_parts_row)
 	_lock_note = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_grade = _label(self, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
 	_grade.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 글자 폭만큼만 (커질 때 기준점이 글자에 맞게)
@@ -105,8 +105,6 @@ func _ready() -> void:
 	take_button.pressed.connect(func(): choose_pressed.emit(selected, true))
 	_choose.visible = false
 
-	_result = _label(self, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
-	clear_result()
 	retranslate()
 	set_ui_scale(_scale)
 
@@ -119,14 +117,12 @@ func retranslate() -> void:
 	take_button.text = tr("SETTING_TAKE")
 
 
-## 크기 배수 (1 = v0 패널). garage_panel.gd가 같이 부른다
+## 크기 배수 (1 = v0 패널). shop.gd가 같이 부른다
 func set_ui_scale(s: float) -> void:
 	_scale = s
 	if _choose == null:
 		return
 	add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
-	_parts_row.add_theme_constant_override("h_separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
-	_parts_row.add_theme_constant_override("v_separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
 	_choose.add_theme_constant_override("separation", int(roundf(Feel.SETTING_COLUMN_GAP * s)))
 	_roll_row.add_theme_constant_override("separation", int(roundf(Feel.SETTING_COLUMN_GAP * s)))
 	for c: Control in _font_sizes:
@@ -183,31 +179,29 @@ func end_suspense() -> void:
 ## 돌린 결과 한 줄. 등급업이면 등급 색 + 새 등급 글자가 커졌다 돌아옴, 천장으로 올랐으면 그것도 알림
 func show_roll_result(_part: String, before: int, after: int, pity: bool) -> void:
 	if after > before:
-		_result.text = tr("SETTING_RESULT_PITY" if pity else "SETTING_RESULT_UP") % [grade_name(before), grade_name(after)]
-		_result.add_theme_color_override("font_color", Feel.SETTING_GRADE_COLORS[after])
+		_show(tr("SETTING_RESULT_PITY" if pity else "SETTING_RESULT_UP") % [grade_name(before), grade_name(after)], Feel.SETTING_GRADE_COLORS[after])
 		Town.pop(_new_grade, Feel.POP_PIVOT_LEFT)
 	else:
-		_result.text = tr("SETTING_RESULT_SAME")
-		_result.add_theme_color_override("font_color", Feel.COLOR_TEXT)
-	_result.visible = true
+		_show(tr("SETTING_RESULT_SAME"), Feel.COLOR_TEXT)
 
 
 func show_choice(take_new: bool) -> void:
-	_result.text = tr("SETTING_TOOK_NEW" if take_new else "SETTING_KEPT_OLD")
-	_result.add_theme_color_override("font_color", Feel.COLOR_DIM)
-	_result.visible = true
+	_show(tr("SETTING_TOOK_NEW" if take_new else "SETTING_KEPT_OLD"), Feel.COLOR_DIM)
+
+
+func _show(text: String, color: Color) -> void:
+	_result = text
+	result_shown.emit(text, color)
 
 
 func clear_result() -> void:
-	if _result == null:
-		return
-	_result.text = ""
-	_result.visible = false
+	if _result != "":
+		_show("", Feel.COLOR_TEXT)
 
 
 ## 결과 한 줄 (확인용)
 func result_text() -> String:
-	return _result.text
+	return _result
 
 
 # ---------------- 보여 주기 ----------------
@@ -215,8 +209,6 @@ func result_text() -> String:
 ## 상태에 맞게 글자와 버튼을 고친다 (보이는 동안 매 프레임). locked = 엔진 강화 뜸 중
 func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	var t := s.truck(truck)
-	if part_buttons.is_empty():
-		_build_part_buttons(b)
 	if selected == "" or not Setting.unlocked(b, s, truck, selected):
 		selected = Setting.part_ids(b)[0]
 	var locks := PackedStringArray()   # 잠긴 부품의 이유 줄 (버튼은 이름만)
@@ -324,19 +316,6 @@ func _show_lines(box: VBoxContainer, b: Balance, grade: int, lines: Array) -> vo
 		l.text = line_text(b, op, grade)
 		var junk := Setting.option_kind(b, op) == "junk"
 		l.add_theme_color_override("font_color", Feel.COLOR_SETTING_JUNK if junk else Feel.ROUTE_COLORS.get(Setting.option_route(b, op), Feel.COLOR_TEXT))
-
-
-func _build_part_buttons(b: Balance) -> void:
-	var group := ButtonGroup.new()
-	for id: String in Setting.part_ids(b):
-		var btn := _button(_parts_row, part_name(id), Feel.SETTING_TAB_SIZE)
-		btn.toggle_mode = true
-		btn.button_group = group
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.add_theme_color_override("font_pressed_color", Feel.COLOR_STAR)
-		btn.add_theme_color_override("font_hover_pressed_color", Feel.COLOR_STAR)
-		btn.pressed.connect(func(): select(id))
-		part_buttons[id] = btn
 
 
 func _px(base: float) -> int:
