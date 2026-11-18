@@ -42,7 +42,7 @@ locale/strings.csv       화면 글자 (keys, ko, en). 고치면 --import 뒤 .t
 docs/IDEAS.md            나중에 할 것 / 이미 정한 것
 tools/tune_sim.py        경제 시뮬레이터 (판정용. --table = 단계별 표)
 scripts/core/            계산 코드 (balance, trip 한 바퀴·스페어 드랍, economy 가격, enhance, setting 세팅 돌리기, driver 기사 레벨, ability 능력치, master 명장 방문일, visitor 특별 NPC·보험, rush 급송 전화, weekly 주간 목표, company 대리점·보조 트럭·세금·순위, contract 기업 계약, upgrade 물류센터 업그레이드, wrap 랩핑, stats 통계·도감, achievement 업적, depot 창고·야간팀, quest 다음 할 일, truck_state, game_state, save)
-scripts/ui/              화면 코드 (main, town 운전 화면, village 마을, truck, garage_panel 건물 화면,
+scripts/ui/              화면 코드 (main, town 운전 화면, village 마을, truck, shop 가게 틀 (왼쪽 배경·NPC·대화창 + 오른쪽 메뉴 판), engine_tab 정비소 [강화]·[상점], phone_dialog 전화번호부,
                          settings_panel 설정, screen_mode 작은 창 ↔ 큰 화면, desktop_window 창 자리·크기 계산, tray_icon 알림 영역)
 docs/UI_PLAN.md          화면·연출·그림 기준 (기획서 6장보다 우선). docs/UI_RESTRUCTURE_PLAN.md = 화면 구조 바꾸는 순서 (v10a~d)
 scenes/                  Godot 씬
@@ -80,13 +80,13 @@ PowerShell (사용자 터미널): 어느 폴더에서든 그대로 복사해서 
 # 차고 (작은 창 누르기 → 큰 운전 화면 → 마을 튜닝숍, +0~+30, 스페어 사기·필요 안내, 퍼짐 → 스페어 쓰고 +15, [설정], [작게])
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_garage.gd
 
-# 건물 클릭 (마을 건물 4개 + 사무실, 마우스 올리기·이름표, 처음 말풍선, 건물 화면 오가기, 카센터에서 스페어 사기)
+# 건물 클릭 (마을 건물 4개 + 사무실, 마우스 올리기·이름표, 처음 말풍선, 건물 화면 오가기, 정비소 [상점]에서 스페어 사기)
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_buildings.gd
 
 # v8a (물류센터 업그레이드 줄, 튜닝숍 [랩핑] 칸·트럭 랩핑 그림, 물류센터 [기록] 칸: 통계·도감·업적, 업적 알림)
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v8a.gd
 
-# v9 (주간 예고 전화 → 요일 창, 방문한 날 봉투·NPC 창 4명, 놓침 안내, [방문] 칸·전화번호부, 사이드 스텝·트럭 발판, 랩핑 5개, 순위표 라이벌 성장)
+# v9 (주간 예고 전화 → 요일 창, 방문한 날 봉투·NPC 창 4명, 놓침 안내, 전화번호부 창·전화번호부, 사이드 스텝·트럭 발판, 랩핑 5개, 순위표 라이벌 성장)
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v9.gd
 
 # v8b ([설정] 두 묶음, 언어·숫자 표기·알림, 틀린 설정값, [기본값으로])
@@ -175,6 +175,11 @@ python -I -X utf8 "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwas
 - 프로젝트 안의 `.csv`는 Godot가 번역 파일로 가져간다 → 기록 파일은 `.gdignore`가 있는 폴더(`tests/soak_logs`)에
 
 ## 현재 작업
+**2026-11-17 v10c (마을 + 가게 틀) 끝:** 가지 `prototype-v10c`. 테스트 248개 + 화면 없는 확인 20개 전부 통과, QA 통과 86 / 실패 1(지시서 문구, 닫음) (`_reports/qa_v10c.md`). 지시서 `docs/PROTOTYPE_V10C.md`. **`itwasdv` 폴더는 그대로.**
+- 넣은 것: 가게 틀 `shop.gd`(왼쪽 240 배경·NPC·대화창, 오른쪽 240 메뉴 판), 정비소 [강화]·[상점](`engine_tab.gd`), 튜닝숍(부품 5개 탭), 랩핑샵, 물류센터 [퀘스트]·[주간 목표]·[업그레이드]·[기사], 사무실 [트럭·직원]·[순위]·[장부], 전화번호부는 전화 아이콘 창(`phone_dialog.gd`), 명장 → 정비소·마술사 → 튜닝숍, 마을 건물 지그재그 두 줄. `garage_panel.gd`는 지움. Esc = 한 단계 뒤로
+- 그림: `art/style`에 가게 배경 5·NPC 5·마을 건물 5·하늘 띠 3 (파일이 없으면 도형). 원본·안 쓰는 그림은 `art/inbox` (`.gdignore`로 Godot가 안 읽음). 그림 페인: herdr `codex`(원본), `pixel`(PixelLab MCP 변환)
+- 안 한 것: v10c 진짜 창 확인, 플레이 테스트. 진행 중: U6 배달할 곳이 다가오게 + 길가 다듬기 (`docs/PROTOTYPE_V10B.md` 추가 2)
+
 **2026-11-17 v10b (가짜 3D 운전 화면, 사용자 답 7) 끝:** 가지 `prototype-v10b`. 테스트 248개 + 화면 없는 확인 19개 전부 통과, QA 통과 62 / 실패 0 (`_reports/qa_v10b.md`). 지시서 `docs/PROTOTYPE_V10B.md`. **`itwasdv` 폴더는 그대로.**
 - 넣은 것: `scripts/ui/road.gd`(가짜 3D 길, 순수 함수), 맵 3개(시골·주택가·고속도로, 도형·색), 진짜 속도 배수 글자(`Trip.speed_mult`), 화면 흐름 3배 고정, 속도 단계 0~3, 배달 모습 4단계(`Trip.phase`·`unload_left`), 돌발 2종·연속 배송 그림, 순위 글자에서 지역 이름 뺌. 숫자는 전부 `feel.gd` [초안]
 - 트럭 그림: `art/style/truck_back_base.png`가 있으면 그 그림, 없으면 도형 (**지금은 파일이 없어 도형**. PNG만 읽고, 새로 넣으면 `--import` 한 번)
