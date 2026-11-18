@@ -1,7 +1,7 @@
 ## v7a U1 완료 기준 자동 확인 (v10a 창 틀): 대리점 창업 줄, 튜닝숍 트럭 탭, 타이어·휠, 보조 트럭, 꺼둔 동안 직원 몫·세금 줄.
 ## 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣어서 확인한다. 돈·단계·보조 트럭을 미리 넣는 것은 준비로만 하고,
 ## 확인하는 동작은 진짜 클릭이나 진짜 프레임(main이 모든 트럭을 Trip.advance)으로 한다.
-## ① 창업 줄: 돈이 모자라면 [창업] 꺼짐 + 모자란 금액, 두 번 눌러야 창업 (3초 지나면 다시 처음부터), 창업 뒤 "대리점 (시내)"·알림·저장
+## ① 창업 줄: 돈이 모자라면 [창업] 꺼짐 + 모자란 금액, 두 번 눌러야 창업 (3초 지나면 다시 처음부터), 창업 뒤 "대리점 (주택가)"·알림·저장
 ## ② 트럭 1대면 탭 없음, 2대면 탭 2개, 탭을 누르면 그 트럭의 단계·세팅이 보이고 [강화]·[돌리기]가 그 트럭에 들어감
 ## ③ 타이어·휠: 창업 전 꺼짐 + "대리점을 차리면 열려요", 창업 뒤 [돌리기]로 돌려짐
 ## ④ 트럭 수만큼 town.trucks (짐칸 색 다름), 운전 장면엔 보는 트럭 하나만: 작은 창은 늘 내 트럭, 큰 운전 화면 트럭 탭으로 바꿈.
@@ -95,7 +95,7 @@ func _run() -> void:
 	_click(d.found_button.get_global_rect().get_center())
 	await _frames(3)
 	var saved = _saved_state(b)
-	var founded_ok: bool = Company.stage(m.state) == 1 and m.state.money == 12345 and d._agency.text == "대리점 (시내)" \
+	var founded_ok: bool = Company.stage(m.state) == 1 and m.state.money == 12345 and d._agency.text == "대리점 (주택가)" \
 			and not d.found_button.is_visible_in_tree() and _noticed(m.town, "대리점을 차렸어요! 보조 트럭·타이어·휠이 열렸어요") \
 			and saved != null and saved.company_stage == 1 and saved.money == 12345
 	_report(short_ok and armed_ok and expired_ok and founded_ok,
@@ -300,7 +300,7 @@ func _run() -> void:
 	texts.append_array(en_note.split("\n"))
 	await _close(m)
 	var bad := texts.filter(func(x): return _untranslated(String(x)))
-	_report(bad.is_empty() and texts.has("Agency (City)") and texts.has("Truck 2") and texts.has("Truck 3") and en_note.contains("Staff share"),
+	_report(bad.is_empty() and texts.has("Agency (Residential)") and texts.has("Truck 2") and texts.has("Truck 3") and en_note.contains("Staff share"),
 			"⑥ en 창업 줄·트럭 탭·타이어 잠김·알림·꺼둔 동안 줄 %d개에 한글·키 없음 %s" % [texts.size(), bad])
 	print("    en: %s" % [texts])
 
