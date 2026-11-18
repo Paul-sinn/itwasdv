@@ -1,6 +1,6 @@
 ## v10a 운전 화면: 작은 세로 창(늘)과 큰 화면 ①. 그림(하늘·길·트럭 뒷모습)은 picture가 캔버스(SubViewport, main.gd가 넣음)에
 ## 도형으로, 글자·아이콘·버튼은 이 노드가 원래 해상도 층에 (UI_PLAN 3.3 [확정 2026-11-17] 글자는 또렷한 일반 글꼴).
-## 가짜 3D 길(v10b) 전까지는 자리만: 지평선, 사다리꼴 길 + 다가오는 점선, 트럭 뒷모습 하나.
+## v10b: 길은 가짜 3D (road.gd) + 맵 3개 (보이는 트럭의 노선: 시골·주택가·고속도로), 흐름 속도 = 진짜 배수 1~3배 (3배 고정).
 ##
 ## 작은 창 (UI_PLAN 4장): 돈 + 속도 배수 자리("×1.0", 진짜 값은 v10b) + 편지봉투·전화 아이콘 + 트럭 위 "+돈". 트럭은 늘 본차(1호차)
 ## 큰 운전 화면 (UI_PLAN 5.3): 왼쪽 위 "+N"·돈·"Lv.N"·점·"시내 N위"·"급송 N건 남음", 그 아래 시간당 수입·배수,
@@ -16,6 +16,7 @@ const Fmt = preload("res://scripts/ui/fmt.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
 const TownIcon = preload("res://scripts/ui/town_icon.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
+const Road = preload("res://scripts/ui/road.gd")
 
 signal rush_accept_pressed   ## 급송 전화 아이콘
 signal letter_pressed        ## 편지봉투 아이콘
@@ -26,38 +27,85 @@ const PAY_KEYS := { "large": "TOWN_PAY_LARGE", "vip": "TOWN_PAY_VIP" }
 const PAY_COLORS := { "large": Feel.COLOR_PAYOUT_LARGE, "vip": Feel.COLOR_PAYOUT_VIP }
 
 
-## 운전 장면 도형 (캔버스 좌표). 트럭들은 이 노드의 자식
+## 운전 장면 도형 (캔버스 좌표, 가짜 3D 길 = road.gd). 트럭들은 이 노드의 자식.
+## 층 (UI_PLAN 3.2): 하늘 → 먼 산·지붕 → 땅·길 줄무늬 → 가드레일 → 길가 물체 (먼 것부터) → 트럭(자식)
 class Picture extends Node2D:
 	var canvas := Vector2(Feel.SMALL_CANVAS)
-	var _dash := 0.0   ## 점선이 다가온 거리 (연출. 진짜 시간)
+	var route := "town"   ## 보이는 트럭의 노선 (Trip.route_id. main.gd가 매 프레임)
+	var mult := 1.0       ## 보이는 트럭의 진짜 속도 배수 (main.gd가 매 프레임. 화면 흐름은 Road.flow_mult)
+	var travel := 0.0     ## 지금까지 달린 거리 (연출. 진짜 시간)
 
 	func _process(delta: float) -> void:
 		var real := delta / Engine.time_scale if Engine.time_scale > 0.0 else delta
-		_dash = fmod(_dash + Feel.ROAD_DASH_SPEED * real, Feel.ROAD_DASH.y + Feel.ROAD_DASH_GAP)
+		travel += Feel.ROAD_FLOW_SPEED * Road.flow_mult(mult) * real
 		queue_redraw()
 
 	func _draw() -> void:
-		var w := canvas.x
-		var h := canvas.y
-		var cx := w / 2.0
+		var m := Road.map(route)
 		var hy := Feel.HORIZON_Y
-		draw_rect(Rect2(0, 0, w, hy), Feel.COLOR_SKY)
-		draw_rect(Rect2(0, hy - 10.0, w, 10.0), Feel.COLOR_HILL)
-		draw_rect(Rect2(0, hy, w, h - hy), Feel.COLOR_TOWN_GROUND)
-		var top := Feel.ROAD_TOP_WIDTH / 2.0
-		var bottom := Feel.ROAD_BOTTOM_WIDTH / 2.0
-		draw_colored_polygon(PackedVector2Array([Vector2(cx - top - 2.0, hy), Vector2(cx + top + 2.0, hy), Vector2(cx + bottom + 6.0, h), Vector2(cx - bottom - 6.0, h)]), Feel.COLOR_ROAD_EDGE)
-		draw_colored_polygon(PackedVector2Array([Vector2(cx - top, hy), Vector2(cx + top, hy), Vector2(cx + bottom, h), Vector2(cx - bottom, h)]), Feel.COLOR_ROAD)
-		# 가운데 점선: 멀수록(지평선 쪽) 가늘고 짧게, 화면 아래로 다가옴
-		var y := hy + _dash - (Feel.ROAD_DASH.y + Feel.ROAD_DASH_GAP)
-		while y < h:
-			var t := clampf((y - hy) / (h - hy), 0.0, 1.0)
-			var len := Feel.ROAD_DASH.y * maxf(t, 0.15)
-			if y + len > hy:
-				var y0 := maxf(y, hy)
-				var dw := maxf(Feel.ROAD_DASH.x * t, 1.0)
-				draw_rect(Rect2(cx - dw / 2.0, y0, dw, y + len - y0), Feel.COLOR_TEXT)
-			y += len + Feel.ROAD_DASH_GAP * maxf(t, 0.15)
+		draw_rect(Rect2(0, 0, canvas.x, hy), m["sky"])
+		_draw_far(m)
+		draw_rect(Rect2(0, hy, canvas.x, canvas.y - hy), m["grass"][1])
+		var dash := Feel.ROAD_DASH_WIDTH / Feel.ROAD_BOTTOM_WIDTH   # 점선 반폭 (길 반폭의 몇 배)
+		for b: Array in Road.bands(travel):
+			var z0: float = b[0]
+			var z1: float = b[1]
+			var even: bool = b[2]
+			if even:
+				draw_rect(Rect2(0, Road.row_y(z0, canvas.y), canvas.x, Road.row_y(z1, canvas.y) - Road.row_y(z0, canvas.y)), m["grass"][0])
+			_quad(z0, z1, -Feel.ROAD_RUMBLE, Feel.ROAD_RUMBLE, Feel.COLOR_RUMBLE[0 if even else 1])
+			_quad(z0, z1, -1.0, 1.0, Feel.COLOR_ROAD if even else Feel.COLOR_ROAD_DARK)
+			if even:
+				_quad(z0, z1, -dash, dash, Feel.COLOR_TEXT)
+			if m["guardrail"]:
+				for side: float in [-Feel.ROAD_GUARDRAIL, Feel.ROAD_GUARDRAIL]:
+					var a := Road.project(z0, side, canvas)
+					var c := Road.project(z1, side, canvas)
+					draw_primitive(PackedVector2Array([a, c, c - Vector2(0, Feel.ROAD_GUARDRAIL_HEIGHT / z1),
+							a - Vector2(0, Feel.ROAD_GUARDRAIL_HEIGHT / z0)]), PackedColorArray([Feel.COLOR_GUARDRAIL]), PackedVector2Array())
+		for item: Array in Road.roadside(route, travel):
+			_draw_item(m, item[0], item[1], item[2], item[3])
+
+	## 길 위 사다리꼴: 거리 z0(먼 쪽) ~ z1, 옆 자리 left ~ right (길 반폭의 몇 배).
+	## draw_primitive = 네 점 그대로 (draw_colored_polygon은 지평선 쪽 1칸도 안 되는 띠를 못 나눠서 오류)
+	func _quad(z0: float, z1: float, left: float, right: float, color: Color) -> void:
+		draw_primitive(PackedVector2Array([Road.project(z0, left, canvas), Road.project(z0, right, canvas),
+				Road.project(z1, right, canvas), Road.project(z1, left, canvas)]), PackedColorArray([color]), PackedVector2Array())
+
+	## 지평선 위 먼 산 세모 / 지붕 줄 (안 움직임. 캔버스 180칸마다 같은 개수라 480은 넓게)
+	func _draw_far(m: Dictionary) -> void:
+		var far: Array = m["far"]
+		var n := ceili(far[2] * canvas.x / Feel.SMALL_CANVAS.x)
+		var w := canvas.x / n
+		for k in n:
+			var x0 := k * w
+			var top: float = Feel.HORIZON_Y - far[1] * (0.6 + 0.4 * float((k * 7) % 5) / 4.0)   # 높이를 조금씩 다르게
+			if m["far_shape"] == "blocks":
+				draw_rect(Rect2(x0, top, w - 1.0, Feel.HORIZON_Y - top), far[0])
+			else:
+				draw_colored_polygon(PackedVector2Array([Vector2(x0 - w * 0.3, Feel.HORIZON_Y), Vector2(x0 + w / 2.0, top),
+						Vector2(x0 + w * 1.3, Feel.HORIZON_Y)]), far[0])
+
+	## 길가 물체 하나: 바닥 가운데 = 거리 z·옆 자리, 크기 = ROAD_ITEM_SIZE × 단계/64 (Road.size_step)
+	func _draw_item(m: Dictionary, kind: String, z: float, side: float, k: int) -> void:
+		var at := Road.project(z, side, canvas)
+		var size: Vector2 = Feel.ROAD_ITEM_SIZE[kind] * (Road.size_step(z) / float(Feel.ROAD_SIZE_STEPS.back()))
+		var r := Rect2(at.x - size.x / 2.0, at.y - size.y, size.x, size.y)
+		match kind:
+			"tree":
+				draw_rect(Rect2(r.get_center().x - r.size.x * 0.1, r.position.y + r.size.y * 0.6, r.size.x * 0.2, r.size.y * 0.4), Feel.COLOR_TRUNK)
+				draw_circle(Vector2(r.get_center().x, r.position.y + r.size.y * 0.35), r.size.x / 2.0, m["tree"][posmod(k, m["tree"].size())])
+			"house":
+				var roof := r.position.y + r.size.y * 0.4
+				draw_rect(Rect2(r.position.x + r.size.x * 0.1, roof, r.size.x * 0.8, r.end.y - roof), m["house"][posmod(k, m["house"].size())])
+				draw_colored_polygon(PackedVector2Array([Vector2(r.position.x, roof), Vector2(r.get_center().x, r.position.y), Vector2(r.end.x, roof)]), m["roof"])
+				draw_rect(Rect2(r.get_center().x - r.size.x * 0.1, r.end.y - r.size.y * 0.3, r.size.x * 0.2, r.size.y * 0.3), Feel.COLOR_ROAD_EDGE)
+			"sign":
+				draw_rect(Rect2(r.get_center().x - 1.0, r.position.y, 2.0, r.size.y), Feel.COLOR_ROAD_EDGE)
+				draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.5)), Feel.COLOR_SIGN)
+			"warehouse":
+				draw_rect(r, Feel.COLOR_WAREHOUSE)
+				draw_rect(Rect2(r.position.x + r.size.x * 0.25, r.position.y + r.size.y * 0.45, r.size.x * 0.5, r.size.y * 0.55), Feel.COLOR_ROAD_EDGE)
 
 
 var picture := Picture.new()   ## 캔버스 쪽 그림 (main.gd가 SubViewport에 넣음)
