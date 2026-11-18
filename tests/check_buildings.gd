@@ -1,6 +1,6 @@
 ## v6a U1 완료 기준 자동 확인 → v10a 창 틀: 마을 화면의 건물 클릭 + 큰 화면 건물 화면 (튜닝숍·랩핑샵·물류센터·카센터).
 ## 진짜 게임 화면(main.tscn)에 진짜 클릭·마우스 이동·오른쪽 클릭·키를 넣어서 확인한다. 화면 사이는 tests/ui_walk.gd로 걷는다.
-## ① 마을 건물 네 개가 큰 화면 4가지(3배 이상)에서 캔버스 안, 서로·구석 줄·위 버튼과 안 겹침, 간판은 건물 안
+## ① 마을 건물 네 개가 큰 화면 4가지(3배 이상)에서 캔버스 안, 서로·구석 줄·위 버튼과 안 겹침, 간판은 캔버스 안·그림과 안 겹침
 ## ② 마우스를 올리면 빛남 + 이름표(캔버스 안), 벗어나거나 창 밖으로 나가면 꺼짐   ③ 건물을 누르면 그 건물 화면, [뒤로] → 마을
 ## ⑤ 마을 길·빈 땅·돈 표시·알림을 눌러도 마을 그대로   ⑥ (v10c) 정비소 탭 줄 [강화] [상점]: 고른 탭만 눌림, 나갔다 와도 마지막 탭
 ## ⑦ 정비소 [강화] / 튜닝숍 부품 탭·세팅 / 물류센터 레벨·다음 할 일·창고·야간팀 / 정비소 [상점] 스페어 개수·가격·[사기]
@@ -62,7 +62,7 @@ func _run() -> void:
 	var p = m.panel
 	await Walk.to_village(self, m)
 
-	# ① 건물 네 개: 캔버스 안, 서로·구석 줄·위 버튼과 안 겹침, 간판은 건물 안
+	# ① 건물 네 개: 캔버스 안, 서로·구석 줄·위 버튼과 안 겹침, 간판은 캔버스 안·그림과 안 겹침
 	await _check_layout(m, "ko")
 
 	# ② 마우스 올림 → 빛남 + 이름표, 벗어나면 꺼짐, 창 밖으로 나가면 꺼짐
@@ -331,7 +331,8 @@ func _run() -> void:
 	quit(0 if fails.is_empty() else 1)
 
 
-## ① 큰 화면 크기 4가지 (마을 화면에서): 건물이 캔버스 안, 서로·구석 줄·위 버튼([뒤로] [설정] [작게])과 안 겹침, 간판이 건물 안
+## ① 큰 화면 크기 4가지 (마을 화면에서): 건물이 캔버스 안, 서로·구석 줄·위 버튼([뒤로] [설정] [작게])과 안 겹침,
+##   간판은 캔버스 안·어느 건물 그림과도 안 겹침 (v10c U3: 간판은 그림 아래. 예전엔 건물 네모 안)
 func _check_layout(m: Node, tag: String) -> void:
 	var village = m.village
 	var bad := []
@@ -346,8 +347,11 @@ func _check_layout(m: Node, tag: String) -> void:
 			var sign_r: Rect2 = village._signs[id].get_global_rect()
 			if not m.canvas_rect.encloses(r):
 				bad.append("%s %s 캔버스 밖" % [size, id])
-			if not r.encloses(sign_r):
-				bad.append("%s %s 간판 '%s'이 건물 밖" % [size, id, village._signs[id].text])
+			if not m.canvas_rect.encloses(sign_r):
+				bad.append("%s %s 간판 '%s'이 캔버스 밖" % [size, id, village._signs[id].text])
+			for id2: String in rects:
+				if sign_r.intersects(rects[id2]):
+					bad.append("%s %s 간판 '%s'이 %s 그림과 겹침" % [size, id, village._signs[id].text, id2])
 			for o in others:
 				if r.intersects(o[1]):
 					bad.append("%s %s ↔ %s" % [size, id, o[0]])
@@ -356,7 +360,7 @@ func _check_layout(m: Node, tag: String) -> void:
 					bad.append("%s %s ↔ %s" % [size, id, id2])
 	root.size = BIG_SIZE
 	await _frames(3)
-	_report(bad.is_empty() and m.view == m.View.VILLAGE, "① %s 큰 화면 %d가지(3배 이상) 마을: 건물 %d개가 캔버스 안, 서로·구석 줄·위 버튼과 안 겹침, 간판은 건물 안 %s" % [
+	_report(bad.is_empty() and m.view == m.View.VILLAGE, "① %s 큰 화면 %d가지(3배 이상) 마을: 건물 %d개가 캔버스 안, 서로·구석 줄·위 버튼과 안 겹침, 간판은 캔버스 안·그림과 안 겹침 %s" % [
 			tag, FULL_SIZES.size(), village.building_rects().size(), bad])
 
 
@@ -400,7 +404,7 @@ func _shown(p) -> String:
 
 ## 마을의 아무것도 없는 땅 (건물·길 아래)
 func _empty_spot(m: Node) -> Vector2:
-	return m.village.to_view(Vector2(240, 250))
+	return m.village.to_view(Vector2(240, 263))   # 길 아래 땅
 
 
 ## en 화면에 한글이나 번역 키가 그대로 보이나

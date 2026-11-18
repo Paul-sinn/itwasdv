@@ -10,6 +10,8 @@
 ## ⑨ 트럭 2대 이상이면 정비소·튜닝숍·랩핑샵 판 맨 위에 트럭 고르기 (1대·물류센터·사무실은 없음)
 ## ⑩ 그림 층(캔버스 SubViewport)에 글자·버튼 0 (가게 5개)
 ## ⑪ 기존 확인 전부는 이 파일 밖 (run_tests + check_*.gd)
+## ⑫ (U3) 마을 2배·3배·5배 (사무실 포함): 누르는 자리 = 그림에서 투명 여백을 뺀 네모, 캔버스 안, 누르는 자리끼리·위 버튼·구석 줄과 안 겹침,
+##    간판은 캔버스 안·어느 그림과도·서로 안 겹침, 처음 말풍선 꼬리 끝 = 그 건물 그림 위 가운데·말풍선은 그림과 안 겹침, 그림을 가려도 같은 자리
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -84,6 +86,8 @@ func _run() -> void:
 	await _canvas_text()
 	_report("⑩ 가게 5개에서 그림 층(캔버스)에 글자·버튼 0")
 	print("[참고] ⑪ 기존 확인(run_tests + check_*.gd)은 이 파일 밖에서 따로 돌림")
+	await _village_layout()
+	_report("⑫ 마을 2·3·5배 (사무실 포함): 누르는 자리 = 그림 네모(투명 여백 뺌)·캔버스 안·서로 안 겹침, 간판은 그림과 안 겹침, 말풍선 꼬리 = 그림 위, 그림 없어도 같은 자리")
 
 	Engine.time_scale = 1.0
 	root.remove_child(m)
@@ -486,6 +490,63 @@ func _canvas_text() -> void:
 		_check(in_canvas.is_empty(), "%s: 캔버스 안에 글자·버튼 %d개 %s" % [id, in_canvas.size(), in_canvas])
 		var labels: Array = m.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree())
 		_check(not labels.is_empty() and labels.all(func(l): return not m.stage.is_ancestor_of(l)), "%s: 보이는 글자가 없거나 캔버스 안" % id)
+
+
+# ---------------- ⑫ ----------------
+
+func _village_layout() -> void:
+	await _agency()
+	await Walk.to_village(self, m)
+	var vil = m.village
+	var vpic = vil.picture
+	var used := {}   # 건물 id → 그림 파일에서 투명 아닌 네모 (그림 좌표). 파일이 없으면 없음
+	for id: String in SHOPS:
+		var path := "res://art/style/building_%s.png" % Village.ART_NAMES[id]
+		if ResourceLoader.exists(path):
+			used[id] = Rect2((load(path) as Texture2D).get_image().get_used_rect())
+	_check(vil.building_rects().size() == SHOPS.size(), "사무실까지 5채가 아님: %s" % [vil.building_rects().keys()])
+	for k: int in SIZES:
+		root.size = SIZES[k]
+		await _frames(3)
+		var rects: Dictionary = vil.building_rects()
+		var tops := [["[뒤로]", m.back_button.get_global_rect()], ["[설정]", m.settings_button.get_global_rect()],
+				["[작게]", m.small_button.get_global_rect()], ["구석 줄", m.town._hud.get_global_rect()], ["전화 아이콘", m.town.rush_button.get_global_rect()]]
+		for id: String in rects:
+			var r: Rect2 = rects[id]
+			if used.has(id):   # 그림이 놓인 자리 + 투명 아닌 네모 = 누르는 자리
+				var want: Rect2 = vil.view_rect(Rect2(vpic.art_rect(id).position + used[id].position, used[id].size))
+				_check(r == want, "%d배 %s 누르는 자리 %s ≠ 그림 네모 %s" % [k, id, r, want])
+			_check(m.canvas_rect.encloses(r), "%d배 %s %s 캔버스 %s 밖" % [k, id, r, m.canvas_rect])
+			var sign_r: Rect2 = vil._signs[id].get_global_rect()
+			_check(m.canvas_rect.encloses(sign_r), "%d배 %s 간판 %s 캔버스 밖" % [k, id, sign_r])
+			_check(sign_r.position.y >= r.end.y, "%d배 %s 간판 %s가 그림 %s 아래가 아님" % [k, id, sign_r, r])
+			for t in tops:
+				_check(not r.intersects(t[1]) and not sign_r.intersects(t[1]), "%d배 %s(간판 포함) ↔ %s" % [k, id, t[0]])
+			for id2: String in rects:
+				_check(not sign_r.intersects(rects[id2]), "%d배 %s 간판 ↔ %s 그림" % [k, id, id2])
+				if id2 > id:
+					_check(not r.intersects(rects[id2]), "%d배 %s ↔ %s 누르는 자리 겹침" % [k, id, id2])
+					_check(not sign_r.intersects(vil._signs[id2].get_global_rect()), "%d배 %s ↔ %s 간판 겹침" % [k, id, id2])
+		var hr: Rect2 = vil.hint.get_global_rect()
+		var target: Rect2 = rects[Feel.HINT_BUILDING]
+		var tip: Vector2 = vil.to_view(vil.hint_tip())
+		_check(absf(tip.x - target.get_center().x) <= k and absf(tip.y - target.position.y) <= k and hr.end.y < tip.y
+				and absf(hr.get_center().x - tip.x) <= 1.0, "%d배 말풍선 %s 꼬리 끝 %s ≠ %s 그림 위 가운데 %s" % [k, hr, tip, Feel.HINT_BUILDING, target])
+		_check(m.canvas_rect.encloses(hr), "%d배 말풍선 %s 캔버스 밖" % [k, hr])
+		for id: String in rects:
+			_check(not hr.intersects(rects[id]), "%d배 말풍선 ↔ %s" % [k, id])
+		for t in tops:
+			_check(not hr.intersects(t[1]), "%d배 말풍선 ↔ %s" % [k, t[0]])
+	# 그림이 없어도 같은 자리 (도형 = 건물 자리 = 지금 그림 네모)
+	var with_art: Dictionary = vil.building_rects()
+	vpic.art_dir = "res://no_such_art/"
+	vpic.load_arts()
+	_check(vil.building_rects() == with_art, "그림을 가리니 자리가 바뀜: %s → %s" % [with_art, vil.building_rects()])
+	vpic.art_dir = "res://art/style/"
+	vpic.load_arts()
+	root.size = BIG_SIZE
+	await _frames(3)
+	print("    캔버스 자리: %s" % [Feel.VILLAGE_SPOTS])
 
 
 # ---------------- 도우미 ----------------

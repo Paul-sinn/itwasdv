@@ -2,7 +2,8 @@
 ## 마우스를 올리면 빛남 + 이름표, 누르면 그 건물 화면 (main.gd가 building_at으로 가름. 예전 띠의 건물 규칙을 옮김).
 ## 그림(하늘·땅·길·건물 네모·빛남·명장 테두리·말풍선 꼬리)은 picture가 캔버스에, 간판·이름표·처음 말풍선 글자는 이 노드가 원래 해상도 층에.
 ## 처음 말풍선 "건물을 눌러보세요"는 건물을 한 번 누를 때까지 (v6-bal, 켜고 끄기는 main.gd)
-## v10c U2: 건물 그림 art/style/building_<이름>.png가 있으면 그림 (건물 자리 바닥 가운데, 늘리지 않음), 없으면 도형.
+## v10c U2: 건물 그림 art/style/building_<이름>.png가 있으면 그림 (늘리지 않음), 없으면 도형.
+## v10c U3: 누르는 자리 = 그림에서 투명 여백을 뺀 네모 (spot_rect). 간판은 그 아래, 처음 말풍선 꼬리·이벤트 NPC 테두리도 그 네모 기준
 ##   이벤트 NPC가 온 날 그 NPC가 서 있는 가게(GUEST_SHOPS: 명장 → 정비소, 마술사 → 튜닝숍)에 그 NPC 색 테두리
 extends Control
 
@@ -28,20 +29,31 @@ class Picture extends Node2D:
 	var village: Node   ## 빛남·사무실·이벤트 NPC·말풍선 상태를 읽음
 	var art_dir := "res://art/style/"   ## 그림 폴더 (확인 스크립트가 없는 폴더로 바꾸면 도형)
 	var arts := {}      ## 건물 id → 그림 (null = 도형). load_arts가 채움
+	var used := {}      ## 건물 id → 그림 안에서 투명 아닌 네모 (그림 좌표)
 
 	func load_arts() -> void:
+		used.clear()
 		for id: String in ART_NAMES:
-			arts[id] = Truck.load_art(art_dir + "building_%s.png" % ART_NAMES[id])
+			var tex: Texture2D = Truck.load_art(art_dir + "building_%s.png" % ART_NAMES[id])
+			arts[id] = tex
+			if tex != null:
+				used[id] = Rect2(tex.get_image().get_used_rect())
 		queue_redraw()
 
-	## 그림이 놓이는 네모: 건물 자리 바닥 가운데 (정수 칸). 그림이 없으면 건물 자리 그대로
-	func art_rect(id: String) -> Rect2:
+	## 누르는 자리 (캔버스): 그림이 있으면 투명 여백을 뺀 그림 네모 (바닥 가운데 = 건물 자리 바닥 가운데, 정수 칸), 없으면 건물 자리
+	func spot_rect(id: String) -> Rect2:
 		var d: Rect2 = Feel.VILLAGE_SPOTS[id]
+		if arts.get(id) == null:
+			return d
+		var u: Rect2 = used[id]
+		return Rect2(Vector2(floorf(d.get_center().x - u.size.x / 2.0), d.end.y - u.size.y), u.size)
+
+	## 그림 파일 전체(투명 여백 포함)가 놓이는 네모. 그림이 없으면 건물 자리 그대로
+	func art_rect(id: String) -> Rect2:
 		var tex: Texture2D = arts.get(id)
 		if tex == null:
-			return d
-		var sz := tex.get_size()
-		return Rect2(Vector2(floorf(d.get_center().x - sz.x / 2.0), d.end.y - sz.y), sz)
+			return Feel.VILLAGE_SPOTS[id]
+		return Rect2(spot_rect(id).position - used[id].position, tex.get_size())
 
 	func _draw() -> void:
 		var c := Vector2(Feel.BIG_CANVAS)
@@ -62,10 +74,10 @@ class Picture extends Node2D:
 				var door := Feel.BUILDING_DOOR_SIZE
 				draw_rect(Rect2(d.end.x - d.size.x * Feel.BUILDING_DOOR_RIGHT, d.end.y - d.size.y * door.y, d.size.x * door.x, d.size.y * door.y), Feel.COLOR_ROAD_EDGE)
 			if village.guest != "" and GUEST_SHOPS[village.guest] == id:
-				draw_rect(art_rect(id), Feel.NPC_FACE_COLORS[village.guest], false, Feel.MASTER_MARK_WIDTH)
-		if village.hint.visible:   # 말풍선 꼬리 (글상자는 hint 글자가 그 위에)
-			var tip := Feel.HINT_TAIL_TIP
-			var y := Feel.HINT_POS.y + 1.0
+				draw_rect(spot_rect(id), Feel.NPC_FACE_COLORS[village.guest], false, Feel.MASTER_MARK_WIDTH)
+		if village.hint.visible:   # 말풍선 꼬리 (글상자는 hint 글자가 그 위에, 글상자 바닥 1칸 안쪽부터)
+			var tip: Vector2 = village.hint_tip()
+			var y: float = tip.y - Feel.HINT_TAIL_LEN - 1.0
 			draw_colored_polygon(PackedVector2Array([Vector2(tip.x - Feel.HINT_TAIL_HALF, y), tip, Vector2(tip.x + Feel.HINT_TAIL_HALF, y)]), Feel.COLOR_HINT_BG)
 
 
@@ -119,12 +131,12 @@ func layout(top_left: Vector2, k: int, text_k: float) -> void:
 	origin = top_left
 	zoom = k
 	text_scale = text_k
-	for id: String in _signs:   # 간판: 건물 위쪽 가운데 (사무실은 창업 전에도 자리만 잡아 둠)
+	for id: String in _signs:   # 간판: 그림 바로 아래 가운데 (사무실은 창업 전에도 자리만 잡아 둠)
 		var board: Label = _signs[id]
 		_set_font(board, Feel.LABEL_FONT_SIZE)
 		board.reset_size()
-		var r := view_rect(Feel.VILLAGE_SPOTS[id])
-		board.position = Vector2(r.get_center().x - board.size.x / 2.0, r.position.y + Feel.SIGN_TOP * zoom)
+		var r := view_rect(picture.spot_rect(id))
+		board.position = Vector2(r.get_center().x - board.size.x / 2.0, r.end.y + Feel.SIGN_GAP * zoom)
 	_set_font(_name_tag, Feel.NAME_TAG_FONT_SIZE)
 	_place_name_tag()
 	_place_hint()
@@ -148,7 +160,7 @@ func spots() -> Array:
 func building_rects() -> Dictionary:
 	var out := {}
 	for id: String in spots():
-		out[id] = view_rect(Feel.VILLAGE_SPOTS[id])
+		out[id] = view_rect(picture.spot_rect(id))
 	return out
 
 
@@ -211,7 +223,13 @@ func set_hint(on: bool) -> void:
 		picture.queue_redraw()   # 꼬리
 
 
-## 말풍선: 글자 크기·여백·둥글기를 글자 배수에 맞추고, 위쪽 가운데를 HINT_POS에
+## 처음 말풍선 꼬리 끝 (캔버스): HINT_BUILDING 그림 위쪽 가운데 바로 위
+func hint_tip() -> Vector2:
+	var r: Rect2 = picture.spot_rect(Feel.HINT_BUILDING)
+	return Vector2(floorf(r.get_center().x), r.position.y - 1.0)
+
+
+## 말풍선: 글자 크기·여백·둥글기를 글자 배수에 맞추고, 바닥 가운데를 꼬리 끝에서 꼬리 길이만큼 위에
 func _place_hint() -> void:
 	hint.add_theme_font_size_override("font_size", maxi(1, int(roundf(Feel.HINT_FONT_SIZE * text_scale))))
 	var sb := StyleBoxFlat.new()
@@ -223,7 +241,7 @@ func _place_hint() -> void:
 	sb.content_margin_bottom = Feel.HINT_PAD.y * text_scale
 	hint.add_theme_stylebox_override("normal", sb)
 	hint.reset_size()
-	hint.position = to_view(Feel.HINT_POS) - Vector2(hint.size.x / 2.0, 0.0)
+	hint.position = to_view(hint_tip() - Vector2(0.0, Feel.HINT_TAIL_LEN)) - Vector2(hint.size.x / 2.0, hint.size.y)
 
 
 func _set_font(l: Label, base: int) -> void:

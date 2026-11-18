@@ -160,16 +160,19 @@ const COLOR_BUBBLE_BG := Color(1, 1, 1, 0.92)
 const COLOR_BUBBLE_TEXT := Color(0.10, 0.10, 0.12)
 
 # --- v10a: 마을 화면 (캔버스 480x270 좌표) ---
-## 건물 자리: 정비소·튜닝숍·랩핑샵·물류센터 + 창업 뒤 사무실 (UI_PLAN 5.4). 마우스 올리면 빛남 + 이름표
+## 건물 자리 = 누르는 자리: 정비소·튜닝숍·랩핑샵·물류센터 + 창업 뒤 사무실 (UI_PLAN 5.4). 마우스 올리면 빛남 + 이름표
+## v10c U3 [초안]: 크기 = 지금 건물 그림(104x104)에서 투명 여백을 뺀 네모. 5채(폭 합 500)가 480에 안 들어가서 앞줄·뒷줄 지그재그
+##   (뒷줄 튜닝숍·물류센터 바닥 122, 앞줄 정비소·랩핑샵·사무실 바닥 220). 옆 건물과 가로로 몇 칸 겹치는 대신 위아래로 떨어져 있음.
+##   그림은 투명 여백을 뺀 네모의 바닥 가운데를 이 자리 바닥 가운데에 (그림을 바꿔도 누르는 자리는 그 그림 네모). 그림이 없으면 이 네모 도형
 const VILLAGE_SPOTS := {
-	"car_center": Rect2(24, 104, 80, 70), "tuning": Rect2(116, 104, 80, 70), "wrap": Rect2(208, 104, 80, 70),
-	"depot": Rect2(300, 94, 80, 80), "office": Rect2(392, 98, 70, 76),
+	"car_center": Rect2(5, 139, 95, 81), "tuning": Rect2(95, 51, 100, 71), "wrap": Rect2(188, 143, 99, 77),
+	"depot": Rect2(279, 44, 103, 78), "office": Rect2(372, 135, 103, 85),
 }
-const VILLAGE_ROAD := Rect2(0, 184, 480, 22)
+const VILLAGE_ROAD := Rect2(0, 234, 480, 22)   ## 앞줄 간판 아래
 const COLOR_WRAP_SHOP := Color(0.85, 0.42, 0.30)
-## 처음 말풍선 "건물을 눌러보세요": 위쪽 가운데 자리와 꼬리 끝 (튜닝숍 위)
-const HINT_POS := Vector2(156, 74)
-const HINT_TAIL_TIP := Vector2(156, 102)
+## 처음 말풍선 "건물을 눌러보세요": 이 건물 그림 위쪽 가운데를 꼬리로 가리킴 (말풍선은 꼬리 길이만큼 위, 이름표 자리보다 위)
+const HINT_BUILDING := "car_center"
+const HINT_TAIL_LEN := 14.0
 const HINT_TAIL_HALF := 5.0
 
 # --- v10c: 가게 틀 (shop.gd. 왼쪽 240 = 배경 + NPC + 대화창, 오른쪽 240 = 메뉴 판). 캔버스 좌표 [초안] ---
@@ -323,7 +326,7 @@ const COLOR_TUNING := Color(0.62, 0.30, 0.55)
 const COLOR_CAR_CENTER := Color(0.28, 0.56, 0.42)
 const BUILDING_DOOR_SIZE := Vector2(0.35, 0.45)   ## 문 크기 (건물 폭·높이의 몇 배)
 const BUILDING_DOOR_RIGHT := 0.45                 ## 문 왼쪽 끝 = 건물 오른쪽 끝에서 폭의 몇 배 안쪽
-const SIGN_TOP := 4.0                ## 간판 글자 위쪽 여백 (캔버스 좌표)
+const SIGN_GAP := 2.0                ## 간판 글자 = 건물 그림 바로 아래 (그림과 사이, 캔버스 좌표)
 ## 마우스를 올린 건물: 둘레 빛 + 밝게 + 위에 이름표
 const BUILDING_GLOW_PX := 2.0        ## 둘레 빛 두께 (캔버스 좌표)
 const COLOR_BUILDING_GLOW := Color(1.0, 0.92, 0.55)
