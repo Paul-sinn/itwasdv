@@ -13,6 +13,8 @@
 ## ⑦ 글자 노드는 원래 해상도 층 (캔버스 SubViewport 안에 글자·버튼 0)
 ## ⑧ 띠 코드·글자·설정 값이 안 남음 (grep)
 ## ⑨ 기존 확인 전부는 이 파일 밖 (run_tests + check_*.gd)
+## ⑩ (v10b U4, 진짜 창 실패 31~58줄) 큰 화면 모양 기억: 최대화 → 큰 화면 안에서 풀기 → 최소화 → 되살릴 모양 = 창 모드·그 자리
+##    (예전: 나갈 때만 기억해서 낡은 "최대화"로 되살아나 계속 최대화. 지금은 큰 화면 동안 매 프레임 기억 → 진짜 창에서만 보임)
 ## [참고] 큰 화면 2배(960x540)에서 캔버스 밖으로 넘치는 건물 화면·창 목록 (고치지 않고 보고용)
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1)
 ##
@@ -83,6 +85,8 @@ func _run() -> void:
 	await _switch_signals()
 	await _round_trips()
 	_report("④ 작은 창 ↔ 큰 화면 %d번 (누르기·[작게] 클릭, 방식 바꾸기·저장) + 같은 화면 다시 → 신호 없음, 방식 신호 한 번, Esc, 오른쪽 버튼" % ROUNDS)
+	await _remember_shape()
+	_report("⑩ 큰 화면 모양 기억: 최대화 → 풀기 → 최소화 → 되살릴 모양 = 창 모드·그 자리 (매 프레임 부르기·되살리기는 진짜 창 확인)")
 	_grep_strip()
 	_report("⑧ 띠 코드·글자·설정 값이 안 남음")
 	print("[참고] ⑨ 기존 확인(run_tests + check_*.gd)은 이 파일 밖에서 따로 돌림")
@@ -401,6 +405,31 @@ func _switch_signals() -> void:
 	screen.mode_changed.disconnect(on_mode)
 	screen.full_style_changed.disconnect(on_style)
 	screen.menu_asked.disconnect(on_ask)
+
+
+## ⑩ 진짜 창(최대화·최소화)은 화면 없이 못 만들어서, 진짜 창에서 실패한 순서를 note_big으로 그대로 넣어 봄.
+## 큰 화면 동안 매 프레임 부르는 것(_process)과 되살리기(_on_tray_full → _apply_big)는 진짜 창 확인(check_window.ps1)만 봄
+## (화면 없는 실행은 게임이 돌면 창 모드를 최소화(1)로 알려 줘서 매 프레임 기억을 여기서 못 봄)
+func _remember_shape() -> void:
+	var screen = m.screen
+	if screen.full_style != ScreenMode.FullStyle.WINDOWED:
+		screen.set_full_style(ScreenMode.FullStyle.WINDOWED)
+	screen.enter_full()
+	await _frames(1)
+	var r := Rect2i(2620, 50, 1477, 831)   # 진짜 창 확인의 창 모드 자리
+	screen.note_big(Window.MODE_WINDOWED, r)
+	screen.note_big(Window.MODE_MAXIMIZED, Rect2i(2560, 23, 3440, 1369))   # 최대화 (자리는 기억 안 함)
+	_check(screen._big_maximized and screen._big_rect == r, "최대화: 기억 = 최대화 + 그 전 창 모드 자리여야 (최대화 %s, 자리 %s)" % [screen._big_maximized, screen._big_rect])
+	screen.note_big(Window.MODE_WINDOWED, r)   # 큰 화면 안에서 최대화 풀기
+	screen.note_big(Window.MODE_MINIMIZED, Rect2i(-32000, -32000, 160, 28))   # 최소화 (모양은 그대로 둬야)
+	_check(not screen._big_maximized and screen._big_rect == r,
+			"최대화 → 풀기 → 최소화: 되살릴 모양이 창 모드·그 자리가 아님 (최대화 %s, 자리 %s)" % [screen._big_maximized, screen._big_rect])
+	screen.note_big(Window.MODE_MAXIMIZED, r)
+	screen.note_big(Window.MODE_MINIMIZED, r)
+	_check(screen._big_maximized, "최대화한 채 최소화: 되살릴 모양이 최대화가 아님")
+	screen.note_big(Window.MODE_WINDOWED, r)
+	screen.enter_small()
+	await _frames(1)
 
 
 func _round_trips() -> void:

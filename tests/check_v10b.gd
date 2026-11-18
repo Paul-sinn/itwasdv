@@ -10,6 +10,12 @@
 ## ⑨ 그림 층(캔버스 SubViewport)에 글자 0 (말풍선도 원래 해상도 층)
 ## ⑩ 작은 창 ↔ 큰 화면 200번 (진짜 클릭), 노선 바꾸기 100번 뒤에도 오류 0
 ## ⑪ 기존 확인 전부는 이 파일 밖 (run_tests + check_*.gd)
+## U4 (사용자 답 8): ⑫ 커브: 세기 0이면 U2와 같은 자리, 세기가 있으면 먼 줄일수록 더 밀리고 트럭 줄·캔버스 아래 끝은 안 밀림,
+##   길가 물체가 길과 같이 밀림, 직선이 대부분 (+ 게임 화면 커브 세기 = Road.curve)
+## ⑬ 하늘 띠: 밀림 = 지금 커브 세기 × 숫자, ±20 안, 직선에서 0, 그림 폭만큼만 (+ 게임 화면 480·180)
+## ⑭ 지평선 숫자를 100·120으로 바꿔도 투영 ①이 통과
+## ⑮ 그림 파일: 있는 것은 그림, 없는 것은 도형 (파일마다. 하늘 띠·길가 6종·트럭)
+## ⑯ 기존 확인 전부는 이 파일 밖 (run_tests + check_*.gd)
 ## 게임 상태는 Engine.time_scale = 0으로 멈추고 lap_clock을 Trip.phase가 원하는 값이 되는 곳에 놓음 (그림만 보는 확인)
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1)
 ##
@@ -46,8 +52,15 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	TranslationServer.set_locale("ko")
-	_projection()
+	_projection(Feel.HORIZON_Y)
 	_report("① 투영: 멀수록 작고 지평선 쪽, 가까울수록 크고 아래 (단조), 180·480 둘 다 캔버스 안")
+	for h: float in [100.0, 120.0]:
+		_projection(h)
+	_report("⑭ 지평선 100·120에서도 투영 ① 통과 (지금 HORIZON_Y %s)" % Feel.HORIZON_Y)
+	_curve_pure()
+	_report("⑫ 커브 (순수): 세기 0 = U2 자리, 먼 줄일수록 더 밀림, 트럭 줄·아래 끝 0, 길가 물체가 길과 같이, 직선이 대부분")
+	_sky_pure()
+	_report("⑬ 하늘 띠 (순수): 밀림 = 커브 세기 × %s, ±%s 안, 직선 0, 그림 폭만큼만" % [Feel.SKY_CURVE_SHIFT, Feel.SKY_SHIFT_MAX])
 
 	# 진짜 게임 화면 (진짜 저장·설정 파일은 안 건드림. 저장은 창 닫기 때만이라 quit()로 끝내면 안 생김)
 	(ScreenMode as Object).set("settings_path", TEST_SETTINGS)
@@ -145,19 +158,30 @@ func _run() -> void:
 	_report("⑨ 그림 층에 글자 0 (말풍선이 떠 있을 때도, 지금도)")
 
 	var truck := Truck.new()
-	_check(truck.art == null, "그림 파일이 없는데 트럭 그림이 있음 (지금은 %s 없음)" % Truck.ART_PATH)
+	_check((truck.art != null) == ResourceLoader.exists(Truck.ART_PATH), "트럭 그림 파일 있음 %s인데 그림 %s" % [ResourceLoader.exists(Truck.ART_PATH), truck.art])
+	_check(truck.art == null or truck.art.get_size() == Vector2(64, 64), "트럭 그림이 64x64가 아님: %s" % [truck.art.get_size() if truck.art else null])
 	_check(Truck.load_art("res://art/style/없는_그림.png") == null, "없는 파일인데 null이 아님")
+	truck.art = null   # 파일이 없을 때 = 도형
 	_check(truck.body_rect() == Rect2(Truck.rear_box().position, Vector2(Feel.TRUCK_REAR_SIZE.x, Feel.TRUCK_REAR_SIZE.y + Feel.WHEEL_RADIUS * 1.2)),
 			"그림 없을 때 도형 자리가 v10a와 다름: %s" % truck.body_rect())
 	truck.position = Vector2(90, Feel.TRUCK_REAR_BOTTOM)
 	truck.art = ImageTexture.create_from_image(Image.create(64, 64, false, Image.FORMAT_RGBA8))
 	_check(truck.body_rect() == Rect2(90 - 32, Feel.TRUCK_REAR_BOTTOM - 64, 64, 64), "그림 64x64가 바닥 가운데·그대로 크기가 아님: %s" % truck.body_rect())
 	truck.free()
+	var real_art: Texture2D = m.town.truck.art
 	m.town.truck.art = ImageTexture.create_from_image(Image.create(64, 64, false, Image.FORMAT_RGBA8))
 	await _frames(3)   # 그림으로 그려도 오류 없음 (ErrorWatch)
 	m.town.truck.art = null
 	await _frames(3)
+	m.town.truck.art = real_art
 	_report("⑧ 트럭 그림: 파일 있으면 64x64 바닥 가운데 그대로, 없으면 도형 (둘 다 그려짐)")
+
+	await _curve_game()
+	_report("⑫ 커브 (게임 화면): 그림의 커브 세기 = Road.curve(달린 거리), 굽는 곳·직선 모두 그려도 오류 0")
+	await _sky_game()
+	_report("⑬ 하늘 띠 (게임 화면): 큰 화면 480·작은 창 180 둘 다 커브 세기만큼 밀리고 직선에서 0")
+	await _art_files()
+	_report("⑮ 그림 파일: 있는 것은 그림, 없는 것은 도형 (하늘 띠·길가 6종·트럭, 파일마다)")
 
 	await _round_trips()
 	_report("⑩ 작은 창 ↔ 큰 화면 200번 (진짜 클릭), 노선 바꾸기 100번 → 오류 0, 맵 = 노선")
@@ -171,21 +195,22 @@ func _run() -> void:
 
 # ---------------- ① 순수 계산 ----------------
 
-func _projection() -> void:
+## horizon = 지평선 (⑭: 100·120으로 바꿔서도)
+func _projection(horizon: float) -> void:
 	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
-		_check(is_equal_approx(Road.row_y(1.0, canvas.y), canvas.y), "z=1이 캔버스 아래 끝이 아님 (%s)" % canvas)
-		_check(is_equal_approx(Road.row_y(Road.far(), canvas.y), Feel.HORIZON_Y), "가장 먼 곳이 지평선이 아님 (%s)" % canvas)
+		_check(is_equal_approx(Road.row_y(1.0, canvas.y, horizon), canvas.y), "z=1이 캔버스 아래 끝이 아님 (%s, 지평선 %s)" % [canvas, horizon])
+		_check(is_equal_approx(Road.row_y(Road.far(), canvas.y, horizon), horizon), "가장 먼 곳이 지평선이 아님 (%s, 지평선 %s)" % [canvas, horizon])
 		var last_y := INF
 		var last_w := INF
 		var last_step := 1 << 20
 		var z := 1.0
 		while z <= Road.far():
-			var y := Road.row_y(z, canvas.y)
+			var y := Road.row_y(z, canvas.y, horizon)
 			var edge := Road.project(z, Feel.ROAD_RUMBLE, canvas)
-			_check(y < last_y and Road.half_width(z) < last_w, "z=%.2f: 멀어졌는데 위로·작게 안 감" % z)
+			_check(y < last_y and Road.half_width(z) < last_w, "z=%.2f: 멀어졌는데 위로·작게 안 감 (지평선 %s)" % [z, horizon])
 			_check(Road.size_step(z) <= last_step and Feel.ROAD_SIZE_STEPS.has(Road.size_step(z)), "z=%.2f: 크기 단계 %d가 단계 밖이거나 커짐" % [z, Road.size_step(z)])
-			_check(edge.x <= canvas.x and Road.project(z, -Feel.ROAD_RUMBLE, canvas).x >= 0.0 and y >= Feel.HORIZON_Y and y <= canvas.y,
-					"z=%.2f: 길이 캔버스 %s 밖 (%s)" % [z, canvas, edge])
+			_check(edge.x <= canvas.x and Road.project(z, -Feel.ROAD_RUMBLE, canvas).x >= 0.0 and y >= horizon and y <= canvas.y,
+					"z=%.2f: 길이 캔버스 %s 밖 (%s, 지평선 %s)" % [z, canvas, edge, horizon])
 			last_y = y
 			last_w = Road.half_width(z)
 			last_step = Road.size_step(z)
@@ -203,6 +228,188 @@ func _projection() -> void:
 	# 서는 곳(집·창고)이 작은 창 안에 보임
 	var door := Road.project(Feel.STOP_Z, Feel.STOP_SIDE, Vector2(Feel.SMALL_CANVAS))
 	_check(door.x < Feel.SMALL_CANVAS.x and door.y < Feel.TRUCK_REAR_BOTTOM, "서는 곳 문 앞 %s가 작은 창 밖" % door)
+
+
+# ---------------- ⑫⑬ 커브·하늘 띠 (순수) ----------------
+
+func _curve_pure() -> void:
+	var truck_z := 0.0   # 트럭 바닥 줄의 거리
+	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
+		var z := 0.5
+		while z <= Road.far():
+			for side: float in [-2.6, -1.0, 0.0, 1.3]:
+				var u2 := Vector2(canvas.x / 2.0 + side * Road.half_width(z), Road.row_y(z, canvas.y))   # U2 식 그대로
+				_check(Road.project(z, side, canvas, 0.0).is_equal_approx(u2) and Road.project(z, side, canvas).is_equal_approx(u2),
+						"세기 0인데 U2와 자리가 다름: z=%.2f 옆 %s → %s (U2 %s)" % [z, side, Road.project(z, side, canvas, 0.0), u2])
+			z += 0.05
+		for bend: float in [1.0, -1.0, 0.4]:
+			var last := 0.0
+			z = 0.5
+			while z <= Road.far():
+				var dx := Road.project(z, 0.0, canvas, bend).x - canvas.x / 2.0
+				var y := Road.row_y(z, canvas.y)
+				_check(absf(dx) >= absf(last) - 0.0001 and (dx == 0.0 or signf(dx) == signf(bend)), "세기 %s z=%.2f: 먼 줄일수록 더 밀려야 (%s → %s)" % [bend, z, last, dx])
+				if y >= Feel.TRUCK_REAR_BOTTOM:
+					_check(dx == 0.0, "세기 %s: 트럭 줄(%s)·그 아래 y %.1f가 밀림 %s" % [bend, Feel.TRUCK_REAR_BOTTOM, y, dx])
+					truck_z = z
+				for side: float in [-3.5, -1.25, 1.75, 2.6]:   # 길가 물체 = 길과 같이 밀림
+					_check(absf(Road.project(z, side, canvas, bend).x - Road.project(z, side, canvas, 0.0).x - dx) < 0.001,   # Vector2는 float32
+							"세기 %s z=%.2f 옆 %s: 길가 물체가 길과 다르게 밀림" % [bend, z, side])
+				_check(z < 1.0 or (Road.project(z, Feel.ROAD_RUMBLE, canvas, bend).x <= canvas.x and Road.project(z, -Feel.ROAD_RUMBLE, canvas, bend).x >= 0.0),   # z < 1은 캔버스 아래 (①과 같이)
+						"세기 %s z=%.2f: 굽은 길이 캔버스 %s 밖" % [bend, z, canvas])
+				last = dx
+				z += 0.05
+			_check(is_equal_approx(Road.project(Road.far(), 0.0, canvas, bend).x - canvas.x / 2.0, bend * Feel.ROAD_CURVE_PX),
+					"세기 %s: 지평선 밀림이 세기 × ROAD_CURVE_PX(%s)가 아님" % [bend, Feel.ROAD_CURVE_PX])
+		_check(Road.project(1.0, 0.0, canvas, 1.0).x == canvas.x / 2.0, "캔버스 아래 끝이 밀림 (%s)" % canvas)
+	_check(truck_z >= 1.0, "트럭 줄 아래를 못 봄")
+	# 커브 세기: −1~1, 직선이 대부분 (완만하게, 가끔), 양쪽 다, 갑자기 안 튐
+	var curvy := 0
+	var n := 0
+	var prev := Road.curve(0.0)
+	var both := {}
+	var t := 0.0
+	while t < 300.0:
+		var c := Road.curve(t)
+		_check(absf(c) <= 1.0 and absf(c - prev) < 0.05, "달린 거리 %.2f: 커브 세기 %s (앞 %s)" % [t, c, prev])
+		if c != 0.0:
+			curvy += 1
+			both[signf(c)] = true
+		n += 1
+		prev = c
+		t += 0.01
+	_check(Road.curve(0.0) == 0.0, "처음부터 굽음")
+	_check(curvy > 0 and curvy * 2 < n and both.size() == 2, "직선이 대부분·양쪽 커브여야: 굽은 곳 %d / %d, 쪽 %s" % [curvy, n, both.keys()])
+
+
+func _sky_pure() -> void:
+	for b: float in [-1.0, -0.5, 0.0, 0.3, 1.0]:
+		var want := clampf(-b * Feel.SKY_CURVE_SHIFT, -Feel.SKY_SHIFT_MAX, Feel.SKY_SHIFT_MAX)
+		_check(is_equal_approx(Road.sky_shift(b, 20.0), want) and is_equal_approx(Road.sky_shift(b, 170.0), want),
+				"세기 %s: 하늘 밀림 %s / %s (기대 %s)" % [b, Road.sky_shift(b, 20.0), Road.sky_shift(b, 170.0), want])
+	_check(Road.sky_shift(0.0, 170.0) == 0.0, "직선인데 하늘이 밀림")
+	_check(is_equal_approx(Road.sky_shift(1.0, 5.0), -5.0) and Road.sky_shift(1.0, -12.0) == 0.0, "그림 폭보다 더 밀림 (남는 폭 5 → %s, 그림이 더 작음 → %s)" % [Road.sky_shift(1.0, 5.0), Road.sky_shift(1.0, -12.0)])
+	var t := 0.0
+	while t < 300.0:
+		var c := Road.curve(t)
+		var dx := Road.sky_shift(c, (520.0 - Feel.BIG_CANVAS.x) / 2.0)
+		_check(absf(dx) <= 20.0 and (c != 0.0 or dx == 0.0), "달린 거리 %.2f: 커브 %s, 하늘 밀림 %s (±20 안, 직선 0)" % [t, c, dx])
+		t += 0.05
+	# 길가 그림 크기: 64 그대로, 32·16·8 = 1/2·1/4·1/8 (정수 나눗셈)
+	_check(Road.art_size(Vector2i(65, 62), 64) == Vector2i(65, 62) and Road.art_size(Vector2i(65, 62), 32) == Vector2i(32, 31)
+			and Road.art_size(Vector2i(65, 62), 16) == Vector2i(16, 15) and Road.art_size(Vector2i(65, 62), 8) == Vector2i(8, 7),
+			"길가 그림 크기 단계가 1·1/2·1/4·1/8 정수가 아님")
+
+
+# ---------------- ⑫⑬⑮ 게임 화면 ----------------
+
+## 커브 한가운데(세기 +1)의 달린 거리
+func _curve_peak() -> float:
+	return Feel.ROAD_CURVE_EVERY - Feel.ROAD_CURVE_LENGTH / 2.0
+
+
+## 달린 거리 t에 멈춰 그리게 (_process가 travel을 안 더하게)
+func _draw_at(pic, t: float) -> void:
+	pic.set_process(false)
+	pic.travel = t
+	pic.queue_redraw()
+	await _frames(2)
+
+
+func _curve_game() -> void:
+	var pic = m.town.picture
+	for t: float in [0.0, _curve_peak(), _curve_peak() + Feel.ROAD_CURVE_EVERY, Feel.ROAD_CURVE_EVERY - Feel.ROAD_CURVE_LENGTH + 0.3]:
+		for route: String in ["town", "city", "long"]:
+			await _route(route)
+			await _draw_at(pic, t)
+			_check(is_equal_approx(pic.bend, Road.curve(t)), "%s 달린 거리 %s: 그림 커브 세기 %s (기대 %s)" % [route, t, pic.bend, Road.curve(t)])
+	_check(is_equal_approx(pic.bend, Road.curve(Feel.ROAD_CURVE_EVERY - Feel.ROAD_CURVE_LENGTH + 0.3)) and pic.bend != 0.0, "굽는 곳인데 세기 0")
+	pic.set_process(true)
+
+
+func _sky_game() -> void:
+	var pic = m.town.picture
+	var sky: Texture2D = pic.tex(Feel.ROAD_MAPS["town"]["sky_art"])
+	_check(sky == null or sky.get_size() == Vector2(520, 100), "하늘 띠 그림이 520x100이 아님: %s" % [sky.get_size() if sky else null])
+	await _route("town")
+	await Walk.to_small(self, m)
+	for where: String in ["작은 창", "큰 화면"]:
+		if where == "큰 화면":
+			await Walk.to_drive(self, m)
+		var room: float = (sky.get_width() - pic.canvas.x) / 2.0 if sky else Feel.SKY_SHIFT_MAX
+		await _draw_at(pic, _curve_peak())
+		var peak: float = pic.sky_dx
+		await _draw_at(pic, 1.0)
+		_check(is_equal_approx(peak, Road.sky_shift(1.0, room)) and absf(peak) > 0.0 and absf(peak) <= Feel.SKY_SHIFT_MAX and pic.sky_dx == 0.0,
+				"%s (캔버스 %s): 커브 한가운데 하늘 밀림 %s (기대 %s), 직선 %s" % [where, pic.canvas.x, peak, Road.sky_shift(1.0, room), pic.sky_dx])
+	await Walk.to_small(self, m)
+	pic.set_process(true)
+
+
+func _art_files() -> void:
+	var pic = m.town.picture
+	var town: Dictionary = Feel.ROAD_MAPS["town"]
+	var arts: Dictionary = town["art"]
+	for path: String in [town["sky_art"], Truck.ART_PATH] + _all_paths(arts):
+		_check((pic.tex(path) != null) == ResourceLoader.exists(path), "%s: 파일 있음 %s인데 그림 %s" % [path, ResourceLoader.exists(path), pic.tex(path)])
+	_check(pic.tex("res://art/style/없는_그림.png") == null, "없는 그림 파일인데 null이 아님")
+	await _route("town")
+	var seen := await _drawn_over(pic)
+	for kind: String in arts:
+		for path: String in arts[kind]:
+			if ResourceLoader.exists(path):
+				_check(seen.has(path), "시골 %s: 그림 파일이 있는데 안 씀 (%s)" % [kind, path])
+		_check(seen.has("shape:" + kind) == not _any_exists(arts[kind]), "시골 %s: 그림/도형이 파일과 안 맞음 (도형 %s)" % [kind, seen.has("shape:" + kind)])
+	_check(seen.has(town["sky_art"]) == ResourceLoader.exists(town["sky_art"]) and seen.has("shape:sky") != ResourceLoader.exists(town["sky_art"]), "시골 하늘 띠: 그림/도형이 파일과 안 맞음")
+	# 파일마다 따로: 한 종류만 없앤 척하면 그것만 도형, 나머지는 그림 그대로
+	for kind: String in arts.keys() + ["sky"]:
+		var gone: Array = [town["sky_art"]] if kind == "sky" else arts[kind]
+		var keep := {}
+		for path: String in gone:
+			keep[path] = pic.tex(path)
+			pic._tex[path] = null
+		seen = await _drawn_over(pic)
+		_check(seen.has("shape:" + kind), "%s 그림 파일이 없는 척했는데 도형이 아님" % kind)
+		for other: String in arts:
+			if other != kind and _any_exists(arts[other]):
+				_check(not seen.has("shape:" + other), "%s만 없앴는데 %s도 도형이 됨" % [kind, other])
+		for path: String in keep:
+			pic._tex[path] = keep[path]
+	# 주택가·고속도로는 그림 없이 도형 (시골만 그림)
+	for route: String in ["city", "long"]:
+		await _route(route)
+		seen = await _drawn_over(pic)
+		_check(seen.keys().all(func(k): return str(k).begins_with("shape:")), "%s에서 그림 파일을 씀: %s" % [route, seen.keys()])
+	await _route("city")   # 앞 확인(⑥⑦)이 끝난 상태로 (대리점)
+	pic.set_process(true)
+
+
+## 보이는 트럭 노선을 게임 상태로 바꿈 (main이 매 프레임 Trip.route_id를 그림에 넣어서): 시골 = 개인 기사, 주택가 = 대리점, 고속도로 = 장거리 바퀴
+func _route(route: String) -> void:
+	m.state.company_stage = GameState.SOLO if route == "town" else GameState.AGENCY
+	m.state.truck(0).lap_route = "long" if route == "long" else ""
+	await _frames(2)
+	_check(m.town.picture.route == route, "노선 %s로 못 바꿈: %s" % [route, m.town.picture.route])
+
+
+## 달린 거리 여러 곳에서 그린 것 모두 (그림 경로·"shape:종류")
+func _drawn_over(pic) -> Dictionary:
+	var seen := {}
+	for t: float in [0.0, 2.3, 4.7, 7.1, 9.9, 12.4, 15.0, 17.2]:
+		await _draw_at(pic, t)
+		seen.merge(pic.drawn)
+	return seen
+
+
+func _all_paths(arts: Dictionary) -> Array:
+	var out := []
+	for kind: String in arts:
+		out.append_array(arts[kind])
+	return out
+
+
+func _any_exists(paths: Array) -> bool:
+	return paths.any(func(p): return ResourceLoader.exists(p))
 
 
 # ---------------- ③ 게임 화면 배수 글자 ----------------

@@ -209,19 +209,29 @@ func _apply_big() -> void:
 	DesktopWindow.apply_big(get_window(), full_style == FullStyle.WINDOWED, r, _big_maximized)
 
 
-## 창 모드 큰 화면에서 나갈 때 지금 크기·위치를 기억 (게임을 켜 둔 동안 다음에 그대로)
+## 창 모드 큰 화면의 지금 크기·위치·최대화를 기억 (게임을 켜 둔 동안 다음에 그대로). 나갈 때 + 큰 화면 동안 매 프레임 (_process).
+## 매 프레임인 까닭 (v10b U4 진짜 창 실패): 나갈 때만 기억하면, 최대화로 들어와 큰 화면 안에서 최대화를 풀고 최소화한 뒤
+## 아이콘을 누르면 낡은 "최대화"로 되살아났고, 그 뒤로 계속 최대화 (전체화면 방식이면 테두리 없는 창이 최대화돼 자리가 어긋남)
 func _remember_big() -> void:
 	if mode != Mode.FULL or full_style != FullStyle.WINDOWED:
 		return
 	var win := get_window()
-	if win.mode == Window.MODE_WINDOWED or win.mode == Window.MODE_MAXIMIZED:   # 최소화돼 있으면 전에 기억한 대로
-		_big_maximized = win.mode == Window.MODE_MAXIMIZED
-	if win.mode == Window.MODE_WINDOWED:
-		_big_rect = Rect2i(win.position, win.size)
+	note_big(win.mode, Rect2i(win.position, win.size))
+
+
+## 창 모드 큰 화면 모양 하나 기억: 최소화 중이면 전에 기억한 대로 (최소화 직전 모양으로 되살림). 확인 스크립트도 부름
+func note_big(win_mode: Window.Mode, rect: Rect2i) -> void:
+	if win_mode == Window.MODE_WINDOWED or win_mode == Window.MODE_MAXIMIZED:
+		_big_maximized = win_mode == Window.MODE_MAXIMIZED
+	if win_mode == Window.MODE_WINDOWED:
+		_big_rect = rect
 
 
 func _process(_delta: float) -> void:
-	if not _real or mode != Mode.SMALL or _pressing:
+	if mode == Mode.FULL:
+		_remember_big()   # 최소화 직전 모양을 알아야 아이콘으로 되살릴 때 맞음 (화면 없는 확인도 이 길을 탐: 창은 안 건드림)
+		return
+	if not _real or _pressing:
 		return
 	var now := Time.get_ticks_usec()   # 배속(F2)과 상관없는 진짜 시간
 	if now < _next_recheck_usec:
@@ -297,7 +307,7 @@ func _on_tray_full() -> void:
 	if mode == Mode.FULL:
 		var win := get_window()
 		if win.mode == Window.MODE_MINIMIZED:
-			win.mode = Window.MODE_MAXIMIZED if _big_maximized else Window.MODE_WINDOWED
+			_apply_big()   # 들어올 때와 같은 길: 창 모드 = 최소화 직전 자리·최대화, 전체화면 = 모니터 ±1픽셀 (최대화 안 씀)
 		win.grab_focus()
 		return
 	enter_full()

@@ -45,6 +45,16 @@ class Picture extends Node2D:
 	var _stop_kind := ""          ## 서는 곳 그림 "house" / "warehouse" / "rest" ("" = 없음: 펑크는 갓길)
 	var _stop_t := 0.0            ## 선 뒤 지난 초
 	var _chain_left := 0.0        ## 연속 배송: 기사가 옆집까지 뛰어가는 남은 초
+	var bend := 0.0               ## 지금 커브 세기 −1~1 (Road.curve(travel). 길·길가·서는 곳이 같이 밀림)
+	var sky_dx := 0.0             ## 하늘·먼 산 띠가 지금 밀린 칸 (Road.sky_shift)
+	var drawn := {}               ## 이번 그림에서 쓴 것: 그림 파일 경로, 또는 도형이면 "shape:종류" (확인용)
+	var _tex := {}                ## 그림 파일 경로 → Texture2D (없는 파일은 null). 파일마다 한 번만 읽음
+
+	## 그림 파일 (없으면 null = 도형으로)
+	func tex(path: String) -> Texture2D:
+		if not _tex.has(path):
+			_tex[path] = Truck.load_art(path)
+		return _tex[path]
 
 	## main.gd → town.set_drive가 매 프레임. 막 섰으면(싣는 중 빼고) 서는 곳을 트럭 옆에 놓음
 	func set_state(r: String, m: float, p: String, d: int, incident: String) -> void:
@@ -76,37 +86,40 @@ class Picture extends Node2D:
 	func _draw() -> void:
 		var m := Road.map(route)
 		var hy := Feel.HORIZON_Y
-		draw_rect(Rect2(0, 0, canvas.x, hy), m["sky"])
-		_draw_far(m)
+		bend = Road.curve(travel)
+		drawn.clear()
+		_draw_sky(m)
 		draw_rect(Rect2(0, hy, canvas.x, canvas.y - hy), m["grass"][1])
 		var dash := Feel.ROAD_DASH_WIDTH / Feel.ROAD_BOTTOM_WIDTH   # 점선 반폭 (길 반폭의 몇 배)
+		var road: Array = m.get("road", [Feel.COLOR_ROAD, Feel.COLOR_ROAD_DARK])
+		var rumble: Array = m.get("rumble", Feel.COLOR_RUMBLE)
 		for b: Array in Road.bands(travel):
 			var z0: float = b[0]
 			var z1: float = b[1]
 			var even: bool = b[2]
 			if even:
 				draw_rect(Rect2(0, Road.row_y(z0, canvas.y), canvas.x, Road.row_y(z1, canvas.y) - Road.row_y(z0, canvas.y)), m["grass"][0])
-			_quad(z0, z1, -Feel.ROAD_RUMBLE, Feel.ROAD_RUMBLE, Feel.COLOR_RUMBLE[0 if even else 1])
-			_quad(z0, z1, -1.0, 1.0, Feel.COLOR_ROAD if even else Feel.COLOR_ROAD_DARK)
+			_quad(z0, z1, -Feel.ROAD_RUMBLE, Feel.ROAD_RUMBLE, rumble[0 if even else 1])
+			_quad(z0, z1, -1.0, 1.0, road[0 if even else 1])
 			if even:
 				_quad(z0, z1, -dash, dash, Feel.COLOR_TEXT)
 			if m["guardrail"]:
 				for side: float in [-Feel.ROAD_GUARDRAIL, Feel.ROAD_GUARDRAIL]:
-					var a := Road.project(z0, side, canvas)
-					var c := Road.project(z1, side, canvas)
+					var a := Road.project(z0, side, canvas, bend)
+					var c := Road.project(z1, side, canvas, bend)
 					draw_primitive(PackedVector2Array([a, c, c - Vector2(0, Feel.ROAD_GUARDRAIL_HEIGHT / z1),
 							a - Vector2(0, Feel.ROAD_GUARDRAIL_HEIGHT / z0)]), PackedColorArray([Feel.COLOR_GUARDRAIL]), PackedVector2Array())
 		for item: Array in Road.roadside(route, travel):
 			_draw_item(m, item[0], item[1], item[2], item[3])
 		var z := _stop_world - travel   # 서는 곳 (다시 달리면 지나가서 캔버스 아래로)
-		var door := Road.project(maxf(z, Feel.ROAD_NEAR_CLIP), Feel.STOP_SIDE, canvas)
+		var door := Road.project(maxf(z, Feel.ROAD_NEAR_CLIP), Feel.STOP_SIDE, canvas, bend)
 		if _stop_kind != "" and z >= Feel.ROAD_NEAR_CLIP and z <= Road.far():
 			if _chain_left > 0.0:
 				_draw_item(m, _stop_kind, z + Feel.CHAIN_GAP, Feel.STOP_SIDE, 1)
 			_draw_item(m, _stop_kind, z, Feel.STOP_SIDE, 0)
 			if _chain_left > 0.0:   # 옆집까지 뛰어갔다 옴
 				var k := 1.0 - absf(1.0 - 2.0 * (1.0 - _chain_left / Feel.CHAIN_RUN_SECONDS))
-				_draw_driver(door.lerp(Road.project(z + Feel.CHAIN_GAP, Feel.STOP_SIDE, canvas), k))
+				_draw_driver(door.lerp(Road.project(z + Feel.CHAIN_GAP, Feel.STOP_SIDE, canvas, bend), k))
 		_draw_fx(door)
 
 	## 속도 단계 효과·배달 모습·돌발 (acts대로). door = 서는 곳 문 앞 (캔버스)
@@ -128,7 +141,7 @@ class Picture extends Node2D:
 				for x: float in [box.position.x - 5.0 - k * 4.0, box.end.x + 5.0 + k * 4.0]:
 					draw_line(Vector2(x, y), Vector2(x, y + Feel.WIND_LINE_LENGTH), Feel.COLOR_WIND, 1.0)
 		if acts.has("speed_lines"):   # 소실점에서 화면 가장자리로 뻗는 줄
-			var v := Vector2(canvas.x / 2.0, Feel.HORIZON_Y)
+			var v := Road.project(Road.far(), 0.0, canvas, bend)   # 소실점 (커브를 따라)
 			for k in Feel.SPEED_LINES:
 				var f := fmod(_t / cycle * 1.5 + float(k) / Feel.SPEED_LINES, 1.0)
 				var y := Feel.HORIZON_Y - 30.0 + (canvas.y - Feel.HORIZON_Y + 30.0) * (k + 0.5) / Feel.SPEED_LINES
@@ -170,16 +183,30 @@ class Picture extends Node2D:
 	## 길 위 사다리꼴: 거리 z0(먼 쪽) ~ z1, 옆 자리 left ~ right (길 반폭의 몇 배).
 	## draw_primitive = 네 점 그대로 (draw_colored_polygon은 지평선 쪽 1칸도 안 되는 띠를 못 나눠서 오류)
 	func _quad(z0: float, z1: float, left: float, right: float, color: Color) -> void:
-		draw_primitive(PackedVector2Array([Road.project(z0, left, canvas), Road.project(z0, right, canvas),
-				Road.project(z1, right, canvas), Road.project(z1, left, canvas)]), PackedColorArray([color]), PackedVector2Array())
+		draw_primitive(PackedVector2Array([Road.project(z0, left, canvas, bend), Road.project(z0, right, canvas, bend),
+				Road.project(z1, right, canvas, bend), Road.project(z1, left, canvas, bend)]), PackedColorArray([color]), PackedVector2Array())
 
-	## 지평선 위 먼 산 세모 / 지붕 줄 (안 움직임. 캔버스 180칸마다 같은 개수라 480은 넓게)
+	## 하늘 (맵 하늘색) + 하늘·먼 산 띠: 그림(sky_art)이 있으면 가운데·아래 끝 = 지평선, 늘리지 않고 모자란 곳은 하늘색.
+	## 커브 때 지금 세기만큼 옆으로 (그림 폭이 허락하는 만큼, 최대 ±SKY_SHIFT_MAX). 그림이 없으면 산·지붕 도형
+	func _draw_sky(m: Dictionary) -> void:
+		draw_rect(Rect2(0, 0, canvas.x, Feel.HORIZON_Y), m["sky"])
+		var t: Texture2D = tex(m["sky_art"]) if m.has("sky_art") else null
+		if t == null:
+			sky_dx = Road.sky_shift(bend, Feel.SKY_SHIFT_MAX)
+			_draw_far(m)
+			drawn["shape:sky"] = true
+			return
+		sky_dx = Road.sky_shift(bend, (t.get_width() - canvas.x) / 2.0)
+		draw_texture(t, Vector2(floorf((canvas.x - t.get_width()) / 2.0 + sky_dx), Feel.HORIZON_Y - t.get_height()))
+		drawn[m["sky_art"]] = true
+
+	## 지평선 위 먼 산 세모 / 지붕 줄 (캔버스 180칸마다 같은 개수라 480은 넓게. 커브 때 sky_dx만큼 옆으로, 양 끝 하나씩 더 그림)
 	func _draw_far(m: Dictionary) -> void:
 		var far: Array = m["far"]
 		var n := ceili(far[2] * canvas.x / Feel.SMALL_CANVAS.x)
 		var w := canvas.x / n
-		for k in n:
-			var x0 := k * w
+		for k in range(-1, n + 1):
+			var x0 := k * w + sky_dx
 			var top: float = Feel.HORIZON_Y - far[1] * (0.6 + 0.4 * float((k * 7) % 5) / 4.0)   # 높이를 조금씩 다르게
 			if m["far_shape"] == "blocks":
 				draw_rect(Rect2(x0, top, w - 1.0, Feel.HORIZON_Y - top), far[0])
@@ -187,9 +214,19 @@ class Picture extends Node2D:
 				draw_colored_polygon(PackedVector2Array([Vector2(x0 - w * 0.3, Feel.HORIZON_Y), Vector2(x0 + w / 2.0, top),
 						Vector2(x0 + w * 1.3, Feel.HORIZON_Y)]), far[0])
 
-	## 길가 물체 하나: 바닥 가운데 = 거리 z·옆 자리, 크기 = ROAD_ITEM_SIZE × 단계/64 (Road.size_step)
+	## 길가 물체 하나: 바닥 가운데 = 거리 z·옆 자리 (커브를 따라). 그림 파일(맵 "art")이 있으면 그림을 단계대로 정수로 나눈 크기
+	## (Road.art_size), 없으면 도형 ROAD_ITEM_SIZE × 단계/64 (Road.size_step)
 	func _draw_item(m: Dictionary, kind: String, z: float, side: float, k: int) -> void:
-		var at := Road.project(z, side, canvas)
+		var at := Road.project(z, side, canvas, bend)
+		var paths: Array = m.get("art", {}).get(kind, [])
+		var path: String = paths[posmod(k, paths.size())] if not paths.is_empty() else ""
+		var t: Texture2D = tex(path) if path != "" else null
+		if t != null:
+			var px := Vector2(Road.art_size(Vector2i(t.get_size()), Road.size_step(z)))
+			draw_texture_rect(t, Rect2(Vector2(floorf(at.x - px.x / 2.0), floorf(at.y - px.y)), px), false)
+			drawn[path] = true
+			return
+		drawn["shape:" + kind] = true
 		var size: Vector2 = Feel.ROAD_ITEM_SIZE[kind] * (Road.size_step(z) / float(Feel.ROAD_SIZE_STEPS.back()))
 		var r := Rect2(at.x - size.x / 2.0, at.y - size.y, size.x, size.y)
 		match kind:
@@ -211,6 +248,15 @@ class Picture extends Node2D:
 				draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.3, r.size.x, r.size.y * 0.7), Feel.COLOR_REST_STOP)
 				draw_rect(Rect2(r.position.x + r.size.x * 0.2, r.position.y, r.size.x * 0.6, r.size.y * 0.25), Feel.COLOR_SIGN)
 				draw_rect(Rect2(r.position.x + r.size.x * 0.4, r.end.y - r.size.y * 0.4, r.size.x * 0.2, r.size.y * 0.4), Feel.COLOR_ROAD_EDGE)
+			"guardrail", "fence":   # 가로 띠 + 기둥 두 개 (그림이 없을 때)
+				var c: Color = Feel.COLOR_GUARDRAIL if kind == "guardrail" else Feel.COLOR_TRUNK
+				draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.2, r.size.x, r.size.y * 0.3), c)
+				for x: float in [r.position.x + r.size.x * 0.1, r.end.x - r.size.x * 0.2]:
+					draw_rect(Rect2(x, r.position.y, r.size.x * 0.1, r.size.y), c)
+			"wall":
+				draw_rect(r, m.get("wall", Feel.COLOR_WAREHOUSE))
+			"bush":
+				draw_circle(Vector2(r.get_center().x, r.end.y - r.size.y * 0.45), r.size.y * 0.45, m.get("bush", m["tree"][0]))
 
 
 var picture := Picture.new()   ## 캔버스 쪽 그림 (main.gd가 SubViewport에 넣음)

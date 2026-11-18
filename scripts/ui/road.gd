@@ -13,10 +13,11 @@ static func far() -> float:
 	return Feel.ROAD_BOTTOM_WIDTH / Feel.ROAD_TOP_WIDTH
 
 
-## 거리 z의 줄 높이 (캔버스 y): z = 1 → canvas_h (아래 끝), far → 지평선. 가까울수록 아래 (z < 1은 캔버스 밖 아래)
-static func row_y(z: float, canvas_h: float) -> float:
+## 거리 z의 줄 높이 (캔버스 y): z = 1 → canvas_h (아래 끝), far → 지평선. 가까울수록 아래 (z < 1은 캔버스 밖 아래).
+## horizon은 확인이 다른 지평선(100·120)으로 시험할 때만 넘김
+static func row_y(z: float, canvas_h: float, horizon := Feel.HORIZON_Y) -> float:
 	var s_far := 1.0 / far()
-	return Feel.HORIZON_Y + (canvas_h - Feel.HORIZON_Y) * (1.0 / z - s_far) / (1.0 - s_far)
+	return horizon + (canvas_h - horizon) * (1.0 / z - s_far) / (1.0 - s_far)
 
 
 ## 거리 z에서 길 반폭 (캔버스 칸)
@@ -24,9 +25,9 @@ static func half_width(z: float) -> float:
 	return Feel.ROAD_BOTTOM_WIDTH / 2.0 / z
 
 
-## 거리 z, 옆 자리 side (길 반폭의 몇 배, − = 왼쪽) → 캔버스 점 (길가 물체면 바닥 가운데)
-static func project(z: float, side: float, canvas: Vector2) -> Vector2:
-	return Vector2(canvas.x / 2.0 + side * half_width(z), row_y(z, canvas.y))
+## 거리 z, 옆 자리 side (길 반폭의 몇 배, − = 왼쪽) → 캔버스 점 (길가 물체면 바닥 가운데). bend = 지금 커브 세기 (curve)
+static func project(z: float, side: float, canvas: Vector2, bend := 0.0) -> Vector2:
+	return Vector2(canvas.x / 2.0 + side * half_width(z) + curve_dx(z, bend, canvas.y), row_y(z, canvas.y))
 
 
 ## 길가 물체 그림 높이 단계: ROAD_SIZE_STEPS 중 64/z를 넘지 않는 가장 큰 것 (가장 작은 단계 아래로는 안 줄임). 마구 늘리지 않음
@@ -134,3 +135,35 @@ static func acts(mult: float, phase: String, delivery: int, incident: String, ro
 	if chaining:
 		out.append("chain")
 	return out
+
+
+## v10b U4 (UI_PLAN 3.3 답 8) ---------------------------------------------
+
+## 지금 커브 세기 −1~1 (+ = 오른쪽으로 굽음). ROAD_CURVE_EVERY 거리마다 끝의 ROAD_CURVE_LENGTH 동안만 0 → 1 → 0으로 굽고
+## 나머지는 직선 (완만하게, 가끔). 굽는 쪽은 번갈아
+static func curve(travel: float) -> float:
+	var every := Feel.ROAD_CURVE_EVERY
+	var u := fposmod(travel, every) - (every - Feel.ROAD_CURVE_LENGTH)
+	if u <= 0.0:
+		return 0.0
+	return (1.0 if posmod(floori(travel / every), 2) == 0 else -1.0) * sin(PI * u / Feel.ROAD_CURVE_LENGTH)
+
+
+## 커브로 거리 z의 줄이 옆으로 밀리는 칸: 트럭 바닥 줄(TRUCK_REAR_BOTTOM)과 그 아래(캔버스 아래 끝까지) 0 → 지평선 bend × ROAD_CURVE_PX.
+## 화면 높이 비율의 제곱이라 화면에서 포물선 (줄마다 조금씩 더 밀림). 트럭은 가운데 고정이라 트럭 밑 길은 안 움직임
+static func curve_dx(z: float, bend: float, canvas_h: float) -> float:
+	var d := clampf((Feel.TRUCK_REAR_BOTTOM - row_y(z, canvas_h)) / (Feel.TRUCK_REAR_BOTTOM - Feel.HORIZON_Y), 0.0, 1.0)
+	return bend * Feel.ROAD_CURVE_PX * d * d
+
+
+## 하늘·먼 산 띠가 옆으로 밀리는 칸: 지금 커브 세기 × SKY_CURVE_SHIFT (굽는 쪽 반대로). 쌓이지 않고 직선이면 0.
+## room = 띠가 캔버스 밖으로 남는 한쪽 폭 (520 띠 → 480 캔버스 20, 180 캔버스 170). 최대 SKY_SHIFT_MAX
+static func sky_shift(bend: float, room: float) -> float:
+	var lim := clampf(room, 0.0, Feel.SKY_SHIFT_MAX)
+	return clampf(-bend * Feel.SKY_CURVE_SHIFT, -lim, lim)
+
+
+## 길가 그림 크기: 크기 단계 64(가까움)는 그림 그대로, 32·16·8은 정수로 나눈 크기 (1/2·1/4·1/8)
+## shortcut: 한 크기 그림을 nearest로 줄여 씀, 거리별 그림(UI_PLAN 8.1 32·16·8)이 오면 갈아 끼움
+static func art_size(full: Vector2i, step: int) -> Vector2i:
+	return full / (int(Feel.ROAD_SIZE_STEPS.back()) / step)

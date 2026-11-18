@@ -42,11 +42,12 @@ const TRAY_MENU_DELAY := 0.3                  ## 아이콘 오른쪽 클릭 뒤 
 const BIG_TEXT_PER_SCALE := 0.55
 
 # --- v10a: 운전 화면 도형 (캔버스 좌표. 작은 창 180 폭·큰 화면 480 폭 둘 다, 높이 270) ---
-const HORIZON_Y := 120.0                   ## 지평선 (하늘 아래 끝)
-const ROAD_TOP_WIDTH := 16.0               ## 지평선에서 길 폭
-const ROAD_BOTTOM_WIDTH := 150.0           ## 화면 아래 끝에서 길 폭
+## v10b U4 [초안]: 목표 그림(art/style/target_rural.png)을 180x270으로 줄여 잰 값에 맞춤. 지평선만 바꾸면 길·하늘·길가가 다 따라감
+const HORIZON_Y := 100.0                   ## [초안] 지평선 (하늘 아래 끝. 목표 그림 길이 사라지는 곳 약 106, 하늘 띠 높이 100)
+const ROAD_TOP_WIDTH := 14.0               ## [초안] 지평선에서 길 폭 (목표 그림 약 14)
+const ROAD_BOTTOM_WIDTH := 168.0           ## [초안] 화면 아래 끝에서 길 폭. 가장자리 흰 줄 바깥(× ROAD_RUMBLE)이 캔버스 180에 딱 (목표 그림은 약 220이라 캔버스 밖)
 const TRUCK_REAR_SIZE := Vector2(48, 40)   ## 트럭 뒷모습 짐칸 (폭, 높이). 그림 파일(truck.gd ART_PATH)이 있으면 그 크기 그대로
-const TRUCK_REAR_BOTTOM := 262.0           ## 트럭 바퀴 바닥 (캔버스 y)
+const TRUCK_REAR_BOTTOM := 227.0           ## [초안] 트럭 바퀴 바닥 (캔버스 y. 목표 그림 약 227: 트럭 아래로 길이 43칸, 배기 연기는 그 아래로)
 const PAYOUT_ABOVE_TRUCK := 6.0            ## "+돈"이 트럭 위 몇 칸에서 떠오르나
 const COLOR_SKY := Color(0.42, 0.62, 0.86)
 const COLOR_TRUCK_LIGHT := Color(0.95, 0.20, 0.18)   ## 뒷모습 브레이크등
@@ -60,8 +61,14 @@ const ROAD_FLOW_CAP := 3.0          ## 진짜 배수가 이걸 넘으면 화면 
 const ROAD_SEGMENT := 0.4           ## 길 줄무늬 띠 하나 길이 (거리)
 const ROAD_NEAR_CLIP := 0.5         ## 길가 물체를 이보다 가까우면 지움 (1보다 작아서 그 전에 캔버스 아래로 나감)
 const ROAD_SIZE_STEPS := [8, 16, 32, 64]   ## 길가 물체 그림 높이 단계 (UI_PLAN 8.1). 거리에 맞는 단계를 고름, 마구 늘리지 않음
-const ROAD_RUMBLE := 1.1            ## 길 가장자리 띠 바깥 끝 (길 반폭의 몇 배)
-const ROAD_DASH_WIDTH := 3.0        ## 가운데 점선 폭 (캔버스 아래 끝에서. 멀수록 가늘게)
+const ROAD_RUMBLE := 1.07           ## [초안] 길 가장자리 띠(시골은 흰 줄) 바깥 끝 (길 반폭의 몇 배. 목표 그림 흰 줄 약 6칸)
+const ROAD_DASH_WIDTH := 8.0        ## [초안] 가운데 점선 폭 (캔버스 아래 끝에서. 멀수록 가늘게. 목표 그림 약 9)
+## 길 커브 (UI_PLAN 3.3 [확정] 완만하게, 가끔. 직선이 대부분). Road.curve·curve_dx. 트럭 줄(TRUCK_REAR_BOTTOM)과 그 아래는 안 밀림
+const ROAD_CURVE_PX := 36.0         ## [초안] 커브 세기: 가장 세게 굽을 때 지평선 쪽 길이 옆으로 밀리는 칸 (0 = 커브 없음)
+const ROAD_CURVE_EVERY := 15.0      ## [초안] 커브 빈도: 이 거리마다 한 번 굽음 (1배 흐름 약 50초, 3배 약 17초)
+const ROAD_CURVE_LENGTH := 4.0      ## [초안] 커브 하나가 이어지는 거리 (ROAD_CURVE_EVERY보다 작게. 나머지는 직선)
+const SKY_CURVE_SHIFT := 20.0       ## [초안] 하늘·먼 산 띠 밀림 = 지금 커브 세기(−1~1) × 이것, 굽는 쪽 반대로 (쌓이지 않음)
+const SKY_SHIFT_MAX := 20.0         ## 하늘 띠 밀림 최대 (UI_PLAN 3.3: 띠 520 = 큰 화면 480 + 양옆 20)
 const ROAD_GUARDRAIL := 1.25        ## 고속도로 가드레일 자리 (길 반폭의 몇 배)
 const ROAD_GUARDRAIL_HEIGHT := 6.0  ## 가드레일 높이 (캔버스 아래 끝에서)
 const COLOR_ROAD_DARK := Color(0.45, 0.48, 0.53)   ## 줄무늬 어두운 띠 (밝은 띠는 COLOR_ROAD)
@@ -71,18 +78,28 @@ const COLOR_SIGN := Color(0.16, 0.50, 0.30)        ## 고속도로 표지판
 const COLOR_WAREHOUSE := Color(0.58, 0.56, 0.52)   ## 나들목 창고
 const COLOR_TRUNK := Color(0.36, 0.24, 0.16)
 ## 길가 물체 크기 (단계 64일 때. 작은 단계는 같은 비율로 줄임. UI_PLAN 8.1 초안)
-const ROAD_ITEM_SIZE := { "tree": Vector2(40, 64), "house": Vector2(64, 64), "sign": Vector2(32, 48), "warehouse": Vector2(64, 64), "rest": Vector2(64, 40) }
+## 그림 파일(맵 "art")이 있으면 그림 크기를 쓰고 이건 도형일 때만. 가드레일·울타리·돌담·꽃덤불은 그림 크기와 같게
+const ROAD_ITEM_SIZE := { "tree": Vector2(40, 64), "house": Vector2(64, 64), "sign": Vector2(32, 48), "warehouse": Vector2(64, 64), "rest": Vector2(64, 40),
+	"guardrail": Vector2(42, 20), "fence": Vector2(34, 20), "wall": Vector2(45, 19), "bush": Vector2(30, 22) }
 ## 맵 3개 (Trip.route_id, UI_PLAN 3.7). 하늘·먼 곳·땅·길가만 다르고 길·트럭은 같음.
 ## far_shape "peaks" = 산 세모 / "blocks" = 먼 지붕 줄, far = [색, 높이, 캔버스 180칸에 몇 개].
 ## sides = 길가 묶음 [종류, 옆 자리 (길 반폭의 몇 배, − 왼쪽), 간격 (거리), 처음 자리]. house·tree 색은 번호대로 돌아가며.
-## stop = 트럭이 서는 곳 그림 (고속도로는 길가 집에 안 서고 나들목 창고에만: UI_PLAN 3.7 [확정])
+## stop = 트럭이 서는 곳 그림 (고속도로는 길가 집에 안 서고 나들목 창고에만: UI_PLAN 3.7 [확정]).
+## v10b U4 (시골만): road = 길 [밝은 띠, 어두운 띠], rumble = 가장자리 띠 색 (없으면 COLOR_ROAD·COLOR_RUMBLE),
+## sky_art = 하늘·먼 산 띠 그림, art = 길가 종류 → 그림 경로들 (번호대로 돌아가며. 파일이 없으면 그 종류만 도형)
 const ROAD_MAPS := {
-	"town": {   # 시골: 나무(벚꽃)·산·집 몇 채
+	"town": {   # 시골: 목표 그림 (왼쪽 큰 나무·벚꽃, 오른쪽 주황 지붕 집·돌담, 길 따라 가드레일·나무 울타리, 꽃덤불)
 		"sky": Color(0.50, 0.72, 0.92), "far_shape": "peaks", "far": [Color(0.36, 0.56, 0.44), 26.0, 3],
-		"grass": [Color(0.38, 0.62, 0.30), Color(0.34, 0.57, 0.27)], "guardrail": false, "stop": "house",
-		"house": [Color(0.90, 0.82, 0.66), Color(0.86, 0.64, 0.52)], "roof": Color(0.62, 0.28, 0.24),
-		"tree": [Color(0.24, 0.50, 0.26), Color(0.96, 0.74, 0.82)],
-		"sides": [["tree", -1.5, 1.6, 0.0], ["tree", 1.5, 2.2, 0.9], ["house", -2.6, 5.0, 2.5], ["house", 2.8, 7.0, 0.4]],
+		"grass": [Color(0.47, 0.60, 0.24), Color(0.43, 0.56, 0.22)], "guardrail": false, "stop": "house",
+		"road": [Color(0.44, 0.38, 0.45), Color(0.41, 0.35, 0.42)], "rumble": [Color(0.95, 0.93, 0.88), Color(0.95, 0.93, 0.88)],
+		"house": [Color(0.90, 0.82, 0.66), Color(0.86, 0.64, 0.52)], "roof": Color(0.80, 0.38, 0.22),
+		"tree": [Color(0.24, 0.50, 0.26), Color(0.96, 0.74, 0.82)], "wall": Color(0.48, 0.46, 0.44), "bush": Color(0.36, 0.58, 0.28),
+		"sides": [["guardrail", -1.25, 0.6, 0.0], ["fence", -1.9, 0.7, 0.3], ["bush", -1.5, 2.3, 1.6], ["tree", -2.3, 1.7, 0.0], ["tree", -3.5, 2.9, 0.8],
+			["fence", 1.3, 0.7, 0.2], ["bush", 1.25, 1.9, 0.9], ["wall", 1.75, 2.5, 1.0], ["house", 2.6, 5.0, 0.4], ["tree", 3.6, 3.3, 1.8]],
+		"sky_art": "res://art/style/sky_rural.png",
+		"art": { "tree": ["res://art/style/tree_green.png", "res://art/style/tree_cherry.png"], "house": ["res://art/style/house_orange.png"],
+			"guardrail": ["res://art/style/guardrail.png"], "fence": ["res://art/style/fence_wood.png"],
+			"wall": ["res://art/style/wall_stone.png"], "bush": ["res://art/style/bush_flower.png"] },
 	},
 	"city": {   # 주택가: 집이 촘촘
 		"sky": Color(0.62, 0.74, 0.88), "far_shape": "blocks", "far": [Color(0.52, 0.56, 0.64), 14.0, 9],
