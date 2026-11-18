@@ -1,4 +1,5 @@
-## 대리점 사무실 화면 (v7a U2. 창업 뒤 띠·큰 화면 건물 줄의 사무실을 누르면). 세 칸 고르기:
+## 대리점 사무실 화면 (v7a U2. 창업 뒤 띠·큰 화면 건물 줄의 사무실을 누르면). 세 칸:
+## v10c U2: 칸 고르기 버튼은 지움 → 가게 탭 줄(shop.gd) [트럭·직원] [순위] [장부] = show_page(Page)
 ##   [트럭]: 보조 트럭 목록 ("2호차  +3 · 시간당 M원") + [보조 트럭 사기 (N원)] (모자라면 꺼짐 + "N원 모자람 · 약 N분 뒤", 다 샀으면 "더 살 수 없어요")
 ##   [순위표]: 잠긴 줄 3개(세계·전국·지역) + 시내 순위표: "다음 순위까지 시간당 N원", 라이벌 10곳 + 나 (내 줄 강조, 1위면 1위 색)
 ##   [장부]: 오늘 매출·직원 몫·세금·순이익 + 세율표 5줄 (지금 단계 강조)
@@ -32,13 +33,12 @@ const ROUTE_NAMES := { "auto": "OFFICE_ROUTE_AUTO", "city": "ROUTE_CITY", "long"
 signal buy_pressed   ## [보조 트럭 사기]
 signal route_pressed(i: int, id: String)   ## [자동] / [시내] / [장거리] (i = 트럭 번호, 0 = 내 트럭)
 
-enum Page { TRUCKS, RANK, BOOKS }
+enum Page { TRUCKS, RANK, BOOKS }   ## shop.gd 사무실 탭 순서와 같음
 ## 잠긴 순위표 줄 (위가 큰 무대)
 const LOCKED_SCOPES := ["RANK_SCOPE_GLOBAL", "RANK_SCOPE_NATIONAL", "RANK_SCOPE_REGIONAL"]
 const HEAD_KEYS := ["RANK_HEAD", "BOOKS_HEAD", "TAX_HEAD"]
 
 var page := Page.TRUCKS
-var page_buttons := {}               ## Page → 칸 고르기 버튼
 var buy_button: Button
 var truck_lines: Array[Label] = []   ## 보조 트럭 줄 (2호차부터)
 var mine_line: Label                 ## 내 트럭 줄 (맨 위)
@@ -70,20 +70,7 @@ var _blocks: Array[BoxContainer] = []   ## 트럭 칸·스위치 줄 (간격을 
 
 
 func _ready() -> void:
-	var tabs := HBoxContainer.new()
-	add_child(tabs)
-	var group := ButtonGroup.new()
 	for pg: Page in [Page.TRUCKS, Page.RANK, Page.BOOKS]:
-		var key: String = ["OFFICE_PAGE_TRUCKS", "OFFICE_PAGE_RANK", "OFFICE_PAGE_BOOKS"][pg]
-		var btn := _button(tabs, "", Feel.SETTING_TAB_SIZE)
-		btn.set_meta("key", key)
-		btn.toggle_mode = true
-		btn.button_group = group
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.add_theme_color_override("font_pressed_color", Feel.COLOR_STAR)
-		btn.add_theme_color_override("font_hover_pressed_color", Feel.COLOR_STAR)
-		btn.pressed.connect(func(): show_page(pg))
-		page_buttons[pg] = btn
 		var box := VBoxContainer.new()
 		add_child(box)
 		_pages[pg] = box
@@ -126,8 +113,6 @@ func _ready() -> void:
 
 ## 한 번만 넣는 글자 (언어를 바꾸면 main.gd가 다시 부름). 바뀌는 글자는 refresh가 매 프레임
 func retranslate() -> void:
-	for pg: Page in page_buttons:
-		page_buttons[pg].text = tr(page_buttons[pg].get_meta("key"))
 	_no_helper.text = tr("OFFICE_NO_HELPER")
 	for i in LOCKED_SCOPES.size():
 		locked_rows[i].text = tr("RANK_LOCKED") % tr(LOCKED_SCOPES[i])
@@ -151,12 +136,11 @@ func set_ui_scale(s: float) -> void:
 		c.add_theme_font_size_override("font_size", _px(_font_sizes[c]))
 
 
-## [트럭] / [순위표] / [장부]
+## [트럭·직원] / [순위] / [장부] (shop.gd 탭 줄이 부름)
 func show_page(p: Page) -> void:
 	page = p
 	for pg: Page in _pages:
 		_pages[pg].visible = pg == p
-		page_buttons[pg].set_pressed_no_signal(pg == p)
 
 
 ## 산 직후: 새 트럭 줄이 커졌다 돌아옴

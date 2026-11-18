@@ -61,12 +61,12 @@ func _run() -> void:
 	var dot_on: bool = dot_small_hidden and town.point_dot.is_visible_in_tree() and dot_rect.has_area() and m.canvas_rect.encloses(dot_rect) \
 			and dot_rect.position.x >= town._level_label.get_global_rect().end.x
 
-	# ① 운전 → 마을 → 물류센터 건물 클릭 → [능력치] 칸: 5줄 + 남은 포인트 + 예시 빌드
-	await Walk.open_building(self, m, "depot")
+	# ① 운전 → 마을 → 물류센터 건물 클릭 → [기사] 탭 (v10c U2): 능력치 5줄 + 남은 포인트 + 예시 빌드
+	await Walk.open_tab(self, m, "depot", "driver")
 	var p = m.panel
 	var d = p.driver
 	var rows := []
-	var rows_ok: bool = m.is_full() and p.building == "depot" and d.page == d.Page.ABILITY and d.ability_page_button.button_pressed \
+	var rows_ok: bool = m.is_full() and p.building == "depot" and d.page == d.Page.DRIVER and p.tab_buttons["driver"].button_pressed \
 			and d._points.is_visible_in_tree() and d._points.text == "남은 포인트 2" and d.add_buttons.size() == 5
 	for id: String in Ability.ids(b):
 		var line: Label = d._ability_lines[id]
@@ -77,7 +77,7 @@ func _run() -> void:
 	var builds: String = d._builds.text
 	_report(rows_ok and d._builds.is_visible_in_tree() and builds.split("\n").size() == 4 and builds.begins_with("돈벌이 빌드: 협상 + 친절")
 			and not d._quest_name.is_visible_in_tree(),
-			"① 물류센터 [%s] 칸 '%s', 5줄 %s, 예시 빌드 %s" % [d.ability_page_button.text, d._points.text, rows, builds.split("\n")])
+			"① 물류센터 [%s] 탭 '%s', 5줄 %s, 예시 빌드 %s" % [p.tab_buttons["driver"].text, d._points.text, rows, builds.split("\n")])
 
 	# ② [+] (협상) → 남은 포인트 −1, 협상 +1, 효과 글 "단가 +1%", 직후 저장
 	var nego_before: String = d._ability_lines["nego"].text
@@ -256,8 +256,8 @@ func _run() -> void:
 	texts.append(tr("RETURN_XP") % 123)
 	texts.append(tr("RETURN_DETAIL") % [10, 1])
 	var bad := texts.filter(func(x): return _untranslated(String(x)))
-	_report(bad.is_empty() and d.ability_page_button.text == "Skills" and d._ability_lines["nego"].text.begins_with("Negotiation"),
-			"⑨ en 물류센터 [%s] 칸·팁·요약 글자 %d개에 한글·키 없음 %s" % [d.ability_page_button.text, texts.size(), bad])
+	_report(bad.is_empty() and m.panel.tab_buttons["driver"].text == "Driver" and d._ability_lines["nego"].text.begins_with("Negotiation"),
+			"⑨ en 물류센터 [%s] 탭·팁·요약 글자 %d개에 한글·키 없음 %s" % [m.panel.tab_buttons["driver"].text, texts.size(), bad])
 	print("    en: %s" % [texts.slice(0, 12)])
 	var fit_en: Array = await _check_fits(m)
 	await _close(m)
@@ -288,12 +288,13 @@ func _widest(m: Node, b: Balance) -> void:
 func _check_fits(m: Node) -> Array:
 	var d = m.panel.driver
 	var bad := []
-	for page_button: Button in [d.ability_page_button, d.depot_page_button]:
+	for tab: String in ["driver", "upgrade"]:   # v10c U2: 예전 [능력치]·[창고·할 일] 칸 → [기사]·[업그레이드] 탭
+		var page_button: Button = m.panel.tab_buttons[tab]
 		for size: Vector2i in FIT_SIZES:
 			root.size = size
 			await _frames(3)
 			_click(page_button.get_global_rect().get_center())
-			if page_button == d.ability_page_button and not d.is_reset_armed():
+			if tab == "driver" and not d.is_reset_armed():
 				_click(d.reset_button.get_global_rect().get_center())
 			await _frames(4)
 			var pr: Rect2 = m.panel.get_global_rect()

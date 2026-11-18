@@ -78,6 +78,7 @@ const Shop = preload("res://scripts/ui/shop.gd")
 const ReturnPopup = preload("res://scripts/ui/return_popup.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 const CallDialog = preload("res://scripts/ui/call_dialog.gd")
+const PhoneDialog = preload("res://scripts/ui/phone_dialog.gd")
 const NpcDialog = preload("res://scripts/ui/npc_dialog.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
@@ -124,7 +125,9 @@ var settings_button: Button  ## 큰 화면 [설정] (오른쪽 위, 어느 화�
 var to_village_button: Button   ## 큰 운전 화면 [마을로 가기]
 var back_button: Button      ## 마을·가게 [뒤로] (가게 → 마을 → 운전)
 var settings: SettingsPanel  ## [설정]을 누르면 가운데 뜨는 설정 창
-var call_dialog: CallDialog  ## 주간 예고 전화: 요일 고르는 창 (큰 화면 가운데)
+var phone: PhoneDialog       ## v10c U2 전화번호부 창 (전화 아이콘 → 큰 화면 가운데. 예전 튜닝숍 [방문] 칸)
+var phone_alert := false     ## 새 명함을 아직 전화번호부에서 안 봄 (전화 아이콘 "!". 저장 안 함)
+var call_dialog: CallDialog  ## 주간 예고 전화: 요일 고르는 창 (큰 화면 가운데, 전화번호부 창 위)
 var npc_dialog: NpcDialog    ## NPC 대화 창 (편지봉투를 누르면 큰 화면 가운데)
 ## 편지봉투를 연 방문 (_letter_key). 같은 방문이면 느낌표를 끔. 저장 안 함 (껐다 켜면 그날 느낌표가 한 번 더 뜸)
 var _letter_read := ""
@@ -239,7 +242,6 @@ func _ready() -> void:
 	panel.wrap.wear_pressed.connect(_on_wrap_wear_pressed)
 	panel.office.buy_pressed.connect(_on_helper_buy_pressed)
 	panel.office.route_pressed.connect(_on_route_pressed)
-	panel.visit.call_pressed.connect(_on_recall)
 	_open_pending_setting()
 
 	small_button = _top_button("SMALL_ESC", func(): screen.enter_small())
@@ -260,6 +262,12 @@ func _ready() -> void:
 	settings.defaults_pressed.connect(_on_defaults_pressed)
 	town.rush_accept_pressed.connect(_on_rush_accept)
 	screen.full_style_changed.connect(func(style): settings.show_style(style))
+
+	phone = PhoneDialog.new()
+	phone.visible = false
+	add_child(phone)
+	phone.visit.call_pressed.connect(_on_recall)
+	phone.close_pressed.connect(func(): phone.visible = false)
 
 	call_dialog = CallDialog.new()
 	call_dialog.visible = false
@@ -322,6 +330,7 @@ func _on_mode_changed(mode: ScreenMode.Mode) -> void:
 ## 큰 화면 안 화면 바꾸기 (운전 / 마을 / 가게)
 func show_view(v: View) -> void:
 	view = v
+	phone.visible = false   # 전화번호부는 운전·마을 화면 위 창 (화면을 바꾸면 닫힘)
 	if v != View.VILLAGE:
 		village.set_hover("")
 	_layout()
@@ -351,6 +360,7 @@ func _layout() -> void:
 	if not full:
 		settings.visible = false
 		call_dialog.visible = false  # 작게 하면 닫힘 (전화 아이콘은 고를 때까지 남음)
+		phone.visible = false
 		npc_dialog.visible = false   # 작게 하면 닫힘 (편지봉투는 그날 동안 남음)
 	_debug_label.visible = full and OS.is_debug_build()
 	village.set_hint(full and view == View.VILLAGE and not hint_seen)
@@ -378,6 +388,7 @@ func _layout() -> void:
 	village.layout(canvas_rect.position, canvas_scale, text_k)
 	settings.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	call_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
+	phone.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	npc_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	_debug_label.add_theme_font_size_override("font_size", int(roundf(Feel.DEBUG_FONT_SIZE * _ui_scale)))
 	panel.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
@@ -414,9 +425,10 @@ func _process(delta: float) -> void:
 	town.set_point_dot(Ability.points_left(state) > 0)
 	town.set_rush(Rush.is_ringing(state), state.rush_ring / balance.rush_ring_seconds, Rush.parcels_left(state))
 	town.set_quest(_quest_line())
-	village.set_master_visit(Visitor.today(state) == "master")
+	village.set_guest(Visitor.today(state))   # 명장 → 정비소, 마술사 → 튜닝숍 테두리 (가게 안 도형은 shop.refresh)
 	var can_pick := not Visitor.pick_days(state, now).is_empty()
 	town.set_call(can_pick)
+	town.set_book(phone_alert)
 	if call_dialog.visible and not can_pick:
 		call_dialog.visible = false   # 주가 바뀜
 	var visitor := _visitor_info()
@@ -431,6 +443,9 @@ func _process(delta: float) -> void:
 		_place_popup()
 	if settings.visible:
 		_center(settings)
+	if phone.visible:
+		phone.refresh(balance, state)
+		_center(phone)
 	if call_dialog.visible:
 		_center(call_dialog)
 	if npc_dialog.visible:
@@ -633,7 +648,7 @@ func _show_events(events: Array) -> void:
 			"card":   # 명함 (튜닝숍 [방문] 칸 "!"는 그 칸을 열 때까지)
 				_notify(cur)
 				cur = { "head": tr("NOTICE_CARD") % _npc_name(e["who"]) }
-				panel.visit_alert = true   # 튜닝숍 [방문] 탭 "!" (U2에서 전화 아이콘으로)
+				phone_alert = true   # 전화 아이콘 "!" (전화번호부를 열면 꺼짐)
 			"agency_founded":   # 창업 할 일 끝 알림은 다음 Quest.check에서 따로
 				_notify(cur)
 				cur = { "head": tr("NOTICE_AGENCY") }
@@ -825,14 +840,17 @@ func now_local() -> int:
 	return Time.get_unix_time_from_datetime_dict(Time.get_datetime_dict_from_system())
 
 
-## 전화 아이콘 (급송 벨이 없을 때) → 큰 화면 튜닝숍 [방문] 탭 + 요일 고르는 창 (남은 요일만)
+## 전화 아이콘 (급송 벨이 없을 때) → 큰 화면 전화번호부 창 ("!" 끔) + 주간 예고 전화가 와 있으면 그 위에 요일 고르는 창 (남은 요일만).
+## 작은 창이면 큰 화면 (운전)으로
 func _open_call() -> void:
+	phone_alert = false
+	phone.visible = true
+	phone.refresh(balance, state)
 	var days := Visitor.pick_days(state, now_local())
-	if days.is_empty():
-		return
-	open_building("tuning")
-	panel.show_tab(Shop.VISIT)
-	call_dialog.open(Visitor.week_who(state), days)
+	if not days.is_empty():
+		call_dialog.open(Visitor.week_who(state), days)
+	if not is_full():
+		screen.enter_full()
 
 
 ## 요일 고르는 창 → Visitor.pick_day (고르면 못 바꿈) → 창 닫음·저장·알림 "○요일에 뵙겠습니다"
@@ -842,15 +860,16 @@ func _on_day_picked(day: int) -> void:
 	call_dialog.visible = false
 	_save()
 	town.notify(tr("CALL_REPLY") % [_npc_name(Visitor.week_who(state)), Fmt.day_name(day)])
-	panel.refresh(balance, state)
+	phone.refresh(balance, state)
 
 
-## [방문] 칸 전화번호부 [전화] → Visitor.recall: 되면 오늘 방문 (저장 + NPC 창), 안 되면 거절 멘트
+## 전화번호부 [전화] → Visitor.recall: 되면 오늘 방문 (저장 + 전화번호부 닫고 NPC 창), 안 되면 거절 멘트
 func _on_recall(id: String) -> void:
 	if not Visitor.recall(state, balance, id, now_local(), rng):
-		panel.visit.show_refused(id)
+		phone.visit.show_refused(id)
 		return
 	_save()
+	phone.visible = false
 	_open_letter()
 
 
@@ -1142,6 +1161,7 @@ func _screen_pos(p: Vector2) -> Vector2i:
 func open_building(id: String) -> void:
 	panel.show_building(id)
 	view = View.SHOP
+	phone.visible = false
 	if is_full():
 		_layout()
 	else:

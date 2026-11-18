@@ -222,7 +222,7 @@ func _office_switch(b: Balance) -> void:
 	await _frames(3)
 	await Walk.open_building(self, m, "office")
 	var o = m.panel.office
-	_click(o.page_buttons[o.Page.TRUCKS].get_global_rect().get_center())
+	await Walk.open_tab(self, m, "office", "trucks")
 	await _frames(2)
 	var first := _switch_bad(b, s, o, 2)
 	var start_ok: bool = Trip.route_mode(s, 0) == "auto" and Trip.route_mode(s, 1) == "auto" and o.route_buttons[0]["auto"].button_pressed \
@@ -289,7 +289,7 @@ func _rank(b: Balance, en: bool) -> void:
 	await _frames(3)
 	await Walk.open_building(self, m, "office")
 	var o = m.panel.office
-	_click(o.page_buttons[o.Page.RANK].get_global_rect().get_center())
+	await Walk.open_tab(self, m, "office", "rank")
 	await _frames(2)
 	var sales := Company.rival_sales(b, s)
 	var trucks := Company.rival_trucks(b)
@@ -428,7 +428,7 @@ func _fit(b: Balance, en: bool) -> Array:
 		root.size = size
 		await _frames(3)
 		for pg in [o.Page.TRUCKS, o.Page.RANK]:
-			_click(o.page_buttons[pg].get_global_rect().get_center())
+			await Walk.open_tab(self, m, "office", ["trucks", "rank", "books"][pg])
 			await _frames(3)
 			var shown: bool = o.route_incomes[2].is_visible_in_tree() and o.route_notes[0].is_visible_in_tree() if pg == o.Page.TRUCKS \
 					else o.rank_rows[-1].is_visible_in_tree()

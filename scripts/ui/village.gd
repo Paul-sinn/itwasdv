@@ -1,11 +1,14 @@
 ## v10a 마을 화면 (큰 화면 ②, UI_PLAN 5.4): 정비소·튜닝숍·랩핑샵·물류센터 자리 네모 + 창업 뒤 사무실.
 ## 마우스를 올리면 빛남 + 이름표, 누르면 그 건물 화면 (main.gd가 building_at으로 가름. 예전 띠의 건물 규칙을 옮김).
 ## 그림(하늘·땅·길·건물 네모·빛남·명장 테두리·말풍선 꼬리)은 picture가 캔버스에, 간판·이름표·처음 말풍선 글자는 이 노드가 원래 해상도 층에.
-## 명장 방문 중이면 튜닝숍에 색 테두리 (v6b). 처음 말풍선 "건물을 눌러보세요"는 건물을 한 번 누를 때까지 (v6-bal, 켜고 끄기는 main.gd)
+## 처음 말풍선 "건물을 눌러보세요"는 건물을 한 번 누를 때까지 (v6-bal, 켜고 끄기는 main.gd)
+## v10c U2: 건물 그림 art/style/building_<이름>.png가 있으면 그림 (건물 자리 바닥 가운데, 늘리지 않음), 없으면 도형.
+##   이벤트 NPC가 온 날 그 NPC가 서 있는 가게(GUEST_SHOPS: 명장 → 정비소, 마술사 → 튜닝숍)에 그 NPC 색 테두리
 extends Control
 
 const Feel = preload("res://scripts/ui/feel.gd")
 const Town = preload("res://scripts/ui/town.gd")
+const Truck = preload("res://scripts/ui/truck.gd")
 
 ## 건물 id (왼쪽부터)와 이름 번역 키. 사무실(OFFICE)은 창업 뒤에만 있어서 BUILDINGS에 안 넣음
 const BUILDINGS := ["car_center", "tuning", "wrap", "depot"]
@@ -14,11 +17,31 @@ const BUILDING_NAMES := { "car_center": "BUILDING_CAR_CENTER", "tuning": "BUILDI
 		"depot": "TOWN_DEPOT", "office": "BUILDING_OFFICE" }
 const BUILDING_COLORS := { "car_center": Feel.COLOR_CAR_CENTER, "tuning": Feel.COLOR_TUNING, "wrap": Feel.COLOR_WRAP_SHOP,
 		"depot": Feel.COLOR_DEPOT, "office": Feel.COLOR_OFFICE }
+## 건물 id → 그림 파일 이름 (art/style/building_<이름>.png, 가게 shop_<이름>.png·npc_<이름>_normal.png) · 가게 번역 키 꼬리
+const ART_NAMES := { "car_center": "garage", "tuning": "tuning", "wrap": "wrap", "depot": "depot", "office": "office" }
+## 이벤트 NPC → 그날 서 있는 가게 (UI_PLAN 5.2 [확정]). 가게 왼쪽 도형(shop.gd)과 마을 테두리가 같이 씀
+const GUEST_SHOPS := { "master": "car_center", "magician": "tuning" }
 
 
 ## 마을 도형 (캔버스 480x270 좌표)
 class Picture extends Node2D:
-	var village: Node   ## 빛남·사무실·명장·말풍선 상태를 읽음
+	var village: Node   ## 빛남·사무실·이벤트 NPC·말풍선 상태를 읽음
+	var art_dir := "res://art/style/"   ## 그림 폴더 (확인 스크립트가 없는 폴더로 바꾸면 도형)
+	var arts := {}      ## 건물 id → 그림 (null = 도형). load_arts가 채움
+
+	func load_arts() -> void:
+		for id: String in ART_NAMES:
+			arts[id] = Truck.load_art(art_dir + "building_%s.png" % ART_NAMES[id])
+		queue_redraw()
+
+	## 그림이 놓이는 네모: 건물 자리 바닥 가운데 (정수 칸). 그림이 없으면 건물 자리 그대로
+	func art_rect(id: String) -> Rect2:
+		var d: Rect2 = Feel.VILLAGE_SPOTS[id]
+		var tex: Texture2D = arts.get(id)
+		if tex == null:
+			return d
+		var sz := tex.get_size()
+		return Rect2(Vector2(floorf(d.get_center().x - sz.x / 2.0), d.end.y - sz.y), sz)
 
 	func _draw() -> void:
 		var c := Vector2(Feel.BIG_CANVAS)
@@ -27,15 +50,19 @@ class Picture extends Node2D:
 		draw_rect(Feel.VILLAGE_ROAD, Feel.COLOR_ROAD)
 		for id: String in village.spots():
 			var d: Rect2 = Feel.VILLAGE_SPOTS[id]
-			var color: Color = BUILDING_COLORS[id]
 			var lit: bool = id == village.hovered
-			if lit:
-				draw_rect(d.grow(Feel.BUILDING_GLOW_PX), Feel.COLOR_BUILDING_GLOW)
-			draw_rect(d, color.lightened(Feel.BUILDING_GLOW_LIGHTEN) if lit else color)
-			var door := Feel.BUILDING_DOOR_SIZE
-			draw_rect(Rect2(d.end.x - d.size.x * Feel.BUILDING_DOOR_RIGHT, d.end.y - d.size.y * door.y, d.size.x * door.x, d.size.y * door.y), Feel.COLOR_ROAD_EDGE)
-			if id == "tuning" and village.master_visit:
-				draw_rect(d, Feel.COLOR_MASTER, false, Feel.MASTER_MARK_WIDTH)
+			var tex: Texture2D = arts.get(id)
+			if tex != null:   # 그림: 올리면 밝게 (색을 곱함. 늘리지 않음)
+				draw_texture(tex, art_rect(id).position, Color.WHITE * Feel.BUILDING_ART_LIT if lit else Color.WHITE)
+			else:
+				var color: Color = BUILDING_COLORS[id]
+				if lit:
+					draw_rect(d.grow(Feel.BUILDING_GLOW_PX), Feel.COLOR_BUILDING_GLOW)
+				draw_rect(d, color.lightened(Feel.BUILDING_GLOW_LIGHTEN) if lit else color)
+				var door := Feel.BUILDING_DOOR_SIZE
+				draw_rect(Rect2(d.end.x - d.size.x * Feel.BUILDING_DOOR_RIGHT, d.end.y - d.size.y * door.y, d.size.x * door.x, d.size.y * door.y), Feel.COLOR_ROAD_EDGE)
+			if village.guest != "" and GUEST_SHOPS[village.guest] == id:
+				draw_rect(art_rect(id), Feel.NPC_FACE_COLORS[village.guest], false, Feel.MASTER_MARK_WIDTH)
 		if village.hint.visible:   # 말풍선 꼬리 (글상자는 hint 글자가 그 위에)
 			var tip := Feel.HINT_TAIL_TIP
 			var y := Feel.HINT_POS.y + 1.0
@@ -45,7 +72,7 @@ class Picture extends Node2D:
 var picture := Picture.new()   ## 캔버스 쪽 그림 (main.gd가 SubViewport에 넣음)
 var hovered := ""            ## 마우스가 올라가 있는 건물 id ("" = 없음)
 var office_open := false     ## 사무실 건물이 있나 (창업 뒤. set_office)
-var master_visit := false    ## 명장 방문 중 → 튜닝숍에 색 테두리 (set_master_visit)
+var guest := ""              ## 오늘 온 이벤트 NPC가 가게에 서 있으면 그 id ("master" / "magician"). 그 가게에 색 테두리 (set_guest)
 var hint: Label              ## 처음 말풍선 "건물을 눌러보세요" (켜고 끄기는 main.gd → set_hint)
 var origin := Vector2.ZERO   ## 캔버스 (0,0)이 화면 어디에 오나
 var zoom := 2                ## 캔버스 정수배
@@ -58,6 +85,7 @@ var _name_tag: Label      ## 마우스 올린 건물 위 이름표
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE   # 건물 클릭은 main.gd가 building_at으로
 	picture.village = self
+	picture.load_arts()
 
 
 func _ready() -> void:
@@ -168,10 +196,11 @@ func _place_name_tag() -> void:
 	_name_tag.position = Vector2(x, y)
 
 
-## 명장 방문 중이면 튜닝숍 둘레에 색 테두리
-func set_master_visit(on: bool) -> void:
-	if master_visit != on:
-		master_visit = on
+## 오늘 온 NPC (Visitor.today). 가게에 서는 NPC(GUEST_SHOPS)면 그 가게 둘레에 그 NPC 색 테두리, 아니면 없음
+func set_guest(id: String) -> void:
+	id = id if GUEST_SHOPS.has(id) else ""
+	if guest != id:
+		guest = id
 		picture.queue_redraw()
 
 

@@ -354,7 +354,7 @@ func _phone(b: Balance) -> void:
 			and town._notice.is_visible_in_tree() and not nr.intersects(big_pr) and not nr.intersects(big_lr) and nr.end.x <= minf(big_pr.position.x, big_lr.position.x)
 	_click(big_pr.get_center())
 	await _frames(2)
-	_report(big_seen and m.is_full() and m.view == m.View.DRIVE and not phone.visible and Rush.parcels_left(m.state) == b.rush_parcels
+	_report(big_seen and m.is_full() and m.view == m.View.DRIVE and not phone.bar and Rush.parcels_left(m.state) == b.rush_parcels
 			and town._rush_left.is_visible_in_tree() and not m.npc_dialog.visible,
 			"⑦ 큰 운전 화면 오른쪽 위 전화 아이콘 %s (알림 %s 그 왼쪽) 클릭 → 받음 ('%s'), 운전 화면 그대로" % [big_pr, nr, town._rush_left.text])
 	await _close(m)
@@ -369,7 +369,7 @@ func _weekly(b: Balance) -> void:
 	m.state.weekly_parcels = Weekly.target(b) - 1
 	await Walk.open_building(self, m, "depot")
 	var d = m.panel.driver
-	_click(d.depot_page_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "depot", "weekly")
 	await _frames(2)
 	var reward := Weekly.reward_money(b, m.state)
 	var line: String = d._weekly.text

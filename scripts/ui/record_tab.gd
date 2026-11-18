@@ -1,5 +1,4 @@
-## 물류센터 [기록] 칸 (v8a). 세 번째 칸: [능력치] [창고·할 일] [기록]
-## 높이가 정해진 스크롤 칸(DRIVER_PAGE_HEIGHT. [창고·할 일]과 같은 높이) 안에 세 묶음 (1280x720에서도 물류센터 화면이 창 안):
+## 물류센터 [기록] (v8a). v10c U2: 물류센터 [기사] 탭 아래쪽. 안쪽 스크롤 칸은 지움 (메뉴 판이 스크롤). 세 묶음:
 ##   통계 12줄: 이름 … 값 (Stats.get_all. 돈은 Fmt.money, 켜 둔 시간은 Fmt.away, 최고 단계는 "+N")
 ##   잡옵 도감 25칸 (Stats.junk_book): 등급 이름 머리줄, 잡옵마다 이름 + 등급 5칸.
 ##     안 본 칸 "?", 본 칸은 등급 색 바탕에 본 횟수, 같은 잡옵 3줄이 나온 칸은 별 그림 (글꼴 글자 대신 도형: 번역 규칙상 별 글자 금지)
@@ -22,7 +21,6 @@ const STAT_KEYS := ["parcels", "money_earned", "seconds_on", "best_star", "tries
 		"insured_saves", "setting_rolls", "tips", "master_visits"]
 const STAT_VALUE_KEYS := { "parcels": "RECORD_PARCELS", "money_earned": "RECORD_MONEY", "best_star": "RECORD_STAR" }
 
-var scroll: ScrollContainer
 var stat_values := {}    ## 통계 키 → 값 글
 var cells: Array = []    ## 도감 칸마다 { "option", "grade", "label": Label, "star": Control, "style": StyleBoxFlat } (junk_book 순서)
 var ach_rights := {}     ## 업적 id → 오른쪽 "달성" / "N / 목표"
@@ -39,12 +37,9 @@ var _font_sizes := {}    ## 글자 → 배수 곱하기 전 크기
 
 
 func _ready() -> void:
-	scroll = ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
-	_list = VBoxContainer.new()
+	_list = VBoxContainer.new()   # 줄 상자 (언어를 바꾸면 이 안을 비움. 이 노드 자식을 바로 지우면 알림을 돌리는 중이라 막힘)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_list)
+	add_child(_list)
 	_boxes.append(_list)
 	_stats_head = _label(_list, Feel.RECORD_HEAD_SIZE, Feel.COLOR_STAR)
 	retranslate()
@@ -71,9 +66,8 @@ func retranslate() -> void:
 
 func set_ui_scale(s: float) -> void:
 	_scale = s
-	if scroll == null:
+	if _stats_head == null:
 		return
-	scroll.custom_minimum_size.y = Feel.DRIVER_PAGE_HEIGHT * s
 	for box in _boxes:
 		box.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
 	for c in cells:

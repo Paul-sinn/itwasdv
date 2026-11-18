@@ -118,8 +118,6 @@ DRIVER_LEVEL_MAX,기사 Lv.%d (만렙),Driver Lv.%d (max)
 DRIVER_XP,경험치 %d / %d,XP %d / %d
 DRIVER_REPUTATION,만렙이라 경험치는 회사 평판으로: %d,"Max level, so XP goes to company reputation: %d"
 DRIVER_POINTS,남은 포인트 %d,Points left: %d
-DRIVER_PAGE_ABILITY,능력치,Skills
-DRIVER_PAGE_DEPOT,창고·할 일,Warehouse & tasks
 ABILITY_RESET,초기화,Reset
 ABILITY_RESET_CONFIRM,한 번 더 누르면 초기화,Press again to reset
 ABILITY_UNLOAD,상하차 속도,Unloading
@@ -162,11 +160,11 @@ QUEST_FIRST_PARCEL_DESC,트럭이 택배를 1건 배송하면 끝나요,Done whe
 QUEST_PARCELS_20,배송 20건,20 deliveries
 QUEST_PARCELS_20_DESC,팀장: 이장님이 마을 어르신들 택배 20건 맡기셨어. 첫 의뢰야!,Manager: The village head brought us 20 parcels from the elders. Our first job!
 QUEST_FIRST_ENHANCE,첫 엔진 강화,First engine upgrade
-QUEST_FIRST_ENHANCE_DESC,튜닝숍 [엔진 강화]에서 엔진을 +1로 올리기,Upgrade the engine to +1 in the Tuning Shop's Engine tab
+QUEST_FIRST_ENHANCE_DESC,정비소 [강화]에서 엔진을 +1로 올리기,Upgrade the engine to +1 in the Garage's Upgrade tab
 QUEST_FIRST_ABILITY,첫 능력치,First skill point
-QUEST_FIRST_ABILITY_DESC,물류센터 [능력치]에서 1포인트 찍기,Spend 1 point in the Depot's Skills tab
+QUEST_FIRST_ABILITY_DESC,물류센터 [기사]에서 능력치 1포인트 찍기,Spend 1 skill point in the Depot's Driver tab
 QUEST_FIRST_SETTING,첫 세팅 돌리기,First setup roll
-QUEST_FIRST_SETTING_DESC,튜닝숍 [세팅 돌리기]에서 한 번 돌리기,Roll a setup once in the Tuning Shop's Setups tab
+QUEST_FIRST_SETTING_DESC,튜닝숍에서 부품 하나를 한 번 돌리기,Roll a setup once at the Tuning Shop
 QUEST_FIRST_JUNK,첫 잡옵,First junk option
 QUEST_FIRST_JUNK_DESC,세팅 돌리기 결과에 잡옵(효과 없는 줄)이 한 번 뜨기,Get a junk option (a line with no effect) from a setup roll
 QUEST_STAR_3,엔진 +3,Engine +3
@@ -174,7 +172,7 @@ QUEST_STAR_3_DESC,엔진을 +3까지 강화하기,Upgrade the engine to +3
 QUEST_PARCELS_100,배송 100건,100 deliveries
 QUEST_PARCELS_100_DESC,팀장: 방앗간에서 햅쌀 포대 100건 보내 달래!,Manager: The rice mill wants 100 sacks of new rice sent out!
 QUEST_FIRST_UPGRADE,첫 물류센터 업그레이드,First depot upgrade
-QUEST_FIRST_UPGRADE_DESC,물류센터 [창고·할 일]에서 업그레이드 하나 사기,Buy one upgrade in the Depot's Warehouse & tasks tab
+QUEST_FIRST_UPGRADE_DESC,물류센터 [업그레이드]에서 하나 사기,Buy one upgrade in the Depot's Upgrades tab
 QUEST_PARCELS_200,배송 200건,200 deliveries
 QUEST_PARCELS_200_DESC,팀장: 양봉장 꿀단지 200건이야. 살살 다뤄 줘!,Manager: 200 jars from the bee farm. Handle them gently!
 QUEST_PARCELS_600,배송 600건,600 deliveries
@@ -198,7 +196,7 @@ QUEST_SETTING_STREET_DESC,부품 하나를 스트리트 등급으로 (새 것 �
 QUEST_STAR_5,엔진 +5,Engine +5
 QUEST_STAR_5_DESC,엔진을 +5까지 강화하기,Upgrade the engine to +5
 QUEST_ECU_FIRST,첫 ECU 세팅,First ECU setup
-QUEST_ECU_FIRST_DESC,튜닝숍 [세팅 돌리기]에서 ECU를 한 번 돌리기,Roll the ECU once in the Tuning Shop's Setups tab
+QUEST_ECU_FIRST_DESC,튜닝숍 [ECU] 탭에서 한 번 돌리기,Roll the ECU once in the Tuning Shop's ECU tab
 QUEST_WAREHOUSE_2,창고 확장,Bigger warehouse
 QUEST_WAREHOUSE_2_DESC,물류센터에서 창고 확장을 Lv.2로 (꺼둔 동안 더 오래 쌓임),Upgrade the warehouse to Lv.2 at the Depot (stores longer while off)
 QUEST_LEVEL_5,기사 Lv.5,Driver Lv.5
@@ -246,7 +244,6 @@ SETTINGS_OFF,끄기,Off
 DEPOT_WEEKLY,이번 주 %s / %s건 → 지금 %s원 + 경험치 %s,This week %s / %s → ₩%s (if done now) + %s XP
 DEPOT_WEEKLY_DONE,이번 주 달성! (배송 %s건),Weekly goal done! (%s deliveries)
 NOTICE_WEEKLY,주간 배송 목표 달성! +%s원 · 경험치 +%s,Weekly goal done! +₩%s · +%s XP
-GARAGE_TAB_VISIT,방문,Visits
 VISIT_LOCKED,엔진 +%d을 달성하면 매주 손님이 찾아와요,Reach engine +%d and a visitor will come every week
 VISIT_TODAY,오늘 %s님이 와 있어요!,Here today: %s!
 VISIT_WHO,이번 주 손님: %s,This week's visitor: %s
@@ -269,7 +266,7 @@ VISIT_MISSED_CALL_1,%s님이 전화를 몇 번 했는데 연락이 안 닿았대
 VISIT_MISSED_CALL_2,%s님과 요일을 못 정해서\n지난번 방문은 지나갔어요.,"You never picked a day with %s,\nso that visit is gone."
 VISIT_MISSED_CALL_3,%s님 전화를 못 받으셨네요.\n다음엔 꼭 받아 주세요.,You missed the call from %s.\nPick up next time!
 VISIT_MISSED_CALL_4,%s님이 한 주 내내 전화를 기다렸대요.\n이번 방문은 없던 일이 됐어요.,%s: I waited all week for your call.\nMaybe next time.
-NOTICE_CARD,명함을 받았어요: %s\n튜닝숍 [방문] 칸 전화번호부에서 다시 부를 수 있어요,Got a business card: %s\nCall them from the phone book in Tuning Shop [Visits]
+NOTICE_CARD,명함을 받았어요: %s\n전화 아이콘 → 전화번호부에서 다시 부를 수 있어요,Got a business card: %s\nCall them from the phone book (phone icon)
 CALL_TITLE,전화가 왔어요,Incoming call
 CALL_ASK,이번 주에 %s님이 방문할 예정이에요. 무슨 요일이 좋아요?,This week's visitor: %s. Which day works for you?
 CALL_NOTE,고른 요일은 못 바꿔요. 그날 게임을 켜 두면 만날 수 있어요,You can't change it later. Have the game on that day to meet them
@@ -325,9 +322,6 @@ DRIVE_SPEED,×%s,×%s
 DRIVE_REST_BUBBLE,잠깐 쉬어갈게요,Taking a quick break
 DRIVE_HOURLY,시간당 +%s원,+₩%s per hour
 NPC_OFFICE,사무실 실장,Office manager
-OFFICE_PAGE_TRUCKS,트럭,Trucks
-OFFICE_PAGE_RANK,순위표,Rankings
-OFFICE_PAGE_BOOKS,장부,Books
 OFFICE_TRUCK_LINE,%s  +%d · 시간당 %s원,%s  +%d · ₩%s/h
 OFFICE_NO_HELPER,아직 보조 트럭이 없어요,No extra trucks yet
 OFFICE_BUY_HELPER,보조 트럭 사기 (%s원),Buy an extra truck (₩%s)
@@ -433,7 +427,6 @@ WRAP_FLAME,불꽃 무늬,Flames
 WRAP_GOLD18,골드 +18,Gold +18
 WRAP_BANDAGE,반창고,Bandages
 WRAP_ROOKIE,새내기,Rookie
-DRIVER_PAGE_RECORD,기록,Records
 RECORD_STATS,통계,Stats
 RECORD_PARCELS,%s건,%s
 RECORD_MONEY,%s원,₩%s
@@ -573,3 +566,10 @@ SHOP_TALK_DEPOT_3,커피 자판기 또 고장 났더라.,The coffee machine brok
 SHOP_TALK_OFFICE_1,"사장님, 오늘 전화가 많이 왔어요.","Boss, the phone's been ringing all day."
 SHOP_TALK_OFFICE_2,커피 타 드릴까요?,Shall I make you a coffee?
 SHOP_TALK_OFFICE_3,라이벌 회사 트럭을 오늘 또 봤어요.,Saw a rival company's truck again today.
+SHOP_TAB_QUEST,퀘스트,Quests
+SHOP_TAB_WEEKLY,주간 목표,Weekly goal
+SHOP_TAB_UPGRADE,업그레이드,Upgrades
+SHOP_TAB_DRIVER,기사,Driver
+SHOP_TAB_TRUCKS,트럭·직원,Trucks & staff
+SHOP_TAB_RANK,순위,Rankings
+SHOP_TAB_BOOKS,장부,Books

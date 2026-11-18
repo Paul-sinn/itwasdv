@@ -127,19 +127,17 @@ func _call(b: Balance) -> void:
 	m.state.rush_enabled = false
 	_report(rush_first, "① 급송 벨 + 주간 전화 → 급송 먼저 (막대 → 누르면 급송 %d건, 작은 창 그대로) → 아이콘은 주간 전화로 남음 (막대 없음)" % Rush.parcels_left(m.state))
 
-	# 주간 전화 → 큰 화면 튜닝숍 [방문] 칸 + 요일 창 (수요일: 수~일) → [나중에] → 닫힘, 전화는 남음
+	# 주간 전화 → 큰 화면 전화번호부 창 + 요일 창 (수요일: 수~일) → [나중에] → 닫힘, 전화는 남음 (v10c U2: 튜닝숍 [방문] 칸 → 전화번호부 창)
 	_click(phone.get_global_rect().get_center())
 	await _frames(3)
 	var wed_days := _shown_days(dc)
 	var title: String = dc._title.text
 	var ask: String = dc._ask.text
-	var open_ok: bool = m.is_full() and m.view == m.View.SHOP and dc.visible and _in_window(m, dc) and p.building == "tuning" and p.current_tab() == "visit" \
+	var open_ok: bool = m.is_full() and dc.visible and _in_window(m, dc) and m.phone.visible \
 			and wed_days == [2, 3, 4, 5, 6] and title == "전화가 왔어요" and ask == "이번 주에 명장님이 방문할 예정이에요. 무슨 요일이 좋아요?"
 	_click(dc.later_button.get_global_rect().get_center())
 	await _frames(2)
-	_click(m.back_button.get_global_rect().get_center())   # 가게엔 아이콘이 없어서 마을에서 봄
-	await _frames(2)
-	var later_ok: bool = not dc.visible and m.view == m.View.VILLAGE and phone.is_visible_in_tree() and Visitor.visit_day(m.state) == -1
+	var later_ok: bool = not dc.visible and phone.is_visible_in_tree() and Visitor.visit_day(m.state) == -1
 	_report(open_ok and later_ok, "① 전화 → 큰 화면 [방문] 칸 + 요일 창 '%s' / '%s' 수요일 버튼 %s → [나중에] → 닫힘, 전화는 남음 (마을)" % [title, ask, wed_days])
 
 	# 일요일: [일]만 → 고르면 창 닫힘·전화 사라짐·저장·알림 → 오늘이라 바로 방문 (마을에 봉투)
@@ -150,10 +148,8 @@ func _call(b: Balance) -> void:
 	var sun_days := _shown_days(dc)
 	_click(dc.day_buttons[6].get_global_rect().get_center())
 	var saved = _saved_state(b)
-	await _frames(3)
-	_click(m.back_button.get_global_rect().get_center())
-	await _frames(2)
-	var picked: bool = not dc.visible and m.view == m.View.VILLAGE and not phone.is_visible_in_tree() and Visitor.visit_day(m.state) == 6 and saved != null and saved.visit_weekday == 6 \
+	await _frames(3)   # v10c U2: 전화 아이콘은 마을 그대로 (가게를 안 엶)
+	var picked: bool = not dc.visible and m.is_full() and not town._calling and not phone.bar and Visitor.visit_day(m.state) == 6 and saved != null and saved.visit_weekday == 6 \
 			and _noticed(town, "명장님: 일요일에 뵙겠습니다")
 	var visit_now: bool = Visitor.today(m.state) == "master" and town.letter_button.is_visible_in_tree() and town.letter_button.alert \
 			and _noticed(town, "오늘 명장이 와 있어요: " + Fmt.master_bonus(b.master_bonuses, m.state.active_bonus))
@@ -252,10 +248,9 @@ func _visit_tab(b: Balance) -> void:
 	var m := await _launch(b)
 	var town = m.town
 	var p = m.panel
-	var vt = p.visit
+	var vt = m.phone.visit
 	var s = m.state
-	await Walk.open_building(self, m, "tuning")
-	await Walk.open_tab(self, m, "tuning", "visit")
+	await Walk.open_phone(self, m)
 	await _frames(2)
 	s.master_unlocked = true
 	s.visit_week = Master.week_index(now)   # 준비: 이번 주 마술사, 화요일을 골랐음 (그날 안 켬) → 수요일에 켜면 놓침
@@ -270,7 +265,7 @@ func _visit_tab(b: Balance) -> void:
 	_report(Visitor.missed(s) == "magician" and who_text == "이번 주 손님: 마술사" and day_text == "방문일: 화요일 · 못 만났어요" and empty_ok,
 			"④ [방문] 칸 '%s' / '%s', 전화번호부 '%s', 명장 보너스 설명 %d줄" % [who_text, day_text, vt._book_empty.text, vt._rule.text.count("\n") + 1])
 
-	# 놓친 주에 켜 둔 시간 → 명함 (준비: 하루 확률을 1로, v9b Visitor.on_time) → 알림 + [방문] 칸 이름 "!" → 칸을 열면 "!" 꺼짐, 전화번호부에 마술사 + [전화]
+	# 놓친 주에 켜 둔 시간 → 명함 (준비: 하루 확률을 1로, v9b Visitor.on_time) → 알림 + 전화 아이콘 "!" (v10c U2) → 전화번호부를 열면 "!" 꺼짐, 마술사 + [전화]
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
 	var drop: float = m.balance.visitor_card_per_day
@@ -280,14 +275,14 @@ func _visit_tab(b: Balance) -> void:
 	Engine.time_scale = 0.0
 	m.balance.visitor_card_per_day = drop
 	await _frames(2)
-	var tab_alert: String = p.tab_buttons["visit"].text
-	var card_notice: bool = _noticed(town, "명함을 받았어요: 마술사\n튜닝숍 [방문] 칸 전화번호부에서 다시 부를 수 있어요")
-	await Walk.open_tab(self, m, "tuning", "visit")
+	var tab_alert: bool = town.rush_button.alert
+	var card_notice: bool = _noticed(town, "명함을 받았어요: 마술사\n전화 아이콘 → 전화번호부에서 다시 부를 수 있어요")
+	await Walk.open_phone(self, m)
 	await _frames(3)
 	var book_ok: bool = vt.call_buttons.has("magician") and vt.call_buttons["magician"].is_visible_in_tree() and vt.call_buttons["magician"].text == "전화" \
 			and vt._card_names["magician"].text == "마술사" and not vt._book_empty.visible
-	_report(dropped and card_notice and tab_alert == "방문 !" and p.tab_buttons["visit"].text == "방문" and book_ok,
-			"④ 놓친 주 켜 둔 시간 → 명함 %s, 알림, 칸 이름 '%s' → 열면 '%s', 전화번호부 '마술사' [전화]" % [Visitor.cards(s), tab_alert, p.tab_buttons["visit"].text])
+	_report(dropped and card_notice and tab_alert and not town.rush_button.alert and book_ok,
+			"④ 놓친 주 켜 둔 시간 → 명함 %s, 알림, 전화 아이콘 '!' %s → 전화번호부를 열면 꺼짐 %s, '마술사' [전화]" % [Visitor.cards(s), tab_alert, not town.rush_button.alert])
 
 	# [전화] 성공 → 오늘 방문 (NPC 창·봉투·저장) → 다시 [전화] 거절 / 놓친 사람이 아닌 명함 (준비) [전화] 거절
 	_click(vt.call_buttons["magician"].get_global_rect().get_center())
@@ -298,10 +293,8 @@ func _visit_tab(b: Balance) -> void:
 			and saved != null and saved.visit_status == Visitor.VISITED and not vt._reply.visible
 	_click(d.close_button.get_global_rect().get_center())
 	await _frames(2)
-	_click(m.back_button.get_global_rect().get_center())   # 봉투는 마을에서 보고 튜닝숍 [방문] 칸으로 돌아옴
-	await _frames(2)
-	recall_ok = recall_ok and town.letter_button.is_visible_in_tree()
-	await Walk.open_building(self, m, "tuning")
+	recall_ok = recall_ok and town.letter_button.is_visible_in_tree() and not m.phone.visible   # 봉투는 운전·마을 화면, [전화]가 되면 전화번호부는 닫힘
+	await Walk.open_phone(self, m)
 	recall_ok = recall_ok and vt.is_visible_in_tree()
 	_click(vt.call_buttons["magician"].get_global_rect().get_center())
 	await _frames(2)
@@ -384,15 +377,15 @@ func _fits(b: Balance) -> void:
 			en_texts.append_array(_visible_texts(dc))
 			_click(dc.later_button.get_global_rect().get_center())
 			await _frames(2)
-			await Walk.open_tab(self, m, "tuning", "visit")
+			await Walk.open_phone(self, m)
 			await _frames(2)
-			_click(p.visit.call_buttons["dealer"].get_global_rect().get_center())   # 놓친 주가 아님 → 거절 멘트
+			_click(m.phone.visit.call_buttons["dealer"].get_global_rect().get_center())   # 놓친 주가 아님 → 거절 멘트
 			await _frames(3)
 			var vr: Rect2 = p.get_global_rect()
-			if not p.visit._reply.is_visible_in_tree() or not p.visit._rule.is_visible_in_tree() or m.canvas_scale < 3 or not view.encloses(vr) \
+			if not m.phone.visit._reply.is_visible_in_tree() or not m.phone.visit._rule.is_visible_in_tree() or m.canvas_scale < 3 or not view.encloses(vr) \
 					or vr.intersects(m.back_button.get_global_rect()) or vr.intersects(m.settings_button.get_global_rect()) or vr.intersects(m.small_button.get_global_rect()):
 				bad[locale].append("[방문] 칸 %s %s" % [size, vr])
-			en_texts.append_array(_visible_texts(p.visit))
+			en_texts.append_array(_visible_texts(m.phone.visit))
 		# 명장이 온 날 NPC 창 (다음 주 월요일 명장 → 마을 전화 → 오늘 고름 → 마을 봉투)
 		root.size = Vector2i(1600, 900)
 		m.now_local_override = now + 5 * DAY
@@ -414,7 +407,7 @@ func _fits(b: Balance) -> void:
 			if not d.visible or d.who != "master" or not _in_window(m, d):
 				bad[locale].append("명장 NPC 창 %s %s" % [size, d.get_global_rect()])
 		en_texts.append_array(_visible_texts(d))
-		en_texts.append_array(_visible_texts(p.visit))
+		en_texts.append_array(_visible_texts(m.phone.visit))
 		en_texts.append_array(town.notices_shown)
 		en_texts.append_array(town._notice_queue)
 		root.size = Vector2i(1600, 900)
@@ -570,7 +563,7 @@ func _rivals(b: Balance) -> void:
 	await _frames(2)
 	await Walk.open_building(self, m, "office")
 	var o = m.panel.office
-	_click(o.page_buttons[o.Page.RANK].get_global_rect().get_center())
+	await Walk.open_tab(self, m, "office", "rank")
 	await _frames(2)
 	var bad := []
 	var tops := []   ## 주마다 가장 큰 라이벌 매출 (보고용)

@@ -198,13 +198,11 @@ func _small_window() -> void:
 	_check(m.screen.mode == ScreenMode.Mode.FULL and m.call_dialog.is_visible_in_tree(), "주간 전화 아이콘 → 큰 화면 요일 창이 아님")
 	_click(m.call_dialog.day_buttons[Master.weekday(m.now_local())].get_global_rect().get_center())
 	await _frames(3)
-	var steps := []   # v10c: Esc = 한 단계 뒤로 (가게 → 마을 → 운전 → 작은 창)
-	for i in 3:
-		_key(KEY_ESCAPE)
-		await _frames(3)
-		steps.append(m.view if m.screen.mode == ScreenMode.Mode.FULL else -1)
+	var at_drive: bool = m.view == m.View.DRIVE and m.phone.visible   # v10c U2: 전화 아이콘은 가게를 안 열고 운전 화면 위 전화번호부 + 요일 창
+	_key(KEY_ESCAPE)   # Esc = 한 단계 뒤로: 운전 화면 → 작은 창
+	await _frames(3)
 	win = Rect2(Vector2.ZERO, Vector2(root.size))
-	_check(steps == [m.View.VILLAGE, m.View.DRIVE, -1] and Visitor.today(m.state) == "magician", "오늘 방문을 고르고 Esc 세 번 → 마을·운전·작은 창이 아님 %s" % [steps])
+	_check(at_drive and m.screen.mode == ScreenMode.Mode.SMALL and Visitor.today(m.state) == "magician", "오늘 방문을 고르고 (운전 화면 %s) Esc → 작은 창이 아님" % at_drive)
 	await _until(func(): return town.letter_button.is_visible_in_tree(), 2.0)
 	var letter: Rect2 = town.letter_button.get_global_rect()
 	_check(win.encloses(letter) and town.letter_button.alert, "봉투(느낌표)가 작은 창 안에 없음: %s" % letter)
@@ -497,18 +495,16 @@ func _overflow_at_2x() -> void:
 	var canvas: Rect2 = m.canvas_rect
 	var p = m.panel
 	var screens := [["정비소 [강화]", "car_center", "enhance", -1], ["정비소 [상점]", "car_center", "store", -1], ["튜닝숍 [적재함]", "tuning", "cargo_box", -1],
-		["튜닝숍 [방문]", "tuning", "visit", -1], ["랩핑샵", "wrap", "", -1],
-		["물류센터 [능력치]", "depot", "", p.driver.Page.ABILITY], ["물류센터 [창고·할 일]", "depot", "", p.driver.Page.DEPOT], ["물류센터 [기록]", "depot", "", p.driver.Page.RECORD]]
+		["랩핑샵", "wrap", "", -1],
+		["물류센터 [퀘스트]", "depot", "quest", -1], ["물류센터 [주간 목표]", "depot", "weekly", -1], ["물류센터 [업그레이드]", "depot", "upgrade", -1], ["물류센터 [기사]", "depot", "driver", -1]]
 	m.state.company_stage = GameState.AGENCY
-	for pg in [p.office.Page.TRUCKS, p.office.Page.RANK, p.office.Page.BOOKS]:
-		screens.append(["사무실 %s" % ["[트럭]", "[순위표]", "[장부]"][pg], "office", "", pg])
+	for tab: String in ["trucks", "rank", "books"]:
+		screens.append(["사무실 [%s]" % tab, "office", tab, -1])
 	var over := []
 	for sc: Array in screens:
 		m.open_building(sc[1])
 		if sc[2] != "":
 			p.show_tab(sc[2])
-		if sc[3] >= 0:
-			(p.office if sc[1] == "office" else p.driver).show_page(sc[3])
 		await _frames(3)
 		var r: Rect2 = p.get_global_rect()
 		if not canvas.encloses(r):

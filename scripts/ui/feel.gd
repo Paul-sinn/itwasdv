@@ -87,6 +87,7 @@ const ROAD_ITEM_SIZE := { "tree": Vector2(40, 64), "house": Vector2(64, 64), "si
 ## stop = 트럭이 서는 곳 그림 (고속도로는 길가 집에 안 서고 나들목 창고에만: UI_PLAN 3.7 [확정]).
 ## v10b U4 (시골만): road = 길 [밝은 띠, 어두운 띠], rumble = 가장자리 띠 색 (없으면 COLOR_ROAD·COLOR_RUMBLE),
 ## sky_art = 하늘·먼 산 띠 그림, art = 길가 종류 → 그림 경로들 (번호대로 돌아가며. 파일이 없으면 그 종류만 도형)
+## v10c U2: 주택가·고속도로도 하늘 띠만 그림 (sky_city / sky_highway, 520x100. 없으면 도형). 길가는 아직 도형
 const ROAD_MAPS := {
 	"town": {   # 시골: 목표 그림 (왼쪽 큰 나무·벚꽃, 오른쪽 주황 지붕 집·돌담, 길 따라 가드레일·나무 울타리, 꽃덤불)
 		"sky": Color(0.50, 0.72, 0.92), "far_shape": "peaks", "far": [Color(0.36, 0.56, 0.44), 26.0, 3],
@@ -107,12 +108,14 @@ const ROAD_MAPS := {
 		"house": [Color(0.92, 0.86, 0.72), Color(0.70, 0.80, 0.88), Color(0.88, 0.70, 0.62), Color(0.80, 0.84, 0.70)],
 		"roof": Color(0.40, 0.30, 0.34), "tree": [Color(0.26, 0.48, 0.28)],
 		"sides": [["house", -1.7, 1.2, 0.0], ["house", 1.7, 1.2, 0.6], ["house", 3.4, 1.6, 0.3], ["tree", -3.2, 3.0, 1.5]],
+		"sky_art": "res://art/style/sky_city.png",
 	},
 	"long": {   # 고속도로: 가드레일·표지판·먼 산, 집 없음 (창고는 설 때만)
 		"sky": Color(0.56, 0.70, 0.90), "far_shape": "peaks", "far": [Color(0.40, 0.48, 0.62), 40.0, 2],
 		"grass": [Color(0.42, 0.56, 0.32), Color(0.38, 0.51, 0.29)], "guardrail": true, "stop": "warehouse",
 		"house": [Color(0.86, 0.80, 0.70)], "roof": Color(0.40, 0.30, 0.34), "tree": [Color(0.26, 0.48, 0.28)],   # 길가 집은 없음. 앞 바퀴에 선 집이 지나가는 동안만
 		"sides": [["sign", 1.6, 12.0, 3.0], ["sign", -1.6, 17.0, 9.0]],
+		"sky_art": "res://art/style/sky_highway.png",
 	},
 }
 
@@ -182,6 +185,10 @@ const SHOP_COUNTER := Rect2(0, 220, 240, 50)     ## 그림이 없을 때 카운�
 const COLOR_SHOP_NPC := Color(0.20, 0.20, 0.24)
 const COLOR_SHOP_COUNTER := Color(0.36, 0.26, 0.18)
 const COLOR_SHOP_BOARD_BACK := Color(0.06, 0.07, 0.09)   ## 메뉴 판 뒤 캔버스 바탕
+const SHOP_GUEST_RECT := Rect2(176, 120, 60, 150)  ## U2 이벤트 NPC (명장·마술사) 도형: 가게 NPC 오른쪽 뒤
+const SHOP_GUEST_FACE := Rect2(12, 10, 36, 36)     ## 그 안 얼굴 자리 (NPC 색)
+const SHOP_GUEST_LIGHTEN := 0.15                   ## 몸 색 = 가게 NPC 도형 색을 이만큼 밝게 (뒤에 서 있어도 구분)
+const BUILDING_ART_LIT := 1.3                      ## 마을 건물 그림에 마우스를 올리면 색을 이만큼 곱함 (밝게)
 
 # --- 글자 크기 (작은 화면 기준) ---
 const HUD_FONT_SIZE := 13        ## 구석 "+N"·돈
@@ -442,7 +449,6 @@ const POWERGATE_LIFT := 1.6               ## 판 바닥이 땅(바퀴 바닥)보
 # --- v8a: 물류센터 [기록] 칸 (통계·잡옵 도감·업적. 크기는 v0 패널 기준) ---
 ## [창고·할 일]·[기록] 스크롤 칸 높이: 1280x720·2200x800에서도 물류센터 화면이 창 안, [작게]·[설정]과 안 겹치게
 ## (330이면 1280x720에서 [작게]와 4픽셀 겹침)
-const DRIVER_PAGE_HEIGHT := 320.0
 const RECORD_HEAD_SIZE := 15              ## 묶음 제목 ("통계", "잡옵 도감 · N / 25칸", "업적 · N / 20")
 const BOOK_CELL_HEIGHT := 20.0            ## 도감 칸 높이
 const BOOK_CELL_ALPHA := 0.35             ## 본 칸 바탕 = 등급 색을 이만큼 (글자가 읽히게 옅게)

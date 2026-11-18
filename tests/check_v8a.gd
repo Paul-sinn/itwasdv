@@ -237,12 +237,12 @@ func _record_tab(b: Balance) -> void:
 	await Walk.open_building(self, m, "depot")
 	await _frames(3)
 	var d = p.driver
-	_click(d.record_page_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "depot", "driver")
 	await _frames(3)
 	var r = d.record
 	var all := Stats.get_all(s)
 	var got := {}
-	var stats_ok: bool = r.is_visible_in_tree() and r.stat_values.size() == 12 and not d._depot_box.is_visible_in_tree()
+	var stats_ok: bool = r.is_visible_in_tree() and r.stat_values.size() == 12 and not d.buy_buttons["warehouse"].is_visible_in_tree()
 	for k: String in all:
 		got[k] = r.stat_values[k].text
 		stats_ok = stats_ok and r.stat_values[k].is_visible_in_tree() and got[k] == _stat_text(k, all[k])
@@ -293,7 +293,7 @@ func _record_tab(b: Balance) -> void:
 			ach_head, r.ach_rights["first_destroy"].text, r.ach_rights["parcels_10k"].text, r.ach_rights["star_15"].text, notes.values()])
 
 	# 휠로 스크롤 (진짜 휠 입력)
-	var sc: ScrollContainer = r.scroll
+	var sc: ScrollContainer = m.panel._scroll   # v10c U2: 안쪽 스크롤 칸을 지워 메뉴 판이 스크롤
 	var before := sc.scroll_vertical
 	var bar_max := sc.get_v_scroll_bar().max_value
 	_wheel(sc.get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_DOWN, 3)
@@ -395,11 +395,11 @@ func _upgrades(b: Balance) -> void:
 	await _frames(2)
 	await Walk.open_building(self, m, "depot")
 	var d = m.panel.driver
-	_click(d.depot_page_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "depot", "upgrade")
 	await _frames(3)
-	var hidden_first: bool = not _shown_in(d._depot_scroll, d.center_buttons["box"]) and _shown_in(d._depot_scroll, d.found_button)
-	var scrolled := await _scroll_to(d._depot_scroll, d.center_buttons["box"])   # 진짜 휠로 맨 아래 업그레이드 줄까지
-	_report(hidden_first and scrolled, "④ [창고·할 일]은 스크롤 칸: 처음엔 창업 줄이 보이고 맨 아래 업그레이드 줄은 휠로 내려서 보임 (스크롤 %d)" % d._depot_scroll.scroll_vertical)
+	var hidden_first: bool = _shown_in(m.panel._scroll, d.found_button)   # v10c U2: 안쪽 스크롤 칸 대신 메뉴 판 스크롤. 처음엔 창업 줄
+	var scrolled := await _scroll_to(m.panel._scroll, d.center_buttons["box"])   # 맨 아래 업그레이드 줄은 판 안 (넘치면 진짜 휠로)
+	_report(hidden_first and scrolled, "④ [업그레이드] 탭: 처음엔 창업 줄이 보이고 맨 아래 업그레이드 줄도 판 안 (넘치면 휠로, 스크롤 %d)" % m.panel._scroll.scroll_vertical)
 	var rows := []
 	var first_ok := true
 	var want := {
@@ -453,7 +453,7 @@ func _upgrades(b: Balance) -> void:
 	for id: String in want:
 		hidden_ok = hidden_ok and not d.center_titles[id].is_visible_in_tree() and not d.center_values[id].is_visible_in_tree() \
 				and not d.center_buttons[id].is_visible_in_tree() and not d.center_notes[id].is_visible_in_tree()
-	_report(hidden_ok and not Upgrade.enabled(m.balance) and d._weekly.is_visible_in_tree(), "④ Upgrade.enabled 거짓 → 업그레이드 3줄 숨김 (다른 줄은 그대로)")
+	_report(hidden_ok and not Upgrade.enabled(m.balance) and d._titles["warehouse"].is_visible_in_tree(), "④ Upgrade.enabled 거짓 → 업그레이드 3줄 숨김 (다른 줄은 그대로)")
 	await _close(m)
 
 
@@ -480,10 +480,10 @@ func _upgrade_lap(b: Balance) -> void:
 
 	await Walk.open_building(self, m, "depot")
 	await _frames(3)
-	_click(d.depot_page_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "depot", "upgrade")
 	await _frames(3)
 	for id: String in Upgrade.IDS:
-		await _scroll_to(d._depot_scroll, d.center_buttons[id])
+		await _scroll_to(m.panel._scroll, d.center_buttons[id])
 		_click(d.center_buttons[id].get_global_rect().get_center())
 		await _frames(2)
 	var bought: bool = Upgrade.level(s, "zone") == 1 and Upgrade.level(s, "sort") == 1 and Upgrade.level(s, "box") == 1 and s.money == 0
@@ -534,12 +534,12 @@ func _fit_all(b: Balance, en: bool) -> Array:
 	for size: Vector2i in FIT_SIZES:
 		root.size = size
 		await _frames(3)
-		_click(d.depot_page_button.get_global_rect().get_center())
+		await Walk.open_tab(self, m, "depot", "upgrade")
 		await _frames(3)
 		_fit(m, bad, "[창고·할 일] 개인 기사", size, d.center_buttons["box"].is_visible_in_tree() and d.center_values["box"].is_visible_in_tree())
-		_click(d.record_page_button.get_global_rect().get_center())
+		await Walk.open_tab(self, m, "depot", "driver")
 		await _frames(3)
-		_fit(m, bad, "[기록]", size, d.record.scroll.is_visible_in_tree())
+		_fit(m, bad, "[기록]", size, d.record.is_visible_in_tree())
 	if en:
 		for id: String in Upgrade.IDS:
 			en_texts.append_array([d.center_titles[id].text, d.center_values[id].text, d.center_buttons[id].text])
@@ -554,9 +554,9 @@ func _fit_all(b: Balance, en: bool) -> Array:
 		_collect_labels(r, en_texts)
 		s.money = Upgrade.price(b, s, "zone")
 		await _frames(2)
-		_click(d.depot_page_button.get_global_rect().get_center())
+		await Walk.open_tab(self, m, "depot", "upgrade")
 		await _frames(2)
-		await _scroll_to(d._depot_scroll, d.center_buttons["zone"])
+		await _scroll_to(m.panel._scroll, d.center_buttons["zone"])
 		_click(d.center_buttons["zone"].get_global_rect().get_center())
 		await _frames(2)
 		en_texts.append_array(m.town.notices_shown + m.town._notice_queue)
@@ -571,7 +571,7 @@ func _fit_all(b: Balance, en: bool) -> Array:
 	for size: Vector2i in FIT_SIZES:
 		root.size = size
 		await _frames(3)
-		_click(d.depot_page_button.get_global_rect().get_center())
+		await Walk.open_tab(self, m, "depot", "upgrade")
 		await _frames(3)
 		_fit(m, bad, "[창고·할 일] 대리점", size, d.center_notes["zone"].is_visible_in_tree())
 	if en:
@@ -587,7 +587,7 @@ func _fit_all(b: Balance, en: bool) -> Array:
 		_fit(m, bad, "[랩핑]", size, w.is_visible_in_tree() and p.truck_buttons[2].is_visible_in_tree() and w.notes["flame"].is_visible_in_tree() \
 				and w.notes["gold18"].is_visible_in_tree() and w.buttons["stripe"].is_visible_in_tree())
 	if en:
-		en_texts.append_array([p._tab_name.text, d.record_page_button.text, w._note.text])
+		en_texts.append_array([p._tab_name.text, p.tab_buttons["driver"].text, w._note.text])
 		for id: String in w.buttons:
 			en_texts.append_array([w.names[id].text, w.buttons[id].text, w.notes[id].text])
 	await _close(m)

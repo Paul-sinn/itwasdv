@@ -1,5 +1,8 @@
 ## 물류센터 화면 (v5 차고 [기사·물류센터] 칸이 v6a에서 건물 화면이 됨).
-##   위: 기사 레벨, 경험치 막대(driver_xp / xp_need) (만렙이면 회사 평판)
+## v10c U2: 가게 탭 줄(shop.gd) [퀘스트] [주간 목표] [업그레이드] [기사] = show_page(Page). 안쪽 칸 버튼·스크롤 칸은 지움 (메뉴 판이 스크롤)
+##   [퀘스트] 다음 할 일 / [주간 목표] 주간 배송 목표 / [업그레이드] 대리점 창업 줄 + 창고 확장·야간 배송팀 + 물류센터 업그레이드 3줄
+##   [기사] 기사 레벨·경험치 막대(만렙이면 회사 평판) + 능력치 + 기록(record_tab.gd: 통계·도감·업적)
+## (아래는 v10b까지 칸 이야기)
 ##   그 아래 두 칸 고르기 (v5b. 한 화면에 다 넣으면 1280x720에서 창 밖으로 나감):
 ##     [능력치]: 남은 포인트 + [초기화](두 번 눌러야), 능력치 5줄 (이름 n/최대 · 지금 효과 / 한 줄 설명, [+]), 예시 빌드 4줄
 ##     [창고·할 일]: 대리점 창업 한 줄 (v7a: "대리점 창업 3억원 · 2.9억원 모자람" [창업] 두 번 눌러야 / 창업 뒤 "대리점 (주택가)".
@@ -9,7 +12,7 @@
 ##                   v8a 물류센터 업그레이드 3줄 (이름 Lv N / 5 + [값] / 대리점이면 버튼 대신 "시골에서만 살 수 있어요 (효과는 유지)",
 ##                   아래 "지금 효과 → 다음 효과". Upgrade.enabled가 거짓이면 숨김)
 ##     [기록] (v8a): 통계·잡옵 도감·업적 (record_tab.gd)
-##   v8a: [창고·할 일]도 [기록]과 같은 높이(DRIVER_PAGE_HEIGHT)의 스크롤 칸 안에 (업그레이드 3줄을 더하면 1280x720에서 창 밖이라).
+##   v8a: [창고·할 일]도 [기록]과 같은 높이의 스크롤 칸 안에 (업그레이드 3줄을 더하면 1280x720에서 창 밖이라).
 ##        업그레이드는 맨 아래라 예전 줄들은 스크롤 없이 그 자리에
 ## 숫자는 scripts/core 의 Driver·Quest·Depot·Ability 값을 그대로 보여 준다 (효과를 여기서 계산하지 않음).
 ## 버튼은 신호만 → main.gd → Depot.upgrade / Ability.add / Ability.reset / Company.found / Upgrade.buy
@@ -37,7 +40,7 @@ signal reset_pressed                 ## [초기화]를 두 번째 누름 (첫 �
 signal found_pressed                 ## [창업]을 두 번째 누름 (첫 번째는 여기서 글만 바꿈)
 signal center_upgrade_pressed(id: String)   ## 물류센터 업그레이드 [값] (v8a)
 
-enum Page { ABILITY, DEPOT, RECORD }
+enum Page { QUEST, WEEKLY, UPGRADE, DRIVER }   ## shop.gd 물류센터 탭 순서와 같음
 
 const KINDS := ["warehouse", "night"]
 ## 종류별 번역 키: 이름("창고 확장 Lv.N"), 값("꺼둔 동안 쌓이는 시간 …")
@@ -54,10 +57,7 @@ const BUILDS := [
 ]
 
 var buy_buttons := {}   ## kind → [올리기] 버튼
-var page := Page.ABILITY ## 지금 보이는 칸 (처음엔 능력치. 바꾸면 기억)
-var ability_page_button: Button
-var depot_page_button: Button
-var record_page_button: Button
+var page := Page.QUEST   ## 지금 보이는 탭 (shop.gd가 show_page)
 var record: RecordTab     ## [기록] 칸
 var center_buttons := {}  ## 물류센터 업그레이드 id → [값]
 var center_notes := {}    ## id → 대리점이면 버튼 대신 "시골에서만 살 수 있어요 (효과는 유지)"
@@ -82,8 +82,7 @@ var _waits := {}         ## kind → "1,234원 모자람 · 약 3분 뒤 가능"
 var _bar_bg: StyleBoxFlat
 var _bar_fill: StyleBoxFlat
 var _ability_box: VBoxContainer
-var _depot_box: VBoxContainer
-var _depot_scroll: ScrollContainer   ## [창고·할 일] 스크롤 칸 (_depot_box를 담음)
+var _pages: Array[VBoxContainer] = []   ## Page 순서: 탭마다 내용
 var _ability_lines := {} ## 능력치 id → "협상  7/20 · 단가 +7%"
 var _ability_descs := {} ## 능력치 id → 한 줄 설명
 var _builds: Label       ## 예시 빌드 4줄
@@ -96,7 +95,16 @@ var _font_sizes := {}    ## 글자 → 배수 곱하기 전 크기
 
 
 func _ready() -> void:
-	_level = _label(self, Feel.PANEL_TITLE_SIZE, Feel.COLOR_LEVEL)
+	for i in Page.size():
+		var box := VBoxContainer.new()
+		add_child(box)
+		_pages.append(box)
+	var quest_box := _pages[Page.QUEST]
+	var upgrade_box := _pages[Page.UPGRADE]
+	var driver_box := _pages[Page.DRIVER]
+
+	# [기사]: 레벨·경험치 막대, 능력치, 기록
+	_level = _label(driver_box, Feel.PANEL_TITLE_SIZE, Feel.COLOR_LEVEL)
 	_level.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 글자 폭만큼만 (레벨업 때 커질 기준점)
 	_level.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_xp_bar = ProgressBar.new()
@@ -108,23 +116,12 @@ func _ready() -> void:
 	_xp_bar.add_theme_stylebox_override("background", _bar_bg)
 	_xp_bar.add_theme_stylebox_override("fill", _bar_fill)
 	_xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_xp_bar)
-	_xp = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	driver_box.add_child(_xp_bar)
+	_xp = _label(driver_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 
-	# 두 칸 고르기: [능력치] [창고·할 일]
-	var pages := HBoxContainer.new()
-	add_child(pages)
-	var group := ButtonGroup.new()
-	ability_page_button = _toggle(pages, "", group)
-	depot_page_button = _toggle(pages, "", group)
-	record_page_button = _toggle(pages, "", group)
-	ability_page_button.pressed.connect(func(): show_page(Page.ABILITY))
-	depot_page_button.pressed.connect(func(): show_page(Page.DEPOT))
-	record_page_button.pressed.connect(func(): show_page(Page.RECORD))
-
-	# [능력치]: 남은 포인트 + [초기화], 능력치 줄 (refresh에서 만듦), 예시 빌드
+	# 능력치: 남은 포인트 + [초기화], 능력치 줄 (refresh에서 만듦), 예시 빌드
 	_ability_box = VBoxContainer.new()
-	add_child(_ability_box)
+	driver_box.add_child(_ability_box)
 	var head := HBoxContainer.new()
 	_ability_box.add_child(head)
 	_points = _label(head, Feel.PANEL_TEXT_SIZE, Feel.COLOR_STAR)
@@ -133,47 +130,46 @@ func _ready() -> void:
 	reset_button.pressed.connect(_on_reset_pressed)
 	_builds = _label(_ability_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 
-	# [창고·할 일] (스크롤 칸 안)
-	_depot_scroll = ScrollContainer.new()
-	_depot_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(_depot_scroll)
-	_depot_box = VBoxContainer.new()
-	_depot_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_depot_scroll.add_child(_depot_box)
-	# 맨 위: 대리점 창업 줄 (글자 왼쪽, [창업] 오른쪽 끝)
+	record = RecordTab.new()
+	driver_box.add_child(record)
+
+	# [퀘스트]
+	_quest_head = _label(quest_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	_quest_name = _label(quest_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_STAR)
+	_quest_desc = _label(quest_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
+	_quest_progress = _label(quest_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	# [주간 목표]
+	_weekly = _label(_pages[Page.WEEKLY], Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+
+	# [업그레이드] 맨 위: 대리점 창업 줄 (글자 왼쪽, [창업] 오른쪽 끝)
 	var agency_row := HBoxContainer.new()
-	_depot_box.add_child(agency_row)
+	upgrade_box.add_child(agency_row)
 	_agency = _label(agency_row, Feel.PANEL_TEXT_SIZE, Feel.COLOR_STAR)
 	_agency.size_flags_horizontal = Control.SIZE_EXPAND_FILL   # 긴 글(영어·모자란 금액)은 [창업] 앞에서 줄바꿈
 	_agency.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	found_button = _button(agency_row, tr("AGENCY_FOUND"))
 	found_button.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 	found_button.pressed.connect(_on_found_pressed)
-	_quest_head = _label(_depot_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
-	_quest_name = _label(_depot_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_STAR)
-	_quest_desc = _label(_depot_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
-	_quest_progress = _label(_depot_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
-	_weekly = _label(_depot_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
 
 	for kind: String in KINDS:
 		# 이름과 [올리기]를 한 줄에 (v6b 주간 목표 줄이 들어갈 자리를 만들려고: 1280x720 높이)
 		var row := HBoxContainer.new()
-		_depot_box.add_child(row)
+		upgrade_box.add_child(row)
 		_titles[kind] = _label(row, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 		_titles[kind].size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 산 순간 커질 기준점
 		_titles[kind].size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_titles[kind].autowrap_mode = TextServer.AUTOWRAP_OFF
 		var btn := _button(row, "")
 		btn.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END   # 오른쪽 끝에
-		_values[kind] = _label(_depot_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+		_values[kind] = _label(upgrade_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 		btn.pressed.connect(func(): upgrade_pressed.emit(kind))
 		buy_buttons[kind] = btn
-		_waits[kind] = _label(_depot_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+		_waits[kind] = _label(upgrade_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 
 	# 물류센터 업그레이드 3줄: [이름 Lv.N / 5] … [값] 또는 대리점 안내, 아래 효과 줄
 	for id: String in Upgrade.IDS:
 		var row := HBoxContainer.new()
-		_depot_box.add_child(row)
+		upgrade_box.add_child(row)
 		center_titles[id] = _label(row, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 		# 줄바꿈 됨: en 이름 + "Upgrade (₩100K)"가 한 줄이면 1280x720에서 차고가 넓어져 동네와 겹침. 산 순간 왼쪽 기준으로 커짐
 		center_titles[id].size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -186,35 +182,28 @@ func _ready() -> void:
 		center_notes[id].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		center_notes[id].size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		center_notes[id].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		center_values[id] = _label(_depot_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+		center_values[id] = _label(upgrade_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 		_center_rows.append_array([row, center_values[id]])
-
-	record = RecordTab.new()
-	add_child(record)
 	show_page(page)
 	retranslate()
 	set_ui_scale(_scale)
 
 
-## 크기 배수 (1 = v0 패널). shop.gd가 같이 부른다
 ## 한 번만 넣는 글자 (언어를 바꾸면 main.gd가 다시 부름). 바뀌는 글자는 refresh가 매 프레임
 func retranslate() -> void:
-	ability_page_button.text = tr("DRIVER_PAGE_ABILITY")
-	depot_page_button.text = tr("DRIVER_PAGE_DEPOT")
-	record_page_button.text = tr("DRIVER_PAGE_RECORD")
 	for id: String in _ability_descs:
 		_ability_descs[id].text = tr("ABILITY_%s_DESC" % id.to_upper())
 	if not _ability_descs.is_empty():
 		_builds.text = _builds_text()
 
 
+## 크기 배수 (1 = v0 패널). shop.gd가 같이 부른다
 func set_ui_scale(s: float) -> void:
 	_scale = s
 	if _xp_bar == null:
 		return
-	for box: BoxContainer in [self, _ability_box, _depot_box]:
+	for box: BoxContainer in [self, _ability_box] + _pages:
 		box.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
-	_depot_scroll.custom_minimum_size.y = Feel.DRIVER_PAGE_HEIGHT * s
 	record.set_ui_scale(s)
 	_xp_bar.custom_minimum_size.y = Feel.XP_BAR_HEIGHT * s
 	for c: Control in _font_sizes:
@@ -237,15 +226,11 @@ func show_added(id: String) -> void:
 		Town.pop(_ability_lines[id], Feel.POP_PIVOT_LEFT)
 
 
-## [능력치] / [창고·할 일] / [기록]
+## [퀘스트] / [주간 목표] / [업그레이드] / [기사] (shop.gd 탭 줄이 부름)
 func show_page(p: Page) -> void:
 	page = p
-	_ability_box.visible = p == Page.ABILITY
-	_depot_scroll.visible = p == Page.DEPOT
-	record.visible = p == Page.RECORD
-	ability_page_button.set_pressed_no_signal(p == Page.ABILITY)
-	depot_page_button.set_pressed_no_signal(p == Page.DEPOT)
-	record_page_button.set_pressed_no_signal(p == Page.RECORD)
+	for i in _pages.size():
+		_pages[i].visible = i == p
 
 
 ## [초기화]: 첫 번째는 "한 번 더 누르면 초기화"로 바꾸기만, ABILITY_RESET_ARM_SECONDS 안에 또 누르면 reset_pressed
@@ -335,7 +320,7 @@ func refresh(b: Balance, s: GameState) -> void:
 		if short:
 			_waits[kind].text = tr("DEPOT_SHORT") % [Fmt.money(price - s.money), Fmt.wait_text(Economy.seconds_to_afford(price, s.money, Company.hourly_net(b, s)))]
 	_refresh_center(b, s)
-	if record.visible:
+	if record.is_visible_in_tree():
 		record.refresh(b, s)
 
 
@@ -455,17 +440,6 @@ func _label(parent: Node, font_size: int, color: Color) -> Label:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # 긴 줄(영어 등)은 차고 폭 안에서 줄바꿈
 	parent.add_child(l)
 	return l
-
-
-## 한 줄에서 하나만 눌린 채로 있는 버튼 ([능력치] [창고·할 일]. shop.gd 탭 줄과 같은 모양)
-func _toggle(parent: Node, text: String, group: ButtonGroup) -> Button:
-	var b := _button(parent, text, Feel.SETTING_TAB_SIZE)
-	b.toggle_mode = true
-	b.button_group = group
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.add_theme_color_override("font_pressed_color", Feel.COLOR_STAR)
-	b.add_theme_color_override("font_hover_pressed_color", Feel.COLOR_STAR)
-	return b
 
 
 func _button(parent: Node, text: String, font_size: int = Feel.PANEL_BUTTON_SIZE) -> Button:

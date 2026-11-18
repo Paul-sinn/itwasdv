@@ -142,12 +142,13 @@ func _run() -> void:
 	await Walk.open_building(self, m, "tuning")
 	tuning_ok = tuning_ok and p.setting.is_visible_in_tree() and p.setting.roll_button.is_visible_in_tree() and not p.engine.is_visible_in_tree() \
 			and p.tab_buttons["cargo_box"].is_visible_in_tree()
-	await Walk.open_building(self, m, "depot")
 	var d = p.driver
-	_click(d.depot_page_button.get_global_rect().get_center())   # v5b: 할 일·창고·야간팀은 [창고·할 일] 칸
-	await _frames(2)
-	var depot_ok: bool = d._level.is_visible_in_tree() and d._quest_name.is_visible_in_tree() \
-			and d._titles["warehouse"].is_visible_in_tree() and d._titles["night"].is_visible_in_tree()
+	await Walk.open_tab(self, m, "depot", "quest")   # v10c U2: 할 일 [퀘스트], 창고·야간팀 [업그레이드], 레벨 [기사]
+	var depot_ok: bool = d._quest_name.is_visible_in_tree()
+	await Walk.open_tab(self, m, "depot", "upgrade")
+	depot_ok = depot_ok and d._titles["warehouse"].is_visible_in_tree() and d._titles["night"].is_visible_in_tree()
+	await Walk.open_tab(self, m, "depot", "driver")
+	depot_ok = depot_ok and d._level.is_visible_in_tree()
 	m.state.spares = 2
 	await Walk.open_tab(self, m, "car_center", "store")
 	var price := Economy.spare_price(b)
@@ -388,7 +389,7 @@ func _check_hint(m: Node) -> Array:
 func _shown(p) -> String:
 	if p.wrap.is_visible_in_tree():
 		return "wrap"
-	if p.setting.is_visible_in_tree() or p.visit.is_visible_in_tree():
+	if p.setting.is_visible_in_tree():
 		return "tuning"
 	if p.driver.is_visible_in_tree():
 		return "depot"

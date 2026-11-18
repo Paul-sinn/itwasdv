@@ -1,0 +1,524 @@
+## v10c 마을 + 가게 틀 완료 기준 (docs/PROTOTYPE_V10C.md "화면 없는 확인"). 진짜 게임 화면(main.tscn)에 진짜 클릭·키를 넣는다.
+## ① 가게 5개: 왼쪽 240·오른쪽 240 (Shop.rects 순수 함수 + 실제 자리), 탭 줄이 지시서 표와 같음
+## ② 흐름: 운전 → 마을 → 가게 5개 각각 → 모든 탭 → [뒤로] → [작게], 그동안 돈이 오름
+## ③ 강화·스페어 사기·큐브 돌리기·랩핑 입히기·능력치 찍기·업그레이드 사기·보조 트럭 사기·노선 바꾸기가 새 틀 버튼으로 같은 결과
+## ④ 2배·3배·5배에서 모든 가게·모든 탭의 메뉴 판·대화창이 캔버스 안 (판 안 스크롤은 허용), 위 버튼과 안 겹침
+## ⑤ 그림 파일: 가게 배경·NPC·마을 건물마다 파일이 있으면 그림, 없으면 도형. 그림 폴더를 가리면 전부 도형
+## ⑥ 대화창: 들어가면 잡담 → 잠깐 뒤 용건 멘트, 메뉴 판은 처음부터 열림
+## ⑦ 명장 날 정비소·마술사 날 튜닝숍에 이벤트 NPC가 서 있음 (마을 테두리도 그 건물)
+## ⑧ 전화 아이콘 → 전화번호부 창 (예전 튜닝숍 [방문] 칸), 새 명함 "!"는 전화 아이콘에 (작은 창에도), 열면 꺼짐
+## ⑨ 트럭 2대 이상이면 정비소·튜닝숍·랩핑샵 판 맨 위에 트럭 고르기 (1대·물류센터·사무실은 없음)
+## ⑩ 그림 층(캔버스 SubViewport)에 글자·버튼 0 (가게 5개)
+## ⑪ 기존 확인 전부는 이 파일 밖 (run_tests + check_*.gd)
+## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
+##
+## 실행:
+##   <GODOT_CONSOLE> --headless --path <프로젝트> -s tests/check_v10c.gd
+extends SceneTree
+
+const ErrorWatch = preload("res://tests/error_watch.gd")   ## 실행 중 스크립트 오류가 나면 실패로 끝냄
+
+const MAIN_SCENE := "res://scenes/main.tscn"
+const Save = preload("res://scripts/core/save.gd")
+const Company = preload("res://scripts/core/company.gd")
+const Depot = preload("res://scripts/core/depot.gd")
+const Ability = preload("res://scripts/core/ability.gd")
+const Economy = preload("res://scripts/core/economy.gd")
+const GameState = preload("res://scripts/core/game_state.gd")
+const Master = preload("res://scripts/core/master.gd")
+const Setting = preload("res://scripts/core/setting.gd")
+const Trip = preload("res://scripts/core/trip.gd")
+const Visitor = preload("res://scripts/core/visitor.gd")
+const Wrap = preload("res://scripts/core/wrap.gd")
+const Feel = preload("res://scripts/ui/feel.gd")
+const Shop = preload("res://scripts/ui/shop.gd")
+const Village = preload("res://scripts/ui/village.gd")
+const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const Walk = preload("res://tests/ui_walk.gd")
+const TEST_SAVE := "user://test_v10c.json"
+const TEST_SETTINGS := "user://test_v10c_settings.cfg"
+const BIG_SIZE := Vector2i(1440, 810)   ## 큰 화면 (3배)
+const SIZES := { 2: Vector2i(960, 540), 3: Vector2i(1440, 810), 5: Vector2i(2400, 1350) }   ## ④ 정수배 → 창 크기
+const SHOPS := ["car_center", "tuning", "wrap", "depot", "office"]
+const RICH := 100000000000
+## 지시서 표: 가게 → 탭 (튜닝숍은 부품 5개 = balance 부품 id)
+const WANT_TABS := { "car_center": ["강화", "상점"], "wrap": [], "depot": ["퀘스트", "주간 목표", "업그레이드", "기사"], "office": ["트럭·직원", "순위", "장부"] }
+
+var m: Node
+var checks := 0
+var fails := 0
+var _now: PackedStringArray = []   ## 지금 기준의 실패들
+
+
+func _initialize() -> void:
+	OS.add_logger(ErrorWatch.new(self))
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await process_frame
+	TranslationServer.set_locale("ko")
+	(ScreenMode as Object).set("settings_path", TEST_SETTINGS)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
+	Save.delete_file(TEST_SAVE)
+	m = await _launch()
+
+	await _rects_and_tabs()
+	_report("① 가게 5개: 왼쪽 240·오른쪽 240 (2~5배), 탭 줄 = 지시서 표 (정비소 2·튜닝숍 부품 5·랩핑샵 없음·물류센터 4·사무실 3)")
+	await _flow()
+	_report("② 운전 → 마을 → 가게 5개 → 모든 탭 → [뒤로] → [작게], 그동안 돈이 오름")
+	await _same_results()
+	_report("③ 강화·스페어·큐브·랩핑·능력치·업그레이드·보조 트럭·노선이 새 틀 버튼으로 같은 결과")
+	await _fits()
+	_report("④ 2배·3배·5배: 모든 가게·모든 탭의 판·대화창이 캔버스 안·제자리, 위 버튼과 안 겹침")
+	await _art_files()
+	_report("⑤ 그림 파일이 있으면 그림, 없으면 도형 (가게 배경·NPC·마을 건물마다), 그림 폴더를 가리면 전부 도형")
+	await _talk()
+	_report("⑥ 대화창: 잡담 → 용건 멘트, 메뉴 판은 들어가자마자 열림")
+	await _guests()
+	_report("⑦ 명장 날 정비소·마술사 날 튜닝숍에 이벤트 NPC (마을 테두리도 그 건물)")
+	await _phone()
+	_report("⑧ 전화 아이콘 → 전화번호부 창, 새 명함 '!'는 전화 아이콘 (작은 창에도), 열면 꺼짐")
+	await _truck_picker()
+	_report("⑨ 트럭 2대 이상이면 정비소·튜닝숍·랩핑샵에 트럭 고르기 (1대·물류센터·사무실은 없음)")
+	await _canvas_text()
+	_report("⑩ 가게 5개에서 그림 층(캔버스)에 글자·버튼 0")
+	print("[참고] ⑪ 기존 확인(run_tests + check_*.gd)은 이 파일 밖에서 따로 돌림")
+
+	Engine.time_scale = 1.0
+	root.remove_child(m)
+	m.free()
+	Save.delete_file(TEST_SAVE)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
+	print("확인 %d개 중 %d개 통과" % [checks, checks - fails])
+	quit(1 if fails > 0 else 0)
+
+
+## 작은 창으로 켬 (큰 화면이 되면 창 크기를 BIG_SIZE로: 화면 없는 실행은 창 크기가 안 바뀌어서 대신)
+func _launch() -> Node:
+	root.size = Feel.SMALL_CANVAS
+	var main: Node = load(MAIN_SCENE).instantiate()
+	main.save_path = TEST_SAVE
+	root.add_child(main)
+	main.screen.mode_changed.connect(func(mode): root.size = Feel.SMALL_CANVAS * main.screen.small_scale if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
+	await _frames(3)
+	return main
+
+
+## 창업 (보조 트럭·사무실을 보려고. 창업 클릭은 check_v7a)
+func _agency() -> void:
+	var s: GameState = m.state
+	if Company.stage(s) < GameState.AGENCY:
+		s.money = Company.agency_price(m.balance) + RICH
+		Company.found(m.balance, s)
+	s.money = RICH
+	await _frames(2)
+
+
+# ---------------- ① ----------------
+
+func _rects_and_tabs() -> void:
+	for k: int in [2, 3, 4, 5]:
+		var r := Shop.rects(k, 20.0 * k)
+		var half := 240.0 * k
+		var h := 270.0 * k
+		_check(r["left"] == Rect2(0, 0, half, h) and r["right"] == Rect2(half, 0, half, h), "%d배: 왼쪽 %s 오른쪽 %s" % [k, r["left"], r["right"]])
+		_check(r["right"].encloses(r["board"]) and r["left"].encloses(r["dialog"]), "%d배: 판 %s·대화창 %s가 제 절반 밖" % [k, r["board"], r["dialog"]])
+	await _agency()
+	var b = m.balance
+	var p = m.panel
+	for id: String in SHOPS:
+		await Walk.open_building(self, m, id)
+		var want: Array = WANT_TABS.get(id, [])
+		if id == "tuning":
+			want = Setting.part_ids(b).map(func(part): return p.setting.part_name(part))
+		var got := _shown_tabs(p)
+		_check(got == want, "%s 탭 줄 %s (기대 %s)" % [id, got, want])
+		var k: int = m.canvas_scale
+		var c: Rect2 = m.canvas_rect
+		var left := Rect2(c.position, Vector2(240 * k, 270 * k))
+		var right := Rect2(c.position + Vector2(240 * k, 0), Vector2(240 * k, 270 * k))
+		_check(right.encloses(p.get_global_rect()) and left.encloses(p.dialog.get_global_rect()),
+				"%s: 판 %s가 오른쪽 %s 밖이거나 대화창 %s가 왼쪽 %s 밖" % [id, p.get_global_rect(), right, p.dialog.get_global_rect(), left])
+	print("    탭 줄: 정비소 %s · 튜닝숍 %s · 물류센터 %s · 사무실 %s" % [WANT_TABS["car_center"], _tabs_of("tuning"), WANT_TABS["depot"], WANT_TABS["office"]])
+
+
+func _tabs_of(id: String) -> Array:
+	return Setting.part_ids(m.balance).map(func(part): return m.panel.setting.part_name(part)) if id == "tuning" else WANT_TABS[id]
+
+
+## 지금 보이는 탭 버튼 글자 (왼쪽부터)
+func _shown_tabs(p) -> Array:
+	var out := []
+	for id: String in p.tab_buttons:
+		var btn: Button = p.tab_buttons[id]
+		if btn.is_visible_in_tree():
+			out.append([btn.global_position.y, btn.global_position.x, btn.text])
+	out.sort()
+	return out.map(func(x): return x[2])
+
+
+# ---------------- ② ----------------
+
+func _flow() -> void:
+	await Walk.to_small(self, m)
+	Engine.time_scale = Feel.CHEAT_TIME_SCALE   # 게임 시간을 빨리 (돈이 오르는지 보려고. 클릭·화면은 진짜 시간)
+	var money0: int = m.state.money
+	var lap0 := Trip.lap_progress(m.balance, m.state, 0)
+	Walk.tap_small(self, m)
+	await _frames(3)
+	_check(m.is_full() and m.view == m.View.DRIVE, "작은 창 누르기 → 큰 운전 화면이 아님")
+	_click(m.to_village_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(m.view == m.View.VILLAGE, "[마을로 가기] → 마을이 아님")
+	var seen := []
+	for id: String in SHOPS:
+		_click(m.village.building_rects()[id].get_center())
+		await _frames(3)
+		_check(m.view == m.View.SHOP and m.panel.building == id and m.panel.is_visible_in_tree(), "마을 %s → 가게가 아님 (%s)" % [id, m.panel.building])
+		for tab: String in _tab_ids(id):
+			_click(m.panel.tab_buttons[tab].get_global_rect().get_center())
+			await _frames(2)
+			_check(m.panel.current_tab() == tab and m.panel.tab_buttons[tab].button_pressed, "%s [%s] 눌렀는데 그 탭이 아님 (%s)" % [id, tab, m.panel.current_tab()])
+			seen.append("%s/%s" % [id, tab])
+		_click(m.back_button.get_global_rect().get_center())
+		await _frames(2)
+		_check(m.view == m.View.VILLAGE and not m.panel.visible, "%s [뒤로] → 마을이 아님" % id)
+	_click(m.small_button.get_global_rect().get_center())
+	await _frames(3)
+	Engine.time_scale = 1.0
+	_check(not m.is_full(), "[작게] → 작은 창이 아님")
+	_check(m.state.money > money0 or Trip.lap_progress(m.balance, m.state, 0) != lap0, "가게를 도는 동안 트럭이 안 달림 (돈 %d → %d)" % [money0, m.state.money])
+	print("    누른 탭 %d개" % seen.size())
+
+
+## 가게의 탭 id (튜닝숍은 열린 부품만)
+func _tab_ids(id: String) -> Array:
+	if id == "tuning":
+		return Setting.part_ids(m.balance).filter(func(part): return Setting.unlocked(m.balance, m.state, 0, part))
+	return Shop.TABS.get(id, [])
+
+
+# ---------------- ③ ----------------
+
+func _same_results() -> void:
+	var b = m.balance
+	var s: GameState = m.state
+	var p = m.panel
+	var t = s.truck(0)
+	s.money = RICH
+	m.suspense_scale = 0.05
+	# 강화: [강화] 클릭 → 시도 +1, 결과 한마디는 대화창 (판 안 결과 줄 없음)
+	await Walk.open_tab(self, m, "car_center", "enhance")
+	var tries0: int = t.success_count + t.fail_count + t.destroy_count
+	_click(p.engine._enhance_button.get_global_rect().get_center())
+	await _until(func(): return not m.enhancing, 5.0)
+	await _frames(2)
+	_check(t.success_count + t.fail_count + t.destroy_count == tries0 + 1 and p._result.is_visible_in_tree() and p._result.text != "" and p.dialog.is_ancestor_of(p._result),
+			"강화: 시도 %d → %d, 대화창 결과 '%s'" % [tries0, t.success_count + t.fail_count + t.destroy_count, p._result.text])
+	# 스페어 사기
+	await Walk.open_tab(self, m, "car_center", "store")
+	var spares0 := s.spares
+	var money0 := s.money
+	_click(p.engine._spare_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(s.spares == spares0 + 1 and s.money == money0 - Economy.spare_price(b), "스페어: %d → %d개, 돈 −%d" % [spares0, s.spares, money0 - s.money])
+	# 큐브 돌리기: 튜닝숍 [적재함] → [돌리기] → 고르는 화면, 결과 한마디는 대화창 → [예전 것 쓰기]
+	await Walk.open_tab(self, m, "tuning", "cargo_box")
+	_click(p.setting.roll_button.get_global_rect().get_center())
+	await _until(func(): return not m.rolling, 5.0)
+	await _frames(2)
+	var pending: bool = t.part("cargo_box")["pending"] != null
+	_check(pending and p.setting._choose.is_visible_in_tree() and p._result.text == p.setting.result_text() and p._result.text != "",
+			"큐브: 고르는 화면 %s, 대화창 '%s' / 결과 '%s'" % [pending, p._result.text, p.setting.result_text()])
+	_click(p.setting.keep_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(t.part("cargo_box")["pending"] == null, "큐브: [예전 것 쓰기] 뒤에도 고르는 중")
+	# 랩핑 입히기: 랩핑샵 줄무늬 [값] → [입히기]
+	await Walk.open_building(self, m, "wrap")
+	var w = p.wrap
+	_click(w.buttons["stripe"].get_global_rect().get_center())
+	await _frames(2)
+	_click(w.buttons["stripe"].get_global_rect().get_center())
+	await _frames(2)
+	_check(Wrap.owned(s, "stripe") and t.wrap == "stripe", "랩핑: 가짐 %s, 입은 것 '%s'" % [Wrap.owned(s, "stripe"), t.wrap])
+	# 능력치 찍기: 물류센터 [기사] [+]
+	s.ability_points += 1   # 준비: 포인트 1
+	await Walk.open_tab(self, m, "depot", "driver")
+	var d = p.driver
+	var first: String = Ability.ids(b)[0]
+	var pts0 := Ability.points(s, first)
+	_click(d.add_buttons[first].get_global_rect().get_center())
+	await _frames(2)
+	_check(Ability.points(s, first) == pts0 + 1, "능력치 %s: %d → %d" % [first, pts0, Ability.points(s, first)])
+	# 업그레이드 사기: 물류센터 [업그레이드] 창고 확장 [올리기]
+	await Walk.open_tab(self, m, "depot", "upgrade")
+	var lv0 := Depot.level(s, "warehouse")
+	var price := Depot.price(b, s, "warehouse")
+	money0 = s.money
+	_click(d.buy_buttons["warehouse"].get_global_rect().get_center())
+	await _frames(2)
+	_check(Depot.level(s, "warehouse") == lv0 + 1 and s.money == money0 - price, "창고 확장: Lv.%d → %d, 돈 −%d (값 %d)" % [lv0, Depot.level(s, "warehouse"), money0 - s.money, price])
+	# 보조 트럭 사기·노선 바꾸기: 사무실 [트럭·직원]
+	await _agency()
+	await Walk.open_tab(self, m, "office", "trucks")
+	var o = p.office
+	var trucks0 := s.trucks.size()
+	_click(o.buy_button.get_global_rect().get_center())
+	await _frames(3)
+	_check(s.trucks.size() == trucks0 + 1, "보조 트럭: %d → %d대" % [trucks0, s.trucks.size()])
+	_click(o.route_buttons[0]["city"].get_global_rect().get_center())
+	await _frames(2)
+	_check(Trip.route_mode(s, 0) == "city", "노선: 내 트럭 '%s' (기대 city)" % Trip.route_mode(s, 0))
+	_click(o.route_buttons[0]["auto"].get_global_rect().get_center())
+	await _frames(2)
+	m.suspense_scale = 1.0
+
+
+# ---------------- ④ ----------------
+
+func _fits() -> void:
+	await _agency()
+	var p = m.panel
+	await Walk.open_building(self, m, "car_center")
+	for k: int in SIZES:
+		root.size = SIZES[k]
+		await _frames(3)
+		_check(m.canvas_scale == k, "%s: 캔버스 %d배 (기대 %d)" % [SIZES[k], m.canvas_scale, k])
+		var c: Rect2 = m.canvas_rect
+		var r := Shop.rects(k, 0.0)
+		var right := Rect2(c.position + r["right"].position, r["right"].size)
+		var left := Rect2(c.position + r["left"].position, r["left"].size)
+		for id: String in SHOPS:
+			var tabs: Array = Shop.TABS.get(id, [""]) if id != "tuning" else Setting.part_ids(m.balance)
+			for tab: String in tabs:
+				m.open_building(id)
+				if tab != "":
+					p.show_tab(tab)
+				await _frames(3)
+				var pr: Rect2 = p.get_global_rect()
+				var dr: Rect2 = p.dialog.get_global_rect()
+				var bad: bool = not right.encloses(pr) or not left.encloses(dr) or pr.size != p.board_size or pr.intersects(m.small_button.get_global_rect()) \
+						or pr.intersects(m.settings_button.get_global_rect()) or dr.intersects(m.back_button.get_global_rect())
+				_check(not bad, "%d배 %s [%s]: 판 %s (오른쪽 %s), 대화창 %s (왼쪽 %s)" % [k, id, tab, pr, right, dr, left])
+	root.size = BIG_SIZE
+	await _frames(3)
+
+
+# ---------------- ⑤ ----------------
+
+func _art_files() -> void:
+	var pic = m.panel.picture
+	var vpic = m.village.picture
+	var drawn := []
+	for id: String in SHOPS:
+		pic.set_shop(id)
+		var name: String = Village.ART_NAMES[id]
+		var bg_file := ResourceLoader.exists("res://art/style/shop_%s.png" % name)
+		var npc_file := ResourceLoader.exists("res://art/style/npc_%s_normal.png" % name)
+		var bld_file := ResourceLoader.exists("res://art/style/building_%s.png" % name)
+		_check((pic.bg != null) == bg_file and (pic.npc != null) == npc_file and (vpic.arts.get(id) != null) == bld_file,
+				"%s: 배경 그림 %s (파일 %s), NPC %s (파일 %s), 건물 %s (파일 %s)" % [id, pic.bg != null, bg_file, pic.npc != null, npc_file, vpic.arts.get(id) != null, bld_file])
+		if pic.bg != null:
+			_check(Vector2i(pic.bg.get_size()) == Vector2i(240, 270), "%s 배경 그림 크기 %s (240x270이어야 늘리지 않고 맞음)" % [id, pic.bg.get_size()])
+		drawn.append("%s %s/%s/%s" % [name, "그림" if bg_file else "도형", "그림" if npc_file else "도형", "그림" if bld_file else "도형"])
+	# 그림 폴더를 가리면 전부 도형
+	pic.art_dir = "res://no_such_art/"
+	vpic.art_dir = "res://no_such_art/"
+	vpic.load_arts()
+	var hidden_ok := true
+	for id: String in SHOPS:
+		pic.set_shop(id)
+		hidden_ok = hidden_ok and pic.bg == null and pic.npc == null and vpic.arts.get(id) == null
+		hidden_ok = hidden_ok and vpic.art_rect(id) == Feel.VILLAGE_SPOTS[id]   # 도형이면 건물 자리 그대로
+	_check(hidden_ok, "그림 폴더를 가렸는데 그림이 남음")
+	pic.art_dir = "res://art/style/"
+	vpic.art_dir = "res://art/style/"
+	vpic.load_arts()
+	pic.set_shop(m.panel.building)
+	print("    배경/NPC/건물: %s" % ", ".join(drawn))
+
+
+# ---------------- ⑥ ----------------
+
+func _talk() -> void:
+	var p = m.panel
+	await Walk.to_village(self, m)
+	_click(m.village.building_rects()["car_center"].get_center())
+	await process_frame   # 들어간 첫 프레임
+	var talks := []
+	for n in Shop.TALK_COUNT:
+		talks.append(tr("SHOP_TALK_GARAGE_%d" % (n + 1)))
+	var first: String = p._talk.text
+	var open_now: bool = p.is_visible_in_tree() and p.engine.is_visible_in_tree() and p.tab_buttons["enhance"].is_visible_in_tree()
+	_check(talks.has(first) and p._talk.is_visible_in_tree() and open_now, "들어간 첫 프레임: 멘트 '%s' (잡담 %s 중 하나여야), 판 열림 %s" % [first, talks, open_now])
+	await create_timer(Feel.SHOP_TALK_SECONDS + 0.3, true, false, true).timeout
+	_check(p._talk.text == tr("SHOP_ASK_GARAGE") and p._npc_name.text == tr("NPC_CAR_CENTER"), "잠깐 뒤 용건 멘트가 아님: '%s' / '%s'" % [p._npc_name.text, p._talk.text])
+	print("    정비소 대화창: '%s' → '%s'" % [first, p._talk.text])
+
+
+# ---------------- ⑦ ----------------
+
+func _guests() -> void:
+	var p = m.panel
+	var v = m.village
+	var now := int(Time.get_unix_time_from_datetime_dict({ "year": 2026, "month": 11, "day": 18, "hour": 12, "minute": 0, "second": 0 }))
+	m.now_local_override = now
+	for who: String in ["master", "magician"]:
+		_visit(who, now)
+		await _frames(3)
+		_check(Visitor.today(m.state) == who, "준비: 오늘 손님이 %s가 아님 (%s)" % [who, Visitor.today(m.state)])
+		var home: String = Village.GUEST_SHOPS[who]
+		for id: String in ["car_center", "tuning"]:
+			await Walk.open_building(self, m, id)
+			await _frames(1)
+			_check(p.picture.guest == (who if id == home else ""), "%s 날 %s 가게 왼쪽 손님 '%s'" % [who, id, p.picture.guest])
+		await Walk.to_village(self, m)
+		_check(v.guest == who and Village.GUEST_SHOPS[v.guest] == home, "%s 날 마을 테두리 손님 '%s'" % [who, v.guest])
+	m.now_local_override = now + Visitor.SECONDS_PER_DAY   # 다음 날: 손님이 떠남
+	await _frames(3)
+	var village_gone: bool = v.guest == ""
+	await Walk.open_building(self, m, "tuning")
+	await _frames(1)
+	_check(Visitor.today(m.state) == "" and village_gone and m.panel.picture.guest == "", "다음 날에도 손님이 남음 ('%s', 마을 '%s', 튜닝숍 '%s')" % [
+			Visitor.today(m.state), v.guest, m.panel.picture.guest])
+	print("    명장 → 정비소, 마술사 → 튜닝숍")
+
+
+## 준비: 오늘(now) id가 오게 (이번 주 손님 = id, 고른 요일 = 오늘, 아직 방문 전) → 진짜 프레임으로 Visitor.tick
+func _visit(id: String, now: int) -> void:
+	var s = m.state
+	s.master_unlocked = true
+	s.visit_week = Master.week_index(now)
+	s.visit_who = id
+	s.visit_weekday = Master.weekday(now)
+	s.visit_status = ""
+	s.visitor_today = ""
+
+
+# ---------------- ⑧ ----------------
+
+func _phone() -> void:
+	var town = m.town
+	var phone: Control = town.rush_button
+	var book = m.phone
+	m.state.visit_cards = []
+	m.npc_dialog.visible = false
+	await Walk.to_small(self, m)
+	await _frames(2)
+	var small_none: bool = not phone.is_visible_in_tree()   # 작은 창: 벨·전화·새 명함이 없으면 아이콘 없음
+	# 큰 운전 화면: 전화 아이콘 → 전화번호부 창
+	Walk.tap_small(self, m)
+	await _frames(3)
+	var big_shown: bool = phone.is_visible_in_tree() and not phone.alert
+	_click(phone.get_global_rect().get_center())
+	await _frames(3)
+	var opened: bool = book.is_visible_in_tree() and book.visit.is_visible_in_tree() and book.visit._book_title.text == "전화번호부" \
+			and m.canvas_rect.encloses(book.get_global_rect()) and m.view == m.View.DRIVE
+	_click(book.close_button.get_global_rect().get_center())
+	await _frames(2)
+	var closed: bool = not book.visible
+	_check(small_none and big_shown and opened and closed, "작은 창 아이콘 없음 %s, 큰 화면 아이콘 %s, 누르면 전화번호부 %s (캔버스 안 %s), [닫기] %s" % [
+			small_none, big_shown, opened, book.get_global_rect(), closed])
+	# 새 명함 → 알림 + 전화 아이콘 "!" (작은 창에도) → 누르면 큰 화면 전화번호부 + 명함 줄, "!" 꺼짐
+	m.state.visit_cards = ["magician"]
+	m.state.add_event({ "type": "card", "who": "magician" })
+	await _frames(2)
+	await Walk.to_small(self, m)
+	await _frames(2)
+	var alert_small: bool = phone.is_visible_in_tree() and phone.alert and m.canvas_rect.encloses(phone.get_global_rect())
+	_click(phone.get_global_rect().get_center())
+	await _frames(4)
+	var book_ok: bool = m.is_full() and book.is_visible_in_tree() and book.visit.call_buttons.has("magician") and book.visit.call_buttons["magician"].is_visible_in_tree()
+	await _frames(1)
+	var alert_off: bool = not phone.alert and not m.phone_alert
+	_check(alert_small and book_ok and alert_off, "새 명함: 작은 창 전화 '!' %s → 누르면 큰 화면 전화번호부 마술사 [전화] %s, '!' 꺼짐 %s" % [alert_small, book_ok, alert_off])
+	# 2배에서도 전화번호부 창이 캔버스 안 (명함 4장 = 가장 길 때)
+	m.state.visit_cards = Visitor.IDS.duplicate()
+	for k: int in SIZES:
+		root.size = SIZES[k]
+		await _frames(4)
+		_check(m.canvas_rect.encloses(book.get_global_rect()), "%d배 전화번호부 창 %s가 캔버스 %s 밖" % [k, book.get_global_rect(), m.canvas_rect])
+	root.size = BIG_SIZE
+	await _frames(2)
+	book.visible = false
+	# 튜닝숍에 [방문] 탭이 없음
+	await Walk.open_building(self, m, "tuning")
+	_check(not m.panel.tab_buttons.has("visit") and _shown_tabs(m.panel).size() == Setting.part_ids(m.balance).size(), "튜닝숍 탭 줄에 [방문]이 남음 %s" % [_shown_tabs(m.panel)])
+
+
+# ---------------- ⑨ ----------------
+
+func _truck_picker() -> void:
+	var p = m.panel
+	Save.delete_file(TEST_SAVE)
+	root.remove_child(m)
+	m.free()
+	m = await _launch()
+	p = m.panel
+	await Walk.open_building(self, m, "car_center")
+	var one_ok: bool = not p._truck_row.is_visible_in_tree()
+	await _agency()
+	m.state.money = RICH
+	Company.buy_helper(m.balance, m.state)   # 준비: 2호차 (사는 클릭은 ③)
+	await _frames(2)
+	var shown := {}
+	for id: String in SHOPS:
+		await Walk.open_building(self, m, id)
+		await _frames(1)
+		shown[id] = p._truck_row.is_visible_in_tree() and p.truck_buttons[1].is_visible_in_tree()
+	var want := { "car_center": true, "tuning": true, "wrap": true, "depot": false, "office": false }
+	_check(one_ok and shown == want, "1대: 트럭 고르기 없음 %s / 2대: %s (기대 %s)" % [one_ok, shown, want])
+	# 2호차를 고르면 정비소 [강화]가 그 트럭
+	await Walk.open_tab(self, m, "car_center", "enhance")
+	m.state.truck(1).star = 3
+	_click(p.truck_buttons[1].get_global_rect().get_center())
+	await _frames(2)
+	_check(p.truck == 1 and p.engine._title.text == tr("GARAGE_TITLE") % 3, "[2호차] → 강화 제목 '%s'" % p.engine._title.text)
+
+
+# ---------------- ⑩ ----------------
+
+func _canvas_text() -> void:
+	for id: String in SHOPS:
+		await Walk.open_building(self, m, id)
+		var in_canvas: Array = m.stage.find_children("*", "Control", true, false)
+		_check(in_canvas.is_empty(), "%s: 캔버스 안에 글자·버튼 %d개 %s" % [id, in_canvas.size(), in_canvas])
+		var labels: Array = m.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree())
+		_check(not labels.is_empty() and labels.all(func(l): return not m.stage.is_ancestor_of(l)), "%s: 보이는 글자가 없거나 캔버스 안" % id)
+
+
+# ---------------- 도우미 ----------------
+
+func _click(pos: Vector2) -> void:
+	Walk.click(self, pos)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _until(cond: Callable, max_seconds: float) -> void:
+	var t := 0.0
+	while not cond.call() and t < max_seconds:
+		await process_frame
+		t += 1.0 / 60.0
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		_now.append(what)
+
+
+## 한 기준을 끝냄: 그 안의 확인이 다 맞으면 [통과], 아니면 [실패] + 틀린 것들
+func _report(name: String) -> void:
+	checks += 1
+	if _now.is_empty():
+		print("[통과] " + name)
+	else:
+		fails += 1
+		print("[실패] " + name)
+		for f in _now:
+			print("      - " + f)
+	_now = []

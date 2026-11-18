@@ -1,5 +1,5 @@
 ## 띠 오른쪽 위 작은 아이콘 (v7-bal): 편지봉투(NPC가 온 날. 느낌표 = 아직 안 열어 봄) / 전화(급송 벨. 아래 남은 시간 막대).
-## v9: 전화는 주간 예고 전화도 같이 씀 (그때는 막대 없음: bar = false)
+## v9: 전화는 주간 예고 전화도 같이 씀 (그때는 막대 없음: bar = false). v10c U2: 전화번호부도, 새 명함이면 전화에도 느낌표
 ## 임시 그림 (코드로 그리는 도형, 글자 없음). 누르면 pressed. 크기·자리는 town.gd가 동네 글자 배수에 맞춰 정함.
 ## 그림은 설계 크기(Feel.TOWN_ICON_SIZE) 좌표로 그리고 지금 크기만큼 늘림
 extends Control
@@ -9,7 +9,7 @@ const Feel = preload("res://scripts/ui/feel.gd")
 signal pressed
 
 var kind := "letter"   ## "letter" / "phone"
-var alert := false     ## 편지봉투 느낌표 (set_alert)
+var alert := false     ## 느낌표 (편지봉투: 안 열어 봄, 전화: 새 명함. set_alert)
 var ratio := 1.0       ## 전화 벨 남은 시간 비율 1 → 0 (set_ratio)
 var bar := true        ## 전화 아래 남은 시간 막대 (급송 벨일 때만. set_bar)
 
@@ -69,9 +69,9 @@ func _draw() -> void:
 		draw_rect(body, Feel.COLOR_LETTER_LINE, false, 1.0)
 		draw_polyline(PackedVector2Array([body.position, Vector2(body.get_center().x, body.position.y + body.size.y * 0.55),
 				Vector2(body.end.x, body.position.y)]), Feel.COLOR_LETTER_LINE, 1.2, true)
-		if alert:   # 빨간 동그라미 + 흰 "!" (막대 + 점)
-			var at := Vector2(s.x - s.y * 0.26, s.y * 0.26)
-			var r := s.y * 0.26
-			draw_circle(at, r, Feel.COLOR_ALERT, true, -1.0, true)
-			draw_rect(Rect2(at.x - r * 0.14, at.y - r * 0.62, r * 0.28, r * 0.78), Feel.COLOR_TEXT)
-			draw_rect(Rect2(at.x - r * 0.14, at.y + r * 0.32, r * 0.28, r * 0.28), Feel.COLOR_TEXT)
+	if alert:   # 오른쪽 위 빨간 동그라미 + 흰 "!" (막대 + 점)
+		var at := Vector2(s.x - s.y * 0.26, s.y * 0.26)
+		var r := s.y * 0.26
+		draw_circle(at, r, Feel.COLOR_ALERT, true, -1.0, true)
+		draw_rect(Rect2(at.x - r * 0.14, at.y - r * 0.62, r * 0.28, r * 0.78), Feel.COLOR_TEXT)
+		draw_rect(Rect2(at.x - r * 0.14, at.y + r * 0.32, r * 0.28, r * 0.28), Feel.COLOR_TEXT)

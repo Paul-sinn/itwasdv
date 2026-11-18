@@ -21,7 +21,7 @@ const Road = preload("res://scripts/ui/road.gd")
 
 signal rush_accept_pressed   ## 급송 전화 아이콘
 signal letter_pressed        ## 편지봉투 아이콘
-signal call_pressed          ## 전화 아이콘 (급송 벨이 없고 주간 예고 전화가 있을 때)
+signal call_pressed          ## 전화 아이콘 (급송 벨이 없을 때): 전화번호부 (+ 주간 예고 전화면 요일 창). v10c U2
 
 ## 대형·VIP "+금액" 앞 글자 번역 키와 색 (배송 이벤트의 kind. "normal"은 글자 없음)
 const PAY_KEYS := { "large": "TOWN_PAY_LARGE", "vip": "TOWN_PAY_VIP" }
@@ -273,13 +273,14 @@ var boosts_shown := 0        ## 지금까지 띄운 "오버부스트!" 수 (확�
 var tips_shown: Array[String] = []   ## 지금까지 띄운 "팁! +금액" 글자 (확인용)
 var payout_log: Array = []   ## 지금까지 받은 "+금액"마다 [트럭 번호, 금액] (확인용)
 var point_dot: Panel         ## 레벨 옆 점: 찍을 능력치 포인트가 남음 (set_point_dot)
-var rush_button: TownIcon     ## 전화 아이콘: 급송 벨(+ 남은 시간 막대, 누르면 받음) 또는 주간 예고 전화 (set_call)
+var rush_button: TownIcon     ## 전화 아이콘: 급송 벨(+ 남은 시간 막대, 누르면 받음) / 주간 예고 전화 (set_call) / 전화번호부 (v10c U2: 큰 화면엔 늘, 새 명함이면 "!" set_book)
 var letter_button: TownIcon   ## 편지봉투 + 느낌표 (NPC가 온 날. set_letter)
 var truck_tabs: Array[Button] = []   ## 큰 운전 화면 위쪽 트럭 탭 ("내 트럭", "2호차" …)
 var notices_shown: Array[String] = []   ## 지금까지 띄운 알림 글자, 띄운 순서대로 (확인용)
 
 var _ringing := false         ## 급송 벨이 울리는 중 (전화 아이콘은 급송 먼저)
 var _calling := false         ## 주간 예고 전화가 와 있음 (요일을 아직 안 고름)
+var _book_alert := false      ## 새 명함을 아직 전화번호부에서 안 봄 (전화 아이콘 "!". 작은 창에도 아이콘이 뜸)
 var _letter := false          ## 편지봉투 (NPC가 와 있음)
 var _dot_on := false
 var _rank_on := false
@@ -456,7 +457,7 @@ func _apply_visibility() -> void:
 	_tab_row.visible = drive and trucks.size() > 1
 	var icons := small or drive or view == "village"
 	letter_button.visible = _letter and icons
-	rush_button.visible = (_ringing or _calling) and icons
+	rush_button.visible = (_ringing or _calling or _book_alert or not small) and icons   # 큰 화면은 늘 (전화번호부)
 	_notice.visible = _busy() and not small   # 작은 창은 글자를 줄임 (알림은 차례대로 지나감)
 
 
@@ -565,6 +566,13 @@ func set_rush(ringing: bool, ratio: float, left: int) -> void:
 func set_call(on: bool) -> void:
 	_calling = on
 	rush_button.set_bar(_ringing)
+	_show_icons()
+
+
+## 전화번호부 새 명함 "!" (main.gd: card 알림에 켜고, 전화번호부 창을 열면 끔). 급송 벨이 울리는 동안은 "!" 대신 막대
+func set_book(alert: bool) -> void:
+	_book_alert = alert
+	rush_button.set_alert(alert and not _ringing)
 	_show_icons()
 
 

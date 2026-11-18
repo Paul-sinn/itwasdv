@@ -103,9 +103,9 @@ func _shown(b: Balance, quests: Array) -> void:
 		await Walk.open_building(self, m, "depot")
 		var p = m.panel
 		var d = p.driver
-		_click(d.depot_page_button.get_global_rect().get_center())
+		await Walk.open_tab(self, m, "depot", "quest")
 		await _frames(2)
-		var opened: bool = m.is_full() and p.building == "depot" and d.page == d.Page.DEPOT
+		var opened: bool = m.is_full() and p.building == "depot" and d.page == d.Page.QUEST
 		var bad := []
 		var most_lines := 0
 		for size: Vector2i in FIT_SIZES:
@@ -120,11 +120,11 @@ func _shown(b: Balance, quests: Array) -> void:
 				most_lines = maxi(most_lines, label.get_line_count())
 				if not label.is_visible_in_tree() or label.text != Fmt.quest_desc(q["id"]) or d._quest_name.text != Fmt.quest_name(q["id"]) \
 						or _numbers(d._quest_name.text) != [int(q["target"])] or not view.encloses(r) \
-						or not d._depot_scroll.get_global_rect().encloses(r) or not view.encloses(p.get_global_rect()) \
+						or not m.panel._scroll.get_global_rect().encloses(r) or not view.encloses(p.get_global_rect()) \
 						or label.get_line_count() > MAX_LINES:
 					bad.append("%s %s 이름 '%s' 설명 '%s' %s 줄 %d" % [size, q["id"], d._quest_name.text, label.text, r, label.get_line_count()])
 		_report(opened and bad.is_empty(),
-				"② %s 마을 물류센터 건물 클릭 → [창고·할 일]: 큰 화면 %d가지 × 할 일 %d개, 이름 '배송 N건' 그대로·설명 줄 = 대사, 캔버스 안·스크롤 칸 안·%d줄 이하 (가장 많은 줄 %d) %s" % [
+				"② %s 마을 물류센터 건물 클릭 → [퀘스트]: 큰 화면 %d가지 × 할 일 %d개, 이름 '배송 N건' 그대로·설명 줄 = 대사, 캔버스 안·스크롤 칸 안·%d줄 이하 (가장 많은 줄 %d) %s" % [
 				locale, FIT_SIZES.size(), quests.size(), MAX_LINES, most_lines, bad])
 		await _close(m)
 	TranslationServer.set_locale("ko")
@@ -213,7 +213,7 @@ func _wobble_rank(b: Balance) -> void:
 	mb.rivals = base
 	await Walk.open_building(self, m, "office")
 	var o = m.panel.office
-	_click(o.page_buttons[o.Page.RANK].get_global_rect().get_center())
+	await Walk.open_tab(self, m, "office", "rank")
 	await _frames(2)
 	var bad := []
 	var ranks := {}   ## 나온 순위 → 그 주 "다음 순위까지" 글 (보고용)

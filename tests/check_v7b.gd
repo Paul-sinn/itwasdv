@@ -99,7 +99,7 @@ func _office_switch(b: Balance) -> void:
 	await _frames(3)
 	await Walk.open_building(self, m, "office")
 	var o = m.panel.office
-	_click(o.page_buttons[o.Page.TRUCKS].get_global_rect().get_center())
+	await Walk.open_tab(self, m, "office", "trucks")
 	await _frames(2)
 	var texts_ok: bool = o.route_buttons.size() == 3 and o.mine_line.is_visible_in_tree() \
 			and o.mine_line.text == "내 트럭  +0 · 시간당 %s원" % Fmt.money(int(Trip.hourly_income(b, s, 0)))
@@ -251,7 +251,7 @@ func _long_money_xp(b: Balance) -> void:
 	var xp_each: int = b.routes["long"]["xp_per_parcel"]
 	var money_ok: bool = s.money - money0 == shown
 	var xp_ok: bool = parcels >= entries.size() and s.reputation - rep0 == xp_each * parcels
-	await Walk.open_building(self, m, "depot")
+	await Walk.open_tab(self, m, "depot", "driver")   # v10c U2: 레벨·경험치는 [기사] 탭
 	var d = m.panel.driver
 	var xp_text: String = d._xp.text
 	xp_ok = xp_ok and d._xp.is_visible_in_tree() and xp_text == "만렙이라 경험치는 회사 평판으로: %d" % s.reputation
@@ -366,7 +366,7 @@ func _u2(b: Balance) -> void:
 	await _frames(1)
 	await Walk.open_building(self, m, "office")
 	var o = m.panel.office
-	_click(o.page_buttons[o.Page.BOOKS].get_global_rect().get_center())
+	await Walk.open_tab(self, m, "office", "books")
 	await _frames(2)
 	var d := Company.today(s)
 	var need: int = Contract.next_reputation(b, s) - s.reputation
@@ -453,7 +453,7 @@ func _u2(b: Balance) -> void:
 				en_texts.append(line)
 		await Walk.open_building(self, m, "depot")
 		var dt = m.panel.driver
-		_click(dt.depot_page_button.get_global_rect().get_center())
+		await Walk.open_tab(self, m, "depot", "quest")
 		await _frames(2)
 		var desc := [dt._quest_name.text, dt._quest_desc.text]
 		if loc == "ko":
@@ -484,7 +484,7 @@ func _u2(b: Balance) -> void:
 		for size: Vector2i in FIT_SIZES:
 			root.size = size
 			await _frames(3)
-			_click(o.page_buttons[o.Page.BOOKS].get_global_rect().get_center())
+			await Walk.open_tab(self, m, "office", "books")
 			await _frames(3)
 			_fit(m, fit[loc], "사무실 [장부]", size, Contract.count(s) == 1 and o._contract_next.is_visible_in_tree() and o.tax_rows[-1].is_visible_in_tree())
 		if loc == "en":
@@ -521,7 +521,7 @@ func _office_fit(b: Balance, en: bool) -> Array:
 	for size: Vector2i in FIT_SIZES:
 		root.size = size
 		await _frames(3)
-		_click(o.page_buttons[o.Page.TRUCKS].get_global_rect().get_center())
+		await Walk.open_tab(self, m, "office", "trucks")
 		await _frames(3)
 		_fit(m, bad, "사무실 [트럭]", size, o.route_notes.size() == 3 and o.route_notes[0].is_visible_in_tree() and o.route_notes[1].is_visible_in_tree() \
 				and o.route_notes[2].is_visible_in_tree() and o._buy_note.is_visible_in_tree())

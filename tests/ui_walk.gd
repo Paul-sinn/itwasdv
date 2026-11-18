@@ -21,15 +21,19 @@ static func open_tab(tree: SceneTree, m: Node, id: String, tab: String) -> void:
 	await frames(tree, 2)
 
 
-## 튜닝숍 세팅 (부품 탭). [방문] 탭을 보고 있었으면 마지막 부품 탭으로
+## 튜닝숍 세팅 (마지막 부품 탭)
 static func open_setting(tree: SceneTree, m: Node) -> void:
 	if m.screen.mode != ScreenMode.Mode.FULL or m.view != m.View.SHOP or m.panel.building != "tuning":
 		await open_building(tree, m, "tuning")
-	if m.panel.current_tab() == "visit":
-		var st = m.panel.setting
-		var part: String = st.selected if st.selected != "" else st.part_buttons.keys()[0]
-		click(tree, m.panel.tab_buttons[part].get_global_rect().get_center())
-		await frames(tree, 2)
+
+
+## 전화번호부 창 (v10c U2): 가게면 [뒤로] 마을, 작은 창이면 큰 운전 화면에서 전화 아이콘을 누름 (급송 벨이 울리면 급송을 받으니 주의)
+static func open_phone(tree: SceneTree, m: Node) -> void:
+	if m.phone.visible:
+		return
+	await to_drive(tree, m)
+	click(tree, m.town.rush_button.get_global_rect().get_center())
+	await frames(tree, 3)
 
 
 ## 마을 화면으로 (작은 창이면 누르기 → 운전 → [마을로 가기], 가게면 [뒤로])

@@ -122,9 +122,9 @@ func _language() -> void:
 	await Walk.open_building(self, m, "depot")
 	var p = m.panel
 	var d = p.driver
-	_click(d.record_page_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "depot", "driver")
 	await _frames(3)
-	_click(d.ability_page_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "depot", "driver")
 	await _frames(3)
 	var ko_built: bool = not d.record.stat_values.is_empty() and not d._ability_descs.is_empty() and _hangul.search(d._builds.text) != null
 	await Walk.open_tab(self, m, "car_center", "enhance")
@@ -154,11 +154,11 @@ func _language() -> void:
 	await Walk.open_building(self, m, "depot")
 	await _frames(3)
 	var depot := _visible_texts(p)
-	_click(d.record_page_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "depot", "driver")
 	await _frames(3)
 	var record := _visible_texts(p)
 	bad = (depot + record).filter(func(t): return _untranslated(t, true))
-	_report(bad.is_empty() and depot.size() > 10 and record.size() > 30 and d.ability_page_button.text == tr("DRIVER_PAGE_ABILITY")
+	_report(bad.is_empty() and depot.size() > 10 and record.size() > 30 and m.panel.tab_buttons["driver"].text == tr("SHOP_TAB_DRIVER")
 			and _hangul.search(d._builds.text) == null,
 			"② 한국어로 한 번 연 물류센터 [능력치] %d개·[기록] %d개 글자(통계·도감·업적 줄 다시 만듦)도 영어, 한글·키 없음 %s" % [
 			depot.size(), record.size(), bad])
@@ -288,9 +288,9 @@ func _notice_count(m: Node) -> int:
 func _open_zone(m: Node):
 	await Walk.open_building(self, m, "depot")
 	var d = m.panel.driver
-	_click(d.depot_page_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "depot", "upgrade")
 	await _frames(3)
-	var sc: ScrollContainer = d._depot_scroll
+	var sc: ScrollContainer = m.panel._scroll
 	for i in 40:
 		if sc.get_global_rect().encloses(d.center_buttons["zone"].get_global_rect()):
 			break

@@ -3,8 +3,9 @@
 ##                  + 왼쪽 아래 대화창 (dialog: 글자 층. 들어가면 랜덤 잡담 → 잠깐 뒤 용건 멘트. 강화·큐브 결과 한마디도 여기)
 ##   오른쪽 240x270 = 메뉴 판 (이 노드, 글자 층. 위 [설정]·[작게] 줄 아래부터): 트럭 고르기(2대 이상, 정비소·튜닝숍·랩핑샵)
 ##                  → 탭 줄 → 탭 이름 + 가진 돈 → 내용 (넘치면 판 안에서 세로 스크롤). 들어가자마자 열려 있음, 마지막 탭은 가게마다 기억
-##   정비소 = [강화] [상점] (engine_tab.gd), 튜닝숍 = 부품 5개 탭 (setting_tab.gd) + [방문] (visit_tab.gd, U2에서 전화 아이콘 창으로)
-##   랩핑샵·물류센터·사무실은 탭 줄 없이 지금 화면 그대로 (U2에서 나눔)
+##   정비소 = [강화] [상점] (engine_tab.gd), 튜닝숍 = 부품 5개 탭 (setting_tab.gd), 랩핑샵 = 탭 없음 (wrap_tab.gd),
+##   물류센터 = [퀘스트] [주간 목표] [업그레이드] [기사] (driver_tab.gd), 사무실 = [트럭·직원] [순위] [장부] (office_tab.gd)
+##   이벤트 NPC (U2): 명장이 온 날은 정비소, 마술사가 온 날은 튜닝숍 왼쪽에 가게 NPC 옆 도형 (GUEST_SHOPS)
 ## 배치는 rects() 순수 함수 (캔버스 정수배 k, 위 버튼 줄 높이 → 네모들). 보여주기만 한다. 버튼은 신호만 → main.gd → scripts/core
 extends PanelContainer
 
@@ -12,6 +13,7 @@ const Balance = preload("res://scripts/core/balance.gd")
 const Company = preload("res://scripts/core/company.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Setting = preload("res://scripts/core/setting.gd")
+const Visitor = preload("res://scripts/core/visitor.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
@@ -19,17 +21,18 @@ const Village = preload("res://scripts/ui/village.gd")
 const EngineTab = preload("res://scripts/ui/engine_tab.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const DriverTab = preload("res://scripts/ui/driver_tab.gd")
-const VisitTab = preload("res://scripts/ui/visit_tab.gd")
 const OfficeTab = preload("res://scripts/ui/office_tab.gd")
 const WrapTab = preload("res://scripts/ui/wrap_tab.gd")
 
-const VISIT := "visit"   ## 튜닝숍 [방문] 탭 id (나머지 튜닝숍 탭은 부품 id)
 ## 가게 id(마을 건물 id) → 그림 파일 이름 (art/style/shop_<이름>.png, npc_<이름>_normal.png) · 번역 키 꼬리 (SHOP_TALK_<이름>_n, SHOP_ASK_<이름>)
-const ART_NAMES := { "car_center": "garage", "tuning": "tuning", "wrap": "wrap", "depot": "depot", "office": "office" }
+const ART_NAMES := Village.ART_NAMES
 const NPC_NAMES := { "car_center": "NPC_CAR_CENTER", "tuning": "NPC_TUNING", "wrap": "NPC_WRAP", "depot": "NPC_DEPOT", "office": "NPC_OFFICE" }
 const TALK_COUNT := 3                         ## 가게마다 잡담 줄 수
-const ENGINE_TABS := ["enhance", "store"]     ## 정비소 탭
-const TAB_NAMES := { "enhance": "SHOP_TAB_ENHANCE", "store": "SHOP_TAB_STORE", VISIT: "GARAGE_TAB_VISIT" }
+## 가게 → 탭 id (순서 = 탭 줄 순서 = 그 내용 파일의 Page 순서). 튜닝숍 탭은 부품 id (balance), 랩핑샵은 탭 없음
+const TABS := { "car_center": ["enhance", "store"], "depot": ["quest", "weekly", "upgrade", "driver"], "office": ["trucks", "rank", "books"] }
+const TAB_NAMES := { "enhance": "SHOP_TAB_ENHANCE", "store": "SHOP_TAB_STORE", "quest": "SHOP_TAB_QUEST", "weekly": "SHOP_TAB_WEEKLY",
+		"upgrade": "SHOP_TAB_UPGRADE", "driver": "SHOP_TAB_DRIVER", "trucks": "SHOP_TAB_TRUCKS", "rank": "SHOP_TAB_RANK", "books": "SHOP_TAB_BOOKS" }
+const GUEST_SHOPS := Village.GUEST_SHOPS   ## 이벤트 NPC → 그날 서 있는 가게
 const TRUCK_SHOPS := ["car_center", "tuning", "wrap"]   ## 트럭 고르기가 나오는 가게
 
 
@@ -39,12 +42,18 @@ class Picture extends Node2D:
 	var art_dir := "res://art/style/"   ## 그림 폴더 (확인 스크립트가 없는 폴더로 바꾸면 도형)
 	var bg: Texture2D    ## null = 도형
 	var npc: Texture2D
+	var guest := ""      ## 가게 NPC 옆에 서 있는 이벤트 NPC ("master" / "magician" / ""). 도형
 
 	func set_shop(id: String) -> void:
 		shop = id
 		bg = Truck.load_art(art_dir + "shop_%s.png" % ART_NAMES[id])
 		npc = Truck.load_art(art_dir + "npc_%s_normal.png" % ART_NAMES[id])
 		queue_redraw()
+
+	func set_guest(id: String) -> void:
+		if guest != id:
+			guest = id
+			queue_redraw()
 
 	func _draw() -> void:
 		var half := Feel.BIG_CANVAS.x / 2.0
@@ -55,6 +64,10 @@ class Picture extends Node2D:
 		else:
 			draw_rect(Rect2(0, 0, half, h), Village.BUILDING_COLORS[shop].darkened(Feel.SHOP_BG_DARKEN))
 			draw_rect(Feel.SHOP_COUNTER, Feel.COLOR_SHOP_COUNTER)
+		if guest != "":   # 가게 NPC 뒤 옆자리 (도형: 몸 + 얼굴 자리 NPC 색)
+			var g := Feel.SHOP_GUEST_RECT
+			draw_rect(g, Feel.COLOR_SHOP_NPC.lightened(Feel.SHOP_GUEST_LIGHTEN))
+			draw_rect(Rect2(g.position + Feel.SHOP_GUEST_FACE.position, Feel.SHOP_GUEST_FACE.size), Feel.NPC_FACE_COLORS[guest])
 		var size := npc.get_size() if npc != null else Feel.SHOP_NPC_SIZE
 		var at := Vector2(floorf((half - size.x) / 2.0), h - size.y)   # 바닥 가운데
 		if npc != null:
@@ -70,18 +83,16 @@ var dialog: PanelContainer     ## 왼쪽 아래 대화창 (main.gd가 글자 층
 var building := "car_center"   ## 지금 가게 (마을 건물 id)
 var truck := 0                 ## 트럭 고르기에서 고른 트럭 (0 = 내 트럭). 강화·세팅·랩핑이 이 트럭에
 var truck_buttons: Array[Button] = []
-var tab_buttons := {}          ## 탭 id → 탭 줄 버튼 (정비소 "enhance"·"store", 튜닝숍 부품 id·"visit")
-var visit_alert := false       ## 새 명함을 아직 [방문] 탭에서 안 봄 (main이 card 알림에 켬. 저장 안 함)
+var tab_buttons := {}          ## 탭 id → 탭 줄 버튼 (TABS의 id + 튜닝숍 부품 id)
 var home := Vector2.ZERO       ## 흔들림 빼고 판 자리 (main 흔들기가 여기에 더함)
 var board_size := Vector2.ZERO ## 판 크기 (rects()의 board. 내용이 잠깐 넓어져 커져도 refresh가 되돌림)
 var engine: EngineTab          ## 정비소 [강화] [상점]
 var setting: SettingTab        ## 튜닝숍 부품 탭
-var visit: VisitTab            ## 튜닝숍 [방문] 탭
 var driver: DriverTab          ## 물류센터
 var office: OfficeTab          ## 사무실 (창업 뒤)
 var wrap: WrapTab              ## 랩핑샵
 
-var _last := {}                ## 가게 id → 마지막에 본 탭 id (튜닝숍은 "visit" 아니면 부품 = setting.selected)
+var _last := {}                ## 가게 id → 마지막에 본 탭 id (튜닝숍은 setting.selected)
 var _style: StyleBoxFlat
 var _box: VBoxContainer
 var _truck_row: HBoxContainer
@@ -129,14 +140,15 @@ func _ready() -> void:
 
 	_truck_row = HBoxContainer.new()
 	_box.add_child(_truck_row)
-	# 탭 줄: 정비소 [강화] [상점]. 튜닝숍 줄의 부품 버튼은 처음 refresh 때 (부품 id가 balance에 있어서)
-	for id: String in ["car_center", "tuning"]:
+	# 탭 줄 (가게마다 한 줄). 튜닝숍 줄의 부품 버튼은 처음 refresh 때 (부품 id가 balance에 있어서)
+	for id: String in TABS.keys() + ["tuning"]:
 		var row := HFlowContainer.new()
 		_box.add_child(row)
 		_tab_rows[id] = row
-	var group := ButtonGroup.new()
-	for id: String in ENGINE_TABS:
-		_add_tab(_tab_rows["car_center"], id, group)
+		if TABS.has(id):
+			var group := ButtonGroup.new()
+			for tab: String in TABS[id]:
+				_add_tab(row, tab, group)
 	_header = HBoxContainer.new()
 	_box.add_child(_header)
 	_tab_name = _label(_header, Feel.PANEL_TITLE_SIZE, Feel.COLOR_STAR)
@@ -154,11 +166,10 @@ func _ready() -> void:
 	_scroll.add_child(content)
 	engine = EngineTab.new()
 	setting = SettingTab.new()
-	visit = VisitTab.new()
 	driver = DriverTab.new()
 	office = OfficeTab.new()
 	wrap = WrapTab.new()
-	for tab: Control in [engine, setting, visit, driver, office, wrap]:
+	for tab: Control in [engine, setting, driver, office, wrap]:
 		content.add_child(tab)
 	engine.to_store_pressed.connect(func(): show_tab("store"))
 	setting.result_shown.connect(func(text: String, color: Color): show_result(text, color))
@@ -199,9 +210,7 @@ func retranslate() -> void:
 
 
 func _tab_text(id: String) -> String:
-	if TAB_NAMES.has(id):
-		return tr(TAB_NAMES[id]) + (" !" if id == VISIT and visit_alert else "")
-	return setting.part_name(id)
+	return tr(TAB_NAMES[id]) if TAB_NAMES.has(id) else setting.part_name(id)
 
 
 ## 트럭 탭 이름: "내 트럭" / "2호차"
@@ -226,7 +235,7 @@ func set_ui_scale(s: float) -> void:
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", _px(_font_sizes[c]))
 	_result.add_theme_font_size_override("font_size", _px(_result_size))
-	for tab in [engine, setting, visit, driver, office, wrap]:
+	for tab in [engine, setting, driver, office, wrap]:
 		tab.set_ui_scale(s)
 
 
@@ -269,9 +278,7 @@ func show_building(id: String) -> void:
 		_talk_tween.kill()
 	_talk_tween = create_tween().set_ignore_time_scale(true)
 	_talk_tween.tween_callback(func(): _say("SHOP_ASK_" + ART_NAMES[id].to_upper())).set_delay(Feel.SHOP_TALK_SECONDS)
-	if id == "car_center":
-		engine.show_page(EngineTab.Page.STORE if _last.get(id, "") == "store" else EngineTab.Page.ENHANCE)
-	_show_parts()
+	_show_page()
 
 
 func _say(key: String) -> void:
@@ -279,27 +286,29 @@ func _say(key: String) -> void:
 	_talk.text = tr(key)
 
 
-## 지금 가게의 탭 고르기 (정비소 "enhance"/"store", 튜닝숍 부품 id/"visit")
+## 지금 가게의 탭 고르기 (TABS의 id, 튜닝숍은 부품 id)
 func show_tab(id: String) -> void:
 	_last[building] = id
-	if building == "car_center":
-		engine.show_page(EngineTab.Page.STORE if id == "store" else EngineTab.Page.ENHANCE)
-	elif building == "tuning":
-		if id == VISIT:
-			visit_alert = false   # 탭 글자 "!"는 refresh가 매 프레임 (탭 줄은 처음 refresh 때 생김)
-		else:
-			setting.select(id)
-	_show_parts()
+	if building == "tuning":
+		setting.select(id)
+	_show_page()
 
 
-## 지금 가게에서 보이는 탭 id ("" = 탭 줄 없는 가게)
+## 지금 가게에서 보이는 탭 id ("" = 탭 줄 없는 가게. 처음엔 첫 탭)
 func current_tab() -> String:
-	var t: String = _last.get(building, "")
-	if building == "car_center":
-		return "store" if t == "store" else "enhance"
-	if building == "tuning" and t != VISIT:
+	if building == "tuning":
 		return setting.selected
-	return t
+	return _last.get(building, TABS[building][0] if TABS.has(building) else "")
+
+
+## 지금 탭의 내용을 보이게 (TABS 순서 = 내용 파일의 Page 순서)
+func _show_page() -> void:
+	var tab := current_tab()
+	match building:
+		"car_center": engine.show_page(TABS[building].find(tab))
+		"depot": driver.show_page(TABS[building].find(tab))
+		"office": office.show_page(TABS[building].find(tab))
+	_show_parts()
 
 
 ## 트럭 고르기: 그 트럭의 강화·세팅·랩핑을 보여 줌 (지난 결과 줄은 지움)
@@ -318,8 +327,7 @@ func _show_parts() -> void:
 	for id: String in tab_buttons:
 		tab_buttons[id].set_pressed_no_signal(id == tab)
 	engine.visible = building == "car_center"
-	setting.visible = building == "tuning" and tab != VISIT
-	visit.visible = building == "tuning" and tab == VISIT
+	setting.visible = building == "tuning"
 	driver.visible = building == "depot"
 	office.visible = building == Village.OFFICE
 	wrap.visible = building == "wrap"
@@ -381,26 +389,24 @@ func show_spare_bought(text: String) -> void:
 func refresh(b: Balance, s: GameState) -> void:
 	if building == Village.OFFICE and Company.stage(s) < GameState.AGENCY:   # F3 처음부터
 		show_building("tuning")
-	if not tab_buttons.has(VISIT):
+	if setting.part_buttons.is_empty():
 		_build_tuning_tabs(b)
 	_refresh_trucks(s)
+	var guest := Visitor.today(s)
+	picture.set_guest(guest if GUEST_SHOPS.get(guest, "") == building else "")
 	_money.text = Fmt.money(s.money)
 	var tab := current_tab()
-	_tab_name.text = tr(TAB_NAMES[tab]) if TAB_NAMES.has(tab) else setting.part_name(tab) if building == "tuning" \
-			else tr(Village.BUILDING_NAMES[building])
+	_tab_name.text = _tab_text(tab) if tab != "" else tr(Village.BUILDING_NAMES[building])
 	if engine.visible:
 		engine.refresh(b, s, truck, setting.is_busy())
 	if setting.visible:
 		setting.refresh(b, s, engine.is_busy())
-	if visit.visible:
-		visit.refresh(b, s)
 	if driver.visible:
 		driver.refresh(b, s)
 	if office.visible:
 		office.refresh(b, s)
 	if wrap.visible:
 		wrap.refresh(b, s, truck)
-	tab_buttons[VISIT].text = _tab_text(VISIT)
 	# 퍼질 수 있는 단계면 빨간 테두리 (정비소 [강화]를 볼 때만. 세팅하다가 놀라지 않게)
 	var danger := engine.visible and engine.danger and engine.page == EngineTab.Page.ENHANCE
 	_style.border_color = Feel.COLOR_DANGER if danger else Feel.COLOR_PANEL_BORDER
@@ -410,13 +416,11 @@ func refresh(b: Balance, s: GameState) -> void:
 	_place_dialog()
 
 
-## 튜닝숍 탭 줄: 부품 5개 (setting.part_buttons. 잠김·눌림은 setting.refresh가 정함) + [방문]
+## 튜닝숍 탭 줄: 부품 5개 (setting.part_buttons. 잠김·눌림은 setting.refresh가 정함)
 func _build_tuning_tabs(b: Balance) -> void:
-	var row: HFlowContainer = _tab_rows["tuning"]
 	var group := ButtonGroup.new()
 	for id: String in Setting.part_ids(b):
-		setting.part_buttons[id] = _add_tab(row, id, group)
-	_add_tab(row, VISIT, group)
+		setting.part_buttons[id] = _add_tab(_tab_rows["tuning"], id, group)
 
 
 func _add_tab(row: Container, id: String, group: ButtonGroup) -> Button:
@@ -438,7 +442,7 @@ func _refresh_trucks(s: GameState) -> void:
 		truck_buttons.append(tb)
 	for i in truck_buttons.size():
 		truck_buttons[i].visible = i < s.trucks.size()
-	_truck_row.visible = building in TRUCK_SHOPS and not visit.visible and s.trucks.size() > 1
+	_truck_row.visible = building in TRUCK_SHOPS and s.trucks.size() > 1
 
 
 ## 한 줄에서 하나만 눌린 채로 있는 버튼 (탭 줄, 트럭 고르기)

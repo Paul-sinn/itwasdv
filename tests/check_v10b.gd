@@ -14,7 +14,7 @@
 ##   길가 물체가 길과 같이 밀림, 직선이 대부분 (+ 게임 화면 커브 세기 = Road.curve)
 ## ⑬ 하늘 띠: 밀림 = 지금 커브 세기 × 숫자, ±20 안, 직선에서 0, 그림 폭만큼만 (+ 게임 화면 480·180)
 ## ⑭ 지평선 숫자를 100·120으로 바꿔도 투영 ①이 통과
-## ⑮ 그림 파일: 있는 것은 그림, 없는 것은 도형 (파일마다. 하늘 띠·길가 6종·트럭)
+## ⑮ 그림 파일: 있는 것은 그림, 없는 것은 도형 (파일마다. 하늘 띠·길가 6종·트럭. v10c U2: 주택가·고속도로는 하늘 띠만 그림)
 ## ⑯ 기존 확인 전부는 이 파일 밖 (run_tests + check_*.gd)
 ## 게임 상태는 Engine.time_scale = 0으로 멈추고 lap_clock을 Trip.phase가 원하는 값이 되는 곳에 놓음 (그림만 보는 확인)
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1)
@@ -182,7 +182,7 @@ func _run() -> void:
 	await _sky_game()
 	_report("⑬ 하늘 띠 (게임 화면): 큰 화면 480·작은 창 180 둘 다 커브 세기만큼 밀리고 직선에서 0")
 	await _art_files()
-	_report("⑮ 그림 파일: 있는 것은 그림, 없는 것은 도형 (하늘 띠·길가 6종·트럭, 파일마다)")
+	_report("⑮ 그림 파일: 있는 것은 그림, 없는 것은 도형 (하늘 띠·길가 6종·트럭, 파일마다. 주택가·고속도로는 하늘 띠만)")
 
 	await _round_trips()
 	_report("⑩ 작은 창 ↔ 큰 화면 200번 (진짜 클릭), 노선 바꾸기 100번 → 오류 0, 맵 = 노선")
@@ -399,11 +399,14 @@ func _art_files() -> void:
 				_check(not seen.has("shape:" + other), "%s만 없앴는데 %s도 도형이 됨" % [kind, other])
 		for path: String in keep:
 			pic._tex[path] = keep[path]
-	# 주택가·고속도로는 그림 없이 도형 (시골만 그림)
+	# 주택가·고속도로: 하늘 띠만 그림 (파일이 있으면 그림, 없으면 도형), 길가는 도형 (v10c U2)
 	for route: String in ["city", "long"]:
+		var sky_art: String = Feel.ROAD_MAPS[route]["sky_art"]
 		await _route(route)
 		seen = await _drawn_over(pic)
-		_check(seen.keys().all(func(k): return str(k).begins_with("shape:")), "%s에서 그림 파일을 씀: %s" % [route, seen.keys()])
+		_check(seen.keys().all(func(k): return str(k).begins_with("shape:") or k == sky_art), "%s에서 하늘 띠 말고 그림 파일을 씀: %s" % [route, seen.keys()])
+		_check(seen.has(sky_art) == ResourceLoader.exists(sky_art) and seen.has("shape:sky") != ResourceLoader.exists(sky_art),
+				"%s 하늘 띠: 그림/도형이 파일(%s 있음 %s)과 안 맞음" % [route, sky_art, ResourceLoader.exists(sky_art)])
 	await _route("city")   # 앞 확인(⑥⑦)이 끝난 상태로 (대리점)
 	pic.set_process(true)
 

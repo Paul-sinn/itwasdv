@@ -72,7 +72,7 @@ func _run() -> void:
 	await Walk.open_building(self, m, "depot")
 	var p = m.panel
 	var d = p.driver
-	_click(d.depot_page_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "depot", "quest")
 	await _frames(2)
 	# Lv.3 경험치: ③에서 창고 확장 할 일 보상 경험치를 받으면 딱 Lv.4가 되게 (레벨 곡선 숫자가 바뀌어도 맞게 Driver로 계산)
 	var need3 := Driver.xp_need(b, 3)
@@ -100,6 +100,7 @@ func _run() -> void:
 	var wq := Quest.current(b, m.state)
 	var w_price := Depot.price(b, m.state, "warehouse")
 	m.state.money = w_price + 5000
+	await Walk.open_tab(self, m, "depot", "upgrade")   # v10c U2: 창고·야간팀은 [업그레이드] 탭
 	await _frames(3)
 	var w_btn: Button = d.buy_buttons["warehouse"]
 	_click(w_btn.get_global_rect().get_center())
@@ -353,7 +354,7 @@ func _check_en(b: Balance) -> void:
 		texts.append(m.town._quest_label.text)
 	await Walk.open_building(self, m, "depot")
 	var p = m.panel
-	_click(p.driver.depot_page_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "depot", "quest")
 	await _frames(2)
 	m.state.money = 0
 	for i in Quest.count(b) + 1:
@@ -376,7 +377,7 @@ func _check_en(b: Balance) -> void:
 	var names_ok := true
 	for q: Dictionary in b.quests:
 		names_ok = names_ok and texts.has(Fmt.quest_name(q["id"])) and texts.has(Fmt.quest_desc(q["id"]))
-	_report(p.driver.visible and p._tab_name.text == "Depot" and names_ok and bad.is_empty() and bad_lines.is_empty()
+	_report(p.driver.visible and p._tab_name.text == "Quests" and names_ok and bad.is_empty() and bad_lines.is_empty()
 			and max_notice.contains("Max level"),
 			"⑩ en에서도 [%s] 화면이 뜨고, 할 일 전부 이름·설명과 알림 포함 보이는 글자 %d개에 한글·키 없음 %s, 운전 화면 줄 %s" % [
 			p._tab_name.text, texts.size(), bad, bad_lines])
@@ -487,7 +488,7 @@ func _launch(full: bool) -> Node:
 	await _frames(3)
 	if full:   # 물류센터 → [창고·할 일]
 		await Walk.open_building(self, m, "depot")
-		_click(m.panel.driver.depot_page_button.get_global_rect().get_center())
+		await Walk.open_tab(self, m, "depot", "quest")
 		await _frames(2)
 	return m
 

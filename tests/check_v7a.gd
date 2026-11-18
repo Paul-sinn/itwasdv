@@ -72,7 +72,7 @@ func _run() -> void:
 	var d = p.driver
 	m.state.money = price - 1000
 	await Walk.open_building(self, m, "depot")
-	_click(d.depot_page_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "depot", "upgrade")
 	await _frames(2)
 	var short_text: String = d._agency.text
 	_click(d.found_button.get_global_rect().get_center())
@@ -267,7 +267,7 @@ func _run() -> void:
 	var texts := []
 	m.state.money = price - 1000
 	await Walk.open_building(self, m, "depot")
-	_click(d.depot_page_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "depot", "upgrade")
 	await _frames(2)
 	texts.append(d._agency.text)
 	m.state.money = price + 50000000
@@ -347,9 +347,9 @@ func _check_fits(m: Node, b: Balance) -> Array:
 		for size: Vector2i in FIT_SIZES:
 			root.size = size
 			await _frames(3)
-			_click(d.depot_page_button.get_global_rect().get_center())
+			await Walk.open_tab(self, m, "depot", "upgrade")
 			await _frames(3)
-			_fit(m, bad, "물류센터 %s" % phase, size, d._agency.is_visible_in_tree() and d._weekly.is_visible_in_tree())
+			_fit(m, bad, "물류센터 %s" % phase, size, d._agency.is_visible_in_tree())   # v10c U2: 주간 목표는 다른 탭
 	# 튜닝숍: 3호차 +18 스페어 없음, 명장 방문 중, 결과 두 줄 / [세팅] 3호차 타이어 고르는 화면 (가장 긴 줄)
 	s.truck(0).star = b.master_unlock_star
 	await _frames(2)
@@ -585,7 +585,7 @@ func _u2(b: Balance) -> void:
 	await _frames(2)
 	await Walk.open_building(self, m, Village.OFFICE)
 	await _frames(2)
-	open_ok = open_ok and p.building == Village.OFFICE and p._tab_name.text == "사무실" \
+	open_ok = open_ok and p.building == Village.OFFICE and p.tab_buttons["trucks"].is_visible_in_tree() \
 			and o.is_visible_in_tree() and not p.driver.visible
 	var overlap: Array = await _office_overlaps(m)
 	_report(none_ok and shown_ok and open_ok and overlap.is_empty(),
@@ -594,7 +594,7 @@ func _u2(b: Balance) -> void:
 
 	# ② [트럭] 칸: 모자라면 꺼짐 + 모자란 금액 → 사기 → 돈 −값·트럭 +1·저장·운전 장면 트럭 → 다 사면 "더 살 수 없어요"
 	await Walk.open_building(self, m, Village.OFFICE)
-	_click(o.page_buttons[o.Page.TRUCKS].get_global_rect().get_center())
+	await Walk.open_tab(self, m, "office", "trucks")
 	var price1 := Company.helper_price(b, m.state)
 	m.state.money = price1 - 1
 	await _frames(2)
@@ -628,7 +628,7 @@ func _u2(b: Balance) -> void:
 			empty_text, buy_text, short_note, Fmt.money(price1), line1, Fmt.money(price2), o._buy_note.text])
 
 	# ③ [순위표]: 잠긴 줄 3개, 내 줄 = Company.rank, "다음 순위까지" = next_gap, 라이벌은 매출이 큰 순서. 시작(꼴찌 쪽)과 중간 두 경우
-	_click(o.page_buttons[o.Page.RANK].get_global_rect().get_center())
+	await Walk.open_tab(self, m, "office", "rank")
 	await _frames(2)
 	var locked: Array = o.locked_rows.map(func(l): return l.text)
 	var ranks_seen := []
@@ -656,7 +656,7 @@ func _u2(b: Balance) -> void:
 	await _wait(3.0)
 	Engine.time_scale = 0.0
 	await _frames(1)
-	_click(o.page_buttons[o.Page.BOOKS].get_global_rect().get_center())
+	await Walk.open_tab(self, m, "office", "books")
 	await _frames(2)
 	var d := Company.today(m.state)
 	var books := [o._sales.text, o._staff.text, o._tax.text, o._profit.text]
@@ -689,7 +689,7 @@ func _u2(b: Balance) -> void:
 	Engine.time_scale = 0.0
 	var count1 := _count_notice(town, first_text)
 	await Walk.open_building(self, m, Village.OFFICE)
-	_click(o.page_buttons[o.Page.RANK].get_global_rect().get_center())
+	await Walk.open_tab(self, m, "office", "rank")
 	await _frames(2)
 	var top_ok: bool = _row_with(o.rank_rows, "우리 대리점") == 0 and o.rank_rows[0].get_theme_color("font_color") == Feel.COLOR_RANK_FIRST \
 			and o._rank_next.text == "1위! 다음 업데이트에서 지역 진출" and town._rank_label.text == "1위"
@@ -726,7 +726,7 @@ func _u2(b: Balance) -> void:
 			await Walk.open_building(self, m, Village.OFFICE)
 			o = m.panel.office
 			for pg in [o.Page.TRUCKS, o.Page.RANK, o.Page.BOOKS]:
-				_click(o.page_buttons[pg].get_global_rect().get_center())
+				await Walk.open_tab(self, m, "office", ["trucks", "rank", "books"][pg])
 				await _frames(2)
 				texts.append_array(_visible_texts(o))
 			texts.append_array([m.panel._npc_name.text, m.panel._talk.text, m.panel._tab_name.text,
@@ -736,7 +736,7 @@ func _u2(b: Balance) -> void:
 			await _wait(0.3)
 			Engine.time_scale = 0.0
 			texts.append_array(m.town.notices_shown + m.town._notice_queue)
-			_click(o.page_buttons[o.Page.RANK].get_global_rect().get_center())
+			await Walk.open_tab(self, m, "office", "rank")
 			await _frames(2)
 			texts.append(o._rank_next.text)
 		await _close(m)
@@ -791,7 +791,7 @@ func _check_fits_u2(m: Node, b: Balance) -> Array:
 		root.size = size
 		await _frames(3)
 		for pg in [o.Page.TRUCKS, o.Page.RANK, o.Page.BOOKS]:
-			_click(o.page_buttons[pg].get_global_rect().get_center())
+			await Walk.open_tab(self, m, "office", ["trucks", "rank", "books"][pg])
 			await _frames(3)
 			var shown: bool = o._buy_note.is_visible_in_tree() if pg == o.Page.TRUCKS else (o.rank_rows.size() == b.rivals.size() + 1 \
 					and o.rank_rows[-1].is_visible_in_tree() and o.locked_rows[0].is_visible_in_tree() if pg == o.Page.RANK \
@@ -913,7 +913,7 @@ func _u3(b: Balance) -> void:
 	want["세팅"] = tr("SETTING_SHORT") % [Fmt.money(rc - 1000), _wait_for(b, s, rc)]
 	await Walk.open_building(self, m, "depot")
 	await _frames(2)
-	_click(p.driver.depot_page_button.get_global_rect().get_center())
+	await Walk.open_tab(self, m, "depot", "upgrade")
 	await _frames(2)
 	var wp := Depot.price(b, s, "warehouse")
 	got["창고"] = p.driver._waits["warehouse"].text

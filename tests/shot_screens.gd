@@ -92,11 +92,13 @@ func _run() -> void:
 	await _shot("village_hover_tuning")
 	m.village.set_hover("")
 
-	# 4) 가게 (v10c 틀): 정비소 [강화] +18 스페어 없음 (가장 길 때)·[상점], 튜닝숍, 랩핑샵, 물류센터 [능력치]
+	# 4) 가게 (v10c 틀): 정비소 [강화] +18 스페어 없음 (가장 길 때)·[상점], 튜닝숍, 랩핑샵, 물류센터 탭 4개, 사무실 탭 3개 (창업 뒤), 전화번호부
 	t.star = 18
 	m.state.spares = 0
 	m.state.money = 1000000000
-	for shop: Array in [["car_center", "enhance"], ["car_center", "store"], ["tuning", ""], ["wrap", ""]]:
+	m.state.company_stage = 1   # 사무실을 보려고 대리점 (진짜 저장 아님)
+	for shop: Array in [["car_center", "enhance"], ["car_center", "store"], ["tuning", ""], ["wrap", ""], ["depot", "quest"], ["depot", "weekly"],
+			["depot", "upgrade"], ["depot", "driver"], ["office", "trucks"], ["office", "rank"], ["office", "books"]]:
 		m.open_building(shop[0])
 		if shop[1] != "":
 			m.panel.show_tab(shop[1])
@@ -104,12 +106,13 @@ func _run() -> void:
 			vp.size = size
 			await _wait(0.3)
 			await _shot("shop_%s%s_%dx%d" % [shop[0], "_" + shop[1] if shop[1] != "" else "", size.x, size.y])
-	m.open_building("depot")
-	m.panel.driver.show_page(m.panel.driver.Page.ABILITY)
+	m.show_view(m.View.DRIVE)
+	m._open_call()   # 전화 아이콘과 같은 길 → 전화번호부 창
 	for size in BIG_SIZES.slice(0, 2):
 		vp.size = size
 		await _wait(0.3)
-		await _shot("shop_depot_ability_%dx%d" % [size.x, size.y])
+		await _shot("phone_book_%dx%d" % [size.x, size.y])
+	m.phone.visible = false
 
 	# 5) 설정 (2배·3배)
 	m.show_view(m.View.DRIVE)
