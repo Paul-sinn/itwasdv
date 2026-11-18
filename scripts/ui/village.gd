@@ -20,6 +20,8 @@ const BUILDING_COLORS := { "car_center": Feel.COLOR_CAR_CENTER, "tuning": Feel.C
 		"depot": Feel.COLOR_DEPOT, "office": Feel.COLOR_OFFICE }
 ## 건물 id → 그림 파일 이름 (art/style/building_<이름>.png, 가게 shop_<이름>.png·npc_<이름>_normal.png) · 가게 번역 키 꼬리
 const ART_NAMES := { "car_center": "garage", "tuning": "tuning", "wrap": "wrap", "depot": "depot", "office": "office" }
+## v10c U7: 마을 배경 그림 (480x270, 하늘·산·풀밭·아래 길). 있으면 깔고, 없으면 도형 하늘·땅·길
+const BG_ART := "village_bg.png"
 ## 이벤트 NPC → 그날 서 있는 가게 (UI_PLAN 5.2 [확정]). 가게 왼쪽 도형(shop.gd)과 마을 테두리가 같이 씀
 const GUEST_SHOPS := { "master": "car_center", "magician": "tuning" }
 
@@ -29,10 +31,12 @@ class Picture extends Node2D:
 	var village: Node   ## 빛남·사무실·이벤트 NPC·말풍선 상태를 읽음
 	var art_dir := "res://art/style/"   ## 그림 폴더 (확인 스크립트가 없는 폴더로 바꾸면 도형)
 	var arts := {}      ## 건물 id → 그림 (null = 도형). load_arts가 채움
+	var bg: Texture2D   ## 배경 그림 (null = 도형)
 	var used := {}      ## 건물 id → 그림 안에서 투명 아닌 네모 (그림 좌표)
 
 	func load_arts() -> void:
 		used.clear()
+		bg = Truck.load_art(art_dir + BG_ART)
 		for id: String in ART_NAMES:
 			var tex: Texture2D = Truck.load_art(art_dir + "building_%s.png" % ART_NAMES[id])
 			arts[id] = tex
@@ -57,9 +61,12 @@ class Picture extends Node2D:
 
 	func _draw() -> void:
 		var c := Vector2(Feel.BIG_CANVAS)
-		draw_rect(Rect2(0, 0, c.x, Feel.HORIZON_Y), Feel.COLOR_SKY)
-		draw_rect(Rect2(0, Feel.HORIZON_Y, c.x, c.y - Feel.HORIZON_Y), Feel.COLOR_TOWN_GROUND)
-		draw_rect(Feel.VILLAGE_ROAD, Feel.COLOR_ROAD)
+		if bg != null:   # 늘리지 않고 그대로 (480x270)
+			draw_texture(bg, Vector2.ZERO)
+		else:
+			draw_rect(Rect2(0, 0, c.x, Feel.HORIZON_Y), Feel.COLOR_SKY)
+			draw_rect(Rect2(0, Feel.HORIZON_Y, c.x, c.y - Feel.HORIZON_Y), Feel.COLOR_TOWN_GROUND)
+			draw_rect(Feel.VILLAGE_ROAD, Feel.COLOR_ROAD)
 		for id: String in village.spots():
 			var d: Rect2 = Feel.VILLAGE_SPOTS[id]
 			var lit: bool = id == village.hovered
@@ -131,9 +138,17 @@ func layout(top_left: Vector2, k: int, text_k: float) -> void:
 	origin = top_left
 	zoom = k
 	text_scale = text_k
+	var plate := StyleBoxFlat.new()   # 간판 글자 바탕 (배경 그림 위에서도 읽히게. 글자 둘레 테두리도 그대로)
+	plate.bg_color = Feel.COLOR_SIGN_BG
+	plate.set_corner_radius_all(int(roundf(Feel.SIGN_PAD.y * 2.0 * text_scale)))
+	plate.content_margin_left = Feel.SIGN_PAD.x * text_scale
+	plate.content_margin_right = Feel.SIGN_PAD.x * text_scale
+	plate.content_margin_top = Feel.SIGN_PAD.y * text_scale
+	plate.content_margin_bottom = Feel.SIGN_PAD.y * text_scale
 	for id: String in _signs:   # 간판: 그림 바로 아래 가운데 (사무실은 창업 전에도 자리만 잡아 둠)
 		var board: Label = _signs[id]
 		_set_font(board, Feel.LABEL_FONT_SIZE)
+		board.add_theme_stylebox_override("normal", plate)
 		board.reset_size()
 		var r := view_rect(picture.spot_rect(id))
 		board.position = Vector2(r.get_center().x - board.size.x / 2.0, r.end.y + Feel.SIGN_GAP * zoom)

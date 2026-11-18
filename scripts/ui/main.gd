@@ -362,7 +362,7 @@ func _layout() -> void:
 		call_dialog.visible = false  # 작게 하면 닫힘 (전화 아이콘은 고를 때까지 남음)
 		phone.visible = false
 		npc_dialog.visible = false   # 작게 하면 닫힘 (편지봉투는 그날 동안 남음)
-	_debug_label.visible = full and OS.is_debug_build()
+	_debug_label.visible = full and OS.is_debug_build() and view != View.SHOP   # U7: 가게는 왼쪽 아래 대화창과 겹쳐서 숨김 (치트 키는 그대로)
 	village.set_hint(full and view == View.VILLAGE and not hint_seen)
 
 	if not full:

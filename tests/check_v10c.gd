@@ -13,6 +13,11 @@
 ## ⑫ (U3) 마을 2배·3배·5배 (사무실 포함): 누르는 자리 = 그림에서 투명 여백을 뺀 네모, 캔버스 안, 누르는 자리끼리·위 버튼·구석 줄과 안 겹침,
 ##    간판은 캔버스 안·어느 그림과도·서로 안 겹침, 처음 말풍선 꼬리 끝 = 그 건물 그림 위 가운데·말풍선은 그림과 안 겹침, 그림을 가려도 같은 자리
 ## ⑬ (U6 QA 메모) Esc: 겹친 창(돌아왔을 때 요약·NPC 대화·요일 고르기·전화번호부·설정)이 열려 있으면 위 창부터 하나씩 닫고, 없을 때만 한 단계 뒤로
+## U7 (진짜 창 스크린샷에서): ⑭ 마을 배경 그림(village_bg.png)이 있으면 그림 480x270, 없으면 도형 (그림 폴더를 가리면 도형)
+## ⑮ 마을 2·3·5배: 건물 바닥이 배경 풀밭(VILLAGE_GRASS) 안, 간판도 풀밭 안 (아래 길은 비움), 간판에 어두운 바탕,
+##    간판·처음 말풍선이 알림 줄과 안 겹침
+## ⑯ 가게 5곳: 왼쪽 위 줄(강화 단계·돈·레벨)·디버그 줄 숨김, 운전·마을은 왼쪽 위 줄 그대로
+## ⑰ 가게 5곳: 알림 줄은 왼쪽 가게 그림 위쪽에 반투명 어두운 바탕 ([뒤로] 줄 아래, 왼쪽 절반 안). 운전·마을은 바탕 없음
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -91,6 +96,14 @@ func _run() -> void:
 	_report("⑫ 마을 2·3·5배 (사무실 포함): 누르는 자리 = 그림 네모(투명 여백 뺌)·캔버스 안·서로 안 겹침, 간판은 그림과 안 겹침, 말풍선 꼬리 = 그림 위, 그림 없어도 같은 자리")
 	await _esc()
 	_report("⑬ Esc: 겹친 창(요약·NPC 대화·요일 고르기·전화번호부·설정)이 있으면 위 창부터 하나씩 닫고 화면은 그대로, 없을 때만 한 단계 뒤로")
+	_village_bg()
+	_report("⑭ 마을 배경 그림(village_bg.png)이 있으면 그림 480x270, 없으면 도형 (그림 폴더를 가리면 도형)")
+	await _village_grass()
+	_report("⑮ 마을 2·3·5배: 건물 바닥·간판이 풀밭(y %s~%s) 안, 아래 길 비움, 간판 어두운 바탕, 간판·말풍선 ↔ 알림 줄 안 겹침" % [Feel.VILLAGE_GRASS.x, Feel.VILLAGE_GRASS.y])
+	await _shop_hud()
+	_report("⑯ 가게 5곳: 왼쪽 위 줄(강화 단계·돈·레벨)·디버그 줄 숨김, 운전·마을은 왼쪽 위 줄 보임")
+	await _shop_notice()
+	_report("⑰ 가게 5곳: 알림 줄에 반투명 어두운 바탕, [뒤로] 줄 아래·왼쪽 절반 안. 운전·마을은 바탕 없음")
 
 	Engine.time_scale = 1.0
 	root.remove_child(m)
@@ -586,6 +599,108 @@ func _report(name: String) -> void:
 		for f in _now:
 			print("      - " + f)
 	_now = []
+
+
+# ---------------- ⑭⑮⑯⑰ U7 ----------------
+
+const LONG_NOTICE := "시험 알림: 업적 달성! 첫 배달 · 장거리 노선이 열렸어요 · 경험치 +200"   ## 알림 줄이 가장 길 때 (확인용)
+
+
+func _village_bg() -> void:
+	var vpic = m.village.picture
+	var path := "res://art/style/" + Village.BG_ART
+	var file := ResourceLoader.exists(path)
+	_check((vpic.bg != null) == file, "마을 배경 그림 %s, 파일 %s" % [vpic.bg != null, file])
+	_check(vpic.bg == null or Vector2i(vpic.bg.get_size()) == Feel.BIG_CANVAS, "마을 배경 그림 크기 %s (480x270이어야 늘리지 않고 맞음)" % [vpic.bg.get_size() if vpic.bg else null])
+	vpic.art_dir = "res://no_such_art/"
+	vpic.load_arts()
+	_check(vpic.bg == null, "그림 폴더를 가렸는데 마을 배경 그림이 남음")
+	vpic.art_dir = "res://art/style/"
+	vpic.load_arts()
+	print("    마을 배경: %s" % ("그림" if vpic.bg != null else "도형"))
+
+
+## 마을 2·3·5배: 건물 바닥·간판이 풀밭 안, 간판 바탕, 알림 줄이 떠 있을 때 간판·말풍선과 안 겹침
+func _village_grass() -> void:
+	await _agency()   # 사무실까지 5채
+	await Walk.to_village(self, m)
+	var vil = m.village
+	var grass: Vector2 = Feel.VILLAGE_GRASS
+	for id: String in vil.spots():
+		var bottom: float = vil.picture.spot_rect(id).end.y
+		_check(bottom >= grass.x and bottom <= grass.y, "%s 바닥 y %s가 풀밭 %s 밖" % [id, bottom, grass])
+	var hint_was: bool = vil.hint.visible
+	vil.set_hint(true)   # 처음 말풍선도 같이 봄
+	for k: int in SIZES:
+		root.size = SIZES[k]
+		await _frames(3)
+		await _show_notice(LONG_NOTICE)
+		var note: Rect2 = m.town._notice.get_global_rect()
+		_check(m.town._notice.is_visible_in_tree() and m.canvas_rect.encloses(note), "%d배 마을 알림 줄 %s가 안 보이거나 캔버스 밖" % [k, note])
+		var hr: Rect2 = vil.hint.get_global_rect()
+		_check(not hr.intersects(note), "%d배 말풍선 %s ↔ 알림 줄 %s" % [k, hr, note])
+		for id: String in vil.spots():
+			var board: Label = vil._signs[id]
+			var sr: Rect2 = board.get_global_rect()
+			var bottom: float = (sr.end.y - m.canvas_rect.position.y) / k   # 캔버스 좌표
+			_check(bottom <= grass.y + 1.0, "%d배 %s 간판 바닥 y %.1f가 풀밭 아래(인도·길)로 내려감" % [k, id, bottom])
+			_check(not sr.intersects(note) and not sr.intersects(hr), "%d배 %s 간판 %s ↔ 알림 줄 / 말풍선" % [k, id, sr])
+			var plate := board.get_theme_stylebox("normal") as StyleBoxFlat
+			_check(plate != null and plate.bg_color.a >= 0.5 and plate.bg_color.get_luminance() < 0.2 and board.get_theme_constant("outline_size") > 0,
+					"%d배 %s 간판에 어두운 바탕·테두리가 없음 (%s)" % [k, id, plate])
+	vil.set_hint(hint_was)
+	root.size = BIG_SIZE
+	await _frames(3)
+
+
+## 가게 안: 왼쪽 위 줄·디버그 줄 숨김, 나오면 다시 보임
+func _shop_hud() -> void:
+	var town = m.town
+	for id: String in SHOPS:
+		await Walk.open_building(self, m, id)
+		_check(m.view == m.View.SHOP and not town._hud.is_visible_in_tree() and not town._money_label.is_visible_in_tree() and not town._star_label.is_visible_in_tree()
+				and not town._level_label.is_visible_in_tree(), "%s: 가게인데 왼쪽 위 줄이 보임" % id)
+		_check(not m._debug_label.visible, "%s: 가게인데 디버그 줄이 보임 (대화창과 겹침)" % id)
+	await Walk.to_village(self, m)
+	var village_ok: bool = town._hud.is_visible_in_tree() and town._money_label.is_visible_in_tree()
+	_check(village_ok and m._debug_label.visible == OS.is_debug_build(), "마을로 나왔는데 왼쪽 위 줄 %s / 디버그 줄 %s" % [village_ok, m._debug_label.visible])
+	_click(m.back_button.get_global_rect().get_center())   # 마을 [뒤로] → 운전
+	await _frames(2)
+	_check(m.view == m.View.DRIVE and town._hud.is_visible_in_tree() and town._star_label.is_visible_in_tree(), "운전 화면인데 왼쪽 위 줄이 안 보임")
+
+
+## 가게 안 알림 줄: 반투명 어두운 바탕, [뒤로] 줄 아래, 왼쪽 절반 안. 운전·마을은 바탕 없음
+func _shop_notice() -> void:
+	var town = m.town
+	for id: String in SHOPS:
+		await Walk.open_building(self, m, id)
+		await _show_notice(LONG_NOTICE)
+		var note: Rect2 = town._notice.get_global_rect()
+		var left := Rect2(m.canvas_rect.position, Vector2(m.canvas_rect.size.x / 2.0, m.canvas_rect.size.y))
+		var bg := town._notice.get_theme_stylebox("normal") as StyleBoxFlat
+		_check(town._notice.is_visible_in_tree() and left.encloses(note) and note.position.y >= m.back_button.get_global_rect().end.y
+				and not note.intersects(m.back_button.get_global_rect()), "%s: 알림 줄 %s가 왼쪽 절반 %s 안·[뒤로] 아래가 아님" % [id, note, left])
+		_check(bg != null and bg.bg_color.a > 0.3 and bg.bg_color.a < 1.0 and bg.bg_color.get_luminance() < 0.2, "%s: 알림 줄 바탕이 반투명 어두운 색이 아님 (%s)" % [id, bg])
+	for where: String in ["village", "drive"]:
+		if where == "village":
+			await Walk.to_village(self, m)
+		else:
+			_click(m.back_button.get_global_rect().get_center())   # 마을 [뒤로] → 운전
+			await _frames(2)
+		_check(m.view == (m.View.VILLAGE if where == "village" else m.View.DRIVE), "%s로 못 감 (화면 %s)" % [where, m.view])
+		await _show_notice(LONG_NOTICE)
+		_check(not (town._notice.get_theme_stylebox("normal") is StyleBoxFlat), "%s 알림 줄에 바탕이 생김 (운전·마을은 그대로)" % where)
+	await Walk.to_small(self, m)
+
+
+## 알림 줄에 text를 바로 띄움 (앞 알림 차례를 비우고. 준비)
+func _show_notice(text: String) -> void:
+	var town = m.town
+	town._notice_queue.clear()
+	if town._busy():
+		(town._notice.get_meta(&"tween") as Tween).kill()
+	town.notify(text, true)
+	await _frames(2)
 
 
 # ---------------- ⑬ Esc (U6 QA 메모) ----------------

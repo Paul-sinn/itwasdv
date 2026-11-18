@@ -450,6 +450,18 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	for l in [_hourly_label, _quest_label, _long_label]:
 		_set_font(l, Feel.QUEST_FONT_SIZE)
 	_set_font(_notice, Feel.NOTICE_FONT_SIZE)
+	# U7: 가게 화면 알림 줄은 왼쪽 가게 그림 위라 반투명 어두운 바탕 (운전·마을은 바탕 없음)
+	var notice_bg: StyleBox = StyleBoxEmpty.new()
+	if kind == "shop":
+		var dark := StyleBoxFlat.new()
+		dark.bg_color = Feel.COLOR_NOTICE_BG
+		dark.set_corner_radius_all(int(roundf(Feel.NOTICE_PAD.y * 2.0 * text_scale)))
+		dark.content_margin_left = Feel.NOTICE_PAD.x * text_scale
+		dark.content_margin_right = Feel.NOTICE_PAD.x * text_scale
+		dark.content_margin_top = Feel.NOTICE_PAD.y * text_scale
+		dark.content_margin_bottom = Feel.NOTICE_PAD.y * text_scale
+		notice_bg = dark
+	_notice.add_theme_stylebox_override("normal", notice_bg)
 	_bubble.add_theme_font_size_override("font_size", maxi(1, int(roundf(Feel.BUBBLE_FONT_SIZE * text_scale))))
 	var d := Feel.POINT_DOT_SIZE * text_scale
 	point_dot.custom_minimum_size = Vector2(d, d)
@@ -496,7 +508,7 @@ func _place_trucks() -> void:
 func _apply_visibility() -> void:
 	var small := view == "small"
 	var drive := view == "drive"
-	_hud.visible = true
+	_hud.visible = view != "shop"   # U7: 가게는 왼쪽 위 줄을 숨김 (가게 그림 위라 안 읽힘. 돈은 메뉴 판 오른쪽 위)
 	_star_label.visible = not small
 	_level_label.visible = not small
 	point_dot.visible = _dot_on and not small
@@ -761,7 +773,7 @@ func _place_notice() -> void:
 		right = origin.x + Feel.BIG_CANVAS.x * zoom / 2.0
 	var top := _icons_right_top().y
 	if view == "shop":
-		top = _hud.position.y + _hud.get_combined_minimum_size().y
+		top = _hud.position.y   # 숨긴 왼쪽 위 줄 자리 ([뒤로] 줄 아래)
 	_notice.position = Vector2(maxf(origin.x, right - _notice.size.x), top)
 
 
