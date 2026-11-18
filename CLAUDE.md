@@ -178,7 +178,9 @@ python -I -X utf8 "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwas
 **2026-11-17 v10c (마을 + 가게 틀) 끝:** 가지 `prototype-v10c`. 테스트 248개 + 화면 없는 확인 20개 전부 통과, QA 통과 86 / 실패 1(지시서 문구, 닫음) (`_reports/qa_v10c.md`). 지시서 `docs/PROTOTYPE_V10C.md`. **`itwasdv` 폴더는 그대로.**
 - 넣은 것: 가게 틀 `shop.gd`(왼쪽 240 배경·NPC·대화창, 오른쪽 240 메뉴 판), 정비소 [강화]·[상점](`engine_tab.gd`), 튜닝숍(부품 5개 탭), 랩핑샵, 물류센터 [퀘스트]·[주간 목표]·[업그레이드]·[기사], 사무실 [트럭·직원]·[순위]·[장부], 전화번호부는 전화 아이콘 창(`phone_dialog.gd`), 명장 → 정비소·마술사 → 튜닝숍, 마을 건물 지그재그 두 줄. `garage_panel.gd`는 지움. Esc = 한 단계 뒤로
 - 그림: `art/style`에 가게 배경 5·NPC 5·마을 건물 5·하늘 띠 3 (파일이 없으면 도형). 원본·안 쓰는 그림은 `art/inbox` (`.gdignore`로 Godot가 안 읽음). 그림 페인: herdr `codex`(원본), `pixel`(PixelLab MCP 변환)
-- 안 한 것: v10c 진짜 창 확인, 플레이 테스트. 진행 중: U6 배달할 곳이 다가오게 + 길가 다듬기 (`docs/PROTOTYPE_V10B.md` 추가 2)
+- 그 뒤 같은 가지에 (2026-11-17 밤): U6 배달할 곳이 멀리서 다가옴 + 시골 길가 이어지는 조각(`docs/PROTOTYPE_V10B.md` 추가 2), Esc는 겹친 창부터, U7 마을 배경 그림·가게에서 왼쪽 위 줄 숨김, **v10d**(`docs/PROTOTYPE_V10D.md`): 작은 창 30fps·최소화 10fps(`Engine.max_fps`, 가려짐은 Godot가 못 알려 줌), 움직임 줄이기, 설정 창 묶음 3개, `check_window.ps1`에 fps·CPU. 화면 없는 확인은 `check_v10c.gd`·`check_v10d.gd` 포함 21개 + `run_tests` 전부 통과
+- 진짜 창: v10c U6 전 상태로 한 번 통과 (메모리 +10.6MB, 기준 10). **U6·U7·v10d는 진짜 창으로 아직 안 봄** (fps·CPU 포함). 오래 켜두기 안 함
+- 플레이: 바깥 폴더 `play_v10.bat` (이 폴더를 실행, 저장은 `%APPDATA%\itwasdv-merge`)
 
 **2026-11-17 v10b (가짜 3D 운전 화면, 사용자 답 7) 끝:** 가지 `prototype-v10b`. 테스트 248개 + 화면 없는 확인 19개 전부 통과, QA 통과 62 / 실패 0 (`_reports/qa_v10b.md`). 지시서 `docs/PROTOTYPE_V10B.md`. **`itwasdv` 폴더는 그대로.**
 - 넣은 것: `scripts/ui/road.gd`(가짜 3D 길, 순수 함수), 맵 3개(시골·주택가·고속도로, 도형·색), 진짜 속도 배수 글자(`Trip.speed_mult`), 화면 흐름 3배 고정, 속도 단계 0~3, 배달 모습 4단계(`Trip.phase`·`unload_left`), 돌발 2종·연속 배송 그림, 순위 글자에서 지역 이름 뺌. 숫자는 전부 `feel.gd` [초안]
