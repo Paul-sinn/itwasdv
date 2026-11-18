@@ -45,7 +45,7 @@ const BIG_TEXT_PER_SCALE := 0.55
 ## v10b U4 [초안]: 목표 그림(art/style/target_rural.png)을 180x270으로 줄여 잰 값에 맞춤. 지평선만 바꾸면 길·하늘·길가가 다 따라감
 const HORIZON_Y := 100.0                   ## [초안] 지평선 (하늘 아래 끝. 목표 그림 길이 사라지는 곳 약 106, 하늘 띠 높이 100)
 const ROAD_TOP_WIDTH := 14.0               ## [초안] 지평선에서 길 폭 (목표 그림 약 14)
-const ROAD_BOTTOM_WIDTH := 168.0           ## [초안] 화면 아래 끝에서 길 폭. 가장자리 흰 줄 바깥(× ROAD_RUMBLE)이 캔버스 180에 딱 (목표 그림은 약 220이라 캔버스 밖)
+const ROAD_BOTTOM_WIDTH := 214.0           ## [초안] 화면 아래 끝에서 길 폭 (목표 그림: 트럭 근처 길 폭으로 맞춤. 작은 창은 트럭 줄 아래로 흰 줄이 캔버스 밖, 사용자 답 2026-11-17)
 const TRUCK_REAR_SIZE := Vector2(48, 40)   ## 트럭 뒷모습 짐칸 (폭, 높이). 그림 파일(truck.gd ART_PATH)이 있으면 그 크기 그대로
 const TRUCK_REAR_BOTTOM := 227.0           ## [초안] 트럭 바퀴 바닥 (캔버스 y. 목표 그림 약 227: 트럭 아래로 길이 43칸, 배기 연기는 그 아래로)
 const PAYOUT_ABOVE_TRUCK := 6.0            ## "+돈"이 트럭 위 몇 칸에서 떠오르나
@@ -132,7 +132,7 @@ const LIGHT_STREAK_WIDTH := 3.0                ## 단계 3: 브레이크등에�
 const EXHAUST_PUFFS := 3                       ## 배기 연기 덩이 (움직이는 동안 늘)
 const EXHAUST_SECONDS := 0.9                   ## 연기 덩이 하나가 사라지기까지
 const STOP_Z := 2.0                            ## 서는 곳(집·창고·휴게소)이 놓이는 거리 (트럭 오른쪽 앞)
-const STOP_SIDE := 1.6                         ## 서는 곳 옆 자리 (길 반폭의 몇 배, 오른쪽)
+const STOP_SIDE := 1.35                        ## 서는 곳 옆 자리 (길 반폭의 몇 배, 오른쪽). 길이 넓어져서 1.6 → 1.35: 서는 집이 작은 창 안에 다 들어오게
 const CHAIN_GAP := 0.7                         ## 연속 배송 옆집: 서는 곳보다 이만큼 먼 거리
 const CHAIN_RUN_SECONDS := 1.2                 ## 기사가 옆집까지 뛰어갔다 오는 초
 const WALK_SECONDS := 1.6                      ## 배달 모습 0: 기사가 문 앞까지 갔다 오는 한 번

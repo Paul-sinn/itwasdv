@@ -53,7 +53,8 @@ func _run() -> void:
 	await process_frame
 	TranslationServer.set_locale("ko")
 	_projection(Feel.HORIZON_Y)
-	_report("① 투영: 멀수록 작고 지평선 쪽, 가까울수록 크고 아래 (단조), 180·480 둘 다 캔버스 안")
+	_road_share()
+	_report("① 투영: 멀수록 작고 지평선 쪽, 가까울수록 크고 아래 (단조), 지평선~트럭 바닥 줄은 180·480 캔버스 안 (그 아래는 작은 창 밖 허용, 480은 끝까지 안)")
 	for h: float in [100.0, 120.0]:
 		_projection(h)
 	_report("⑭ 지평선 100·120에서도 투영 ① 통과 (지금 HORIZON_Y %s)" % Feel.HORIZON_Y)
@@ -209,8 +210,10 @@ func _projection(horizon: float) -> void:
 			var edge := Road.project(z, Feel.ROAD_RUMBLE, canvas)
 			_check(y < last_y and Road.half_width(z) < last_w, "z=%.2f: 멀어졌는데 위로·작게 안 감 (지평선 %s)" % [z, horizon])
 			_check(Road.size_step(z) <= last_step and Feel.ROAD_SIZE_STEPS.has(Road.size_step(z)), "z=%.2f: 크기 단계 %d가 단계 밖이거나 커짐" % [z, Road.size_step(z)])
-			_check(edge.x <= canvas.x and Road.project(z, -Feel.ROAD_RUMBLE, canvas).x >= 0.0 and y >= horizon and y <= canvas.y,
-					"z=%.2f: 길이 캔버스 %s 밖 (%s, 지평선 %s)" % [z, canvas, edge, horizon])
+			# 지평선~트럭 바닥 줄은 캔버스 안, 그 아래는 작은 창 밖 허용 (사용자 답: 길 폭 = 목표 그림). 큰 화면 480은 아래 끝까지 안
+			_check(y >= horizon and y <= canvas.y and (y > Feel.TRUCK_REAR_BOTTOM and canvas.x == Feel.SMALL_CANVAS.x
+					or edge.x <= canvas.x and Road.project(z, -Feel.ROAD_RUMBLE, canvas).x >= 0.0),
+					"z=%.2f y=%.1f: 길이 캔버스 %s 밖 (%s, 지평선 %s)" % [z, y, canvas, edge, horizon])
 			last_y = y
 			last_w = Road.half_width(z)
 			last_step = Road.size_step(z)
@@ -227,7 +230,27 @@ func _projection(horizon: float) -> void:
 	_check(Road.bands(0.1)[-1][0] < b0[-1][0] or Road.bands(0.1)[-1][2] != b0[-1][2], "달려도 띠가 안 다가옴")
 	# 서는 곳(집·창고)이 작은 창 안에 보임
 	var door := Road.project(Feel.STOP_Z, Feel.STOP_SIDE, Vector2(Feel.SMALL_CANVAS))
-	_check(door.x < Feel.SMALL_CANVAS.x and door.y < Feel.TRUCK_REAR_BOTTOM, "서는 곳 문 앞 %s가 작은 창 밖" % door)
+	var house_half: float = Feel.ROAD_ITEM_SIZE["house"].x * Road.size_step(Feel.STOP_Z) / float(Feel.ROAD_SIZE_STEPS.back()) / 2.0
+	_check(door.x + house_half <= Feel.SMALL_CANVAS.x and door.y < Feel.TRUCK_REAR_BOTTOM, "서는 집 %s (반폭 %s)이 작은 창 밖으로 나감" % [door, house_half])
+
+
+## 큰 화면 480에서 길이 어색하지 않은지 숫자로: 길(흰 줄 포함)이 캔버스에서 차지하는 몫·양옆 풀, 트럭 줄에서 트럭이 길에서 차지하는 몫.
+## 기준 [초안]: 480 아래 끝 길 35~65% (양옆 풀이 남고 길이 화면을 다 덮지 않음), 트럭 줄에서 트럭 그림 폭이 길의 25~50% (작은 창과 같음)
+func _road_share() -> void:
+	var truck_z := 1.0
+	while Road.row_y(truck_z, 270.0) > Feel.TRUCK_REAR_BOTTOM:
+		truck_z += 0.001
+	var big := float(Feel.BIG_CANVAS.x)
+	var bottom := Feel.ROAD_BOTTOM_WIDTH * Feel.ROAD_RUMBLE
+	var at_truck := Road.half_width(truck_z) * 2.0 * Feel.ROAD_RUMBLE
+	var small_cut := maxf(0.0, (bottom - Feel.SMALL_CANVAS.x) / 2.0)
+	var art := Truck.load_art(Truck.ART_PATH)
+	var truck_w: float = art.get_width() if art else Feel.TRUCK_REAR_SIZE.x
+	print("[참고] 길 폭 (흰 줄 포함): 아래 끝 %.0f칸 = 큰 화면 480의 %.0f%% (양옆 풀 %.0f칸씩), 작은 창은 양옆 %.0f칸씩 밖 / 트럭 줄 %.0f칸 = 480의 %.0f%%, 180의 %.0f%%, 트럭 %.0f칸은 길의 %.0f%%"
+			% [bottom, bottom / big * 100.0, (big - bottom) / 2.0, small_cut, at_truck, at_truck / big * 100.0, at_truck / Feel.SMALL_CANVAS.x * 100.0, truck_w, truck_w / at_truck * 100.0])
+	_check(bottom / big >= 0.35 and bottom / big <= 0.65, "큰 화면 아래 끝 길이 480의 %.0f%% (35~65%%여야)" % (bottom / big * 100.0))
+	_check(truck_w / at_truck >= 0.25 and truck_w / at_truck <= 0.5, "트럭 줄에서 트럭이 길의 %.0f%% (25~50%%여야)" % (truck_w / at_truck * 100.0))
+	_check(at_truck <= Feel.SMALL_CANVAS.x, "트럭 줄에서 길이 작은 창보다 넓음 (%.0f)" % at_truck)
 
 
 # ---------------- ⑫⑬ 커브·하늘 띠 (순수) ----------------
@@ -255,7 +278,8 @@ func _curve_pure() -> void:
 				for side: float in [-3.5, -1.25, 1.75, 2.6]:   # 길가 물체 = 길과 같이 밀림
 					_check(absf(Road.project(z, side, canvas, bend).x - Road.project(z, side, canvas, 0.0).x - dx) < 0.001,   # Vector2는 float32
 							"세기 %s z=%.2f 옆 %s: 길가 물체가 길과 다르게 밀림" % [bend, z, side])
-				_check(z < 1.0 or (Road.project(z, Feel.ROAD_RUMBLE, canvas, bend).x <= canvas.x and Road.project(z, -Feel.ROAD_RUMBLE, canvas, bend).x >= 0.0),   # z < 1은 캔버스 아래 (①과 같이)
+				_check(z < 1.0 or y > Feel.TRUCK_REAR_BOTTOM and canvas.x == Feel.SMALL_CANVAS.x   # ①과 같이: 작은 창은 트럭 줄 아래 밖 허용
+						or (Road.project(z, Feel.ROAD_RUMBLE, canvas, bend).x <= canvas.x and Road.project(z, -Feel.ROAD_RUMBLE, canvas, bend).x >= 0.0),
 						"세기 %s z=%.2f: 굽은 길이 캔버스 %s 밖" % [bend, z, canvas])
 				last = dx
 				z += 0.05
