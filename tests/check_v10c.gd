@@ -12,6 +12,7 @@
 ## ⑪ 기존 확인 전부는 이 파일 밖 (run_tests + check_*.gd)
 ## ⑫ (U3) 마을 2배·3배·5배 (사무실 포함): 누르는 자리 = 그림에서 투명 여백을 뺀 네모, 캔버스 안, 누르는 자리끼리·위 버튼·구석 줄과 안 겹침,
 ##    간판은 캔버스 안·어느 그림과도·서로 안 겹침, 처음 말풍선 꼬리 끝 = 그 건물 그림 위 가운데·말풍선은 그림과 안 겹침, 그림을 가려도 같은 자리
+## ⑬ (U6 QA 메모) Esc: 겹친 창(돌아왔을 때 요약·NPC 대화·요일 고르기·전화번호부·설정)이 열려 있으면 위 창부터 하나씩 닫고, 없을 때만 한 단계 뒤로
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -88,6 +89,8 @@ func _run() -> void:
 	print("[참고] ⑪ 기존 확인(run_tests + check_*.gd)은 이 파일 밖에서 따로 돌림")
 	await _village_layout()
 	_report("⑫ 마을 2·3·5배 (사무실 포함): 누르는 자리 = 그림 네모(투명 여백 뺌)·캔버스 안·서로 안 겹침, 간판은 그림과 안 겹침, 말풍선 꼬리 = 그림 위, 그림 없어도 같은 자리")
+	await _esc()
+	_report("⑬ Esc: 겹친 창(요약·NPC 대화·요일 고르기·전화번호부·설정)이 있으면 위 창부터 하나씩 닫고 화면은 그대로, 없을 때만 한 단계 뒤로")
 
 	Engine.time_scale = 1.0
 	root.remove_child(m)
@@ -583,3 +586,47 @@ func _report(name: String) -> void:
 		for f in _now:
 			print("      - " + f)
 	_now = []
+
+
+# ---------------- ⑬ Esc (U6 QA 메모) ----------------
+
+func _esc() -> void:
+	await Walk.open_building(self, m, "car_center")
+	_click(m.settings_button.get_global_rect().get_center())   # 진짜 [설정]
+	await _frames(2)
+	var shop_open: bool = m.settings.visible
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	_check(shop_open and not m.settings.visible and m.view == m.View.SHOP, "가게 + 설정: Esc가 설정만 닫아야 (열림 %s → 설정 %s, 화면 %s)" % [shop_open, m.settings.visible, m.view])
+	# 마을 화면(가게 [뒤로])에 다섯 창을 겹쳐 띄움 (전화번호부·설정은 진짜 클릭, 요약·NPC 대화·요일 창은 준비로 바로 띄움)
+	await Walk.open_phone(self, m)
+	_click(m.settings_button.get_global_rect().get_center())
+	await _frames(2)
+	var view0: int = m.view
+	var wins := { "요약": m.popup, "NPC 대화": m.npc_dialog, "요일 창": m.call_dialog, "전화번호부": m.phone, "설정": m.settings }
+	m.popup.open("x", "")
+	m.npc_dialog.visible = true   # 같은 프레임에 Esc (손님 없는 날이라 다음 _process가 닫기 전에)
+	m.call_dialog.visible = true
+	var all_open: bool = wins.values().all(func(w): return w.visible)
+	var closed := []
+	for k in wins.size():
+		_key(KEY_ESCAPE)   # push_input은 바로 처리
+		for name: String in wins:
+			if not closed.has(name) and not wins[name].visible:
+				closed.append(name)
+	_check(all_open and closed == wins.keys() and m.view == view0 and m.is_full(),
+			"Esc %d번: 닫힌 순서 %s (기대 %s, 처음 다 열림 %s), 화면 %s → %s, 큰 화면 %s" % [wins.size(), closed, wins.keys(), all_open, view0, m.view, m.is_full()])
+	_key(KEY_ESCAPE)   # 겹친 창이 없으니 한 단계 뒤로: 마을 → 운전
+	await _frames(2)
+	var back_one: bool = view0 == m.View.VILLAGE and m.view == m.View.DRIVE and m.is_full()
+	_key(KEY_ESCAPE)   # 운전 → 작은 창
+	await _frames(3)
+	_check(back_one and not m.is_full(), "겹친 창을 다 닫은 뒤 Esc: 마을 → 운전 %s, 다시 Esc → 작은 창 %s" % [back_one, not m.is_full()])
+
+
+func _key(code: Key) -> void:
+	for pressed in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.pressed = pressed
+		root.push_input(e)

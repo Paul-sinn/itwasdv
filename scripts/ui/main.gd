@@ -8,7 +8,7 @@
 ##   남는 곳은 검정. 글자·버튼·건물 화면·설정·대화 창은 원래 해상도 층(이 노드 아래)에. 창 크기가 바뀔 때마다 _layout()
 ##   작은 세로 창: 운전 장면(town.gd) + 돈·"×1.0"·아이콘·"+돈". 짧게 누르면 큰 화면, 누른 채 움직이면 옮기기, 오른쪽 클릭 메뉴
 ##   큰 가로 화면: ① 운전(town) → [마을로 가기] → ② 마을(village.gd) → 건물 → ③ 가게(shop.gd, v10c: 왼쪽 NPC·대화창, 오른쪽 메뉴 판).
-##     각 화면 [뒤로], 오른쪽 위 [설정] [작게]. Esc = 한 단계 뒤로 (가게 → 마을 → 운전 → 작은 창). 어느 화면이든 트럭은 계속 달림 (계산은 _process가 매 프레임)
+##     각 화면 [뒤로], 오른쪽 위 [설정] [작게]. Esc = 겹친 창(요약·NPC 대화·요일 창·전화번호부·설정)이 있으면 위 창부터 닫고, 없으면 한 단계 뒤로 (가게 → 마을 → 운전 → 작은 창). 어느 화면이든 트럭은 계속 달림 (계산은 _process가 매 프레임)
 ##   v1~v9의 띠(투명 창·클릭 통과·꼬불길 동네)는 v10a에서 지움 (git에는 남음)
 ## v3: 돈은 정수. 화면 트럭은 연출이고, 자리만 계산 쪽 바퀴 진행(Trip.lap_progress)에서 정한다
 ## v4: 차고 [세팅] 칸 → Setting.try_roll / Setting.choose (굴리기·고르기는 scripts/core/setting.gd)
@@ -414,10 +414,13 @@ func _process(delta: float) -> void:
 	town.set_truck_count(state.trucks.size())
 	for i in state.trucks.size():
 		_advance_truck(i, delta)
-	# 운전 장면 (v10b): 보이는 트럭의 노선·진짜 배수·하는 일·남는 정차 몫·오버부스트·돌발 종류 (여기서만 넣음)
+	# 운전 장면 (v10b): 보이는 트럭의 노선·진짜 배수·하는 일·남는 정차 몫·오버부스트·돌발 종류 (여기서만 넣음).
+	# U6: 다음에 설 곳이 다가오게 구간 진행·서는 곳 수·이번 바퀴 연속 배송 곳 (돌발 종류는 이번 바퀴에 걸렸을 때만: lap_delay > 0)
 	var v := town.view_truck
+	var vt := state.truck(v)
 	town.set_drive(Trip.route_id(state, v), Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
-			Trip.unload_left(balance, state, v), state.truck(v).boost_lap, incident_kinds.get(v, ""))
+			Trip.unload_left(balance, state, v), vt.boost_lap, incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
+			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_chain)
 	_show_long()
 	_show_events(state.take_events())
 	town.set_hud(state.money, t.star, state.driver_level)
@@ -1130,8 +1133,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			village.set_hover(village.building_at(motion.position))
 			return
 	var key := event as InputEventKey
-	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and is_full():   # Esc = 한 단계 뒤로
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and is_full():   # Esc = 겹친 창부터 닫고, 없으면 한 단계 뒤로
 		get_viewport().set_input_as_handled()
+		for w: Control in [popup, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
+			if w.visible:
+				w.visible = false
+				return
 		match view:
 			View.SHOP: show_view(View.VILLAGE)
 			View.VILLAGE: show_view(View.DRIVE)

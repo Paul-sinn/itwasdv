@@ -199,10 +199,14 @@ func _small_window() -> void:
 	_click(m.call_dialog.day_buttons[Master.weekday(m.now_local())].get_global_rect().get_center())
 	await _frames(3)
 	var at_drive: bool = m.view == m.View.DRIVE and m.phone.visible   # v10c U2: 전화 아이콘은 가게를 안 열고 운전 화면 위 전화번호부 + 요일 창
-	_key(KEY_ESCAPE)   # Esc = 한 단계 뒤로: 운전 화면 → 작은 창
+	_key(KEY_ESCAPE)   # Esc는 겹친 창(전화번호부)부터 닫음 (U6 QA 메모)
+	await _frames(2)
+	var book_closed: bool = not m.phone.visible and m.screen.mode == ScreenMode.Mode.FULL
+	_key(KEY_ESCAPE)   # 겹친 창이 없으니 한 단계 뒤로: 운전 화면 → 작은 창
 	await _frames(3)
 	win = Rect2(Vector2.ZERO, Vector2(root.size))
-	_check(at_drive and m.screen.mode == ScreenMode.Mode.SMALL and Visitor.today(m.state) == "magician", "오늘 방문을 고르고 (운전 화면 %s) Esc → 작은 창이 아님" % at_drive)
+	_check(at_drive and book_closed and m.screen.mode == ScreenMode.Mode.SMALL and Visitor.today(m.state) == "magician",
+			"오늘 방문을 고르고 (운전 화면 %s) Esc → 전화번호부만 닫힘 %s, 다시 Esc → 작은 창이 아님" % [at_drive, book_closed])
 	await _until(func(): return town.letter_button.is_visible_in_tree(), 2.0)
 	var letter: Rect2 = town.letter_button.get_global_rect()
 	_check(win.encloses(letter) and town.letter_button.alert, "봉투(느낌표)가 작은 창 안에 없음: %s" % letter)

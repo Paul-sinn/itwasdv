@@ -30,15 +30,23 @@ static func project(z: float, side: float, canvas: Vector2, bend := 0.0) -> Vect
 	return Vector2(canvas.x / 2.0 + side * half_width(z) + curve_dx(z, bend, canvas.y), row_y(z, canvas.y))
 
 
-## 길가 물체 그림 높이 단계: ROAD_SIZE_STEPS 중 64/z를 넘지 않는 가장 큰 것 (가장 작은 단계 아래로는 안 줄임). 마구 늘리지 않음
-static func size_step(z: float) -> int:
+## 길가 물체 그림 높이 단계: ROAD_SIZE_STEPS 중 64 × full/z를 넘지 않는 가장 큰 것 (가장 작은 단계 아래로는 안 줄임). 마구 늘리지 않음.
+## full = 원래 크기(64)로 그리는 거리 (맵 "full_z", 없으면 1. U6 시골 = ROAD_FULL_Z): 그보다 가까우면 그대로, 2배 멀면 1/2 …
+static func size_step(z: float, full := 1.0) -> int:
 	var steps: Array = Feel.ROAD_SIZE_STEPS
 	var top: float = steps.back()
 	var out: int = steps[0]
 	for s: int in steps:
-		if s <= top / z:
+		if s <= top * full / z:
 			out = s
 	return out
+
+
+## 길가 물체 하나의 그림 네모 (캔버스 칸, 왼쪽 위는 정수): 바닥 = 거리 z 줄, 가로는 옆 자리 기준
+## edge 0 = 가운데가 그 자리, +1 = 왼쪽 끝이 그 자리(오른쪽으로 뻗음), −1 = 오른쪽 끝이 그 자리(왼쪽으로 뻗음). 그리기와 확인 ⑲⑳이 같이 씀
+static func item_rect(z: float, side: float, edge: float, size: Vector2, canvas: Vector2, bend := 0.0) -> Rect2:
+	var at := project(z, side, canvas, bend)
+	return Rect2(Vector2(floorf(at.x - size.x * (1.0 - edge) / 2.0), floorf(at.y - size.y)), size)
 
 
 ## 화면 흐름 배수: 진짜 속도 배수 1~3배는 그대로, 3배 넘으면 3배 고정 (UI_PLAN 3.4 [확정])
@@ -62,17 +70,86 @@ static func bands(travel: float) -> Array:
 	return out
 
 
-## 지금 보이는 길가 물체들 [종류, 거리 z, 옆 자리, 번호(색 고르기)], 먼 것부터 (그리는 순서). travel = 지금까지 달린 거리
+## 지금 보이는 길가 물체들 [종류, 거리 z, 옆 자리, 번호(색 고르기), edge(item_rect)], 먼 것부터 (그리는 순서). travel = 지금까지 달린 거리.
+## 맵 "edges"(U6 시골)가 있으면 길 바로 옆 이어지는 조각(edge_row)도 같이
 static func roadside(route: String, travel: float) -> Array:
+	var m := map(route)
 	var out := []
-	for row: Array in map(route)["sides"]:
+	for row: Array in m["sides"]:
 		var every: float = row[2]
 		var k := ceili((travel + Feel.ROAD_NEAR_CLIP - row[3]) / every)
 		while row[3] + k * every - travel <= far():
-			out.append([row[0], row[3] + k * every - travel, row[1], k])
+			out.append([row[0], row[3] + k * every - travel, row[1], k, 0.0])
 			k += 1
+	for row: Array in m.get("edges", []):
+		out.append_array(edge_row(row[1], row[0], travel, m.get("full_z", 1.0)))
 	out.sort_custom(func(a, b): return a[1] > b[1])
 	return out
+
+
+## v10b U6 (배달할 곳이 다가오게 + 길가 다듬기) -----------------------------
+
+## 길 바로 옆 이어지는 조각 한 줄 (시골 가드레일·울타리·돌담): 안쪽 끝이 옆 자리 side에 붙고 바깥으로 뻗음 (edge = side 부호).
+## 종류는 EDGE_SECTION 거리마다 kinds를 번갈아. 자리는 EDGE_STEP 간격 촘촘한 자리 k 중 edge_level(z)의 배수만:
+## 가까우면 촘촘, 멀면 듬성 (멀수록 화면에서 좁아지니까). 단계가 거리에 따라 안 줄어서(단조) 이웃 조각이 늘 위아래로 닿음 (확인 ⑲)
+static func edge_row(kinds: Array, side: float, travel: float, full: float) -> Array:
+	var h := INF   # 가장 낮은 조각 (단계 64) 높이로 간격을 잡음
+	for kind: String in kinds:
+		h = minf(h, Feel.ROAD_ITEM_SIZE[kind].y)
+	var d0 := Feel.EDGE_STEP
+	var out := []
+	var k := ceili((travel + Feel.ROAD_NEAR_CLIP) / d0)
+	while k * d0 - travel <= far():
+		var z := k * d0 - travel
+		var lv := edge_level(z, h, full)
+		if posmod(k, lv) != 0:   # 이 단계의 다음 배수로 (사이 자리는 단계가 더 크거나 같아서 어차피 안 그림)
+			k += lv - posmod(k, lv)
+			continue
+		out.append([kinds[posmod(floori(k * d0 / Feel.EDGE_SECTION), kinds.size())], z, side, k, signf(side)])
+		k += lv
+	return out
+
+
+## 이어지는 조각 간격 단계 (2의 거듭제곱, 최대 64): 간격 L × EDGE_STEP가 앞(가까운) 조각이 위아래로 닿는 간격 안인 가장 큰 L.
+## 닿는 간격은 넉넉한 아래 한계 = (앞 조각 높이 h × EDGE_REACH, 크기 단계가 내려가기 전부터 미리 줄이고 1칸 뺀 것) × z² ÷ B (B = 1/z 1만큼이 화면 몇 칸).
+## 이 한계가 거리에 따라 늘기만 해서 단계도 늘기만 함 → 이웃 사이는 늘 앞 조각 키 안
+static func edge_level(z: float, h: float, full: float) -> int:
+	var b := (float(Feel.SMALL_CANVAS.y) - Feel.HORIZON_Y) / (1.0 - 1.0 / far())   # 두 캔버스 높이는 같음 (270)
+	var lv := 1
+	while lv < 64:
+		var s := 2.0 * lv * Feel.EDGE_STEP
+		var zn := z - s   # 앞 조각이 있을 수 있는 가장 가까운 곳
+		if zn <= 0.0 or s > (h * Feel.EDGE_REACH * minf(1.0, full / (2.0 * zn)) - 1.0) * zn * zn / b:
+			break
+		lv *= 2
+	return lv
+
+
+## 다음에 설 곳 (lap_stop_progress 값): 곳 번호 h (연속 배송으로 안 서는 곳은 건너뜀), 마지막 곳 뒤 돌발 휴게소는 n + 0.5, 없으면 −1.
+## p = Trip.lap_stop_progress, n = Trip.stops, chain = 이번 바퀴 연속 배송 (TruckState.lap_chain, 곳 k = chain[k − 1] == 1이면 안 섬),
+## rest = 이번 바퀴 졸음운전 돌발 (휴게소에 섬. 펑크는 갓길이라 다가오는 곳 없음)
+static func stop_at(p: float, n: int, chain: PackedByteArray, rest: bool) -> float:
+	for h in range(floori(p) + 1, n + 1):
+		if h > chain.size() or chain[h - 1] == 0:
+			return float(h)
+	return n + 0.5 if rest and p < n + 0.5 else -1.0
+
+
+## 다음에 설 곳까지 남은 몫: 집·창고는 구간 하나 = 1, 휴게소는 복귀 길 반(n → n + 0.5) = 1. 안 서는 곳 너머면 1보다 큼 (아직 안 보임).
+## 설 곳이 없으면 −1
+static func stop_left(p: float, n: int, chain: PackedByteArray, rest: bool) -> float:
+	var at := stop_at(p, n, chain, rest)
+	if at < 0.0:
+		return -1.0
+	return (at - p) / (0.5 if at > n else 1.0)
+
+
+## 남은 몫 → 서는 곳 거리: 1이면 STOP_FROM_Z (지평선 쪽), 0이면 STOP_Z (트럭 옆). 1/z(화면 높이)로 고르게 → 화면에서 고르게 다가옴.
+## 0~1 밖이면 INF (안 보임)
+static func stop_z(left: float) -> float:
+	if left < 0.0 or left > 1.0:
+		return INF
+	return 1.0 / lerpf(1.0 / Feel.STOP_Z, 1.0 / Feel.STOP_FROM_Z, left)
 
 
 ## v10b U2 ---------------------------------------------------------------

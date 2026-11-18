@@ -61,6 +61,12 @@ const ROAD_FLOW_CAP := 3.0          ## 진짜 배수가 이걸 넘으면 화면 
 const ROAD_SEGMENT := 0.4           ## 길 줄무늬 띠 하나 길이 (거리)
 const ROAD_NEAR_CLIP := 0.5         ## 길가 물체를 이보다 가까우면 지움 (1보다 작아서 그 전에 캔버스 아래로 나감)
 const ROAD_SIZE_STEPS := [8, 16, 32, 64]   ## 길가 물체 그림 높이 단계 (UI_PLAN 8.1). 거리에 맞는 단계를 고름, 마구 늘리지 않음
+## v10b U6 [초안] 시골 길가(맵 "full_z")가 원래 크기(단계 64)로 그려지는 거리. 그보다 가까우면 그대로, 2배 멀면 1/2, 4배 멀면 1/4.
+## 목표 그림 오른쪽 집 바닥 y≈135 (거리 약 3.9)·벚꽃 바닥 y≈153 (약 2.8)이 원래 크기. 주택가·고속도로 도형은 1 (U2 그대로)
+const ROAD_FULL_Z := 4.0
+const EDGE_STEP := 0.08             ## [초안] 이어지는 길가 조각(가드레일·울타리·돌담)의 가장 촘촘한 자리 간격 (거리. 트럭 앞 줄에서 조각 높이만큼)
+const EDGE_REACH := 0.5             ## [초안] 이웃 조각이 위아래로 떨어질 수 있는 최대 = 조각 높이의 이만큼 (1 = 딱 닿음. 작을수록 겹쳐 이어진 띠처럼)
+const EDGE_SECTION := 6.0           ## [초안] 이어지는 조각이 한 종류로 이어지는 거리 (1배 흐름 20초). 그다음 다른 종류로 번갈아
 const ROAD_RUMBLE := 1.07           ## [초안] 길 가장자리 띠(시골은 흰 줄) 바깥 끝 (길 반폭의 몇 배. 목표 그림 흰 줄 약 6칸)
 const ROAD_DASH_WIDTH := 8.0        ## [초안] 가운데 점선 폭 (캔버스 아래 끝에서. 멀수록 가늘게. 목표 그림 약 9)
 ## 길 커브 (UI_PLAN 3.3 [확정] 완만하게, 가끔. 직선이 대부분). Road.curve·curve_dx. 트럭 줄(TRUCK_REAR_BOTTOM)과 그 아래는 안 밀림
@@ -95,8 +101,12 @@ const ROAD_MAPS := {
 		"road": [Color(0.44, 0.38, 0.45), Color(0.41, 0.35, 0.42)], "rumble": [Color(0.95, 0.93, 0.88), Color(0.95, 0.93, 0.88)],
 		"house": [Color(0.90, 0.82, 0.66), Color(0.86, 0.64, 0.52)], "roof": Color(0.80, 0.38, 0.22),
 		"tree": [Color(0.24, 0.50, 0.26), Color(0.96, 0.74, 0.82)], "wall": Color(0.48, 0.46, 0.44), "bush": Color(0.36, 0.58, 0.28),
-		"sides": [["guardrail", -1.25, 0.6, 0.0], ["fence", -1.9, 0.7, 0.3], ["bush", -1.5, 2.3, 1.6], ["tree", -2.3, 1.7, 0.0], ["tree", -3.5, 2.9, 0.8],
-			["fence", 1.3, 0.7, 0.2], ["bush", 1.25, 1.9, 0.9], ["wall", 1.75, 2.5, 1.0], ["house", 2.6, 5.0, 0.4], ["tree", 3.6, 3.3, 1.8]],
+		## U6: 집·큰 나무는 원래 크기로 보이게 (full_z) 길에서 조금 떨어져, 가드레일·울타리·돌담은 길 바로 옆에 이어서 (edges)
+		"full_z": ROAD_FULL_Z,
+		"sides": [["tree", -2.0, 3.1, 0.6], ["tree", -2.9, 4.3, 2.2], ["bush", -2.5, 2.7, 1.2],
+			["house", 2.4, 6.0, 0.4], ["tree", 3.3, 3.7, 3.4], ["bush", 2.0, 2.3, 1.9]],
+		## 이어지는 조각 줄 [안쪽 끝 자리 (길 반폭의 몇 배), 구간마다 번갈아 쓰는 종류] (목표 그림: 왼쪽 가드레일 → 울타리, 오른쪽 울타리 → 돌담)
+		"edges": [[-1.12, ["guardrail", "fence"]], [1.12, ["fence", "wall"]]],
 		"sky_art": "res://art/style/sky_rural.png",
 		"art": { "tree": ["res://art/style/tree_green.png", "res://art/style/tree_cherry.png"], "house": ["res://art/style/house_orange.png"],
 			"guardrail": ["res://art/style/guardrail.png"], "fence": ["res://art/style/fence_wood.png"],
@@ -135,8 +145,10 @@ const LIGHT_STREAK_WIDTH := 3.0                ## 단계 3: 브레이크등에�
 const EXHAUST_PUFFS := 3                       ## 배기 연기 덩이 (움직이는 동안 늘)
 const EXHAUST_SECONDS := 0.9                   ## 연기 덩이 하나가 사라지기까지
 const STOP_Z := 2.0                            ## 서는 곳(집·창고·휴게소)이 놓이는 거리 (트럭 오른쪽 앞)
-const STOP_SIDE := 1.35                        ## 서는 곳 옆 자리 (길 반폭의 몇 배, 오른쪽). 길이 넓어져서 1.6 → 1.35: 서는 집이 작은 창 안에 다 들어오게
-const CHAIN_GAP := 0.7                         ## 연속 배송 옆집: 서는 곳보다 이만큼 먼 거리
+const STOP_SIDE := ROAD_RUMBLE                 ## U6: 서는 곳 안쪽(왼쪽) 끝 자리 = 흰 줄 바로 바깥, 오른쪽으로 뻗음 (주택가 도형 집은 작은 창 안, 시골 그림 집은 원래 크기라 오른쪽이 잘림)
+const STOP_FROM_Z := 15.0                      ## [초안] U6: 다음에 설 곳이 처음 보이는 거리 (지평선 쪽. Road.far()보다 작게). 구간을 달린 몫만큼 STOP_Z로 다가옴
+const STOP_DOOR := 0.4                         ## [초안] U6: 기사가 가는 문 앞 = 서는 곳 그림 왼쪽 끝에서 폭의 이만큼 (집 그림 문 자리)
+const CHAIN_GAP := 1.5                         ## 연속 배송 옆집: 서는 곳보다 이만큼 먼 거리 (U6: 원래 크기 집끼리 덜 겹치게 0.7 → 1.5)
 const CHAIN_RUN_SECONDS := 1.2                 ## 기사가 옆집까지 뛰어갔다 오는 초
 const WALK_SECONDS := 1.6                      ## 배달 모습 0: 기사가 문 앞까지 갔다 오는 한 번
 const THROW_SECONDS := 0.7                     ## 배달 모습 1·2: 상자 던지기 한 번
