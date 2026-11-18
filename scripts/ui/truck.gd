@@ -8,12 +8,16 @@ extends Node2D
 const Feel = preload("res://scripts/ui/feel.gd")
 
 const CAB_RATIO := 0.32      ## 옆모습 운전석 폭 / 트럭 폭
+## v10b 뒷모습 그림 (UI_PLAN 8.1: 64x64 캔버스, 바닥 가운데 정렬, 늘리지 않음). Godot는 .aseprite를 못 읽어서 PNG만.
+## 새로 넣은 PNG는 에디터를 열거나 --import를 한 번 해야 읽힘. 없으면 도형
+const ART_PATH := "res://art/style/truck_back_base.png"
 const SMOKE_SPREAD := 10.0   ## 퍼짐 연기가 처음 옆으로 흩어지는 폭 (캔버스 픽셀)
 
 var boosting := false  ## 오버부스트가 걸린 바퀴 (트럭 뒤 불꽃)
 var box_color := Feel.COLOR_TRUCK_BOX   ## 짐칸 색 (v7a: 보조 트럭은 색만 다름. base_color)
 var wrap := ""         ## 입힌 랩핑 id ("" = 없음). 뒷모습은 짐칸 색만 (무늬는 옆모습 미리 보기)
 var step := -1         ## 사이드 스텝 등급 (−1 = 아직 안 열림, 0 순정 … 레이싱 이상이면 파워게이트)
+var art: Texture2D = load_art(ART_PATH)   ## 뒷모습 그림 (null = 도형으로)
 
 var _smoke: Array[Vector2] = []   ## 퍼짐 연기 덩이들: (x 흔들림, 나온 뒤 지난 초)
 
@@ -50,6 +54,11 @@ func smoke_burst(count: int) -> void:
 		_smoke.append(Vector2(randf_range(-SMOKE_SPREAD, SMOKE_SPREAD), randf_range(0.0, 0.5)))
 
 
+## 뒷모습 그림 파일이 있으면 그 그림, 없으면 null (도형)
+static func load_art(path: String) -> Texture2D:
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
 ## 짐칸 뒷면 사각형 (노드 자기 좌표: (0,0) = 바퀴 바닥 가운데)
 static func rear_box() -> Rect2:
 	var s := Feel.TRUCK_REAR_SIZE
@@ -58,8 +67,15 @@ static func rear_box() -> Rect2:
 
 ## 트럭 그림이 차지하는 사각형 (캔버스 좌표, 떨림·불꽃 빼고). "+돈"을 이 위에 띄움
 func body_rect() -> Rect2:
+	if art != null:
+		return Rect2(position + _art_at(), art.get_size())
 	var r := rear_box()
 	return Rect2(position + r.position, Vector2(r.size.x, r.size.y + Feel.WHEEL_RADIUS * 1.2))
+
+
+## 그림 왼쪽 위 (노드 자기 좌표): 바닥 가운데 정렬, 정수 칸
+func _art_at() -> Vector2:
+	return Vector2(-floorf(art.get_width() / 2.0), -art.get_height())
 
 
 ## 연기가 퍼지는 사각형 (캔버스 좌표). 연기가 없으면 크기 0
@@ -224,10 +240,30 @@ func _update_smoke(delta: float) -> void:
 			_smoke.remove_at(i)
 
 
-## 뒷모습: 바퀴 두 개 → 사이드 스텝 발판 → 짐칸(랩핑 색) → 범퍼·브레이크등 → 파워게이트 판 → 불꽃 → 연기
+## 뒷모습: 그림 파일(art) 또는 도형(_draw_shapes) → 불꽃 → 연기
 func _draw() -> void:
 	draw_set_transform(_shake_offset)
 	var box := rear_box()
+	if art != null:   # 그림 하나 (랩핑·발판·브레이크등 층은 그림이 나뉜 뒤에)
+		draw_texture(art, _art_at())
+	else:
+		_draw_shapes(box)
+	if flaming():   # 배기구(왼쪽 아래)에서 아래로 뻗는 세모 두 겹
+		var len := Feel.FLAME_LENGTH * randf_range(Feel.FLAME_FLICKER_MIN, Feel.FLAME_FLICKER_MAX)
+		var at := Vector2(box.position.x + 6.0, box.end.y)
+		for k: Array in [[1.0, 1.0, Feel.COLOR_FLAME], [Feel.FLAME_CORE_LENGTH, Feel.FLAME_CORE_WIDTH, Feel.COLOR_FLAME_CORE]]:
+			var half: float = Feel.FLAME_WIDTH * k[1] / 2.0
+			draw_colored_polygon(PackedVector2Array([at + Vector2(-half, 0), at + Vector2(-half * 0.3, len * k[0] * 0.5), at + Vector2(half, 0)]), k[2])
+	var origin := _smoke_origin()
+	for puff in _smoke:   # 연기: 짐칸 위에서 올라가며 커지고 흐려짐
+		var t := puff.y / Feel.SMOKE_LIFE
+		var color := Feel.COLOR_SMOKE
+		color.a *= 1.0 - t
+		draw_circle(origin + Vector2(puff.x * (1.0 + t * 3.0), -Feel.SMOKE_RISE * t), lerpf(Feel.SMOKE_SIZE.x, Feel.SMOKE_SIZE.y, t), color)
+
+
+## 도형 뒷모습 (그림 파일이 없을 때): 바퀴 두 개 → 사이드 스텝 발판 → 짐칸(랩핑 색) → 범퍼·브레이크등 → 파워게이트 판
+func _draw_shapes(box: Rect2) -> void:
 	var wr := Feel.WHEEL_RADIUS
 	for x: float in [box.position.x + wr, box.end.x - wr * 3.0]:
 		draw_rect(Rect2(x, -wr * 2.0, wr * 2.0, wr * 2.0), Feel.COLOR_WHEEL)
@@ -249,15 +285,3 @@ func _draw() -> void:
 		var gate := Rect2(box.position.x + 4.0, box.end.y, box.size.x - 8.0, Feel.STEP_BAR * 1.5)
 		draw_rect(gate, Feel.COLOR_STEP)
 		draw_rect(Rect2(gate.position, Vector2(gate.size.x, Feel.STEP_BAR * Feel.STEP_EDGE)), Feel.SETTING_GRADE_COLORS[step])
-	if flaming():   # 배기구(왼쪽 아래)에서 아래로 뻗는 세모 두 겹
-		var len := Feel.FLAME_LENGTH * randf_range(Feel.FLAME_FLICKER_MIN, Feel.FLAME_FLICKER_MAX)
-		var at := Vector2(box.position.x + 6.0, box.end.y)
-		for k: Array in [[1.0, 1.0, Feel.COLOR_FLAME], [Feel.FLAME_CORE_LENGTH, Feel.FLAME_CORE_WIDTH, Feel.COLOR_FLAME_CORE]]:
-			var half: float = Feel.FLAME_WIDTH * k[1] / 2.0
-			draw_colored_polygon(PackedVector2Array([at + Vector2(-half, 0), at + Vector2(-half * 0.3, len * k[0] * 0.5), at + Vector2(half, 0)]), k[2])
-	var origin := _smoke_origin()
-	for puff in _smoke:   # 연기: 짐칸 위에서 올라가며 커지고 흐려짐
-		var t := puff.y / Feel.SMOKE_LIFE
-		var color := Feel.COLOR_SMOKE
-		color.a *= 1.0 - t
-		draw_circle(origin + Vector2(puff.x * (1.0 + t * 3.0), -Feel.SMOKE_RISE * t), lerpf(Feel.SMOKE_SIZE.x, Feel.SMOKE_SIZE.y, t), color)

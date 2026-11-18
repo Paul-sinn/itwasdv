@@ -45,18 +45,58 @@ const BIG_TEXT_PER_SCALE := 0.55
 const HORIZON_Y := 120.0                   ## 지평선 (하늘 아래 끝)
 const ROAD_TOP_WIDTH := 16.0               ## 지평선에서 길 폭
 const ROAD_BOTTOM_WIDTH := 150.0           ## 화면 아래 끝에서 길 폭
-const ROAD_DASH := Vector2(3, 14)          ## 가운데 점선 하나 (폭, 길이)
-const ROAD_DASH_GAP := 14.0
-const ROAD_DASH_SPEED := 30.0              ## 점선이 다가오는 빠르기 (캔버스 픽셀/초. 진짜 배수는 v10b)
-const TRUCK_REAR_SIZE := Vector2(48, 40)   ## 트럭 뒷모습 짐칸 (폭, 높이)
+const TRUCK_REAR_SIZE := Vector2(48, 40)   ## 트럭 뒷모습 짐칸 (폭, 높이). 그림 파일(truck.gd ART_PATH)이 있으면 그 크기 그대로
 const TRUCK_REAR_BOTTOM := 262.0           ## 트럭 바퀴 바닥 (캔버스 y)
 const PAYOUT_ABOVE_TRUCK := 6.0            ## "+돈"이 트럭 위 몇 칸에서 떠오르나
 const COLOR_SKY := Color(0.42, 0.62, 0.86)
-const COLOR_HILL := Color(0.30, 0.52, 0.36)
 const COLOR_TRUCK_LIGHT := Color(0.95, 0.20, 0.18)   ## 뒷모습 브레이크등
 const DRIVE_HUD_POS := Vector2(6, 4)       ## 왼쪽 위 글자 줄 (캔버스 좌표)
 const DRIVE_ICON_RIGHT_TOP := Vector2(-4, 4)   ## 아이콘 줄 오른쪽 위 (캔버스 오른쪽 끝에서). 큰 화면은 위 버튼 줄 아래로
 const DRIVE_BOTTOM_LEFT := Vector2(6, -6)  ## 왼쪽 아래 글자 (다음 할 일·장거리, 캔버스 아래 끝에서)
+
+# --- v10b: 가짜 3D 길 (road.gd → town.gd Picture). 거리 1 = 캔버스 아래 끝. 지평선·길 폭·트럭 자리는 위 v10a 줄 ---
+const ROAD_FLOW_SPEED := 0.3        ## [초안] 기본 흐름 속도: 배수 1배일 때 길이 다가오는 빠르기 (거리/초)
+const ROAD_FLOW_CAP := 3.0          ## 진짜 배수가 이걸 넘으면 화면 흐름은 여기서 고정 (UI_PLAN 3.4 [확정])
+const ROAD_SEGMENT := 0.4           ## 길 줄무늬 띠 하나 길이 (거리)
+const ROAD_NEAR_CLIP := 0.5         ## 길가 물체를 이보다 가까우면 지움 (1보다 작아서 그 전에 캔버스 아래로 나감)
+const ROAD_SIZE_STEPS := [8, 16, 32, 64]   ## 길가 물체 그림 높이 단계 (UI_PLAN 8.1). 거리에 맞는 단계를 고름, 마구 늘리지 않음
+const ROAD_RUMBLE := 1.1            ## 길 가장자리 띠 바깥 끝 (길 반폭의 몇 배)
+const ROAD_DASH_WIDTH := 3.0        ## 가운데 점선 폭 (캔버스 아래 끝에서. 멀수록 가늘게)
+const ROAD_GUARDRAIL := 1.25        ## 고속도로 가드레일 자리 (길 반폭의 몇 배)
+const ROAD_GUARDRAIL_HEIGHT := 6.0  ## 가드레일 높이 (캔버스 아래 끝에서)
+const COLOR_ROAD_DARK := Color(0.45, 0.48, 0.53)   ## 줄무늬 어두운 띠 (밝은 띠는 COLOR_ROAD)
+const COLOR_RUMBLE := [Color(0.80, 0.24, 0.22), Color(0.92, 0.92, 0.90)]   ## 가장자리 띠 (짝수 띠, 홀수 띠)
+const COLOR_GUARDRAIL := Color(0.78, 0.80, 0.82)
+const COLOR_SIGN := Color(0.16, 0.50, 0.30)        ## 고속도로 표지판
+const COLOR_WAREHOUSE := Color(0.58, 0.56, 0.52)   ## 나들목 창고
+const COLOR_TRUNK := Color(0.36, 0.24, 0.16)
+## 길가 물체 크기 (단계 64일 때. 작은 단계는 같은 비율로 줄임. UI_PLAN 8.1 초안)
+const ROAD_ITEM_SIZE := { "tree": Vector2(40, 64), "house": Vector2(64, 64), "sign": Vector2(32, 48), "warehouse": Vector2(64, 64) }
+## 맵 3개 (Trip.route_id, UI_PLAN 3.7). 하늘·먼 곳·땅·길가만 다르고 길·트럭은 같음.
+## far_shape "peaks" = 산 세모 / "blocks" = 먼 지붕 줄, far = [색, 높이, 캔버스 180칸에 몇 개].
+## sides = 길가 묶음 [종류, 옆 자리 (길 반폭의 몇 배, − 왼쪽), 간격 (거리), 처음 자리]. house·tree 색은 번호대로 돌아가며
+const ROAD_MAPS := {
+	"town": {   # 시골: 나무(벚꽃)·산·집 몇 채
+		"sky": Color(0.50, 0.72, 0.92), "far_shape": "peaks", "far": [Color(0.36, 0.56, 0.44), 26.0, 3],
+		"grass": [Color(0.38, 0.62, 0.30), Color(0.34, 0.57, 0.27)], "guardrail": false,
+		"house": [Color(0.90, 0.82, 0.66), Color(0.86, 0.64, 0.52)], "roof": Color(0.62, 0.28, 0.24),
+		"tree": [Color(0.24, 0.50, 0.26), Color(0.96, 0.74, 0.82)],
+		"sides": [["tree", -1.5, 1.6, 0.0], ["tree", 1.5, 2.2, 0.9], ["house", -2.6, 5.0, 2.5], ["house", 2.8, 7.0, 0.4]],
+	},
+	"city": {   # 주택가: 집이 촘촘
+		"sky": Color(0.62, 0.74, 0.88), "far_shape": "blocks", "far": [Color(0.52, 0.56, 0.64), 14.0, 9],
+		"grass": [Color(0.62, 0.62, 0.60), Color(0.57, 0.57, 0.55)], "guardrail": false,
+		"house": [Color(0.92, 0.86, 0.72), Color(0.70, 0.80, 0.88), Color(0.88, 0.70, 0.62), Color(0.80, 0.84, 0.70)],
+		"roof": Color(0.40, 0.30, 0.34), "tree": [Color(0.26, 0.48, 0.28)],
+		"sides": [["house", -1.7, 1.2, 0.0], ["house", 1.7, 1.2, 0.6], ["house", 3.4, 1.6, 0.3], ["tree", -3.2, 3.0, 1.5]],
+	},
+	"long": {   # 고속도로: 가드레일·표지판·먼 산, 집 없음, 나들목 창고
+		"sky": Color(0.56, 0.70, 0.90), "far_shape": "peaks", "far": [Color(0.40, 0.48, 0.62), 40.0, 2],
+		"grass": [Color(0.42, 0.56, 0.32), Color(0.38, 0.51, 0.29)], "guardrail": true,
+		"house": [], "roof": Color(0.40, 0.30, 0.34), "tree": [Color(0.26, 0.48, 0.28)],
+		"sides": [["sign", 1.6, 12.0, 3.0], ["warehouse", -2.2, 30.0, 8.0]],
+	},
+}
 
 # --- v10a: 마을 화면 (캔버스 480x270 좌표) ---
 ## 건물 자리: 정비소·튜닝숍·랩핑샵·물류센터 + 창업 뒤 사무실 (UI_PLAN 5.4). 마우스 올리면 빛남 + 이름표

@@ -428,6 +428,9 @@ func _process(delta: float) -> void:
 	town.set_truck_count(state.trucks.size())
 	for i in state.trucks.size():
 		_advance_truck(i, delta)
+	# 운전 장면 길: 보이는 트럭의 노선(맵)·속도 배수 (v10b. 이 둘은 여기서만 넣음)
+	town.picture.route = Trip.route_id(state, town.view_truck)
+	town.picture.mult = 1.0   # shortcut: 배수 임시 1.0 (Trip.speed_mult는 v10b C1이 만드는 중), U2에서 Trip.speed_mult(balance, state, town.view_truck)로
 	_show_long()
 	_show_events(state.take_events())
 	town.set_hud(state.money, t.star, state.driver_level)
