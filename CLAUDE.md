@@ -124,6 +124,8 @@ PowerShell (사용자 터미널): 어느 폴더에서든 그대로 복사해서 
 
 # v10a 창 틀 (큰 화면 정수배 표, 작은 창 자리·끌기 판정, 작은 창 ↔ 큰 화면 200번, 운전 → 마을 → 건물 흐름, 글자 층, 띠가 안 남음)
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v10a.gd
+# v10b 운전 화면 (가짜 3D 길 투영, 흐름 3배 고정, 배수 글자, 속도 단계, 배달 모습, 맵 3개, 돌발·연속 배송 그림, 트럭 그림 파일)
+& "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v10b.gd
 
 # v9c (새 옵션 4개 이름·꼬리표, 확률 목록, 사무실 [자동 / 주택가 / 장거리] + 추천, 순위표 트럭 수, 돌발 상황 알림, 연속 배송 "+돈")
 & "C:\Users\PAUL SHIN\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.3-stable_win64_console.exe" --headless --path "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwasdv" -s tests/check_v9c.gd
@@ -173,6 +175,11 @@ python -I -X utf8 "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwas
 - 프로젝트 안의 `.csv`는 Godot가 번역 파일로 가져간다 → 기록 파일은 `.gdignore`가 있는 폴더(`tests/soak_logs`)에
 
 ## 현재 작업
+**2026-11-17 v10b (가짜 3D 운전 화면, 사용자 답 7) 끝:** 가지 `prototype-v10b`. 테스트 248개 + 화면 없는 확인 19개 전부 통과, QA 통과 62 / 실패 0 (`_reports/qa_v10b.md`). 지시서 `docs/PROTOTYPE_V10B.md`. **`itwasdv` 폴더는 그대로.**
+- 넣은 것: `scripts/ui/road.gd`(가짜 3D 길, 순수 함수), 맵 3개(시골·주택가·고속도로, 도형·색), 진짜 속도 배수 글자(`Trip.speed_mult`), 화면 흐름 3배 고정, 속도 단계 0~3, 배달 모습 4단계(`Trip.phase`·`unload_left`), 돌발 2종·연속 배송 그림, 순위 글자에서 지역 이름 뺌. 숫자는 전부 `feel.gd` [초안]
+- 트럭 그림: `art/style/truck_back_base.png`가 있으면 그 그림, 없으면 도형 (**지금은 파일이 없어 도형**. PNG만 읽고, 새로 넣으면 `--import` 한 번)
+- 안 한 것: 진짜 창 확인(v10a·v10b 둘 다 한 번도 안 봄), 플레이 테스트, 로고 층, 길 굽이, 작은 창 프레임 제한(코드에 없음). 다음은 v10c(마을 + 가게). 정할 것은 바깥 `QUESTIONS.md` Q36
+
 **2026-11-17 v9c + v10a (사용자 답 6: 노선 옵션 4개·돌발 상황·노선 자동 / 화면 구조 1단계 = 창 틀) 끝:** 가지 `prototype-v10a`. 테스트 + 화면 없는 확인 18개 전부 통과, QA는 `_reports/qa_v10a.md`. 지시서 `docs/PROTOTYPE_V9C.md`, `docs/PROTOTYPE_V10A.md`. **`itwasdv` 폴더는 그대로.**
 - v10a에서 넣은 것 (화면만): **띠 모드를 지움.** 작은 세로 창(180×270 캔버스 1배·2배, 오른쪽 아래, 끌어 옮김, 자리 저장) ↔ 가로 큰 화면(480×270 캔버스 정수배, 남는 곳 검정): 운전 화면 → [마을로 가기] → 마을(`village.gd`) → 지금 건물 화면 그대로. 그림은 전부 도형. **진짜 창으로 아직 한 번도 안 봄** (`check_window.ps1`은 쓰기만 함)
 - v9c에서 넣은 것: 노선 옵션 4개(`long_fare`·`city_fare`·`chain`·`rest_pass`), 장거리 돌발 상황(`routes.long.incidents`, 시간만 늦어짐), 노선 스위치 자동(기본)/주택가/장거리 (`Trip.route_mode`·`best_route`·`route_income`), 순위표 라이벌 트럭 수, 저장 형식 15, json 0.25
