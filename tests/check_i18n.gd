@@ -1,6 +1,6 @@
 ## v3 U1 완료 기준 자동 확인: 번역 파일 · 돈 표기 · 강화 단계 "+N" 표기
 ## ① locale/strings.csv와 번역 파일(locale/*.translation)이 같은가 (ko·en 칸이 비지 않음)
-## ② 코드가 쓰는 키가 ko·en 모두 번역되나 (키 그대로 나오면 실패). ko·en이 아닌 언어(ja)는 en으로
+## ② 코드가 쓰는 키가 ko·en 모두 번역되나 (키 그대로 나오면 실패. 이름·번호로 만들어 쓰는 키도: 세팅·퀘스트·능력치·명장·요일·가게 대화). ko·en이 아닌 언어(ja)는 en으로
 ## ③ scripts/ui/에 한글 화면 글자가 코드에 직접 안 남음 (로그 push_warning/push_error는 뺌)
 ## ④ Fmt.money 예시가 ko·en 표기 규칙대로
 ## ⑤ ★와 "N강" 표기가 코드·번역 파일에 없음
@@ -24,6 +24,7 @@ const Setting = preload("res://scripts/core/setting.gd")
 const Ability = preload("res://scripts/core/ability.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
+const Shop = preload("res://scripts/ui/shop.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_i18n_save.json"
@@ -72,6 +73,11 @@ func _run() -> void:
 	for d in 7:
 		code_keys["DAY_%d" % d] = true
 		code_keys["DAY_SHORT_%d" % d] = true
+	# 가게 대화창 키는 가게 그림 이름·번호로 만들어 씀 (shop.gd: SHOP_TALK_<이름>_<번호>, SHOP_ASK_<이름>)
+	for art: String in Shop.ART_NAMES.values():
+		code_keys["SHOP_ASK_" + art.to_upper()] = true
+		for n in Shop.TALK_COUNT:
+			code_keys["SHOP_TALK_%s_%d" % [art.to_upper(), n + 1]] = true
 	_check_keys(code_keys)
 	_check_money()
 	await _check_screen_ko()
@@ -159,7 +165,7 @@ func _check_keys(keys: Dictionary) -> void:
 				bad.append("%s %s → '%s'" % [locale, key, got])
 	for x in bad:
 		print("    " + x)
-	_report(bad.is_empty() and keys.size() > 10, "코드가 쓰는 키 %d개(세팅 부품·옵션·등급, 다음 할 일 이름·설명 포함)가 ko·en 모두 번역됨 (ja는 en으로)" % keys.size())
+	_report(bad.is_empty() and keys.size() > 10, "코드가 쓰는 키 %d개(세팅 부품·옵션·등급, 다음 할 일 이름·설명, 가게 대화 SHOP_TALK·SHOP_ASK 포함)가 ko·en 모두 번역됨 (ja는 en으로)" % keys.size())
 	var unused := PackedStringArray()
 	for key: String in _csv:
 		if not keys.has(key):
