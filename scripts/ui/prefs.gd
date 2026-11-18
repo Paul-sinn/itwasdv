@@ -12,12 +12,14 @@ const DEFAULTS := {
 	"ui/locale": "",             ## "" = 안 골랐음 → PC 언어 (한국어가 아니면 English)
 	"ui/number_style": "auto",   ## auto = 언어 따라, ko = 만·억, en = K·M (그 언어 번역의 돈 단위를 씀)
 	"ui/notices": true,          ## 끄면 알림 글이 안 뜸 (아이콘·"+돈"은 그대로)
+	"ui/reduce_motion": false,   ## v10d 움직임 줄이기: 켜면 속도 단계 효과·흔들림·번쩍임 끔, 길 흐름 1배 (UI_PLAN 9.2)
 }
 ## 고를 수 있는 값. 여기 없는 값(손으로 고친 파일)은 기본값으로 읽는다
 const CHOICES := {
 	"ui/locale": ["ko", "en"],
 	"ui/number_style": ["auto", "ko", "en"],
 	"ui/notices": [true, false],
+	"ui/reduce_motion": [true, false],
 }
 
 static var _values := {}   ## 파일에서 읽은 맞는 값만 (없으면 기본값)

@@ -4,6 +4,8 @@
 ##
 ## 작은 창 (UI_PLAN 4장): 돈 + 속도 배수("×3.6", v10b: Trip.speed_mult, 오버부스트 바퀴는 반짝임) + 편지봉투·전화 아이콘 + 트럭 위 "+돈". 트럭은 늘 본차(1호차)
 ## v10b U2: 속도 단계 효과·배달 모습·돌발(갓길·휴게소 + 말풍선)·연속 배송 그림 (Picture.acts). 말풍선 글자는 원래 해상도 층
+## v10d 움직임 줄이기 (Prefs ui/reduce_motion): 그림은 배수 1로 쳐서 길 흐름 1배·속도 단계 효과(바람선·잔상·터보·속도선·빛줄기) 없음,
+##   오버부스트 배수 글자 반짝임도 끔. 배수 글자("×3.6")는 진짜 배수 그대로
 ## 큰 운전 화면 (UI_PLAN 5.3): 왼쪽 위 "+N"·돈·"Lv.N"·점·"N위"·"급송 N건 남음", 그 아래 시간당 수입·배수,
 ##   위쪽 가운데 트럭 탭(2대 이상), 오른쪽 위 아이콘(위 버튼 줄 아래) + 그 왼쪽 알림, 왼쪽 아래 다음 할 일·"장거리 배송 중"
 ## 마을·가게 화면에서는 돈 줄과 알림만 (아이콘은 마을까지. 가게는 오른쪽에 건물 화면이 있어 알림을 왼쪽 절반에)
@@ -34,7 +36,7 @@ const PAY_COLORS := { "large": Feel.COLOR_PAYOUT_LARGE, "vip": Feel.COLOR_PAYOUT
 class Picture extends Node2D:
 	var canvas := Vector2(Feel.SMALL_CANVAS)
 	var route := "town"   ## 보이는 트럭의 노선 (Trip.route_id)
-	var mult := 1.0       ## 보이는 트럭의 진짜 속도 배수 (Trip.speed_mult)
+	var mult := 1.0       ## 그리는 속도 배수 = 보이는 트럭의 진짜 배수 (Trip.speed_mult). 움직임 줄이기면 1까지
 	var phase := "drive"  ## 보이는 트럭이 지금 하는 일 (Trip.phase)
 	var delivery := 0     ## 배달 모습 0~3 (Road.delivery_stage)
 	var travel := 0.0     ## 지금까지 달린 거리 (연출. 진짜 시간)
@@ -83,10 +85,10 @@ class Picture extends Node2D:
 		var h := int(at)
 		_ahead_chain = at <= places and h >= 1 and h < chain.size() and chain[h] == 1   # 곳 h+1이 곳 h에서 같이 (안 섬)
 		route = r
-		mult = m
+		mult = minf(m, 1.0) if Prefs.get_value("ui/reduce_motion") else m
 		phase = p
 		delivery = d
-		acts = Road.acts(m, p, d, incident, r, _chain_left > 0.0)
+		acts = Road.acts(mult, p, d, incident, r, _chain_left > 0.0)
 
 	## 연속 배송 이벤트: 기사가 옆집까지 뛰어감
 	func chain_run() -> void:
@@ -597,7 +599,7 @@ func show_chain(which := 0) -> void:
 
 ## 오버부스트 바퀴: 배수 글자 반짝임 (진짜 시간)
 func _process(_delta: float) -> void:
-	var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * Feel.MULT_SPARKLE_HZ) if _boosting else 0.0
+	var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * Feel.MULT_SPARKLE_HZ) if _boosting and not Prefs.get_value("ui/reduce_motion") else 0.0
 	_speed_label.modulate = Color.WHITE.lerp(Feel.COLOR_FLAME, k)
 
 

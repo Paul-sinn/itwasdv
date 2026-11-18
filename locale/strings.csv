@@ -518,7 +518,6 @@ NOTICE_ACHIEVEMENT,업적 달성: %s,Achievement unlocked: %s
 NOTICE_ACHIEVEMENTS,업적 %d개 달성!,%d achievements unlocked!
 NOTICE_WRAP_GOT,랩핑 '%s' 받음,Got the '%s' wrap
 NOTICE_WRAPS_GOT,랩핑 %d개 받음,Got %d wraps
-SETTINGS_GROUP_GAME,게임,Game
 SETTINGS_GROUP_BIG,큰 화면,Big screen
 SETTINGS_LANGUAGE,언어,Language
 SETTINGS_LOCALE_KO,한국어,Korean
@@ -529,6 +528,13 @@ SETTINGS_NUMBERS_KO,만·억,Korean units
 SETTINGS_NUMBERS_EN,K·M,K·M
 SETTINGS_NOTICES,알림,Notices
 SETTINGS_DEFAULTS,기본값으로,Reset to defaults
+SETTINGS_GROUP_SMALL,작은 창,Small window
+SETTINGS_GROUP_OTHER,그 밖,Other
+SETTINGS_SMALL_SIZE,크기,Size
+SETTINGS_SMALL_ON_TOP,항상 위,Always on top
+SETTINGS_WINDOW_SIZE,창 크기,Window size
+SETTINGS_SCALE,%d배,%dx
+SETTINGS_REDUCE_MOTION,움직임 줄이기,Reduce motion
 SETTING_OPT_LONG_FARE,장거리 운임,Long-haul fare
 SETTING_OPT_CITY_FARE,주택가 운임,City fare
 SETTING_OPT_CHAIN,연속 배송,Chain delivery

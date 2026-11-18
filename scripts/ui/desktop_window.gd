@@ -42,6 +42,19 @@ static func canvas_rect(area: Vector2i, canvas: Vector2i, k: int) -> Rect2i:
 	return Rect2i((area - size) / 2, size)
 
 
+## v10d 큰 화면 창 모드 크기로 고를 수 있는 배수: 2배부터 모니터 쓸 수 있는 영역(작업표시줄 뺀 곳)에 들어가는 것까지 (1080p → 2·3배).
+## shortcut: 창 제목 줄 높이는 안 뺌 (쓸 수 있는 높이가 정수배보다 31픽셀도 안 남는 모니터에서만 살짝 넘침), 그런 모니터가 나오면 빼기
+static func big_scales(usable: Vector2i) -> Array:
+	return range(Feel.BIG_MIN_SCALE, maxi(Feel.BIG_MIN_SCALE, fit_scale(usable, Feel.BIG_CANVAS)) + 1)
+
+
+## v10d 초당 프레임 제한 (Engine.max_fps 값, 0 = 제한 없음): 최소화 HIDDEN_FPS, 작은 창 SMALL_FPS, 큰 화면 0 (모니터 주사율·수직 동기 그대로)
+static func frame_limit(small: bool, hidden: bool) -> int:
+	if hidden:
+		return Feel.HIDDEN_FPS
+	return Feel.SMALL_FPS if small else 0
+
+
 ## 작은 창 사각형 (Godot 화면 좌표). usables = 모니터마다 쓸 수 있는 영역(작업표시줄 뺀 곳), primary = 주 모니터 번호,
 ## saved = 저장된 왼쪽 위 (Vector2i, 없으면 null), k = 1배·2배.
 ## 저장된 자리의 가운데가 어느 모니터 영역 안이면 그 영역 안으로 당겨서, 아니면(모니터를 뺐거나 해상도가 줄어 밖) 주 모니터 오른쪽 아래
@@ -97,21 +110,21 @@ static func full_window_rect() -> Rect2i:
 	return Rect2i(r.position - Vector2i(0, 1), r.size + Vector2i(0, 2))
 
 
-## 창 모드 큰 화면 처음 자리: 주 모니터 쓸 수 있는 영역 가운데, 처음 배수 크기
-static func big_window_first_rect() -> Rect2i:
+## 창 모드 큰 화면 처음 자리: 주 모니터 쓸 수 있는 영역 가운데, k배 크기 (0 = 처음 배수 big_default_scale)
+static func big_window_first_rect(k := 0) -> Rect2i:
 	var usable := DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen())
-	var size := Feel.BIG_CANVAS * big_default_scale(monitor_rect().size)
+	var size := Feel.BIG_CANVAS * (k if k > 0 else big_default_scale(monitor_rect().size))
 	return Rect2i(usable.position + (usable.size - size) / 2, size)
 
 
-## 작은 창으로: 테두리 없음, 크기 고정, 항상 위, rect 자리 (screen_mode가 small_rect로 정함)
-static func apply_small(win: Window, rect: Rect2i) -> void:
+## 작은 창으로: 테두리 없음, 크기 고정, 항상 위(설정에서 끌 수 있음, v10d), rect 자리 (screen_mode가 small_rect로 정함)
+static func apply_small(win: Window, rect: Rect2i, on_top := true) -> void:
 	if win.mode != Window.MODE_WINDOWED:
 		win.mode = Window.MODE_WINDOWED
 	win.borderless = true          # 크기를 맞추기 전에 (테두리가 있으면 안쪽 크기가 달라짐)
 	win.unresizable = true
 	win.min_size = Vector2i.ZERO   # 큰 화면 창 모드 최소 크기가 남아 있으면 작아지지 않음
-	win.always_on_top = true
+	win.always_on_top = on_top
 	win.size = rect.size
 	win.position = rect.position
 

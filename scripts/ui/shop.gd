@@ -16,6 +16,7 @@ const Setting = preload("res://scripts/core/setting.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
 const Village = preload("res://scripts/ui/village.gd")
 const EngineTab = preload("res://scripts/ui/engine_tab.gd")
@@ -355,8 +356,10 @@ func celebrate() -> void:
 	engine.pop_title()
 
 
-## 메뉴 판이 color로 번쩍였다가 사라짐 (강화 성공 하양, 세팅 등급업은 등급 색)
+## 메뉴 판이 color로 번쩍였다가 사라짐 (강화 성공 하양, 세팅 등급업은 등급 색). 움직임 줄이기면 안 함
 func flash(color: Color, seconds: float) -> void:
+	if Prefs.get_value("ui/reduce_motion"):
+		return
 	_flash.color = color
 	var tw := create_tween().set_ignore_time_scale(true)
 	tw.tween_property(_flash, "color:a", 0.0, seconds)

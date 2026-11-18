@@ -46,6 +46,9 @@
 ##     [방문] 칸 전화번호부 [전화] → Visitor.recall → 되면 저장 + NPC 창, 안 되면 거절 멘트
 ##     U2: 트럭마다 사이드 스텝 등급 → 띠·큰 화면 트럭 그림 발판·파워게이트 (truck.step, 안 열렸으면 −1)
 ## v9c: 장거리 돌발 상황(incident 이벤트 flat/drowsy) → 알림 한 줄 "내 트럭 · 타이어 펑크! …" (멈춘 그림·연속 배송 그림은 v10b)
+## v10d: [설정] 묶음 3개 (작은 창 크기·항상 위 / 큰 화면 방식·창 크기 / 그 밖) → screen_mode.gd·Prefs. 움직임 줄이기(Prefs ui/reduce_motion)면
+##      화면 흔들림(_shake) 안 함 (트럭 떨림·번쩍임·속도 단계 효과는 truck.gd·shop.gd·town.gd가 같은 값을 봄).
+##      프레임 제한은 screen_mode.gd. 계산은 지금처럼 지난 시간(delta)으로 돌려서 프레임 수와 상관없음 (check_v10d ③)
 extends Control
 
 const Ability = preload("res://scripts/core/ability.gd")
@@ -189,7 +192,9 @@ func _ready() -> void:
 	screen = ScreenMode.new()
 	add_child(screen)
 	screen.mode_changed.connect(_on_mode_changed)
-	screen.small_scale_changed.connect(func(_k): _layout())
+	screen.small_scale_changed.connect(func(_k):   # 설정 창 또는 오른쪽 클릭 메뉴에서 바꿈 → 설정 창 값도 같게
+		_layout()
+		_show_screen_settings())
 	screen.settings_asked.connect(_on_settings_asked)
 
 	# 바탕: 큰 화면 정수배로 남는 곳 (검정)
@@ -260,8 +265,15 @@ func _ready() -> void:
 	settings.rush_picked.connect(_on_rush_picked)
 	settings.pref_picked.connect(_on_pref_picked)
 	settings.defaults_pressed.connect(_on_defaults_pressed)
+	settings.small_scale_picked.connect(screen.set_small_scale)   # 바뀌면 small_scale_changed → 설정 창 값
+	settings.on_top_picked.connect(func(on):
+		screen.set_small_on_top(on)
+		_show_screen_settings())
+	settings.big_scale_picked.connect(func(k):
+		screen.set_big_scale(k)
+		_show_screen_settings())
 	town.rush_accept_pressed.connect(_on_rush_accept)
-	screen.full_style_changed.connect(func(style): settings.show_style(style))
+	screen.full_style_changed.connect(func(_style): _show_screen_settings())
 
 	phone = PhoneDialog.new()
 	phone.visible = false
@@ -386,7 +398,7 @@ func _layout() -> void:
 	var text_k := canvas_scale * Feel.BIG_TEXT_PER_SCALE
 	town.layout(canvas_rect.position, canvas_scale, text_k, VIEW_NAMES[view], top)
 	village.layout(canvas_rect.position, canvas_scale, text_k)
-	settings.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
+	_fit_settings()
 	call_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	phone.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	npc_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
@@ -395,6 +407,18 @@ func _layout() -> void:
 	panel.layout(canvas_rect.position, canvas_scale, top)   # 가게: 오른쪽 메뉴 판은 위 버튼 줄 아래, 대화창은 왼쪽 아래
 	var debug_h := _debug_label.get_combined_minimum_size().y if _debug_label.visible else 0.0
 	_debug_label.position = Vector2(canvas_rect.position.x + m * 0.5, canvas_rect.end.y - m * 0.25 - debug_h)
+
+
+## 설정 창 배수: 다른 창과 같은 배수, 캔버스 높이에 안 들어가면(v10d 묶음 3개, 2배 큰 화면) 들어갈 때까지 조금씩 줄임.
+## 창 크기 줄은 열 때 버튼이 생겨서 높이가 바뀜 → 열 때도 부름
+func _fit_settings() -> void:
+	var k := Feel.GARAGE_SCALE * _ui_scale
+	settings.set_ui_scale(k)
+	for i in 8:   # 0.95씩 8번 = 66%까지
+		if settings.get_combined_minimum_size().y <= canvas_rect.size.y:
+			return
+		k *= 0.95
+		settings.set_ui_scale(k)
 
 
 ## 가운데에 놓을 창 (설정·요일·NPC·복귀 팝업): 캔버스 가운데
@@ -739,10 +763,18 @@ func retranslate() -> void:
 func open_settings() -> void:
 	if not is_full():
 		return
-	settings.show_style(screen.full_style)
+	_show_screen_settings()
 	settings.show_rush(state.rush_enabled)
 	settings.show_prefs()
+	_fit_settings()
 	settings.visible = true
+
+
+## 설정 창에 작은 창·큰 화면 지금 값 (열 때, 고른 뒤, 메뉴에서 작은 창 크기를 바꿨을 때)
+func _show_screen_settings() -> void:
+	settings.show_style(screen.full_style)
+	settings.show_small(screen.small_scale, screen.small_on_top)
+	settings.show_big_scale(screen.big_scale_choices(), screen.big_scale_now(), screen.full_style == ScreenMode.FullStyle.WINDOWED)
 
 
 func close_settings() -> void:
@@ -770,10 +802,10 @@ func _on_pref_picked(key: String, value: Variant) -> void:
 	settings.show_prefs()
 
 
-## [기본값으로] → 설정 파일의 [ui]를 기본값으로 + 큰 화면 방식도 창 모드 (게임 저장·급송 전화·작은 창 크기·자리는 그대로)
+## [기본값으로] → 설정 파일의 [ui]를 기본값으로 + 큰 화면 창 모드·처음 크기, 작은 창 1배·항상 위 (게임 저장·급송 전화·작은 창 자리는 그대로)
 func _on_defaults_pressed() -> void:
 	Prefs.reset()
-	screen.set_full_style(ScreenMode.FullStyle.WINDOWED)
+	screen.reset_settings()
 	TranslationServer.set_locale(Prefs.locale())
 	_layout()
 	open_settings()
@@ -879,7 +911,7 @@ func _on_recall(id: String) -> void:
 ## 전체 화면 / 창 모드 고름 → 창 바꾸기·저장은 screen_mode.gd. 실제로 바뀐 값을 다시 표시
 func _on_style_picked(style: ScreenMode.FullStyle) -> void:
 	screen.set_full_style(style)
-	settings.show_style(screen.full_style)
+	_show_screen_settings()
 
 
 # ---------------- 강화 · 스페어 ----------------
@@ -937,8 +969,10 @@ func _on_enhance_pressed() -> void:
 	enhancing = false
 
 
-## 흔들기: seconds 동안 px 세기로 시작해 0으로 줄어드는 떨림을 setter에 넣는다 (진짜 시간)
+## 흔들기: seconds 동안 px 세기로 시작해 0으로 줄어드는 떨림을 setter에 넣는다 (진짜 시간). 움직임 줄이기면 안 함
 func _shake(setter: Callable, px: float, seconds: float) -> void:
+	if Prefs.get_value("ui/reduce_motion"):
+		return
 	var jitter := func(t: float) -> void:
 		setter.call(Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * px * (1.0 - t))
 	var tw := create_tween().set_ignore_time_scale(true)

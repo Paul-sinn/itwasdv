@@ -1,8 +1,8 @@
 ## 큰 화면 [설정]을 누르면 가운데 뜨는 화면. v8b: 묶음 + [기본값으로] [닫기]
-##   게임: 언어, 숫자 표기, 알림, 급송 요청 전화 / 큰 화면: 전체 화면·창 모드
-##   v10a: 띠 묶음(항상 위·투명도·크기·자리·모니터)은 띠 모드와 같이 지움 (작은 창 설정은 v10d)
+##   v10d 묶음 3개: 작은 창 (크기 1배·2배, 항상 위) / 큰 화면 (창 모드·전체 화면, 창 크기 2배~ 모니터에 들어가는 것만) /
+##   그 밖 (언어, 숫자 표기, 알림, 급송 요청 전화, 움직임 줄이기)
 ## 고르면 신호만 보낸다. 저장·적용은 main.gd (Prefs 값: pref_picked → Prefs.set_value, 급송 전화: 게임 저장,
-## 큰 화면 방식: screen_mode.gd). 지금 값은 main.gd가 show_style()·show_rush()·show_prefs()로 알려준다.
+## 작은 창·큰 화면: screen_mode.gd). 지금 값은 main.gd가 show_style()·show_small()·show_big_scale()·show_rush()·show_prefs()로 알려준다.
 extends PanelContainer
 
 const Feel = preload("res://scripts/ui/feel.gd")
@@ -14,9 +14,12 @@ signal close_pressed
 signal rush_picked(on: bool)   ## 급송 요청 전화 켜기 / 끄기
 signal pref_picked(key: String, value: Variant)   ## Prefs 키와 고른 값
 signal defaults_pressed
+signal small_scale_picked(k: int)   ## 작은 창 크기 (Feel.SMALL_SCALES)
+signal on_top_picked(on: bool)      ## 작은 창 항상 위
+signal big_scale_picked(k: int)     ## 큰 화면 창 크기 배수
 
-## 묶음별 Prefs 줄 [이름 번역 키, Prefs 키]. 값 버튼은 Prefs.CHOICES 순서
-const GAME_ROWS := [["SETTINGS_LANGUAGE", "ui/locale"], ["SETTINGS_NUMBERS", "ui/number_style"], ["SETTINGS_NOTICES", "ui/notices"]]
+## 그 밖 묶음 Prefs 줄 [이름 번역 키, Prefs 키] (급송 전화 줄 앞). 값 버튼은 Prefs.CHOICES 순서
+const OTHER_ROWS := [["SETTINGS_LANGUAGE", "ui/locale"], ["SETTINGS_NUMBERS", "ui/number_style"], ["SETTINGS_NOTICES", "ui/notices"]]
 ## 값 버튼 글 번역 키 (켜기/끄기는 _value_text가 만듦)
 const VALUE_KEYS := {
 	"ui/locale": { "ko": "SETTINGS_LOCALE_KO", "en": "SETTINGS_LOCALE_EN" },
@@ -30,6 +33,11 @@ var rush_on_button: Button
 var rush_off_button: Button
 var defaults_button: Button
 var pref_buttons := {}   ## Prefs 키 → { 값: 버튼 }
+var small_scale_buttons := {}   ## 작은 창 배수 → 버튼
+var on_top_on_button: Button
+var on_top_off_button: Button
+var big_scale_buttons := {}     ## 큰 화면 창 배수 → 버튼 (모니터에 들어가는 것만. show_big_scale이 만듦)
+var _big_scale_row: HBoxContainer
 
 var _style: StyleBoxFlat
 var _box: VBoxContainer
@@ -50,14 +58,15 @@ func _ready() -> void:
 	add_child(_box)
 	_label(_box, "SETTINGS", Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
 
-	var game := _group("SETTINGS_GROUP_GAME")
-	for r: Array in GAME_ROWS:
-		_pref_row(game, r[0], r[1])
-	var rush := _row(game, "SETTINGS_RUSH")
-	rush_on_button = _toggle(rush, "SETTINGS_ON")
-	rush_off_button = _toggle(rush, "SETTINGS_OFF")
-	rush_on_button.pressed.connect(func(): rush_picked.emit(true))
-	rush_off_button.pressed.connect(func(): rush_picked.emit(false))
+	var small := _group("SETTINGS_GROUP_SMALL")
+	var size_row := _row(small, "SETTINGS_SMALL_SIZE")
+	for k: int in Feel.SMALL_SCALES:
+		small_scale_buttons[k] = _scale_button(size_row, k, small_scale_picked)
+	var top := _row(small, "SETTINGS_SMALL_ON_TOP")
+	on_top_on_button = _toggle(top, "SETTINGS_ON")
+	on_top_off_button = _toggle(top, "SETTINGS_OFF")
+	on_top_on_button.pressed.connect(func(): on_top_picked.emit(true))
+	on_top_off_button.pressed.connect(func(): on_top_picked.emit(false))
 
 	var big := _group("SETTINGS_GROUP_BIG")
 	var screen := _row(big, "SETTINGS_SCREEN")
@@ -65,7 +74,18 @@ func _ready() -> void:
 	windowed_button = _toggle(screen, "SETTINGS_WINDOWED")
 	fullscreen_button.pressed.connect(func(): style_picked.emit(ScreenMode.FullStyle.FULLSCREEN))
 	windowed_button.pressed.connect(func(): style_picked.emit(ScreenMode.FullStyle.WINDOWED))
+	_big_scale_row = _row(big, "SETTINGS_WINDOW_SIZE")
 	_label(_box, "SETTINGS_WINDOWED_NOTE", Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+
+	var other := _group("SETTINGS_GROUP_OTHER")
+	for r: Array in OTHER_ROWS:
+		_pref_row(other, r[0], r[1])
+	var rush := _row(other, "SETTINGS_RUSH")
+	rush_on_button = _toggle(rush, "SETTINGS_ON")
+	rush_off_button = _toggle(rush, "SETTINGS_OFF")
+	rush_on_button.pressed.connect(func(): rush_picked.emit(true))
+	rush_off_button.pressed.connect(func(): rush_picked.emit(false))
+	_pref_row(other, "SETTINGS_REDUCE_MOTION", "ui/reduce_motion")
 
 	var bottom := HBoxContainer.new()
 	_box.add_child(bottom)
@@ -81,6 +101,29 @@ func _ready() -> void:
 func show_style(style: ScreenMode.FullStyle) -> void:
 	fullscreen_button.set_pressed_no_signal(style == ScreenMode.FullStyle.FULLSCREEN)
 	windowed_button.set_pressed_no_signal(style == ScreenMode.FullStyle.WINDOWED)
+
+
+## 작은 창 크기·항상 위 지금 값 표시. 신호는 안 보냄
+func show_small(k: int, on_top: bool) -> void:
+	for s: int in small_scale_buttons:
+		small_scale_buttons[s].set_pressed_no_signal(s == k)
+	on_top_on_button.set_pressed_no_signal(on_top)
+	on_top_off_button.set_pressed_no_signal(not on_top)
+
+
+## 큰 화면 창 크기: 고를 수 있는 배수(모니터가 바뀌면 버튼을 다시 만듦)·지금 배수. 전체 화면이면 못 누름. 신호는 안 보냄
+func show_big_scale(choices: Array, current: int, windowed: bool) -> void:
+	if big_scale_buttons.keys() != choices:
+		for b: Button in big_scale_buttons.values():
+			_font_sizes.erase(b)
+			b.free()
+		big_scale_buttons.clear()
+		for k: int in choices:
+			big_scale_buttons[k] = _scale_button(_big_scale_row, k, big_scale_picked)
+		set_ui_scale(_scale)
+	for k: int in big_scale_buttons:
+		big_scale_buttons[k].set_pressed_no_signal(k == current)
+		big_scale_buttons[k].disabled = not windowed
 
 
 ## 급송 요청 전화 지금 값 표시 (누른 상태로). 신호는 안 보냄
@@ -106,6 +149,9 @@ func retranslate() -> void:
 	for key: String in pref_buttons:
 		for v: Variant in pref_buttons[key]:
 			pref_buttons[key][v].text = _value_text(key, v)
+	for buttons: Dictionary in [small_scale_buttons, big_scale_buttons]:
+		for k: int in buttons:
+			buttons[k].text = tr("SETTINGS_SCALE") % k
 
 
 ## 크기 배수 (1 = v0 패널 크기 기준)
@@ -164,8 +210,16 @@ func _pref_button(row: HBoxContainer, key: String, v: Variant) -> void:
 	pref_buttons[key][v] = btn
 
 
+## 배수 버튼 ("2배"). 누르면 picked(k)
+func _scale_button(row: HBoxContainer, k: int, picked: Signal) -> Button:
+	var b := _toggle(row, "")
+	b.text = tr("SETTINGS_SCALE") % k
+	b.pressed.connect(func(): picked.emit(k))
+	return b
+
+
 func _value_text(key: String, v: Variant) -> String:
-	if key == "ui/notices":
+	if v is bool:   # 알림·움직임 줄이기
 		return tr("SETTINGS_ON" if v else "SETTINGS_OFF")
 	return tr(VALUE_KEYS[key][v])
 

@@ -6,6 +6,7 @@
 extends Node2D
 
 const Feel = preload("res://scripts/ui/feel.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
 
 const CAB_RATIO := 0.32      ## 옆모습 운전석 폭 / 트럭 폭
 ## v10b 뒷모습 그림 (UI_PLAN 8.1: 64x64 캔버스, 바닥 가운데 정렬, 늘리지 않음). Godot는 .aseprite를 못 읽어서 PNG만.
@@ -30,8 +31,10 @@ var _shake_offset := Vector2.ZERO
 var _flame_left := 0.0   ## 강화 성공 불꽃 남은 초 (진짜 시간)
 
 
-## 엔진 떨림: seconds 동안 px 세기로 (끝으로 갈수록 ENGINE_SHAKE_GROW배까지 세짐). 캔버스 픽셀
+## 엔진 떨림: seconds 동안 px 세기로 (끝으로 갈수록 ENGINE_SHAKE_GROW배까지 세짐). 캔버스 픽셀. 움직임 줄이기면 안 함
 func shake(seconds: float, px: float) -> void:
+	if Prefs.get_value("ui/reduce_motion"):
+		return
 	_shake_left = seconds
 	_shake_total = seconds
 	_shake_px = px
@@ -42,8 +45,10 @@ func boost(seconds: float) -> void:
 	_flame_left = seconds
 
 
-## 번쩍임: 하얗게 빛났다가 돌아옴
+## 번쩍임: 하얗게 빛났다가 돌아옴. 움직임 줄이기면 안 함
 func flash(seconds: float) -> void:
+	if Prefs.get_value("ui/reduce_motion"):
+		return
 	modulate = Color(2.5, 2.5, 2.5)
 	var tw := create_tween().set_ignore_time_scale(true)
 	tw.tween_property(self, "modulate", Color.WHITE, seconds)

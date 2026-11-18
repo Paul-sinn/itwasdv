@@ -1,5 +1,5 @@
 ## v8b 완료 기준 자동 확인 (설정 → v10a 창 틀). 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣어서 본다.
-## U1: ① [설정] 두 묶음(게임·큰 화면)과 버튼 전부가 ko·en 큰 화면 5가지 크기(3배 이상)에서 캔버스 안, [닫기]로 닫힘
+## U1: ① [설정] 묶음(v10d: 작은 창·큰 화면·그 밖)과 버튼 전부가 ko·en 큰 화면 5가지 크기(3배 이상)에서 캔버스 안, [닫기]로 닫힘
 ##     ② [설정] 언어를 누르면 열려 있는 화면(설정 창, 운전 화면 글자, 튜닝숍, 이미 한 번 연 물류센터 [능력치]·[기록])이
 ##        그 자리에서 새 언어 (한글·키 없음), 다시 켜도 유지, 다시 한국어로
 ##     ③ 숫자 표기 3가지 × 언어 2가지: 언어 따라 / 만·억 / K·M ("1.2만" / "12K"), 다시 켜도 유지
@@ -101,12 +101,13 @@ func _fit() -> void:
 		_click(m.settings_button.get_global_rect().get_center())
 		await _frames(2)
 		var texts := _visible_texts(st)
-		var heads := ["SETTINGS_GROUP_GAME", "SETTINGS_GROUP_BIG"].map(func(k): return tr(k))
-		var rows := ["SETTINGS_LANGUAGE", "SETTINGS_NUMBERS", "SETTINGS_NOTICES", "SETTINGS_RUSH", "SETTINGS_SCREEN"].map(func(k): return tr(k))
+		var heads := ["SETTINGS_GROUP_SMALL", "SETTINGS_GROUP_BIG", "SETTINGS_GROUP_OTHER"].map(func(k): return tr(k))
+		var rows := ["SETTINGS_SMALL_SIZE", "SETTINGS_SMALL_ON_TOP", "SETTINGS_SCREEN", "SETTINGS_WINDOW_SIZE", "SETTINGS_LANGUAGE", "SETTINGS_NUMBERS",
+				"SETTINGS_NOTICES", "SETTINGS_RUSH", "SETTINGS_REDUCE_MOTION"].map(func(k): return tr(k))
 		var all_there: bool = (heads + rows + [tr("SETTINGS_DEFAULTS"), tr("SETTINGS_CLOSE")]).all(func(t): return texts.has(t))
 		var odd := texts.filter(func(t): return _untranslated(t, loc == "en"))
 		_report(bad.is_empty() and all_there and odd.is_empty() and count >= 13,
-				"① %s [설정] 두 묶음 %s, 줄 %d개, 버튼 %d개가 큰 화면 %d가지(3배 이상)에서 캔버스 안·[닫기]로 닫힘 %s %s" % [
+				"① %s [설정] 묶음 %s, 줄 %d개, 버튼 %d개가 큰 화면 %d가지(3배 이상)에서 캔버스 안·[닫기]로 닫힘 %s %s" % [
 				loc, heads, rows.size(), count, FIT_SIZES.size(), bad, odd])
 		await _close(m)
 	TranslationServer.set_locale("ko")

@@ -10,8 +10,11 @@
 ##   5. 작은 창 끌기 (진짜 입력: 누름 → 움직임 → 뗌) → 따라옴, 자리 저장, 큰 화면 다녀와도 그 자리. 오래 누르고 떼면 아무 일 없음
 ##   6. 작은 창을 화면 밖으로 → WINDOW_RECHECK_SECONDS 안에 오른쪽 아래로 돌아옴
 ##   7. Esc → 작은 창, 알림 영역 아이콘 → 큰 화면, 오른쪽 클릭 → 메뉴 한 번 (진짜 메뉴는 안 띄움), 메뉴 고르기 (1배·2배·설정·큰 화면), 끝내기 → 저장
+##   8. (v10d) 프레임·CPU: 작은 창 FPS_SMALL_SECONDS초·큰 화면 FPS_BIG_SECONDS초 동안 그린 프레임 수 → 작은 창은 Feel.SMALL_FPS ±10%,
+##      ps1이 같은 동안 프로세스 CPU 시간을 잼 ("CPU 이름" ~ "CPU_END 이름 fps=…" 줄). 작은 창 항상 위 끄기/켜기, 큰 화면 창 크기 고르기.
+##      4번 최소화 동안 Engine.max_fps = Feel.HIDDEN_FPS, 작은 창 SMALL_FPS, 큰 화면 0
 ## 진짜 저장·설정 파일은 안 건드린다 (따로 쓰고 끝나면 지움). 마우스·키보드는 안 건드린다 (입력은 게임 안으로만 넣음).
-## check_window.ps1 용 줄: "PID n", "MONITOR …", "SAMPLE 이름 …", "WIN 이름 hwnd 종류 x y w h [사진 경로]" (Windows 좌표)
+## check_window.ps1 용 줄: "PID n", "MONITOR …", "SAMPLE 이름 …", "WIN 이름 hwnd 종류 x y w h [사진 경로]" (Windows 좌표), "CPU 이름", "CPU_END 이름 fps=n"
 ## 오래 켜두기: 끝에 -- --soak=분 (작은 창으로 그 시간 동안 1분마다 SAMPLE, 10분마다 큰 화면 3초)
 ##
 ## 실행 (ps1이 이렇게 띄움. 혼자 돌려도 됨. 창이 뜸):
@@ -38,6 +41,9 @@ const SAMPLE_WAIT_MS := 1200     ## SAMPLE 줄을 찍고 ps1이 잴 동안 기�
 const WIN_WAIT_MS := 400         ## WIN 줄을 찍고 기다리는 시간
 const DRAG_STEP := Vector2i(-8, -6)   ## 끌기 한 번에 움직이는 양 (10번 = 왼쪽 위로 80x60)
 const DRAG_STEPS := 10
+const FPS_SMALL_SECONDS := 60    ## 8. 작은 창 프레임·CPU 재는 시간
+const FPS_BIG_SECONDS := 30      ## 8. 큰 화면 프레임·CPU 재는 시간
+const FPS_TOLERANCE := 0.1       ## 8. 작은 창 초당 프레임이 제한의 ±10% 안
 
 var m: Node
 var screen: ScreenMode
@@ -81,7 +87,7 @@ func _run() -> void:
 	if screen.tray != null:
 		screen.tray.popup_enabled = false   # 진짜 메뉴를 띄우면 닫힐 때까지 멈춤 → 띄우려는지(menu_requested)만 본다
 	screen.mode_changed.connect(func(md): signals.append(md))
-	big_expected = DesktopWindow.big_window_first_rect()
+	big_expected = DesktopWindow.big_window_first_rect(screen.big_scale_now())
 
 	print("--- 1. 처음 작은 창")
 	_check(screen.full_style == ScreenMode.FullStyle.WINDOWED, "설정 파일이 없으면 큰 화면 기본은 창 모드")
@@ -129,6 +135,8 @@ func _run() -> void:
 	await _check_offscreen()
 	print("--- 7. Esc·알림 영역 아이콘·오른쪽 클릭·메뉴")
 	await _check_menus()
+	print("--- 8. 프레임·CPU (작은 창 %d초, 큰 화면 %d초), 항상 위 끄기, 창 크기 고르기" % [FPS_SMALL_SECONDS, FPS_BIG_SECONDS])
+	await _check_fps()
 
 	print("--- 마무리 (창 모드 %d번)" % WARMUP_ROUNDS)
 	if screen.full_style != ScreenMode.FullStyle.WINDOWED:
@@ -239,12 +247,14 @@ func _check_resize() -> void:
 	await _settle()
 	_check_big("최대화 풀기")
 
-	# 최소화 → 알림 영역 아이콘 → 다시 앞으로
+	# 최소화 → 알림 영역 아이콘 → 다시 앞으로 (v10d: 최소화 동안 초당 프레임 HIDDEN_FPS)
 	win.mode = Window.MODE_MINIMIZED
 	await _settle()
+	_check(Engine.max_fps == Feel.HIDDEN_FPS, "최소화했는데 Engine.max_fps %d (기대 %d)" % [Engine.max_fps, Feel.HIDDEN_FPS])
 	_tray_click()
 	await _settle()
 	_check_big("창 모드 최소화 → 아이콘 클릭")
+	_check(Engine.max_fps == 0, "최소화를 풀었는데 큰 화면 Engine.max_fps %d (기대 0)" % Engine.max_fps)
 	screen.set_full_style(ScreenMode.FullStyle.FULLSCREEN)
 	await _settle()
 	win.mode = Window.MODE_MINIMIZED
@@ -401,6 +411,50 @@ func _check_menus() -> void:
 	screen.menu_asked.disconnect(on_big)
 	screen.enter_small()
 	await _settle()
+
+
+# ---------------- 8. 프레임·CPU ----------------
+
+func _check_fps() -> void:
+	screen.enter_small()
+	await _settle()
+	# 항상 위 끄기 → 켜기 (설정 창 [작은 창] 줄과 같은 함수)
+	screen.set_small_on_top(false)
+	await _settle()
+	_check(not win.always_on_top and ScreenMode.load_small_on_top() == false, "작은 창 항상 위 끄기: 창 항상 위 %s" % win.always_on_top)
+	screen.set_small_on_top(true)
+	await _settle()
+	_check_small("항상 위 다시 켬")
+	_check(Engine.max_fps == Feel.SMALL_FPS, "작은 창 Engine.max_fps %d (기대 %d)" % [Engine.max_fps, Feel.SMALL_FPS])
+	var fps := await _measure("small", FPS_SMALL_SECONDS)
+	_check(absf(fps - Feel.SMALL_FPS) <= Feel.SMALL_FPS * FPS_TOLERANCE, "작은 창 초당 프레임 %.1f (기대 %d ±%d%%)" % [fps, Feel.SMALL_FPS, roundi(FPS_TOLERANCE * 100)])
+	Walk.tap_small(self, m)
+	await _settle()
+	_check(Engine.max_fps == 0, "큰 화면 Engine.max_fps %d (기대 0 = 제한 없음)" % Engine.max_fps)
+	await _measure("big", FPS_BIG_SECONDS)
+	# 큰 화면 창 크기 고르기 (설정 창 [큰 화면] 줄과 같은 함수): 고를 수 있는 것마다 그 크기, 주 모니터 가운데
+	if screen.full_style == ScreenMode.FullStyle.WINDOWED:
+		for k: int in screen.big_scale_choices():
+			screen.set_big_scale(k)
+			await _settle()
+			big_expected = DesktopWindow.big_window_first_rect(k)
+			_check_big("창 크기 %d배 고름" % k)
+	Walk.click(self, m.small_button.get_global_rect().get_center())
+	await _settle()
+	_check_small("프레임·CPU 끝")
+
+
+## tag 동안 seconds초: 그린 프레임 수 ÷ 지난 시간 (게임이 셈). 앞뒤로 "CPU tag" / "CPU_END tag fps=n" 줄 → ps1이 그 사이 프로세스 CPU 시간을 잼
+func _measure(tag: String, seconds: int) -> float:
+	await _wait_ms(2000)   # 바뀐 뒤 자리 잡기
+	var f0 := Engine.get_frames_drawn()
+	var t0 := Time.get_ticks_usec()
+	print("CPU %s" % tag)
+	await _wait_ms(seconds * 1000)
+	var fps := (Engine.get_frames_drawn() - f0) / ((Time.get_ticks_usec() - t0) / 1e6)
+	print("CPU_END %s fps=%.1f" % [tag, fps])
+	await _wait_ms(WIN_WAIT_MS)   # ps1이 읽을 동안
+	return fps
 
 
 # ---------------- 오래 켜두기 ----------------

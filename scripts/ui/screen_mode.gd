@@ -9,6 +9,9 @@
 ##   small_press / small_motion / small_release: 작은 창 누르기·끌기 (main.gd가 마우스 입력을 넘김)
 ##   open_menu_at_mouse() / signal menu_asked / signal settings_asked (메뉴 "설정") / quit_game()
 ##   static var settings_path: 설정 파일 위치. 확인 스크립트는 main을 만들기 전에 바꾼다 (진짜 설정을 안 건드리게)
+## v10d: 초당 프레임 제한 (Engine.max_fps = DesktopWindow.frame_limit: 작은 창 30, 최소화 10, 큰 화면 0. 화면 없는 확인은 headless_fps를 켤 때만),
+##   var small_on_top / set_small_on_top() ([small] on_top), var big_scale / set_big_scale() / big_scale_choices() / big_scale_now() ([screen] window_scale),
+##   reset_settings() (설정 창 [기본값으로]: 큰 화면 방식·창 크기·작은 창 크기·항상 위)
 ## 화면 없음(headless 테스트): 창은 안 건드리고 값·신호·설정 저장만. 끌기는 small_pos만 바뀜
 ## (Esc는 v10c부터 main.gd: 한 단계 뒤로) 알림 영역 아이콘 → 큰 화면 (이미 큰 화면이면 앞으로 가져오기)
 extends Node
@@ -23,6 +26,8 @@ const STYLE_NAMES := ["fullscreen", "windowed"]   ## 설정 파일에 쓰는 이
 const SMALL_SECTION := "small"
 const SCALE_KEY := "scale"
 const POS_KEY := "position"
+const ON_TOP_KEY := "on_top"            ## [small] 작은 창 항상 위 (v10d)
+const BIG_SCALE_KEY := "window_scale"   ## [screen] 큰 화면 창 모드 크기 배수 (v10d. 없으면 처음 배수)
 
 enum Mode { SMALL, FULL }
 
@@ -42,11 +47,16 @@ signal settings_asked
 
 ## 설정 파일 위치 (큰 화면 방식, 작은 창 크기·자리, 처음 말풍선, Prefs). 확인 스크립트는 main을 만들기 전에 바꾼다.
 static var settings_path := "user://settings.cfg"
+## 화면 없는 확인에서도 Engine.max_fps를 바꿈 (check_v10d ②만 켬. 다른 확인이 작은 창 30fps로 느려지지 않게)
+static var headless_fps := false
 
 var mode: Mode = Mode.SMALL
 var full_style: FullStyle = FullStyle.WINDOWED
 var small_scale := 1
 var small_pos: Variant = null   ## 사용자가 옮겨 둔 작은 창 왼쪽 위 (Godot 화면 좌표, Vector2i). 없으면 null = 오른쪽 아래
+var small_on_top := true       ## 작은 창 항상 위 (설정 창에서 끌 수 있음)
+var big_scale := 0             ## 큰 화면 창 모드 크기로 고른 배수 (0 = 안 고름. 쓰는 값은 big_scale_now)
+var hidden := false            ## 창이 최소화됨 (진짜 창만 앎. 가려짐은 Godot 4.6.3이 안 알려 줌)
 
 var tray: TrayIcon             ## 알림 영역 아이콘 (화면 없는 테스트에서는 null)
 
@@ -67,7 +77,10 @@ func _ready() -> void:
 	full_style = load_full_style()
 	small_scale = load_small_scale()
 	small_pos = load_small_pos()
+	small_on_top = load_small_on_top()
+	big_scale = load_big_scale()
 	_real = DisplayServer.get_name() != "headless"
+	_apply_fps()
 	if not _real:
 		return
 	_apply_small()
@@ -89,6 +102,7 @@ func enter_full() -> void:
 	_dragging = false
 	if _real:
 		_apply_big()
+	_apply_fps()
 	mode_changed.emit(mode)
 
 
@@ -100,6 +114,7 @@ func enter_small() -> void:
 	mode = Mode.SMALL
 	if _real:
 		_apply_small()
+	_apply_fps()
 	mode_changed.emit(mode)
 
 
@@ -130,6 +145,59 @@ func set_small_scale(k: int) -> void:
 		_apply_small()
 	_sync_menu()
 	small_scale_changed.emit(k)
+
+
+## 작은 창 항상 위 켜기/끄기. 저장하고, 작은 창이면 바로
+func set_small_on_top(on: bool) -> void:
+	if on == small_on_top:
+		return
+	small_on_top = on
+	save_value(SMALL_SECTION, ON_TOP_KEY, on)
+	if mode == Mode.SMALL and _real:
+		get_window().always_on_top = on
+
+
+## 큰 화면 창 모드 크기 (big_scale_choices 중 하나). 저장하고, 창 모드 큰 화면이면 바로 그 크기로 (주 모니터 가운데, 최대화 풂).
+## 지금 크기와 같아도 다시 맞춤 (마우스로 바꾼 크기를 되돌리는 길)
+func set_big_scale(k: int) -> void:
+	if not big_scale_choices().has(k):
+		return
+	big_scale = k
+	save_value(SETTINGS_SECTION, BIG_SCALE_KEY, k)
+	_big_rect = Rect2i()   # 기억한 크기 대신 고른 크기로 (_apply_big)
+	_big_maximized = false
+	if mode == Mode.FULL and full_style == FullStyle.WINDOWED and _real:
+		_apply_big()
+
+
+## 큰 화면 창 모드 크기로 고를 수 있는 배수 (주 모니터 쓸 수 있는 영역에 들어가는 것만)
+func big_scale_choices() -> Array:
+	var usable := DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen()).size if _real else Feel.HEADLESS_USABLE
+	return DesktopWindow.big_scales(usable)
+
+
+## 큰 화면 창 모드 크기 배수: 고른 값이 이 모니터에 들어가면 그 값, 아니면(안 골랐거나 틀린 값·작은 모니터) 처음 배수
+func big_scale_now() -> int:
+	var c := big_scale_choices()
+	if c.has(big_scale):
+		return big_scale
+	var monitor := DesktopWindow.monitor_rect().size if _real else Feel.HEADLESS_USABLE
+	return clampi(DesktopWindow.big_default_scale(monitor), c.front(), c.back())
+
+
+## 설정 창 [기본값으로]: 큰 화면 = 창 모드·처음 크기, 작은 창 = 1배·항상 위 (옮긴 자리는 그대로. 지금 큰 화면 창 크기는 다음에 열 때부터)
+func reset_settings() -> void:
+	set_full_style(FullStyle.WINDOWED)
+	set_small_scale(1)
+	set_small_on_top(true)
+	big_scale = 0
+	save_value(SETTINGS_SECTION, BIG_SCALE_KEY, null)   # null = 파일에서 지움
+
+
+## 초당 프레임 제한 (DesktopWindow.frame_limit). 화면 없는 확인은 headless_fps를 켰을 때만
+func _apply_fps() -> void:
+	if _real or headless_fps:
+		Engine.max_fps = DesktopWindow.frame_limit(mode == Mode.SMALL, hidden)
 
 
 # ---------------- 작은 창 누르기 · 끌기 ----------------
@@ -201,11 +269,11 @@ func _small_rect() -> Rect2i:
 # ---------------- 진짜 창 ----------------
 
 func _apply_small() -> void:
-	DesktopWindow.apply_small(get_window(), _small_rect())
+	DesktopWindow.apply_small(get_window(), _small_rect(), small_on_top)
 
 
 func _apply_big() -> void:
-	var r := _big_rect if _big_rect.has_area() and DesktopWindow.on_some_screen(_big_rect) else DesktopWindow.big_window_first_rect()
+	var r := _big_rect if _big_rect.has_area() and DesktopWindow.on_some_screen(_big_rect) else DesktopWindow.big_window_first_rect(big_scale_now())
 	DesktopWindow.apply_big(get_window(), full_style == FullStyle.WINDOWED, r, _big_maximized)
 
 
@@ -228,6 +296,9 @@ func note_big(win_mode: Window.Mode, rect: Rect2i) -> void:
 
 
 func _process(_delta: float) -> void:
+	if _real and (get_window().mode == Window.MODE_MINIMIZED) != hidden:
+		hidden = not hidden
+		_apply_fps()
 	if mode == Mode.FULL:
 		_remember_big()   # 최소화 직전 모양을 알아야 아이콘으로 되살릴 때 맞음 (화면 없는 확인도 이 길을 탐: 창은 안 건드림)
 		return
@@ -241,7 +312,7 @@ func _process(_delta: float) -> void:
 	var win := get_window()
 	var want := DesktopWindow.small_rect(DesktopWindow.usable_rects(), DisplayServer.get_primary_screen(), win.position, small_scale)
 	if want != Rect2i(win.position, win.size):
-		DesktopWindow.apply_small(win, want)
+		DesktopWindow.apply_small(win, want, small_on_top)
 
 
 # ---------------- 설정 파일 ----------------
@@ -256,6 +327,18 @@ static func load_full_style() -> FullStyle:
 static func load_small_scale() -> int:
 	var v: Variant = load_value(SMALL_SECTION, SCALE_KEY, 1)
 	return v if v is int and Feel.SMALL_SCALES.has(v) else 1
+
+
+## 작은 창 항상 위. 없거나 켜기/끄기가 아니면 켬
+static func load_small_on_top() -> bool:
+	var v: Variant = load_value(SMALL_SECTION, ON_TOP_KEY, true)
+	return v if v is bool else true
+
+
+## 큰 화면 창 크기 배수. 없거나 2보다 작은 수가 아니면 0 (모니터에 들어가는지는 big_scale_now가 봄)
+static func load_big_scale() -> int:
+	var v: Variant = load_value(SETTINGS_SECTION, BIG_SCALE_KEY, 0)
+	return v if v is int and v >= Feel.BIG_MIN_SCALE else 0
 
 
 ## 옮겨 둔 작은 창 자리. 없거나 이상하면 null
