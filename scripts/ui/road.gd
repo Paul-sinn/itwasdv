@@ -70,19 +70,49 @@ static func bands(travel: float) -> Array:
 	return out
 
 
-## 지금 보이는 길가 물체들 [종류, 거리 z, 옆 자리, 번호(색 고르기), edge(item_rect)], 먼 것부터 (그리는 순서). travel = 지금까지 달린 거리.
-## ROADSIDE_FAR_Z보다 멀면 안 그림 (U8). 레일(맵 "edges")이 있는 맵은 안쪽 끝이 옆 자리 (edge = 옆 자리 부호 → 레일 바깥으로 뻗음)
+## 지금 보이는 길가 물체들 [종류, 거리 z, 옆 자리, 번호(색 고르기), edge(item_rect), 묶음 이름, 크기를 정하는 거리], 먼 것부터 (그리는 순서).
+## travel = 지금까지 달린 거리. ROADSIDE_FAR_Z보다 멀면 안 그림 (U8). 레일(맵 "edges")이 있는 맵은 안쪽 끝이 옆 자리 (edge = 옆 자리 부호 → 레일 바깥으로 뻗음).
+## U12: 줄의 다섯째 칸이 맵 "groups" 이름이면 그 물체 둘레에 묶음 (group). 묶음 이름 = "줄 번호:번호" (확인 ㉒는 묶음끼리만 겹침을 봄)
 static func roadside(route: String, travel: float) -> Array:
 	var m := map(route)
 	var out := []
-	for row: Array in m["sides"]:
+	var far_z := minf(Feel.ROADSIDE_FAR_Z, far())
+	for r in m["sides"].size():
+		var row: Array = m["sides"][r]
 		var every: float = row[2]
 		var edge := signf(row[1]) if m.has("edges") else 0.0
-		var k := ceili((travel + Feel.ROAD_NEAR_CLIP - row[3]) / every)
-		while row[3] + k * every - travel <= minf(Feel.ROADSIDE_FAR_Z, far()):
-			out.append([row[0], row[3] + k * every - travel, row[1], k, edge])
+		var k := ceili((travel + Feel.ROAD_NEAR_CLIP - Feel.GROUP_REACH - row[3]) / every)   # 묶음 뒤 물체는 기준 물체보다 늦게 사라져서
+		while row[3] + k * every - travel <= far_z:
+			for it: Array in group(m, row[0], row[3] + k * every - travel, row[1], k, edge, row[4] if row.size() > 4 else "", "%d:%d" % [r, k]):
+				if it[1] >= Feel.ROAD_NEAR_CLIP and it[1] <= far_z:
+					out.append(it)
 			k += 1
 	out.sort_custom(func(a, b): return a[1] > b[1])
+	return out
+
+
+## U12 되풀이 조각 (처음 자리 offset, 길이 length, 간격 every: 맵 fields)이 거리 near ~ far_z 띠에 걸친 부분들 [Vector2(먼 z, 가까운 z)].
+## 달리면(travel) 다가옴
+static func pieces(offset: float, length: float, every: float, travel: float, near: float, far_z: float) -> Array:
+	var out := []
+	var k := floori((near - length - offset + travel) / every)
+	while offset + k * every - travel < far_z:
+		var a := maxf(near, offset + k * every - travel)
+		var b := minf(far_z, offset + k * every - travel + length)
+		if b > a:
+			out.append(Vector2(b, a))
+		k += 1
+	return out
+
+
+## U12 묶음: 기준 물체 하나 + 맵 "groups"[name]의 물체들 [종류, 거리 차 (+ = 뒤), 바깥쪽으로 옆 자리 차, 번호 차].
+## 바깥쪽 = 기준 물체가 뻗는 쪽 (edge 부호, edge 0이면 옆 자리 부호). 모두 기준 물체 거리로 크기를 정함 (묶음이 같이 커지고 작아짐).
+## 서는 집(town.gd)도 같은 묶음을 씀. 돌려주는 모양은 roadside와 같음 (정렬 안 함)
+static func group(m: Dictionary, kind: String, z: float, side: float, k: int, edge: float, name: String, key: String) -> Array:
+	var out := [[kind, z, side, k, edge, key, z]]
+	var out_sign := signf(edge) if edge != 0.0 else signf(side)
+	for g: Array in m.get("groups", {}).get(name, []):
+		out.append([g[0], z + g[1], side + out_sign * g[2], k + g[3], edge, key, z])
 	return out
 
 

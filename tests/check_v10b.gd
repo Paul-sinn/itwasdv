@@ -25,6 +25,7 @@
 ## ㉑ 기존 확인 전부는 이 파일 밖 (run_tests + check_*.gd)
 ## U8: ㉒ 시골 같은 쪽 길가 물체 그림 네모끼리 안 겹침 + 레일과도 안 겹침 (물체는 레일 바깥), 보이는 물체는 ROADSIDE_FAR_Z 안
 ##   (달린 거리 0 ~ 한 바퀴 = 길가·레일 무늬가 되풀이되는 거리, 180·480, 커브 −1·0·1. 서는 집은 길가 위 층이라 뺌)
+## v10c U12 (길가가 떠 보이지 않게): ㉒ 겹침은 묶음끼리만 ㉓ 그림자 (길가 물건·서는 곳·트럭) ㉔ 길 어깨 ㉕ 집 묶음 ㉖ 지평선 나무 줄 ㉗ 땅 무늬 ㉘ 그림 층 글자 0
 ## 게임 상태는 Engine.time_scale = 0으로 멈추고 lap_clock을 Trip.phase가 원하는 값이 되는 곳에 놓음 (그림만 보는 확인)
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1)
 ##
@@ -204,7 +205,19 @@ func _run() -> void:
 	_report("⑳ 시골 집·큰 나무가 원래 크기로 그려지는 거리(≤ ROAD_FULL_Z %s)가 캔버스 안 (480 전체, 180 절반 이상), 그보다 멀면 정수로 나눈 크기" % Feel.ROAD_FULL_Z)
 	print("[참고] ㉑ 기존 확인(run_tests + check_*.gd)은 이 파일 밖에서 따로 돌림")
 	_no_overlap()
-	_report("㉒ 시골 같은 쪽 길가 물체 네모끼리·레일과 안 겹침, 물체는 ROADSIDE_FAR_Z %s 안 (달린 거리 0 ~ 한 바퀴, 180·480, 커브 −1·0·1)" % Feel.ROADSIDE_FAR_Z)
+	_report("㉒ 시골 같은 쪽 길가 물체 네모끼리(U12: 묶음끼리)·레일과 안 겹침, 물체는 ROADSIDE_FAR_Z %s 안 (달린 거리 0 ~ 한 바퀴, 180·480, 커브 −1·0·1)" % Feel.ROADSIDE_FAR_Z)
+	await _shadows()
+	_report("㉓ (U12) 길가 물건·서는 곳마다 그림자: 그림보다 아래 층, 발밑 y = 그림 아래 끝, 폭 = 그림 폭 × %s (180·480, 커브 지나며). 트럭 그림자 = 보이는 바퀴 밑 (큰 화면·작은 창)" % Feel.SHADOW_WIDTH)
+	await _shoulder()
+	_report("㉔ (U12) 길 어깨 (흰 줄 → 흙 → 짙은 풀): 길과 같은 투영·가까울수록 넓음·양쪽, 레일 줄은 흙 띠 위")
+	await _groups()
+	_report("㉕ (U12) 집 묶음 = 나무 ≥ 1 → 집 → 덤불 (뒤가 먼저 그려짐), 크기는 집 거리로, 서는 집도 묶음. 묶음끼리 안 겹침은 ㉒")
+	await _tree_line()
+	_report("㉖ (U12) 지평선 나무 줄: 짙은 띠가 길 끝만 빼고 가로 전체, 작은 초록 나무(_25)가 지평선 ~ +%s에 줄지어 (180·480)" % Feel.TREE_LINE_DROP)
+	await _ground()
+	_report("㉗ (U12) 땅 무늬: 풀 줄무늬 약하게, 밭 조각이 길과 같은 투영으로 다가옴, 발밑 풀 자리가 그림자보다 넓음")
+	_check(_no_text_in_canvas().is_empty(), "캔버스 안에 글자·버튼: %s" % [_no_text_in_canvas()])
+	_report("㉘ (U12) 그림 층에 글자 0 (그림자·어깨·나무 줄 들어간 뒤)")
 
 	await _round_trips()
 	_report("⑩ 작은 창 ↔ 큰 화면 200번 (진짜 클릭), 노선 바꾸기 100번 → 오류 0, 맵 = 노선")
@@ -814,9 +827,9 @@ func _no_overlap() -> void:
 				var boxes := []   # [옆 부호, 캔버스 안 네모, 이름]
 				for it: Array in Road.roadside("town", t):
 					_check(it[1] <= Feel.ROADSIDE_FAR_Z, "달린 거리 %.2f: %s가 나타나는 거리 %s보다 멂 (z %.2f)" % [t, it[0], Feel.ROADSIDE_FAR_Z, it[1]])
-					var r: Rect2 = pic._item_rect(m_town, it[0], it[1], it[2], it[3], it[4]).intersection(screen)
+					var r: Rect2 = pic._item_rect(m_town, it[0], it[1], it[2], it[3], it[4], it[6]).intersection(screen)
 					if r.has_area():
-						boxes.append([signf(it[2]), r, "%s(옆 %s, z %.2f)" % [it[0], it[2], it[1]]])
+						boxes.append([signf(it[2]), r, "%s(옆 %s, z %.2f, 묶음 %s)" % [it[0], it[2], it[1], it[5]], it[5]])
 				var quads := []   # [옆 부호, 사다리꼴, 둘레 네모]
 				for row: Array in m_town["edges"]:
 					for seg: Array in Road.rail(row[1], t):
@@ -825,7 +838,7 @@ func _no_overlap() -> void:
 				for i in boxes.size():
 					var a: Array = boxes[i]
 					for j in range(i + 1, boxes.size()):
-						if boxes[j][0] == a[0]:
+						if boxes[j][0] == a[0] and boxes[j][3] != a[3]:   # U12: 묶음 안 겹침은 일부러 (깊이). 묶음끼리만
 							pairs += 1
 							if a[1].intersects(boxes[j][1]):   # 맞닿기만 하면 안 겹침
 								bad += 1
@@ -932,3 +945,179 @@ func _report(name: String) -> void:
 		for f in _now:
 			print("      - " + f)
 	_now = []
+
+
+# ---------------- ㉓~㉘ (v10c U12) 길가가 떠 보이지 않게 ----------------
+
+## 시골 길을 180·480 캔버스에서 달린 거리 0 ~ 커브 한 번(ROAD_CURVE_EVERY)까지 0.25씩 그리며 frame(pic, t)를 부름 (그림만. 커브 −1~1이 다 지나감)
+func _sweep_town(frame: Callable) -> void:
+	var pic = m.town.picture
+	var keep: Vector2 = pic.canvas
+	await _route("town")
+	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
+		pic.canvas = canvas
+		var t := 0.0
+		while t < Feel.ROAD_CURVE_EVERY * 2.0:
+			await _draw_at(pic, t)
+			frame.call(pic, t)
+			t += 0.25
+	pic.canvas = keep
+	pic.set_process(true)
+	await _frames(2)
+
+
+## ㉓ 길가 물건·서는 곳마다 그림자: 그림보다 먼저(아래 층), 가운데 = 그림 바닥 가운데 (발밑 y = 그림 아래 끝), 폭 = 그림 폭 × SHADOW_WIDTH.
+## 길가 물건 수 = Road.roadside 수. 트럭 그림자: 보이는 바퀴 밑(그림 아래 투명 줄 뺌), 트럭 가운데
+func _shadows() -> void:
+	var bad := []
+	var seen := {"n": 0, "kinds": {}}
+	var frame := func(pic, t) -> void:
+		var road_marks: Array = pic.marks.filter(func(mk): return not str(mk[5]).begins_with("stop:"))
+		if road_marks.size() != Road.roadside("town", t).size():
+			bad.append("캔버스 %s 거리 %.2f: 그림자 %d개 ≠ 길가 물건 %d개" % [pic.canvas.x, t, road_marks.size(), Road.roadside("town", t).size()])
+		for mk: Array in pic.marks:
+			var r: Rect2 = mk[1]
+			var sh: Array = mk[2]
+			seen["n"] += 1
+			seen["kinds"][mk[0]] = true
+			if sh[0] != Vector2(r.get_center().x, r.end.y) or not is_equal_approx(sh[1], r.size.x * Feel.SHADOW_WIDTH / 2.0) or mk[3] >= mk[4]:
+				bad.append("캔버스 %s 거리 %.2f %s %s: 그림자 %s (순서 %d, 그림 %d)" % [pic.canvas.x, t, mk[0], r, sh, mk[3], mk[4]])
+	await _sweep_town(frame)
+	_check(bad.is_empty() and seen["n"] > 100 and seen["kinds"].has("house") and seen["kinds"].has("tree") and seen["kinds"].has("bush"),
+			"그림자 %d개 봄 (종류 %s), 틀림 %s" % [seen["n"], seen["kinds"].keys(), bad.slice(0, 5)])
+	# 트럭 (진짜 게임 화면: 큰 화면·작은 창)
+	for where: String in ["큰 화면", "작은 창"]:
+		if where == "작은 창":
+			await Walk.to_small(self, m)
+		else:
+			await Walk.to_drive(self, m)
+		await _frames(3)
+		var pic = m.town.picture
+		var tr_node = m.town.trucks[m.town.view_truck]
+		var g: Rect2 = tr_node.ground_rect()
+		var sh: Array = pic.truck_shadow
+		var lift: float = tr_node.body_rect().end.y - g.end.y
+		_check(not sh.is_empty() and sh[0] == Vector2(g.get_center().x, g.end.y) and is_equal_approx(sh[1], g.size.x * Feel.TRUCK_SHADOW_WIDTH / 2.0)
+				and absf(sh[0].x - pic.canvas.x / 2.0) <= 1.0 and (tr_node.art == null or lift == tr_node.art.get_height() - tr_node.art.get_image().get_used_rect().end.y),
+				"%s 트럭 그림자 %s, 보이는 트럭 %s (그림 아래 투명 줄 %s칸 뺌)" % [where, sh, g, lift])
+	await Walk.to_drive(self, m)
+
+
+## ㉔ 길 어깨: 띠마다 흰 줄 바깥 (안쪽 = ROAD_RUMBLE부터 이어짐), 길과 같은 투영 (네 점 = Road.project), 가까울수록 넓음, 양쪽.
+## 레일 줄은 흙 띠 위
+func _shoulder() -> void:
+	var sh: Array = Feel.ROAD_MAPS["town"]["shoulder"]
+	_check(is_equal_approx(sh[0][0], Feel.ROAD_RUMBLE) and sh[0][1] == sh[1][0], "어깨가 흰 줄 바깥부터 이어지지 않음: %s" % [sh])
+	for row: Array in Feel.ROAD_MAPS["town"]["edges"]:
+		_check(absf(row[0]) > sh[0][0] and absf(row[0]) < sh[0][1], "레일 줄 %s가 흙 띠 %s~%s 위가 아님" % [row[0], sh[0][0], sh[0][1]])
+	var bad := []
+	var n := [0]
+	var frame := func(pic, t) -> void:
+		var bands: Array = Road.bands(t)
+		if pic.strips.size() != bands.size() * sh.size() * 2:
+			bad.append("거리 %.2f: 어깨 띠 %d개 (줄무늬 %d × %d × 양쪽)" % [t, pic.strips.size(), bands.size(), sh.size()])
+		for s: Array in pic.strips:
+			n[0] += 1
+			var q: PackedVector2Array = s[4]
+			var want := PackedVector2Array([Road.project(s[2], s[0], pic.canvas, pic.bend), Road.project(s[2], s[1], pic.canvas, pic.bend),
+					Road.project(s[3], s[1], pic.canvas, pic.bend), Road.project(s[3], s[0], pic.canvas, pic.bend)])
+			var far_w := (q[1] - q[0]).length()
+			var near_w := (q[2] - q[3]).length()
+			if q != want or near_w <= far_w or signf(s[0]) != signf(s[1]):
+				bad.append("캔버스 %s 거리 %.2f 띠 %s~%s z %.2f~%.2f: 먼 폭 %.2f 가까운 폭 %.2f" % [pic.canvas.x, t, s[0], s[1], s[2], s[3], far_w, near_w])
+	await _sweep_town(frame)
+	_check(bad.is_empty() and n[0] > 0, "어깨 띠 %d개 봄, 틀림 %s" % [n[0], bad.slice(0, 5)])
+
+
+## ㉕ 집 묶음 (순수): 집이 보이고 묶음 전체가 보이는 거리에 있으면 집 + 나무 ≥ 1 + 덤불, 그리는 순서 = 나무 → 집 → 덤불 (뒤가 먼저),
+## 크기는 다 집 거리로. 서는 집도 묶음 (진짜 게임 화면에서 섰을 때)
+func _groups() -> void:
+	var md: Dictionary = Feel.ROAD_MAPS["town"]
+	var full := 0
+	var bad := []
+	var t := 0.0
+	while t < _loop(md):
+		var list := Road.roadside("town", t)
+		var by := {}
+		for i in list.size():
+			var it: Array = list[i]
+			if not by.has(it[5]):
+				by[it[5]] = []
+			by[it[5]].append([i, it])
+		for key: String in by:
+			var g: Array = by[key]
+			var houses: Array = g.filter(func(e): return e[1][0] == "house")
+			if houses.is_empty():
+				continue
+			var hi: int = houses[0][0]
+			var hz: float = houses[0][1][1]
+			if hz - 0.5 < Feel.ROAD_NEAR_CLIP or hz + Feel.GROUP_REACH > Feel.ROADSIDE_FAR_Z:   # 묶음 일부가 막 나타나거나 사라지는 중
+				continue
+			full += 1
+			var trees: Array = g.filter(func(e): return e[1][0] == "tree")
+			var bushes: Array = g.filter(func(e): return e[1][0] == "bush")
+			if trees.is_empty() or bushes.is_empty() or not trees.all(func(e): return e[0] < hi) or not bushes.all(func(e): return e[0] > hi) \
+					or not g.all(func(e): return e[1][6] == hz):
+				bad.append("거리 %.2f 묶음 %s: %s" % [t, key, g.map(func(e): return [e[0], e[1][0], snappedf(e[1][1], 0.01)])])
+		t += 0.05
+	_check(bad.is_empty() and full > 0, "온전한 집 묶음 %d번 봄, 틀림 %s" % [full, bad.slice(0, 3)])
+	# 서는 집 (진짜 게임 화면): 섰을 때 그 자리 묶음에 나무·덤불
+	await _route("town")
+	await _put("stop")
+	await _frames(3)
+	var kinds: Array = m.town.picture.marks.filter(func(mk): return mk[5] == "stop:stop").map(func(mk): return mk[0])
+	_check(kinds.has("house") and kinds.has("tree") and kinds.has("bush"), "섰을 때 서는 집 묶음: %s" % [kinds])
+	await _put("drive")
+
+
+## ㉖ 지평선 나무 줄: 지평선 바로 아래 짙은 띠가 길 끝 자리만 빼고 캔버스 가로 전체, 작은 초록 나무(_25)가 그 위에 줄지어
+## (바닥 = 지평선 ~ +TREE_LINE_DROP, 길 끝 양옆은 비움)
+func _tree_line() -> void:
+	var t25 := Road.tier_path(Feel.ROAD_MAPS["town"]["art"]["tree"][0], Feel.ROAD_ART_TIERS[0])
+	var bad := []
+	var counts := {}
+	var frame := func(pic, t) -> void:
+		var end := Road.project(Road.far(), 0.0, pic.canvas, pic.bend)
+		var gap := Feel.ROAD_TOP_WIDTH / 2.0 + Feel.TREE_LINE_ROAD_GAP
+		var bands: Array = pic.tree_line.filter(func(e): return e[0] == "band").map(func(e): return e[1])
+		var trees: Array = pic.tree_line.filter(func(e): return e[0] == "tree").map(func(e): return e[1])
+		var cover := 0.0
+		for r: Rect2 in bands:
+			cover += r.size.x
+			if r.position.y != Feel.HORIZON_Y or r.size.y != Feel.TREE_LINE_BAND or (r.end.x > end.x - gap + 0.01 and r.position.x < end.x + gap - 0.01):
+				bad.append("캔버스 %s 거리 %.2f: 띠 %s" % [pic.canvas.x, t, r])
+		if absf(cover - (pic.canvas.x - gap * 2.0)) > 0.01:
+			bad.append("캔버스 %s 거리 %.2f: 띠 폭 합 %.1f (기대 %.1f)" % [pic.canvas.x, t, cover, pic.canvas.x - gap * 2.0])
+		for r: Rect2 in trees:
+			if r.end.y < Feel.HORIZON_Y or r.end.y > Feel.HORIZON_Y + Feel.TREE_LINE_DROP or (r.end.x > end.x - gap and r.position.x < end.x + gap):
+				bad.append("캔버스 %s 거리 %.2f: 나무 %s" % [pic.canvas.x, t, r])
+		counts[pic.canvas.x] = mini(counts.get(pic.canvas.x, 999), trees.size())
+		if ResourceLoader.exists(t25) and trees.size() < pic.canvas.x / Feel.TREE_LINE_STEP - 4:
+			bad.append("캔버스 %s 거리 %.2f: 나무 %d그루뿐" % [pic.canvas.x, t, trees.size()])
+		if ResourceLoader.exists(t25) and not pic.drawn.has(t25):
+			bad.append("작은 나무 그림 %s을 안 씀" % t25)
+	await _sweep_town(frame)
+	_check(bad.is_empty(), "지평선 나무 줄 (가장 적은 나무 수 %s): 틀림 %s" % [counts, bad.slice(0, 5)])
+
+
+## ㉗ 땅 무늬: 풀 줄무늬 두 색 차이가 작음, 밭 조각이 길과 같은 투영으로 그려지고 달리면 다가옴 (Road.pieces), 물건 발밑 짙은 풀 자리가 그림자보다 넓음
+func _ground() -> void:
+	var g: Array = Feel.ROAD_MAPS["town"]["grass"]
+	var diff := maxf(absf(g[0].r - g[1].r), maxf(absf(g[0].g - g[1].g), absf(g[0].b - g[1].b)))
+	_check(diff <= 0.0201, "풀 줄무늬 색 차이 %.3f (0.02 이하로 약하게. U12 전에는 0.04)" % diff)
+	_check(Feel.FOOT_WIDTH > Feel.SHADOW_WIDTH, "발밑 풀 자리(%s)가 그림자(%s)보다 넓어야" % [Feel.FOOT_WIDTH, Feel.SHADOW_WIDTH])
+	var a := Road.pieces(1.0, 3.4, 12.0, 0.0, 1.0, Road.far())
+	var b := Road.pieces(1.0, 3.4, 12.0, 0.5, 1.0, Road.far())
+	_check(a.size() > 0 and a.size() == b.size() and is_equal_approx(b[0].x, a[0].x - 0.5) and Road.pieces(1.0, 3.4, 12.0, 0.0, 5.0, 6.0).is_empty()
+			and Road.pieces(1.0, 3.4, 12.0, 0.0, 2.0, 3.0) == [Vector2(3.0, 2.0)], "밭 조각 순수 함수: %s → %s" % [a, b])
+	var bad := []
+	var n := [0]
+	var frame := func(pic, t) -> void:
+		for f: Array in pic.fields_shown:
+			n[0] += 1
+			var q: PackedVector2Array = f[4]
+			if q != PackedVector2Array([Road.project(f[2], f[0], pic.canvas, pic.bend), Road.project(f[2], f[1], pic.canvas, pic.bend),
+					Road.project(f[3], f[1], pic.canvas, pic.bend), Road.project(f[3], f[0], pic.canvas, pic.bend)]) or f[2] < f[3]:
+				bad.append("캔버스 %s 거리 %.2f 밭 %s" % [pic.canvas.x, t, f.slice(0, 4)])
+	await _sweep_town(frame)
+	_check(bad.is_empty() and n[0] > 0, "밭 조각 %d개 봄, 틀림 %s" % [n[0], bad.slice(0, 3)])

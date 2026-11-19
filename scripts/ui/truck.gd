@@ -20,6 +20,8 @@ var box_color := Feel.COLOR_TRUCK_BOX   ## 짐칸 색 (v7a: 보조 트럭은 색
 var wrap := ""         ## 입힌 랩핑 id ("" = 없음). 뒷모습은 짐칸 색만 (무늬는 옆모습 미리 보기)
 var step := -1         ## 사이드 스텝 등급 (−1 = 아직 안 열림, 0 순정 … 레이싱 이상이면 파워게이트)
 var art: Texture2D = load_art(ART_PATH)   ## 뒷모습 그림 (null = 도형으로)
+var _used := Rect2()      ## U12 그림의 투명하지 않은 부분 (ground_rect, 그림이 바뀔 때만 다시 셈)
+var _used_of: Texture2D
 
 var _smoke: Array[Vector2] = []   ## 퍼짐 연기 덩이들: (x 흔들림, 나온 뒤 지난 초)
 
@@ -77,6 +79,16 @@ func body_rect() -> Rect2:
 		return Rect2(position + _art_at(), art.get_size())
 	var r := rear_box()
 	return Rect2(position + r.position, Vector2(r.size.x, r.size.y + Feel.WHEEL_RADIUS * 1.2))
+
+
+## U12 그림에서 실제로 보이는 부분 (캔버스 좌표. 그림 아래 투명 줄을 뺌 → 그림자가 바퀴 밑에 닿게). 도형이면 body_rect
+func ground_rect() -> Rect2:
+	if art == null:
+		return body_rect()
+	if _used_of != art:   # 그림이 바뀔 때만 다시 셈
+		_used_of = art
+		_used = Rect2(art.get_image().get_used_rect())
+	return Rect2(position + _art_at() + _used.position, _used.size)
 
 
 ## 그림 왼쪽 위 (노드 자기 좌표): 바닥 가운데 정렬, 정수 칸
