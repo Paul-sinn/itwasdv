@@ -44,7 +44,7 @@ class Picture extends Node2D:
 	var truck_box := Rect2()   ## 보이는 트럭 그림 사각형 (캔버스 좌표. town이 넣음)
 	var acts: Array[String] = []   ## 지금 그리는 연출 이름들 (Road.acts. 확인도 이걸 봄)
 	var _t := 0.0                 ## 연출 시계 (진짜 초)
-	var _stop_world := -INF       ## 섰던 곳 자리 (달린 거리). 섰을 때 STOP_Z에 박음, 다시 달리면 뒤로 흘러 사라짐
+	var _stop_world := -INF       ## 섰던 곳 자리 (달린 거리). 섰을 때 트럭 옆(near_z)에 박음, 다시 달리면 뒤로 흘러 사라짐
 	var _stop_kind := ""          ## 섰던 곳 그림 "house" / "warehouse" / "rest" ("" = 없음: 펑크는 갓길)
 	var _stop_chain := false      ## 섰던 곳 옆집이 연속 배송 (옆집도 같이 그림)
 	var _ahead_z := INF           ## U6 다음에 설 곳 거리 (Road.stop_z. INF = 안 보임). lap_stop_progress의 소수 부분으로 정해서 계산 시간과 늘 맞음
@@ -69,6 +69,11 @@ class Picture extends Node2D:
 	var _seq := 0                 ## 그린 순서 (층 확인용)
 	var _last_quad := PackedVector2Array()   ## 방금 _quad가 그린 네 점 (어깨·밭 기록용)
 
+	## U14 트럭 깊이: 보이는 트럭 바퀴 바닥 줄의 거리 (그림 아래 투명 줄 뺌. town이 truck_ground를 넣기 전엔 TRUCK_REAR_BOTTOM).
+	## 길가 물건 100% 크기·서는 곳이 이 거리
+	func near_z() -> float:
+		return Road.truck_z(truck_ground.end.y if truck_ground.has_area() else Feel.TRUCK_REAR_BOTTOM)
+
 	## 그림 파일 (없으면 null = 도형으로)
 	func tex(path: String) -> Texture2D:
 		if not _tex.has(path):
@@ -76,11 +81,11 @@ class Picture extends Node2D:
 		return _tex[path]
 
 	## main.gd → town.set_drive가 매 프레임. 다음에 설 곳을 구간 달린 몫만큼 다가오게 (progress = Trip.lap_stop_progress, places = Trip.stops,
-	## chain = 이번 바퀴 연속 배송 곳, incident = 이번 바퀴 돌발 종류 또는 ""). 막 섰으면(싣는 중 빼고) 그 곳을 트럭 옆(STOP_Z)에 박음
+	## chain = 이번 바퀴 연속 배송 곳, incident = 이번 바퀴 돌발 종류 또는 ""). 막 섰으면(싣는 중 빼고) 그 곳을 트럭 옆(near_z)에 박음
 	func set_state(r: String, m: float, p: String, d: int, incident: String, progress := 0.0, places := 0, chain := PackedByteArray()) -> void:
 		var halt := p == "stop" or p == "incident"
 		if halt and not (phase == "stop" or phase == "incident"):
-			_stop_world = travel + Feel.STOP_Z
+			_stop_world = travel + near_z()
 			_stop_t = 0.0
 			_stop_kind = Road.map(r)["stop"] if p == "stop" else ("rest" if incident == "drowsy" else "")
 			_stop_chain = p == "stop" and _ahead_chain
@@ -91,7 +96,7 @@ class Picture extends Node2D:
 			_stop_kind = _ahead_kind
 			_stop_chain = _ahead_chain
 		_ahead_at = at
-		_ahead_z = Road.stop_z(left)
+		_ahead_z = Road.stop_z(left, near_z())
 		_ahead_kind = "" if at < 0.0 else ("rest" if at > places else Road.map(r)["stop"])
 		var h := int(at)
 		_ahead_chain = at <= places and h >= 1 and h < chain.size() and chain[h] == 1   # 곳 h+1이 곳 h에서 같이 (안 섬)
@@ -159,7 +164,7 @@ class Picture extends Node2D:
 			for seg: Array in Road.rail(row[1], travel):
 				_draw_rail(m, seg, row[0])
 		for item: Array in Road.roadside(route, travel):
-			_draw_item(m, item[0], item[1], item[2], item[3], item[4], item[6], item[5])
+			_draw_item(m, item[0], item[1], item[2], item[3], item[4], item[5])
 		# 서는 곳 (길가 위 층, UI_PLAN 3.2): 다가오는 다음 곳 + 섰던 곳 (다시 달리면 뒤로 흘러 캔버스 아래로). 먼 것부터, 옆집은 그 뒤
 		stops_shown.clear()
 		var z := _stop_world - travel
@@ -191,7 +196,7 @@ class Picture extends Node2D:
 		parts.sort_custom(func(a, b): return a[1] > b[1])   # U12 서는 집도 묶음 (뒤 나무 → 집 → 앞 덤불)
 		for it: Array in parts:
 			if it[1] >= Feel.ROAD_NEAR_CLIP:
-				_draw_item(m, it[0], it[1], it[2], it[3], it[4], it[6], it[5])
+				_draw_item(m, it[0], it[1], it[2], it[3], it[4], it[5])
 		stops_shown.append([kind, z, what])
 
 	## 서는 곳 문 앞 (캔버스): 그림 바닥, 왼쪽 끝에서 폭의 STOP_DOOR
@@ -359,16 +364,11 @@ class Picture extends Node2D:
 		var path := _item_path(m, kind, k)
 		return tex(path) if path != "" else null
 
-	## 길가 물체 그림 네모 (Road.item_rect): 그림이면 단계대로 정수로 나눈 크기 (Road.art_size), 도형이면 ROAD_ITEM_SIZE × 단계/64.
-	## 단계는 맵 full_z 기준 (Road.size_step)
-	## U12 size_z = 크기를 정하는 거리 (묶음은 기준 물체 거리. −1 = z)
-	func _item_rect(m: Dictionary, kind: String, z: float, side: float, k: int, edge: float, size_z := -1.0) -> Rect2:
+	## 길가 물체 그림 네모 (Road.item_rect): U14 원래 크기(그림이면 그림 크기, 도형이면 ROAD_ITEM_SIZE) × 거리 배율 (Road.item_size)
+	func _item_rect(m: Dictionary, kind: String, z: float, side: float, k: int, edge: float) -> Rect2:
 		var t := _item_tex(m, kind, k)
-		var step := Road.size_step(size_z if size_z > 0.0 else z, m.get("full_z", 1.0))
-		var size: Vector2 = Feel.ROAD_ITEM_SIZE[kind] * (step / float(Feel.ROAD_SIZE_STEPS.back()))
-		if t != null:
-			size = Vector2(Road.art_size(Vector2i(t.get_size()), step))
-		return Road.item_rect(z, side, edge, size, canvas, bend)
+		var full: Vector2 = Vector2(t.get_size()) if t != null else Feel.ROAD_ITEM_SIZE[kind]
+		return Road.item_rect(z, side, edge, Road.item_size(full, z, near_z()), canvas, bend)
 
 	## 레일 구간 하나 (Road.rail의 [종류, 가까운 z, 먼 z, 번호]): 그림을 원근 사다리꼴로 붙임. 그림 왼쪽 끝이 화면 왼쪽에 오게
 	## (왼쪽 레일은 가까운 쪽 = 그림 왼쪽, 오른쪽 레일은 먼 쪽 = 그림 왼쪽). 앞뒤 높이 차 EDGE_SLICE_PX마다 잘게 나눔. 그림이 없으면 색 사다리꼴
@@ -394,9 +394,11 @@ class Picture extends Node2D:
 					PackedVector2Array([Vector2(u0, 1), Vector2(u1, 1), Vector2(u1, 0), Vector2(u0, 0)]), t)
 
 	## 길가 물체 하나: 바닥 = 거리 z 줄, 가로는 옆 자리 기준 (edge: Road.item_rect. 커브를 따라). 그림 파일이 있으면 그림, 없으면 도형
-	## U12: 그림 아래에 발밑 짙은 풀 자리 → 닿는 그림자 (그림 바닥 줄 = 땅). size_z = 크기를 정하는 거리 (묶음), group = 묶음 이름 (확인용)
-	func _draw_item(m: Dictionary, kind: String, z: float, side: float, k: int, edge := 0.0, size_z := -1.0, group := "") -> void:
-		var r := _item_rect(m, kind, z, side, k, edge, size_z)
+	## U12: 그림 아래에 발밑 짙은 풀 자리 → 닿는 그림자 (그림 바닥 줄 = 땅). group = 묶음 이름 (확인용). U14: ROADSIDE_MIN_PX보다 낮으면 안 그림
+	func _draw_item(m: Dictionary, kind: String, z: float, side: float, k: int, edge := 0.0, group := "") -> void:
+		var r := _item_rect(m, kind, z, side, k, edge)
+		if r.size.y < Feel.ROADSIDE_MIN_PX:
+			return
 		var foot := Vector2(r.get_center().x, r.end.y)
 		var rx := r.size.x * Feel.SHADOW_WIDTH / 2.0
 		_ellipse(foot, r.size.x * Feel.FOOT_WIDTH / 2.0, r.size.x * Feel.FOOT_WIDTH / 2.0 * Feel.SHADOW_FLAT, Feel.COLOR_FOOT)
@@ -405,7 +407,7 @@ class Picture extends Node2D:
 		var t := _item_tex(m, kind, k)
 		if t != null:   # U10: 거리별 그림(props/<이름>_50·_25)이 있으면 그것을 같은 네모에 (없으면 원본을 줄임)
 			var path := _item_path(m, kind, k)
-			var far_path := Road.tier_path(path, Road.art_tier(Road.size_step(size_z if size_z > 0.0 else z, m.get("full_z", 1.0)) / float(Feel.ROAD_SIZE_STEPS.back())))
+			var far_path := Road.tier_path(path, Road.art_tier(Road.item_scale(z, near_z())))
 			if far_path != path and tex(far_path) != null:
 				path = far_path
 				t = tex(path)
@@ -694,13 +696,13 @@ func set_truck_count(n: int) -> void:
 ## U6: 다음에 설 곳이 다가오게 progress = Trip.lap_stop_progress, places = Trip.stops, chain = 이번 바퀴 연속 배송 곳
 func set_drive(route: String, mult: float, phase: String, unload_left: float, boost: bool, incident: String,
 		progress := 0.0, places := 0, chain := PackedByteArray()) -> void:
-	picture.set_state(route, mult, phase, Road.delivery_stage(unload_left), incident, progress, places, chain)
-	for i in trucks.size():
-		trucks[i].turbo = i == view_truck and picture.acts.has("turbo")
 	var t := trucks[view_truck]
 	t.position.x = picture.canvas.x / 2.0 + (Feel.INCIDENT_TRUCK_SHIFT if phase == "incident" else 0.0)   # 갓길·휴게소로 비킴
 	picture.truck_box = t.body_rect()
-	picture.truck_ground = t.ground_rect()
+	picture.truck_ground = t.ground_rect()   # U14: set_state가 서는 곳을 이 바퀴 바닥 깊이에 놓아서 먼저
+	picture.set_state(route, mult, phase, Road.delivery_stage(unload_left), incident, progress, places, chain)
+	for i in trucks.size():
+		trucks[i].turbo = i == view_truck and picture.acts.has("turbo")
 	_mult = mult
 	_boosting = boost
 	var text := tr("DRIVE_SPEED") % Road.mult_text(mult)

@@ -30,16 +30,21 @@ static func project(z: float, side: float, canvas: Vector2, bend := 0.0) -> Vect
 	return Vector2(canvas.x / 2.0 + side * half_width(z) + curve_dx(z, bend, canvas.y), row_y(z, canvas.y))
 
 
-## 길가 물체 그림 높이 단계: ROAD_SIZE_STEPS 중 64 × full/z를 넘지 않는 가장 큰 것 (가장 작은 단계 아래로는 안 줄임). 마구 늘리지 않음.
-## full = 원래 크기(64)로 그리는 거리 (맵 "full_z", 없으면 1. U6 시골 = ROAD_FULL_Z): 그보다 가까우면 그대로, 2배 멀면 1/2 …
-static func size_step(z: float, full := 1.0) -> int:
-	var steps: Array = Feel.ROAD_SIZE_STEPS
-	var top: float = steps.back()
-	var out: int = steps[0]
-	for s: int in steps:
-		if s <= top * full / z:
-			out = s
-	return out
+## U14 트럭 깊이: 트럭 바닥 줄 y(bottom)의 거리 (row_y를 거꾸로. 두 캔버스 높이 270이 같음). 길가 물건 100% 크기·서는 곳 거리.
+## 그림(town.gd Picture.near_z)은 보이는 바퀴 바닥(트럭 그림 아래 투명 줄 뺌)을 넘김
+static func truck_z(bottom: float) -> float:
+	var s_far := 1.0 / far()
+	return 1.0 / (s_far + (bottom - Feel.HORIZON_Y) / (Feel.SMALL_CANVAS.y - Feel.HORIZON_Y) * (1.0 - s_far))
+
+
+## U14 길가 물건 배율 = 트럭 깊이 near ÷ z (길 폭과 같은 비율. 트럭보다 가까우면 1보다 큼). 단계 없이 매 프레임 그대로
+static func item_scale(z: float, near: float) -> float:
+	return near / z
+
+
+## U14 길가 물건 그림 크기 (캔버스 칸, 정수로 반올림): 원래 크기 × item_scale. 묶음·서는 곳도 각자 거리로
+static func item_size(full: Vector2, z: float, near: float) -> Vector2:
+	return (full * item_scale(z, near)).round()
 
 
 ## 길가 물체 하나의 그림 네모 (캔버스 칸, 왼쪽 위는 정수): 바닥 = 거리 z 줄, 가로는 옆 자리 기준
@@ -70,13 +75,13 @@ static func bands(travel: float) -> Array:
 	return out
 
 
-## 지금 보이는 길가 물체들 [종류, 거리 z, 옆 자리, 번호(색 고르기), edge(item_rect), 묶음 이름, 크기를 정하는 거리], 먼 것부터 (그리는 순서).
-## travel = 지금까지 달린 거리. ROADSIDE_FAR_Z보다 멀면 안 그림 (U8). 레일(맵 "edges")이 있는 맵은 안쪽 끝이 옆 자리 (edge = 옆 자리 부호 → 레일 바깥으로 뻗음).
+## 지금 보이는 길가 물체들 [종류, 거리 z, 옆 자리, 번호(색 고르기), edge(item_rect), 묶음 이름], 먼 것부터 (그리는 순서).
+## travel = 지금까지 달린 거리. U14: 지평선(far)까지 (아주 작은 것은 그릴 때 ROADSIDE_MIN_PX로 뺌). 레일(맵 "edges")이 있는 맵은 안쪽 끝이 옆 자리 (edge = 옆 자리 부호 → 레일 바깥으로 뻗음).
 ## U12: 줄의 다섯째 칸이 맵 "groups" 이름이면 그 물체 둘레에 묶음 (group). 묶음 이름 = "줄 번호:번호" (확인 ㉒는 묶음끼리만 겹침을 봄)
 static func roadside(route: String, travel: float) -> Array:
 	var m := map(route)
 	var out := []
-	var far_z := minf(Feel.ROADSIDE_FAR_Z, far())
+	var far_z := far()
 	for r in m["sides"].size():
 		var row: Array = m["sides"][r]
 		var every: float = row[2]
@@ -106,13 +111,13 @@ static func pieces(offset: float, length: float, every: float, travel: float, ne
 
 
 ## U12 묶음: 기준 물체 하나 + 맵 "groups"[name]의 물체들 [종류, 거리 차 (+ = 뒤), 바깥쪽으로 옆 자리 차, 번호 차].
-## 바깥쪽 = 기준 물체가 뻗는 쪽 (edge 부호, edge 0이면 옆 자리 부호). 모두 기준 물체 거리로 크기를 정함 (묶음이 같이 커지고 작아짐).
+## 바깥쪽 = 기준 물체가 뻗는 쪽 (edge 부호, edge 0이면 옆 자리 부호). U14: 크기는 물체마다 제 거리로 (같은 투영).
 ## 서는 집(town.gd)도 같은 묶음을 씀. 돌려주는 모양은 roadside와 같음 (정렬 안 함)
 static func group(m: Dictionary, kind: String, z: float, side: float, k: int, edge: float, name: String, key: String) -> Array:
-	var out := [[kind, z, side, k, edge, key, z]]
+	var out := [[kind, z, side, k, edge, key]]
 	var out_sign := signf(edge) if edge != 0.0 else signf(side)
 	for g: Array in m.get("groups", {}).get(name, []):
-		out.append([g[0], z + g[1], side + out_sign * g[2], k + g[3], edge, key, z])
+		out.append([g[0], z + g[1], side + out_sign * g[2], k + g[3], edge, key])
 	return out
 
 
@@ -176,12 +181,12 @@ static func stop_left(p: float, n: int, chain: PackedByteArray, rest: bool) -> f
 	return (at - p) / (0.5 if at > n else 1.0)
 
 
-## 남은 몫 → 서는 곳 거리: 1이면 STOP_FROM_Z (지평선 쪽), 0이면 STOP_Z (트럭 옆). 1/z(화면 높이)로 고르게 → 화면에서 고르게 다가옴.
+## 남은 몫 → 서는 곳 거리: 1이면 STOP_FROM_Z (지평선 쪽), 0이면 트럭 깊이 near (U14: 트럭 바로 옆 = 서는 순간). 1/z(화면 높이)로 고르게 → 화면에서 고르게 다가옴.
 ## 0~1 밖이면 INF (안 보임)
-static func stop_z(left: float) -> float:
+static func stop_z(left: float, near: float) -> float:
 	if left < 0.0 or left > 1.0:
 		return INF
-	return 1.0 / lerpf(1.0 / Feel.STOP_Z, 1.0 / Feel.STOP_FROM_Z, left)
+	return 1.0 / lerpf(1.0 / near, 1.0 / Feel.STOP_FROM_Z, left)
 
 
 ## v10b U2 ---------------------------------------------------------------
@@ -272,13 +277,8 @@ static func sky_shift(bend: float, room: float) -> float:
 	return clampf(-bend * Feel.SKY_CURVE_SHIFT, -lim, lim)
 
 
-## 길가 그림 크기: 크기 단계 64(가까움)는 그림 그대로, 32·16·8은 정수로 나눈 크기 (1/2·1/4·1/8)
-## 그림은 art_tier가 고른 거리별 그림을 이 크기로 늘리고 줄임 (U10)
-static func art_size(full: Vector2i, step: int) -> Vector2i:
-	return full / (int(Feel.ROAD_SIZE_STEPS.back()) / step)
-
-
-## U10 길가 물건 거리별 그림: 그리는 배율 → 100 (원본) / 50 (<이름>_50) / 25 (<이름>_25). 0.5보다 크면 원본, 0.25 초과 ~ 0.5는 50, 0.25 이하는 25
+## U10 길가 물건 거리별 그림: 그리는 배율 → 100 (원본) / 50 (<이름>_50) / 25 (<이름>_25). 0.5보다 크면 원본, 0.25 초과 ~ 0.5는 50, 0.25 이하는 25.
+## U14: 배율 = item_scale (바로 위 단계 그림을 item_size로 늘리고 줄임, nearest)
 static func art_tier(scale: float) -> int:
 	for tier: int in Feel.ROAD_ART_TIERS:
 		if scale <= tier / 100.0:
