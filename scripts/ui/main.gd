@@ -105,6 +105,8 @@ const HINT_KEY := "building_hint_seen"
 var save_path := Save.DEFAULT_PATH
 ## 현지 시각을 바꿔 넣기 (확인 스크립트용. 0 이상이면 now_local()이 이 값). 켤 때부터 쓰려면 add_child 전에
 var now_local_override := -1
+## v11 운전 화면 모양: "side" 옆 화면 / "back" 뒤에서 보는 옛 화면 (Feel.DRIVE_VIEW). 옛 화면 확인 스크립트는 add_child 전에 "back"으로
+var drive_view: String = Feel.DRIVE_VIEW
 
 ## 큰 화면 안 세 화면 (UI_PLAN 5.3)
 enum View { DRIVE, VILLAGE, SHOP }
@@ -223,8 +225,13 @@ func _ready() -> void:
 	add_child(stage_rect)
 
 	town = Town.new()
+	if drive_view == "side":
+		town.make_side(randi())   # 조각 섞기 씨앗 = 연출용 난수 (게임 난수 rng는 안 건드림)
 	add_child(town)
 	stage.add_child(town.picture)
+	if town.side:   # 옆 화면 캔버스는 운전 캔버스 안 (먼저 그려짐) + 그 그림을 붙이는 것
+		stage.add_child(town.side_stage)
+		stage.add_child(town.side_show)
 	village = Village.new()
 	add_child(village)
 	stage.add_child(village.picture)
@@ -360,7 +367,9 @@ func _layout() -> void:
 	stage.size = canvas
 	stage_rect.position = canvas_rect.position
 	stage_rect.size = canvas_rect.size
-	town.picture.visible = not full or view == View.DRIVE
+	town.picture.visible = (not full or view == View.DRIVE) and town.side == null
+	if town.side:
+		town.side_show.visible = not full or view == View.DRIVE
 	village.picture.visible = full and view == View.VILLAGE
 	village.visible = full and view == View.VILLAGE
 	panel.picture.visible = full and view == View.SHOP

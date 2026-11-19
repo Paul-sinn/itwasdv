@@ -1,0 +1,442 @@
+## v11 완료 기준 자동 확인 (옆 화면 = 횡스크롤, docs/PROTOTYPE_V11.md "화면 없는 확인"). 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣어서 본다.
+## U1 범위 (④ 배달 문·⑥ 마을 바꾸기·⑦ 지나가는 차는 U2·U3에서 더함):
+## ① 층 6개 + 바탕: 그리는 순서 하늘 → 먼 산 → 먼 마을 → 바탕 → 집 줄 → 길 → 앞쪽, 달릴 때 흐른 칸 = 땅 거리 × 빠르기 (±1칸)이고 먼 것일수록 적음.
+##    바퀴 규칙: 트럭 바퀴 바닥 = 아래쪽 차선 (wheel_y_own ±1, 점선 아래·아스팔트 안), 앞쪽 층 위 끝 ≥ 길 아래 끝 (트럭 뒤에 그리는 것은 앞쪽뿐), 트럭은 왼쪽 3분의 1
+## ② 작은 창 = 큰 화면 통째: 같은 옆 화면 캔버스(480x270)를 폭 180에 비율 그대로 줄여 위쪽에 (평균 셰이더), 큰 화면은 그대로 480x270
+##    (작은 창 누르기 → 큰 화면 → 마을 → 운전 → [작게]). 층마다 캔버스 0~480을 다 그림 (가운데만 자르지 않음). 작은 창 글자(돈·시간당·배수)는 줄인 그림 아래
+## ③ (일부) 조각 섞기: 씨앗 20개 × 조각 1000개에서 연속 같은 조각 없음·묶음마다 5개 다·씨앗마다 순서 다름 (조각 2개는 번갈아),
+##    화면에서 집 줄·앞쪽 조각 끝 = 다음 조각 시작 (정수 칸, 여러 땅 거리)
+## ⑤ 땅 거리 연속 (구간 안·섬·떠남·바퀴가 바뀔 때 진행만큼만, 안 튐), 설 때 전 층 멈춤, 화면 흐름 3배 상한 (+20·+30 같은 빠르기 = +0의 3배까지), 움직임 줄이기 1배
+## ⑧ 그림 파일이 있는 층은 그림·없는 층은 도형 (지금 폴더), 없는 폴더면 전부 도형 + 기본 길 숫자, manifest 두 모양(목록·이름 묶음)·길 숫자·깨진 파일
+## ⑨ 그림 층 글자 0 (옆 화면 캔버스에 Control 없음, side_view.gd에 글자 그리기 없음, 보이는 글자는 캔버스 밖 원래 해상도 층)
+## ⑩ DRIVE_VIEW 기본 "side" (옛 뒤 그림은 숨김), drive_view "back"이면 옛 화면 그대로 (옆 화면 노드 없음, 옛 그림이 보임, 작은 창 글자 자리 그대로)
+## ⑪ 기존 확인은 run_tests + check_*.gd 따로 (뒤 화면을 보는 check_v10b·check_v10c는 drive_view "back")
+## 진짜 저장·설정 파일은 건드리지 않는다. 게임 시간은 멈추고 lap_clock만 놓는다 (⑤)
+##
+## 실행:
+##   <GODOT_CONSOLE> --headless --path <프로젝트> -s tests/check_v11.gd
+extends SceneTree
+
+const ErrorWatch = preload("res://tests/error_watch.gd")   ## 실행 중 스크립트 오류가 나면 실패로 끝냄
+const MAIN_SCENE := "res://scenes/main.tscn"
+const Save = preload("res://scripts/core/save.gd")
+const Trip = preload("res://scripts/core/trip.gd")
+const Feel = preload("res://scripts/ui/feel.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
+const SideView = preload("res://scripts/ui/side_view.gd")
+const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const Walk = preload("res://tests/ui_walk.gd")
+const TEST_SAVE := "user://test_v11.json"
+const TEST_SETTINGS := "user://test_v11_settings.cfg"
+const TEST_DIR := "user://test_v11_side/"
+const ORDER := ["sky", "mountain", "far", "mid", "row", "road", "front"]   ## 그리는 순서 (mid = 바탕, row와 같은 빠르기)
+const BIG_SIZE := Vector2i(1440, 810)   ## 큰 화면 3배
+
+var fails := PackedStringArray()
+var checks := 0
+var now := 0
+var m: Node
+
+
+func _initialize() -> void:
+	OS.add_logger(ErrorWatch.new(self))
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await process_frame
+	TranslationServer.set_locale("ko")
+	(ScreenMode as Object).set("settings_path", TEST_SETTINGS)
+	now = Time.get_unix_time_from_datetime_dict({ "year": 2026, "month": 11, "day": 19, "hour": 12, "minute": 0, "second": 0 })
+	_clean()
+
+	_shuffle()
+	_manifest()
+	m = await _launch("side")
+	await _layers()
+	await _small_whole()
+	await _seams()
+	await _ground()
+	await _art()
+	_no_text()
+	await _close(m)
+	await _back()
+
+	Engine.time_scale = 1.0
+	_clean()
+	print("확인 %d개 중 %d개 통과" % [checks, checks - fails.size()])
+	for f in fails:
+		print("  [실패] " + f)
+	print("전부 통과" if fails.is_empty() else "실패 있음")
+	quit(0 if fails.is_empty() else 1)
+
+
+# ---------------- ① 층 자리·빠르기, 바퀴 규칙 ----------------
+
+func _layers() -> void:
+	var side = m.town.side
+	var tk = m.state.truck(0)
+	tk.lap_chain = PackedByteArray()
+	tk.lap_delay = 0.0
+	var start := _first("drive")
+	var arrive := _first("stop", start)
+	tk.lap_clock = lerpf(start, arrive, 0.1)
+	await _frames(2)
+	var names: Array = side.layers_shown.map(func(l): return l[0])
+	var before: Array = side.layers_shown.map(func(l): return l[2])
+	var t0: float = side.travel
+	tk.lap_clock = lerpf(start, arrive, 0.9)
+	await _frames(2)
+	var ground: float = side.travel - t0
+	var moved := []
+	var bad := []
+	for i in side.layers_shown.size():
+		var l: Array = side.layers_shown[i]
+		moved.append(l[2] - before[i])
+		if absf(moved[i] - ground * l[1]) > 1.0:
+			bad.append("%s %s칸 (땅 %.1f × %s)" % [l[0], moved[i], ground, l[1]])
+	for i in range(1, moved.size()):
+		if moved[i] < moved[i - 1] or (moved[i] == moved[i - 1] and ORDER[i] != "row"):
+			bad.append("%s가 %s보다 안 빠름" % [ORDER[i], ORDER[i - 1]])
+	_report(names == ORDER and bad.is_empty() and ground > 50.0,
+			"① 층 6개 + 바탕: 그리는 순서 %s, 달릴 때 흐른 칸 %s (땅 %.1f칸 × 빠르기 %s, 먼 것일수록 적음) %s" % [names, moved, ground,
+			Feel.SIDE_LAYERS.map(func(l): return l[1]), bad])
+	var r: Rect2 = side.truck_rect()
+	var t: Texture2D = side.tex(Feel.SIDE_TRUCK)
+	var wheel: float = r.end.y - (t.get_height() - t.get_image().get_used_rect().end.y if t != null else 0.0)
+	var road: Dictionary = side.road
+	var fronts: Array = side.pieces_shown.filter(func(p): return p[0] == "front").map(func(p): return p[3].position.y)
+	var front_top: float = fronts.min()
+	_report(absf(wheel - road["wheel_y_own"]) <= 1.0 and wheel > road["dash_y"] and wheel >= road["asphalt_top"] and wheel <= road["asphalt_bottom"]
+			and front_top >= road["road_bottom"] and wheel < front_top and r.get_center().x < Feel.BIG_CANVAS.x / 3.0 and ORDER.find("road") == ORDER.size() - 2,
+			"① 바퀴 규칙: 트럭 바퀴 바닥 %.1f = 아래쪽 차선 (wheel_y_own %s, 점선 %s 아래, 아스팔트 %s~%s), 트럭 다음엔 앞쪽 층만 그리고 그 위 끝 %s ≥ 길 아래 끝 %s, 트럭 가운데 x %.0f < 160 (%s)" % [
+			wheel, road["wheel_y_own"], road["dash_y"], road["asphalt_top"], road["asphalt_bottom"], front_top, road["road_bottom"], r.get_center().x,
+			"그림" if t != null else "도형"])
+
+
+# ---------------- ② 작은 창 = 큰 화면 통째 ----------------
+
+func _small_whole() -> void:
+	var t = m.town
+	var s = t.side_show
+	var bad := []
+	_whole_check(bad, "켤 때 작은 창", true)
+	var labels := [t._money_label, t._hourly_label, t._speed_label]
+	var below: float = (t.get_global_transform() * t.to_view(Vector2(0, s.rect().end.y))).y
+	var bottom: float = (t.get_global_transform() * t.area().end).y
+	var ys: Array = labels.map(func(l): return l.get_global_rect().position.y)
+	if not labels.all(func(l): return l.is_visible_in_tree() and l.get_global_rect().position.y >= below and l.get_global_rect().end.y <= bottom):
+		bad.append("작은 창 글자 자리 %s (그림 아래 끝 %s, 보임 %s)" % [ys, below, labels.map(func(l): return l.is_visible_in_tree())])
+	if not (ys[0] < ys[1] and ys[1] < ys[2]):
+		bad.append("작은 창 글자 순서가 돈 → 시간당 → 배수가 아님 %s" % [ys])
+	Walk.tap_small(self, m)
+	await _frames(3)
+	_whole_check(bad, "누르기 → 큰 운전 화면", false)
+	await Walk.to_village(self, m)
+	if s.visible or t.side_stage.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+		bad.append("마을 화면인데 옆 화면이 보이거나 그려짐")
+	Walk.click(self, m.back_button.get_global_rect().get_center())   # [뒤로] → 운전
+	await _frames(2)
+	_whole_check(bad, "마을 → [뒤로] 운전", false)
+	Walk.click(self, m.small_button.get_global_rect().get_center())   # [작게]
+	await _frames(3)
+	_whole_check(bad, "[작게]", true)
+	_report(bad.is_empty(), "② 작은 창 = 큰 화면 통째: 같은 옆 화면 캔버스 %s를 작은 창은 폭 180 × %s에 줄여 위쪽 (평균 셰이더), 큰 화면은 그대로, 층마다 0~480 다 그림, 작은 창 글자(돈·시간당·배수)는 그림 아래 %s" % [
+			Feel.BIG_CANVAS, s.rect().size.y if s.small else "?", bad])
+
+
+## 지금 화면이 small(작은 창)/큰 운전 화면일 때 옆 화면이 통째로 붙었나
+func _whole_check(bad: Array, step: String, small: bool) -> void:
+	var t = m.town
+	var s = t.side_show
+	var side = t.side
+	var r: Rect2 = s.rect()
+	var want := Rect2(0, Feel.SIDE_SMALL_TOP, Feel.SMALL_CANVAS.x, roundf(Feel.SMALL_CANVAS.x * 270.0 / 480.0)) if small else Rect2(Vector2.ZERO, Feel.BIG_CANVAS)
+	var ok: bool = m.is_full() != small and s.small == small and s.visible and not t.picture.visible and s.stage == t.side_stage \
+			and t.side_stage.size == Feel.BIG_CANVAS and side.get_parent() == t.side_stage and t.side_stage.get_parent() == m.stage \
+			and r == want and absf(r.size.x / r.size.y - 480.0 / 270.0) < 0.02 \
+			and m.stage.size == (Feel.SMALL_CANVAS if small else Feel.BIG_CANVAS) and t.side_stage.render_target_update_mode == SubViewport.UPDATE_ALWAYS \
+			and (s.material == s.shrink and s.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR if small else s.material == null)
+	if not ok:
+		bad.append("%s: 작은 창 %s, 붙인 곳 %s (기대 %s), 셰이더 %s, 옛 그림 보임 %s" % [step, s.small, r, want, s.material != null, t.picture.visible])
+	for name: String in ORDER:
+		var xs: Array = side.pieces_shown.filter(func(p): return p[0] == name).map(func(p): return [p[3].position.x, p[3].end.x])
+		if xs.is_empty() or xs.map(func(x): return x[0]).min() > 0.0 or xs.map(func(x): return x[1]).max() < Feel.BIG_CANVAS.x:
+			bad.append("%s: %s 층이 0~480을 다 안 덮음 %s" % [step, name, xs])
+
+
+# ---------------- ③ 조각 섞기 ----------------
+
+func _shuffle() -> void:
+	var bad := []
+	var firsts := {}
+	for seed in 20:
+		var seq := []
+		for k in 1000:
+			var p := SideView.piece(seed, k, 5)
+			if not seq.is_empty() and seq[-1] == p:
+				bad.append("씨앗 %d 조각 %d·%d 같음" % [seed, k - 1, k])
+			if SideView.piece(seed, k, 5) != p:
+				bad.append("씨앗 %d 조각 %d 다시 부르면 다름" % [seed, k])
+			seq.append(p)
+		for b in 200:
+			var bag: Array = seq.slice(b * 5, b * 5 + 5)
+			bag.sort()
+			if bag != [0, 1, 2, 3, 4]:
+				bad.append("씨앗 %d 묶음 %d = %s" % [seed, b, bag])
+		firsts[str(seq.slice(0, 10))] = true
+	var two := range(12).map(func(k): return SideView.piece(7, k, 2))
+	var alt := range(1, 12).all(func(k): return two[k] != two[k - 1])
+	var one := range(5).all(func(k): return SideView.piece(7, k, 1) == 0)
+	_report(bad.is_empty() and firsts.size() >= 15 and alt and one,
+			"③ 조각 섞기 (계산): 씨앗 20개 × 조각 1000개, 바로 이어 같은 조각 없음·5개씩 묶음마다 다 나옴·다시 불러도 같음, 씨앗마다 순서 다름 (처음 10개 %d가지), 조각 2개는 번갈아 %s %s" % [
+			firsts.size(), two, bad.slice(0, 5)])
+
+
+## 화면에서: 집 줄·앞쪽 조각이 이어 붙음 (조각 끝 = 다음 조각 시작, 정수 칸, 이웃 조각 그림이 다름). 땅 거리를 직접 놓음 (게임 시간은 멈춰 진행이 안 변함)
+func _seams() -> void:
+	var side = m.town.side
+	var bad := []
+	var seams := 0
+	for travel: float in [0.0, 123.4, 479.6, 480.0, 1234.5, 5000.7, 98765.3]:
+		side.travel = travel
+		await _frames(2)
+		for name: String in ["row", "front", "road", "sky"]:
+			var ps: Array = side.pieces_shown.filter(func(p): return p[0] == name)
+			for i in range(1, ps.size()):
+				seams += 1
+				var a: Rect2 = ps[i - 1][3]
+				var b: Rect2 = ps[i][3]
+				if ps[i][1] != ps[i - 1][1] + 1 or a.end.x != b.position.x or b.position.x != floorf(b.position.x):
+					bad.append("땅 %s %s: 조각 %s 끝 %s → %s 시작 %s" % [travel, name, ps[i - 1][1], a.end.x, ps[i][1], b.position.x])
+				if name != "road" and name != "sky" and ps[i][2] == ps[i - 1][2]:
+					bad.append("땅 %s %s: 이웃 조각이 같은 그림 %s" % [travel, name, ps[i][2]])
+	_report(bad.is_empty() and seams >= 20, "③ 조각 이음매 (화면): 땅 거리 7곳에서 집 줄·앞쪽·길·하늘 이음매 %d곳, 조각 끝 = 다음 조각 시작 (정수 칸), 이웃 조각 그림 다름 %s" % [seams, bad.slice(0, 5)])
+
+
+# ---------------- ⑤ 땅 거리 ----------------
+
+func _ground() -> void:
+	var b = m.balance
+	var s = m.state
+	var tk = s.truck(0)
+	var side = m.town.side
+	tk.star = 0
+	tk.lap_chain = PackedByteArray()
+	tk.lap_delay = 0.0
+	var start := _first("drive")
+	var arrive := _first("stop", start)
+	var leave := _first("drive", arrive)
+	var leg_s := arrive - start
+	var bad := []
+	var last := []
+	var stops_seen := 0
+	for c: float in [lerpf(start, arrive, 0.2), lerpf(start, arrive, 0.6), arrive - 0.01, arrive, lerpf(arrive, leave, 0.3), lerpf(arrive, leave, 0.7),
+			leave - 0.01, leave, leave + 0.01, lerpf(leave, leave + leg_s, 0.5)]:
+		tk.lap_clock = c
+		await _frames(2)
+		var phase := Trip.phase(b, s, 0)
+		var offs: Array = side.layers_shown.map(func(l): return l[2])
+		if not last.is_empty():
+			var step: float = side.travel - last[0]
+			var allow: float = maxf(0.0, c - last[1]) / leg_s * side.leg_len + 0.001
+			if step < 0.0 or step > allow:
+				bad.append("lap_clock %.2f → %.2f: 땅 %.3f 뜀 (허용 %.3f)" % [last[1], c, step, allow])
+			if phase == "stop" and last[3] == "stop":
+				stops_seen += 1
+				if side.travel != last[0] or offs != last[2]:
+					bad.append("섰는데 움직임: 땅 %s → %s, 층 %s → %s" % [last[0], side.travel, last[2], offs])
+		last = [side.travel, c, offs, phase]
+	# 바퀴가 바뀌는 앞뒤: 복귀 길 끝 → 다음 바퀴 싣기 (진행 n + 1 → 0)
+	var lap: float = Trip.lap_seconds(b, s, 0)
+	tk.lap_clock = lap - 0.01
+	await _frames(2)
+	var t0: float = side.travel
+	tk.lap_clock = 0.0
+	await _frames(2)
+	var wrap: float = side.travel - t0
+	if Trip.phase(b, s, 0) != "load" or wrap < 0.0 or wrap > 0.01 / leg_s * side.leg_len * 1.5 + 0.001:
+		bad.append("바퀴가 바뀔 때 땅 %.3f 뜀" % wrap)
+	_report(bad.is_empty() and stops_seen >= 1, "⑤ 땅 거리 = (끝낸 구간 + 진행) × 구간 길이: 달림·섬·떠남·바퀴 바뀜에서 진행만큼만 (뜀 없음, 바퀴 바뀔 때 %.3f칸), 서 있는 동안 땅·층 7개 그대로 (%d번) %s" % [
+			wrap, stops_seen, bad.slice(0, 5)])
+	# 화면 흐름: +0 / +20 / +30 빠르기 (땅 칸 ÷ 게임 초), 움직임 줄이기
+	var v0: Array = await _speed(0)
+	var v20: Array = await _speed(20)
+	var v30: Array = await _speed(30)
+	Prefs.set_value("ui/reduce_motion", true)
+	var rm: Array = await _speed(30)
+	Prefs.set_value("ui/reduce_motion", false)
+	var k0 := minf(v0[1], 3.0)
+	var ok: bool = v30[1] > 3.0 and absf(v20[0] / v0[0] - minf(v20[1], 3.0) / k0) < 0.02 and absf(v30[0] / v0[0] - 3.0 / k0) < 0.02 \
+			and absf(rm[0] / v0[0] - 1.0 / k0) < 0.02
+	_report(ok, "⑤ 화면 흐름 3배 상한·움직임 줄이기 1배: 땅 칸/초 +0 %.1f (×%.2f), +20 %.1f (×%.2f), +30 %.1f (×%.2f, 3배에서 멈춤), 움직임 줄이기 +30 %.1f (= 1배)" % [
+			v0[0], v0[1], v20[0], v20[1], v30[0], v30[1], rm[0]])
+	tk.star = 0
+
+
+## 강화 단계 star일 때 1번 집 가는 구간 20% → 80%에서 땅 칸 ÷ 게임 초, 진짜 배수
+func _speed(star: int) -> Array:
+	var tk = m.state.truck(0)
+	tk.star = star
+	var st := _first("drive")
+	var ar := _first("stop", st)
+	tk.lap_clock = lerpf(st, ar, 0.2)
+	await _frames(2)
+	var t0: float = m.town.side.travel
+	tk.lap_clock = lerpf(st, ar, 0.8)
+	await _frames(2)
+	return [(m.town.side.travel - t0) / (0.6 * (ar - st)), Trip.speed_mult(m.balance, m.state, 0)]
+
+
+# ---------------- ⑧ 그림 파일·manifest ----------------
+
+## manifest 두 모양 + 깨진 파일 (계산만, 시험 폴더 user://)
+func _manifest() -> void:
+	var a := { "files": [{ "file": "v1_row_1.png", "layer": "row", "w": 480, "h": 102, "y": 80, "doors": [[120, 170]], "ends": ["wall", "wall"] },
+			{ "file": "road.png", "layer": "road", "w": 480, "h": 36, "y": 184 }], "road": { "wheel_y_own": 212, "dash_y": 200 } }
+	var b := { "files": { "v1_row_1": { "y": 81 } }, "wheel_y_own": 211, "asphalt_top": 188 }
+	for pair: Array in [["a/", JSON.stringify(a)], ["b/", JSON.stringify(b)], ["broken/", "{ not json"]]:
+		DirAccess.make_dir_recursive_absolute(TEST_DIR + pair[0])
+		var f := FileAccess.open(TEST_DIR + pair[0] + "manifest.json", FileAccess.WRITE)
+		f.store_string(pair[1])
+		f.close()
+	var ra := SideView.read_manifest(TEST_DIR + "a/manifest.json")
+	var rb := SideView.read_manifest(TEST_DIR + "b/manifest.json")
+	var broken := SideView.read_manifest(TEST_DIR + "broken/manifest.json")
+	var none := SideView.read_manifest(TEST_DIR + "none/manifest.json")
+	var sv := SideView.new()
+	sv.use_dir(TEST_DIR + "a/")
+	var wheel: float = sv.truck_rect().end.y
+	var road_a: Dictionary = sv.road.duplicate()
+	sv.free()
+	var ok: bool = ra["files"]["v1_row_1"]["y"] == 80.0 and ra["files"]["v1_row_1"]["doors"] == [[120.0, 170.0]] and ra["files"].has("road") \
+			and ra["road"] == { "wheel_y_own": 212.0, "dash_y": 200.0 } and rb["files"]["v1_row_1"]["y"] == 81.0 and rb["road"] == { "wheel_y_own": 211.0, "asphalt_top": 188.0 } \
+			and broken == { "files": {}, "road": {} } and none == broken and absf(wheel - 212.0) <= 1.0 and road_a["asphalt_bottom"] == Feel.SIDE_ROAD["asphalt_bottom"]
+	_report(ok, "⑧ manifest 읽기: 목록 모양 (y 80·문 자리·길 숫자 묶음) %s, 이름 묶음 모양 (맨 위 길 숫자) %s, 깨진 파일·없는 파일 = 빈 것, 시험 manifest 바퀴 바닥 212 → 트럭 %.1f, 없는 길 숫자는 기본값" % [
+			ra["road"], rb["road"], wheel])
+
+
+## 지금 폴더: 파일이 있는 층 = 그림 (그림 크기 그대로), 없는 층 = 도형. 없는 폴더로 바꾸면 전부 도형 + 기본 길 숫자 → 되돌림
+func _art() -> void:
+	var side = m.town.side
+	var bad := []
+	var files := 0
+	var shapes := 0
+	for travel: float in [0.0, 700.0, 1500.0, 2900.0]:
+		side.travel = travel
+		await _frames(2)
+		for p: Array in side.pieces_shown:
+			var path: String = Feel.SIDE_DIR + p[2] + ".png"
+			if ResourceLoader.exists(path):
+				files += 1
+				if not side.drawn.has(path) or p[3].size != Vector2(side.tex(p[2]).get_size()):
+					bad.append("%s 그림이 있는데 안 그림" % path)
+			else:
+				shapes += 1
+				if not side.drawn.has("shape:" + p[0]):
+					bad.append("%s 그림이 없는데 도형도 안 그림" % path)
+	var truck_path := Feel.SIDE_DIR + Feel.SIDE_TRUCK + ".png"
+	if not side.drawn.has(truck_path if ResourceLoader.exists(truck_path) else "shape:truck"):
+		bad.append("트럭 그림/도형 안 그림 %s" % [side.drawn.keys()])
+	side.use_dir("res://art/style/side_none/")
+	await _frames(2)
+	var all_shapes: bool = side.drawn.keys().all(func(k): return k.begins_with("shape:")) and side.drawn.size() == ORDER.size() + 1 and side.road == Feel.SIDE_ROAD
+	side.use_dir(Feel.SIDE_DIR)
+	await _frames(2)
+	_report(bad.is_empty() and all_shapes, "⑧ 그림이 있는 조각은 그림 (%d번), 없는 조각은 도형 (%d번), 없는 폴더면 층 7개 + 트럭 전부 도형·기본 길 숫자 %s" % [files, shapes, bad.slice(0, 5)])
+	if files == 0:
+		print("[참고] %s에 그림이 아직 없어 이번에는 전부 도형으로 봄 (그림 페인이 넣고 --import 한 뒤 다시 돌리면 그림 쪽도 확인)" % Feel.SIDE_DIR)
+
+
+# ---------------- ⑨ 그림 층 글자 0 ----------------
+
+func _no_text() -> void:
+	var in_stage: Array = m.town.side_stage.find_children("*", "Control", true, false)
+	var src := FileAccess.get_file_as_string("res://scripts/ui/side_view.gd")
+	var draws_text := ["draw_string", "draw_char", "draw_multiline", "Label", "Font"].filter(func(w): return src.contains(w))
+	var labels := m.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree() and l.text != "")
+	_report(in_stage.is_empty() and draws_text.is_empty() and not labels.is_empty() and labels.all(func(l): return not m.stage.is_ancestor_of(l)),
+			"⑨ 그림 층 글자 0: 옆 화면 캔버스 안 Control %d개, side_view.gd 글자 그리기 %s, 보이는 글자 %d개는 전부 캔버스 밖 (원래 해상도 층)" % [in_stage.size(), draws_text, labels.size()])
+
+
+# ---------------- ⑩ 스위치 ----------------
+
+func _back() -> void:
+	var b := await _launch("back")
+	var t = b.town
+	var side_nodes: Array = b.stage.find_children("*", "SubViewport", true, false)
+	# 옛 작은 창 글자 = 위쪽에 돈 → 그 아래 배수 (시간당 없음)
+	var small_ok: bool = t.side == null and t.side_show == null and side_nodes.is_empty() and t.picture.visible and not t._hourly_label.visible \
+			and t._speed_label.visible and t._speed_label.position.x == t._hud.position.x and t._speed_label.position.y > t._hud.position.y \
+			and t._speed_label.position.y < Feel.SMALL_CANVAS.y / 4.0
+	Walk.tap_small(self, b)
+	await _frames(3)
+	var big_ok: bool = b.is_full() and t.picture.visible and t.picture.canvas == Vector2(Feel.BIG_CANVAS) and t._hourly_label.visible
+	_report(Feel.DRIVE_VIEW == "side" and small_ok and big_ok,
+			"⑩ 스위치: Feel.DRIVE_VIEW 기본 \"%s\" (옆 화면, 옛 뒤 그림 숨김 = ②), drive_view \"back\"이면 옆 화면 노드 없음·옛 뒤 그림이 작은 창·큰 화면에 보임·작은 창 글자 자리 그대로 (작은 창 %s, 큰 화면 %s)" % [
+			Feel.DRIVE_VIEW, small_ok, big_ok])
+	await _close(b)
+
+
+# ---------------- 도우미 ----------------
+
+## 작은 창 크기로 띄움 (현지 시각 고정, 게임 시간은 멈춤, 급송 벨 끔). view = drive_view
+func _launch(view: String) -> Node:
+	Engine.time_scale = 1.0
+	root.size = Feel.SMALL_CANVAS
+	var node: Node = load(MAIN_SCENE).instantiate()
+	node.save_path = TEST_SAVE   # 진짜 저장 파일은 건드리지 않음
+	node.now_local_override = now
+	node.drive_view = view
+	root.add_child(node)
+	node.screen.mode_changed.connect(func(mode):
+		root.size = Feel.SMALL_CANVAS * node.screen.small_scale if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
+	node.state.rush_enabled = false   # 벨이 아이콘을 끼우지 않게
+	Engine.time_scale = 0.0
+	await _frames(3)
+	return node
+
+
+## lap_clock을 from부터 0.01초씩 (계산만) 훑어 Trip.phase가 want인 첫 때 (보는 트럭 0, lap_clock은 그대로 둠)
+func _first(want: String, from := 0.0) -> float:
+	var t = m.state.truck(0)
+	var keep: float = t.lap_clock
+	var c := from
+	var out := -1.0
+	while c < Trip.lap_seconds(m.balance, m.state, 0):
+		t.lap_clock = c
+		if Trip.phase(m.balance, m.state, 0) == want:
+			out = c
+			break
+		c += 0.01
+	t.lap_clock = keep
+	return out
+
+
+func _close(node: Node) -> void:
+	root.remove_child(node)
+	node.queue_free()
+	await process_frame
+
+
+## 시험 저장·설정·manifest 파일 지우고 Prefs도 기본값으로
+func _clean() -> void:
+	Save.delete_file(TEST_SAVE)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
+	for d: String in ["a/", "b/", "broken/"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_DIR + d + "manifest.json"))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_DIR + d))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_DIR))
+	Prefs.read_file()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _report(ok: bool, text: String) -> void:
+	checks += 1
+	if not ok:
+		fails.append(text)
+	print("%s %s" % ["[통과]" if ok else "[실패]", text])

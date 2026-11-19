@@ -170,7 +170,9 @@ func _wrap_tab(b: Balance) -> void:
 			and worn_note == "입는 중" and stripe.text == "벗기기" \
 			and saved != null and saved.wraps.has("stripe") and saved.truck(0).wrap == "stripe"
 	await Walk.to_small(self, m)
-	var small_ok: bool = not m.is_full() and town.trucks[0].wrap == "stripe" and town.trucks[0].is_visible_in_tree()
+	# v11 옆 화면이면 보이는 트럭 = 옆 트럭 (도형일 때 같은 랩핑. 옆 트럭 그림의 랩핑은 [나중에])
+	var small_ok: bool = not m.is_full() and town.trucks[0].wrap == "stripe" and (town.trucks[0].is_visible_in_tree()
+			or (town.side != null and town.side_show.is_visible_in_tree() and town.side.wrap == "stripe"))
 	await Walk.open_building(self, m, "wrap")   # 마을 랩핑샵 = 튜닝숍 [랩핑] 칸
 	var back_ok: bool = m.is_full() and w.is_visible_in_tree()
 	_click(stripe.get_global_rect().get_center())

@@ -152,6 +152,7 @@ func _launch() -> Node:
 	root.size = Feel.SMALL_CANVAS
 	var main: Node = load(MAIN_SCENE).instantiate()
 	main.save_path = TEST_SAVE
+	main.drive_view = "back"   # v11: 이 확인은 뒤에서 보는 옛 운전 화면 (옆 화면은 check_v11)
 	root.add_child(main)
 	main.screen.mode_changed.connect(func(mode): root.size = Feel.SMALL_CANVAS * main.screen.small_scale if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
 	await _frames(3)

@@ -170,8 +170,9 @@ func _small_window() -> void:
 	_check(town._money_label.is_visible_in_tree() and win.encloses(town._money_label.get_global_rect()), "작은 창 돈이 창 안에 안 보임")
 	_check(town._speed_label.is_visible_in_tree() and town._speed_label.text == "×1.0" and win.encloses(town._speed_label.get_global_rect()),
 			"속도 배수 자리 '%s'가 창 안에 안 보임" % town._speed_label.text)
-	_check(not town._quest_label.is_visible_in_tree() and not town._star_label.is_visible_in_tree() and not town._hourly_label.is_visible_in_tree(),
-			"작은 창에 돈·배수·아이콘 밖의 글자가 보임")
+	# v11 옆 화면: 작은 창 줄인 그림 아래 돈·시간당·배수 (PROTOTYPE_V11 "작은 창")
+	_check(not town._quest_label.is_visible_in_tree() and not town._star_label.is_visible_in_tree() and (not town._hourly_label.is_visible_in_tree() or town.side != null),
+			"작은 창에 돈·배수·아이콘 밖의 글자가 보임 (옆 화면이면 시간당도 됨)")
 	# "+돈": 트럭 위, 창 안
 	town.show_payout(1234)
 	await _frames(1)
