@@ -1,12 +1,16 @@
 ## v11 완료 기준 자동 확인 (옆 화면 = 횡스크롤, docs/PROTOTYPE_V11.md "화면 없는 확인"). 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣어서 본다.
-## U1 범위 (④ 배달 문·⑥ 마을 바꾸기·⑦ 지나가는 차는 U2·U3에서 더함):
+## U1·U2 범위 (⑥ 마을 바꾸기·⑦ 지나가는 차는 U3에서 더함):
 ## ① 층 6개 + 바탕: 그리는 순서 하늘 → 먼 산 → 먼 마을 → 바탕 → 집 줄 → 길 → 앞쪽, 달릴 때 흐른 칸 = 땅 거리 × 빠르기 (±1칸)이고 먼 것일수록 적음.
 ##    바퀴 규칙: 트럭 바퀴 바닥 = 아래쪽 차선 (wheel_y_own ±1, 점선 아래·아스팔트 안), 앞쪽 층 위 끝 ≥ 길 아래 끝 (트럭 뒤에 그리는 것은 앞쪽뿐), 트럭은 왼쪽 3분의 1
 ## ② 작은 창 = 큰 화면 통째: 같은 옆 화면 캔버스(480x270)를 폭 180에 비율 그대로 줄여 위쪽에 (평균 셰이더), 큰 화면은 그대로 480x270
 ##    (작은 창 누르기 → 큰 화면 → 마을 → 운전 → [작게]). 층마다 캔버스 0~480을 다 그림 (가운데만 자르지 않음). 작은 창 글자(돈·시간당·배수)는 줄인 그림 아래
 ## ③ (일부) 조각 섞기: 씨앗 20개 × 조각 1000개에서 연속 같은 조각 없음·묶음마다 5개 다·씨앗마다 순서 다름 (조각 2개는 번갈아),
 ##    화면에서 집 줄·앞쪽 조각 끝 = 다음 조각 시작 (정수 칸, 여러 땅 거리)
-## ⑤ 땅 거리 연속 (구간 안·섬·떠남·바퀴가 바뀔 때 진행만큼만, 안 튐), 설 때 전 층 멈춤, 화면 흐름 3배 상한 (+20·+30 같은 빠르기 = +0의 3배까지), 움직임 줄이기 1배
+## ④ (U2) 서는 순간 문이 트럭 옆 (±2칸): +0 두 바퀴 서는 곳마다, 연속 배송으로 건너뛰는 곳은 안 서고 다음 곳 문에, +20(흐름 3배)은 상한 안에서 맞는 만큼.
+##    배달 모습 4단계 (걷기·던지기 둘·날리기)·돌발 (펑크·졸음)·연속 배송 그림이 문·트럭 옆에, "+돈"은 옆 트럭 위,
+##    조각 위 낱개 (집 줄 조각 위, 1칸 들썩, 움직임 줄이기면 그대로), 트럭 1칸 통통·배기 연기 (달릴 때만, 움직임 줄이기면 없음)
+## ⑤ 땅 거리 연속 (구간 안·섬·떠남·바퀴가 바뀔 때 진행만큼만 × 문 맞추기 배수 이하, 안 튐), 설 때 전 층 멈춤,
+##    화면 흐름 3배 상한 (+20·+30 이상 빠르기 = +0의 3배까지, 문에 맞춘 구간도 상한 안), 움직임 줄이기 1배
 ## ⑧ 그림 파일이 있는 층은 그림·없는 층은 도형 (지금 폴더), 없는 폴더면 전부 도형 + 기본 길 숫자, manifest 두 모양(목록·이름 묶음)·길 숫자·깨진 파일
 ## ⑨ 그림 층 글자 0 (옆 화면 캔버스에 Control 없음, side_view.gd에 글자 그리기 없음, 보이는 글자는 캔버스 밖 원래 해상도 층)
 ## ⑩ DRIVE_VIEW 기본 "side" (옛 뒤 그림은 숨김), drive_view "back"이면 옛 화면 그대로 (옆 화면 노드 없음, 옛 그림이 보임, 작은 창 글자 자리 그대로)
@@ -57,6 +61,9 @@ func _run() -> void:
 	await _small_whole()
 	await _seams()
 	await _ground()
+	await _doors()
+	await _delivery_looks()
+	await _props_motion()
 	await _art()
 	_no_text()
 	await _close(m)
@@ -199,7 +206,7 @@ func _seams() -> void:
 	var bad := []
 	var seams := 0
 	for travel: float in [0.0, 123.4, 479.6, 480.0, 1234.5, 5000.7, 98765.3]:
-		side.travel = travel
+		_put(side, travel)
 		await _frames(2)
 		for name: String in ["row", "front", "road", "sky"]:
 			var ps: Array = side.pieces_shown.filter(func(p): return p[0] == name)
@@ -239,7 +246,7 @@ func _ground() -> void:
 		var offs: Array = side.layers_shown.map(func(l): return l[2])
 		if not last.is_empty():
 			var step: float = side.travel - last[0]
-			var allow: float = maxf(0.0, c - last[1]) / leg_s * side.leg_len + 0.001
+			var allow: float = maxf(0.0, c - last[1]) / leg_s * side.leg_len * Feel.SIDE_DOOR_STRETCH + 0.001   # U2: 문 맞추기로 구간을 최대 이만큼
 			if step < 0.0 or step > allow:
 				bad.append("lap_clock %.2f → %.2f: 땅 %.3f 뜀 (허용 %.3f)" % [last[1], c, step, allow])
 			if phase == "stop" and last[3] == "stop":
@@ -257,7 +264,7 @@ func _ground() -> void:
 	var wrap: float = side.travel - t0
 	if Trip.phase(b, s, 0) != "load" or wrap < 0.0 or wrap > 0.01 / leg_s * side.leg_len * 1.5 + 0.001:
 		bad.append("바퀴가 바뀔 때 땅 %.3f 뜀" % wrap)
-	_report(bad.is_empty() and stops_seen >= 1, "⑤ 땅 거리 = (끝낸 구간 + 진행) × 구간 길이: 달림·섬·떠남·바퀴 바뀜에서 진행만큼만 (뜀 없음, 바퀴 바뀔 때 %.3f칸), 서 있는 동안 땅·층 7개 그대로 (%d번) %s" % [
+	_report(bad.is_empty() and stops_seen >= 1, "⑤ 땅 거리 = 진행 × 구간 길이 (U2: 서는 곳 문에 맞춘 계획 위, 이상의 %s배 이하): 달림·섬·떠남·바퀴 바뀜에서 진행만큼만 (뜀 없음, 바퀴 바뀔 때 %.3f칸), 서 있는 동안 땅·층 7개 그대로 (%d번) %s" % [Feel.SIDE_DOOR_STRETCH,
 			wrap, stops_seen, bad.slice(0, 5)])
 	# 화면 흐름: +0 / +20 / +30 빠르기 (땅 칸 ÷ 게임 초), 움직임 줄이기
 	var v0: Array = await _speed(0)
@@ -267,14 +274,17 @@ func _ground() -> void:
 	var rm: Array = await _speed(30)
 	Prefs.set_value("ui/reduce_motion", false)
 	var k0 := minf(v0[1], 3.0)
+	var base: float = v0[0] / k0   # 1배 이상 땅 칸/초
 	var ok: bool = v30[1] > 3.0 and absf(v20[0] / v0[0] - minf(v20[1], 3.0) / k0) < 0.02 and absf(v30[0] / v0[0] - 3.0 / k0) < 0.02 \
 			and absf(rm[0] / v0[0] - 1.0 / k0) < 0.02
-	_report(ok, "⑤ 화면 흐름 3배 상한·움직임 줄이기 1배: 땅 칸/초 +0 %.1f (×%.2f), +20 %.1f (×%.2f), +30 %.1f (×%.2f, 3배에서 멈춤), 움직임 줄이기 +30 %.1f (= 1배)" % [
-			v0[0], v0[1], v20[0], v20[1], v30[0], v30[1], rm[0]])
+	# 화면에 보이는 땅 (문에 맞춘 계획): 구간마다 상한(3배, 움직임 줄이기 1배) 안
+	var cap_ok: bool = [v0, v20, v30].all(func(v): return v[2] <= base * 3.0 * 1.02) and rm[2] <= base * 1.02
+	_report(ok and cap_ok, "⑤ 화면 흐름 3배 상한·움직임 줄이기 1배: 이상 땅 칸/초 +0 %.1f (×%.2f), +20 %.1f (×%.2f), +30 %.1f (×%.2f, 3배에서 멈춤), 움직임 줄이기 +30 %.1f (= 1배). 문에 맞춘 화면 땅 칸/초 +0 %.1f, +20 %.1f, +30 %.1f, 움직임 줄이기 %.1f (상한 %.1f / %.1f)" % [
+			v0[0], v0[1], v20[0], v20[1], v30[0], v30[1], rm[0], v0[2], v20[2], v30[2], rm[2], base * 3.0, base])
 	tk.star = 0
 
 
-## 강화 단계 star일 때 1번 집 가는 구간 20% → 80%에서 땅 칸 ÷ 게임 초, 진짜 배수
+## 강화 단계 star일 때 1번 집 가는 구간 20% → 80%에서 [이상 땅 칸 ÷ 게임 초, 진짜 배수, 화면 땅(문에 맞춘 계획) 칸 ÷ 게임 초]
 func _speed(star: int) -> Array:
 	var tk = m.state.truck(0)
 	tk.star = star
@@ -282,10 +292,203 @@ func _speed(star: int) -> Array:
 	var ar := _first("stop", st)
 	tk.lap_clock = lerpf(st, ar, 0.2)
 	await _frames(2)
+	var i0: float = m.town.side.ideal
 	var t0: float = m.town.side.travel
 	tk.lap_clock = lerpf(st, ar, 0.8)
 	await _frames(2)
-	return [(m.town.side.travel - t0) / (0.6 * (ar - st)), Trip.speed_mult(m.balance, m.state, 0)]
+	return [(m.town.side.ideal - i0) / (0.6 * (ar - st)), Trip.speed_mult(m.balance, m.state, 0), (m.town.side.travel - t0) / (0.6 * (ar - st))]
+
+
+# ---------------- ④ 배달 문 (U2) ----------------
+
+## 두 바퀴 동안 서는 곳마다 (진짜 시간 순서대로 lap_clock을 놓음): 문이 트럭 옆 ±2칸. +0은 3·4번을 연속 배송(2번 옆집)으로 → 안 섬.
+## +20은 화면 흐름 3배 상한 안에서 맞는 만큼 (구간마다 계획이 상한을 안 넘는지)
+func _doors() -> void:
+	var s = m.state
+	var tk = s.truck(0)
+	var side = m.town.side
+	var bad := []
+	var res := {}
+	for star: int in [0, 20]:
+		tk.star = star
+		tk.lap_delay = 0.0
+		var n: int = Trip.stops(m.balance, s, 0)
+		var chain := PackedByteArray()
+		chain.resize(n)
+		if star == 0 and n >= 6:
+			chain[2] = 1
+			chain[3] = 1
+		tk.lap_chain = chain
+		var stops := _stop_starts()
+		var at_door := 0
+		var seen := 0
+		for lap in 2:
+			for c: float in stops:
+				tk.lap_clock = c
+				await _frames(2)
+				if Trip.phase(m.balance, s, 0) != "stop":
+					continue
+				seen += 1
+				var p: float = Trip.lap_stop_progress(m.balance, s, 0)
+				if p >= 1.0 and p <= chain.size() and chain[int(p) - 1] == 1:
+					bad.append("+%d: 연속 배송 곳 %s에 섬" % [star, p])
+				var near := _nearest_door(side)
+				var r: Array = side.last_stop
+				if absf(near - side.door_x()) <= 2.0 and r[2]:
+					at_door += 1
+				elif star == 0:
+					bad.append("+0 %d바퀴 곳 %s: 트럭 옆 %.1f, 가장 가까운 문 %.1f (문에 맞춘 계획 %s)" % [lap + 1, p, side.door_x(), near, r[2]])
+				var pl: Array = side.plan
+				var ratio: float = (pl[3] - pl[1]) / ((pl[2] - pl[0]) * pl[4])
+				if ratio > minf(pl[6], Feel.SIDE_DOOR_STRETCH) + 0.001:
+					bad.append("+%d: 계획 구간이 상한을 넘음 (이상의 %.2f배, 여유 %.2f배)" % [star, ratio, pl[6]])
+			if lap == 0:   # 다음 바퀴로: 복귀 길 끝 (진행이 이어짐)
+				tk.lap_clock = Trip.lap_seconds(m.balance, s, 0) - 0.01
+				await _frames(2)
+		res[star] = [at_door, seen]
+	tk.star = 0
+	tk.lap_chain = PackedByteArray()
+	_report(bad.is_empty() and res[0][0] == res[0][1] and res[0][1] >= 10 and res[20][1] >= 10,
+			"④ 서는 순간 문이 트럭 옆 (±2칸): +0 두 바퀴 %d곳 중 %d곳 (3·4번 = 2번 옆집은 안 섬), +20 (흐름 3배 상한 안에서만 맞춤) %d곳 중 %d곳, 구간 계획은 상한 안, 설 때 전 층 멈춤은 ⑤ %s" % [
+			res[0][1], res[0][0], res[20][1], res[20][0], bad.slice(0, 5)])
+
+
+## 트럭 0의 이번 바퀴 "stop"이 시작하는 lap_clock들 (0.01초씩 훑음, lap_clock은 그대로 둠)
+func _stop_starts() -> Array:
+	var t = m.state.truck(0)
+	var keep: float = t.lap_clock
+	var out := []
+	var was := ""
+	var c := 0.0
+	while c < Trip.lap_seconds(m.balance, m.state, 0):
+		t.lap_clock = c
+		var ph := Trip.phase(m.balance, m.state, 0)
+		if ph == "stop" and was != "stop":
+			out.append(c + 0.001)
+		was = ph
+		c += 0.01
+	t.lap_clock = keep
+	return out
+
+
+## 화면 속 문 중 트럭 옆(door_x)에 가장 가까운 x (없으면 −1000)
+func _nearest_door(side) -> float:
+	var best := -1000.0
+	for d: Vector2 in side.doors_shown:
+		if absf(d.x - side.door_x()) < absf(best - side.door_x()):
+			best = d.x
+	return best
+
+
+## 배달 모습 4단계·돌발·연속 배송 그림 (main이 매 프레임 덮지 않게 잠깐 멈추고 옆 화면에 직접), "+돈" 자리
+func _delivery_looks() -> void:
+	var s = m.state
+	var tk = s.truck(0)
+	var side = m.town.side
+	var t = m.town
+	tk.lap_chain = PackedByteArray()
+	tk.lap_delay = 0.0
+	tk.lap_clock = _stop_starts()[0]
+	await _frames(2)
+	var p: float = Trip.lap_stop_progress(m.balance, s, 0)
+	var n: int = Trip.stops(m.balance, s, 0)
+	var truck: Rect2 = side.truck_rect()
+	var door: Vector2 = side._stop_door()
+	var bad := []
+	m.set_process(false)
+	for d in 4:
+		side.set_state("town", 1.0, p, n, "stop", d)
+		side._stop_t = [0.4, 0.2, 0.2, 0.2][d]
+		await _frames(2)
+		var drivers: Array = side.fx_shown.filter(func(f): return f[0] == "driver")
+		var parcels: Array = side.fx_shown.filter(func(f): return f[0] == "parcel")
+		match d:
+			0:
+				if drivers.size() != 1 or not parcels.is_empty() or drivers[0][1].y > truck.end.y or drivers[0][1].y < door.y - 0.5:
+					bad.append("배달 모습 0 걷기: 기사 %s (트럭 %s → 문 %s)" % [drivers, truck, door])
+			1, 2:
+				if parcels.size() != 1 or parcels[0][2] != door or not drivers.is_empty():
+					bad.append("배달 모습 %d 던지기: 상자 %s (문 %s)" % [d, parcels, door])
+			3:
+				if parcels.size() != 2 or parcels[0][2] != door:
+					bad.append("배달 모습 3 날리기: 상자 %s" % [parcels])
+	side.set_state("town", 1.0, p, n, "incident", 0, "flat")
+	await _frames(2)
+	var flat: bool = side.fx_shown.any(func(f): return f[0] == "flat")
+	side.set_state("town", 1.0, p, n, "incident", 0, "drowsy")
+	await _frames(2)
+	var rest: bool = side.fx_shown.any(func(f): return f[0] == "rest")
+	side.set_state("town", 1.0, p, n, "stop", 0)
+	side.chain_run()
+	side._chain_left = Feel.CHAIN_RUN_SECONDS / 2.0
+	await _frames(2)
+	var runs: Array = side.fx_shown.filter(func(f): return f[0] == "chain")
+	if not flat or not rest or runs.is_empty() or runs[0][2].x <= runs[0][1].x:
+		bad.append("돌발·연속 배송: 펑크 %s, 쉼 %s, 옆집까지 %s" % [flat, rest, runs])
+	side._chain_left = 0.0
+	m.set_process(true)
+	# "+돈": 옆 트럭 위
+	t.show_payout(1234)
+	await _frames(1)
+	var label: Label = t.payouts()[-1]
+	var body: Rect2 = t._truck_rect()
+	var top: Vector2 = t.to_view(body.position)
+	var end: Vector2 = t.to_view(body.end)
+	var lr := Rect2(label.position, label.size)
+	if lr.end.y > top.y + 0.5 or lr.get_center().x < top.x - 1.0 or lr.get_center().x > end.x + 1.0:
+		bad.append("\"+돈\" 자리 %s, 트럭 %s~%s" % [lr, top, end])
+	_report(bad.is_empty(), "④ 배달 모습 (옆 화면 자리): 0 기사가 트럭 옆 → 문 (곧게, 트럭 뒤로), 1·2 상자를 문으로, 3 상자 둘 날림, 펑크 타이어·졸음 쉼, 연속 배송 옆집 문까지, \"+돈\"은 트럭 위 %s" % [bad])
+
+
+## 조각 위 낱개·트럭 통통·배기 연기 (연출 시계를 직접 놓음. 게임은 멈춰 있음)
+func _props_motion() -> void:
+	var s = m.state
+	var tk = s.truck(0)
+	var side = m.town.side
+	var bad := []
+	var seen := {}
+	var moved := 0
+	for travel: float in [0.0, 600.0, 1200.0, 1800.0, 2400.0, 3000.0]:
+		_put(side, travel)
+		for clock: float in [0.0, 0.3, 0.7, 1.1]:
+			side._t = clock
+			await _frames(2)
+			var rows: Array = side.pieces_shown.filter(func(p): return p[0] == "row")
+			for pr: Array in side.props_shown:
+				seen[pr[0]] = true
+				var foot: Vector2 = Vector2(pr[1].get_center().x, pr[1].end.y) - pr[2]
+				if pr[2] != Vector2.ZERO:
+					moved += 1
+				if pr[2].length() > 1.0 or not rows.any(func(r): return foot.x >= r[3].position.x - 1.0 and foot.x <= r[3].end.x + 1.0) \
+						or foot.y > side.road["road_y"]:
+					bad.append("낱개 %s %s 움직임 %s" % [pr[0], pr[1], pr[2]])
+	Prefs.set_value("ui/reduce_motion", true)
+	side._t = 0.3
+	await _frames(2)
+	var still: bool = side.props_shown.all(func(pr): return pr[2] == Vector2.ZERO)
+	var calm: bool = not side.fx_shown.any(func(f): return f[0] == "bounce" or f[0] == "smoke")
+	Prefs.set_value("ui/reduce_motion", false)
+	_report(bad.is_empty() and seen.size() >= 3 and moved > 0 and still,
+			"④ 조각 위 낱개: %s가 집 줄 조각 위 (길 위 끝보다 위)에, 1칸씩 들썩 (%d번), 움직임 줄이기면 그대로 %s %s" % [seen.keys(), moved, still, bad.slice(0, 3)])
+	# 트럭 통통·연기: 달릴 때만
+	var start := _first("drive")
+	tk.lap_clock = lerpf(start, _first("stop", start), 0.5)
+	var ys := {}
+	var smoke := false
+	for clock: float in [0.0, 0.1, 0.2, 0.25]:
+		side._t = clock
+		await _frames(2)
+		ys[side.truck_drawn.position.y] = true
+		smoke = smoke or side.fx_shown.any(func(f): return f[0] == "smoke")
+	tk.lap_clock = _stop_starts()[0]
+	var stop_ys := {}
+	for clock: float in [0.0, 0.2]:
+		side._t = clock
+		await _frames(2)
+		stop_ys[side.truck_drawn.position.y] = true
+	var r0: float = side.truck_rect().position.y
+	_report(ys.size() == 2 and ys.has(r0) and ys.has(r0 - 1.0) and smoke and stop_ys.keys() == [r0] and calm,
+			"④ 트럭 1칸 통통 + 배기 연기: 달릴 때 트럭 y %s (바퀴 자리 %s와 1칸 위), 연기 %s, 섰을 때 %s, 움직임 줄이기면 둘 다 없음 %s" % [ys.keys(), r0, smoke, stop_ys.keys(), calm])
 
 
 # ---------------- ⑧ 그림 파일·manifest ----------------
@@ -323,7 +526,7 @@ func _art() -> void:
 	var files := 0
 	var shapes := 0
 	for travel: float in [0.0, 700.0, 1500.0, 2900.0]:
-		side.travel = travel
+		_put(side, travel)
 		await _frames(2)
 		for p: Array in side.pieces_shown:
 			var path: String = Feel.SIDE_DIR + p[2] + ".png"
@@ -340,7 +543,8 @@ func _art() -> void:
 		bad.append("트럭 그림/도형 안 그림 %s" % [side.drawn.keys()])
 	side.use_dir("res://art/style/side_none/")
 	await _frames(2)
-	var all_shapes: bool = side.drawn.keys().all(func(k): return k.begins_with("shape:")) and side.drawn.size() == ORDER.size() + 1 and side.road == Feel.SIDE_ROAD
+	var all_shapes: bool = side.drawn.keys().all(func(k): return k.begins_with("shape:")) and side.road == Feel.SIDE_ROAD \
+			and (ORDER + ["truck"]).all(func(n): return side.drawn.has("shape:" + n))
 	side.use_dir(Feel.SIDE_DIR)
 	await _frames(2)
 	_report(bad.is_empty() and all_shapes, "⑧ 그림이 있는 조각은 그림 (%d번), 없는 조각은 도형 (%d번), 없는 폴더면 층 7개 + 트럭 전부 도형·기본 길 숫자 %s" % [files, shapes, bad.slice(0, 5)])
@@ -379,6 +583,12 @@ func _back() -> void:
 
 
 # ---------------- 도우미 ----------------
+
+## 땅 거리를 직접 놓음 (계획을 지워 다음 프레임 set_state가 그 자리에서 다시 계획 → 그대로 남음)
+func _put(side, travel: float) -> void:
+	side.travel = travel
+	side.plan = []
+
 
 ## 작은 창 크기로 띄움 (현지 시각 고정, 게임 시간은 멈춤, 급송 벨 끔). view = drive_view
 func _launch(view: String) -> Node:

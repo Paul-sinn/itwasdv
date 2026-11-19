@@ -15,7 +15,7 @@ const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_preview_side.json"
 const TEST_SETTINGS := "user://test_preview_side_settings.cfg"
-const MOMENTS := [0.35, 2.6]   ## 진행 (Trip.lap_stop_progress): 1번 집 가는 길, 2번 집 지나 3번 가는 길
+const MOMENTS := [["drive", 0.35], ["stop", 2.0]]   ## [하는 일, 진행 (Trip.lap_stop_progress)]: 1번 집 가는 길, 2번 집 문 앞에 서서 기사가 걷는 중 (U2)
 const GAP := 8
 
 var _cache := {}
@@ -52,8 +52,9 @@ func _run() -> void:
 	var sheet := Image.create(480 * 2 + GAP + 180 * 2, (270 * 2 + GAP) * MOMENTS.size(), false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(0.1, 0.1, 0.1))
 	for i in MOMENTS.size():
-		t.lap_clock = _clock(m, MOMENTS[i])
+		t.lap_clock = _clock(m, MOMENTS[i][0], MOMENTS[i][1])
 		await _frames(2)
+		side._stop_t = Feel.WALK_SECONDS * 0.3   # 서 있으면 기사가 문까지 가는 길 중간쯤
 		var big := await _shot(side)
 		var small := Image.create(Feel.SMALL_CANVAS.x, Feel.SMALL_CANVAS.y, false, Image.FORMAT_RGBA8)
 		small.fill(Feel.COLOR_SIDE_SMALL_BG)
@@ -65,7 +66,7 @@ func _run() -> void:
 		small.resize(360, 540, Image.INTERPOLATE_NEAREST)
 		sheet.blit_rect(big, Rect2i(0, 0, 960, 540), Vector2i(0, i * (540 + GAP)))
 		sheet.blit_rect(small, Rect2i(0, 0, 360, 540), Vector2i(960 + GAP, i * (540 + GAP)))
-		print("  진행 %.2f: 땅 %.1f칸, 그린 것 %s" % [MOMENTS[i], side.travel, side.drawn.keys()])
+		print("  %s %.2f: 땅 %.1f칸, 그린 것 %s" % [MOMENTS[i][0], MOMENTS[i][1], side.travel, side.drawn.keys()])
 	var err := sheet.save_png(out)
 	print("미리보기 %s → %s" % [error_string(err), out])
 	Engine.time_scale = 1.0
@@ -76,13 +77,13 @@ func _run() -> void:
 	quit(0 if err == OK else 1)
 
 
-## lap_clock을 0부터 0.01초씩 (계산만) 훑어 달리는 중이고 진행이 p 이상인 첫 때
-func _clock(m: Node, p: float) -> float:
+## lap_clock을 0부터 0.01초씩 (계산만) 훑어 하는 일이 phase이고 진행이 p 이상인 첫 때
+func _clock(m: Node, phase: String, p: float) -> float:
 	var t = m.state.truck(0)
 	var c := 0.0
 	while c < Trip.lap_seconds(m.balance, m.state, 0):
 		t.lap_clock = c
-		if Trip.phase(m.balance, m.state, 0) == "drive" and Trip.lap_stop_progress(m.balance, m.state, 0) >= p:
+		if Trip.phase(m.balance, m.state, 0) == phase and Trip.lap_stop_progress(m.balance, m.state, 0) >= p:
 			return c
 		c += 0.01
 	return 0.0
@@ -103,7 +104,8 @@ func _shot(side) -> Image:
 		match op[0]:
 			"tex":
 				var src := _image(op[1])
-				img.blend_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i(op[2].position))
+				if op[3].a >= 1.0:   # 잔상(반투명 트럭)은 뺌
+					img.blend_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i(op[2].position))
 			"rect":
 				img.fill_rect(Rect2i(op[1]), op[2])
 			"poly":

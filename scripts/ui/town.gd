@@ -769,8 +769,8 @@ func set_drive(route: String, mult: float, phase: String, unload_left: float, bo
 	picture.truck_box = t.body_rect()
 	picture.truck_ground = t.ground_rect()   # U14: set_state가 서는 곳을 이 바퀴 바닥 깊이에 놓아서 먼저
 	picture.set_state(route, mult, phase, Road.delivery_stage(unload_left), incident, progress, places, chain)
-	if side:   # v11 옆 화면도 같은 진행도로 (트럭 도형이면 보이는 트럭의 짐칸 색·랩핑)
-		side.set_state(route, mult, progress, places)
+	if side:   # v11 옆 화면도 같은 진행도·하는 일로 (U2 배달 문·배달 모습·돌발·연속 배송. 트럭 도형이면 보이는 트럭의 짐칸 색·랩핑)
+		side.set_state(route, mult, progress, places, phase, picture.delivery, incident, chain)
 		side.box_color = t.box_color
 		side.wrap = t.wrap
 	for i in trucks.size():
@@ -805,6 +805,8 @@ func _truck_rect() -> Rect2:
 func show_chain(which := 0) -> void:
 	if _shows(which):
 		picture.chain_run()
+		if side:
+			side.chain_run()
 
 
 ## 오버부스트 바퀴: 배수 글자 반짝임 (진짜 시간)

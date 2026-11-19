@@ -530,6 +530,7 @@ const DRIVE_VIEW := "side"
 const SIDE_DIR := "res://art/style/side/"   ## 그림 <이름>.png + manifest.json (그림 페인, art/inbox/side/BRIEF_pixel.md). 없는 그림은 아래 도형
 ## 층 [이름, 흐르는 빠르기 (길 = 1, 먼 것이 느림), 그림 이름들 (둘 이상이면 조각 섞기), 도형 [위 y, 아래 y, 색]]. 그리는 순서 = 먼 것부터.
 ## 그림 위 y는 manifest가 먼저, 없으면 도형 위 y. 트럭(지나가는 차 자리, U3)은 "road" 바로 뒤, "front" 앞. 빠르기는 [초안] 진짜 창에서 사용자와 맞춤
+## 집 줄("row") 조각마다 문 자리 (U2 배달: manifest "doors" → SIDE_DOORS → 도형 집 문)
 const SIDE_LAYERS := [
 	["sky", 0.05, ["sky"], [0, 95, Color(0.40, 0.66, 0.96)]],
 	["mountain", 0.15, ["v1_mountain"], [40, 105, Color(0.30, 0.52, 0.42)]],
@@ -548,7 +549,50 @@ const SIDE_TRUCK_X := 96.0              ## [초안] 트럭 왼쪽 끝 (화면 �
 const SIDE_TRUCK_SHAPE_SCALE := 1.6     ## 트럭 그림이 없으면 옆모습 도형(Truck.body_shapes 44x22 + 바퀴)을 이만큼 (목표 그림 트럭 약 73x43)
 const SIDE_DASH := Vector2(14, 2)       ## 도형 길: 가운데 점선 (길이, 굵기)
 const SIDE_DASH_EVERY := 32.0           ## 도형 길: 점선 간격 (480을 나눠 떨어지게: 조각 이음매에서 안 튐)
-const SIDE_HOUSES := 2                  ## 도형 집 줄: 조각 하나에 집 수
+const SIDE_HOUSES := 3                  ## 도형 집 줄: 조각 하나에 집 수 (U2: 문 간격이 1배 구간 길이쯤 되게 2 → 3)
+const SIDE_HOUSE_X0 := 24.0             ## 도형 집: 칸 (480 ÷ 집 수) 안 왼쪽 여백 + 조각 번호 × JITTER (섞이는 게 보이게)
+const SIDE_HOUSE_JITTER := 16.0
+const SIDE_HOUSE_SIZE := Vector2(64, 44)   ## 도형 집 벽 (문은 가운데 12x18, 벽 아래 = 조각 아래 끝 − 6)
+# --- v11 U2: 배달 (서는 곳 = 집 줄 조각 그림 속 문) ---
+## 다음 서는 곳까지 갈 땅 거리 = 이상 거리 (구간 진행 × Road.leg_length, U14b)에서 가장 가까운 "문이 트럭 옆에 오는 거리".
+## 이상의 SHRINK ~ STRETCH배 안이고 화면 흐름 상한(3배, 움직임 줄이기 1배)을 안 넘을 때만 → 못 찾으면 이상 거리 그대로 (문 없는 자리에 섬, 기사는 가장 가까운 문으로)
+const SIDE_DOOR_AT := 1.2               ## [초안] 문이 오는 "트럭 옆" = 트럭 그림 왼쪽 끝에서 폭의 이만큼 (운전석 바로 앞, 길 건너. 0.5면 문이 짐칸에 가려 안 보임 — U2 미리보기)
+const SIDE_DOOR_STRETCH := 2.0          ## [초안] 한 구간을 이상보다 최대 이만큼 멀리 (그만큼 빨리. 상한 안에서만)
+const SIDE_DOOR_SHRINK := 0.4           ## [초안] 이상보다 최소 이만큼 (그만큼 느리게)
+## 그림은 있는데 manifest에 "doors"가 없을 때의 문 자리 [초안]: 조각 그림 이름 → [[조각 안 x, 문 아래 캔버스 y], …]
+## (견본 art/inbox/side/mock_v1_game_2x.png·mock_v1_rows.png를 반으로 재서. 그림 페인 manifest가 오면 그것이 먼저)
+const SIDE_DOORS := {
+	"v1_row_1": [[86, 175], [152, 155], [387, 153]],
+	"v1_row_2": [[157, 160], [374, 160]],
+	"v1_row_3": [[100, 160], [170, 160], [422, 160]],
+	"v1_row_4": [[150, 163], [350, 163]],
+	"v1_row_5": [[70, 175], [145, 160], [212, 160], [340, 160]],
+}
+## 조각 위 낱개 [초안] (manifest "spots"가 없을 때): 조각 그림 이름 → [[낱개 그림, 조각 안 x (가운데), 발 캔버스 y], …].
+## "shape" = 그림이 없는 도형 조각 (낱개 자리 sit 담 위 / stand 길가 / hang 빨래 → 마을마다 SIDE_PROP_KINDS)
+const SIDE_PROPS := {
+	"v1_row_1": [["v1_cat", 452, 158]],
+	"v1_row_2": [["v1_cat", 24, 158]],
+	"v1_row_3": [["v1_laundry", 270, 168]],
+	"v1_row_4": [["v1_villager", 255, 176]],
+	"v1_row_5": [["v1_cat", 450, 160]],
+	"shape": [["sit", 168, 170], ["stand", 100, 181], ["hang", 328, 178]],
+}
+const SIDE_PROP_KINDS := { "v1": { "sit": "v1_cat", "stand": "v1_villager", "hang": "v1_laundry" },
+	"v2": { "sit": "v2_bird", "stand": "v2_shopkeeper" }, "v3": { "sit": "v3_gull", "stand": "v3_fisher" } }
+## 낱개 움직임 [방향 (1칸), 한 번 초]: 반 동안 0칸, 반 동안 1칸 (그림 한 장이라 1칸만 들썩). 움직임 줄이기면 안 움직임
+const SIDE_PROP_MOTION := { "v1_cat": [Vector2(0, -1), 2.2], "v1_villager": [Vector2(0, -1), 0.9], "v1_laundry": [Vector2(1, 0), 1.4],
+	"v2_shopkeeper": [Vector2(1, 0), 0.8], "v2_bird": [Vector2(0, -1), 0.6], "v3_gull": [Vector2(0, -1), 1.1], "v3_fisher": [Vector2(0, -1), 1.7] }
+## 낱개 그림이 없을 때 도형 [크기, 색] (그림 크기 = 원본 × 0.2871쯤)
+const SIDE_PROP_SHAPES := { "v1_cat": [Vector2(15, 13), Color(0.92, 0.62, 0.30)], "v1_villager": [Vector2(12, 26), Color(0.30, 0.45, 0.75)],
+	"v1_laundry": [Vector2(50, 22), Color(0.95, 0.95, 0.98)], "v2_shopkeeper": [Vector2(12, 26), Color(0.55, 0.35, 0.25)], "v2_bird": [Vector2(11, 9), Color(0.55, 0.40, 0.28)],
+	"v3_gull": [Vector2(14, 13), Color(0.96, 0.96, 0.96)], "v3_fisher": [Vector2(16, 20), Color(0.25, 0.40, 0.55)] }
+const SIDE_DRIVER_SIZE := Vector2(7, 16)   ## 옆 화면 기사 (몸 + 머리)
+const SIDE_PARCEL_SIZE := Vector2(7, 6)
+const SIDE_DRIVER_FROM := Vector2(-8, 0)  ## 기사가 내리는 곳 = 트럭 오른쪽 아래 (바퀴 바닥 줄) + 이만큼
+const SIDE_BOUNCE_SECONDS := 0.32       ## [아이디어] 달릴 때 트럭 1칸 통통 한 번 (반은 1칸 위). 움직임 줄이기면 끔
+const SIDE_EXHAUST := Vector2(3, -6)    ## 배기구 = 트럭 그림 왼쪽 끝, 바퀴 바닥 줄에서 이만큼 (연기는 뒤·위로 퍼짐. 움직임 줄이기면 끔)
+const SIDE_TAIL_LIGHT := Vector2(1, -16)   ## 빛줄기(속도 단계 3) 시작 = 트럭 왼쪽 끝, 바퀴 바닥 줄에서 이만큼
 const COLOR_SIDE_DASH := Color(0.95, 0.93, 0.88)
 const COLOR_SIDE_CURB := Color(0.72, 0.70, 0.66)    ## 도형 길: 아스팔트 위아래 연석
 const COLOR_SIDE_HOUSE := [Color(0.95, 0.89, 0.76), Color(0.93, 0.82, 0.66), Color(0.88, 0.86, 0.80), Color(0.96, 0.84, 0.80), Color(0.86, 0.80, 0.70)]   ## 조각 번호대로
