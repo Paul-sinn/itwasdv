@@ -5,6 +5,7 @@
 ## 옵션 (-- 뒤에): --out=<폴더> (필수, f_0000.png …), --mode=big(기본: 큰 화면 창 모드 2배 960×540) | small(작은 창 1배),
 ##   --seconds=10, --every=0.2, --speed=<강화 단계 0~30> (기본 0 = ×1.0, 20 = ×3.0. 배수로는 못 줌)
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호를 한 줄씩 찍고 종료 코드 0. 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1
+## 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음 (창을 눌러도 큰 화면이 안 열림). 그래도 화면 모드가 바뀌면 되돌리고 "[주의]" 줄을 찍음 (= 게임 버그)
 ##
 ## 실행 (진짜 게임 창이 seconds초쯤 떴다 꺼짐):
 ##   <GODOT> --path <프로젝트> -s tests/record_drive.gd -- --out=<폴더> [--mode=small] [--seconds=10] [--every=0.2] [--speed=20]
@@ -67,8 +68,17 @@ func _run() -> void:
 	if mode == "big":
 		m.screen.set_big_scale(BIG_SCALE)
 		m.screen.enter_full()
+	# 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음. 작은 창은 오른쪽 아래에 늘 위라, 그 밑 터미널 등을 누르면
+	# 게임 규칙대로 "작은 창 짧게 누름 = 큰 화면"이 됨 (2026-11-19 첫 rec_small: 프레임 10부터 큰 화면)
+	m.set_process_unhandled_input(false)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키
+	root.gui_disable_input = true          # 버튼·아이콘
+	if m.screen.tray != null:              # 알림 영역 아이콘 클릭·메뉴 (큰 화면·설정)
+		m.screen.tray.queue_free()
+		m.screen.tray = null
+	var want: ScreenMode.Mode = ScreenMode.Mode.FULL if mode == "big" else ScreenMode.Mode.SMALL
+	var switched: Array[int] = []   # 그래도 화면 모드가 바뀐 프레임 (입력을 막았으니 게임이 스스로 바꾼 것 → 게임 버그. 되돌리고 계속)
 	await create_timer(SETTLE, true, false, true).timeout
-	print("녹화: %s, 시골, 강화 +%d (×%.1f), %s초, %s초마다 → %s" % [mode, t.star, Trip.speed_mult(b, s, 0), seconds, every, out_dir])
+	print("녹화: %s (창 %s), 시골, 강화 +%d (×%.1f), %s초, %s초마다 → %s" % [mode, root.size, t.star, Trip.speed_mult(b, s, 0), seconds, every, out_dir])
 	var stops: Array[int] = []
 	var shots := 0
 	var drawn0 := Engine.get_frames_drawn()
@@ -84,12 +94,20 @@ func _run() -> void:
 		root.get_texture().get_image().save_png(out_dir.path_join("f_%04d.png" % shots))
 		if Trip.phase(b, s, 0) == "stop":
 			stops.append(shots)
+		if m.screen.mode != want:
+			switched.append(shots)
+			if want == ScreenMode.Mode.SMALL:
+				m.screen.enter_small()
+			else:
+				m.screen.enter_full()
 		shots += 1
 	var spent := (Time.get_ticks_usec() - t0) / 1000000.0
 	var frames := Engine.get_frames_drawn() - drawn0
 	print("프레임 %d장 (%s초마다, 창 %s)" % [shots, every, root.size])
 	print("평균 fps %.1f (화면 프레임 %d / %.2f초)" % [frames / spent, frames, spent])
 	print("선 프레임: %s" % [stops])
+	if not switched.is_empty():
+		print("[주의] 입력을 막았는데 화면 모드가 바뀜 (되돌림): 프레임 %s → 게임 버그로 보고" % [switched])
 	root.remove_child(m)
 	m.free()
 	Save.delete_file(TEST_SAVE)
