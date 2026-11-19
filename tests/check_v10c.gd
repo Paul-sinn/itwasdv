@@ -24,7 +24,7 @@
 ## ⑳ 고르지 않고 10번 다시 돌리기: 왼쪽 그대로·오른쪽만 새 결과, 돈·천장 카운터·결과가 "왼쪽 박스 고르고 돌리기" 10번과 같음 (같은 난수)
 ## U10: ㉑ 사무실 NPC = npc_agency_normal ㉒ 웃음 그림 있는 가게는 말풍선 4번째 웃는 얼굴 ㉓ [웃음] 줄 = 바로 웃음, 표시 안 보임
 ## ㉔ 튜닝숍 처음 큐브 설명 묶음 한 줄씩 (Enter·Space·클릭), 끝난 뒤에만 메뉴 판, 두 번째엔 잡담 ㉕㉖ NPC 몸 아래 끝 y=226, 카운터가 NPC 위 층
-## ㉗ 숨쉬기·튐·흔들림, 움직임 줄이기면 0 ㉘ 길가 거리별 그림 (배율 → 100·50·25, 파일 없으면 원본) ㉙ 그림 층에 글자 0
+## ㉗ 숨쉬기·튐·흔들림, 움직임 줄이기면 0 ㉘ 길가 거리별 그림 (배율 → 100·50·25, 진짜 props 파일로 먼 나무·집·덤불, 레일은 원본, 가리면 원본) ㉙ 그림 층에 글자 0
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -134,7 +134,7 @@ func _run() -> void:
 	await _npc_motion()
 	_report("㉗ (U10) NPC 숨쉬기(2초에 한 번 1칸)·튐(스페어 사기·강화 성공 2~3칸)·흔들림(강화 실패 좌우), 움직임 줄이기면 전부 0")
 	await _prop_tiers()
-	_report("㉘ (U10) 길가 거리별 그림: 배율 → 100·50·25, props/<이름>_50·_25가 있으면 그것 (레일은 원본), 없으면 원본")
+	_report("㉘ (U10) 길가 거리별 그림: 배율 → 100·50·25, 진짜 props/<이름>_50·_25로 먼 나무·집·덤불을 그림 (레일은 원본), 파일을 가리면 원본")
 	await _canvas_text()
 	_report("㉙ (U10) 가게 5곳 그림 층(캔버스)에 글자·버튼 0 (웃는 얼굴·카운터 들어간 뒤)")
 
@@ -1181,41 +1181,57 @@ func _prop_tiers() -> void:
 	await _frames(3)
 	var tpic = m.town.picture
 	_check(m.view == m.View.DRIVE and tpic.route == "town", "시골 운전 화면이 아님: 화면 %s, 길 %s" % [m.view, tpic.route])
+	# 진짜 파일 (art/style/props, 2026-11-18 그림 페인 14장): 종류별 거리별 그림 경로 → 종류
 	var arts: Dictionary = Feel.ROAD_MAPS["town"]["art"]
-	var real := {}   # 지금 진짜로 있는 거리별 그림
-	for kind: String in arts:
-		for path: String in arts[kind]:
-			for tier: int in Feel.ROAD_ART_TIERS:
-				if ResourceLoader.exists(Road.tier_path(path, tier)):
-					real[Road.tier_path(path, tier)] = true
-	var seen := await _drawn_frames(tpic, 90)
-	var props: Array = seen.keys().filter(func(k): return str(k).contains("/props/"))
-	_check(props.all(func(k): return real.has(k)), "있는 파일만 거리별 그림으로: 그린 것 %s, 파일 %s" % [props, real.keys()])
-	# 파일이 있는 척 (원본 그림을 거리별 그림 자리에 넣음) → 먼 물건은 그것으로, 레일은 원본 그대로. 다시 빼면 원본
-	var fake := {}
+	var items := ["tree", "house", "bush"]   # 거리별 그림을 쓰는 길가 물건. 나머지(가드레일·울타리·돌담)는 이어 그리는 레일 = 원본
+	var real := {}
+	var sizes_ok := true
 	for kind: String in arts:
 		for path: String in arts[kind]:
 			for tier: int in Feel.ROAD_ART_TIERS:
 				var tp := Road.tier_path(path, tier)
-				if not real.has(tp):
-					fake[tp] = kind
-					tpic._tex[tp] = tpic.tex(path)
-	seen = await _drawn_frames(tpic, 90)
-	var used: Array = seen.keys().filter(func(k): return fake.has(k))
-	_check(used.any(func(k): return k.ends_with("_50.png")) and used.all(func(k): return fake[k] in ["tree", "house", "bush"]),
-			"거리별 그림이 있는 척: 쓴 것 %s (먼 나무·집·덤불만, 레일 아님)" % [used])
-	for tp: String in fake:
-		tpic._tex.erase(tp)
-	seen = await _drawn_frames(tpic, 60)
-	_check(not seen.keys().any(func(k): return fake.has(k)), "다시 없앴는데 거리별 그림을 씀")
-	print("    거리별 그림 파일: %s, 있는 척일 때 쓴 것: %s" % [real.keys(), used])
+				if ResourceLoader.exists(tp):
+					real[tp] = kind
+					var t: Texture2D = tpic.tex(tp)   # 원본을 tier%로 줄인 진짜 그림인가 (±1칸)
+					var full := Vector2(tpic.tex(path).get_size()) * tier / 100.0
+					sizes_ok = sizes_ok and t != null and t.resource_path == tp and absf(t.get_width() - full.x) <= 1.0 and absf(t.get_height() - full.y) <= 1.0
+	_check(items.all(func(k): return arts[k].all(func(p): return real.has(Road.tier_path(p, 50)) and real.has(Road.tier_path(p, 25)))) and sizes_ok,
+			"나무·집·덤불마다 진짜 _50·_25 파일 (크기 = 원본 1/2·1/4): 파일 %s, 크기 맞음 %s" % [real.keys(), sizes_ok])
+	# 파일이 있으면: 먼 나무·집·덤불은 그 그림 (길가 한 바퀴를 두 번 훑어 모든 물건이 가까이~멀리 다 지나가게), 레일은 props 파일이 있어도 원본
+	var seen := await _drawn_sweep(tpic)
+	var used: Array = seen.keys().filter(func(k): return str(k).contains("/props/"))
+	var rails: Array = arts.keys().filter(func(k): return k not in items)
+	var item_props: Array = real.keys().filter(func(k): return real[k] in items)
+	_check(item_props.size() == 8 and item_props.all(func(k): return seen.has(k)) and used.all(func(k): return real.has(k) and real[k] in items),
+			"진짜 파일로 그림: 나무·집·덤불 거리별 그림 %d개 중 그린 것 %s, 안 그린 것 %s, 레일 것을 그림 %s" % [
+			item_props.size(), used, item_props.filter(func(k): return not seen.has(k)), used.filter(func(k): return real.get(k, "") not in items)])
+	_check(rails.all(func(k): return arts[k].all(func(p): return seen.has(p))), "레일은 원본으로 그려야: %s" % [rails.map(func(k): return [k, arts[k].map(func(p): return seen.has(p))])])
+	# 가리면 (파일이 없는 척: 읽은 그림을 null로) → 원본. 되돌리면 다시 거리별 그림
+	var keep := {}
+	for tp: String in real:
+		keep[tp] = tpic.tex(tp)
+		tpic._tex[tp] = null
+	var hidden := await _drawn_sweep(tpic)
+	var hidden_props: Array = hidden.keys().filter(func(k): return str(k).contains("/props/"))
+	_check(hidden_props.is_empty() and items.all(func(k): return arts[k].any(func(p): return hidden.has(p))),
+			"가렸는데: 거리별 그림 %s (없어야), 나무·집·덤불 원본 %s" % [hidden_props, items.map(func(k): return [k, arts[k].any(func(p): return hidden.has(p))])])
+	for tp: String in keep:
+		tpic._tex[tp] = keep[tp]
+	seen = await _drawn_sweep(tpic)
+	_check(item_props.all(func(k): return seen.has(k)), "되돌렸는데 거리별 그림을 다 안 씀")
+	print("    거리별 그림 파일 %d개 (레일 것 포함), 진짜로 쓴 것: %s, 가리면 거리별 그림 %d개" % [real.size(), used, hidden_props.size()])
 	s.company_stage = stage0
 	await _frames(2)
 
 
-func _drawn_frames(tpic, n: int) -> Dictionary:
+## 길가 한 바퀴(맵 sides 간격 12)를 두 번, 달린 거리 0.25씩 옮겨 가며 그린 것 모두 (check_v10b _draw_at과 같은 방법. 나무 두 가지가 번갈아 나와서 두 번)
+func _drawn_sweep(tpic) -> Dictionary:
 	var seen := {}
-	for i in n:
-		await process_frame
+	tpic.set_process(false)
+	for i in 96:
+		tpic.travel = i * 0.25
+		tpic.queue_redraw()
+		await _frames(2)
 		seen.merge(tpic.drawn)
+	tpic.set_process(true)
 	return seen
