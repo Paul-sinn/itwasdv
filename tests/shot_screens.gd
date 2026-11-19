@@ -100,6 +100,12 @@ func _run() -> void:
 	for shop: Array in [["car_center", "enhance"], ["car_center", "store"], ["tuning", ""], ["wrap", ""], ["depot", "quest"], ["depot", "weekly"],
 			["depot", "upgrade"], ["depot", "driver"], ["office", "trucks"], ["office", "rank"], ["office", "books"]]:
 		m.open_building(shop[0])
+		if shop == ["car_center", "enhance"]:   # U9 들어간 첫 화면 (잡담, 메뉴 판 없음)
+			for size in BIG_SIZES.slice(0, 2):
+				vp.size = size
+				await _wait(0.3)
+				await _shot("shop_intro_car_center_%dx%d" % [size.x, size.y])
+		m.panel.skip_talk()
 		if shop[1] != "":
 			m.panel.show_tab(shop[1])
 		for size in BIG_SIZES.slice(0, 2):

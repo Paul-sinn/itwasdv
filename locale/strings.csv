@@ -95,12 +95,9 @@ SETTING_CHANCES,한 줄에 나올 확률: %s,Chance per line: %s
 SETTING_CARGO_NOW,한 바퀴 적재량 %s건,Cargo per lap: %s
 SETTING_OVERBOOST_NOTE,오버부스트: 걸리면 그 바퀴 내내 운전 속도 %s배,"Overboost: when it triggers, driving speed is ×%s for that whole lap"
 SETTING_SHORT,%s원 모자람 · %s,₩%s short · %s
-SETTING_PENDING,예전 것 / 새 것을 골라야 다시 돌릴 수 있음,Pick old or new before rolling again
 SETTING_OLD,지금 쓰는 것,Current
 SETTING_NEW,새로 나온 것,New
 SETTING_GRADE_UP,등급업!,Grade up!
-SETTING_KEEP,예전 것 쓰기,Keep old
-SETTING_TAKE,새 것 쓰기,Use new
 SETTING_NO_LINES,줄 없음 (처음),No lines yet
 SETTING_RESULT_UP,등급업! %s → %s,Grade up! %s → %s
 SETTING_RESULT_PITY,천장 도달! 등급업 %s → %s,Pity reached! Grade up %s → %s

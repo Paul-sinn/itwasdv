@@ -571,6 +571,7 @@ func _u2(b: Balance) -> void:
 			and vil.building_at(spot) == "" and not town._rank_label.visible
 	_click(vil.building_rects()["depot"].get_center())
 	await _frames(3)
+	await Walk.skip_talk(self, m)   # U9 잡담 → 메뉴 판
 	none_ok = none_ok and m.view == m.View.SHOP and p.building == "depot" and not p.office.is_visible_in_tree()
 	_agency_with_helpers(b, m.state, 0)   # 준비: 창업 (창업 클릭은 U1 ①)
 	await _frames(3)
@@ -580,6 +581,7 @@ func _u2(b: Balance) -> void:
 			and r_office.has_area() and m.canvas_rect.encloses(r_office)
 	_click(spot)
 	await _frames(3)
+	await Walk.skip_talk(self, m)
 	var open_ok: bool = m.view == m.View.SHOP and p.building == Village.OFFICE and o.is_visible_in_tree() and p._npc_name.text == "사무실 실장"
 	await Walk.open_building(self, m, "tuning")
 	await _frames(2)

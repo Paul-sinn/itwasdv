@@ -230,7 +230,7 @@ func _record_tab(b: Balance) -> void:
 		await _frames(2)
 		rolls += 1
 		junk_lines = s.truck(0).part("cargo_box")["pending"]["lines"].filter(func(op): return Setting.option_kind(b, op) == "junk")
-		_click(st.keep_button.get_global_rect().get_center())   # 예전 것 (안 골라도 도감은 채워짐)
+		_click(st.old_box.get_global_rect().get_center())   # 예전 것 (안 골라도 도감은 채워짐)
 		await _frames(2)
 	m.suspense_scale = 1.0
 

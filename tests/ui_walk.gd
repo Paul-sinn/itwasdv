@@ -6,11 +6,22 @@ extends RefCounted
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 
 
-## 마을 건물을 눌러 그 건물 화면으로 ("car_center" / "tuning" / "wrap" / "depot" / "office"). 지금 어느 화면이든
+## 마을 건물을 눌러 그 건물 화면으로 ("car_center" / "tuning" / "wrap" / "depot" / "office"). 지금 어느 화면이든. 잡담은 넘김 (U9)
 static func open_building(tree: SceneTree, m: Node, id: String) -> void:
 	await to_village(tree, m)
 	click(tree, m.village.building_rects()[id].get_center())
 	await frames(tree, 3)
+	await skip_talk(tree, m)
+
+
+## U9 가게 잡담 넘기기: Enter 키 → 용건 멘트 + 메뉴 판. 튀어나오는 움직임은 끝까지 감아서 (판 자리·크기가 바로 제자리)
+static func skip_talk(tree: SceneTree, m: Node) -> void:
+	if m.view != m.View.SHOP or not m.panel.intro:
+		return
+	key(tree, KEY_ENTER)
+	if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+		m.panel._open_tween.custom_step(1.0)
+	await frames(tree, 2)
 
 
 ## 가게 탭 누르기 (v10c. tab = 정비소 "enhance"/"store", 튜닝숍 부품 id/"visit"). 다른 화면이면 마을을 거쳐 그 가게부터
@@ -74,6 +85,14 @@ static func click(tree: SceneTree, pos: Vector2, button := MOUSE_BUTTON_LEFT) ->
 		e.pressed = pressed
 		e.position = pos
 		e.global_position = pos
+		tree.root.push_input(e)
+
+
+static func key(tree: SceneTree, code: Key) -> void:
+	for pressed in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.pressed = pressed
 		tree.root.push_input(e)
 
 

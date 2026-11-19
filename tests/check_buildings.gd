@@ -116,6 +116,7 @@ func _run() -> void:
 	for id: String in Village.BUILDINGS:
 		_click(village.building_rects()[id].get_center())
 		await _frames(3)
+		await Walk.skip_talk(self, m)   # U9 잡담 → 메뉴 판
 		open_ok = open_ok and m.is_full() and m.view == m.View.SHOP and p.visible and p.building == SHOP_OF[id] and _shown(p) == id
 		opened.append("%s → %s" % [NAMES_KO[id], p._npc_name.text])
 		_click(m.back_button.get_global_rect().get_center())

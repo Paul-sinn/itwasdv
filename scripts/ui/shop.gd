@@ -1,8 +1,10 @@
 ## v10c 가게 틀 (UI_PLAN 5.0·5.1, 모든 가게 공통): 큰 화면 캔버스 480x270을 반으로.
 ##   왼쪽 240x270 = 가게 배경 + NPC (picture: 그림 캔버스. art/style/shop_<가게>.png·npc_<가게>_normal.png가 있으면 그림, 없으면 도형)
-##                  + 왼쪽 아래 대화창 (dialog: 글자 층. 들어가면 랜덤 잡담 → 잠깐 뒤 용건 멘트. 강화·큐브 결과 한마디도 여기)
+##                  + 왼쪽 아래 대화창 (dialog: 글자 층. 들어가면 랜덤 잡담 → 넘기면 용건 멘트. 강화·큐브 결과 한마디도 여기)
 ##   오른쪽 240x270 = 메뉴 판 (이 노드, 글자 층. 위 [설정]·[작게] 줄 아래부터): 트럭 고르기(2대 이상, 정비소·튜닝숍·랩핑샵)
-##                  → 탭 줄 → 탭 이름 + 가진 돈 → 내용 (넘치면 판 안에서 세로 스크롤). 들어가자마자 열려 있음, 마지막 탭은 가게마다 기억
+##                  → 탭 줄 → 탭 이름 + 가진 돈 → 내용 (넘치면 판 안에서 세로 스크롤). 마지막 탭은 가게마다 기억
+##   U9 들어가는 연출: 처음엔 화면 전체가 가게 (intro: 배경·NPC·대화창이 가운데, 양옆 어두운 바탕, 메뉴 판 숨김) → 잡담 →
+##      Enter·Space·클릭 (main이 skip_talk) → 용건 멘트 + 메뉴 판이 튀어나오고 그림·대화창은 왼쪽 절반으로 미끄러짐. 움직임 줄이기면 바로
 ##   정비소 = [강화] [상점] (engine_tab.gd), 튜닝숍 = 부품 5개 탭 (setting_tab.gd), 랩핑샵 = 탭 없음 (wrap_tab.gd),
 ##   물류센터 = [퀘스트] [주간 목표] [업그레이드] [기사] (driver_tab.gd), 사무실 = [트럭·직원] [순위] [장부] (office_tab.gd)
 ##   이벤트 NPC (U2): 명장이 온 날은 정비소, 마술사가 온 날은 튜닝숍 왼쪽에 가게 NPC 옆 도형 (GUEST_SHOPS)
@@ -59,6 +61,7 @@ class Picture extends Node2D:
 	func _draw() -> void:
 		var half := Feel.BIG_CANVAS.x / 2.0
 		var h := float(Feel.BIG_CANVAS.y)
+		draw_rect(Rect2(-half, 0, half, h), Feel.COLOR_SHOP_BOARD_BACK)   # U9: 가운데로 밀려 있을 때 왼쪽 어두운 바탕 (position.x만큼)
 		draw_rect(Rect2(half, 0, half, h), Feel.COLOR_SHOP_BOARD_BACK)
 		if bg != null:
 			draw_texture(bg, Vector2.ZERO)
@@ -80,7 +83,8 @@ class Picture extends Node2D:
 
 
 var picture := Picture.new()   ## 왼쪽 그림 (main.gd가 그림 캔버스에 넣음)
-var dialog: PanelContainer     ## 왼쪽 아래 대화창 (main.gd가 글자 층에 넣음)
+var dialog: PanelContainer     ## 왼쪽 아래 대화창 (main.gd가 글자 층에 넣음. 보임은 main._layout: 가게 화면이면 늘)
+var intro := true              ## U9 잡담 중 (메뉴 판 숨김, 그림·대화창 가운데). main이 Enter·Space·클릭에 skip_talk
 var building := "car_center"   ## 지금 가게 (마을 건물 id)
 var truck := 0                 ## 트럭 고르기에서 고른 트럭 (0 = 내 트럭). 강화·세팅·랩핑이 이 트럭에
 var truck_buttons: Array[Button] = []
@@ -110,8 +114,10 @@ var _talk: Label               ## 잡담 → 용건 멘트 (결과가 뜨면 숨
 var _result: Label             ## 강화·큐브 결과 한마디
 var _result_note: Label        ## 결과 아래 작은 설명 ("스페어 엔진 1개 사용 → +15")
 var _talk_key := ""            ## 지금 대화창 멘트 번역 키
-var _talk_tween: Tween
-var _dialog_rect := Rect2()    ## 대화창 자리 (창 좌표, 아래 끝 기준. 글이 길면 위로 커짐)
+var _open := 0.0               ## U9 0 = 잡담 화면 (가운데), 1 = 메뉴 판 열림 (왼쪽 절반). 그 사이 = 미끄러지는 중
+var _open_tween: Tween
+var _k := 1                    ## 캔버스 정수배 (layout)
+var _dialog_rect := Rect2()    ## 대화창 자리 (창 좌표, 왼쪽 절반 기준·아래 끝 기준. 글이 길면 위로 커짐)
 var _scale := 1.0
 var _result_size := Feel.PANEL_TEXT_SIZE
 var _font_sizes := {}
@@ -194,7 +200,6 @@ func _ready() -> void:
 	_talk = _label(words, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_result = _label(words, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_result_note = _label(words, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
-	visibility_changed.connect(func(): dialog.visible = visible)
 	clear_result()
 	show_building(building)
 	set_ui_scale(_scale)
@@ -256,30 +261,61 @@ func layout(origin: Vector2, k: int, top: float) -> void:
 	position = home
 	board_size = board.size
 	size = board_size
+	pivot_offset = board_size / 2.0   # 튀어나올 때 판 가운데에서 커짐
+	_k = k
 	_dialog_rect = Rect2(origin + r["dialog"].position, r["dialog"].size)
 	_place_dialog()
 
 
-## 대화창: 아래 끝은 그대로, 글이 길면 위로 커짐
+## 대화창: 아래 끝은 그대로, 글이 길면 위로 커짐. 잡담 화면이면 그림과 같이 가운데로 밀림
 func _place_dialog() -> void:
 	dialog.size = Vector2(_dialog_rect.size.x, 0)
 	var h := maxf(_dialog_rect.size.y, dialog.get_combined_minimum_size().y)
 	dialog.size = Vector2(_dialog_rect.size.x, h)
-	dialog.position = Vector2(_dialog_rect.position.x, _dialog_rect.end.y - h)
+	dialog.position = Vector2(_dialog_rect.position.x + _shift() * _k, _dialog_rect.end.y - h)
 
 
-## 가게 들어가기 (마을 건물 id). 메뉴 판은 바로 열림 (마지막에 본 탭), 대화창은 랜덤 잡담 → 잠깐 뒤 용건 멘트
+## 그림·대화창이 왼쪽 절반에서 오른쪽으로 밀린 만큼 (캔버스 px). 잡담 화면 = 왼쪽 절반이 캔버스 가운데에 오게
+func _shift() -> float:
+	return roundf((1.0 - _open) * Feel.BIG_CANVAS.x / 4.0)
+
+
+## 열림 정도 (0 = 잡담 화면, 1 = 메뉴 판 열림): 판 크기·투명도, 그림·대화창 자리
+func _set_open(v: float) -> void:
+	_open = v
+	scale = Vector2.ONE * lerpf(Feel.SHOP_OPEN_SCALE, 1.0, v)
+	modulate.a = v
+	picture.position.x = _shift()
+	_place_dialog()
+
+
+## 가게 들어가기 (마을 건물 id). U9: 잡담 화면부터 (메뉴 판 숨김, 마지막에 본 탭은 기억). 대화창은 랜덤 잡담
 func show_building(id: String) -> void:
 	building = id
 	picture.set_shop(id)
 	_npc_name.text = tr(NPC_NAMES[id])
 	clear_result()
 	_say("SHOP_TALK_%s_%d" % [ART_NAMES[id].to_upper(), randi_range(1, TALK_COUNT)])   # 연출용 난수 (결과와 상관없음)
-	if _talk_tween != null:
-		_talk_tween.kill()
-	_talk_tween = create_tween().set_ignore_time_scale(true)
-	_talk_tween.tween_callback(func(): _say("SHOP_ASK_" + ART_NAMES[id].to_upper())).set_delay(Feel.SHOP_TALK_SECONDS)
+	intro = true
+	visible = false
+	if _open_tween != null:
+		_open_tween.kill()
+	_set_open(0.0)
 	_show_page()
+
+
+## U9 잡담 넘기기 (main: 잡담 중 Enter·Space·클릭): 용건 멘트 → 메뉴 판이 튀어나오고 그림·대화창은 왼쪽 절반으로. 움직임 줄이기면 바로
+func skip_talk() -> void:
+	if not intro:
+		return
+	intro = false
+	visible = true
+	_say("SHOP_ASK_" + ART_NAMES[building].to_upper())
+	if Prefs.get_value("ui/reduce_motion"):
+		_set_open(1.0)
+		return
+	_open_tween = create_tween().set_ignore_time_scale(true)
+	_open_tween.tween_method(_set_open, 0.0, 1.0, Feel.SHOP_OPEN_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func _say(key: String) -> void:

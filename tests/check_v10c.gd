@@ -4,7 +4,8 @@
 ## ③ 강화·스페어 사기·큐브 돌리기·랩핑 입히기·능력치 찍기·업그레이드 사기·보조 트럭 사기·노선 바꾸기가 새 틀 버튼으로 같은 결과
 ## ④ 2배·3배·5배에서 모든 가게·모든 탭의 메뉴 판·대화창이 캔버스 안 (판 안 스크롤은 허용), 위 버튼과 안 겹침
 ## ⑤ 그림 파일: 가게 배경·NPC·마을 건물마다 파일이 있으면 그림, 없으면 도형. 그림 폴더를 가리면 전부 도형
-## ⑥ 대화창: 들어가면 잡담 → 잠깐 뒤 용건 멘트, 메뉴 판은 처음부터 열림
+## ⑥ (U9) 가게 5곳 × Enter·Space·클릭: 처음엔 메뉴 판 없음·대화창만 (그림·대화창 가운데) → 용건 멘트 + 메뉴 판, 그림·대화창은 왼쪽 절반으로 미끄러짐.
+##    넘기기 전엔 탭 자리를 눌러도 탭이 안 바뀜 (그 클릭은 잡담 넘기기)
 ## ⑦ 명장 날 정비소·마술사 날 튜닝숍에 이벤트 NPC가 서 있음 (마을 테두리도 그 건물)
 ## ⑧ 전화 아이콘 → 전화번호부 창 (예전 튜닝숍 [방문] 칸), 새 명함 "!"는 전화 아이콘에 (작은 창에도), 열면 꺼짐
 ## ⑨ 트럭 2대 이상이면 정비소·튜닝숍·랩핑샵 판 맨 위에 트럭 고르기 (1대·물류센터·사무실은 없음)
@@ -18,6 +19,9 @@
 ##    간판·처음 말풍선이 알림 줄과 안 겹침
 ## ⑯ 가게 5곳: 왼쪽 위 줄(강화 단계·돈·레벨)·디버그 줄 숨김, 운전·마을은 왼쪽 위 줄 그대로
 ## ⑰ 가게 5곳: 알림 줄은 왼쪽 가게 그림 위쪽에 반투명 어두운 바탕 ([뒤로] 줄 아래, 왼쪽 절반 안). 운전·마을은 바탕 없음
+## U9: ⑱ 잡담 중에도 Esc·[뒤로] = 마을, 움직임 줄이기면 넘기자마자 제자리
+## ⑲ 큐브 고르는 화면: 박스 두 개 (왼쪽 예전·오른쪽 새, 글자 버튼 없음), 박스 클릭으로 고르기, 고르는 중에도 [돌리기] 켜짐
+## ⑳ 고르지 않고 10번 다시 돌리기: 왼쪽 그대로·오른쪽만 새 결과, 돈·천장 카운터·결과가 "왼쪽 박스 고르고 돌리기" 10번과 같음 (같은 난수)
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -34,11 +38,13 @@ const Ability = preload("res://scripts/core/ability.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Master = preload("res://scripts/core/master.gd")
+const Quest = preload("res://scripts/core/quest.gd")
 const Setting = preload("res://scripts/core/setting.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 const Wrap = preload("res://scripts/core/wrap.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
 const Shop = preload("res://scripts/ui/shop.gd")
 const Village = preload("res://scripts/ui/village.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
@@ -82,7 +88,7 @@ func _run() -> void:
 	await _art_files()
 	_report("⑤ 그림 파일이 있으면 그림, 없으면 도형 (가게 배경·NPC·마을 건물마다), 그림 폴더를 가리면 전부 도형")
 	await _talk()
-	_report("⑥ 대화창: 잡담 → 용건 멘트, 메뉴 판은 들어가자마자 열림")
+	_report("⑥ (U9) 가게 5곳 × Enter·Space·클릭: 처음엔 메뉴 판 없음·대화창만·가운데 → 용건 멘트 + 메뉴 판, 왼쪽 절반으로 미끄러짐, 그 전엔 탭이 안 눌림")
 	await _guests()
 	_report("⑦ 명장 날 정비소·마술사 날 튜닝숍에 이벤트 NPC (마을 테두리도 그 건물)")
 	await _phone()
@@ -104,6 +110,12 @@ func _run() -> void:
 	_report("⑯ 가게 5곳: 왼쪽 위 줄(강화 단계·돈·레벨)·디버그 줄 숨김, 운전·마을은 왼쪽 위 줄 보임")
 	await _shop_notice()
 	_report("⑰ 가게 5곳: 알림 줄에 반투명 어두운 바탕, [뒤로] 줄 아래·왼쪽 절반 안. 운전·마을은 바탕 없음")
+	await _intro_back()
+	_report("⑱ (U9) 잡담 중에도 Esc·[뒤로] → 마을, 움직임 줄이기면 넘기자마자 제자리")
+	await _cube_boxes()
+	_report("⑲ (U9) 큐브 고르는 화면: 박스 두 개 (왼쪽 예전·오른쪽 새, 글자 버튼 없음), 박스 클릭으로 고르기, 고르는 중에도 [돌리기] 켜짐")
+	await _reroll_same()
+	_report("⑳ (U9) 고르지 않고 10번 다시 돌리기: 왼쪽 그대로·오른쪽만 새 결과, 돈·천장 카운터·결과 = '왼쪽 박스 고르고 돌리기' 10번")
 
 	Engine.time_scale = 1.0
 	root.remove_child(m)
@@ -195,6 +207,7 @@ func _flow() -> void:
 	for id: String in SHOPS:
 		_click(m.village.building_rects()[id].get_center())
 		await _frames(3)
+		await Walk.skip_talk(self, m)   # U9 잡담 → 메뉴 판
 		_check(m.view == m.View.SHOP and m.panel.building == id and m.panel.is_visible_in_tree(), "마을 %s → 가게가 아님 (%s)" % [id, m.panel.building])
 		for tab: String in _tab_ids(id):
 			_click(m.panel.tab_buttons[tab].get_global_rect().get_center())
@@ -251,7 +264,7 @@ func _same_results() -> void:
 	var pending: bool = t.part("cargo_box")["pending"] != null
 	_check(pending and p.setting._choose.is_visible_in_tree() and p._result.text == p.setting.result_text() and p._result.text != "",
 			"큐브: 고르는 화면 %s, 대화창 '%s' / 결과 '%s'" % [pending, p._result.text, p.setting.result_text()])
-	_click(p.setting.keep_button.get_global_rect().get_center())
+	_click(p.setting.old_box.get_global_rect().get_center())
 	await _frames(2)
 	_check(t.part("cargo_box")["pending"] == null, "큐브: [예전 것 쓰기] 뒤에도 고르는 중")
 	# 랩핑 입히기: 랩핑샵 줄무늬 [값] → [입히기]
@@ -313,6 +326,7 @@ func _fits() -> void:
 			var tabs: Array = Shop.TABS.get(id, [""]) if id != "tuning" else Setting.part_ids(m.balance)
 			for tab: String in tabs:
 				m.open_building(id)
+				await Walk.skip_talk(self, m)
 				if tab != "":
 					p.show_tab(tab)
 				await _frames(3)
@@ -359,22 +373,59 @@ func _art_files() -> void:
 	print("    배경/NPC/건물: %s" % ", ".join(drawn))
 
 
-# ---------------- ⑥ ----------------
+# ---------------- ⑥ (U9) 가게 들어가는 연출 ----------------
+
+const SKIP_INPUTS := ["Enter", "Space", "클릭"]
+
 
 func _talk() -> void:
+	await _agency()
 	var p = m.panel
-	await Walk.to_village(self, m)
-	_click(m.village.building_rects()["car_center"].get_center())
-	await process_frame   # 들어간 첫 프레임
-	var talks := []
-	for n in Shop.TALK_COUNT:
-		talks.append(tr("SHOP_TALK_GARAGE_%d" % (n + 1)))
-	var first: String = p._talk.text
-	var open_now: bool = p.is_visible_in_tree() and p.engine.is_visible_in_tree() and p.tab_buttons["enhance"].is_visible_in_tree()
-	_check(talks.has(first) and p._talk.is_visible_in_tree() and open_now, "들어간 첫 프레임: 멘트 '%s' (잡담 %s 중 하나여야), 판 열림 %s" % [first, talks, open_now])
-	await create_timer(Feel.SHOP_TALK_SECONDS + 0.3, true, false, true).timeout
-	_check(p._talk.text == tr("SHOP_ASK_GARAGE") and p._npc_name.text == tr("NPC_CAR_CENTER"), "잠깐 뒤 용건 멘트가 아님: '%s' / '%s'" % [p._npc_name.text, p._talk.text])
-	print("    정비소 대화창: '%s' → '%s'" % [first, p._talk.text])
+	var t = m.state.truck(0)
+	var shown := []
+	for id: String in SHOPS:
+		var name: String = Village.ART_NAMES[id].to_upper()
+		var talks := []
+		for n in Shop.TALK_COUNT:
+			talks.append(tr("SHOP_TALK_%s_%d" % [name, n + 1]))
+		for how: String in SKIP_INPUTS:
+			await Walk.to_village(self, m)
+			_click(m.village.building_rects()[id].get_center())
+			await _frames(2)
+			var c: Rect2 = m.canvas_rect
+			var k: int = m.canvas_scale
+			var dr: Rect2 = p.dialog.get_global_rect()
+			var first: String = p._talk.text
+			_check(m.view == m.View.SHOP and p.intro and not p.is_visible_in_tree() and p.dialog.is_visible_in_tree() and p._talk.is_visible_in_tree()
+					and talks.has(first) and p.picture.position.x == 120.0 and absf(dr.get_center().x - c.get_center().x) <= 1.0,
+					"%s %s 처음: 판 보임 %s, 대화창 '%s' (잡담 %s 중), 그림 x %s (기대 120), 대화창 가운데 x %s (캔버스 %s)" % [
+					id, how, p.is_visible_in_tree(), first, talks, p.picture.position.x, dr.get_center().x, c.get_center().x])
+			# 넘기기 전 탭 자리 클릭 = 잡담 넘기기만 (탭은 안 바뀜). 탭 없는 랩핑샵은 줄무늬 [입히기/벗기기] 자리
+			var tab0: String = p.current_tab()
+			var others: Array = _tab_ids(id).filter(func(x): return x != tab0)
+			var spot: Vector2 = p.tab_buttons[others[0]].get_global_rect().get_center() if not others.is_empty() else p.wrap.buttons["stripe"].get_global_rect().get_center()
+			var wrap0: String = t.wrap
+			match how:
+				"Enter": _key(KEY_ENTER)
+				"Space": _key(KEY_SPACE)
+				_: _click(spot)
+			var opened_now: bool = not p.intro and p.is_visible_in_tree() and p._talk.text == tr("SHOP_ASK_" + name)
+			p._open_tween.custom_step(Feel.SHOP_OPEN_SECONDS / 2.0)   # 움직임 가운데쯤 (진짜 시간 대신 반만 감음)
+			var x_mid: float = p.picture.position.x
+			var scale_mid: float = p.scale.x
+			await create_timer(Feel.SHOP_OPEN_SECONDS, true, false, true).timeout   # 나머지는 진짜 시간
+			await _frames(1)
+			var left := Rect2(c.position, Vector2(240 * k, 270 * k))
+			var right := Rect2(c.position + Vector2(240 * k, 0), Vector2(240 * k, 270 * k))
+			var pr: Rect2 = p.get_global_rect()
+			_check(opened_now and x_mid > 0.0 and x_mid < 120.0 and scale_mid > Feel.SHOP_OPEN_SCALE and scale_mid < 1.0
+					and p.picture.position.x == 0.0 and p.scale == Vector2.ONE and p.modulate.a == 1.0 and pr.size == p.board_size
+					and right.encloses(pr) and left.encloses(p.dialog.get_global_rect()) and p._talk.text == tr("SHOP_ASK_" + name),
+					"%s %s 넘김: 바로 용건+판 %s, 가운데쯤 그림 x %s·판 크기 %s, 끝 그림 x %s·판 %s (오른쪽 %s)·크기 %s·투명 %s·대화창 %s (왼쪽 %s)" % [
+					id, how, opened_now, x_mid, scale_mid, p.picture.position.x, pr, right, p.scale, p.modulate.a, p.dialog.get_global_rect(), left])
+			_check(p.current_tab() == tab0 and t.wrap == wrap0, "%s %s: 넘기기 전 클릭이 탭·버튼을 누름 (탭 %s → %s, 랩핑 '%s' → '%s')" % [id, how, tab0, p.current_tab(), wrap0, t.wrap])
+		shown.append("%s '%s'" % [id, tr("SHOP_ASK_" + name)])
+	print("    용건 멘트: %s" % ", ".join(shown))
 
 
 # ---------------- ⑦ ----------------
@@ -745,3 +796,144 @@ func _key(code: Key) -> void:
 		e.keycode = code
 		e.pressed = pressed
 		root.push_input(e)
+
+
+# ---------------- ⑱ (U9) 잡담 중 Esc·[뒤로], 움직임 줄이기 ----------------
+
+func _intro_back() -> void:
+	var p = m.panel
+	await Walk.to_village(self, m)
+	_click(m.village.building_rects()["tuning"].get_center())
+	await _frames(2)
+	var esc_intro: bool = p.intro and m.view == m.View.SHOP
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	_check(esc_intro and m.view == m.View.VILLAGE and not p.dialog.visible, "잡담 중 Esc: 잡담 %s → 화면 %s (마을이어야)" % [esc_intro, m.view])
+	_click(m.village.building_rects()["tuning"].get_center())
+	await _frames(2)
+	var back_intro: bool = p.intro and m.view == m.View.SHOP
+	_click(m.back_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(back_intro and m.view == m.View.VILLAGE and not p.dialog.visible, "잡담 중 [뒤로]: 잡담 %s → 화면 %s (마을이어야)" % [back_intro, m.view])
+	Prefs.set_value("ui/reduce_motion", true)   # 준비 (설정 창 클릭은 check_v10d)
+	_click(m.village.building_rects()["depot"].get_center())
+	await _frames(2)
+	_key(KEY_ENTER)
+	var instant: bool = not p.intro and p.is_visible_in_tree() and p.picture.position.x == 0.0 and p.scale == Vector2.ONE and p.modulate.a == 1.0
+	Prefs.set_value("ui/reduce_motion", false)
+	_check(instant, "움직임 줄이기: 넘긴 그 자리에서 그림 x %s·판 크기 %s·투명 %s (0·1·1이어야)" % [p.picture.position.x, p.scale, p.modulate.a])
+
+
+# ---------------- ⑲⑳ (U9) 큐브 고르기 박스 ----------------
+
+## 준비: 게임 시간을 멈춤 (배송 돈·난수가 안 끼게. 뜸은 진짜 시간), 할 일 보상 안 끼게, 적재함은 처음 상태
+func _cube_ready() -> void:
+	Engine.time_scale = 0.0
+	m.suspense_scale = 0.05
+	m.state.quest_index = Quest.count(m.balance)
+	m.state.money = RICH
+	m.state.truck(0).settings.erase("cargo_box")
+	await Walk.open_tab(self, m, "tuning", "cargo_box")
+	if m.panel._truck_row.is_visible_in_tree():   # ⑨에서 고른 보조 트럭 → 내 트럭
+		_click(m.panel.truck_buttons[0].get_global_rect().get_center())
+		await _frames(2)
+
+
+func _cube_done() -> void:
+	Engine.time_scale = 1.0
+	m.suspense_scale = 1.0
+
+
+func _roll() -> void:
+	_click(m.panel.setting.roll_button.get_global_rect().get_center())
+	await _until(func(): return not m.rolling, 5.0)
+	await _frames(2)
+
+
+func _cube_boxes() -> void:
+	await _cube_ready()
+	var st = m.panel.setting
+	var cp: Dictionary = m.state.truck(0).part("cargo_box")
+	await _roll()
+	var ob: Rect2 = st.old_box.get_global_rect()
+	var nb: Rect2 = st.new_box.get_global_rect()
+	var buttons: Array = st._choose.find_children("*", "Button", true, false)
+	_check(cp["pending"] != null and st.old_box.is_visible_in_tree() and st.new_box.is_visible_in_tree() and ob.end.x <= nb.position.x
+			and absf(ob.position.y - nb.position.y) < 1.0 and buttons.is_empty() and not st.roll_button.disabled and st.roll_button.is_visible_in_tree(),
+			"돌린 뒤: 왼쪽 박스 %s, 오른쪽 박스 %s, 고르는 화면 안 글자 버튼 %d개, [돌리기] 꺼짐 %s" % [ob, nb, buttons.size(), st.roll_button.disabled])
+	var pend: Dictionary = cp["pending"].duplicate(true)
+	_click(nb.get_center())
+	await _frames(2)
+	_check(cp["pending"] == null and cp["grade"] == pend["grade"] and cp["lines"] == pend["lines"] and not st._choose.is_visible_in_tree(),
+			"오른쪽 박스 클릭: 고르는 중 %s, 등급 %d·줄 %s (새 것 %s)" % [cp["pending"] != null, cp["grade"], cp["lines"], pend])
+	await _roll()
+	var grade0: int = cp["grade"]
+	var lines0: Array = cp["lines"].duplicate()
+	_click(st.old_box.get_global_rect().get_center())
+	await _frames(2)
+	_check(cp["pending"] == null and cp["grade"] == grade0 and cp["lines"] == lines0 and not st._choose.is_visible_in_tree(),
+			"왼쪽 박스 클릭: 고르는 중 %s, 등급 %d·줄 %s (예전 %d %s)" % [cp["pending"] != null, cp["grade"], cp["lines"], grade0, lines0])
+	_cube_done()
+
+
+func _reroll_same() -> void:
+	await _cube_ready()
+	var b = m.balance
+	var s: GameState = m.state
+	var st = m.panel.setting
+	var t = s.truck(0)
+	var start: Dictionary = t.part("cargo_box").duplicate(true)
+	var money0 := s.money
+	# A: 한 번 돌리고, 고르지 않고 10번 더 [돌리기]
+	m.rng.seed = 4242
+	await _roll()
+	var old_text := _box_text(st, true)
+	var a_seq := []
+	var a_bad := []
+	for i in 10:
+		var on: bool = not st.roll_button.disabled
+		await _roll()
+		var cur: Dictionary = t.part("cargo_box")
+		var want: Array = _expect_text(st, b, cur["pending"]) if cur["pending"] != null else []
+		if not on or cur["pending"] == null or cur["grade"] != start["grade"] or cur["lines"] != start["lines"] \
+				or _box_text(st, true) != old_text or _box_text(st, false) != want:
+			a_bad.append("%d번째: [돌리기] %s, 지금 %d %s, 왼쪽 %s (처음 %s), 오른쪽 %s (기대 %s)" % [
+					i + 1, on, cur["grade"], cur["lines"], _box_text(st, true), old_text, _box_text(st, false), want])
+		else:
+			a_seq.append(cur["pending"].duplicate(true))
+	var a := [money0 - s.money, t.part("cargo_box")["counters"].duplicate()]
+	_check(a_bad.is_empty(), "고르지 않고 다시 돌리기: %s" % "; ".join(a_bad))
+	# B: 같은 처음 상태·같은 난수로, 매번 왼쪽 박스(예전 것)를 누르고 [돌리기]
+	t.settings["cargo_box"] = start.duplicate(true)
+	s.money = money0
+	m.rng.seed = 4242
+	await _roll()
+	var b_seq := []
+	for i in 10:
+		_click(st.old_box.get_global_rect().get_center())
+		await _frames(2)
+		await _roll()
+		b_seq.append(t.part("cargo_box")["pending"].duplicate(true))
+	var bb := [money0 - s.money, t.part("cargo_box")["counters"].duplicate()]
+	_check(a == bb and a_seq == b_seq and a_seq.size() == 10, "돈·천장 카운터: 안 고름 %s / 왼쪽 고름 %s, 새 결과 10개 같음 %s" % [a, bb, a_seq == b_seq])
+	print("    11번 돌리기: 쓴 돈 %s원, 천장 카운터 %s (안 고름 = 왼쪽 고름)" % [a[0], a[1]])
+	_cube_done()
+
+
+## 고르는 박스 글자 (등급 + 보이는 줄). old = 왼쪽
+func _box_text(st, old: bool) -> Array:
+	var out := [(st._old_grade if old else st._new_grade).text]
+	for l: Label in (st._old_lines if old else st._new_lines).get_children():
+		if l.visible:
+			out.append(l.text)
+	return out
+
+
+## 박스에 보여야 할 글자 (pending { grade, lines })
+func _expect_text(st, b, pend: Dictionary) -> Array:
+	var out := [st.grade_name(pend["grade"])]
+	for op: String in pend["lines"]:
+		out.append(st.line_text(b, op, pend["grade"]))
+	if pend["lines"].is_empty():
+		out.append(tr("SETTING_NO_LINES"))
+	return out

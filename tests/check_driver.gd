@@ -206,7 +206,7 @@ func _run() -> void:
 			and after_roll == _qi(b, "first_setting") + 1,
 			"⑥ 프레임을 멈춘 채로도 야간팀 [올리기] → '%s', 강화 +1 → '%s', 돌리기 → '%s' (바로 다음 할 일로)" % [
 			Fmt.quest_name(b.quests[after_upgrade]["id"]), Fmt.quest_name(b.quests[after_enhance]["id"]), Fmt.quest_name(b.quests[after_roll]["id"])])
-	_click(p.setting.keep_button.get_global_rect().get_center())
+	_click(p.setting.old_box.get_global_rect().get_center())
 
 	# ⑧ 다 끝나면 "다음 할 일 없음"
 	await Walk.open_building(self, m, "depot")
