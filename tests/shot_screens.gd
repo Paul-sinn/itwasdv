@@ -105,7 +105,8 @@ func _run() -> void:
 				vp.size = size
 				await _wait(0.3)
 				await _shot("shop_intro_car_center_%dx%d" % [size.x, size.y])
-		m.panel.skip_talk()
+		while m.panel.intro:   # U10 튜닝숍 처음 큐브 설명 묶음은 여러 줄
+			m.panel.skip_talk()
 		if shop[1] != "":
 			m.panel.show_tab(shop[1])
 		for size in BIG_SIZES.slice(0, 2):

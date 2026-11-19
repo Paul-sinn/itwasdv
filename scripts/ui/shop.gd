@@ -8,6 +8,8 @@
 ##   정비소 = [강화] [상점] (engine_tab.gd), 튜닝숍 = 부품 5개 탭 (setting_tab.gd), 랩핑샵 = 탭 없음 (wrap_tab.gd),
 ##   물류센터 = [퀘스트] [주간 목표] [업그레이드] [기사] (driver_tab.gd), 사무실 = [트럭·직원] [순위] [장부] (office_tab.gd)
 ##   이벤트 NPC (U2): 명장이 온 날은 정비소, 마술사가 온 날은 튜닝숍 왼쪽에 가게 NPC 옆 도형 (GUEST_SHOPS)
+##   U10 (UI_PLAN 6장): NPC 얼굴 기본 + 웃음 (npc_<이름>_laugh.png, 없으면 기본). 말풍선 기본 3개 → 웃음 1개, [웃음] 줄은 바로 웃음.
+##      잡담은 여러 줄 묶음 (넘길 때마다 한 줄, 튜닝숍 처음엔 큐브 설명). NPC 몸 아래 끝 y=226, 카운터를 NPC 위에, 숨쉬기·튐·흔들림
 ## 배치는 rects() 순수 함수 (캔버스 정수배 k, 위 버튼 줄 높이 → 네모들). 보여주기만 한다. 버튼은 신호만 → main.gd → scripts/core
 extends PanelContainer
 
@@ -19,6 +21,7 @@ const Visitor = preload("res://scripts/core/visitor.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
+const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
 const Village = preload("res://scripts/ui/village.gd")
 const EngineTab = preload("res://scripts/ui/engine_tab.gd")
@@ -30,7 +33,14 @@ const WrapTab = preload("res://scripts/ui/wrap_tab.gd")
 ## 가게 id(마을 건물 id) → 그림 파일 이름 (art/style/shop_<이름>.png, npc_<이름>_normal.png) · 번역 키 꼬리 (SHOP_TALK_<이름>_n, SHOP_ASK_<이름>)
 const ART_NAMES := Village.ART_NAMES
 const NPC_NAMES := { "car_center": "NPC_CAR_CENTER", "tuning": "NPC_TUNING", "wrap": "NPC_WRAP", "depot": "NPC_DEPOT", "office": "NPC_OFFICE" }
+## U10 NPC 그림 이름 (npc_<이름>_normal.png·_laugh.png). 사무실은 대리점 직원 (배경은 shop_office 그대로)
+const NPC_ART_NAMES := { "car_center": "garage", "tuning": "tuning", "wrap": "wrap", "depot": "depot", "office": "agency" }
 const TALK_COUNT := 3                         ## 가게마다 잡담 줄 수
+const LAUGH_MARK := "TALK_LAUGH_MARK"         ## U10: 번역 글이 이 키의 글로 시작하면 웃는 얼굴 (표시는 안 보이고 말풍선 세기에도 안 넣음)
+## U10 기능 해금 안내 (첫 사례): 튜닝숍에 처음 들어가면 잡담 대신 큐브 설명 묶음. 다 넘기면 settings.cfg에 봤다고 적음 [초안]
+const CUBE_INTRO := ["SHOP_INTRO_SETTING_1", "SHOP_INTRO_SETTING_2", "SHOP_INTRO_SETTING_3", "SHOP_INTRO_SETTING_4"]
+const INTRO_SECTION := "first_run"
+const INTRO_KEY := "cube_intro_seen"
 ## 가게 → 탭 id (순서 = 탭 줄 순서 = 그 내용 파일의 Page 순서). 튜닝숍 탭은 부품 id (balance), 랩핑샵은 탭 없음
 const TABS := { "car_center": ["enhance", "store"], "depot": ["quest", "weekly", "upgrade", "driver"], "office": ["trucks", "rank", "books"] }
 const TAB_NAMES := { "enhance": "SHOP_TAB_ENHANCE", "store": "SHOP_TAB_STORE", "quest": "SHOP_TAB_QUEST", "weekly": "SHOP_TAB_WEEKLY",
@@ -40,18 +50,69 @@ const TRUCK_SHOPS := ["car_center", "tuning", "wrap"]   ## 트럭 고르기가 �
 
 
 ## 가게 왼쪽 그림 (캔버스 480x270 좌표. 오른쪽 절반은 메뉴 판 뒤 바탕)
+## U10 층: 배경 → 이벤트 NPC → 가게 NPC (몸 아래 끝 y=SHOP_NPC_FOOT_Y, 숨쉬기·튐·흔들림) → 카운터 (배경 아래 50칸을 한 번 더)
 class Picture extends Node2D:
 	var shop := "car_center"
 	var art_dir := "res://art/style/"   ## 그림 폴더 (확인 스크립트가 없는 폴더로 바꾸면 도형)
 	var bg: Texture2D    ## null = 도형
 	var npc: Texture2D
+	var npc_laugh: Texture2D   ## 웃는 얼굴 (npc_<이름>_laugh.png, 없으면 null → 기본 얼굴)
+	var npc_at := Vector2.ZERO ## NPC 그림 왼쪽 위 (반응 움직임 빼고)
+	var laugh := false         ## 지금 말풍선이 웃는 얼굴 차례 (shop._say가 정함)
 	var guest := ""      ## 가게 NPC 옆에 서 있는 이벤트 NPC ("master" / "magician" / ""). 도형
+	var motion := Vector2.ZERO ## 지금 반응 움직임 (칸, 정수. 움직임 줄이기면 0)
+	var layers: Array[String] = []   ## 이번 그림에 그린 층 순서 (확인용)
+	var _clock := 0.0          ## 숨쉬기 시계 (dt를 더함)
+	var _bounce := 0.0         ## 튐 남은 초
+	var _shake := 0.0          ## 흔들림 남은 초
 
 	func set_shop(id: String) -> void:
 		shop = id
 		bg = Truck.load_art(art_dir + "shop_%s.png" % ART_NAMES[id])
-		npc = Truck.load_art(art_dir + "npc_%s_normal.png" % ART_NAMES[id])
+		npc = Truck.load_art(art_dir + "npc_%s_normal.png" % NPC_ART_NAMES[id])
+		npc_laugh = Truck.load_art(art_dir + "npc_%s_laugh.png" % NPC_ART_NAMES[id])
+		laugh = false
+		var half := Feel.BIG_CANVAS.x / 2.0
+		if npc != null:   # 캔버스 아래 끝이 아니라 몸 아래 끝 기준 (그림마다 아래 여백이 다름)
+			npc_at = Vector2(floorf((half - npc.get_width()) / 2.0), Feel.SHOP_NPC_FOOT_Y - npc.get_image().get_used_rect().end.y)
+		else:
+			npc_at = Vector2(floorf((half - Feel.SHOP_NPC_SIZE.x) / 2.0), Feel.BIG_CANVAS.y - Feel.SHOP_NPC_SIZE.y)   # 도형은 바닥 가운데
 		queue_redraw()
+
+	## 지금 그릴 NPC 얼굴 (웃음 차례라도 웃는 그림이 없으면 기본)
+	func face() -> Texture2D:
+		return npc_laugh if laugh and npc_laugh != null else npc
+
+	func set_laugh(on: bool) -> void:
+		if laugh != on:
+			laugh = on
+			queue_redraw()
+
+	## 강화 성공·구매: 통 튀어 오름 / 강화 실패: 좌우로 흔들림
+	func bounce() -> void:
+		_bounce = Feel.NPC_BOUNCE_SECONDS
+
+	func shake() -> void:
+		_shake = Feel.NPC_SHAKE_SECONDS
+
+	func _process(dt: float) -> void:
+		if not visible:   # 가게 밖 (작은 창·운전·마을)에선 안 셈
+			return
+		var m := Vector2.ZERO
+		if not Prefs.get_value("ui/reduce_motion"):
+			_clock = fmod(_clock + dt, Feel.NPC_BREATH_SECONDS)
+			_bounce = maxf(_bounce - dt, 0.0)
+			_shake = maxf(_shake - dt, 0.0)
+			if _clock >= Feel.NPC_BREATH_SECONDS / 2.0:
+				m.y = -Feel.NPC_BREATH_PX
+			if _bounce > 0.0:
+				m.y = -roundf(Feel.NPC_BOUNCE_PX * sin(PI * (1.0 - _bounce / Feel.NPC_BOUNCE_SECONDS)))
+			if _shake > 0.0:
+				var left := _shake / Feel.NPC_SHAKE_SECONDS
+				m.x = roundf(Feel.NPC_SHAKE_PX * left * sin(TAU * Feel.NPC_SHAKE_TIMES * (1.0 - left)))
+		if m != motion:
+			motion = m
+			queue_redraw()
 
 	func set_guest(id: String) -> void:
 		if guest != id:
@@ -61,6 +122,7 @@ class Picture extends Node2D:
 	func _draw() -> void:
 		var half := Feel.BIG_CANVAS.x / 2.0
 		var h := float(Feel.BIG_CANVAS.y)
+		layers.clear()
 		draw_rect(Rect2(-half, 0, half, h), Feel.COLOR_SHOP_BOARD_BACK)   # U9: 가운데로 밀려 있을 때 왼쪽 어두운 바탕 (position.x만큼)
 		draw_rect(Rect2(half, 0, half, h), Feel.COLOR_SHOP_BOARD_BACK)
 		if bg != null:
@@ -68,18 +130,23 @@ class Picture extends Node2D:
 		else:
 			draw_rect(Rect2(0, 0, half, h), Village.BUILDING_COLORS[shop].darkened(Feel.SHOP_BG_DARKEN))
 			draw_rect(Feel.SHOP_COUNTER, Feel.COLOR_SHOP_COUNTER)
+		layers.append("bg")
 		if guest != "":   # 가게 NPC 뒤 옆자리 (도형: 몸 + 얼굴 자리 NPC 색)
 			var g := Feel.SHOP_GUEST_RECT
 			draw_rect(g, Feel.COLOR_SHOP_NPC.lightened(Feel.SHOP_GUEST_LIGHTEN))
 			draw_rect(Rect2(g.position + Feel.SHOP_GUEST_FACE.position, Feel.SHOP_GUEST_FACE.size), Feel.NPC_FACE_COLORS[guest])
-		var size := npc.get_size() if npc != null else Feel.SHOP_NPC_SIZE
-		var at := Vector2(floorf((half - size.x) / 2.0), h - size.y)   # 바닥 가운데
+			layers.append("guest")
+		var at := npc_at + motion
 		if npc != null:
-			draw_texture(npc, at)
+			draw_texture(face(), at)
 		else:
-			draw_rect(Rect2(at, size), Feel.COLOR_SHOP_NPC)
-			var face := Feel.SHOP_NPC_FACE
-			draw_rect(Rect2(at + face.position, face.size), Feel.NPC_FACE_COLORS.get(shop, Feel.COLOR_SHOP_NPC))
+			draw_rect(Rect2(at, Feel.SHOP_NPC_SIZE), Feel.COLOR_SHOP_NPC)
+			var f := Feel.SHOP_NPC_FACE
+			draw_rect(Rect2(at + f.position, f.size), Feel.NPC_FACE_COLORS.get(shop, Feel.COLOR_SHOP_NPC))
+		layers.append("npc")
+		if bg != null:   # 카운터 뒤에 선 것처럼: 배경 아래 50칸을 NPC 위에 한 번 더
+			draw_texture_rect_region(bg, Feel.SHOP_COUNTER, Feel.SHOP_COUNTER)
+			layers.append("counter")
 
 
 var picture := Picture.new()   ## 왼쪽 그림 (main.gd가 그림 캔버스에 넣음)
@@ -114,6 +181,9 @@ var _talk: Label               ## 잡담 → 용건 멘트 (결과가 뜨면 숨
 var _result: Label             ## 강화·큐브 결과 한마디
 var _result_note: Label        ## 결과 아래 작은 설명 ("스페어 엔진 1개 사용 → +15")
 var _talk_key := ""            ## 지금 대화창 멘트 번역 키
+var _lines: Array = []         ## U10 아직 안 보여 준 잡담 묶음 줄 (번역 키). 비어야 넘길 때 용건 멘트 + 메뉴 판
+var _cube_intro := false       ## U10 지금 묶음이 큐브 설명 (다 넘기면 봤다고 적음)
+var _bubbles := 0              ## U10 이 가게에 들어온 뒤 말풍선 수 ([웃음] 줄 빼고). SHOP_LAUGH_EVERY번째마다 웃는 얼굴
 var _open := 0.0               ## U9 0 = 잡담 화면 (가운데), 1 = 메뉴 판 열림 (왼쪽 절반). 그 사이 = 미끄러지는 중
 var _open_tween: Tween
 var _k := 1                    ## 캔버스 정수배 (layout)
@@ -212,7 +282,7 @@ func retranslate() -> void:
 	for i in truck_buttons.size():
 		truck_buttons[i].text = _truck_tab_name(i)
 	_npc_name.text = tr(NPC_NAMES[building])
-	_talk.text = tr(_talk_key)
+	_talk.text = _line(_talk_key)[0]
 
 
 func _tab_text(id: String) -> String:
@@ -290,12 +360,16 @@ func _set_open(v: float) -> void:
 
 
 ## 가게 들어가기 (마을 건물 id). U9: 잡담 화면부터 (메뉴 판 숨김, 마지막에 본 탭은 기억). 대화창은 랜덤 잡담
+## U10: 튜닝숍에 처음이면 잡담 대신 큐브 설명 묶음 (한 줄씩 넘김). 말풍선 세기는 들어올 때마다 처음부터
 func show_building(id: String) -> void:
 	building = id
 	picture.set_shop(id)
 	_npc_name.text = tr(NPC_NAMES[id])
+	_bubbles = 0
 	clear_result()
-	_say("SHOP_TALK_%s_%d" % [ART_NAMES[id].to_upper(), randi_range(1, TALK_COUNT)])   # 연출용 난수 (결과와 상관없음)
+	_cube_intro = id == "tuning" and ScreenMode.load_value(INTRO_SECTION, INTRO_KEY, false) != true
+	_lines = CUBE_INTRO.duplicate() if _cube_intro else ["SHOP_TALK_%s_%d" % [ART_NAMES[id].to_upper(), randi_range(1, TALK_COUNT)]]   # 연출용 난수 (결과와 상관없음)
+	_say(_lines.pop_front())
 	intro = true
 	visible = false
 	if _open_tween != null:
@@ -305,9 +379,16 @@ func show_building(id: String) -> void:
 
 
 ## U9 잡담 넘기기 (main: 잡담 중 Enter·Space·클릭): 용건 멘트 → 메뉴 판이 튀어나오고 그림·대화창은 왼쪽 절반으로. 움직임 줄이기면 바로
+## U10: 묶음이 남았으면 다음 줄만
 func skip_talk() -> void:
 	if not intro:
 		return
+	if not _lines.is_empty():
+		_say(_lines.pop_front())
+		return
+	if _cube_intro:
+		_cube_intro = false
+		ScreenMode.save_value(INTRO_SECTION, INTRO_KEY, true)
 	intro = false
 	visible = true
 	_say("SHOP_ASK_" + ART_NAMES[building].to_upper())
@@ -320,7 +401,23 @@ func skip_talk() -> void:
 
 func _say(key: String) -> void:
 	_talk_key = key
-	_talk.text = tr(key)
+	var line := _line(key)
+	_talk.text = line[0]
+	_bubble(line[1])
+
+
+## 번역 글 → [보이는 글, [웃음] 표시가 있었나]
+func _line(key: String) -> Array:
+	var text := tr(key)
+	var mark := tr(LAUGH_MARK)
+	return [text.trim_prefix(mark).strip_edges(), true] if text.begins_with(mark) else [text, false]
+
+
+## 말풍선 하나 → 얼굴: [웃음] 줄은 바로 웃음 (세지 않음), 아니면 SHOP_LAUGH_EVERY번째마다 웃음
+func _bubble(marked: bool) -> void:
+	if not marked:
+		_bubbles += 1
+	picture.set_laugh(marked or _bubbles % Feel.SHOP_LAUGH_EVERY == 0)
 
 
 ## 지금 가게의 탭 고르기 (TABS의 id, 튜닝숍은 부품 id)
@@ -386,10 +483,11 @@ func end_suspense() -> void:
 	engine.end_suspense()
 
 
-## 성공: 번쩍 + 제목 "+N" 커졌다 돌아옴
+## 성공: 번쩍 + 제목 "+N" 커졌다 돌아옴 + NPC 튀어 오름
 func celebrate() -> void:
 	flash(Color(1, 1, 1, Feel.FLASH_ALPHA), Feel.FLASH_DURATION)
 	engine.pop_title()
+	picture.bounce()
 
 
 ## 메뉴 판이 color로 번쩍였다가 사라짐 (강화 성공 하양, 세팅 등급업은 등급 색). 움직임 줄이기면 안 함
@@ -408,6 +506,8 @@ func show_result(text: String, color: Color, font_size: int = Feel.PANEL_TEXT_SI
 	_result_size = font_size
 	_result.add_theme_font_size_override("font_size", _px(font_size))
 	_result.visible = text != ""
+	if _result.visible:   # 결과 한마디도 말풍선 하나
+		_bubble(false)
 	_result_note.text = note
 	_result_note.visible = note != ""
 	_talk.visible = not _result.visible

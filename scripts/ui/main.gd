@@ -952,6 +952,7 @@ func _on_enhance_pressed() -> void:
 			panel.show_result(tr("RESULT_INSURED") % t.star, Feel.COLOR_INSURED)
 		Enhance.Result.FAIL:
 			panel.show_result(tr("RESULT_FAIL"), Feel.COLOR_FAIL)
+			panel.picture.shake()
 			_shake(func(o): panel.position = panel.home + o, Feel.FAIL_SHAKE_PX * fx, Feel.FAIL_SHAKE_DURATION)
 		Enhance.Result.DESTROY:
 			# 스페어 엔진을 자동으로 써서 내려감 (보통 +15, 고급 스페어·복구 보험이면 +17). 트럭은 계속 달림
@@ -992,6 +993,7 @@ func _on_premium_toggled(on: bool) -> void:
 func _on_spare_pressed() -> void:
 	if state.buy_spare(balance):
 		panel.show_spare_bought(tr("RESULT_SPARE_BOUGHT") % state.spares)
+		panel.picture.bounce()
 		Quest.check(state, balance)
 		_save()
 	panel.refresh(balance, state)
@@ -1019,6 +1021,7 @@ func _on_roll_pressed(part: String) -> void:
 	if r["ok"]:
 		var after: int = state.truck(i).part(part)["pending"]["grade"]
 		panel.setting.show_roll_result(part, before, after, r["pity"])
+		panel.picture.bounce()
 		if r["grade_up"]:
 			var c: Color = Feel.SETTING_GRADE_COLORS[after]
 			c.a = Feel.SETTING_FLASH_ALPHA
@@ -1057,6 +1060,7 @@ func _on_upgrade_pressed(kind: String) -> void:
 	if Depot.upgrade(balance, state, kind):
 		Quest.check(state, balance)
 		panel.driver.show_bought(kind)
+		panel.picture.bounce()
 		_save()   # 산 직후 저장
 	panel.refresh(balance, state)
 
@@ -1065,6 +1069,7 @@ func _on_upgrade_pressed(kind: String) -> void:
 func _on_center_upgrade_pressed(id: String) -> void:
 	if Upgrade.buy(balance, state, id):
 		panel.driver.show_upgraded(id)
+		panel.picture.bounce()
 		town.notify(tr("NOTICE_UPGRADE") % [tr("UPGRADE_" + id.to_upper()), Upgrade.level(state, id)])
 		_save()
 	panel.refresh(balance, state)
@@ -1073,6 +1078,7 @@ func _on_center_upgrade_pressed(id: String) -> void:
 ## 튜닝숍 [랩핑] [값] → Wrap.buy (보상용·가진 것·돈 모자람이면 그대로) → 저장
 func _on_wrap_buy_pressed(id: String) -> void:
 	if Wrap.buy(balance, state, id):
+		panel.picture.bounce()
 		_save()
 	panel.refresh(balance, state)
 
@@ -1090,6 +1096,7 @@ func _on_helper_buy_pressed() -> void:
 	if Company.buy_helper(balance, state):
 		panel.office.refresh(balance, state)   # 새 줄을 만든 뒤 커지게
 		panel.office.show_bought(Company.helper_count(state))
+		panel.picture.bounce()
 		Quest.check(state, balance)
 		_save()
 	panel.refresh(balance, state)

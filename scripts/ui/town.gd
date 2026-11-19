@@ -304,9 +304,14 @@ class Picture extends Node2D:
 	func _draw_item(m: Dictionary, kind: String, z: float, side: float, k: int, edge := 0.0) -> void:
 		var r := _item_rect(m, kind, z, side, k, edge)
 		var t := _item_tex(m, kind, k)
-		if t != null:
+		if t != null:   # U10: 거리별 그림(props/<이름>_50·_25)이 있으면 그것을 같은 네모에 (없으면 원본을 줄임)
+			var path := _item_path(m, kind, k)
+			var far_path := Road.tier_path(path, Road.art_tier(Road.size_step(z, m.get("full_z", 1.0)) / float(Feel.ROAD_SIZE_STEPS.back())))
+			if far_path != path and tex(far_path) != null:
+				path = far_path
+				t = tex(path)
 			draw_texture_rect(t, r, false)
-			drawn[_item_path(m, kind, k)] = true
+			drawn[path] = true
 			return
 		drawn["shape:" + kind] = true
 		match kind:
