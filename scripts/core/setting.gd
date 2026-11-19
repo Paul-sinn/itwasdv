@@ -146,6 +146,29 @@ static func try_roll(state: GameState, b: Balance, i: int, part: String, rng: Ra
 	return { "ok": true, "grade_up": up, "pity": pity }
 
 
+## v10c C2: 고르는 중에도 [돌리기] = 예전 것 고르고 돌리기. 고르는 중이면 "예전 것을 고른 뒤라면 돌릴 수 있나", 아니면 block_reason 그대로
+static func reroll_block(state: GameState, b: Balance, i: int, part: String) -> Block:
+	var block := block_reason(state, b, i, part)
+	if block != Block.PENDING:
+		return block
+	# 예전 것 고르기 = pending만 비움 (choose). 잠깐 비우고 block_reason을 그대로 써서 규칙을 한 곳에만 둠
+	var p := state.truck(i).part(part)
+	var pending = p["pending"]
+	p["pending"] = null
+	block = block_reason(state, b, i, part)
+	p["pending"] = pending
+	return block
+
+
+## v10c C2: 고르는 중이면 예전 것 고르기 → try_roll. 못 돌리면 { "ok": false }이고 새 결과(pending)는 그대로 남음.
+## 고르는 중이 아니면 try_roll과 같음. 반환 모양도 try_roll과 같음
+static func try_reroll(state: GameState, b: Balance, i: int, part: String, rng: RandomNumberGenerator) -> Dictionary:
+	if reroll_block(state, b, i, part) != Block.NONE:
+		return { "ok": false }
+	choose(state, i, part, false)
+	return try_roll(state, b, i, part, rng)
+
+
 ## 고르기: take_new면 새 상태(등급 + 줄)로, 아니면 예전 그대로. pending을 비운다. pending이 없으면 아무 일 없음.
 ## 카운터는 등급업 때 이미 0 (예전 것을 골라도 그대로 0)
 static func choose(state: GameState, i: int, part: String, take_new: bool) -> void:

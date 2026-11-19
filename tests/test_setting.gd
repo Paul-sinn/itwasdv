@@ -257,6 +257,76 @@ func test_choose() -> void:
 	check_near(Setting.total(b, s.truck(0), "speed"), new_lines.count("speed") * 0.08, 1e-12, "고른 줄의 이동 속도 합")
 
 
+## v10c C2: 고르지 않고 10번 다시 돌리기 = 예전 것 고르고 돌리기 10번 (같은 씨앗: 돈·천장 카운터·결과·반환값)
+func test_reroll_same_as_choose_old() -> void:
+	var a := _game(10)
+	var c := _game(10)
+	var rng_a := _rng(4242)
+	var rng_c := _rng(4242)
+	var pa := a.truck(0).part("cargo_box")
+	var pc := c.truck(0).part("cargo_box")
+	Setting.try_roll(a, b, 0, "cargo_box", rng_a)
+	Setting.try_roll(c, b, 0, "cargo_box", rng_c)
+	var ups := 0
+	for n in 10:
+		check_eq(Setting.reroll_block(a, b, 0, "cargo_box"), Setting.Block.NONE, "%d번째: 고르는 중인데 다시 못 돌림" % (n + 1))
+		var ra := Setting.try_reroll(a, b, 0, "cargo_box", rng_a)
+		Setting.choose(c, 0, "cargo_box", false)
+		var rc := Setting.try_roll(c, b, 0, "cargo_box", rng_c)
+		check(ra["ok"], "%d번째 try_reroll이 실패" % (n + 1))
+		check_eq(ra, rc, "%d번째 반환값" % (n + 1))
+		check_eq([pa["grade"], pa["lines"]], [0, []], "%d번째: 예전 것(왼쪽)이 바뀜" % (n + 1))
+		check_eq(pa["pending"], pc["pending"], "%d번째 새 결과" % (n + 1))
+		ups += int(ra["grade_up"])
+	check_eq([a.money, pa["counters"]], [c.money, pc["counters"]], "돈·천장 카운터")
+	check_eq(a.setting_rolls, 11, "돌린 횟수")
+	check(ups > 0, "11번에 등급업이 한 번도 없음 (천장 5라 카운터 초기화까지 못 봄)")
+
+
+## v10c C2: 고르는 중에 못 돌리면 (돈 모자람·잠김) 새 결과를 안 버리고 실패, 돈·카운터 그대로
+func test_reroll_blocked_keeps_pending() -> void:
+	var rng := _rng(7)
+	var s := _game(10)
+	var p := s.truck(0).part("cargo_box")
+	Setting.try_roll(s, b, 0, "cargo_box", rng)
+	var pending: Dictionary = p["pending"].duplicate(true)
+	var counters: Array = p["counters"].duplicate()
+	s.money = Setting.roll_cost(b, p["grade"], s) - 1
+	check_eq(Setting.reroll_block(s, b, 0, "cargo_box"), Setting.Block.NO_MONEY, "1원 모자람")
+	check_eq(Setting.try_reroll(s, b, 0, "cargo_box", rng), { "ok": false }, "돈이 모자란데 돌려짐")
+	check_eq([p["pending"], p["counters"], s.money], [pending, counters, Setting.roll_cost(b, p["grade"], s) - 1], "새 결과·카운터·돈 그대로")
+	s.money += 1
+	check_eq(Setting.reroll_block(s, b, 0, "cargo_box"), Setting.Block.NONE, "딱 맞는 돈")
+	check_eq(p["pending"], pending, "reroll_block이 새 결과를 건드림")
+	# 잠김: ECU를 +5에서 돌려 놓고 +4로 내리면 잠김이 먼저
+	s.money = 10 ** 15
+	s.truck(0).star = 5
+	var e := s.truck(0).part("ecu")
+	Setting.try_roll(s, b, 0, "ecu", rng)
+	var e_pending: Dictionary = e["pending"].duplicate(true)
+	s.truck(0).star = 4
+	check_eq(Setting.reroll_block(s, b, 0, "ecu"), Setting.Block.LOCKED, "+4로 내린 ECU")
+	check_eq(Setting.try_reroll(s, b, 0, "ecu", rng), { "ok": false }, "잠긴 ECU가 돌려짐")
+	check_eq(e["pending"], e_pending, "잠겼는데 새 결과가 없어짐")
+
+
+## v10c C2: 고르는 중이 아니면 reroll_block = block_reason, try_reroll = try_roll (같은 씨앗)
+func test_reroll_not_pending_same_as_roll() -> void:
+	var s := _game(4)
+	s.money = 19999
+	for part: String in ["cargo_box", "ecu"]:   # NO_MONEY, LOCKED
+		check_eq(Setting.reroll_block(s, b, 0, part), Setting.block_reason(s, b, 0, part), "%s 막힌 이유" % part)
+		check_eq(Setting.try_reroll(s, b, 0, part, _rng(1)), { "ok": false }, "%s 막혔는데 돌려짐" % part)
+	check_eq(s.money, 19999, "막혔는데 돈이 빠짐")
+	var a := _game(10)
+	var c := _game(10)
+	var rng_a := _rng(99)
+	var rng_c := _rng(99)
+	check_eq(Setting.reroll_block(a, b, 0, "cargo_box"), Setting.Block.NONE, "열린 부품")
+	check_eq(Setting.try_reroll(a, b, 0, "cargo_box", rng_a), Setting.try_roll(c, b, 0, "cargo_box", rng_c), "반환값")
+	check_eq([a.money, a.truck(0).part("cargo_box")], [c.money, c.truck(0).part("cargo_box")], "돈·부품 상태")
+
+
 ## v4 C1 ⑧: ECU는 +4에서 LOCKED, +5에서 열림. 돈 모자라면 NO_MONEY
 func test_lock_and_money() -> void:
 	var rng := _rng(4)
