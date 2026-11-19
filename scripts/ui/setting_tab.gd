@@ -6,7 +6,7 @@
 ##   가운데: 고른 부품의 지금 상태 (등급 이름 + 줄들), 옵션 효과 (v6-bal: 적재함 → 한 바퀴 적재량 "21.6건",
 ##           ECU → 오버부스트 설명), 등급업 확률 · 천장 n/N, 한 줄에 나올 확률, 비용 + [돌리기] 한 줄, 못 돌리는 이유
 ##   고르는 중(pending)이면: 박스 두 개 나란히 (왼쪽 = 지금 쓰는 것, 오른쪽 = 새로 나온 것. 박스를 누르면 그 쪽으로) (v9 U3: 잠김 줄·위의 지금 줄은 숨김)
-##   U9: [돌리기]는 고르는 중에도 눌림 = 예전 것 고르고 돌리기 (왼쪽 그대로, 오른쪽만 새 결과. roll_block → main이 choose(예전 것) → try_roll)
+##   U9: [돌리기]는 고르는 중에도 눌림 = 예전 것 고르고 돌리기 (왼쪽 그대로, 오른쪽만 새 결과. Setting.reroll_block → main이 Setting.try_reroll)
 ## 확률·비용은 scripts/core/setting.gd 값을 그대로 보여 준다. 버튼은 신호만 → main.gd → Setting.try_roll / choose
 ## 부품·옵션·등급 이름은 번역 파일 키 SETTING_PART_<ID>, SETTING_OPT_<ID>, SETTING_GRADE_<등급> (id는 balance.json)
 ## v7b: 네 번째 부품 터보. 대리점 + 엔진 단계 둘 다 걸린 부품은 잠긴 동안(창업 전·창업 뒤 +10 전 모두) 버튼은 이름만 + 아래 줄 "터보 · 대리점 + 엔진 +10에 열려요",
@@ -131,15 +131,6 @@ func set_ui_scale(s: float) -> void:
 
 func is_busy() -> bool:
 	return _busy
-
-
-## 트럭 i의 부품을 지금 [돌리기] 할 수 없는 이유 (NONE = 됨). U9: 고르는 중에도 돌리기 = 예전 것 고르고 돌리기라서,
-## 계산 쪽 block_reason이 PENDING이면 예전 것을 골랐을 때처럼 돈만 다시 봄 (비용은 지금 등급 그대로)
-static func roll_block(s: GameState, b: Balance, i: int, part: String) -> Setting.Block:
-	var block := Setting.block_reason(s, b, i, part)
-	if block != Setting.Block.PENDING:
-		return block
-	return Setting.Block.NO_MONEY if s.money < Setting.roll_cost(b, s.truck(i).part(part)["grade"], s) else Setting.Block.NONE
 
 
 ## 부품 고르기 (버튼 클릭 또는 main.gd가 고르다 만 부품을 열 때)
@@ -276,7 +267,7 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 
 	var cost := Setting.roll_cost(b, grade, s)
 	_cost.text = tr("GARAGE_COST") % Fmt.money(cost)
-	var block := roll_block(s, b, truck, selected)
+	var block := Setting.reroll_block(s, b, truck, selected)
 	if block == Setting.Block.NO_MONEY:
 		_wait.text = tr("SETTING_SHORT") % [Fmt.money(cost - s.money), Fmt.wait_text(Economy.seconds_to_afford(cost, s.money, Company.hourly_net(b, s)))]
 	_wait.visible = block == Setting.Block.NO_MONEY

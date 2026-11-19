@@ -78,7 +78,6 @@ const Village = preload("res://scripts/ui/village.gd")
 const DesktopWindow = preload("res://scripts/ui/desktop_window.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
 const Shop = preload("res://scripts/ui/shop.gd")
-const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const ReturnPopup = preload("res://scripts/ui/return_popup.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 const CallDialog = preload("res://scripts/ui/call_dialog.gd")
@@ -1003,20 +1002,18 @@ func _on_spare_pressed() -> void:
 
 ## [돌리기]: 짧은 뜸 → 굴리기(setting.gd) → 예전 것 / 새 것 고르는 화면 → 저장
 ## 굴리기는 뜸이 끝난 뒤에 한다 (뜸 동안 꺼도 돈이 안 빠짐)
-## U9: 고르지 않고 다시 돌리면 = 예전 것 고르고 돌리기 (계산 쪽은 고르는 중이면 안 돌려서, 뜸 뒤에 choose(예전 것) → try_roll)
+## U9: 고르지 않고 다시 돌리면 = 예전 것 고르고 돌리기 (v10c C2: Setting.try_reroll. 못 돌리면 새 결과를 안 버림)
 func _on_roll_pressed(part: String) -> void:
 	var i := panel.truck   # 누른 순간 고른 트럭
-	if enhancing or rolling or SettingTab.roll_block(state, balance, i, part) != Setting.Block.NONE:
+	if enhancing or rolling or Setting.reroll_block(state, balance, i, part) != Setting.Block.NONE:
 		return
 	rolling = true
 	panel.setting.begin_suspense()
 	await get_tree().create_timer(Feel.SETTING_SUSPENSE * suspense_scale, true, false, true).timeout   # 진짜 시간
 
 	i = mini(i, state.trucks.size() - 1)   # 뜸 동안 F3(처음부터)이면 트럭이 줄어듦
-	if SettingTab.roll_block(state, balance, i, part) == Setting.Block.NONE:   # 돌릴 수 있을 때만 (못 돌리면 새 결과를 버리지 않음)
-		Setting.choose(state, i, part, false)   # 고르는 중이 아니면 아무 일 없음
 	var before: int = state.truck(i).part(part)["grade"]
-	var r := Setting.try_roll(state, balance, i, part, rng)
+	var r := Setting.try_reroll(state, balance, i, part, rng)
 	panel.setting.end_suspense()
 	if r["ok"]:
 		var after: int = state.truck(i).part(part)["pending"]["grade"]
