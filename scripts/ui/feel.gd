@@ -523,3 +523,40 @@ const BOOK_CELL_ALPHA := 0.35             ## 본 칸 바탕 = 등급 색을 이�
 const COLOR_BOOK_EMPTY := Color(0.20, 0.22, 0.26)   ## 안 본 칸 바탕
 const BOOK_STAR_SIZE := 9.0               ## 같은 잡옵 3줄이 나온 칸의 별 그림 지름
 const COLOR_ACH_DONE := Color(1.0, 0.85, 0.30)
+
+# --- v11: 옆 화면 (횡스크롤, side_view.gd. docs/PROTOTYPE_V11.md, UI_PLAN 결정 로그 2026-11-19). 캔버스 = BIG_CANVAS 480x270 ---
+## 운전 화면 스위치: "side" = 옆 화면 / "back" = 뒤에서 보는 v10 화면 그대로 (road.gd·town.gd Picture). main.drive_view가 켤 때 읽음 (옛 화면 확인은 "back")
+const DRIVE_VIEW := "side"
+const SIDE_DIR := "res://art/style/side/"   ## 그림 <이름>.png + manifest.json (그림 페인, art/inbox/side/BRIEF_pixel.md). 없는 그림은 아래 도형
+## 층 [이름, 흐르는 빠르기 (길 = 1, 먼 것이 느림), 그림 이름들 (둘 이상이면 조각 섞기), 도형 [위 y, 아래 y, 색]]. 그리는 순서 = 먼 것부터.
+## 그림 위 y는 manifest가 먼저, 없으면 도형 위 y. 트럭(지나가는 차 자리, U3)은 "road" 바로 뒤, "front" 앞. 빠르기는 [초안] 진짜 창에서 사용자와 맞춤
+const SIDE_LAYERS := [
+	["sky", 0.05, ["sky"], [0, 95, Color(0.40, 0.66, 0.96)]],
+	["mountain", 0.15, ["v1_mountain"], [40, 105, Color(0.30, 0.52, 0.42)]],
+	["far", 0.3, ["v1_far"], [95, 110, Color(0.42, 0.62, 0.36)]],
+	["mid", 0.8, ["v1_mid"], [105, 185, Color(0.52, 0.74, 0.32)]],
+	["row", 0.8, ["v1_row_1", "v1_row_2", "v1_row_3", "v1_row_4", "v1_row_5"], [80, 182, Color(0.62, 0.62, 0.60)]],
+	["road", 1.0, ["road"], [184, 221, Color(0.40, 0.38, 0.45)]],
+	["front", 1.3, ["v1_front_1", "v1_front_2"], [219, 270, Color(0.44, 0.66, 0.26)]],   # 도형 위 = 길 아래 끝 (틈 없이)
+]
+## 길 숫자 (캔버스 y, BRIEF_pixel.md 4번 [초안]. manifest "road"가 있으면 그 값): 우리 트럭 바퀴 = 아래쪽 차선, 지나가는 차 = 위쪽 차선 (U3)
+const SIDE_ROAD := { "road_y": 185.0, "asphalt_top": 187.0, "asphalt_bottom": 216.0, "dash_y": 201.0, "wheel_y_own": 213.0, "wheel_y_pass": 199.0, "road_bottom": 219.0 }
+## [초안] 뒤 화면 땅 거리 1 = 길 층 이만큼 칸. 한 바퀴 칸 = 맵 "lap" × 이것 (구간 길이 = 그 ÷ (서는 곳 + 1), Road.leg_length) → 시골 1배 약 30칸/초, 3배 상한 90칸/초
+const SIDE_GROUND_PX := 34.0
+const SIDE_TRUCK := "truck"             ## 트럭 옆모습 그림 이름 (후보 A, 사용자 확정)
+const SIDE_TRUCK_X := 96.0              ## [초안] 트럭 왼쪽 끝 (화면 왼쪽 3분의 1쯤 제자리. 목표 그림 약 95~168)
+const SIDE_TRUCK_SHAPE_SCALE := 1.6     ## 트럭 그림이 없으면 옆모습 도형(Truck.body_shapes 44x22 + 바퀴)을 이만큼 (목표 그림 트럭 약 73x43)
+const SIDE_DASH := Vector2(14, 2)       ## 도형 길: 가운데 점선 (길이, 굵기)
+const SIDE_DASH_EVERY := 32.0           ## 도형 길: 점선 간격 (480을 나눠 떨어지게: 조각 이음매에서 안 튐)
+const SIDE_HOUSES := 2                  ## 도형 집 줄: 조각 하나에 집 수
+const COLOR_SIDE_DASH := Color(0.95, 0.93, 0.88)
+const COLOR_SIDE_CURB := Color(0.72, 0.70, 0.66)    ## 도형 길: 아스팔트 위아래 연석
+const COLOR_SIDE_HOUSE := [Color(0.95, 0.89, 0.76), Color(0.93, 0.82, 0.66), Color(0.88, 0.86, 0.80), Color(0.96, 0.84, 0.80), Color(0.86, 0.80, 0.70)]   ## 조각 번호대로
+const COLOR_SIDE_ROOF := Color(0.86, 0.42, 0.22)
+const COLOR_SIDE_FENCE := Color(0.52, 0.34, 0.20)
+const SIDE_FENCE_EVERY := 40.0          ## 도형 앞쪽: 울타리 기둥 간격 (480을 나눠 떨어지게)
+## 작은 창 = 큰 화면 통째로 줄임 (사용자 확정 견본 art/inbox/side/mock_v1_game_2x.png 오른쪽): 폭 180에 맞춰 180x101을 위쪽에,
+## 아래는 바탕색 + 작은 창 글자 (돈·시간당·배수). 줄일 때 3x3 평균 (가장 가까운 점이면 자글거림)
+const SIDE_SMALL_TOP := 0.0
+const SIDE_SMALL_TEXT_GAP := 4.0        ## 줄인 그림 아래 끝 ~ 첫 글자 줄
+const COLOR_SIDE_SMALL_BG := Color(0.16, 0.16, 0.17)
