@@ -31,7 +31,7 @@ const PAY_COLORS := { "large": Feel.COLOR_PAYOUT_LARGE, "vip": Feel.COLOR_PAYOUT
 
 
 ## 운전 장면 도형 (캔버스 좌표, 가짜 3D 길 = road.gd). 트럭들은 이 노드의 자식.
-## 층 (UI_PLAN 3.2): 하늘 → 먼 산·지붕 → 땅·길 줄무늬 → 가드레일 → 길가 물체 (먼 것부터) → 서는 곳 → 효과·기사·상자 → 트럭(자식)
+## 층 (UI_PLAN 3.2): 하늘 → 먼 산·지붕 → 땅·길 줄무늬 → 가드레일(고속도로)·레일(시골) → 길가 물체 (먼 것부터) → 서는 곳 → 효과·기사·상자 → 트럭(자식)
 ## 무엇을 그리나는 acts (Road.acts). 보이는 모습만 바꾸고 계산(Trip)은 안 건드림
 class Picture extends Node2D:
 	var canvas := Vector2(Feel.SMALL_CANVAS)
@@ -130,6 +130,9 @@ class Picture extends Node2D:
 					var c := Road.project(z1, side, canvas, bend)
 					draw_primitive(PackedVector2Array([a, c, c - Vector2(0, Feel.ROAD_GUARDRAIL_HEIGHT / z1),
 							a - Vector2(0, Feel.ROAD_GUARDRAIL_HEIGHT / z0)]), PackedColorArray([Feel.COLOR_GUARDRAIL]), PackedVector2Array())
+		for row: Array in m.get("edges", []):   # U8 레일 (길가 물체는 레일 바깥이라 안 겹침: 확인 ㉒)
+			for seg: Array in Road.rail(row[1], travel):
+				_draw_rail(m, seg, row[0])
 		for item: Array in Road.roadside(route, travel):
 			_draw_item(m, item[0], item[1], item[2], item[3], item[4])
 		# 서는 곳 (길가 위 층, UI_PLAN 3.2): 다가오는 다음 곳 + 섰던 곳 (다시 달리면 뒤로 흘러 캔버스 아래로). 먼 것부터, 옆집은 그 뒤
@@ -274,6 +277,29 @@ class Picture extends Node2D:
 			size = Vector2(Road.art_size(Vector2i(t.get_size()), step))
 		return Road.item_rect(z, side, edge, size, canvas, bend)
 
+	## 레일 구간 하나 (Road.rail의 [종류, 가까운 z, 먼 z, 번호]): 그림을 원근 사다리꼴로 붙임. 그림 왼쪽 끝이 화면 왼쪽에 오게
+	## (왼쪽 레일은 가까운 쪽 = 그림 왼쪽, 오른쪽 레일은 먼 쪽 = 그림 왼쪽). 앞뒤 높이 차 EDGE_SLICE_PX마다 잘게 나눔. 그림이 없으면 색 사다리꼴
+	func _draw_rail(m: Dictionary, seg: Array, side: float) -> void:
+		var kind: String = seg[0]
+		var zn: float = seg[1]
+		var zf: float = seg[2]
+		var t := _item_tex(m, kind, seg[3])
+		if t == null:
+			drawn["shape:" + kind] = true
+			var c: Color = Feel.COLOR_GUARDRAIL if kind == "guardrail" else (m.get("wall", Feel.COLOR_WAREHOUSE) if kind == "wall" else Feel.COLOR_TRUNK)
+			draw_primitive(Road.rail_quad(kind, zn, zf, side, canvas, bend), PackedColorArray([c]), PackedVector2Array())
+			return
+		drawn[_item_path(m, kind, seg[3])] = true
+		var n := maxi(1, ceili((Road.rail_height(kind, zn) - Road.rail_height(kind, zf)) / Feel.EDGE_SLICE_PX))
+		for i in n:
+			var u0 := float(i) / n
+			var u1 := float(i + 1) / n
+			if side > 0.0:
+				u0 = 1.0 - u0
+				u1 = 1.0 - u1
+			draw_primitive(Road.rail_quad(kind, lerpf(zn, zf, float(i) / n), lerpf(zn, zf, float(i + 1) / n), side, canvas, bend), PackedColorArray([Color.WHITE]),
+					PackedVector2Array([Vector2(u0, 1), Vector2(u1, 1), Vector2(u1, 0), Vector2(u0, 0)]), t)
+
 	## 길가 물체 하나: 바닥 = 거리 z 줄, 가로는 옆 자리 기준 (edge: Road.item_rect. 커브를 따라). 그림 파일이 있으면 그림, 없으면 도형
 	func _draw_item(m: Dictionary, kind: String, z: float, side: float, k: int, edge := 0.0) -> void:
 		var r := _item_rect(m, kind, z, side, k, edge)
@@ -302,13 +328,6 @@ class Picture extends Node2D:
 				draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.3, r.size.x, r.size.y * 0.7), Feel.COLOR_REST_STOP)
 				draw_rect(Rect2(r.position.x + r.size.x * 0.2, r.position.y, r.size.x * 0.6, r.size.y * 0.25), Feel.COLOR_SIGN)
 				draw_rect(Rect2(r.position.x + r.size.x * 0.4, r.end.y - r.size.y * 0.4, r.size.x * 0.2, r.size.y * 0.4), Feel.COLOR_ROAD_EDGE)
-			"guardrail", "fence":   # 가로 띠 + 기둥 두 개 (그림이 없을 때)
-				var c: Color = Feel.COLOR_GUARDRAIL if kind == "guardrail" else Feel.COLOR_TRUNK
-				draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.2, r.size.x, r.size.y * 0.3), c)
-				for x: float in [r.position.x + r.size.x * 0.1, r.end.x - r.size.x * 0.2]:
-					draw_rect(Rect2(x, r.position.y, r.size.x * 0.1, r.size.y), c)
-			"wall":
-				draw_rect(r, m.get("wall", Feel.COLOR_WAREHOUSE))
 			"bush":
 				draw_circle(Vector2(r.get_center().x, r.end.y - r.size.y * 0.45), r.size.y * 0.45, m.get("bush", m["tree"][0]))
 

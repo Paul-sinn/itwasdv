@@ -19,9 +19,12 @@
 ## U6 (배달할 곳이 다가오게 + 길가 다듬기): ⑰ 구간 진행 0 → 1에서 서는 곳 거리가 단조로 줄어 1에서 STOP_Z, 화면 자리도 지평선 → 트럭 옆으로 단조
 ##   (+ 게임 화면: 다가오는 곳 = Road.stop_z(남은 몫), 섰다 떠나면 뒤로 흐름)
 ## ⑱ phase가 stop(돌발은 incident)이 된 프레임에 서는 곳이 서는 자리(STOP_Z)에: 시골 집·고속도로 창고·휴게소·주택가 연속 배송 옆집 (옆집은 다가올 때도 같이)
-## ⑲ 시골 길가 이어지는 조각(가드레일·울타리·돌담): 같은 줄 이웃 조각 사이 틈 0~1칸 (크기 단계 64·32·16 모두, 180·480, 커브 −1·0·1)
+## ⑲ (U8로 바꿈) 시골 레일(가드레일·울타리·돌담): 이웃 구간이 맞닿고 안 겹침 (틈·겹침 0~1칸), 구간 길이 = 그림 폭/높이 × EDGE_DEPTH (±5%),
+##   가까운 끝~지평선까지 이어짐 (180·480, 커브 −1·0·1)
 ## ⑳ 시골 길가 집·큰 나무가 원래 크기(단계 64)로 그려지는 거리 구간이 캔버스 안 (480은 그림 전체, 180은 그림 폭 절반 이상. 큰 나무는 가장자리를 덮어도 됨)
 ## ㉑ 기존 확인 전부는 이 파일 밖 (run_tests + check_*.gd)
+## U8: ㉒ 시골 같은 쪽 길가 물체 그림 네모끼리 안 겹침 + 레일과도 안 겹침 (물체는 레일 바깥), 보이는 물체는 ROADSIDE_FAR_Z 안
+##   (달린 거리 0 ~ 한 바퀴 = 길가·레일 무늬가 되풀이되는 거리, 180·480, 커브 −1·0·1. 서는 집은 길가 위 층이라 뺌)
 ## 게임 상태는 Engine.time_scale = 0으로 멈추고 lap_clock을 Trip.phase가 원하는 값이 되는 곳에 놓음 (그림만 보는 확인)
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1)
 ##
@@ -196,10 +199,12 @@ func _run() -> void:
 	await _arrivals()
 	_report("⑱ 섰을 때 그 프레임에 서는 곳이 STOP_Z: 시골 집·고속도로 창고·휴게소(졸음운전)·주택가 연속 배송 옆집 (STOP_Z + CHAIN_GAP, 다가올 때도 같이)")
 	_edges()
-	_report("⑲ 시골 길가 이어지는 조각: 같은 줄 이웃 조각 틈 0~1칸 (크기 단계 64·32·16, 180·480, 커브 −1·0·1)")
+	_report("⑲ 시골 레일: 이웃 구간이 맞닿고 안 겹침 (틈·겹침 0~1칸), 구간 길이 = 그림 폭/높이 × EDGE_DEPTH ±5%, 가까운 끝~지평선 (180·480, 커브 −1·0·1)")
 	_full_size()
 	_report("⑳ 시골 집·큰 나무가 원래 크기로 그려지는 거리(≤ ROAD_FULL_Z %s)가 캔버스 안 (480 전체, 180 절반 이상), 그보다 멀면 정수로 나눈 크기" % Feel.ROAD_FULL_Z)
 	print("[참고] ㉑ 기존 확인(run_tests + check_*.gd)은 이 파일 밖에서 따로 돌림")
+	_no_overlap()
+	_report("㉒ 시골 같은 쪽 길가 물체 네모끼리·레일과 안 겹침, 물체는 ROADSIDE_FAR_Z %s 안 (달린 거리 0 ~ 한 바퀴, 180·480, 커브 −1·0·1)" % Feel.ROADSIDE_FAR_Z)
 
 	await _round_trips()
 	_report("⑩ 작은 창 ↔ 큰 화면 200번 (진짜 클릭), 노선 바꾸기 100번 → 오류 0, 맵 = 노선")
@@ -730,41 +735,36 @@ func _arrive(want: String, kind: String, what: String, chain := false) -> void:
 		_check(side_before.size() == 1 and is_equal_approx(side_before[0][1], ahead + Feel.CHAIN_GAP), "%s: 다가올 때 옆집이 같이 안 옴 %s" % [what, before])
 
 
-## ⑲ 이어지는 조각: 줄마다 가까운 것부터 이웃끼리 그림 네모 사이 틈 (가로·세로 중 큰 것, 겹치면 0) ≤ 1칸. 둘 다 캔버스에 보일 때만
+## ⑲ 레일: 줄마다 가까운 구간부터 이웃끼리 앞 구간 먼 바닥 ↔ 뒤 구간 가까운 바닥 거리 (틈이든 겹침이든) ≤ 1칸, 거리 순서가 안 뒤집힘
 func _edges() -> void:
 	var m_town: Dictionary = Feel.ROAD_MAPS["town"]
-	var full: float = m_town["full_z"]
 	for kind: String in ["guardrail", "fence", "wall"]:
 		var art: Texture2D = Truck.load_art(m_town["art"][kind][0])
-		_check(art == null or art.get_size() == Feel.ROAD_ITEM_SIZE[kind], "%s 그림 %s ≠ ROAD_ITEM_SIZE %s (간격을 이걸로 잡음)" % [kind, art.get_size() if art else null, Feel.ROAD_ITEM_SIZE[kind]])
-	var worst := {}   # 크기 단계 → 가장 큰 틈
+		var size: Vector2 = Feel.ROAD_ITEM_SIZE[kind]
+		_check(art == null or art.get_size() == size, "%s 그림 %s ≠ ROAD_ITEM_SIZE %s (레일 높이·구간 길이를 이걸로 잡음)" % [kind, art.get_size() if art else null, size])
+		var want := size.x / size.y * Feel.EDGE_DEPTH
+		var got := Feel.EDGE_SECTION / Road.rail_count(kind)
+		_check(absf(got / want - 1.0) <= 0.05, "%s 구간 길이 %.3f가 그림 비율대로(%.3f)가 아님 (늘어지거나 눌림)" % [kind, got, want])
+	var worst := 0.0
 	var pairs := 0
 	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
 		for bend: float in [-1.0, 0.0, 1.0]:
 			var t := 0.0
 			while t < 40.0:
 				for row: Array in m_town["edges"]:
-					var pieces: Array = Road.edge_row(row[1], row[0], t, full)
-					pieces.sort_custom(func(a, b): return a[1] < b[1])   # 가까운 것부터
-					var prev := Rect2()
-					var prev_step := 0
-					for i in pieces.size():
-						var piece: Array = pieces[i]
-						var step := Road.size_step(piece[1], full)
-						var r := Road.item_rect(piece[1], piece[2], piece[4], Vector2(Road.art_size(Vector2i(Feel.ROAD_ITEM_SIZE[piece[0]]), step)), canvas, bend)
-						var seen := r.end.y > Feel.HORIZON_Y and r.position.y < canvas.y and r.end.x > 0.0 and r.position.x < canvas.x
-						var prev_seen := prev.position.y < canvas.y and prev.end.x > 0.0 and prev.position.x < canvas.x
-						if i > 0 and seen and prev_seen:
-							var gap := maxf(0.0, maxf(maxf(r.position.x - prev.end.x, prev.position.x - r.end.x), maxf(r.position.y - prev.end.y, prev.position.y - r.end.y)))
-							worst[prev_step] = maxf(worst.get(prev_step, 0.0), gap)
-							pairs += 1
-							if gap > 1.0:
-								_check(false, "캔버스 %s 커브 %s 달린 거리 %.2f 줄 %s: 조각 %s(z %.2f, 단계 %d)와 앞 조각 틈 %.1f칸" % [canvas.x, bend, t, row[0], piece[0], piece[1], step, gap])
-						prev = r
-						prev_step = step
+					var segs: Array = Road.rail(row[1], t)
+					_check(segs.size() > 1 and segs[0][1] <= Feel.ROAD_NEAR_CLIP and segs[-1][2] >= Road.far(),
+							"달린 거리 %.2f 줄 %s: 레일이 가까운 끝(%s)~지평선(%s)을 다 못 덮음 (%s ~ %s)" % [t, row[0], Feel.ROAD_NEAR_CLIP, Road.far(), segs[0][1], segs[-1][2]])
+					for i in range(1, segs.size()):
+						var a: Array = segs[i - 1]
+						var b: Array = segs[i]
+						var gap: float = (Road.rail_quad(b[0], b[1], b[2], row[0], canvas, bend)[0] - Road.rail_quad(a[0], a[1], a[2], row[0], canvas, bend)[1]).length()
+						worst = maxf(worst, gap)
+						pairs += 1
+						if gap > 1.0 or b[1] < a[2] - 0.0001:
+							_check(false, "캔버스 %s 커브 %s 달린 거리 %.2f 줄 %s: 구간 %s(z %.3f~%.3f)와 앞 구간(%.3f~%.3f) 틈·겹침 %.2f칸" % [canvas.x, bend, t, row[0], b[0], b[1], b[2], a[1], a[2], gap])
 				t += 0.37
-	print("    이웃 쌍 %d개, 크기 단계별 가장 큰 틈 %s" % [pairs, worst])
-	_check(worst.has(64) and worst.has(32) and worst.has(16), "크기 단계 64·32·16을 다 못 봄: %s" % [worst])
+	print("    이웃 구간 %d쌍, 가장 큰 틈·겹침 %.4f칸" % [pairs, worst])
 
 
 ## ⑳ 시골 길가 집·큰 나무 줄: 원래 크기(단계 64)인 거리 중 그림 바닥이 지평선~캔버스 아래 끝이고 가로로 480은 전부, 180은 절반 이상 들어오는 곳이 있음
@@ -784,7 +784,7 @@ func _full_size() -> void:
 				var zs := []
 				var z := Feel.ROAD_NEAR_CLIP
 				while z <= full:
-					var r := Road.item_rect(z, row[1], 0.0, Vector2(Road.art_size(Vector2i(size), Road.size_step(z, full))), canvas)
+					var r := Road.item_rect(z, row[1], signf(row[1]), Vector2(Road.art_size(Vector2i(size), Road.size_step(z, full))), canvas)   # 레일이 있는 맵: 안쪽 끝 = 옆 자리
 					var inside := (minf(r.end.x, canvas.x) - maxf(r.position.x, 0.0)) / r.size.x
 					if r.size == size and r.end.y <= canvas.y and r.end.y > Feel.HORIZON_Y and inside >= need - 0.001:
 						zs.append(z)
@@ -793,6 +793,86 @@ func _full_size() -> void:
 				if not zs.is_empty():
 					print("    %s %s 옆 %s, 캔버스 %d: 원래 크기 거리 %.2f ~ %.2f (바닥 y %.0f ~ %.0f)" % [row[0], path.get_file(), row[1], canvas.x,
 							zs.front(), zs.back(), Road.row_y(zs.back(), 270.0), Road.row_y(zs.front(), 270.0)])
+
+
+## ㉒ 같은 쪽 길가 물체 그림 네모(캔버스 안 부분)끼리 겹침 0, 레일 사다리꼴과 겹친 넓이 0.5칸² 이하. 네모는 그림이 쓰는 것 그대로 (pic._item_rect)
+func _no_overlap() -> void:
+	var m_town: Dictionary = Feel.ROAD_MAPS["town"]
+	var pic = m.town.picture
+	var keep: Array = [pic.canvas, pic.bend]
+	var loop := _loop(m_town)
+	var bad := 0
+	var pairs := 0
+	var rail_pairs := 0
+	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
+		var screen := Rect2(Vector2.ZERO, canvas)
+		for bend: float in [-1.0, 0.0, 1.0]:
+			pic.canvas = canvas
+			pic.bend = bend
+			var t := 0.0
+			while t < loop:
+				var boxes := []   # [옆 부호, 캔버스 안 네모, 이름]
+				for it: Array in Road.roadside("town", t):
+					_check(it[1] <= Feel.ROADSIDE_FAR_Z, "달린 거리 %.2f: %s가 나타나는 거리 %s보다 멂 (z %.2f)" % [t, it[0], Feel.ROADSIDE_FAR_Z, it[1]])
+					var r: Rect2 = pic._item_rect(m_town, it[0], it[1], it[2], it[3], it[4]).intersection(screen)
+					if r.has_area():
+						boxes.append([signf(it[2]), r, "%s(옆 %s, z %.2f)" % [it[0], it[2], it[1]]])
+				var quads := []   # [옆 부호, 사다리꼴, 둘레 네모]
+				for row: Array in m_town["edges"]:
+					for seg: Array in Road.rail(row[1], t):
+						var q := Road.rail_quad(seg[0], seg[1], seg[2], row[0], canvas, bend)
+						quads.append([signf(row[0]), q, Rect2(q[0], Vector2.ZERO).expand(q[1]).expand(q[2]).expand(q[3])])
+				for i in boxes.size():
+					var a: Array = boxes[i]
+					for j in range(i + 1, boxes.size()):
+						if boxes[j][0] == a[0]:
+							pairs += 1
+							if a[1].intersects(boxes[j][1]):   # 맞닿기만 하면 안 겹침
+								bad += 1
+								_check(bad > 5, "캔버스 %s 커브 %s 달린 거리 %.2f: %s %s ↔ %s %s 겹침" % [canvas.x, bend, t, a[2], a[1], boxes[j][2], boxes[j][1]])
+					var poly := PackedVector2Array([a[1].position, Vector2(a[1].end.x, a[1].position.y), a[1].end, Vector2(a[1].position.x, a[1].end.y)])
+					for q: Array in quads:
+						if q[0] != a[0] or not q[2].intersects(a[1]):
+							continue
+						rail_pairs += 1
+						var area := 0.0
+						for p: PackedVector2Array in Geometry2D.intersect_polygons(poly, q[1]):
+							area += _area(p)
+						if area > 0.5:
+							bad += 1
+							_check(bad > 5, "캔버스 %s 커브 %s 달린 거리 %.2f: %s %s가 레일 %s와 %.1f칸² 겹침" % [canvas.x, bend, t, a[2], a[1], q[1], area])
+				t += 0.05
+	pic.canvas = keep[0]
+	pic.bend = keep[1]
+	print("    한 바퀴 %s, 같은 쪽 물체 쌍 %d개·물체와 레일 가까운 쌍 %d개 봄, 겹침 %d번" % [loop, pairs, rail_pairs, bad])
+	_check(bad == 0 and pairs > 0 and rail_pairs > 0, "겹침 %d번 (같은 쪽 쌍 %d, 레일 쌍 %d)" % [bad, pairs, rail_pairs])
+
+
+## 길가·레일 무늬가 되풀이되는 거리: 길가 줄 간격들과 레일 (구역 × 종류 수)의 최소공배수 (0.1 단위)
+func _loop(md: Dictionary) -> float:
+	var periods := []
+	for row: Array in md["sides"]:
+		periods.append(row[2])
+	for row: Array in md["edges"]:
+		periods.append(Feel.EDGE_SECTION * row[1].size())
+	var out := 1
+	for p: float in periods:
+		var n := roundi(p * 10.0)
+		var g := out
+		var h := n
+		while h != 0:
+			var r := g % h
+			g = h
+			h = r
+		out = out / g * n
+	return out / 10.0
+
+
+func _area(p: PackedVector2Array) -> float:
+	var s := 0.0
+	for i in p.size():
+		s += p[i].cross(p[(i + 1) % p.size()])
+	return absf(s) / 2.0
 
 
 ## lap_clock을 from부터 0.01초씩 앞으로 (계산만, 프레임 없이) 훑어 Trip.phase가 want인 첫 때. 못 찾으면 −1
