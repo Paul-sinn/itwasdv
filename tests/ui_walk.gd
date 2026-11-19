@@ -15,10 +15,15 @@ static func open_building(tree: SceneTree, m: Node, id: String) -> void:
 
 
 ## U9 가게 잡담 넘기기: Enter 키 → 용건 멘트 + 메뉴 판. 튀어나오는 움직임은 끝까지 감아서 (판 자리·크기가 바로 제자리)
+## U10: 대사 묶음(튜닝숍 처음 큐브 설명)은 끝날 때까지 Enter
 static func skip_talk(tree: SceneTree, m: Node) -> void:
-	if m.view != m.View.SHOP or not m.panel.intro:
+	for i in 10:
+		if m.view != m.View.SHOP or not m.panel.intro:
+			break
+		key(tree, KEY_ENTER)
+		await frames(tree, 1)
+	if m.view != m.View.SHOP:
 		return
-	key(tree, KEY_ENTER)
 	if m.panel._open_tween != null and m.panel._open_tween.is_valid():
 		m.panel._open_tween.custom_step(1.0)
 	await frames(tree, 2)

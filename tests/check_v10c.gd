@@ -22,6 +22,9 @@
 ## U9: ⑱ 잡담 중에도 Esc·[뒤로] = 마을, 움직임 줄이기면 넘기자마자 제자리
 ## ⑲ 큐브 고르는 화면: 박스 두 개 (왼쪽 예전·오른쪽 새, 글자 버튼 없음), 박스 클릭으로 고르기, 고르는 중에도 [돌리기] 켜짐
 ## ⑳ 고르지 않고 10번 다시 돌리기: 왼쪽 그대로·오른쪽만 새 결과, 돈·천장 카운터·결과가 "왼쪽 박스 고르고 돌리기" 10번과 같음 (같은 난수)
+## U10: ㉑ 사무실 NPC = npc_agency_normal ㉒ 웃음 그림 있는 가게는 말풍선 4번째 웃는 얼굴 ㉓ [웃음] 줄 = 바로 웃음, 표시 안 보임
+## ㉔ 튜닝숍 처음 큐브 설명 묶음 한 줄씩 (Enter·Space·클릭), 끝난 뒤에만 메뉴 판, 두 번째엔 잡담 ㉕㉖ NPC 몸 아래 끝 y=226, 카운터가 NPC 위 층
+## ㉗ 숨쉬기·튐·흔들림, 움직임 줄이기면 0 ㉘ 길가 거리별 그림 (배율 → 100·50·25, 파일 없으면 원본) ㉙ 그림 층에 글자 0
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -36,6 +39,7 @@ const Company = preload("res://scripts/core/company.gd")
 const Depot = preload("res://scripts/core/depot.gd")
 const Ability = preload("res://scripts/core/ability.gd")
 const Economy = preload("res://scripts/core/economy.gd")
+const Enhance = preload("res://scripts/core/enhance.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Master = preload("res://scripts/core/master.gd")
 const Quest = preload("res://scripts/core/quest.gd")
@@ -45,6 +49,7 @@ const Visitor = preload("res://scripts/core/visitor.gd")
 const Wrap = preload("res://scripts/core/wrap.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
+const Road = preload("res://scripts/ui/road.gd")
 const Shop = preload("res://scripts/ui/shop.gd")
 const Village = preload("res://scripts/ui/village.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
@@ -116,6 +121,22 @@ func _run() -> void:
 	_report("⑲ (U9) 큐브 고르는 화면: 박스 두 개 (왼쪽 예전·오른쪽 새, 글자 버튼 없음), 박스 클릭으로 고르기, 고르는 중에도 [돌리기] 켜짐")
 	await _reroll_same()
 	_report("⑳ (U9) 고르지 않고 10번 다시 돌리기: 왼쪽 그대로·오른쪽만 새 결과, 돈·천장 카운터·결과 = '왼쪽 박스 고르고 돌리기' 10번")
+	await _agency_npc()
+	_report("㉑ (U10) 사무실 NPC = npc_agency_normal 그림 (웃음 npc_agency_laugh), 배경은 shop_office 그대로")
+	await _laugh_order()
+	_report("㉒ (U10) 웃음 그림이 있는 정비소: 말풍선 기본 3개 → 4번째 웃는 얼굴 → 5번째 기본 (잡담·용건·강화 결과를 셈)")
+	await _laugh_mark()
+	_report("㉓ (U10) [웃음] 줄은 바로 웃는 얼굴, 글자에 표시가 안 보이고 말풍선 세기에 안 넣음")
+	await _cube_intro()
+	_report("㉔ (U10) 튜닝숍 처음: 큐브 설명 묶음을 Enter·Space·클릭으로 한 줄씩, 끝난 뒤에만 용건 + 메뉴 판 (넷째 줄 웃음 차례 = 웃는 그림 없는 가게는 기본), 두 번째엔 잡담")
+	await _npc_place()
+	_report("㉕㉖ (U10) 가게 5곳: NPC 몸 아래 끝 y=226·왼쪽 판 가운데 (그림 있는 곳), 카운터(배경 아래 50칸)가 NPC 위 층 (잡담 화면 가운데에서도), 배경 그림 없으면 카운터 안 그림")
+	await _npc_motion()
+	_report("㉗ (U10) NPC 숨쉬기(2초에 한 번 1칸)·튐(스페어 사기·강화 성공 2~3칸)·흔들림(강화 실패 좌우), 움직임 줄이기면 전부 0")
+	await _prop_tiers()
+	_report("㉘ (U10) 길가 거리별 그림: 배율 → 100·50·25, props/<이름>_50·_25가 있으면 그것 (레일은 원본), 없으면 원본")
+	await _canvas_text()
+	_report("㉙ (U10) 가게 5곳 그림 층(캔버스)에 글자·버튼 0 (웃는 얼굴·카운터 들어간 뒤)")
 
 	Engine.time_scale = 1.0
 	root.remove_child(m)
@@ -349,7 +370,7 @@ func _art_files() -> void:
 		pic.set_shop(id)
 		var name: String = Village.ART_NAMES[id]
 		var bg_file := ResourceLoader.exists("res://art/style/shop_%s.png" % name)
-		var npc_file := ResourceLoader.exists("res://art/style/npc_%s_normal.png" % name)
+		var npc_file := ResourceLoader.exists("res://art/style/npc_%s_normal.png" % Shop.NPC_ART_NAMES[id])   # U10 사무실 = npc_agency
 		var bld_file := ResourceLoader.exists("res://art/style/building_%s.png" % name)
 		_check((pic.bg != null) == bg_file and (pic.npc != null) == npc_file and (vpic.arts.get(id) != null) == bld_file,
 				"%s: 배경 그림 %s (파일 %s), NPC %s (파일 %s), 건물 %s (파일 %s)" % [id, pic.bg != null, bg_file, pic.npc != null, npc_file, vpic.arts.get(id) != null, bld_file])
@@ -387,7 +408,7 @@ func _talk() -> void:
 		var name: String = Village.ART_NAMES[id].to_upper()
 		var talks := []
 		for n in Shop.TALK_COUNT:
-			talks.append(tr("SHOP_TALK_%s_%d" % [name, n + 1]))
+			talks.append(p._line("SHOP_TALK_%s_%d" % [name, n + 1])[0])   # U10 [웃음] 표시는 뺀 글
 		for how: String in SKIP_INPUTS:
 			await Walk.to_village(self, m)
 			_click(m.village.building_rects()[id].get_center())
@@ -937,3 +958,264 @@ func _expect_text(st, b, pend: Dictionary) -> Array:
 	if pend["lines"].is_empty():
 		out.append(tr("SETTING_NO_LINES"))
 	return out
+
+
+# ---------------- ㉑~㉘ (U10) NPC 얼굴·말풍선 순서·대사 묶음·놓는 자리·반응 움직임, 길가 거리별 그림 ----------------
+
+## 마을에서 id 가게를 진짜 클릭으로 들어감 (잡담 화면). want가 맞을 때까지 [뒤로] → 다시 (잡담은 난수라서)
+func _enter(id: String, want := func(): return true) -> bool:
+	for i in 40:
+		await Walk.to_village(self, m)
+		_click(m.village.building_rects()[id].get_center())
+		await _frames(2)
+		if want.call():
+			return true
+	return false
+
+
+## 지금 NPC 얼굴이 웃는 그림인가
+func _laughing() -> bool:
+	var pic = m.panel.picture
+	return pic.npc_laugh != null and pic.face() == pic.npc_laugh
+
+
+## 진짜 시간 seconds 동안 NPC 반응 움직임 (프레임마다)
+func _motions(seconds: float) -> Array:
+	var out := []
+	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end:
+		await process_frame
+		out.append(m.panel.picture.motion)
+	return out
+
+
+## 강화 한 번 (진짜 클릭, 뜸 동안 게임 시간 멈춤). want >= 0이면 그 결과가 나오게 씨앗을 고름 (check_garage와 같은 방법)
+func _enhance(want := -1) -> void:
+	var p = m.panel
+	Engine.time_scale = 0.0
+	if want >= 0:
+		var probe := RandomNumberGenerator.new()
+		for sd in 100000:
+			probe.seed = sd
+			if Enhance.roll(m.balance, m.state.truck(0).star, probe) == want:
+				m.rng.seed = sd
+				break
+	_click(p.engine._enhance_button.get_global_rect().get_center())
+	await _until(func(): return not m.enhancing, 5.0)
+	Engine.time_scale = 1.0
+	await _frames(1)
+
+
+## ㉑ 사무실 NPC = npc_agency_normal (+ 웃음 npc_agency_laugh), 배경은 shop_office 그대로
+func _agency_npc() -> void:
+	await _agency()
+	await _enter("office")
+	var pic = m.panel.picture
+	var file := "res://art/style/npc_agency_normal.png"
+	_check(ResourceLoader.exists(file) and pic.npc != null and pic.npc.resource_path == file,
+			"사무실 NPC 그림 %s (파일 %s 있음 %s)" % [pic.npc.resource_path if pic.npc != null else "도형", file, ResourceLoader.exists(file)])
+	_check(pic.npc_laugh != null and pic.npc_laugh.resource_path == "res://art/style/npc_agency_laugh.png", "사무실 웃는 얼굴 그림이 안 읽힘")
+	_check(Shop.NPC_ART_NAMES["office"] == "agency" and pic.bg != null and pic.bg.resource_path.ends_with("shop_office.png"),
+			"사무실 배경은 shop_office 그대로여야: %s" % [pic.bg.resource_path if pic.bg != null else "도형"])
+
+
+## ㉒ 정비소(웃음 그림 있음): 말풍선 1 잡담 → 2 용건 → 3·4·5 강화 결과 = 기본·기본·기본·웃음·기본
+func _laugh_order() -> void:
+	var p = m.panel
+	var s: GameState = m.state
+	s.money = RICH
+	s.spares = 50
+	s.truck(0).star = 10
+	m.suspense_scale = 0.05
+	var ok := await _enter("car_center", func(): return p._talk_key != "SHOP_TALK_GARAGE_3")   # [웃음] 줄이 아닌 잡담
+	var faces := [_laughing()]
+	_key(KEY_ENTER)
+	if p._open_tween != null and p._open_tween.is_valid():
+		p._open_tween.custom_step(1.0)
+	await _frames(2)
+	faces.append(_laughing())
+	_click(p.tab_buttons["enhance"].get_global_rect().get_center())
+	await _frames(2)
+	var results := []
+	for i in 3:
+		await _enhance()
+		results.append(p._result.text)
+		faces.append(_laughing())
+	_check(ok and faces == [false, false, false, true, false] and p.picture.npc_laugh != null,
+			"정비소 말풍선 얼굴 (true = 웃음): %s (기대 기본·기본·기본·웃음·기본), 결과 %s" % [faces, results])
+	print("    정비소 말풍선 1~5 웃음: %s" % [faces])
+
+
+## ㉓ [웃음] 줄: 바로 웃는 얼굴, 글자에 표시가 안 보임, 세지 않음 (다음 용건 멘트 = 첫 말풍선 = 기본)
+func _laugh_mark() -> void:
+	var p = m.panel
+	var ok := await _enter("car_center", func(): return p._talk_key == "SHOP_TALK_GARAGE_3")
+	var raw := tr("SHOP_TALK_GARAGE_3")
+	var mark := tr(Shop.LAUGH_MARK)
+	var shown: String = p._talk.text
+	var first := _laughing()
+	_key(KEY_ENTER)
+	await _frames(2)
+	_check(ok and raw.begins_with(mark) and first and not shown.contains(mark) and not shown.contains("[") and shown == raw.trim_prefix(mark).strip_edges()
+			and p._bubbles == 1 and not _laughing(),
+			"[웃음] 줄 (들어감 %s): 웃음 %s, 보이는 글 '%s' (번역 '%s'), 다음 말풍선 수 %d·웃음 %s (1·false여야)" % [ok, first, shown, raw, p._bubbles, _laughing()])
+	print("    [웃음] 줄: '%s' → 보이는 글 '%s'" % [raw, shown])
+
+
+## ㉔ 튜닝숍 처음: 큐브 설명 묶음을 Enter·Space·클릭·Enter로 한 줄씩, 끝난 뒤에만 용건 + 메뉴 판, 두 번째엔 잡담
+func _cube_intro() -> void:
+	var p = m.panel
+	var pic = p.picture
+	ScreenMode.save_value(Shop.INTRO_SECTION, Shop.INTRO_KEY, false)   # 준비: 처음 온 것처럼
+	await _enter("tuning")
+	var lines := []
+	var steps_ok := true
+	var inputs := ["Enter", "Space", "클릭", "Enter"]
+	for i in Shop.CUBE_INTRO.size():
+		var key: String = Shop.CUBE_INTRO[i]
+		lines.append(p._talk.text)
+		var want_face = (pic.npc_laugh if pic.npc_laugh != null else pic.npc) if i == 3 else pic.npc
+		steps_ok = steps_ok and p.intro and not p.is_visible_in_tree() and p._talk_key == key and p._talk.text == tr(key) \
+				and pic.laugh == (i == 3) and pic.face() == want_face
+		match inputs[i % inputs.size()]:
+			"Enter": _key(KEY_ENTER)
+			"Space": _key(KEY_SPACE)
+			_: _click(m.canvas_rect.get_center())
+		await _frames(2)
+	var seen = ScreenMode.load_value(Shop.INTRO_SECTION, Shop.INTRO_KEY, false)
+	_check(steps_ok and Shop.CUBE_INTRO.size() >= 3 and not p.intro and p.is_visible_in_tree() and p._talk_key == "SHOP_ASK_TUNING" and seen == true,
+			"묶음: 줄마다 맞음 %s (넷째 줄 웃음 차례, 웃는 그림 없으면 기본), 끝 → 잡담 %s·판 %s·멘트 %s·봤다 %s" % [steps_ok, p.intro, p.is_visible_in_tree(), p._talk_key, seen])
+	await _enter("tuning")
+	_check(p._talk_key.begins_with("SHOP_TALK_TUNING_"), "튜닝숍 두 번째: 잡담이어야 하는데 %s" % p._talk_key)
+	print("    큐브 설명 묶음: %s" % [lines])
+
+
+## ㉕㉖ 가게 5곳: NPC 몸 아래 끝 y=226·가로 가운데 (그림 있는 곳), 카운터(배경 아래 50칸)가 NPC 위 층. 잡담 화면(가운데)에서도
+func _npc_place() -> void:
+	var pic = m.panel.picture
+	var feet := []
+	for id: String in SHOPS:
+		await _enter(id)
+		await _frames(1)
+		var intro_layers: Array = pic.layers.duplicate()
+		var intro_x: float = pic.position.x
+		await Walk.skip_talk(self, m)
+		await _frames(1)
+		if pic.npc != null:
+			var used: Rect2i = pic.npc.get_image().get_used_rect()
+			var foot: float = pic.npc_at.y + used.end.y
+			var mid: float = pic.npc_at.x + pic.npc.get_width() / 2.0
+			_check(foot == Feel.SHOP_NPC_FOOT_Y and absf(mid - Feel.BIG_CANVAS.x / 4.0) <= 1.0, "%s NPC 몸 아래 끝 y %s (226), 가로 가운데 %s (120)" % [id, foot, mid])
+			if pic.npc_laugh != null:
+				_check(pic.npc_laugh.get_size() == pic.npc.get_size(), "%s 웃는 그림 크기가 기본과 다름" % id)
+			feet.append("%s 캔버스 y %d·몸 끝 %d" % [id, pic.npc_at.y, foot])
+		var want := ["bg", "npc", "counter"] if pic.bg != null else ["bg", "npc"]
+		_check(pic.layers == want and intro_layers == want and intro_x == Feel.BIG_CANVAS.x / 4.0 and pic.position.x == 0.0,
+				"%s 층 %s (잡담 화면 %s, x %s → %s), 기대 %s" % [id, pic.layers, intro_layers, intro_x, pic.position.x, want])
+	_check(Feel.SHOP_COUNTER == Rect2(0, 220, 240, 50) and Feel.SHOP_NPC_FOOT_Y == Feel.SHOP_COUNTER.position.y + 6.0, "카운터 = 배경 y 220~270, 몸 끝 = 카운터 윗선 + 6")
+	# 배경 그림이 없으면 카운터를 따로 안 그림 (도형 카운터는 배경 층에)
+	pic.art_dir = "res://no_such_art/"
+	pic.set_shop("car_center")
+	await _frames(2)
+	_check(pic.layers == ["bg", "npc"], "그림이 없을 때 층 %s" % [pic.layers])
+	pic.art_dir = "res://art/style/"
+	pic.set_shop(m.panel.building)
+	print("    NPC 자리: %s" % ", ".join(feet))
+
+
+## ㉗ 숨쉬기(2초에 한 번 1칸)·튐(스페어 사기·강화 성공)·흔들림(강화 실패), 움직임 줄이기면 전부 0
+func _npc_motion() -> void:
+	var p = m.panel
+	var s: GameState = m.state
+	s.money = RICH
+	s.spares = 50
+	s.truck(0).star = 10
+	m.suspense_scale = 0.05
+	await Walk.open_tab(self, m, "car_center", "store")
+	var calm := await _motions(Feel.NPC_BREATH_SECONDS * 1.2)
+	var ys := {}
+	for v: Vector2 in calm:
+		ys[v.y] = true
+	_check(ys.has(0.0) and ys.has(-Feel.NPC_BREATH_PX) and ys.size() == 2 and calm.all(func(v): return v.x == 0.0),
+			"숨쉬기: y 값 %s (0과 −1만), x 늘 0 %s" % [ys.keys(), calm.all(func(v): return v.x == 0.0)])
+	_click(p.engine._spare_button.get_global_rect().get_center())
+	var hop := await _motions(Feel.NPC_BOUNCE_SECONDS + 0.1)
+	var top: float = hop.map(func(v): return v.y).min()
+	_check(top <= -2.0 and top >= -Feel.NPC_BOUNCE_PX and hop.back().y >= -Feel.NPC_BREATH_PX, "스페어 사기 → 튐 가장 높이 %s칸 (2~3), 끝 %s" % [top, hop.back()])
+	_click(p.tab_buttons["enhance"].get_global_rect().get_center())
+	await _frames(2)
+	await _enhance(Enhance.Result.SUCCESS)
+	var win := await _motions(Feel.NPC_BOUNCE_SECONDS)
+	var win_top: float = win.map(func(v): return v.y).min()
+	_check(win_top <= -2.0, "강화 성공 → 튐 가장 높이 %s칸" % win_top)
+	await _enhance(Enhance.Result.FAIL)
+	var shake := await _motions(Feel.NPC_SHAKE_SECONDS + 0.1)
+	var xs: Array = shake.map(func(v): return v.x)
+	_check(xs.min() < 0.0 and xs.max() > 0.0 and absf(xs.min()) <= Feel.NPC_SHAKE_PX and xs.back() == 0.0, "강화 실패 → 좌우 흔들림 x %s~%s, 끝 %s" % [xs.min(), xs.max(), xs.back()])
+	Prefs.set_value("ui/reduce_motion", true)   # 준비 (설정 창 클릭은 check_v10d)
+	await Walk.open_tab(self, m, "car_center", "store")
+	_click(p.engine._spare_button.get_global_rect().get_center())
+	var still := await _motions(Feel.NPC_BREATH_SECONDS * 1.2)
+	_click(p.tab_buttons["enhance"].get_global_rect().get_center())
+	await _frames(2)
+	await _enhance(Enhance.Result.FAIL)
+	still.append_array(await _motions(Feel.NPC_SHAKE_SECONDS))
+	Prefs.set_value("ui/reduce_motion", false)
+	_check(still.all(func(v): return v == Vector2.ZERO), "움직임 줄이기: 숨쉬기·튐·흔들림이 0이어야 하는데 %s" % [still.filter(func(v): return v != Vector2.ZERO).slice(0, 5)])
+	m.suspense_scale = 1.0
+
+
+## ㉘ 길가 물건 거리별 그림: 배율 → 100·50·25 (순수 함수), 그 그림이 있으면 그것, 없으면 원본 (이어 그리는 레일은 원본 그대로)
+func _prop_tiers() -> void:
+	var want := { 1.0: 100, 0.75: 100, 0.51: 100, 0.5: 50, 0.3: 50, 0.26: 50, 0.25: 25, 0.125: 25, 0.05: 25 }
+	for sc: float in want:
+		_check(Road.art_tier(sc) == want[sc], "배율 %s → %d (기대 %d)" % [sc, Road.art_tier(sc), want[sc]])
+	_check(Road.tier_path("res://art/style/tree_green.png", 50) == "res://art/style/props/tree_green_50.png"
+			and Road.tier_path("res://art/style/tree_green.png", 25) == "res://art/style/props/tree_green_25.png"
+			and Road.tier_path("res://art/style/tree_green.png", 100) == "res://art/style/tree_green.png", "거리별 그림 경로")
+	var s: GameState = m.state
+	var stage0 := s.company_stage
+	s.company_stage = GameState.SOLO   # 준비: 시골 길 (길가 그림이 있는 맵)
+	await Walk.to_village(self, m)
+	_click(m.back_button.get_global_rect().get_center())   # 마을 → 운전 화면
+	await _frames(3)
+	var tpic = m.town.picture
+	_check(m.view == m.View.DRIVE and tpic.route == "town", "시골 운전 화면이 아님: 화면 %s, 길 %s" % [m.view, tpic.route])
+	var arts: Dictionary = Feel.ROAD_MAPS["town"]["art"]
+	var real := {}   # 지금 진짜로 있는 거리별 그림
+	for kind: String in arts:
+		for path: String in arts[kind]:
+			for tier: int in Feel.ROAD_ART_TIERS:
+				if ResourceLoader.exists(Road.tier_path(path, tier)):
+					real[Road.tier_path(path, tier)] = true
+	var seen := await _drawn_frames(tpic, 90)
+	var props: Array = seen.keys().filter(func(k): return str(k).contains("/props/"))
+	_check(props.all(func(k): return real.has(k)), "있는 파일만 거리별 그림으로: 그린 것 %s, 파일 %s" % [props, real.keys()])
+	# 파일이 있는 척 (원본 그림을 거리별 그림 자리에 넣음) → 먼 물건은 그것으로, 레일은 원본 그대로. 다시 빼면 원본
+	var fake := {}
+	for kind: String in arts:
+		for path: String in arts[kind]:
+			for tier: int in Feel.ROAD_ART_TIERS:
+				var tp := Road.tier_path(path, tier)
+				if not real.has(tp):
+					fake[tp] = kind
+					tpic._tex[tp] = tpic.tex(path)
+	seen = await _drawn_frames(tpic, 90)
+	var used: Array = seen.keys().filter(func(k): return fake.has(k))
+	_check(used.any(func(k): return k.ends_with("_50.png")) and used.all(func(k): return fake[k] in ["tree", "house", "bush"]),
+			"거리별 그림이 있는 척: 쓴 것 %s (먼 나무·집·덤불만, 레일 아님)" % [used])
+	for tp: String in fake:
+		tpic._tex.erase(tp)
+	seen = await _drawn_frames(tpic, 60)
+	_check(not seen.keys().any(func(k): return fake.has(k)), "다시 없앴는데 거리별 그림을 씀")
+	print("    거리별 그림 파일: %s, 있는 척일 때 쓴 것: %s" % [real.keys(), used])
+	s.company_stage = stage0
+	await _frames(2)
+
+
+func _drawn_frames(tpic, n: int) -> Dictionary:
+	var seen := {}
+	for i in n:
+		await process_frame
+		seen.merge(tpic.drawn)
+	return seen

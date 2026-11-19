@@ -243,6 +243,19 @@ static func sky_shift(bend: float, room: float) -> float:
 
 
 ## 길가 그림 크기: 크기 단계 64(가까움)는 그림 그대로, 32·16·8은 정수로 나눈 크기 (1/2·1/4·1/8)
-## shortcut: 한 크기 그림을 nearest로 줄여 씀, 거리별 그림(UI_PLAN 8.1 32·16·8)이 오면 갈아 끼움
+## 그림은 art_tier가 고른 거리별 그림을 이 크기로 늘리고 줄임 (U10)
 static func art_size(full: Vector2i, step: int) -> Vector2i:
 	return full / (int(Feel.ROAD_SIZE_STEPS.back()) / step)
+
+
+## U10 길가 물건 거리별 그림: 그리는 배율 → 100 (원본) / 50 (<이름>_50) / 25 (<이름>_25). 0.5보다 크면 원본, 0.25 초과 ~ 0.5는 50, 0.25 이하는 25
+static func art_tier(scale: float) -> int:
+	for tier: int in Feel.ROAD_ART_TIERS:
+		if scale <= tier / 100.0:
+			return tier
+	return 100
+
+
+## 원본 그림 경로 → 거리별 그림 경로 (res://art/style/tree.png, 50 → res://art/style/props/tree_50.png). 100이면 그대로
+static func tier_path(path: String, tier: int) -> String:
+	return path if tier >= 100 else "%s/props/%s_%d.png" % [path.get_base_dir(), path.get_file().get_basename(), tier]

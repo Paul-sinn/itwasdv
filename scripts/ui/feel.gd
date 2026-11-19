@@ -64,6 +64,7 @@ const ROAD_FLOW_CAP := 3.0          ## 진짜 배수가 이걸 넘으면 화면 
 const ROAD_SEGMENT := 0.4           ## 길 줄무늬 띠 하나 길이 (거리)
 const ROAD_NEAR_CLIP := 0.5         ## 길가 물체를 이보다 가까우면 지움 (1보다 작아서 그 전에 캔버스 아래로 나감)
 const ROAD_SIZE_STEPS := [8, 16, 32, 64]   ## 길가 물체 그림 높이 단계 (UI_PLAN 8.1). 거리에 맞는 단계를 고름, 마구 늘리지 않음
+const ROAD_ART_TIERS := [25, 50]           ## U10: 거리별 그림 art/style/props/<이름>_25·_50.png. 그리는 배율이 이 % 이하면 그 그림 (작은 것부터), 넘으면 원본
 ## v10b U6 [초안] 시골 길가(맵 "full_z")가 원래 크기(단계 64)로 그려지는 거리. 그보다 가까우면 그대로, 2배 멀면 1/2, 4배 멀면 1/4.
 ## 목표 그림 오른쪽 집 바닥 y≈135 (거리 약 3.9)·벚꽃 바닥 y≈153 (약 2.8)이 원래 크기. 주택가·고속도로 도형은 1 (U2 그대로)
 const ROAD_FULL_Z := 4.0
@@ -214,6 +215,16 @@ const COLOR_SHOP_BOARD_BACK := Color(0.06, 0.07, 0.09)   ## 메뉴 판 뒤 캔�
 const SHOP_GUEST_RECT := Rect2(176, 120, 60, 150)  ## U2 이벤트 NPC (명장·마술사) 도형: 가게 NPC 오른쪽 뒤
 const SHOP_GUEST_FACE := Rect2(12, 10, 36, 36)     ## 그 안 얼굴 자리 (NPC 색)
 const SHOP_GUEST_LIGHTEN := 0.15                   ## 몸 색 = 가게 NPC 도형 색을 이만큼 밝게 (뒤에 서 있어도 구분)
+# U10: NPC 놓는 자리·얼굴·반응 움직임 (UI_PLAN 6장)
+const SHOP_NPC_FOOT_Y := 226.0                     ## NPC 그림의 몸 아래 끝(투명하지 않은 맨 아래 줄) = 카운터 윗선(SHOP_COUNTER 220) + 6칸
+const SHOP_LAUGH_EVERY := 4                        ## 말풍선 기본 얼굴 3개 → 웃는 얼굴 1개 (이 번째마다 웃음)
+const NPC_BREATH_SECONDS := 2.0                    ## [초안] 숨쉬기 한 번 (반은 제자리, 반은 NPC_BREATH_PX 위)
+const NPC_BREATH_PX := 1.0
+const NPC_BOUNCE_PX := 3.0                         ## [초안] 강화 성공·구매: 통 튀어 오르는 높이 (칸)
+const NPC_BOUNCE_SECONDS := 0.3
+const NPC_SHAKE_PX := 2.0                          ## [초안] 강화 실패: 좌우로 흔들리는 폭 (칸, 점점 줄어듦)
+const NPC_SHAKE_SECONDS := 0.4
+const NPC_SHAKE_TIMES := 3.0                       ## 흔들리는 동안 좌우 왕복 수
 const BUILDING_ART_LIT := 1.3                      ## 마을 건물 그림에 마우스를 올리면 색을 이만큼 곱함 (밝게)
 
 # --- 글자 크기 (작은 화면 기준) ---

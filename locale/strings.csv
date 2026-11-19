@@ -556,10 +556,10 @@ SHOP_ASK_DEPOT,"자, 뭘 보러 왔어?","So, what do you need?"
 SHOP_ASK_OFFICE,"사장님, 무엇부터 보실래요?","Boss, where shall we start?"
 SHOP_TALK_GARAGE_1,오늘 기름값 또 올랐더라.,Fuel prices went up again today.
 SHOP_TALK_GARAGE_2,어제 들어온 트럭은 브레이크가 다 닳았더라고.,The truck from yesterday had its brakes worn flat.
-SHOP_TALK_GARAGE_3,손님 없을 땐 공구 닦는 게 일이야.,"When it's quiet, I just polish my tools."
+SHOP_TALK_GARAGE_3,[웃음]손님 없을 땐 공구 닦는 게 일이야.,"[laugh]When it's quiet, I just polish my tools."
 SHOP_TALK_TUNING_1,요즘 터보 소리 좋은 차가 많아졌어요.,Lots of cars with a nice turbo sound lately.
 SHOP_TALK_TUNING_2,어젯밤엔 ECU 만지다 잠들었어요.,I fell asleep tinkering with an ECU last night.
-SHOP_TALK_TUNING_3,세팅은 운이에요. 근데 운도 실력이죠.,Setups are luck. But luck is a skill too.
+SHOP_TALK_TUNING_3,[웃음]세팅은 운이에요. 근데 운도 실력이죠.,[laugh]Setups are luck. But luck is a skill too.
 SHOP_TALK_WRAP_1,요즘은 무광이 유행이래요.,Matte finishes are trending these days.
 SHOP_TALK_WRAP_2,스티커 하나로 트럭 인상이 확 바뀌어요.,One sticker changes a truck's whole look.
 SHOP_TALK_WRAP_3,"어제 붙인 랩핑, 아직 기포 하나 없어요.",Not a single bubble in yesterday's wrap.
@@ -569,6 +569,11 @@ SHOP_TALK_DEPOT_3,커피 자판기 또 고장 났더라.,The coffee machine brok
 SHOP_TALK_OFFICE_1,"사장님, 오늘 전화가 많이 왔어요.","Boss, the phone's been ringing all day."
 SHOP_TALK_OFFICE_2,커피 타 드릴까요?,Shall I make you a coffee?
 SHOP_TALK_OFFICE_3,라이벌 회사 트럭을 오늘 또 봤어요.,Saw a rival company's truck again today.
+TALK_LAUGH_MARK,[웃음],[laugh]
+SHOP_INTRO_SETTING_1,처음 오셨네요! 여기선 부품 세팅을 돌려요.,First time here? This is where we roll part setups.
+SHOP_INTRO_SETTING_2,[돌리기]를 누르면 부품 옵션이 새로 나와요.,Press [Roll] and the part gets fresh options.
+SHOP_INTRO_SETTING_3,"왼쪽이 지금 것, 오른쪽이 새 거예요. 마음에 드는 쪽을 누르세요.","Left is what you have, right is the new one. Tap the one you like."
+SHOP_INTRO_SETTING_4,운이 좋으면 등급업! 안 떠도 천장이 차면 꼭 올라가요.,"With luck, a grade up! And once pity fills up, it's guaranteed."
 SHOP_TAB_QUEST,퀘스트,Quests
 SHOP_TAB_WEEKLY,주간 목표,Weekly goal
 SHOP_TAB_UPGRADE,업그레이드,Upgrades
