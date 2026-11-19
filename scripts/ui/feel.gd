@@ -202,7 +202,8 @@ const SHOP_PAD := 4.0                            ## 메뉴 판·대화창과 캔
 const SHOP_DIALOG_H := 66.0                      ## 대화창 높이 (글이 길면 위로 커짐)
 const SHOP_DIALOG_PAD := 0.6                     ## 대화창 안 여백 = 차고 여백의 몇 배
 const COLOR_SHOP_DIALOG_BG := Color(0.08, 0.09, 0.12, 0.88)
-const SHOP_TALK_SECONDS := 1.6                   ## 들어가서 잡담 → 용건 멘트까지 (진짜 초)
+const SHOP_OPEN_SECONDS := 0.25                 ## U9: 잡담을 넘기면 메뉴 판이 튀어나오고 그림·대화창이 왼쪽 절반으로 미끄러지는 시간 (진짜 초)
+const SHOP_OPEN_SCALE := 0.9                     ## U9: 메뉴 판이 이 크기에서 1로 커지며 나타남 (판 가운데 기준)
 const SHOP_BG_DARKEN := 0.55                     ## 그림이 없을 때 배경 = 건물 색을 이만큼 어둡게
 const SHOP_NPC_SIZE := Vector2(140, 160)         ## 그림이 없을 때 NPC 네모 (바닥 가운데)
 const SHOP_NPC_FACE := Rect2(50, 16, 40, 40)     ## 그림이 없을 때 얼굴 자리 (NPC 네모 안)
@@ -326,6 +327,8 @@ const SETTING_SUSPENSE := 0.35        ## 돌리기 결과 나오기 전 뜸 (초
 const SETTING_FLASH_ALPHA := 0.45     ## 등급업 번쩍임 처음 밝기 (등급 색)
 const SETTING_FLASH_DURATION := 0.5
 const SETTING_COLUMN_GAP := 10        ## 고르는 화면 두 칸 사이
+const SETTING_BOX_PAD := 6.0          ## U9 고르는 박스 안 여백
+const COLOR_SETTING_BOX_BG := Color(1, 1, 1, 0.04)   ## U9 고르는 박스 바탕 (테두리는 패널 테두리 색, 마우스를 올리면 COLOR_STAR)
 
 # --- v5: 기사 레벨·다음 할 일·물류센터 ---
 const QUEST_FONT_SIZE := 10              ## 큰 운전 화면 "다음 할 일" 줄 글자

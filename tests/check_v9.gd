@@ -458,7 +458,7 @@ func _side_step(b: Balance) -> void:
 	await _frames(1)
 	var part: Dictionary = s.truck(0).part("side_step")
 	var rolled: bool = part["pending"] != null
-	_click(st.take_button.get_global_rect().get_center())
+	_click(st.new_box.get_global_rect().get_center())
 	var saved = _saved_state(b)
 	await _frames(2)
 	var take_ok: bool = rolled and part["pending"] == null and saved != null and saved.truck(0).part("side_step")["lines"] == part["lines"] \

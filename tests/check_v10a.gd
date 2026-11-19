@@ -35,6 +35,7 @@ const Prefs = preload("res://scripts/ui/prefs.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const DesktopWindow = preload("res://scripts/ui/desktop_window.gd")
 const Village = preload("res://scripts/ui/village.gd")
+const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_v10a.json"
 const TEST_SETTINGS := "user://test_v10a_settings.cfg"
 const BIG_SIZE := Vector2i(1440, 810)   ## 큰 화면 창 (1080p 모니터의 창 모드 처음 크기, 3배)
@@ -301,6 +302,7 @@ func _flow() -> void:
 		_check(m.village.hovered == id and m.village._name_tag.is_visible_in_tree(), "%s에 마우스를 올렸는데 빛남·이름표가 없음" % id)
 		_click(r.get_center())
 		await _frames(3)
+		await Walk.skip_talk(self, m)   # U9 잡담 → 메뉴 판
 		_check(m.view == m.View.SHOP and m.panel.is_visible_in_tree() and m.panel.building == id,
 				"마을 %s → 가게 %s" % [id, m.panel.building])
 		_check(not m.village.hint.visible, "건물을 눌렀는데 말풍선이 남음")
@@ -507,6 +509,7 @@ func _overflow_at_2x() -> void:
 	var over := []
 	for sc: Array in screens:
 		m.open_building(sc[1])
+		await Walk.skip_talk(self, m)   # U9 잡담 → 메뉴 판
 		if sc[2] != "":
 			p.show_tab(sc[2])
 		await _frames(3)

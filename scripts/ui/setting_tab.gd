@@ -5,7 +5,8 @@
 ##       (버튼 안에 긴 글을 넣으면 부품 버튼이 두 줄이 돼 1280x720에서 차고가 창 밖·[설정]과 겹쳐서. v9 U5: ECU도 줄로)
 ##   가운데: 고른 부품의 지금 상태 (등급 이름 + 줄들), 옵션 효과 (v6-bal: 적재함 → 한 바퀴 적재량 "21.6건",
 ##           ECU → 오버부스트 설명), 등급업 확률 · 천장 n/N, 한 줄에 나올 확률, 비용 + [돌리기] 한 줄, 못 돌리는 이유
-##   고르는 중(pending)이면: 지금 쓰는 것 / 새로 나온 것을 나란히 + 버튼 두 개 (v9 U3: 잠김 줄·위의 지금 줄은 숨김)
+##   고르는 중(pending)이면: 박스 두 개 나란히 (왼쪽 = 지금 쓰는 것, 오른쪽 = 새로 나온 것. 박스를 누르면 그 쪽으로) (v9 U3: 잠김 줄·위의 지금 줄은 숨김)
+##   U9: [돌리기]는 고르는 중에도 눌림 = 예전 것 고르고 돌리기 (왼쪽 그대로, 오른쪽만 새 결과. roll_block → main이 choose(예전 것) → try_roll)
 ## 확률·비용은 scripts/core/setting.gd 값을 그대로 보여 준다. 버튼은 신호만 → main.gd → Setting.try_roll / choose
 ## 부품·옵션·등급 이름은 번역 파일 키 SETTING_PART_<ID>, SETTING_OPT_<ID>, SETTING_GRADE_<등급> (id는 balance.json)
 ## v7b: 네 번째 부품 터보. 대리점 + 엔진 단계 둘 다 걸린 부품은 잠긴 동안(창업 전·창업 뒤 +10 전 모두) 버튼은 이름만 + 아래 줄 "터보 · 대리점 + 엔진 +10에 열려요",
@@ -39,8 +40,8 @@ var truck := 0   ## 고른 트럭 번호 (shop.gd 트럭 고르기가 넣음. 0 
 var selected := ""          ## 고른 부품 id (처음 refresh 때 첫 부품)
 var part_buttons := {}      ## 부품 id → Button (가게 탭 줄. shop.gd가 넣음)
 var roll_button: Button
-var keep_button: Button     ## 예전 것 쓰기
-var take_button: Button     ## 새 것 쓰기
+var old_box: PanelContainer ## 고르는 화면 왼쪽 박스 (지금 쓰는 것). 누르면 예전 것으로
+var new_box: PanelContainer ## 오른쪽 박스 (새로 나온 것). 누르면 새 것으로
 
 var _lock_note: Label       ## 부품 버튼 아래 "타이어·휠 · 대리점을 차리면 열려요" (잠긴 부품이 있을 때만, 고르는 동안은 숨김)
 var _grade: Label           ## "적재함 · 스트리트" (등급 색)
@@ -60,6 +61,7 @@ var _new_grade: Label
 var _new_lines: VBoxContainer
 var _result := ""          ## 결과 한마디 (가게 대화창에 뜬 글)
 var _busy := false          ## 돌리기 뜸 중
+var _choose_locked := false ## 뜸·강화 중엔 박스를 눌러도 아무 일 없음
 var _scale := 1.0
 var _font_sizes := {}       ## 글자 → 배수 곱하기 전 크기
 
@@ -83,14 +85,13 @@ func _ready() -> void:
 	roll_button.pressed.connect(func(): roll_pressed.emit(selected))
 	_wait = _label(self, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
 
-	# 고르는 화면: 왼쪽 = 지금 쓰는 것, 오른쪽 = 새로 나온 것
+	# 고르는 화면: 왼쪽 박스 = 지금 쓰는 것, 오른쪽 박스 = 새로 나온 것
 	_choose = HBoxContainer.new()
 	add_child(_choose)
-	var old_col := _box(_choose)
-	var new_col := _box(_choose)
-	for col in [old_col, new_col]:
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.size_flags_stretch_ratio = 1.0
+	old_box = _choice_box(false)
+	new_box = _choice_box(true)
+	var old_col: VBoxContainer = old_box.get_child(0)
+	var new_col: VBoxContainer = new_box.get_child(0)
 	_old_title = _label(old_col, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_new_title = _label(new_col, Feel.PANEL_SMALL_SIZE, Feel.COLOR_SETTING_NEW)
 	_old_grade = _label(old_col, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
@@ -99,10 +100,6 @@ func _ready() -> void:
 	_new_grade.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_old_lines = _box(old_col)
 	_new_lines = _box(new_col)
-	keep_button = _button(old_col, "")
-	take_button = _button(new_col, "")
-	keep_button.pressed.connect(func(): choose_pressed.emit(selected, false))
-	take_button.pressed.connect(func(): choose_pressed.emit(selected, true))
 	_choose.visible = false
 
 	retranslate()
@@ -113,8 +110,6 @@ func _ready() -> void:
 func retranslate() -> void:
 	roll_button.text = tr("SETTING_ROLLING" if _busy else "SETTING_ROLL")
 	_old_title.text = tr("SETTING_OLD")
-	keep_button.text = tr("SETTING_KEEP")
-	take_button.text = tr("SETTING_TAKE")
 
 
 ## 크기 배수 (1 = v0 패널). shop.gd가 같이 부른다
@@ -125,12 +120,26 @@ func set_ui_scale(s: float) -> void:
 	add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
 	_choose.add_theme_constant_override("separation", int(roundf(Feel.SETTING_COLUMN_GAP * s)))
 	_roll_row.add_theme_constant_override("separation", int(roundf(Feel.SETTING_COLUMN_GAP * s)))
+	for box: PanelContainer in [old_box, new_box]:
+		var st: StyleBoxFlat = box.get_theme_stylebox("panel")
+		st.set_content_margin_all(Feel.SETTING_BOX_PAD * s)
+		st.set_border_width_all(_px(Feel.PANEL_BORDER))
+		st.set_corner_radius_all(_px(Feel.PANEL_RADIUS))
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", _px(_font_sizes[c]))
 
 
 func is_busy() -> bool:
 	return _busy
+
+
+## 트럭 i의 부품을 지금 [돌리기] 할 수 없는 이유 (NONE = 됨). U9: 고르는 중에도 돌리기 = 예전 것 고르고 돌리기라서,
+## 계산 쪽 block_reason이 PENDING이면 예전 것을 골랐을 때처럼 돈만 다시 봄 (비용은 지금 등급 그대로)
+static func roll_block(s: GameState, b: Balance, i: int, part: String) -> Setting.Block:
+	var block := Setting.block_reason(s, b, i, part)
+	if block != Setting.Block.PENDING:
+		return block
+	return Setting.Block.NO_MONEY if s.money < Setting.roll_cost(b, s.truck(i).part(part)["grade"], s) else Setting.Block.NONE
 
 
 ## 부품 고르기 (버튼 클릭 또는 main.gd가 고르다 만 부품을 열 때)
@@ -267,13 +276,10 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 
 	var cost := Setting.roll_cost(b, grade, s)
 	_cost.text = tr("GARAGE_COST") % Fmt.money(cost)
-	var block := Setting.block_reason(s, b, truck, selected)
-	match block:
-		Setting.Block.NO_MONEY:
-			_wait.text = tr("SETTING_SHORT") % [Fmt.money(cost - s.money), Fmt.wait_text(Economy.seconds_to_afford(cost, s.money, Company.hourly_net(b, s)))]
-		Setting.Block.PENDING:
-			_wait.text = tr("SETTING_PENDING")
-	_wait.visible = block == Setting.Block.NO_MONEY or block == Setting.Block.PENDING
+	var block := roll_block(s, b, truck, selected)
+	if block == Setting.Block.NO_MONEY:
+		_wait.text = tr("SETTING_SHORT") % [Fmt.money(cost - s.money), Fmt.wait_text(Economy.seconds_to_afford(cost, s.money, Company.hourly_net(b, s)))]
+	_wait.visible = block == Setting.Block.NO_MONEY
 	roll_button.disabled = block != Setting.Block.NONE or locked or _busy
 
 	# 고르는 화면: 예전 상태가 "줄 없음"(처음)이어도 같은 모양
@@ -284,7 +290,7 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	_lines.visible = pending == null
 	_chances.visible = pending == null   # 고르는 동안은 자리를 아낌
 	_effect.visible = pending == null and _effect.text != ""
-	_cost.visible = pending == null
+	_choose_locked = locked or _busy
 	if pending != null:
 		var new_grade: int = pending["grade"]
 		_old_grade.text = grade_name(grade)
@@ -294,8 +300,6 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		_new_grade.text = grade_name(new_grade)
 		_new_grade.add_theme_color_override("font_color", Feel.SETTING_GRADE_COLORS[new_grade])
 		_show_lines(_new_lines, b, new_grade, pending["lines"])
-		keep_button.disabled = locked or _busy
-		take_button.disabled = locked or _busy
 
 
 ## 줄 글자들을 box에 (모자라면 글자를 더 만들고, 남으면 숨김). 줄이 없으면 "줄 없음"
@@ -320,6 +324,29 @@ func _show_lines(box: VBoxContainer, b: Balance, grade: int, lines: Array) -> vo
 
 func _px(base: float) -> int:
 	return maxi(1, int(roundf(base * _scale)))
+
+
+## 고르는 박스 하나 (테두리 네모 + 안에 세로 줄). 안의 글자는 마우스를 안 받아서 박스 어디를 눌러도 됨
+func _choice_box(take_new: bool) -> PanelContainer:
+	var box := PanelContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var st := StyleBoxFlat.new()
+	st.bg_color = Feel.COLOR_SETTING_BOX_BG
+	st.border_color = Feel.COLOR_PANEL_BORDER
+	box.add_theme_stylebox_override("panel", st)
+	box.mouse_entered.connect(func(): st.border_color = Feel.COLOR_STAR)
+	box.mouse_exited.connect(func(): st.border_color = Feel.COLOR_PANEL_BORDER)
+	box.gui_input.connect(_on_box_input.bind(take_new))
+	_choose.add_child(box)
+	_box(box).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return box
+
+
+func _on_box_input(e: InputEvent, take_new: bool) -> void:
+	var mb := e as InputEventMouseButton
+	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _choose_locked:
+		choose_pressed.emit(selected, take_new)
 
 
 func _box(parent: Node) -> VBoxContainer:

@@ -1,6 +1,6 @@
 ## v4 U1 완료 기준 자동 확인: 차고 [세팅] 칸 (세팅 돌리기). 진짜 게임 화면(main.tscn)에 진짜 키·클릭을 넣어서 확인한다.
 ## ① 적재함·ECU, +4에서 ECU 잠김 (버튼은 이름만 + 잠김 줄 "ECU · 엔진 +5에 열려요", v9 U5), +5에서 열림
-## ② 돌리기 → 돈이 roll_cost만큼 줄고 예전 것 / 새 것 고르는 화면, 고르기 전엔 돌리기 버튼 꺼짐
+## ② 돌리기 → 돈이 roll_cost만큼 줄고 예전 것 / 새 것 고르는 박스 두 개, 돌리기 버튼은 그대로 켜짐 (v10c U9: 고르지 않고 다시 돌리기)
 ## ③ 새 것 / 예전 것을 고르면 줄·등급 글자가 그대로 반영
 ## ④ "천장 n/N"이 돌릴 때마다 오르고 등급업 뒤 새 등급 기준으로. 등급업·천장 도달 알림
 ## ⑤ 등급업 확률·옵션별 확률 글자 = Setting.up_chance·option_chances
@@ -135,7 +135,7 @@ func _run() -> void:
 	_report(short_ok and m.state.money == cost0 - 1234 and t.part("cargo_box")["pending"] == null,
 			"⑥ 돈이 %s원 모자라면 돌리기 버튼 꺼짐 + '%s', 눌러도 안 돌아감" % [Fmt.money(1234), st._wait.text])
 
-	# ② 돌리기 → 돈 −roll_cost, 고르는 화면, 돌리기 버튼 꺼짐  ⑧ 돌린 직후 저장
+	# ② 돌리기 → 돈 −roll_cost, 고르는 화면, 돌리기 버튼은 켜짐 (U9)  ⑧ 돌린 직후 저장
 	m.state.money = RICH
 	await _frames(3)
 	m.suspense_scale = 0.1
@@ -145,15 +145,15 @@ func _run() -> void:
 	await _until_rolled(m)
 	await _frames(3)
 	var cp: Dictionary = t.part("cargo_box")
-	_report(in_suspense and m.state.money == RICH - cost0 and cp["pending"] != null and st._choose.visible and st.roll_button.disabled
-			and st._wait.text == tr("SETTING_PENDING"),
-			"② 돌리기 → 돈 −%s원 (roll_cost), 고르는 화면이 뜸, 돌리기 버튼 꺼짐 '%s'" % [Fmt.money(RICH - m.state.money), st._wait.text])
+	_report(in_suspense and m.state.money == RICH - cost0 and cp["pending"] != null and st._choose.visible and not st.roll_button.disabled
+			and not st._wait.visible,
+			"② 돌리기 → 돈 −%s원 (roll_cost), 고르는 화면이 뜸, 돌리기 버튼은 켜짐 (U9)" % Fmt.money(RICH - m.state.money))
 	var saved_roll = _saved_part("cargo_box", b)
 
 	# ③ 새 것 고르기 → 줄·등급 글자 반영. 처음(줄 없음)도 고르는 화면에 "줄 없음"
 	var first_old_text: String = st._old_lines.get_child(0).text
 	var pending: Dictionary = cp["pending"].duplicate(true)
-	_click(st.take_button.get_global_rect().get_center())
+	_click(st.new_box.get_global_rect().get_center())
 	await _frames(3)
 	var took_ok: bool = cp["pending"] == null and cp["grade"] == pending["grade"] and cp["lines"] == pending["lines"] \
 			and _shown_ok(st, b, pending["grade"], pending["lines"]) and not st._choose.visible
@@ -164,7 +164,7 @@ func _run() -> void:
 	_click(st.roll_button.get_global_rect().get_center())
 	await _until_rolled(m)
 	await _frames(3)
-	_click(st.keep_button.get_global_rect().get_center())
+	_click(st.old_box.get_global_rect().get_center())
 	await _frames(3)
 	var kept_ok: bool = cp["pending"] == null and cp["grade"] == before_grade and cp["lines"] == before_lines \
 			and _shown_ok(st, b, before_grade, before_lines)
@@ -188,7 +188,7 @@ func _run() -> void:
 		await _frames(3)
 		if cp["pending"]["grade"] > g:
 			ceil_ok = ceil_ok and st.result_text().contains("등급업") and st._new_title.text.contains(tr("SETTING_GRADE_UP"))
-			_click(st.take_button.get_global_rect().get_center())
+			_click(st.new_box.get_global_rect().get_center())
 			await _frames(3)
 			ceil_ok = ceil_ok and st._up.text.contains("천장 0/%d" % Setting.ceiling(b, g + 1))
 			upgraded = true
@@ -196,7 +196,7 @@ func _run() -> void:
 			break
 		ceil_ok = ceil_ok and st._up.text.contains("천장 %d/%d" % [n + 1, Setting.ceiling(b, g)])
 		steps += 1
-		_click(st.keep_button.get_global_rect().get_center())
+		_click(st.old_box.get_global_rect().get_center())
 		await _frames(3)
 	# 천장 도달: ECU 순정 카운터를 천장 바로 앞으로 두고 돌리면 무조건 등급업 + "천장 도달" 알림
 	t.part("ecu")["counters"][0] = Setting.ceiling(b, 0) - 1
@@ -219,7 +219,7 @@ func _run() -> void:
 	t = m.state.truck(0)
 	_report(t.part("ecu")["pending"] != null and p.building == "tuning" and p.current_tab() == "ecu" and st.selected == "ecu" and st._choose.visible,
 			"⑦ 고르는 화면에서 껐다 켜도 [세팅] 칸 ECU 고르는 화면이 다시 뜸")
-	_click(st.take_button.get_global_rect().get_center())
+	_click(st.new_box.get_global_rect().get_center())
 	await _frames(3)
 
 	# ⑪ 잡옵 줄: 수치 없이 이름만, 회색

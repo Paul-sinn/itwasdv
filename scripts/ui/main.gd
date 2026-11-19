@@ -78,6 +78,7 @@ const Village = preload("res://scripts/ui/village.gd")
 const DesktopWindow = preload("res://scripts/ui/desktop_window.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
 const Shop = preload("res://scripts/ui/shop.gd")
+const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const ReturnPopup = preload("res://scripts/ui/return_popup.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 const CallDialog = preload("res://scripts/ui/call_dialog.gd")
@@ -364,7 +365,8 @@ func _layout() -> void:
 	village.picture.visible = full and view == View.VILLAGE
 	village.visible = full and view == View.VILLAGE
 	panel.picture.visible = full and view == View.SHOP
-	panel.visible = full and view == View.SHOP
+	panel.visible = full and view == View.SHOP and not panel.intro   # U9: 잡담 중엔 메뉴 판 없음 (대화창만)
+	panel.dialog.visible = full and view == View.SHOP
 	small_button.visible = full
 	settings_button.visible = full
 	to_village_button.visible = full and view == View.DRIVE
@@ -464,7 +466,7 @@ func _process(delta: float) -> void:
 		npc_dialog.visible = false   # 날이 바뀌어 NPC가 떠남
 	village.set_office(Company.stage(state) >= GameState.AGENCY)
 	town.set_rank(Company.rank(balance, state))
-	if panel.visible:
+	if panel.dialog.visible:   # 가게 화면 (잡담 중에도: 이벤트 NPC 도형)
 		panel.refresh(balance, state)
 	if popup.visible:
 		_place_popup()
@@ -999,15 +1001,18 @@ func _on_spare_pressed() -> void:
 
 ## [돌리기]: 짧은 뜸 → 굴리기(setting.gd) → 예전 것 / 새 것 고르는 화면 → 저장
 ## 굴리기는 뜸이 끝난 뒤에 한다 (뜸 동안 꺼도 돈이 안 빠짐)
+## U9: 고르지 않고 다시 돌리면 = 예전 것 고르고 돌리기 (계산 쪽은 고르는 중이면 안 돌려서, 뜸 뒤에 choose(예전 것) → try_roll)
 func _on_roll_pressed(part: String) -> void:
 	var i := panel.truck   # 누른 순간 고른 트럭
-	if enhancing or rolling or Setting.block_reason(state, balance, i, part) != Setting.Block.NONE:
+	if enhancing or rolling or SettingTab.roll_block(state, balance, i, part) != Setting.Block.NONE:
 		return
 	rolling = true
 	panel.setting.begin_suspense()
 	await get_tree().create_timer(Feel.SETTING_SUSPENSE * suspense_scale, true, false, true).timeout   # 진짜 시간
 
 	i = mini(i, state.trucks.size() - 1)   # 뜸 동안 F3(처음부터)이면 트럭이 줄어듦
+	if SettingTab.roll_block(state, balance, i, part) == Setting.Block.NONE:   # 돌릴 수 있을 때만 (못 돌리면 새 결과를 버리지 않음)
+		Setting.choose(state, i, part, false)   # 고르는 중이 아니면 아무 일 없음
 	var before: int = state.truck(i).part(part)["grade"]
 	var r := Setting.try_roll(state, balance, i, part, rng)
 	panel.setting.end_suspense()
@@ -1151,6 +1156,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mouse != null and not mouse.pressed and mouse.button_index == MOUSE_BUTTON_RIGHT:
 			get_viewport().set_input_as_handled()
 			screen.open_menu_at_mouse()
+			return
+	elif view == View.SHOP and panel.intro:
+		# U9 가게 잡담 중: Enter·Space·클릭 → 용건 멘트 + 메뉴 판 (Esc는 아래에서 한 단계 뒤로, [뒤로]·[설정]·[작게]는 버튼이 먼저 가져감)
+		var k := event as InputEventKey
+		if (mouse != null and mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT) \
+				or (k != null and k.pressed and not k.echo and k.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]):
+			panel.skip_talk()
+			get_viewport().set_input_as_handled()
 			return
 	elif view == View.VILLAGE:
 		# 마을: 건물에 마우스 올리면 빛남 + 이름표, 누르면 그 건물 화면. 길·빈 곳은 눌러도 아무 일 없음
