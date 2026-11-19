@@ -71,58 +71,60 @@ static func bands(travel: float) -> Array:
 
 
 ## 지금 보이는 길가 물체들 [종류, 거리 z, 옆 자리, 번호(색 고르기), edge(item_rect)], 먼 것부터 (그리는 순서). travel = 지금까지 달린 거리.
-## 맵 "edges"(U6 시골)가 있으면 길 바로 옆 이어지는 조각(edge_row)도 같이
+## ROADSIDE_FAR_Z보다 멀면 안 그림 (U8). 레일(맵 "edges")이 있는 맵은 안쪽 끝이 옆 자리 (edge = 옆 자리 부호 → 레일 바깥으로 뻗음)
 static func roadside(route: String, travel: float) -> Array:
 	var m := map(route)
 	var out := []
 	for row: Array in m["sides"]:
 		var every: float = row[2]
+		var edge := signf(row[1]) if m.has("edges") else 0.0
 		var k := ceili((travel + Feel.ROAD_NEAR_CLIP - row[3]) / every)
-		while row[3] + k * every - travel <= far():
-			out.append([row[0], row[3] + k * every - travel, row[1], k, 0.0])
+		while row[3] + k * every - travel <= minf(Feel.ROADSIDE_FAR_Z, far()):
+			out.append([row[0], row[3] + k * every - travel, row[1], k, edge])
 			k += 1
-	for row: Array in m.get("edges", []):
-		out.append_array(edge_row(row[1], row[0], travel, m.get("full_z", 1.0)))
 	out.sort_custom(func(a, b): return a[1] > b[1])
 	return out
 
 
-## v10b U6 (배달할 곳이 다가오게 + 길가 다듬기) -----------------------------
+## v10b U8 레일 ----------------------------------------------------------
 
-## 길 바로 옆 이어지는 조각 한 줄 (시골 가드레일·울타리·돌담): 안쪽 끝이 옆 자리 side에 붙고 바깥으로 뻗음 (edge = side 부호).
-## 종류는 EDGE_SECTION 거리마다 kinds를 번갈아. 자리는 EDGE_STEP 간격 촘촘한 자리 k 중 edge_level(z)의 배수만:
-## 가까우면 촘촘, 멀면 듬성 (멀수록 화면에서 좁아지니까). 단계가 거리에 따라 안 줄어서(단조) 이웃 조각이 늘 위아래로 닿음 (확인 ⑲)
-static func edge_row(kinds: Array, side: float, travel: float, full: float) -> Array:
-	var h := INF   # 가장 낮은 조각 (단계 64) 높이로 간격을 잡음
-	for kind: String in kinds:
-		h = minf(h, Feel.ROAD_ITEM_SIZE[kind].y)
-	var d0 := Feel.EDGE_STEP
+## 레일 한 줄의 구간들 [종류, 가까운 쪽 z, 먼 쪽 z, 번호(구역)], 가까운 것부터. 종류는 EDGE_SECTION 거리마다 kinds를 번갈아,
+## 구역 하나는 rail_count개 구간으로 딱 나눔 → 이웃 구간 끝이 같은 거리라 맞닿고 안 겹침 (확인 ⑲)
+static func rail(kinds: Array, travel: float) -> Array:
+	var s := Feel.EDGE_SECTION
 	var out := []
-	var k := ceili((travel + Feel.ROAD_NEAR_CLIP) / d0)
-	while k * d0 - travel <= far():
-		var z := k * d0 - travel
-		var lv := edge_level(z, h, full)
-		if posmod(k, lv) != 0:   # 이 단계의 다음 배수로 (사이 자리는 단계가 더 크거나 같아서 어차피 안 그림)
-			k += lv - posmod(k, lv)
-			continue
-		out.append([kinds[posmod(floori(k * d0 / Feel.EDGE_SECTION), kinds.size())], z, side, k, signf(side)])
-		k += lv
+	var j := floori((travel + Feel.ROAD_NEAR_CLIP) / s)
+	while j * s - travel <= far():
+		var kind: String = kinds[posmod(j, kinds.size())]
+		var n := rail_count(kind)
+		for i in n:
+			var zn := j * s + s * i / n - travel
+			var zf := j * s + s * (i + 1) / n - travel
+			if zf >= Feel.ROAD_NEAR_CLIP and zn <= far():
+				out.append([kind, zn, zf, j])
+		j += 1
 	return out
 
 
-## 이어지는 조각 간격 단계 (2의 거듭제곱, 최대 64): 간격 L × EDGE_STEP가 앞(가까운) 조각이 위아래로 닿는 간격 안인 가장 큰 L.
-## 닿는 간격은 넉넉한 아래 한계 = (앞 조각 높이 h × EDGE_REACH, 크기 단계가 내려가기 전부터 미리 줄이고 1칸 뺀 것) × z² ÷ B (B = 1/z 1만큼이 화면 몇 칸).
-## 이 한계가 거리에 따라 늘기만 해서 단계도 늘기만 함 → 이웃 사이는 늘 앞 조각 키 안
-static func edge_level(z: float, h: float, full: float) -> int:
-	var b := (float(Feel.SMALL_CANVAS.y) - Feel.HORIZON_Y) / (1.0 - 1.0 / far())   # 두 캔버스 높이는 같음 (270)
-	var lv := 1
-	while lv < 64:
-		var s := 2.0 * lv * Feel.EDGE_STEP
-		var zn := z - s   # 앞 조각이 있을 수 있는 가장 가까운 곳
-		if zn <= 0.0 or s > (h * Feel.EDGE_REACH * minf(1.0, full / (2.0 * zn)) - 1.0) * zn * zn / b:
-			break
-		lv *= 2
-	return lv
+## 구역(EDGE_SECTION) 하나에 들어가는 구간 수: 구간 길이가 그림 폭/높이 × EDGE_DEPTH에 가장 가깝게 (몇 %만 늘거나 줄음)
+static func rail_count(kind: String) -> int:
+	var size: Vector2 = Feel.ROAD_ITEM_SIZE[kind]
+	return maxi(1, roundi(Feel.EDGE_SECTION / (size.x / size.y * Feel.EDGE_DEPTH)))
+
+
+## 거리 z에서 레일 높이 (캔버스 칸): 그림 높이 × EDGE_FULL_Z / z (멀수록 작게, 정수로 안 나눔)
+static func rail_height(kind: String, z: float) -> float:
+	return Feel.ROAD_ITEM_SIZE[kind].y * Feel.EDGE_FULL_Z / z
+
+
+## 레일 구간 하나의 사다리꼴 [가까운 바닥, 먼 바닥, 먼 위, 가까운 위] (캔버스): 바닥은 옆 자리 side 줄, 위는 그 거리 높이만큼 위 (커브를 따라)
+static func rail_quad(kind: String, zn: float, zf: float, side: float, canvas: Vector2, bend := 0.0) -> PackedVector2Array:
+	var a := project(zn, side, canvas, bend)
+	var b := project(zf, side, canvas, bend)
+	return PackedVector2Array([a, b, b - Vector2(0, rail_height(kind, zf)), a - Vector2(0, rail_height(kind, zn))])
+
+
+## v10b U6 (배달할 곳이 다가오게 + 길가 다듬기) -----------------------------
 
 
 ## 다음에 설 곳 (lap_stop_progress 값): 곳 번호 h (연속 배송으로 안 서는 곳은 건너뜀), 마지막 곳 뒤 돌발 휴게소는 n + 0.5, 없으면 −1.
