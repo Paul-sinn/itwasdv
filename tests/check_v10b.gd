@@ -17,7 +17,7 @@
 ## ⑮ 그림 파일: 있는 것은 그림, 없는 것은 도형 (파일마다. 하늘 띠·길가 6종·트럭. v10c U2: 주택가·고속도로는 하늘 띠만 그림)
 ## ⑯ 기존 확인 전부는 이 파일 밖 (run_tests + check_*.gd)
 ## U6 (배달할 곳이 다가오게 + 길가 다듬기): ⑰ 구간 진행 0 → 1에서 서는 곳 거리가 단조로 줄어 1에서 트럭 깊이(U14), 화면 자리도 지평선 → 트럭 옆으로 단조
-##   (+ 게임 화면: 다가오는 곳 = Road.stop_z(남은 몫), 섰다 떠나면 뒤로 흐름)
+##   (U14b: 거리 = 트럭 깊이 + (곳 − 진행) × 구간 길이, 거리에 고르게. 게임 화면: 다음 곳도 미리, 섰다 떠나면 땅과 같이 뒤로)
 ## ⑱ phase가 stop(돌발은 incident)이 된 프레임에 서는 곳이 서는 자리(U14: 트럭 깊이 = 보이는 바퀴 바닥 줄)에: 시골 집·고속도로 창고·휴게소·주택가 연속 배송 옆집 (옆집은 다가올 때도 같이)
 ## ⑲ (U8로 바꿈) 시골 레일(가드레일·울타리·돌담): 이웃 구간이 맞닿고 안 겹침 (틈·겹침 0~1칸), 구간 길이 = 그림 폭/높이 × EDGE_DEPTH (±5%),
 ##   가까운 끝~지평선까지 이어짐 (180·480, 커브 −1·0·1)
@@ -29,6 +29,7 @@
 ## v10c U14 (길가 물건이 다가오는 방식): ㉙ 물건 하나를 지평선 → 화면 밖까지 0.05씩: 크기가 단조롭게 커지고 한 걸음에 크게 안 뜀,
 ##   트럭 깊이에서 = 원본 크기 ±1, 그린 크기 ÷ 그 줄 길 폭 = 일정 (180·480) ㉚ 바탕 그림 = 바로 위 단계 (25/50/원본) ㉛ 묶음·그림자도 제 거리 비율
 ## ㉜ 설 때 서는 집 발밑 y = 보이는 트럭 바닥 y ±2 (180·480) ㉝ 풀·길 줄무늬가 달린 거리만큼 흐르고 설 때 멈춤, 두 색 차이가 보임
+## v10c U14b: ㉞ 땅 거리 = (끝낸 구간 + 진행) × 구간 길이 하나로 줄무늬·길가 물건·서는 집이 같이 옴, 구간·바퀴가 바뀔 때 안 튐, 설 때 다 멈춤
 ## 게임 상태는 Engine.time_scale = 0으로 멈추고 lap_clock을 Trip.phase가 원하는 값이 되는 곳에 놓음 (그림만 보는 확인)
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1)
 ##
@@ -201,7 +202,7 @@ func _run() -> void:
 
 	_stops_pure()
 	await _stops_game()
-	_report("⑰ 구간 진행 0 → 1: 서는 곳 거리 %s → 트럭 깊이 %.3f로 단조, 화면 y 지평선 → 트럭 옆 단조 (게임 화면 = Road.stop_z, 떠나면 뒤로 흐름)" % [Feel.STOP_FROM_Z, m.town.picture.near_z()])
+	_report("⑰ (U14b) 서는 곳 거리 = 트럭 깊이 %.3f + (곳 − 진행) × 구간 길이: 거리에 고르게 줄어 진행 1에서 트럭 깊이, 다음 곳은 구간 길이 뒤에 미리, 떠나면 땅과 같이 뒤로. 구간 길이 = lap ÷ (곳 + 1), 땅 빠르기 1·2·3·3·3배 (움직임 줄이기 1배)" % m.town.picture.near_z())
 	await _arrivals()
 	_report("⑱ 섰을 때 그 프레임에 서는 곳이 트럭 깊이: 시골 집·고속도로 창고·휴게소(졸음운전)·주택가 연속 배송 옆집 (트럭 깊이 + CHAIN_GAP, 다가올 때도 같이)")
 	_edges()
@@ -230,6 +231,8 @@ func _run() -> void:
 	_report("㉜ (U14) 설 때 서는 집 발밑 y = 보이는 트럭 바닥 y ±2, 그때 집 = 원본 크기 (180·480)")
 	await _stripes()
 	_report("㉝ (U14) 풀·길 줄무늬: 달린 거리만큼 같이 다가옴 (짝수 띠 = 밝은 풀, 띠마다 회색 두 가지), 설 때 멈추고 달리면 흐름, 풀 두 색 차이 0.04~0.07")
+	await _one_ground()
+	_report("㉞ (U14b) 땅 거리 하나: 줄무늬·길가 물건·서는 집이 같은 만큼 옴 (±2%), 구간·바퀴가 바뀔 때 안 튐, 섰을 때 다음 집이 구간 길이 뒤에 미리, 정차 동안 다 그대로, 가장 빠를 때 한 프레임 < 줄무늬 띠 반")
 	_check(_no_text_in_canvas().is_empty(), "캔버스 안에 글자·버튼: %s" % [_no_text_in_canvas()])
 	_report("㉘ (U12) 그림 층에 글자 0 (그림자·어깨·나무 줄 들어간 뒤)")
 
@@ -562,7 +565,8 @@ func _incidents() -> void:
 	await _put("drive")
 	await _put("incident")
 	var bubble: Label = m.town._bubble
-	_check(pic.acts.has("rest") and pic._stop_kind == "rest", "졸음운전 돌발인데 휴게소 그림이 없음: %s / %s" % [pic.acts, pic._stop_kind])
+	var rest_now: Array = pic.stops_shown.filter(func(x): return x[0] == "rest" and x[2] == "stop")
+	_check(pic.acts.has("rest") and rest_now.size() == 1, "졸음운전 돌발인데 휴게소 그림이 없음: %s / %s" % [pic.acts, pic.stops_shown])
 	_check(bubble.is_visible_in_tree() and bubble.text == "잠깐 쉬어갈게요" and m.canvas_rect.encloses(bubble.get_global_rect()),
 			"휴게소 말풍선 '%s' 보임 %s, 캔버스 안 %s" % [bubble.text, bubble.is_visible_in_tree(), m.canvas_rect.encloses(bubble.get_global_rect())])
 	_canvas_texts = _no_text_in_canvas()
@@ -642,32 +646,32 @@ func _round_trips() -> void:
 # ---------------- ⑰⑱⑲⑳ U6 ----------------
 
 func _stops_pure() -> void:
-	var small := Vector2(Feel.SMALL_CANVAS)
-	var near := Road.truck_z(Feel.TRUCK_REAR_BOTTOM)
-	_check(Feel.STOP_FROM_Z <= Road.far() and Feel.STOP_FROM_Z > near, "STOP_FROM_Z %s가 지평선(%s) 밖이거나 트럭 깊이보다 가까움" % [Feel.STOP_FROM_Z, Road.far()])
-	_check(is_equal_approx(Road.stop_z(0.0, near), near) and is_equal_approx(Road.stop_z(1.0, near), Feel.STOP_FROM_Z), "남은 몫 0 → %s, 1 → %s" % [Road.stop_z(0.0, near), Road.stop_z(1.0, near)])
-	_check(Road.stop_z(1.01, near) == INF and Road.stop_z(-0.1, near) == INF, "남은 몫 0~1 밖인데 보임")
-	_check(Road.row_y(Road.stop_z(1.0, near), 270.0) - Feel.HORIZON_Y < 3.0, "처음 나타나는 자리 y %s가 지평선 %s에서 멂" % [Road.row_y(Road.stop_z(1.0, near), 270.0), Feel.HORIZON_Y])
-	var last := [INF, -INF, -INF]   # 거리, 화면 y, 화면 x (오른쪽 길가)
-	for i in 101:
-		var f := i / 100.0   # 구간 진행 (lap_stop_progress 소수 부분)
-		var z := Road.stop_z(Road.stop_left(2.0 + f, 20, PackedByteArray(), false), near)   # 3번 곳으로 가는 중
-		var at := Road.project(z, Feel.STOP_SIDE, small)
-		if i < 100:
-			_check(z < last[0] and at.y > last[1] and at.x > last[2], "진행 %.2f: 거리 %s·y %s·x %s가 단조가 아님 (앞 %s)" % [f, z, at.y, at.x, last])
-		last = [z, at.y, at.x]
-	# 진행 1 = 다음 곳 번호에 닿음 (그 순간 phase가 stop): 남은 몫 0 → 트럭 깊이
-	_check(is_equal_approx(Road.stop_z(Road.stop_left(3.0 - 1e-9, 20, PackedByteArray(), false), near), near), "진행 1인데 트럭 깊이가 아님")
-	# 다음에 설 곳: 연속 배송으로 안 서는 곳은 건너뜀, 마지막 곳 뒤는 졸음운전 휴게소(n + 0.5)만, 없으면 −1
+	var lap: float = Feel.ROAD_MAPS["town"]["lap"]
+	# U14b 구간 길이 = lap ÷ (서는 곳 + 1), 진짜 배수가 화면 배수(3배 상한, 움직임 줄이기 1배)를 넘으면 그만큼 짧게
+	_check(is_equal_approx(Road.leg_length(lap, 20, 1.0, 1.0), lap / 21.0) and is_equal_approx(Road.leg_length(lap, 20, 3.0, 3.0), lap / 21.0)
+			and is_equal_approx(Road.leg_length(lap, 20, 6.0, 6.0), lap / 42.0) and is_equal_approx(Road.leg_length(lap, 20, 1.0, 3.0), lap / 63.0)
+			and is_equal_approx(Road.leg_length(lap, 40, 1.0, 1.0), lap / 41.0), "구간 길이 %s / %s / %s / %s" % [Road.leg_length(lap, 20, 1.0, 1.0),
+			Road.leg_length(lap, 20, 3.0, 3.0), Road.leg_length(lap, 20, 6.0, 6.0), Road.leg_length(lap, 20, 1.0, 3.0)])
+	# 땅 빠르기 = 구간 길이 ÷ 구간 초, 구간 초 ∝ 1 ÷ 진짜 배수 → 구간 길이 × 진짜 배수 ∝ 1·2·3·3·3배 (UI_PLAN 3.4), 움직임 줄이기면 늘 1배
+	for mult: float in [1.0, 2.0, 3.0, 6.0, 24.8]:
+		var base := Road.leg_length(lap, 20, 1.0, 1.0)
+		_check(is_equal_approx(Road.leg_length(lap, 20, mult, mult) * mult / base, minf(mult, 3.0))
+				and is_equal_approx(Road.leg_length(lap, 20, minf(mult, 1.0), mult) * mult / base, 1.0),
+				"배수 %s: 땅 빠르기 %s배 (기대 %s), 움직임 줄이기 %s배" % [mult, Road.leg_length(lap, 20, mult, mult) * mult / base, minf(mult, 3.0),
+				Road.leg_length(lap, 20, minf(mult, 1.0), mult) * mult / base])
+	# 서는 곳 목록: 연속 배송 곳은 빼고 앞 곳에 옆집, 졸음운전 바퀴 휴게소 n + 0.5, 복귀 길에서 다음 바퀴 곳 미리, 싣는 중(진행 0)에 1·2번 곳
 	var chain := PackedByteArray([0, 1, 0, 0])   # 곳 2는 곳 1에서 같이
-	_check(Road.stop_at(0.3, 4, chain, false) == 1.0 and Road.stop_at(1.0, 4, chain, false) == 3.0 and is_equal_approx(Road.stop_left(1.0, 4, chain, false), 2.0),
-			"연속 배송 곳을 안 건너뜀: %s / %s" % [Road.stop_at(1.0, 4, chain, false), Road.stop_left(1.0, 4, chain, false)])
-	_check(Road.stop_at(4.2, 4, chain, true) == 4.5 and is_equal_approx(Road.stop_left(4.25, 4, chain, true), 0.5) and Road.stop_at(4.2, 4, chain, false) == -1.0
-			and Road.stop_at(4.5, 4, chain, true) == -1.0, "복귀 길 휴게소가 틀림")
-	_check(Road.stop_at(0.0, 4, PackedByteArray(), false) == 1.0 and is_equal_approx(Road.stop_left(0.0, 4, PackedByteArray(), false), 1.0), "싣는 중(진행 0)에 첫 곳이 지평선 쪽이 아님")
+	var a := Road.stop_places(0.3, 4, chain, false, 0.5, 3.0)
+	_check(a == [[1.0, "stop", true], [3.0, "stop", false]], "연속 배송 곳을 안 건너뜀: %s" % [a])
+	var r := Road.stop_places(4.2, 4, chain, true, 0.5, 3.0)
+	_check(r == [[4.0, "stop", false], [4.5, "rest", false], [6.0, "stop", false], [7.0, "stop", false]], "복귀 길 휴게소·다음 바퀴 곳이 틀림: %s" % [r])
+	_check(Road.stop_places(4.2, 4, chain, false, 0.5, 3.0) == [[4.0, "stop", false], [6.0, "stop", false], [7.0, "stop", false]], "졸음운전 아닌데 휴게소")
+	_check(Road.stop_places(0.0, 4, PackedByteArray(), false, 0.5, 2.0) == [[1.0, "stop", false], [2.0, "stop", false]], "싣는 중에 1·2번 곳이 안 보임")
+	_check(Road.stop_places(2.6, 4, PackedByteArray(), false, 0.5, 0.3).is_empty(), "범위 밖 곳이 보임: %s" % [Road.stop_places(2.6, 4, PackedByteArray(), false, 0.5, 0.3)])
 
 
-## 게임 화면: 시골 1번 집으로 가는 구간 여러 곳에서 다가오는 집 = Road.stop_z(남은 몫), 떠나면 뒤로 흐름
+## 게임 화면 (U14b): 시골 1번 집으로 가는 구간 여러 곳에서 다가오는 집 = 트럭 깊이 + (1 − 진행 몫) × 구간 길이 (거리에 고르게),
+## 2번 집은 구간 길이만큼 뒤에 미리, 떠나면 1번 집은 땅과 같이 뒤로 흘러 사라짐
 func _stops_game() -> void:
 	var b = m.balance
 	var s = m.state
@@ -683,25 +687,25 @@ func _stops_game() -> void:
 		t.lap_clock = lerpf(start, arrive, f)
 		await _frames(2)
 		var p: float = Trip.lap_stop_progress(b, s, 0)
-		var want := Road.stop_z(1.0 - (p - floorf(p)), pic.near_z())
-		var shown: Array = pic.stops_shown.filter(func(x): return x[2] == "ahead")
-		_check(Trip.phase(b, s, 0) == "drive" and is_equal_approx(pic._ahead_z, want) and pic._ahead_kind == "house" and shown.size() == 1
-				and is_equal_approx(shown[0][1], want) and want < last, "구간 %.2f (진행 %.3f): 다가오는 집 %s / %s (기대 %s, 앞 %s)" % [f, p, pic._ahead_z, shown, want, last])
+		var want: float = pic.near_z() + (1.0 - (p - floorf(p))) * pic.leg_len
+		var shown: Array = pic.stops_shown.filter(func(x): return x[2] == "ahead").map(func(x): return x[1])
+		shown.sort()
+		_check(Trip.phase(b, s, 0) == "drive" and shown.size() >= 2 and is_equal_approx(shown[0], want) and is_equal_approx(shown[1] - shown[0], pic.leg_len)
+				and want < last, "구간 %.2f (진행 %.3f): 다가오는 집 %s (기대 %s, 다음 집 + %s, 앞 %s)" % [f, p, shown, want, pic.leg_len, last])
 		last = want
-	# 섰다가 떠나면 그 집은 뒤로 흘러 사라짐 (게임 시간 흐르게)
-	t.lap_clock = arrive
-	await _frames(2)
+	# 떠나면 1번 집은 땅과 같이 뒤로 (트럭 깊이 − 지난 몫 × 구간 길이), 트럭 깊이 − 0.5보다 가까우면 사라짐
 	var leave := _first("drive", arrive)
-	t.lap_clock = leave
-	await _frames(2)
-	Engine.time_scale = 1.0
-	await _frames(20)
-	Engine.time_scale = 0.0
-	var gone: Array = pic.stops_shown.filter(func(x): return x[2] == "stop")
-	_check(gone.is_empty() or gone[0][1] < pic.near_z(), "떠났는데 섰던 집이 그대로: %s" % [gone])
-	pic.travel += pic.near_z()   # 길이 트럭 깊이만큼 더 흐르면 캔버스 아래로 사라짐
-	await _frames(2)
-	_check(pic.stops_shown.filter(func(x): return x[2] == "stop").is_empty(), "한참 지나도 섰던 집이 남음: %s" % [pic.stops_shown])
+	var next := _first("stop", leave)
+	for f: float in [0.05, 0.3]:
+		t.lap_clock = lerpf(leave, next, f)
+		await _frames(2)
+		var p: float = Trip.lap_stop_progress(b, s, 0)
+		var gone: Array = pic.stops_shown.filter(func(x): return x[2] == "stop")
+		var want: float = pic.near_z() - (p - 1.0) * pic.leg_len
+		if want >= Feel.ROAD_NEAR_CLIP:
+			_check(gone.size() == 1 and is_equal_approx(gone[0][1], want), "떠난 뒤 진행 %.3f: 1번 집 %s (기대 %s)" % [p, gone, want])
+		else:
+			_check(gone.is_empty(), "한참 지나도 1번 집이 남음: %s" % [gone])
 
 
 ## ⑱ 노선·돌발별로 서는 프레임: 바로 앞 프레임은 다가오는 중(트럭 깊이 바로 뒤), 선 프레임은 트럭 깊이 (U14: 보이는 바퀴 바닥 줄)
@@ -739,7 +743,9 @@ func _arrive(want: String, kind: String, what: String, chain := false) -> void:
 	t.lap_clock = c - 0.01
 	await _frames(2)
 	var before: Array = pic.stops_shown.duplicate(true)
-	var ahead: float = pic._ahead_z
+	var near_ahead: Array = before.filter(func(x): return x[2] == "ahead" and x[0] == kind).map(func(x): return x[1])
+	var ahead: float = near_ahead.min() if not near_ahead.is_empty() else INF
+	var gap: float = minf(Feel.CHAIN_GAP, pic.leg_len / 2.0)
 	t.lap_clock = c
 	await _frames(1)
 	var here: Array = pic.stops_shown.duplicate(true)
@@ -752,8 +758,8 @@ func _arrive(want: String, kind: String, what: String, chain := false) -> void:
 	if chain:
 		var side_now: Array = here.filter(func(x): return x[2] == "chain")
 		var side_before: Array = before.filter(func(x): return x[2] == "chain")
-		_check(side_now.size() == 1 and is_equal_approx(side_now[0][1], near + Feel.CHAIN_GAP), "%s: 선 프레임 옆집 %s (기대 트럭 깊이 + CHAIN_GAP)" % [what, side_now])
-		_check(side_before.size() == 1 and is_equal_approx(side_before[0][1], ahead + Feel.CHAIN_GAP), "%s: 다가올 때 옆집이 같이 안 옴 %s" % [what, before])
+		_check(side_now.size() == 1 and is_equal_approx(side_now[0][1], near + gap), "%s: 선 프레임 옆집 %s (기대 트럭 깊이 + 옆집 간격)" % [what, side_now])
+		_check(side_before.size() == 1 and is_equal_approx(side_before[0][1], ahead + gap), "%s: 다가올 때 옆집이 같이 안 옴 %s" % [what, before])
 
 
 ## ⑲ 레일: 줄마다 가까운 구간부터 이웃끼리 앞 구간 먼 바닥 ↔ 뒤 구간 가까운 바닥 거리 (틈이든 겹침이든) ≤ 1칸, 거리 순서가 안 뒤집힘
@@ -959,17 +965,111 @@ func _stripes() -> void:
 	pic.canvas = keep
 	pic.set_process(true)
 	_check(bad.is_empty() and n > 20, "띠 %d개 봄, 틀림 %s" % [n, bad.slice(0, 5)])
-	# 그림은 진짜 시간으로 흐르고 게임 시간은 거의 멈춤 (정차가 안 끝나게)
-	Engine.time_scale = 0.001
-	await _put("stop")
+	# U14b: 땅은 진행도로만 흐름 → 서 있는 동안(lap_clock이 가도) 안 흐르고 달리면 흐름
+	var tk = m.state.truck(0)
+	tk.lap_chain = PackedByteArray()
+	tk.lap_delay = 0.0
+	var arrive := _first("stop", _first("drive"))
+	tk.lap_clock = arrive
+	await _frames(2)
 	var at: float = pic.travel
-	await _frames(10)
-	_check(pic.travel == at and pic.delivery == 0, "섰는데 줄무늬가 흐름 (달린 거리 %s → %s, 배달 모습 %d)" % [at, pic.travel, pic.delivery])
-	await _put("drive")
-	at = pic.travel
-	await _frames(10)
+	tk.lap_clock = arrive + 0.2 * Trip.unload_left(m.balance, m.state, 0)   # 정차 0.5초 × 남는 몫 안
+	await _frames(2)
+	_check(Trip.phase(m.balance, m.state, 0) == "stop" and pic.travel == at, "섰는데 줄무늬가 흐름 (달린 거리 %s → %s)" % [at, pic.travel])
+	tk.lap_clock = _first("drive", arrive) + 0.3
+	await _frames(2)
 	_check(pic.travel > at, "달리는데 줄무늬가 안 흐름 (달린 거리 %s → %s)" % [at, pic.travel])
-	Engine.time_scale = 0.0
+
+
+## ㉞ U14b 한 땅 거리 (시골, 게임 시간은 멈추고 lap_clock만 놓음):
+## 1번 집으로 가는 구간 다섯 곳에서 땅 거리(= 줄무늬·점선·어깨·밭은 이 거리의 함수, ㉝)·길가 물건(같은 물건)·1번 집이 같은 만큼 옴 (비율 1 ±0.02),
+## 섬 → 떠남 앞뒤와 바퀴가 바뀌는 앞뒤(복귀 길 끝 → 싣기)에 땅 거리·서는 집이 안 튐 (그 사이 진행만큼만), 섰을 때 다음 집이 구간 길이 뒤에 미리,
+## 정차 동안 땅·서는 집 그대로. 가장 빠를 때(3배 상한) 한 프레임(작은 창 SMALL_FPS)에 줄무늬가 가는 몫은 띠 반보다 작음 ([참고]로 칸 수)
+func _one_ground() -> void:
+	var b = m.balance
+	var s = m.state
+	var tk = s.truck(0)
+	var pic = m.town.picture
+	await _route("town")
+	tk.lap_chain = PackedByteArray()
+	tk.lap_delay = 0.0
+	var start := _first("drive")
+	var arrive := _first("stop", start)
+	var bad := []
+	var prev := []   # [땅 거리, 1번 집 거리, {길가 물건: 거리}]
+	for f: float in [0.1, 0.3, 0.5, 0.7, 0.9]:
+		tk.lap_clock = lerpf(start, arrive, f)
+		await _frames(2)
+		var houses: Array = pic.stops_shown.filter(func(x): return x[2] == "ahead").map(func(x): return x[1])
+		houses.sort()
+		var items := {}
+		for it: Array in Road.roadside("town", pic.travel):
+			items["%s:%s:%s" % [it[5], it[0], it[2]]] = it[1]
+		var cur := [pic.travel, houses[0] if not houses.is_empty() else INF, items]
+		if not prev.is_empty():
+			var ground: float = cur[0] - prev[0]
+			var came: float = prev[1] - cur[1]
+			var same := 0
+			for key: String in cur[2]:
+				if prev[2].has(key):
+					same += 1
+					if absf((prev[2][key] - cur[2][key]) / ground - 1.0) > 0.02:
+						bad.append("구간 %.1f 물건 %s: %.4f 옴 (땅 %.4f)" % [f, key, prev[2][key] - cur[2][key], ground])
+			if ground <= 0.0 or absf(came / ground - 1.0) > 0.02 or same == 0:
+				bad.append("구간 %.1f: 땅 %.4f, 1번 집 %.4f 옴, 같은 물건 %d개" % [f, ground, came, same])
+		prev = cur
+	_check(bad.is_empty(), "같은 땅 거리가 아님: %s" % [bad.slice(0, 5)])
+	# 섬 → 떠남 앞뒤: 땅 거리는 그 사이 진행 × 구간 길이만큼만, 1번 집 = 트럭 깊이 + (1 − 진행) × 구간 길이 (선 프레임 = 트럭 깊이)
+	var leave := _first("drive", arrive)
+	var leg_s := arrive - start
+	var last := []
+	for c: float in [arrive - 0.01, arrive, arrive + 0.2 * Trip.unload_left(b, s, 0), leave, leave + 0.01]:
+		tk.lap_clock = c
+		await _frames(2)
+		var p: float = Trip.lap_stop_progress(b, s, 0)
+		var want: float = pic.near_z() + (1.0 - p) * pic.leg_len
+		var one: Array = pic.stops_shown.filter(func(x): return x[0] == "house" and x[2] != "chain" and absf(x[1] - want) < 0.0001)
+		if one.size() != 1:
+			bad.append("lap_clock %.3f (진행 %.4f): 1번 집 %s 아님 (%s)" % [c, p, want, pic.stops_shown])
+		if not last.is_empty():
+			var step: float = pic.travel - last[0]
+			var allow: float = maxf(0.0, (c - last[1]) / leg_s) * pic.leg_len + 0.0001
+			if step < 0.0 or step > allow:
+				bad.append("lap_clock %.3f → %.3f: 땅 거리 %.4f 뜀 (허용 %.4f)" % [last[1], c, step, allow])
+		if Trip.phase(b, s, 0) == "stop":
+			var shown: Array = pic.stops_shown.filter(func(x): return x[2] == "ahead").map(func(x): return x[1])
+			if last.size() > 3 and last[3] == "stop" and (pic.travel != last[0] or pic.stops_shown != last[2]):
+				bad.append("정차 동안 땅·서는 집이 움직임: %s → %s" % [last[2], pic.stops_shown])
+			if not shown.any(func(z): return is_equal_approx(z, pic.near_z() + pic.leg_len)):
+				bad.append("섰을 때 다음 집이 구간 길이(%s) 뒤에 없음: %s" % [pic.leg_len, shown])
+		last = [pic.travel, c, pic.stops_shown.duplicate(true), Trip.phase(b, s, 0)]
+	_check(bad.is_empty(), "구간이 바뀔 때·설 때 틀림: %s" % [bad.slice(0, 5)])
+	# 바퀴가 바뀌는 앞뒤: 복귀 길 끝 → 다음 바퀴 싣기 (진행 n + 1 → 0). 땅 거리·다음 바퀴 1번 집이 그 사이 진행만큼만
+	var lap: float = Trip.lap_seconds(b, s, 0)
+	tk.lap_clock = lap - 0.01
+	await _frames(2)
+	var t0: float = pic.travel
+	var z0: Array = pic.stops_shown.filter(func(x): return x[2] == "ahead").map(func(x): return x[1])
+	tk.lap_clock = 0.0
+	await _frames(2)
+	var z1: Array = pic.stops_shown.filter(func(x): return x[2] == "ahead").map(func(x): return x[1])
+	var allow: float = 0.01 / leg_s * pic.leg_len * 1.5 + 0.0001
+	_check(Trip.phase(b, s, 0) == "load" and not z0.is_empty() and not z1.is_empty() and pic.travel - t0 >= 0.0 and pic.travel - t0 <= allow
+			and absf(z0.min() - z1.min()) <= allow, "바퀴가 바뀔 때 땅 거리 %.4f·1번 집 %s → %s 뜀 (허용 %.4f)" % [pic.travel - t0, z0, z1, allow])
+	# 가장 빠를 때: 3배 상한이라 노선·배수와 상관없이 땅 빠르기 = lap × 3 ÷ (1배 한 바퀴 달리는 초). 지금 바퀴(+20 = 3배)로 잼
+	tk.star = 20
+	await _frames(2)
+	start = _first("drive")
+	arrive = _first("stop", start)
+	tk.lap_clock = lerpf(start, arrive, 0.5)
+	await _frames(2)
+	var speed: float = pic.leg_len / (arrive - start)
+	var per_frame: float = speed / Feel.SMALL_FPS
+	var near: float = pic.near_z()
+	var px_bottom: float = per_frame * (270.0 - Feel.HORIZON_Y) / (1.0 - 1.0 / Road.far())   # 캔버스 아래 끝(거리 1) 줄이 움직이는 칸
+	print("    가장 빠를 때 (배수 %.1f, 3배 상한): 땅 %.2f 거리/초, %d fps 한 프레임 %.3f 거리 = 줄무늬 띠(%s)의 %.0f%%, 캔버스 아래 끝 %.1f칸·트럭 줄 %.1f칸"
+			% [Trip.speed_mult(b, s, 0), speed, Feel.SMALL_FPS, per_frame, Feel.ROAD_SEGMENT, per_frame / Feel.ROAD_SEGMENT * 100.0, px_bottom, px_bottom / (near * near)])
+	_check(per_frame < Feel.ROAD_SEGMENT / 2.0, "가장 빠를 때 한 프레임에 줄무늬 띠 반 넘게 감 (%.3f / %s)" % [per_frame, Feel.ROAD_SEGMENT])
 
 
 ## ㉒ 같은 쪽 길가 물체 그림 네모(캔버스 안 부분)끼리 겹침 0, 레일 사다리꼴과 겹친 넓이 0.5칸² 이하. 네모는 그림이 쓰는 것 그대로 (pic._item_rect)
@@ -1119,7 +1219,7 @@ func _report(name: String) -> void:
 
 # ---------------- ㉓~㉘ (v10c U12) 길가가 떠 보이지 않게 ----------------
 
-## 시골 길을 180·480 캔버스에서 달린 거리 0 ~ 커브 한 번(ROAD_CURVE_EVERY)까지 0.25씩 그리며 frame(pic, t)를 부름 (그림만. 커브 −1~1이 다 지나감)
+## 시골 길을 180·480 캔버스에서 달린 거리 0 ~ 커브 두 번(ROAD_CURVE_EVERY × 2)까지 커브 한 번의 1/60씩 그리며 frame(pic, t)를 부름 (그림만. 커브 −1~1이 다 지나감)
 func _sweep_town(frame: Callable) -> void:
 	var pic = m.town.picture
 	var keep: Vector2 = pic.canvas
@@ -1130,7 +1230,7 @@ func _sweep_town(frame: Callable) -> void:
 		while t < Feel.ROAD_CURVE_EVERY * 2.0:
 			await _draw_at(pic, t)
 			frame.call(pic, t)
-			t += 0.25
+			t += Feel.ROAD_CURVE_EVERY / 60.0
 	pic.canvas = keep
 	pic.set_process(true)
 	await _frames(2)

@@ -1,12 +1,12 @@
-## v10c 운전 화면 미리보기 PNG (창 없이). 확인 스크립트가 아니라 도우미. (U12에서 만들고 U14에서 고침)
+## v10c 운전 화면 미리보기 PNG (창 없이). 확인 스크립트가 아니라 도우미. (U12에서 만들고 U14·U14b에서 고침)
 ## 화면 없는 실행은 그림 캔버스(SubViewport)를 PNG로 못 뽑아서, town.gd Picture가 그린 것(log: 다각형·그림·타원)을
 ## 여기서 작은 소프트웨어 그리기로 다시 그린다. 트럭은 그림 파일을 바닥 가운데에. 연출(연기·바람선 등)은 뺌.
-## U14 결과: 시골 1번 집 하나를 먼 곳 → 중간 → 트럭 옆(선 때) → 지나간 뒤 4장. 위 두 줄 = 큰 화면 480x270 (왼→오, 위→아래),
+## U14b 결과: 시골 2번 집 하나를 먼 곳 → 중간 → 트럭 옆(선 때) → 지나간 뒤 4장 (진행 0.1·1.6·2·지난 뒤. 구간 길이만큼 앞의 3번 집도 보임). 위 두 줄 = 큰 화면 480x270 (왼→오, 위→아래),
 ## 맨 아래 줄 = 작은 창 180x270 4장 (같은 순서). 전체 2배
 ##
 ## 실행 (창이 안 뜸):
 ##   <GODOT_CONSOLE> --headless --path <프로젝트> -s tests/preview_road.gd -- "--out=<PNG 경로>"
-##   (--out이 없으면 프로젝트 바깥 _reports/ui_v10c_u14_preview.png)
+##   (--out이 없으면 프로젝트 바깥 _reports/ui_v10c_u14b_preview.png)
 extends SceneTree
 
 const Feel = preload("res://scripts/ui/feel.gd")
@@ -16,7 +16,7 @@ const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_preview.json"
 const TEST_SETTINGS := "user://test_preview_settings.cfg"
-const COMING := [0.15, 0.7]   ## 다가오는 집: 1번 집까지 구간 진행 몫 (먼 곳·중간)
+const COMING := [0.1, 1.6]    ## 다가오는 2번 집: 진행 (Trip.lap_stop_progress). 0.1 = 먼 곳, 1.6 = 중간
 const PASSED := 0.9           ## 지나간 뒤: 섰던 집 거리 (트럭 깊이보다 가까움 → 더 크고 화면 밖으로 나가는 중)
 const GAP := 8
 
@@ -29,7 +29,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
-	var out := ProjectSettings.globalize_path("res://").path_join("../_reports/ui_v10c_u14_preview.png").simplify_path()
+	var out := ProjectSettings.globalize_path("res://").path_join("../_reports/ui_v10c_u14b_preview.png").simplify_path()
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
@@ -62,43 +62,36 @@ func _run() -> void:
 	quit(0 if err == OK else 1)
 
 
-## 지금 화면에서 시골 1번 집 4장: 먼 곳·중간 (COMING), 선 때 (트럭 옆), 떠난 뒤 PASSED 거리
+## 지금 화면에서 시골 2번 집 4장: 먼 곳·중간 (COMING), 선 때 (트럭 옆), 떠난 뒤 PASSED 거리. lap_clock을 앞으로만 옮김 (땅 거리가 진행도로 쌓임)
 func _moments(m: Node) -> Array:
 	var t = m.state.truck(0)
 	t.lap_chain = PackedByteArray()
 	t.lap_delay = 0.0
-	var start := _first(m, "drive", 0.0)
-	var arrive := _first(m, "stop", start)
 	var pic = m.town.picture
 	var out := []
-	for f: float in COMING:
-		t.lap_clock = lerpf(start, arrive, f)
+	for p: float in COMING:
+		t.lap_clock = _clock(m, p, "drive")
 		await _frames(2)
 		out.append(await _shot(m, pic.travel))
-	t.lap_clock = arrive
+	t.lap_clock = _clock(m, 2.0, "stop")
 	await _frames(2)
 	out.append(await _shot(m, pic.travel))
-	var stopped: float = pic._stop_world
-	t.lap_clock = _first(m, "drive", arrive)
+	t.lap_clock = _clock(m, 2.0 + (pic.near_z() - PASSED) / pic.leg_len, "drive")
 	await _frames(2)
-	out.append(await _shot(m, stopped - PASSED))
+	out.append(await _shot(m, pic.travel))
 	return out
 
 
-## lap_clock을 from부터 0.01초씩 (계산만) 훑어 Trip.phase가 want인 첫 때
-func _first(m: Node, want: String, from: float) -> float:
+## lap_clock을 0부터 0.01초씩 (계산만) 훑어 Trip.phase가 want이고 진행이 p 이상인 첫 때
+func _clock(m: Node, p: float, want: String) -> float:
 	var t = m.state.truck(0)
-	var keep: float = t.lap_clock
-	var c := from
-	var out := -1.0
+	var c := 0.0
 	while c < Trip.lap_seconds(m.balance, m.state, 0):
 		t.lap_clock = c
-		if Trip.phase(m.balance, m.state, 0) == want:
-			out = c
-			break
+		if Trip.phase(m.balance, m.state, 0) == want and Trip.lap_stop_progress(m.balance, m.state, 0) >= p - 0.000001:
+			return c
 		c += 0.01
-	t.lap_clock = keep
-	return out
+	return 0.0
 
 
 ## 지금 화면(작은 창 180 / 큰 화면 480)의 운전 그림을 달린 거리 t에서 한 장

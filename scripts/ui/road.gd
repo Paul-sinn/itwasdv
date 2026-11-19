@@ -159,34 +159,31 @@ static func rail_quad(kind: String, zn: float, zf: float, side: float, canvas: V
 	return PackedVector2Array([a, b, b - Vector2(0, rail_height(kind, zf)), a - Vector2(0, rail_height(kind, zn))])
 
 
-## v10b U6 (배달할 곳이 다가오게 + 길가 다듬기) -----------------------------
+## v10c U14b (땅·길가 물건·서는 집이 한 속도로) ---------------------------------
+## 땅 거리(travel) = (끝낸 구간 수 + 지금 구간 진행도) × 구간 길이. 진행도 = Trip.lap_stop_progress (town.gd Picture.set_state가 셈).
+## 서는 곳 h의 거리 = 트럭 깊이 + (h − 진행도) × 구간 길이 → 진행도가 h가 되는 순간(phase stop) 트럭 옆, 땅과 같은 빠르기로 옴
 
 
-## 다음에 설 곳 (lap_stop_progress 값): 곳 번호 h (연속 배송으로 안 서는 곳은 건너뜀), 마지막 곳 뒤 돌발 휴게소는 n + 0.5, 없으면 −1.
-## p = Trip.lap_stop_progress, n = Trip.stops, chain = 이번 바퀴 연속 배송 (TruckState.lap_chain, 곳 k = chain[k − 1] == 1이면 안 섬),
-## rest = 이번 바퀴 졸음운전 돌발 (휴게소에 섬. 펑크는 갓길이라 다가오는 곳 없음)
-static func stop_at(p: float, n: int, chain: PackedByteArray, rest: bool) -> float:
-	for h in range(floori(p) + 1, n + 1):
+## 구간 하나(서는 곳 → 다음 서는 곳)의 땅 길이 = 맵 lap ÷ (서는 곳 n + 1). 진짜 배수(real)가 화면 흐름 배수(flow_mult(shown): 3배 상한,
+## 움직임 줄이기면 shown ≤ 1)보다 크면 그만큼 짧게 → 땅 빠르기(구간 길이 ÷ 구간 초)는 3배(움직임 줄이기 1배)에서 멈춤 (UI_PLAN 3.4 [확정])
+static func leg_length(lap: float, n: int, shown: float, real: float) -> float:
+	var flow := flow_mult(shown)
+	return lap / (n + 1) * flow / maxf(real, flow)
+
+
+## 진행 p에서 뒤로 back·앞으로 ahead 구간 안의 서는 곳들 [곳 (lap_stop_progress 값), "stop"/"rest", 옆집 있음], 가까운 곳부터.
+## n = Trip.stops, chain = 이번 바퀴 연속 배송 (TruckState.lap_chain: 곳 k = chain[k − 1] == 1이면 안 서고 앞 곳의 옆집 = 옆집 있음),
+## rest = 이번 바퀴 졸음운전 돌발 (n + 0.5 휴게소. 펑크는 갓길이라 없음). 복귀 길에서는 다음 바퀴 곳도 n + 1 + 곳으로 미리 (다음 바퀴 연속 배송은 아직 모름 → 다 섬)
+static func stop_places(p: float, n: int, chain: PackedByteArray, rest: bool, back: float, ahead: float) -> Array:
+	var out := []
+	for h in range(maxi(1, ceili(p - back)), mini(n, floori(p + ahead)) + 1):
 		if h > chain.size() or chain[h - 1] == 0:
-			return float(h)
-	return n + 0.5 if rest and p < n + 0.5 else -1.0
-
-
-## 다음에 설 곳까지 남은 몫: 집·창고는 구간 하나 = 1, 휴게소는 복귀 길 반(n → n + 0.5) = 1. 안 서는 곳 너머면 1보다 큼 (아직 안 보임).
-## 설 곳이 없으면 −1
-static func stop_left(p: float, n: int, chain: PackedByteArray, rest: bool) -> float:
-	var at := stop_at(p, n, chain, rest)
-	if at < 0.0:
-		return -1.0
-	return (at - p) / (0.5 if at > n else 1.0)
-
-
-## 남은 몫 → 서는 곳 거리: 1이면 STOP_FROM_Z (지평선 쪽), 0이면 트럭 깊이 near (U14: 트럭 바로 옆 = 서는 순간). 1/z(화면 높이)로 고르게 → 화면에서 고르게 다가옴.
-## 0~1 밖이면 INF (안 보임)
-static func stop_z(left: float, near: float) -> float:
-	if left < 0.0 or left > 1.0:
-		return INF
-	return 1.0 / lerpf(1.0 / near, 1.0 / Feel.STOP_FROM_Z, left)
+			out.append([float(h), "stop", h < chain.size() and chain[h] == 1])
+	if rest and n + 0.5 >= p - back and n + 0.5 <= p + ahead:
+		out.append([n + 0.5, "rest", false])
+	for k in range(1, maxi(0, floori(p + ahead - n - 1.0)) + 1):
+		out.append([n + 1.0 + k, "stop", false])
+	return out
 
 
 ## v10b U2 ---------------------------------------------------------------

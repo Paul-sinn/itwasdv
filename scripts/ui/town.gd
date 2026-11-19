@@ -40,18 +40,16 @@ class Picture extends Node2D:
 	var mult := 1.0       ## 그리는 속도 배수 = 보이는 트럭의 진짜 배수 (Trip.speed_mult). 움직임 줄이기면 1까지
 	var phase := "drive"  ## 보이는 트럭이 지금 하는 일 (Trip.phase)
 	var delivery := 0     ## 배달 모습 0~3 (Road.delivery_stage)
-	var travel := 0.0     ## 지금까지 달린 거리 (연출. 진짜 시간)
+	var travel := 0.0     ## 땅 거리 (U14b: (끝낸 구간 수 + 지금 구간 진행도) × 구간 길이. set_state가 진행도가 는 만큼 더함)
+	var leg_len := 0.0    ## U14b 구간 하나의 땅 길이 (Road.leg_length. 0 = 아직 상태를 안 받음)
 	var truck_box := Rect2()   ## 보이는 트럭 그림 사각형 (캔버스 좌표. town이 넣음)
 	var acts: Array[String] = []   ## 지금 그리는 연출 이름들 (Road.acts. 확인도 이걸 봄)
 	var _t := 0.0                 ## 연출 시계 (진짜 초)
-	var _stop_world := -INF       ## 섰던 곳 자리 (달린 거리). 섰을 때 트럭 옆(near_z)에 박음, 다시 달리면 뒤로 흘러 사라짐
-	var _stop_kind := ""          ## 섰던 곳 그림 "house" / "warehouse" / "rest" ("" = 없음: 펑크는 갓길)
-	var _stop_chain := false      ## 섰던 곳 옆집이 연속 배송 (옆집도 같이 그림)
-	var _ahead_z := INF           ## U6 다음에 설 곳 거리 (Road.stop_z. INF = 안 보임). lap_stop_progress의 소수 부분으로 정해서 계산 시간과 늘 맞음
-	var _ahead_kind := ""         ## 다음에 설 곳 그림
-	var _ahead_chain := false     ## 다음에 설 곳 옆집이 연속 배송
-	var _ahead_at := -1.0         ## 다음에 설 곳 (lap_stop_progress 값: 곳 번호, 휴게소는 n + 0.5). 바뀌면 앞 것은 지나감
-	var stops_shown: Array = []   ## 이번 그림에 그린 서는 곳 [종류, 거리 z, "stop"/"ahead"/"chain"] (확인 ⑰⑱용)
+	var _p := -1.0                ## 지금 구간 진행도 (Trip.lap_stop_progress. −1 = 아직 안 받음)
+	var _n := 0                   ## 이번 바퀴 서는 곳 수 (Trip.stops)
+	var _chain := PackedByteArray()   ## 이번 바퀴 연속 배송 곳 (TruckState.lap_chain)
+	var _rest := false            ## 이번 바퀴 졸음운전 돌발 (n + 0.5 휴게소)
+	var stops_shown: Array = []   ## 이번 그림에 그린 서는 곳 [종류, 거리 z, "stop"(선 곳·지난 곳)/"ahead"/"chain"] (확인 ⑰⑱용)
 	var _stop_t := 0.0            ## 선 뒤 지난 초
 	var _chain_left := 0.0        ## 연속 배송: 기사가 옆집까지 뛰어가는 남은 초
 	var bend := 0.0               ## 지금 커브 세기 −1~1 (Road.curve(travel). 길·길가·서는 곳이 같이 밀림)
@@ -80,30 +78,23 @@ class Picture extends Node2D:
 			_tex[path] = Truck.load_art(path)
 		return _tex[path]
 
-	## main.gd → town.set_drive가 매 프레임. 다음에 설 곳을 구간 달린 몫만큼 다가오게 (progress = Trip.lap_stop_progress, places = Trip.stops,
-	## chain = 이번 바퀴 연속 배송 곳, incident = 이번 바퀴 돌발 종류 또는 ""). 막 섰으면(싣는 중 빼고) 그 곳을 트럭 옆(near_z)에 박음
+	## main.gd → town.set_drive가 매 프레임 (progress = Trip.lap_stop_progress, places = Trip.stops, chain = 이번 바퀴 연속 배송 곳,
+	## incident = 이번 바퀴 돌발 종류 또는 ""). U14b: 진행도가 는 만큼 땅 거리를 더함 (바퀴가 바뀌어 0으로 돌아가면 지난 바퀴 남은 몫 + 새 진행도 → 안 튐).
+	## 서 있으면 진행도가 안 늘어서 땅·길가·서는 집이 다 멈춤
 	func set_state(r: String, m: float, p: String, d: int, incident: String, progress := 0.0, places := 0, chain := PackedByteArray()) -> void:
-		var halt := p == "stop" or p == "incident"
-		if halt and not (phase == "stop" or phase == "incident"):
-			_stop_world = travel + near_z()
+		if (p == "stop" or p == "incident") and not (phase == "stop" or phase == "incident"):
 			_stop_t = 0.0
-			_stop_kind = Road.map(r)["stop"] if p == "stop" else ("rest" if incident == "drowsy" else "")
-			_stop_chain = p == "stop" and _ahead_chain
-		var at := Road.stop_at(progress, places, chain, incident == "drowsy")
-		var left := Road.stop_left(progress, places, chain, incident == "drowsy")
-		if at != _ahead_at and not halt and _ahead_z <= Road.far():   # 안 서고 지나감 (그 곳 정차가 프레임 사이에 끝남): 그 자리에서 뒤로 흐름
-			_stop_world = travel + _ahead_z
-			_stop_kind = _ahead_kind
-			_stop_chain = _ahead_chain
-		_ahead_at = at
-		_ahead_z = Road.stop_z(left, near_z())
-		_ahead_kind = "" if at < 0.0 else ("rest" if at > places else Road.map(r)["stop"])
-		var h := int(at)
-		_ahead_chain = at <= places and h >= 1 and h < chain.size() and chain[h] == 1   # 곳 h+1이 곳 h에서 같이 (안 섬)
 		route = r
 		mult = minf(m, 1.0) if Prefs.get_value("ui/reduce_motion") else m
 		phase = p
 		delivery = d
+		leg_len = Road.leg_length(Road.map(r)["lap"], places, mult, m)
+		if _p >= 0.0:
+			travel += (progress - _p if progress >= _p else _n + 1.0 - _p + progress) * leg_len
+		_p = progress
+		_n = places
+		_chain = chain
+		_rest = incident == "drowsy"
 		acts = Road.acts(mult, p, d, incident, r, _chain_left > 0.0)
 
 	## 연속 배송 이벤트: 기사가 옆집까지 뛰어감
@@ -114,7 +105,6 @@ class Picture extends Node2D:
 
 	func _process(delta: float) -> void:
 		var real := delta / Engine.time_scale if Engine.time_scale > 0.0 else delta
-		travel += Feel.ROAD_FLOW_SPEED * Road.flow(mult, phase, delivery) * real
 		_t += real
 		_stop_t += real
 		_chain_left = maxf(0.0, _chain_left - real)
@@ -165,23 +155,30 @@ class Picture extends Node2D:
 				_draw_rail(m, seg, row[0])
 		for item: Array in Road.roadside(route, travel):
 			_draw_item(m, item[0], item[1], item[2], item[3], item[4], item[5])
-		# 서는 곳 (길가 위 층, UI_PLAN 3.2): 다가오는 다음 곳 + 섰던 곳 (다시 달리면 뒤로 흘러 캔버스 아래로). 먼 것부터, 옆집은 그 뒤
+		# 서는 곳 (길가 위 층, UI_PLAN 3.2). U14b: 곳 h 거리 = 트럭 깊이 + (h − 진행도) × 구간 길이 → 다음·다다음 곳이 미리 서 있고 땅과 같이 옴,
+		# 지난 곳은 땅과 같이 캔버스 아래로. 먼 것부터, 옆집(연속 배송)은 그 곳 뒤
 		stops_shown.clear()
-		var z := _stop_world - travel
-		var spots := []
-		if _ahead_kind != "":
-			spots.append([_ahead_z, _ahead_kind, _ahead_chain, "ahead"])
-		if _stop_kind != "":
-			spots.append([z, _stop_kind, _stop_chain, "stop"])
-		spots.sort_custom(func(a, b): return a[0] > b[0])
-		for spot: Array in spots:
-			if spot[2]:
-				_draw_stop(m, spot[1], spot[0] + Feel.CHAIN_GAP, "chain")
-			_draw_stop(m, spot[1], spot[0], spot[3])
-		var door := _door(m, _stop_kind if _stop_kind != "" else m["stop"], maxf(z, Feel.ROAD_NEAR_CLIP))
-		if _stop_kind != "" and _chain_left > 0.0 and z >= Feel.ROAD_NEAR_CLIP and z <= Road.far():   # 옆집까지 뛰어갔다 옴
+		var near := near_z()
+		var gap := minf(Feel.CHAIN_GAP, leg_len / 2.0)
+		var cur := []   # 지금 선 곳 또는 막 지난 곳 [종류, 거리] (기사·상자가 가는 문)
+		if _p >= 0.0:
+			var places := Road.stop_places(_p, _n, _chain, _rest, (near - Feel.ROAD_NEAR_CLIP) / leg_len, (Road.far() - near) / leg_len)
+			for i in range(places.size() - 1, -1, -1):
+				var pl: Array = places[i]
+				var kind: String = "rest" if pl[1] == "rest" else m["stop"]
+				var z: float = near + (pl[0] - _p) * leg_len
+				var what := "stop" if pl[0] <= _p else "ahead"   # 서 있으면 진행 = 곳 번호(휴게소 n + 0.5) 그대로
+				if pl[2]:
+					_draw_stop(m, kind, z + gap, "chain")
+				_draw_stop(m, kind, z, what)
+				if what == "stop" and cur.is_empty():
+					cur = [kind, z]
+		if cur.is_empty():
+			cur = [m["stop"], near]
+		var door := _door(m, cur[0], maxf(cur[1], Feel.ROAD_NEAR_CLIP))
+		if _chain_left > 0.0 and cur[1] >= Feel.ROAD_NEAR_CLIP and cur[1] <= Road.far():   # 옆집까지 뛰어갔다 옴
 			var k := 1.0 - absf(1.0 - 2.0 * (1.0 - _chain_left / Feel.CHAIN_RUN_SECONDS))
-			_draw_driver(door.lerp(_door(m, _stop_kind, z + Feel.CHAIN_GAP), k))
+			_draw_driver(door.lerp(_door(m, cur[0], cur[1] + gap), k))
 		if truck_ground.has_area():   # U12 트럭 밑 그림자 (트럭은 이 노드의 자식이라 그 위에 그려짐)
 			var rx := truck_ground.size.x * Feel.TRUCK_SHADOW_WIDTH / 2.0
 			truck_shadow = [Vector2(truck_ground.get_center().x, truck_ground.end.y), rx, rx * Feel.TRUCK_SHADOW_FLAT]

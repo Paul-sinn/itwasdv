@@ -59,7 +59,7 @@ const DRIVE_ICON_RIGHT_TOP := Vector2(-4, 4)   ## 아이콘 줄 오른쪽 위 (�
 const DRIVE_BOTTOM_LEFT := Vector2(6, -6)  ## 왼쪽 아래 글자 (다음 할 일·장거리, 캔버스 아래 끝에서)
 
 # --- v10b: 가짜 3D 길 (road.gd → town.gd Picture). 거리 1 = 캔버스 아래 끝. 지평선·길 폭·트럭 자리는 위 v10a 줄 ---
-const ROAD_FLOW_SPEED := 0.3        ## [초안] 기본 흐름 속도: 배수 1배일 때 길이 다가오는 빠르기 (거리/초)
+## U14b: 땅은 진짜 시간이 아니라 구간 진행도로 흐름 (Road.leg_length × Trip.lap_stop_progress, 맵 "lap"). 1배 시골 약 0.88 거리/초 (U14까지 0.3)
 const ROAD_FLOW_CAP := 3.0          ## 진짜 배수가 이걸 넘으면 화면 흐름은 여기서 고정 (UI_PLAN 3.4 [확정])
 const ROAD_SEGMENT := 0.4           ## 길 줄무늬 띠 하나 길이 (거리)
 const ROAD_NEAR_CLIP := 0.5         ## 길가 물체를 이보다 가까우면 지움 (1보다 작아서 그 전에 캔버스 아래로 나감)
@@ -67,7 +67,7 @@ const ROAD_NEAR_CLIP := 0.5         ## 길가 물체를 이보다 가까우면 �
 const ROAD_ART_TIERS := [25, 50]           ## U10: 거리별 그림 art/style/props/<이름>_25·_50.png. 그리는 배율이 이 % 이하면 그 그림 (바로 위 단계, 작은 것부터), 넘으면 원본
 const ROADSIDE_MIN_PX := 2.0               ## U14: 그린 높이가 이 칸보다 작으면 안 그림 (지평선 근처에서 아주 작게 나타남)
 ## v10b U8 레일(가드레일·울타리·돌담): 길 가장자리를 따라 구간마다 그림 한 장을 원근 사다리꼴로 붙임 (Road.rail·rail_quad). 정수로 나눈 크기 규칙의 예외
-const EDGE_SECTION := 6.0           ## [초안] 레일이 한 종류로 이어지는 거리 (1배 흐름 20초). 그다음 다른 종류로 번갈아
+const EDGE_SECTION := 6.0           ## [초안] 레일이 한 종류로 이어지는 거리 (1배 시골 약 7초). 그다음 다른 종류로 번갈아
 const EDGE_FULL_Z := 2.0            ## [초안] 레일 그림이 원래 높이로 그려지는 거리 (목표 그림 가드레일 높이 약 20칸인 곳). 높이 = 그림 높이 × 이것 / z
 const EDGE_DEPTH := 0.17            ## [초안] 레일 그림 높이만큼의 거리. 구간 하나 길이 = 그림 폭/높이 × 이것 (그림 비율 그대로, 늘어지거나 눌리지 않게)
 const EDGE_SLICE_PX := 2.0          ## 구간 하나를 앞뒤 높이 차 이 칸마다 잘게 나눠 그림 (사다리꼴 두 세모의 꺾임을 0.5칸 아래로)
@@ -92,8 +92,8 @@ const ROAD_RUMBLE := 1.07           ## [초안] 길 가장자리 띠(시골은 �
 const ROAD_DASH_WIDTH := 8.0        ## [초안] 가운데 점선 폭 (캔버스 아래 끝에서. 멀수록 가늘게. 목표 그림 약 9)
 ## 길 커브 (UI_PLAN 3.3 [확정] 완만하게, 가끔. 직선이 대부분). Road.curve·curve_dx. 트럭 줄(TRUCK_REAR_BOTTOM)과 그 아래는 안 밀림
 const ROAD_CURVE_PX := 36.0         ## [초안] 커브 세기: 가장 세게 굽을 때 지평선 쪽 길이 옆으로 밀리는 칸 (0 = 커브 없음)
-const ROAD_CURVE_EVERY := 15.0      ## [초안] 커브 빈도: 이 거리마다 한 번 굽음 (1배 흐름 약 50초, 3배 약 17초)
-const ROAD_CURVE_LENGTH := 4.0      ## [초안] 커브 하나가 이어지는 거리 (ROAD_CURVE_EVERY보다 작게. 나머지는 직선)
+const ROAD_CURVE_EVERY := 45.0      ## [초안] 커브 빈도: 이 거리마다 한 번 굽음 (1배 시골 약 51초, 3배 약 17초. U14b 땅이 빨라져 15 → 45)
+const ROAD_CURVE_LENGTH := 12.0     ## [초안] 커브 하나가 이어지는 거리 (ROAD_CURVE_EVERY보다 작게. 나머지는 직선. 1배 시골 약 14초, U14b 4 → 12)
 const SKY_CURVE_SHIFT := 20.0       ## [초안] 하늘·먼 산 띠 밀림 = 지금 커브 세기(−1~1) × 이것, 굽는 쪽 반대로 (쌓이지 않음)
 const SKY_SHIFT_MAX := 20.0         ## 하늘 띠 밀림 최대 (UI_PLAN 3.3: 띠 520 = 큰 화면 480 + 양옆 20)
 const ROAD_GUARDRAIL := 1.25        ## 고속도로 가드레일 자리 (길 반폭의 몇 배)
@@ -118,6 +118,9 @@ const ROAD_ITEM_SIZE := { "tree": Vector2(40, 64), "house": Vector2(64, 64), "si
 const ROAD_MAPS := {
 	"town": {   # 시골: 목표 그림 (왼쪽 큰 나무·벚꽃, 오른쪽 주황 지붕 집·돌담, 길 따라 가드레일·나무 울타리, 꽃덤불)
 		"sky": Color(0.50, 0.72, 0.92), "far_shape": "peaks", "far": [Color(0.36, 0.56, 0.44), 26.0, 3],
+		## U14b [초안] lap = 1배로 한 바퀴 달리는 동안 흐르는 땅 길이 (구간 길이 = lap ÷ (서는 곳 + 1), Road.leg_length). 시골 105 = 서는 곳 20곳이면 구간 5
+		## (지평선까지 13.9라 다음·다다음 집이 미리 보임). 주택가·고속도로는 1배 땅 빠르기가 시골과 같게 (한 바퀴 달리는 초가 0.4배·5배)
+		"lap": 105.0,
 		"grass": [Color(0.47, 0.60, 0.25), Color(0.42, 0.555, 0.215)], "guardrail": false, "stop": "house",   # U14: 줄무늬 차이를 견본 영상 오른쪽만큼 (약 0.05)
 		"road": [Color(0.44, 0.38, 0.45), Color(0.41, 0.35, 0.42)], "rumble": [Color(0.95, 0.93, 0.88), Color(0.95, 0.93, 0.88)],
 		"house": [Color(0.90, 0.82, 0.66), Color(0.86, 0.64, 0.52)], "roof": Color(0.80, 0.38, 0.22),
@@ -145,7 +148,7 @@ const ROAD_MAPS := {
 			"wall": ["res://art/style/wall_stone.png"], "bush": ["res://art/style/bush_flower.png"] },
 	},
 	"city": {   # 주택가: 집이 촘촘
-		"sky": Color(0.62, 0.74, 0.88), "far_shape": "blocks", "far": [Color(0.52, 0.56, 0.64), 14.0, 9],
+		"sky": Color(0.62, 0.74, 0.88), "far_shape": "blocks", "far": [Color(0.52, 0.56, 0.64), 14.0, 9], "lap": 42.0,
 		"grass": [Color(0.62, 0.62, 0.60), Color(0.57, 0.57, 0.55)], "guardrail": false, "stop": "house",
 		"house": [Color(0.92, 0.86, 0.72), Color(0.70, 0.80, 0.88), Color(0.88, 0.70, 0.62), Color(0.80, 0.84, 0.70)],
 		"roof": Color(0.40, 0.30, 0.34), "tree": [Color(0.26, 0.48, 0.28)],
@@ -153,7 +156,7 @@ const ROAD_MAPS := {
 		"sky_art": "res://art/style/sky_city.png",
 	},
 	"long": {   # 고속도로: 가드레일·표지판·먼 산, 집 없음 (창고는 설 때만)
-		"sky": Color(0.56, 0.70, 0.90), "far_shape": "peaks", "far": [Color(0.40, 0.48, 0.62), 40.0, 2],
+		"sky": Color(0.56, 0.70, 0.90), "far_shape": "peaks", "far": [Color(0.40, 0.48, 0.62), 40.0, 2], "lap": 525.0,
 		"grass": [Color(0.42, 0.56, 0.32), Color(0.38, 0.51, 0.29)], "guardrail": true, "stop": "warehouse",
 		"house": [Color(0.86, 0.80, 0.70)], "roof": Color(0.40, 0.30, 0.34), "tree": [Color(0.26, 0.48, 0.28)],   # 길가 집은 없음. 앞 바퀴에 선 집이 지나가는 동안만
 		"sides": [["sign", 1.6, 12.0, 3.0], ["sign", -1.6, 17.0, 9.0]],
@@ -164,7 +167,7 @@ const ROAD_MAPS := {
 # --- v10b U2: 배수 글자·속도 단계·배달 모습·돌발 (UI_PLAN 3.4·3.5·3.7). 기준은 [초안] ---
 const SPEED_STAGE_AT := [2.0, 5.0, 12.0]       ## 속도 단계 1·2·3이 시작되는 진짜 배수 (그 아래 = 0 칠 단계: 배기 연기만)
 const DELIVERY_STAGE_AT := [0.70, 0.40, 0.15]  ## 남는 정차 몫(Trip.unload_left)이 이 아래면 배달 모습 1·2·3 (서서 내림 → 잠깐 서서 던짐 → 속도만 줄이고 던짐 → 안 서고 날림)
-const STOP_FLOW := [0.0, 0.0, 0.35, 1.0]       ## 집·창고 앞에서 길 흐름 배수, 배달 모습 0~3별 (보이는 것만. 계산 시간은 그대로)
+const STOP_FLOW := [0.0, 0.0, 0.35, 1.0]       ## 집·창고 앞에서 효과(바람선·연기) 흐름 배수, 배달 모습 0~3별. U14b: 땅은 설 때 늘 멈춤 (진행도가 안 늘어서)
 const MULT_SPARKLE_HZ := 4.0                   ## 오버부스트 바퀴 배수 글자 반짝임 (초당 번)
 const FX_CYCLE := 0.5                          ## 바람선·속도선이 한 번 지나가는 초 (1배 흐름. 빠를수록 짧게)
 const WIND_LINES := 3                          ## 단계 1+: 양옆 바람선 (한쪽 개수)
@@ -178,9 +181,8 @@ const EXHAUST_PUFFS := 3                       ## 배기 연기 덩이 (움직�
 const EXHAUST_SECONDS := 0.9                   ## 연기 덩이 하나가 사라지기까지
 ## 서는 곳(집·창고·휴게소)이 놓이는 거리 = Road.truck_z() (U14: 트럭 바로 옆, 트럭 바닥 높이)
 const STOP_SIDE := ROAD_RUMBLE                 ## U6: 서는 곳 안쪽(왼쪽) 끝 자리 = 흰 줄 바로 바깥, 오른쪽으로 뻗음 (주택가 도형 집은 작은 창 안, 시골 그림 집은 원래 크기라 오른쪽이 잘림)
-const STOP_FROM_Z := 15.0                      ## [초안] U6: 다음에 설 곳이 처음 보이는 거리 (지평선 쪽. Road.far()보다 작게). 구간을 달린 몫만큼 트럭 옆(Road.truck_z)으로 다가옴
 const STOP_DOOR := 0.4                         ## [초안] U6: 기사가 가는 문 앞 = 서는 곳 그림 왼쪽 끝에서 폭의 이만큼 (집 그림 문 자리)
-const CHAIN_GAP := 1.5                         ## 연속 배송 옆집: 서는 곳보다 이만큼 먼 거리 (U6: 원래 크기 집끼리 덜 겹치게 0.7 → 1.5)
+const CHAIN_GAP := 1.5                         ## 연속 배송 옆집: 서는 곳보다 이만큼 먼 거리 (U6: 원래 크기 집끼리 덜 겹치게 0.7 → 1.5. U14b: 구간 길이 반을 안 넘게)
 const CHAIN_RUN_SECONDS := 1.2                 ## 기사가 옆집까지 뛰어갔다 오는 초
 const WALK_SECONDS := 1.6                      ## 배달 모습 0: 기사가 문 앞까지 갔다 오는 한 번
 const THROW_SECONDS := 0.7                     ## 배달 모습 1·2: 상자 던지기 한 번

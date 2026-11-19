@@ -21,6 +21,7 @@ const Save = preload("res://scripts/core/save.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const Road = preload("res://scripts/ui/road.gd")
+const Trip = preload("res://scripts/core/trip.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const DesktopWindow = preload("res://scripts/ui/desktop_window.gd")
 const TrayIcon = preload("res://scripts/ui/tray_icon.gd")
@@ -134,13 +135,23 @@ func _same_game() -> void:
 		ok = ok and absi(r[0] - ref[0]) <= per_parcel and absi(r[1] - ref[1]) <= 1 and absi(r[2] - ref[2]) <= 1
 	_report(ok, "③ 게임 %d초를 10·30·60fps로: 돈·배송 수·바퀴 수 %s (같은 씨앗, 허용 = 배송 하나 %d원)" % [GAME_SECONDS, results, per_parcel])
 
-	# 길 그림: 0.1초 한 번 = 1/60초 여섯 번 (프레임이 낮아도 같은 거리)
+	# 길 그림: 0.1초 한 번 = 1/60초 여섯 번 (프레임이 낮아도 같은 거리). U14b: 땅 거리는 계산 진행도 × 구간 길이라 게임을 그만큼 돌림 (달리는 구간 안)
 	var pic = m.town.picture
+	var tk: Object = m.state.truck(0)
+	var c := 0.0
+	while true:
+		tk.lap_clock = c + 0.25
+		var later: float = Trip.lap_stop_progress(m.balance, m.state, 0)
+		tk.lap_clock = c
+		if Trip.phase(m.balance, m.state, 0) == "drive" and floorf(later) == floorf(Trip.lap_stop_progress(m.balance, m.state, 0)):
+			break
+		c += 0.05
+	m._process(0.0)
 	var t0: float = pic.travel
-	pic._process(0.1)
+	m._process(0.1)
 	var one: float = pic.travel - t0
 	for i in 6:
-		pic._process(1.0 / 60.0)
+		m._process(1.0 / 60.0)
 	var six: float = pic.travel - t0 - one
 	_report(one > 0.0 and is_equal_approx(one, six), "③ 길 그림도 지난 시간 기준: 0.1초 한 번 %.4f = 1/60초 여섯 번 %.4f" % [one, six])
 	await _close(m)
