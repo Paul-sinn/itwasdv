@@ -135,20 +135,30 @@ func _pure_scale() -> void:
 
 
 func _pure_small() -> void:
+	for c: Vector2i in [Feel.SMALL_CANVAS, Feel.BACK_SMALL_CANVAS]:   # v11: 옆 화면 가로 480x270 / 옛 뒤 화면 세로 180x270
+		_pure_small_for(c)
+
+
+## 작은 창 캔버스 c (w x h)일 때 자리 계산
+func _pure_small_for(c: Vector2i) -> void:
+	var w := c.x
+	var h := c.y
 	var one := [Rect2i(0, 0, 1920, 1040)]   # 1080p, 작업표시줄 아래 40
-	_check(DesktopWindow.small_rect(one, 0, null, 1) == Rect2i(1740, 770, 180, 270), "처음 자리 1배: %s" % DesktopWindow.small_rect(one, 0, null, 1))
-	_check(DesktopWindow.small_rect(one, 0, null, 2) == Rect2i(1560, 500, 360, 540), "처음 자리 2배: %s" % DesktopWindow.small_rect(one, 0, null, 2))
-	_check(DesktopWindow.small_rect([Rect2i(0, 40, 1920, 1040)], 0, null, 1) == Rect2i(1740, 810, 180, 270), "작업표시줄이 위에 있을 때 오른쪽 아래가 아님")
-	_check(DesktopWindow.small_rect(one, 0, Vector2i(100, 100), 1) == Rect2i(100, 100, 180, 270), "저장된 자리를 안 씀")
-	_check(DesktopWindow.small_rect(one, 0, Vector2i(5000, 100), 1) == Rect2i(1740, 770, 180, 270), "화면 밖 자리가 오른쪽 아래로 안 돌아옴")
-	_check(DesktopWindow.small_rect(one, 0, Vector2i(1800, 900), 1) == Rect2i(1740, 770, 180, 270), "반쯤 나간 자리를 화면 안으로 안 당김")
-	_check(DesktopWindow.small_rect(one, 0, Vector2i(1700, 700), 2) == Rect2i(1560, 500, 360, 540), "2배로 키웠더니 화면 밖으로 나감")
+	var corner := Rect2i(1920 - w, 1040 - h, w, h)
+	var corner2 := Rect2i(1920 - 2 * w, 1040 - 2 * h, 2 * w, 2 * h)
+	_check(DesktopWindow.small_rect(one, 0, null, 1, c) == corner, "%s 처음 자리 1배: %s" % [c, DesktopWindow.small_rect(one, 0, null, 1, c)])
+	_check(DesktopWindow.small_rect(one, 0, null, 2, c) == corner2, "%s 처음 자리 2배: %s" % [c, DesktopWindow.small_rect(one, 0, null, 2, c)])
+	_check(DesktopWindow.small_rect([Rect2i(0, 40, 1920, 1040)], 0, null, 1, c) == Rect2i(1920 - w, 1080 - h, w, h), "%s 작업표시줄이 위에 있을 때 오른쪽 아래가 아님" % c)
+	_check(DesktopWindow.small_rect(one, 0, Vector2i(100, 100), 1, c) == Rect2i(100, 100, w, h), "%s 저장된 자리를 안 씀" % c)
+	_check(DesktopWindow.small_rect(one, 0, Vector2i(5000, 100), 1, c) == corner, "%s 화면 밖 자리가 오른쪽 아래로 안 돌아옴" % c)
+	_check(DesktopWindow.small_rect(one, 0, Vector2i(1800, 900), 1, c) == corner, "%s 반쯤 나간 자리를 화면 안으로 안 당김" % c)
+	_check(DesktopWindow.small_rect(one, 0, Vector2i(1700, 700), 2, c) == corner2, "%s 2배로 키웠더니 화면 밖으로 나감" % c)
 	# 모니터 2개: 주 모니터 + 왼쪽에 큰 모니터
 	var two := [Rect2i(0, 0, 1920, 1040), Rect2i(-2560, 0, 2560, 1400)]
-	_check(DesktopWindow.small_rect(two, 0, Vector2i(-500, 300), 1) == Rect2i(-500, 300, 180, 270), "둘째 모니터에 둔 자리를 안 씀")
-	_check(DesktopWindow.small_rect(two, 1, null, 1) == Rect2i(-180, 1130, 180, 270), "주 모니터가 둘째일 때 그 오른쪽 아래가 아님")
-	_check(DesktopWindow.small_rect([Rect2i(0, 0, 1920, 1040)], 0, Vector2i(-500, 300), 1) == Rect2i(1740, 770, 180, 270), "모니터를 뺐는데 안 돌아옴")
-	_check(DesktopWindow.small_rect([], 0, null, 1) == Rect2i(0, 0, 180, 270), "모니터 정보가 없을 때")
+	_check(DesktopWindow.small_rect(two, 0, Vector2i(-500, 300), 1, c) == Rect2i(-500, 300, w, h), "%s 둘째 모니터에 둔 자리를 안 씀" % c)
+	_check(DesktopWindow.small_rect(two, 1, null, 1, c) == Rect2i(-w, 1400 - h, w, h), "%s 주 모니터가 둘째일 때 그 오른쪽 아래가 아님" % c)
+	_check(DesktopWindow.small_rect([Rect2i(0, 0, 1920, 1040)], 0, Vector2i(-500, 300), 1, c) == corner, "%s 모니터를 뺐는데 안 돌아옴" % c)
+	_check(DesktopWindow.small_rect([], 0, null, 1, c) == Rect2i(0, 0, w, h), "%s 모니터 정보가 없을 때" % c)
 
 
 func _pure_press() -> void:
@@ -164,15 +174,14 @@ func _pure_press() -> void:
 func _small_window() -> void:
 	var town = m.town
 	var win := Rect2(Vector2.ZERO, Vector2(root.size))
-	_check(m.screen.mode == ScreenMode.Mode.SMALL and root.size == Feel.SMALL_CANVAS, "처음이 작은 창 180x270이 아님: %s" % root.size)
+	_check(m.screen.mode == ScreenMode.Mode.SMALL and root.size == Feel.SMALL_CANVAS, "처음이 작은 창 %s가 아님: %s" % [Feel.SMALL_CANVAS, root.size])
 	_check(m.canvas_scale == 1 and m.stage.size == Feel.SMALL_CANVAS, "작은 창 캔버스 %s × %d" % [m.stage.size, m.canvas_scale])
 	_check(not m.panel.visible and not m.small_button.visible and not m.settings_button.visible and not m.to_village_button.visible, "작은 창에 큰 화면 버튼·건물 화면이 보임")
 	_check(town._money_label.is_visible_in_tree() and win.encloses(town._money_label.get_global_rect()), "작은 창 돈이 창 안에 안 보임")
 	_check(town._speed_label.is_visible_in_tree() and town._speed_label.text == "×1.0" and win.encloses(town._speed_label.get_global_rect()),
 			"속도 배수 자리 '%s'가 창 안에 안 보임" % town._speed_label.text)
-	# v11 옆 화면: 작은 창 줄인 그림 아래 돈·시간당·배수 (PROTOTYPE_V11 "작은 창")
-	_check(not town._quest_label.is_visible_in_tree() and not town._star_label.is_visible_in_tree() and (not town._hourly_label.is_visible_in_tree() or town.side != null),
-			"작은 창에 돈·배수·아이콘 밖의 글자가 보임 (옆 화면이면 시간당도 됨)")
+	_check(not town._quest_label.is_visible_in_tree() and not town._star_label.is_visible_in_tree() and not town._hourly_label.is_visible_in_tree(),
+			"작은 창에 돈·배수·아이콘 밖의 글자가 보임")
 	# "+돈": 트럭 위, 창 안
 	town.show_payout(1234)
 	await _frames(1)
@@ -246,7 +255,7 @@ func _small_window() -> void:
 	m.screen.set_small_scale(2)
 	await _frames(2)
 	win = Rect2(Vector2.ZERO, Vector2(root.size))
-	_check(root.size == Vector2i(360, 540) and m.canvas_scale == 2 and ScreenMode.load_small_scale() == 2, "2배: 창 %s 배수 %d 저장 %d" % [root.size, m.canvas_scale, ScreenMode.load_small_scale()])
+	_check(root.size == Feel.SMALL_CANVAS * 2 and m.canvas_scale == 2 and ScreenMode.load_small_scale() == 2, "2배: 창 %s 배수 %d 저장 %d" % [root.size, m.canvas_scale, ScreenMode.load_small_scale()])
 	_check(town._money_label.get_theme_font_size("font_size") == font1 * 2 and win.encloses(town._money_label.get_global_rect()), "2배 작은 창 글자가 2배가 아님")
 	m.screen.set_small_scale(1)
 	await _frames(2)

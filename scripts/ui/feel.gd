@@ -28,7 +28,10 @@ const TEXT_OUTLINE_SIZE := 4
 const COLOR_TEXT_OUTLINE := Color(0.05, 0.06, 0.08, 0.9)
 
 # --- v10a: 창 틀 (UI_PLAN 4장·9.1). 그림은 작은 캔버스에 그려 정수배로 키움, 글자는 원래 해상도 ---
-const SMALL_CANVAS := Vector2i(180, 270)   ## 작은 세로 창 캔버스 (1배 = 창 크기)
+const SIDE_SMALL_CANVAS := Vector2i(480, 270)  ## v11 옆 화면 작은 창 캔버스 (1배 = 창 크기) = 옆 화면 그림 그대로 (사용자 확정 2026-11-19: 가로 480x270, 2배 960x540)
+const BACK_SMALL_CANVAS := Vector2i(180, 270)   ## 옛 뒤 화면(DRIVE_VIEW "back")의 작은 세로 창 캔버스 (v10a~v10d 그대로)
+## 작은 창 캔버스 (스위치 DRIVE_VIEW대로. 확인 스크립트가 창 크기로 씀). 켤 때 화면을 바꾸는 main.drive_view는 main.small_canvas()
+const SMALL_CANVAS := SIDE_SMALL_CANVAS if DRIVE_VIEW == "side" else BACK_SMALL_CANVAS
 const BIG_CANVAS := Vector2i(480, 270)     ## 큰 가로 화면 캔버스
 const SMALL_SCALES := [1, 2]               ## [초안] 작은 창 크기 단계 (1배 180x270 / 2배 360x540)
 const BIG_MIN_SCALE := 2                   ## 큰 화면 가장 작게 2배 (960x540)
@@ -599,8 +602,3 @@ const COLOR_SIDE_HOUSE := [Color(0.95, 0.89, 0.76), Color(0.93, 0.82, 0.66), Col
 const COLOR_SIDE_ROOF := Color(0.86, 0.42, 0.22)
 const COLOR_SIDE_FENCE := Color(0.52, 0.34, 0.20)
 const SIDE_FENCE_EVERY := 40.0          ## 도형 앞쪽: 울타리 기둥 간격 (480을 나눠 떨어지게)
-## 작은 창 = 큰 화면 통째로 줄임 (사용자 확정 견본 art/inbox/side/mock_v1_game_2x.png 오른쪽): 폭 180에 맞춰 180x101을 위쪽에,
-## 아래는 바탕색 + 작은 창 글자 (돈·시간당·배수). 줄일 때 3x3 평균 (가장 가까운 점이면 자글거림)
-const SIDE_SMALL_TOP := 0.0
-const SIDE_SMALL_TEXT_GAP := 4.0        ## 줄인 그림 아래 끝 ~ 첫 글자 줄
-const COLOR_SIDE_SMALL_BG := Color(0.16, 0.16, 0.17)

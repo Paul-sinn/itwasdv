@@ -1,7 +1,6 @@
 ## v11 옆 화면 미리보기 PNG (창 없이). 확인 스크립트가 아니라 도우미.
 ## 화면 없는 실행은 그림 캔버스(SubViewport)를 PNG로 못 뽑아서, side_view.gd가 그린 것(log: 그림·네모·다각형·원)을 여기서 소프트웨어로 다시 그린다.
-## 한 줄 = 큰 화면 480x270 (왼쪽) + 작은 창 180x270 (오른쪽: 같은 그림을 180x101로 줄여 위쪽, 아래 바탕색. 글자는 원래 해상도 층이라 안 그림,
-## 줄이기는 게임의 3x3 평균 셰이더 대신 Image 보간이라 조금 다를 수 있음). 땅 거리가 다른 두 순간 = 두 줄. 전체 2배
+## 한 줄 = 옆 화면 480x270 한 장 (큰 화면·작은 창이 같은 그림. 글자는 원래 해상도 층이라 안 그림). 순간마다 한 줄. 전체 2배
 ##
 ## 실행 (창이 안 뜸):
 ##   <GODOT_CONSOLE> --headless --path <프로젝트> -s tests/preview_side.gd -- "--out=<PNG 경로>" ["--dir=<그림 폴더 res://…/>"]
@@ -49,23 +48,15 @@ func _run() -> void:
 	var t = m.state.truck(0)
 	t.lap_chain = PackedByteArray()
 	t.lap_delay = 0.0
-	var sheet := Image.create(480 * 2 + GAP + 180 * 2, (270 * 2 + GAP) * MOMENTS.size(), false, Image.FORMAT_RGBA8)
+	var sheet := Image.create(480 * 2, (270 * 2 + GAP) * MOMENTS.size(), false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(0.1, 0.1, 0.1))
 	for i in MOMENTS.size():
 		t.lap_clock = _clock(m, MOMENTS[i][0], MOMENTS[i][1])
 		await _frames(2)
 		side._stop_t = Feel.WALK_SECONDS * 0.3   # 서 있으면 기사가 문까지 가는 길 중간쯤
 		var big := await _shot(side)
-		var small := Image.create(Feel.SMALL_CANVAS.x, Feel.SMALL_CANVAS.y, false, Image.FORMAT_RGBA8)
-		small.fill(Feel.COLOR_SIDE_SMALL_BG)
-		var shrunk := big.duplicate() as Image
-		var r: Rect2 = m.town.side_show.rect() if m.town.side_show.small else Rect2(0, Feel.SIDE_SMALL_TOP, 180, 101)
-		shrunk.resize(int(r.size.x), int(r.size.y), Image.INTERPOLATE_LANCZOS)
-		small.blit_rect(shrunk, Rect2i(Vector2i.ZERO, shrunk.get_size()), Vector2i(r.position))
 		big.resize(960, 540, Image.INTERPOLATE_NEAREST)
-		small.resize(360, 540, Image.INTERPOLATE_NEAREST)
 		sheet.blit_rect(big, Rect2i(0, 0, 960, 540), Vector2i(0, i * (540 + GAP)))
-		sheet.blit_rect(small, Rect2i(0, 0, 360, 540), Vector2i(960 + GAP, i * (540 + GAP)))
 		print("  %s %.2f: 땅 %.1f칸, 그린 것 %s" % [MOMENTS[i][0], MOMENTS[i][1], side.travel, side.drawn.keys()])
 	var err := sheet.save_png(out)
 	print("미리보기 %s → %s" % [error_string(err), out])

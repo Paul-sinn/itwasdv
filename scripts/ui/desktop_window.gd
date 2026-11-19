@@ -1,4 +1,5 @@
-## v10a 창 틀: 창 하나가 작은 세로 창(캔버스 180x270 × 1·2배) ↔ 큰 가로 화면(캔버스 480x270 × 정수배)으로 모양만 바뀐다.
+## v10a 창 틀: 창 하나가 작은 창(캔버스 × 1·2배) ↔ 큰 가로 화면(캔버스 480x270 × 정수배)으로 모양만 바뀐다.
+## v11: 작은 창 캔버스 = 옆 화면이면 가로 480x270 (Feel.SMALL_CANVAS), 옛 뒤 화면이면 세로 180x270 (Feel.BACK_SMALL_CANVAS). screen_mode.small_canvas
 ## screen_mode.gd가 부른다. 위쪽 static 함수는 화면 없이 시험하는 순수 계산 (tests/check_v10a.gd),
 ## 진짜 창에 넣는 곳(apply_small / apply_big)은 얇게.
 ##
@@ -56,10 +57,10 @@ static func frame_limit(small: bool, hidden: bool) -> int:
 
 
 ## 작은 창 사각형 (Godot 화면 좌표). usables = 모니터마다 쓸 수 있는 영역(작업표시줄 뺀 곳), primary = 주 모니터 번호,
-## saved = 저장된 왼쪽 위 (Vector2i, 없으면 null), k = 1배·2배.
+## saved = 저장된 왼쪽 위 (Vector2i, 없으면 null), k = 1배·2배, canvas = 작은 창 캔버스 (옆 화면 480x270 / 옛 뒤 화면 180x270).
 ## 저장된 자리의 가운데가 어느 모니터 영역 안이면 그 영역 안으로 당겨서, 아니면(모니터를 뺐거나 해상도가 줄어 밖) 주 모니터 오른쪽 아래
-static func small_rect(usables: Array, primary: int, saved: Variant, k: int) -> Rect2i:
-	var size := Feel.SMALL_CANVAS * k
+static func small_rect(usables: Array, primary: int, saved: Variant, k: int, canvas := Feel.SMALL_CANVAS) -> Rect2i:
+	var size := canvas * k
 	if saved is Vector2i:
 		var want := Rect2i(saved, size)
 		for u: Rect2i in usables:

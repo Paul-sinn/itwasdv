@@ -2,8 +2,9 @@
 ## U1·U2 범위 (⑥ 마을 바꾸기·⑦ 지나가는 차는 U3에서 더함):
 ## ① 층 6개 + 바탕: 그리는 순서 하늘 → 먼 산 → 먼 마을 → 바탕 → 집 줄 → 길 → 앞쪽, 달릴 때 흐른 칸 = 땅 거리 × 빠르기 (±1칸)이고 먼 것일수록 적음.
 ##    바퀴 규칙: 트럭 바퀴 바닥 = 아래쪽 차선 (wheel_y_own ±1, 점선 아래·아스팔트 안), 앞쪽 층 위 끝 ≥ 길 아래 끝 (트럭 뒤에 그리는 것은 앞쪽뿐), 트럭은 왼쪽 3분의 1
-## ② 작은 창 = 큰 화면 통째: 같은 옆 화면 캔버스(480x270)를 폭 180에 비율 그대로 줄여 위쪽에 (평균 셰이더), 큰 화면은 그대로 480x270
-##    (작은 창 누르기 → 큰 화면 → 마을 → 운전 → [작게]). 층마다 캔버스 0~480을 다 그림 (가운데만 자르지 않음). 작은 창 글자(돈·시간당·배수)는 줄인 그림 아래
+## ② 작은 창 = 가로 480x270 창 (사용자 확정 2026-11-19, 지시서 "작은 창 = 가로 480×270 창"): 1배 480x270·2배 960x540 정수배만 (줄이기 없음),
+##    큰 화면과 같은 옆 화면 캔버스 그대로 (작은 창 누르기 → 큰 화면 → 마을 → 운전 → [작게]), 층마다 캔버스 0~480을 다 그림.
+##    글자는 그림 위 왼쪽 위에 돈 → 배수 (시간당 없음), 알림 아이콘은 오른쪽 위. 창 자리 계산(DesktopWindow.small_rect)도 480x270·960x540
 ## ③ (일부) 조각 섞기: 씨앗 20개 × 조각 1000개에서 연속 같은 조각 없음·묶음마다 5개 다·씨앗마다 순서 다름 (조각 2개는 번갈아),
 ##    화면에서 집 줄·앞쪽 조각 끝 = 다음 조각 시작 (정수 칸, 여러 땅 거리)
 ## ④ (U2) 서는 순간 문이 트럭 옆 (±2칸): +0 두 바퀴 서는 곳마다, 연속 배송으로 건너뛰는 곳은 안 서고 다음 곳 문에, +20(흐름 3배)은 상한 안에서 맞는 만큼.
@@ -29,6 +30,7 @@ const Feel = preload("res://scripts/ui/feel.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const SideView = preload("res://scripts/ui/side_view.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const DesktopWindow = preload("res://scripts/ui/desktop_window.gd")
 const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_v11.json"
 const TEST_SETTINGS := "user://test_v11_settings.cfg"
@@ -125,51 +127,74 @@ func _layers() -> void:
 
 func _small_whole() -> void:
 	var t = m.town
-	var s = t.side_show
 	var bad := []
-	_whole_check(bad, "켤 때 작은 창", true)
-	var labels := [t._money_label, t._hourly_label, t._speed_label]
-	var below: float = (t.get_global_transform() * t.to_view(Vector2(0, s.rect().end.y))).y
-	var bottom: float = (t.get_global_transform() * t.area().end).y
-	var ys: Array = labels.map(func(l): return l.get_global_rect().position.y)
-	if not labels.all(func(l): return l.is_visible_in_tree() and l.get_global_rect().position.y >= below and l.get_global_rect().end.y <= bottom):
-		bad.append("작은 창 글자 자리 %s (그림 아래 끝 %s, 보임 %s)" % [ys, below, labels.map(func(l): return l.is_visible_in_tree())])
-	if not (ys[0] < ys[1] and ys[1] < ys[2]):
-		bad.append("작은 창 글자 순서가 돈 → 시간당 → 배수가 아님 %s" % [ys])
+	_whole_check(bad, "켤 때 작은 창 1배", true, 1)
+	_small_text(bad, "1배")
+	m.set_process(false)   # main이 매 프레임 편지봉투를 게임 상태대로 되돌리지 않게 잠깐
+	t.set_letter(true, true)   # 편지봉투 아이콘 (작은 창에도 뜸) → 오른쪽 위
+	await _frames(2)
+	var icon: Rect2 = t.letter_button.get_global_rect()
+	var canvas: Rect2 = m.canvas_rect
+	if not t.letter_button.is_visible_in_tree() or icon.get_center().x < canvas.get_center().x or icon.get_center().y > canvas.get_center().y \
+			or not canvas.encloses(icon):
+		bad.append("작은 창 아이콘이 오른쪽 위가 아님 %s (캔버스 %s)" % [icon, canvas])
+	t.set_letter(false, false)
+	m.set_process(true)
+	m.screen.set_small_scale(2)   # 설정 창·오른쪽 클릭 메뉴가 부르는 것과 같은 함수
+	await _frames(3)
+	_whole_check(bad, "작은 창 2배", true, 2)
+	_small_text(bad, "2배")
+	m.screen.set_small_scale(1)
+	await _frames(3)
+	var rects := [1, 2].map(func(k): return DesktopWindow.small_rect([Rect2i(0, 0, 1920, 1040)], 0, null, k).size)
+	if rects != [Vector2i(480, 270), Vector2i(960, 540)] or m.screen.small_canvas != Feel.SIDE_SMALL_CANVAS:
+		bad.append("창 자리 계산 크기 %s, screen.small_canvas %s" % [rects, m.screen.small_canvas])
 	Walk.tap_small(self, m)
 	await _frames(3)
-	_whole_check(bad, "누르기 → 큰 운전 화면", false)
+	_whole_check(bad, "누르기 → 큰 운전 화면", false, 0)
 	await Walk.to_village(self, m)
-	if s.visible or t.side_stage.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+	if t.side_show.visible or t.side_stage.render_target_update_mode != SubViewport.UPDATE_DISABLED:
 		bad.append("마을 화면인데 옆 화면이 보이거나 그려짐")
 	Walk.click(self, m.back_button.get_global_rect().get_center())   # [뒤로] → 운전
 	await _frames(2)
-	_whole_check(bad, "마을 → [뒤로] 운전", false)
+	_whole_check(bad, "마을 → [뒤로] 운전", false, 0)
 	Walk.click(self, m.small_button.get_global_rect().get_center())   # [작게]
 	await _frames(3)
-	_whole_check(bad, "[작게]", true)
-	_report(bad.is_empty(), "② 작은 창 = 큰 화면 통째: 같은 옆 화면 캔버스 %s를 작은 창은 폭 180 × %s에 줄여 위쪽 (평균 셰이더), 큰 화면은 그대로, 층마다 0~480 다 그림, 작은 창 글자(돈·시간당·배수)는 그림 아래 %s" % [
-			Feel.BIG_CANVAS, s.rect().size.y if s.small else "?", bad])
+	_whole_check(bad, "[작게]", true, 1)
+	_report(bad.is_empty(), "② 작은 창 = 가로 %s 창: 1배 480x270·2배 960x540 정수배 (줄이기 없음), 큰 화면과 같은 옆 화면 캔버스 그대로, 층마다 0~480 다 그림, 글자는 그림 위 왼쪽 위 돈 → 배수 (시간당 없음), 아이콘 오른쪽 위, 창 자리 계산 480x270·960x540 %s" % [
+			Feel.SIDE_SMALL_CANVAS, bad])
 
 
-## 지금 화면이 small(작은 창)/큰 운전 화면일 때 옆 화면이 통째로 붙었나
-func _whole_check(bad: Array, step: String, small: bool) -> void:
+## 지금 화면이 작은 창(k배)/큰 운전 화면일 때 옆 화면이 그대로 붙었나 (작은 창은 창 = 캔버스 × k, 정수배)
+func _whole_check(bad: Array, step: String, small: bool, k: int) -> void:
 	var t = m.town
 	var s = t.side_show
 	var side = t.side
-	var r: Rect2 = s.rect()
-	var want := Rect2(0, Feel.SIDE_SMALL_TOP, Feel.SMALL_CANVAS.x, roundf(Feel.SMALL_CANVAS.x * 270.0 / 480.0)) if small else Rect2(Vector2.ZERO, Feel.BIG_CANVAS)
-	var ok: bool = m.is_full() != small and s.small == small and s.visible and not t.picture.visible and s.stage == t.side_stage \
+	var ok: bool = m.is_full() != small and s.visible and not t.picture.visible and s.stage == t.side_stage and s.material == null \
 			and t.side_stage.size == Feel.BIG_CANVAS and side.get_parent() == t.side_stage and t.side_stage.get_parent() == m.stage \
-			and r == want and absf(r.size.x / r.size.y - 480.0 / 270.0) < 0.02 \
-			and m.stage.size == (Feel.SMALL_CANVAS if small else Feel.BIG_CANVAS) and t.side_stage.render_target_update_mode == SubViewport.UPDATE_ALWAYS \
-			and (s.material == s.shrink and s.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR if small else s.material == null)
+			and s.rect() == Rect2(Vector2.ZERO, Feel.BIG_CANVAS) and m.stage.size == Feel.BIG_CANVAS \
+			and t.side_stage.render_target_update_mode == SubViewport.UPDATE_ALWAYS
+	if small:
+		ok = ok and Vector2i(root.size) == Feel.SIDE_SMALL_CANVAS * k and m.canvas_scale == k and Rect2i(m.canvas_rect) == Rect2i(Vector2i.ZERO, Feel.SIDE_SMALL_CANVAS * k)
 	if not ok:
-		bad.append("%s: 작은 창 %s, 붙인 곳 %s (기대 %s), 셰이더 %s, 옛 그림 보임 %s" % [step, s.small, r, want, s.material != null, t.picture.visible])
+		bad.append("%s: 창 %s, 캔버스 %s ×%d, 붙인 곳 %s, 셰이더 %s, 옛 그림 보임 %s" % [step, root.size, m.canvas_rect, m.canvas_scale, s.rect(), s.material != null, t.picture.visible])
 	for name: String in ORDER:
 		var xs: Array = side.pieces_shown.filter(func(p): return p[0] == name).map(func(p): return [p[3].position.x, p[3].end.x])
 		if xs.is_empty() or xs.map(func(x): return x[0]).min() > 0.0 or xs.map(func(x): return x[1]).max() < Feel.BIG_CANVAS.x:
 			bad.append("%s: %s 층이 0~480을 다 안 덮음 %s" % [step, name, xs])
+
+
+## 작은 창 글자: 돈 → 그 아래 배수, 그림 위 왼쪽 위 (캔버스 왼쪽 위 4분의 1 안), 시간당·다음 할 일·별은 안 보임
+func _small_text(bad: Array, step: String) -> void:
+	var t = m.town
+	var canvas: Rect2 = m.canvas_rect
+	var corner := Rect2(canvas.position, canvas.size / 2.0)
+	var money: Rect2 = t._money_label.get_global_rect()
+	var speed: Rect2 = t._speed_label.get_global_rect()
+	if not (t._money_label.is_visible_in_tree() and t._speed_label.is_visible_in_tree() and corner.encloses(money) and corner.encloses(speed)
+			and speed.position.y >= money.position.y + money.size.y * 0.5 and not t._hourly_label.is_visible_in_tree()
+			and not t._quest_label.is_visible_in_tree() and not t._star_label.is_visible_in_tree()):
+		bad.append("%s 작은 창 글자: 돈 %s, 배수 %s (왼쪽 위 %s), 시간당 보임 %s" % [step, money, speed, corner, t._hourly_label.is_visible_in_tree()])
 
 
 # ---------------- ③ 조각 섞기 ----------------
@@ -572,13 +597,14 @@ func _back() -> void:
 	# 옛 작은 창 글자 = 위쪽에 돈 → 그 아래 배수 (시간당 없음)
 	var small_ok: bool = t.side == null and t.side_show == null and side_nodes.is_empty() and t.picture.visible and not t._hourly_label.visible \
 			and t._speed_label.visible and t._speed_label.position.x == t._hud.position.x and t._speed_label.position.y > t._hud.position.y \
-			and t._speed_label.position.y < Feel.SMALL_CANVAS.y / 4.0
+			and t._speed_label.position.y < Feel.SIDE_SMALL_CANVAS.y / 4.0 and Vector2i(b.stage.size) == Feel.BACK_SMALL_CANVAS \
+			and Rect2i(b.canvas_rect) == Rect2i(Vector2i.ZERO, Feel.BACK_SMALL_CANVAS) and b.small_canvas() == Feel.BACK_SMALL_CANVAS
 	Walk.tap_small(self, b)
 	await _frames(3)
 	var big_ok: bool = b.is_full() and t.picture.visible and t.picture.canvas == Vector2(Feel.BIG_CANVAS) and t._hourly_label.visible
 	_report(Feel.DRIVE_VIEW == "side" and small_ok and big_ok,
-			"⑩ 스위치: Feel.DRIVE_VIEW 기본 \"%s\" (옆 화면, 옛 뒤 그림 숨김 = ②), drive_view \"back\"이면 옆 화면 노드 없음·옛 뒤 그림이 작은 창·큰 화면에 보임·작은 창 글자 자리 그대로 (작은 창 %s, 큰 화면 %s)" % [
-			Feel.DRIVE_VIEW, small_ok, big_ok])
+			"⑩ 스위치: Feel.DRIVE_VIEW 기본 \"%s\" (옆 화면, 옛 뒤 그림 숨김 = ②), drive_view \"back\"이면 옆 화면 노드 없음·옛 뒤 그림이 작은 창(세로 %s)·큰 화면에 보임·작은 창 글자 자리 그대로 (작은 창 %s, 큰 화면 %s)" % [
+			Feel.DRIVE_VIEW, Feel.BACK_SMALL_CANVAS, small_ok, big_ok])
 	await _close(b)
 
 
@@ -593,14 +619,17 @@ func _put(side, travel: float) -> void:
 ## 작은 창 크기로 띄움 (현지 시각 고정, 게임 시간은 멈춤, 급송 벨 끔). view = drive_view
 func _launch(view: String) -> Node:
 	Engine.time_scale = 1.0
-	root.size = Feel.SMALL_CANVAS
+	root.size = Feel.SIDE_SMALL_CANVAS if view == "side" else Feel.BACK_SMALL_CANVAS
 	var node: Node = load(MAIN_SCENE).instantiate()
 	node.save_path = TEST_SAVE   # 진짜 저장 파일은 건드리지 않음
 	node.now_local_override = now
 	node.drive_view = view
 	root.add_child(node)
 	node.screen.mode_changed.connect(func(mode):
-		root.size = Feel.SMALL_CANVAS * node.screen.small_scale if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
+		root.size = node.small_canvas() * node.screen.small_scale if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
+	node.screen.small_scale_changed.connect(func(k):
+		if node.screen.mode == ScreenMode.Mode.SMALL:
+			root.size = node.small_canvas() * k)
 	node.state.rush_enabled = false   # 벨이 아이콘을 끼우지 않게
 	Engine.time_scale = 0.0
 	await _frames(3)
