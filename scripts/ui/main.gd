@@ -108,6 +108,11 @@ var now_local_override := -1
 ## v11 운전 화면 모양: "side" 옆 화면 / "back" 뒤에서 보는 옛 화면 (Feel.DRIVE_VIEW). 옛 화면 확인 스크립트는 add_child 전에 "back"으로
 var drive_view: String = Feel.DRIVE_VIEW
 
+
+## 작은 창 캔버스 (1배 = 창 크기): 옆 화면은 가로 480x270 (그림 그대로, 사용자 확정 2026-11-19), 옛 뒤 화면은 세로 180x270
+func small_canvas() -> Vector2i:
+	return Feel.SIDE_SMALL_CANVAS if drive_view == "side" else Feel.BACK_SMALL_CANVAS
+
 ## 큰 화면 안 세 화면 (UI_PLAN 5.3)
 enum View { DRIVE, VILLAGE, SHOP }
 const VIEW_NAMES := ["drive", "village", "shop"]   ## town.layout에 넘기는 이름 (View 순서)
@@ -192,6 +197,7 @@ func _ready() -> void:
 
 	# 창: 작은 세로 창 ↔ 큰 가로 화면 (화면 없는 테스트는 값만)
 	screen = ScreenMode.new()
+	screen.small_canvas = small_canvas()   # v11: 작은 창 모양 (창을 처음 놓기 전에)
 	add_child(screen)
 	screen.mode_changed.connect(_on_mode_changed)
 	screen.small_scale_changed.connect(func(_k):   # 설정 창 또는 오른쪽 클릭 메뉴에서 바꿈 → 설정 창 값도 같게
@@ -208,7 +214,7 @@ func _ready() -> void:
 
 	# 그림 캔버스: 작은 SubViewport에 도형을 그리고 정수배로 붙임 (글자는 아래 원래 해상도 층)
 	stage = SubViewport.new()
-	stage.size = Feel.SMALL_CANVAS
+	stage.size = small_canvas()
 	stage.disable_3d = true
 	stage.gui_disable_input = true
 	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -361,7 +367,7 @@ func _layout() -> void:
 		return   # 트리에서 빠진 뒤 창 크기 신호가 늦게 와도 (확인 스크립트가 main을 바꿔 끼울 때)
 	var win := Vector2i(get_viewport_rect().size)
 	var full := is_full()
-	var canvas := Feel.BIG_CANVAS if full else Feel.SMALL_CANVAS
+	var canvas := Feel.BIG_CANVAS if full else small_canvas()
 	canvas_scale = DesktopWindow.big_scale(win) if full else maxi(1, DesktopWindow.fit_scale(win, canvas))
 	canvas_rect = Rect2(DesktopWindow.canvas_rect(win, canvas, canvas_scale))
 	stage.size = canvas
@@ -388,7 +394,7 @@ func _layout() -> void:
 	village.set_hint(full and view == View.VILLAGE and not hint_seen)
 
 	if not full:
-		# 작은 창: 글자도 정수배 그대로 (180x270 1배 = 원래 크기)
+		# 작은 창: 글자도 정수배 그대로 (1배 = 원래 크기)
 		_ui_scale = 1.0
 		town.layout(canvas_rect.position, canvas_scale, canvas_scale, "small", 0.0)
 		return

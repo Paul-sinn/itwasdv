@@ -35,12 +35,12 @@ func _run() -> void:
 			out = a.trim_prefix("--out=")
 	(ScreenMode as Object).set("settings_path", TEST_SETTINGS)
 	Save.delete_file(TEST_SAVE)
-	root.size = Feel.SMALL_CANVAS
+	root.size = Feel.BACK_SMALL_CANVAS
 	var m: Node = load("res://scenes/main.tscn").instantiate()
 	m.save_path = TEST_SAVE
 	m.drive_view = "back"   # v11: 뒤에서 보는 옛 운전 화면 미리보기 (옆 화면은 preview_side.gd)
 	root.add_child(m)
-	m.screen.mode_changed.connect(func(mode): root.size = Feel.SMALL_CANVAS if mode == ScreenMode.Mode.SMALL else Vector2i(1440, 810))
+	m.screen.mode_changed.connect(func(mode): root.size = Feel.BACK_SMALL_CANVAS if mode == ScreenMode.Mode.SMALL else Vector2i(1440, 810))
 	Engine.time_scale = 0.0   # 게임은 멈춤 (그림도 안 흐름: 그림은 진짜 시간이 아니라 delta로)
 	await _frames(3)
 	var small := await _moments(m)

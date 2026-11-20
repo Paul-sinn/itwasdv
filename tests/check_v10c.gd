@@ -149,12 +149,12 @@ func _run() -> void:
 
 ## 작은 창으로 켬 (큰 화면이 되면 창 크기를 BIG_SIZE로: 화면 없는 실행은 창 크기가 안 바뀌어서 대신)
 func _launch() -> Node:
-	root.size = Feel.SMALL_CANVAS
+	root.size = Feel.BACK_SMALL_CANVAS
 	var main: Node = load(MAIN_SCENE).instantiate()
 	main.save_path = TEST_SAVE
 	main.drive_view = "back"   # v11: 이 확인은 뒤에서 보는 옛 운전 화면 (옆 화면은 check_v11)
 	root.add_child(main)
-	main.screen.mode_changed.connect(func(mode): root.size = Feel.SMALL_CANVAS * main.screen.small_scale if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
+	main.screen.mode_changed.connect(func(mode): root.size = Feel.BACK_SMALL_CANVAS * main.screen.small_scale if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
 	await _frames(3)
 	return main
 

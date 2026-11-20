@@ -83,12 +83,12 @@ func _run() -> void:
 	(ScreenMode as Object).set("settings_path", TEST_SETTINGS)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	Save.delete_file(TEST_SAVE)
-	root.size = Feel.SMALL_CANVAS
+	root.size = Feel.BACK_SMALL_CANVAS
 	m = load(MAIN_SCENE).instantiate()
 	m.save_path = TEST_SAVE
 	m.drive_view = "back"   # v11: 이 확인은 뒤에서 보는 옛 운전 화면 (옆 화면은 check_v11)
 	root.add_child(m)
-	m.screen.mode_changed.connect(func(mode): root.size = Feel.SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
+	m.screen.mode_changed.connect(func(mode): root.size = Feel.BACK_SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
 	await _frames(3)
 	var pic = m.town.picture
 	var b = m.balance
@@ -251,7 +251,7 @@ func _run() -> void:
 
 ## horizon = 지평선 (⑭: 100·120으로 바꿔서도)
 func _projection(horizon: float) -> void:
-	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
+	for canvas: Vector2 in [Vector2(Feel.BACK_SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
 		_check(is_equal_approx(Road.row_y(1.0, canvas.y, horizon), canvas.y), "z=1이 캔버스 아래 끝이 아님 (%s, 지평선 %s)" % [canvas, horizon])
 		_check(is_equal_approx(Road.row_y(Road.far(), canvas.y, horizon), horizon), "가장 먼 곳이 지평선이 아님 (%s, 지평선 %s)" % [canvas, horizon])
 		var last_y := INF
@@ -262,15 +262,15 @@ func _projection(horizon: float) -> void:
 			var edge := Road.project(z, Feel.ROAD_RUMBLE, canvas)
 			_check(y < last_y and Road.half_width(z) < last_w, "z=%.2f: 멀어졌는데 위로·작게 안 감 (지평선 %s)" % [z, horizon])
 			# 지평선~트럭 바닥 줄은 캔버스 안, 그 아래는 작은 창 밖 허용 (사용자 답: 길 폭 = 목표 그림). 큰 화면 480은 아래 끝까지 안
-			_check(y >= horizon and y <= canvas.y and (y > Feel.TRUCK_REAR_BOTTOM and canvas.x == Feel.SMALL_CANVAS.x
+			_check(y >= horizon and y <= canvas.y and (y > Feel.TRUCK_REAR_BOTTOM and canvas.x == Feel.BACK_SMALL_CANVAS.x
 					or edge.x <= canvas.x and Road.project(z, -Feel.ROAD_RUMBLE, canvas).x >= 0.0),
 					"z=%.2f y=%.1f: 길이 캔버스 %s 밖 (%s, 지평선 %s)" % [z, y, canvas, edge, horizon])
 			last_y = y
 			last_w = Road.half_width(z)
 			z += 0.05
 	# 480 캔버스는 같은 길을 넓게: 가운데 180칸이 작은 창과 같은 자리
-	var off := (Feel.BIG_CANVAS.x - Feel.SMALL_CANVAS.x) / 2.0
-	_check(is_equal_approx(Road.project(3.0, 1.0, Vector2(Feel.BIG_CANVAS)).x - off, Road.project(3.0, 1.0, Vector2(Feel.SMALL_CANVAS)).x),
+	var off := (Feel.BIG_CANVAS.x - Feel.BACK_SMALL_CANVAS.x) / 2.0
+	_check(is_equal_approx(Road.project(3.0, 1.0, Vector2(Feel.BIG_CANVAS)).x - off, Road.project(3.0, 1.0, Vector2(Feel.BACK_SMALL_CANVAS)).x),
 			"큰 화면 가운데 180칸이 작은 창 길과 안 맞음")
 	# 띠는 먼 것부터, 달리면 다가옴
 	var b0: Array = Road.bands(0.0)
@@ -294,21 +294,21 @@ func _road_share() -> void:
 	var big := float(Feel.BIG_CANVAS.x)
 	var bottom := Feel.ROAD_BOTTOM_WIDTH * Feel.ROAD_RUMBLE
 	var at_truck := Road.half_width(truck_z) * 2.0 * Feel.ROAD_RUMBLE
-	var small_cut := maxf(0.0, (bottom - Feel.SMALL_CANVAS.x) / 2.0)
+	var small_cut := maxf(0.0, (bottom - Feel.BACK_SMALL_CANVAS.x) / 2.0)
 	var art := Truck.load_art(Truck.ART_PATH)
 	var truck_w: float = art.get_width() if art else Feel.TRUCK_REAR_SIZE.x
 	print("[참고] 길 폭 (흰 줄 포함): 아래 끝 %.0f칸 = 큰 화면 480의 %.0f%% (양옆 풀 %.0f칸씩), 작은 창은 양옆 %.0f칸씩 밖 / 트럭 줄 %.0f칸 = 480의 %.0f%%, 180의 %.0f%%, 트럭 %.0f칸은 길의 %.0f%%"
-			% [bottom, bottom / big * 100.0, (big - bottom) / 2.0, small_cut, at_truck, at_truck / big * 100.0, at_truck / Feel.SMALL_CANVAS.x * 100.0, truck_w, truck_w / at_truck * 100.0])
+			% [bottom, bottom / big * 100.0, (big - bottom) / 2.0, small_cut, at_truck, at_truck / big * 100.0, at_truck / Feel.BACK_SMALL_CANVAS.x * 100.0, truck_w, truck_w / at_truck * 100.0])
 	_check(bottom / big >= 0.35 and bottom / big <= 0.65, "큰 화면 아래 끝 길이 480의 %.0f%% (35~65%%여야)" % (bottom / big * 100.0))
 	_check(truck_w / at_truck >= 0.25 and truck_w / at_truck <= 0.5, "트럭 줄에서 트럭이 길의 %.0f%% (25~50%%여야)" % (truck_w / at_truck * 100.0))
-	_check(at_truck <= Feel.SMALL_CANVAS.x, "트럭 줄에서 길이 작은 창보다 넓음 (%.0f)" % at_truck)
+	_check(at_truck <= Feel.BACK_SMALL_CANVAS.x, "트럭 줄에서 길이 작은 창보다 넓음 (%.0f)" % at_truck)
 
 
 # ---------------- ⑫⑬ 커브·하늘 띠 (순수) ----------------
 
 func _curve_pure() -> void:
 	var truck_z := 0.0   # 트럭 바닥 줄의 거리
-	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
+	for canvas: Vector2 in [Vector2(Feel.BACK_SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
 		var z := 0.5
 		while z <= Road.far():
 			for side: float in [-2.6, -1.0, 0.0, 1.3]:
@@ -329,7 +329,7 @@ func _curve_pure() -> void:
 				for side: float in [-3.5, -1.25, 1.75, 2.6]:   # 길가 물체 = 길과 같이 밀림
 					_check(absf(Road.project(z, side, canvas, bend).x - Road.project(z, side, canvas, 0.0).x - dx) < 0.001,   # Vector2는 float32
 							"세기 %s z=%.2f 옆 %s: 길가 물체가 길과 다르게 밀림" % [bend, z, side])
-				_check(z < 1.0 or y > Feel.TRUCK_REAR_BOTTOM and canvas.x == Feel.SMALL_CANVAS.x   # ①과 같이: 작은 창은 트럭 줄 아래 밖 허용
+				_check(z < 1.0 or y > Feel.TRUCK_REAR_BOTTOM and canvas.x == Feel.BACK_SMALL_CANVAS.x   # ①과 같이: 작은 창은 트럭 줄 아래 밖 허용
 						or (Road.project(z, Feel.ROAD_RUMBLE, canvas, bend).x <= canvas.x and Road.project(z, -Feel.ROAD_RUMBLE, canvas, bend).x >= 0.0),
 						"세기 %s z=%.2f: 굽은 길이 캔버스 %s 밖" % [bend, z, canvas])
 				last = dx
@@ -775,7 +775,7 @@ func _edges() -> void:
 		_check(absf(got / want - 1.0) <= 0.05, "%s 구간 길이 %.3f가 그림 비율대로(%.3f)가 아님 (늘어지거나 눌림)" % [kind, got, want])
 	var worst := 0.0
 	var pairs := 0
-	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
+	for canvas: Vector2 in [Vector2(Feel.BACK_SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
 		for bend: float in [-1.0, 0.0, 1.0]:
 			var t := 0.0
 			while t < 40.0:
@@ -806,7 +806,7 @@ func _smooth_size() -> void:
 	var bad := []
 	var steps := 0
 	var worst := 1.0
-	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
+	for canvas: Vector2 in [Vector2(Feel.BACK_SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
 		pic.canvas = canvas
 		pic.bend = 0.0
 		var screen := Rect2(Vector2.ZERO, canvas)
@@ -847,7 +847,7 @@ func _tiers() -> void:
 	var bad := []
 	var seen := {}
 	await _route("town")
-	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
+	for canvas: Vector2 in [Vector2(Feel.BACK_SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
 		pic.canvas = canvas
 		for t: float in [0.0, 2.4, 5.0, 8.6]:
 			pic.log = []
@@ -910,7 +910,7 @@ func _stop_foot() -> void:
 	var ground: float = pic.truck_ground.end.y
 	var tx: Texture2D = pic._item_tex(Feel.ROAD_MAPS["town"], "house", 0)
 	var full: Vector2 = Vector2(tx.get_size()) if tx != null else Feel.ROAD_ITEM_SIZE["house"]
-	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
+	for canvas: Vector2 in [Vector2(Feel.BACK_SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
 		pic.canvas = canvas
 		await _draw_at(pic, pic.travel)
 		var house: Array = pic.marks.filter(func(mk): return mk[5] == "stop:stop" and mk[0] == "house")
@@ -946,7 +946,7 @@ func _stripes() -> void:
 	var bad := []
 	var n := 0
 	await _route("town")
-	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
+	for canvas: Vector2 in [Vector2(Feel.BACK_SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
 		pic.canvas = canvas
 		for t: float in [2.0, 2.13]:
 			pic.log = []
@@ -1084,7 +1084,7 @@ func _no_overlap() -> void:
 	var pairs := 0
 	var rail_pairs := 0
 	var tiny := 0
-	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
+	for canvas: Vector2 in [Vector2(Feel.BACK_SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
 		var screen := Rect2(Vector2.ZERO, canvas)
 		for bend: float in [-1.0, 0.0, 1.0]:
 			pic.canvas = canvas
@@ -1225,7 +1225,7 @@ func _sweep_town(frame: Callable) -> void:
 	var pic = m.town.picture
 	var keep: Vector2 = pic.canvas
 	await _route("town")
-	for canvas: Vector2 in [Vector2(Feel.SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
+	for canvas: Vector2 in [Vector2(Feel.BACK_SMALL_CANVAS), Vector2(Feel.BIG_CANVAS)]:
 		pic.canvas = canvas
 		var t := 0.0
 		while t < Feel.ROAD_CURVE_EVERY * 2.0:

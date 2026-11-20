@@ -6,6 +6,7 @@
 ##   enum Mode { SMALL, FULL } / var mode / signal mode_changed(mode) / enter_full() / enter_small()
 ##   enum FullStyle { FULLSCREEN, WINDOWED } / var full_style (기본 WINDOWED) / signal full_style_changed(style) / set_full_style()
 ##   var small_scale (1·2) / set_small_scale() / signal small_scale_changed(k) / var small_pos (옮긴 자리, 없으면 null)
+##   var small_canvas: 작은 창 캔버스 (v11: main이 add_child 전에 넣음. 옆 화면 480x270 / 옛 뒤 화면 180x270)
 ##   small_press / small_motion / small_release: 작은 창 누르기·끌기 (main.gd가 마우스 입력을 넘김)
 ##   open_menu_at_mouse() / signal menu_asked / signal settings_asked (메뉴 "설정") / quit_game()
 ##   static var settings_path: 설정 파일 위치. 확인 스크립트는 main을 만들기 전에 바꾼다 (진짜 설정을 안 건드리게)
@@ -53,6 +54,7 @@ static var headless_fps := false
 var mode: Mode = Mode.SMALL
 var full_style: FullStyle = FullStyle.WINDOWED
 var small_scale := 1
+var small_canvas := Feel.SMALL_CANVAS   ## 작은 창 캔버스 (1배 = 창 크기). main.small_canvas()
 var small_pos: Variant = null   ## 사용자가 옮겨 둔 작은 창 왼쪽 위 (Godot 화면 좌표, Vector2i). 없으면 null = 오른쪽 아래
 var small_on_top := true       ## 작은 창 항상 위 (설정 창에서 끌 수 있음)
 var big_scale := 0             ## 큰 화면 창 모드 크기로 고른 배수 (0 = 안 고름. 쓰는 값은 big_scale_now)
@@ -263,7 +265,7 @@ func _move_small(pos: Vector2i) -> void:
 
 
 func _small_rect() -> Rect2i:
-	return DesktopWindow.small_rect(DesktopWindow.usable_rects(), DisplayServer.get_primary_screen(), small_pos, small_scale)
+	return DesktopWindow.small_rect(DesktopWindow.usable_rects(), DisplayServer.get_primary_screen(), small_pos, small_scale, small_canvas)
 
 
 # ---------------- 진짜 창 ----------------
@@ -310,7 +312,7 @@ func _process(_delta: float) -> void:
 	_next_recheck_usec = now + int(Feel.WINDOW_RECHECK_SECONDS * 1e6)
 	# 해상도·모니터가 바뀌어 창이 화면 밖이면 오른쪽 아래로 (지금 자리 기준. 저장된 자리는 그대로 둠: 모니터를 다시 꽂으면 돌아감)
 	var win := get_window()
-	var want := DesktopWindow.small_rect(DesktopWindow.usable_rects(), DisplayServer.get_primary_screen(), win.position, small_scale)
+	var want := DesktopWindow.small_rect(DesktopWindow.usable_rects(), DisplayServer.get_primary_screen(), win.position, small_scale, small_canvas)
 	if want != Rect2i(win.position, win.size):
 		DesktopWindow.apply_small(win, want, small_on_top)
 

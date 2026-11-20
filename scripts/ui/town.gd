@@ -12,7 +12,8 @@
 ## 지난 버전 연출(그대로 옮김): 대형·VIP·급송 "+금액" 글자·색(v6b), 팁(v5b), 스페어 엔진 +1(v3), 오버부스트!(v6-bal),
 ##   알림 하나씩 차례로·알림 끄기(v5·v8b, notify(text, true) = 끄기여도), 전화 아이콘은 급송 벨 먼저 → 주간 예고 전화(v9)
 ## v11: main.drive_view "side"(기본, Feel.DRIVE_VIEW)면 운전 그림은 옆 화면 (side_view.gd, make_side·SideShow). 위 Picture는 숨긴 채 상태만 받음.
-##   작은 창은 옆 화면 480x270을 통째로 180x101로 줄여 위쪽, 그 아래 돈·시간당·배수. "+돈"·말풍선은 옆 트럭 위 (_truck_rect)
+##   작은 창도 옆 화면 480x270 그대로 (창이 가로 480x270·960x540, 사용자 확정 2026-11-19). 글자는 그림 위 왼쪽 위에 돈·배수 (옛 작은 창과 같은 자리),
+##   아이콘은 오른쪽 위. "+돈"·말풍선은 옆 트럭 위 (_truck_rect)
 ## 그리기만 한다. 돈·배송은 main.gd → scripts/core/trip.gd (배송 이벤트가 오면 show_payout)
 extends Control
 
@@ -24,20 +25,6 @@ const Prefs = preload("res://scripts/ui/prefs.gd")
 const Road = preload("res://scripts/ui/road.gd")
 const SideView = preload("res://scripts/ui/side_view.gd")
 
-## v11 작은 창: 큰 옆 화면 그림을 줄일 때 3x3 평균 (가장 가까운 점이면 자글거림. 줄이는 배율 480/180 ≈ 2.7칸을 덮게 0.9칸씩). 색(바탕)은 그대로 곱함
-const SHRINK_SHADER := """shader_type canvas_item;
-varying vec4 tint;
-void vertex() { tint = COLOR; }
-void fragment() {
-	vec4 c = vec4(0.0);
-	for (int i = -1; i <= 1; i++) {
-		for (int j = -1; j <= 1; j++) {
-			c += texture(TEXTURE, UV + vec2(float(i), float(j)) * TEXTURE_PIXEL_SIZE * 0.9);
-		}
-	}
-	COLOR = c / 9.0 * tint;
-}
-"""
 
 signal rush_accept_pressed   ## 급송 전화 아이콘
 signal letter_pressed        ## 편지봉투 아이콘
@@ -53,7 +40,7 @@ const PAY_COLORS := { "large": Feel.COLOR_PAYOUT_LARGE, "vip": Feel.COLOR_PAYOUT
 ## → 길가 물체 (먼 것부터, U12: 물건마다 발밑 풀 자리 → 그림자 → 그림, 집은 묶음) → 서는 곳 → (U12) 트럭 그림자 → 효과·기사·상자 → 트럭(자식)
 ## 무엇을 그리나는 acts (Road.acts). 보이는 모습만 바꾸고 계산(Trip)은 안 건드림
 class Picture extends Node2D:
-	var canvas := Vector2(Feel.SMALL_CANVAS)
+	var canvas := Vector2(Feel.BACK_SMALL_CANVAS)
 	var route := "town"   ## 보이는 트럭의 노선 (Trip.route_id)
 	var mult := 1.0       ## 그리는 속도 배수 = 보이는 트럭의 진짜 배수 (Trip.speed_mult). 움직임 줄이기면 1까지
 	var phase := "drive"  ## 보이는 트럭이 지금 하는 일 (Trip.phase)
@@ -359,7 +346,7 @@ class Picture extends Node2D:
 	## 지평선 위 먼 산 세모 / 지붕 줄 (캔버스 180칸마다 같은 개수라 480은 넓게. 커브 때 sky_dx만큼 옆으로, 양 끝 하나씩 더 그림)
 	func _draw_far(m: Dictionary) -> void:
 		var far: Array = m["far"]
-		var n := ceili(far[2] * canvas.x / Feel.SMALL_CANVAS.x)
+		var n := ceili(far[2] * canvas.x / Feel.BACK_SMALL_CANVAS.x)
 		var w := canvas.x / n
 		for k in range(-1, n + 1):
 			var x0 := k * w + sky_dx
@@ -454,28 +441,15 @@ class Picture extends Node2D:
 				draw_circle(Vector2(r.get_center().x, r.end.y - r.size.y * 0.45), r.size.y * 0.45, m.get("bush", m["tree"][0]))
 
 
-## v11 옆 화면 그림(side_stage)을 운전 캔버스(main.stage)에 붙임: 큰 화면 = 그대로 480x270, 작은 창 = 통째로 줄여 위쪽에 (아래는 바탕색, 글자는 town 글자 층)
+## v11 옆 화면 그림(side_stage)을 운전 캔버스(main.stage)에 그대로 붙임 (큰 화면·작은 창 둘 다 480x270, 정수배는 main.stage_rect가)
 class SideShow extends Node2D:
 	var stage: SubViewport        ## 옆 화면 그림 캔버스
-	var shrink: ShaderMaterial    ## 작은 창에서 줄일 때 (SHRINK_SHADER)
-	var small := false
 
 	## 그림이 놓이는 곳 (운전 캔버스 좌표)
 	func rect() -> Rect2:
-		if not small:
-			return Rect2(Vector2.ZERO, Feel.BIG_CANVAS)
-		var w := float(Feel.SMALL_CANVAS.x)
-		return Rect2(0.0, Feel.SIDE_SMALL_TOP, w, roundf(w * Feel.BIG_CANVAS.y / Feel.BIG_CANVAS.x))
-
-	func set_small(on: bool) -> void:
-		small = on
-		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if on else CanvasItem.TEXTURE_FILTER_PARENT_NODE
-		material = shrink if on else null
-		queue_redraw()
+		return Rect2(Vector2.ZERO, Feel.BIG_CANVAS)
 
 	func _draw() -> void:
-		if small:
-			draw_rect(Rect2(Vector2.ZERO, Feel.SMALL_CANVAS), Feel.COLOR_SIDE_SMALL_BG)
 		draw_texture_rect(stage.get_texture(), rect(), false)
 
 
@@ -519,6 +493,7 @@ var _speed_label: Label   ## 속도 배수 "×3.6" / "×24" (보이는 트럭의
 var _mult := 1.0          ## 보이는 트럭의 진짜 배수 (글자용)
 var _boosting := false    ## 보이는 트럭이 오버부스트 바퀴 (배수 글자 반짝임)
 var _bubble: Label        ## 휴게소 말풍선 "잠깐 쉬어갈게요" (돌발 졸음운전으로 서 있는 동안)
+var _sign_label: Label    ## v11 U3 사이 구간 초록 표지판 위 다음 마을 이름 (원래 해상도 글자 층, side.sign_board 자리)
 var _quest_label: Label   ## "다음 할 일: 배송 20건 3/20"
 var _long_label: Label    ## "장거리 배송 중 · N분 N초" (장거리 트럭이 나가 있을 때. set_long)
 var _rush_left: Label     ## "급송 N건 남음" (받은 급송이 남아 있을 때)
@@ -582,6 +557,9 @@ func _ready() -> void:
 	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bubble.visible = false
 	add_child(_bubble)
+	_sign_label = make_label(Feel.SIDE_SIGN_FONT_MAX, Color.WHITE)
+	_sign_label.visible = false
+	add_child(_sign_label)
 	_tab_row = HBoxContainer.new()
 	add_child(_tab_row)
 	rush_button = TownIcon.new("phone")
@@ -608,10 +586,6 @@ func make_side(seed: int) -> void:
 	side_stage.add_child(side)
 	side_show = SideShow.new()
 	side_show.stage = side_stage
-	var shader := Shader.new()
-	shader.code = SHRINK_SHADER
-	side_show.shrink = ShaderMaterial.new()
-	side_show.shrink.shader = shader
 
 
 ## 한 번만 넣는 글자 (언어를 바꾸면 main.gd가 다시 부름)
@@ -630,12 +604,12 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	text_scale = text_k
 	view = kind
 	_top_px = top_px
-	picture.canvas = Vector2(Feel.SMALL_CANVAS if kind == "small" else Feel.BIG_CANVAS)
+	# 지금 캔버스 (아이콘·글자 자리도 이것 기준). 작은 창 = 옆 화면이면 가로 480x270, 옛 뒤 화면이면 세로 180x270 (옆 화면일 때 옛 그림은 숨김)
+	picture.canvas = Vector2((Feel.SIDE_SMALL_CANVAS if side else Feel.BACK_SMALL_CANVAS) if kind == "small" else Feel.BIG_CANVAS)
 	if kind == "small":
 		view_truck = 0
 	_place_trucks()
-	if side:   # v11: 작은 창 = 큰 그림 통째로 줄임. 운전 화면이 안 보이면 옆 화면 캔버스는 안 그림
-		side_show.set_small(kind == "small")
+	if side:   # v11: 운전 화면이 안 보이면 옆 화면 캔버스는 안 그림
 		side_stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS if kind == "small" or kind == "drive" else SubViewport.UPDATE_DISABLED
 
 	_hud.add_theme_constant_override("separation", int(roundf(8.0 * text_scale)))
@@ -666,12 +640,10 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 
 	# 왼쪽 위 줄 (마을·가게는 [뒤로] 버튼 줄 아래), 큰 운전 화면은 그 아래 시간당 수입·배수
 	var y := to_view(Feel.DRIVE_HUD_POS).y + (top_px if kind == "village" or kind == "shop" else 0.0)
-	if side and kind == "small":   # v11 작은 창: 줄인 그림 아래에 돈 → 시간당 → 배수
-		y = to_view(Vector2(0.0, side_show.rect().end.y + Feel.SIDE_SMALL_TEXT_GAP)).y
 	_hud.reset_size()
 	_hud.position = Vector2(to_view(Feel.DRIVE_HUD_POS).x, y)
-	if kind == "small" and side == null:
-		# 작은 창: 돈만 (나머지 _hud 글자는 숨김) 그 아래 배수
+	if kind == "small":
+		# 작은 창: 돈만 (나머지 _hud 글자는 숨김) 그 아래 배수 (v11 옆 화면도 그림 위 왼쪽 위에 같은 자리)
 		_speed_label.reset_size()
 		_speed_label.position = _hud.position + Vector2(0, _hud.get_combined_minimum_size().y)
 	else:
@@ -710,7 +682,7 @@ func _apply_visibility() -> void:
 	point_dot.visible = _dot_on and not small
 	_rank_label.visible = _rank_on and not small
 	_rush_left.visible = _rush_left_on and not small
-	_hourly_label.visible = drive or (small and side != null)   # v11 작은 창: 돈·시간당·배수
+	_hourly_label.visible = drive
 	_speed_label.visible = small or drive
 	_quest_label.visible = drive
 	_long_label.visible = _long_on and drive
@@ -733,6 +705,8 @@ func area() -> Rect2:
 
 ## 트럭 수를 계산 쪽에 맞춤 (보조 트럭을 사면 늘고, F3 처음부터면 줄어듦). 큰 운전 화면 트럭 탭도 같이
 func set_truck_count(n: int) -> void:
+	if side:   # v11 U3: 보조 트럭을 샀으면 옆 화면 반대 차선으로 가끔
+		side.helpers = n - 1
 	if n == trucks.size():
 		return
 	while trucks.size() < n:
@@ -769,8 +743,8 @@ func set_drive(route: String, mult: float, phase: String, unload_left: float, bo
 	picture.truck_box = t.body_rect()
 	picture.truck_ground = t.ground_rect()   # U14: set_state가 서는 곳을 이 바퀴 바닥 깊이에 놓아서 먼저
 	picture.set_state(route, mult, phase, Road.delivery_stage(unload_left), incident, progress, places, chain)
-	if side:   # v11 옆 화면도 같은 진행도로 (트럭 도형이면 보이는 트럭의 짐칸 색·랩핑)
-		side.set_state(route, mult, progress, places)
+	if side:   # v11 옆 화면도 같은 진행도·하는 일로 (U2 배달 문·배달 모습·돌발·연속 배송. 트럭 도형이면 보이는 트럭의 짐칸 색·랩핑)
+		side.set_state(route, mult, progress, places, phase, picture.delivery, incident, chain)
 		side.box_color = t.box_color
 		side.wrap = t.wrap
 	for i in trucks.size():
@@ -795,20 +769,41 @@ func set_drive(route: String, mult: float, phase: String, unload_left: float, bo
 func _truck_rect() -> Rect2:
 	if side == null:
 		return trucks[view_truck].body_rect()
-	var r := side.truck_rect()
-	var s := side_show.rect()
-	var k := s.size.x / Feel.BIG_CANVAS.x
-	return Rect2(s.position + r.position * k, r.size * k)
+	return side.truck_rect()
 
 
 ## 연속 배송 (배송 이벤트 chain): 보이는 트럭이면 기사가 옆집까지 뛰어감
 func show_chain(which := 0) -> void:
 	if _shows(which):
 		picture.chain_run()
+		if side:
+			side.chain_run()
+
+
+## v11 U3 사이 구간 표지판 위에 다음 마을 이름 (글자 층): 판 높이에 맞춘 크기에서 판 폭에 들어갈 때까지 줄임 (가장 작게 SIDE_SIGN_FONT_MIN).
+## 판이 화면 안에 다 들어올 때만, 운전 화면·작은 창에서만
+func _place_sign() -> void:
+	var on := side != null and side.sign_board.has_area() and side_show.visible and (view == "drive" or view == "small")
+	_sign_label.visible = on
+	if not on:
+		return
+	var text := tr(Feel.SIDE_VILLAGES[side.sign_village][0])
+	var box := Rect2(to_view(side.sign_board.position), side.sign_board.size * zoom)
+	var font := _sign_label.get_theme_font("font")
+	var size := mini(Feel.SIDE_SIGN_FONT_MAX * zoom, int(box.size.y * 0.8))
+	while size > Feel.SIDE_SIGN_FONT_MIN and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > box.size.x:
+		size -= 1
+	size = maxi(size, Feel.SIDE_SIGN_FONT_MIN)
+	if _sign_label.text != text or _sign_label.get_theme_font_size("font_size") != size:
+		_sign_label.text = text
+		_sign_label.add_theme_font_size_override("font_size", size)
+		_sign_label.reset_size()
+	_sign_label.position = (box.get_center() - _sign_label.size / 2.0).round()
 
 
 ## 오버부스트 바퀴: 배수 글자 반짝임 (진짜 시간)
 func _process(_delta: float) -> void:
+	_place_sign()
 	var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * Feel.MULT_SPARKLE_HZ) if _boosting and not Prefs.get_value("ui/reduce_motion") else 0.0
 	_speed_label.modulate = Color.WHITE.lerp(Feel.COLOR_FLAME, k)
 
@@ -823,6 +818,8 @@ func pick_truck(i: int) -> void:
 
 ## "N위" (rank 0 = 대리점 전 → 숨김)
 func set_rank(rank: int) -> void:
+	if side:   # v11 U3: 2번 마을 게시판 포스터
+		side.rank = rank
 	_rank_on = rank > 0
 	if rank > 0:
 		_rank_label.text = tr("TOWN_RANK") % rank

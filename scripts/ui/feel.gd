@@ -28,7 +28,10 @@ const TEXT_OUTLINE_SIZE := 4
 const COLOR_TEXT_OUTLINE := Color(0.05, 0.06, 0.08, 0.9)
 
 # --- v10a: 창 틀 (UI_PLAN 4장·9.1). 그림은 작은 캔버스에 그려 정수배로 키움, 글자는 원래 해상도 ---
-const SMALL_CANVAS := Vector2i(180, 270)   ## 작은 세로 창 캔버스 (1배 = 창 크기)
+const SIDE_SMALL_CANVAS := Vector2i(480, 270)  ## v11 옆 화면 작은 창 캔버스 (1배 = 창 크기) = 옆 화면 그림 그대로 (사용자 확정 2026-11-19: 가로 480x270, 2배 960x540)
+const BACK_SMALL_CANVAS := Vector2i(180, 270)   ## 옛 뒤 화면(DRIVE_VIEW "back")의 작은 세로 창 캔버스 (v10a~v10d 그대로)
+## 작은 창 캔버스 (스위치 DRIVE_VIEW대로. 확인 스크립트가 창 크기로 씀). 켤 때 화면을 바꾸는 main.drive_view는 main.small_canvas()
+const SMALL_CANVAS := SIDE_SMALL_CANVAS if DRIVE_VIEW == "side" else BACK_SMALL_CANVAS
 const BIG_CANVAS := Vector2i(480, 270)     ## 큰 가로 화면 캔버스
 const SMALL_SCALES := [1, 2]               ## [초안] 작은 창 크기 단계 (1배 180x270 / 2배 360x540)
 const BIG_MIN_SCALE := 2                   ## 큰 화면 가장 작게 2배 (960x540)
@@ -530,6 +533,7 @@ const DRIVE_VIEW := "side"
 const SIDE_DIR := "res://art/style/side/"   ## 그림 <이름>.png + manifest.json (그림 페인, art/inbox/side/BRIEF_pixel.md). 없는 그림은 아래 도형
 ## 층 [이름, 흐르는 빠르기 (길 = 1, 먼 것이 느림), 그림 이름들 (둘 이상이면 조각 섞기), 도형 [위 y, 아래 y, 색]]. 그리는 순서 = 먼 것부터.
 ## 그림 위 y는 manifest가 먼저, 없으면 도형 위 y. 트럭(지나가는 차 자리, U3)은 "road" 바로 뒤, "front" 앞. 빠르기는 [초안] 진짜 창에서 사용자와 맞춤
+## 집 줄("row") 조각마다 문 자리 (U2 배달: manifest "doors" → SIDE_DOORS → 도형 집 문)
 const SIDE_LAYERS := [
 	["sky", 0.05, ["sky"], [0, 95, Color(0.40, 0.66, 0.96)]],
 	["mountain", 0.15, ["v1_mountain"], [40, 105, Color(0.30, 0.52, 0.42)]],
@@ -548,15 +552,115 @@ const SIDE_TRUCK_X := 96.0              ## [초안] 트럭 왼쪽 끝 (화면 �
 const SIDE_TRUCK_SHAPE_SCALE := 1.6     ## 트럭 그림이 없으면 옆모습 도형(Truck.body_shapes 44x22 + 바퀴)을 이만큼 (목표 그림 트럭 약 73x43)
 const SIDE_DASH := Vector2(14, 2)       ## 도형 길: 가운데 점선 (길이, 굵기)
 const SIDE_DASH_EVERY := 32.0           ## 도형 길: 점선 간격 (480을 나눠 떨어지게: 조각 이음매에서 안 튐)
-const SIDE_HOUSES := 2                  ## 도형 집 줄: 조각 하나에 집 수
+const SIDE_HOUSES := 3                  ## 도형 집 줄: 조각 하나에 집 수 (U2: 문 간격이 1배 구간 길이쯤 되게 2 → 3)
+const SIDE_HOUSE_X0 := 24.0             ## 도형 집: 칸 (480 ÷ 집 수) 안 왼쪽 여백 + 조각 번호 × JITTER (섞이는 게 보이게)
+const SIDE_HOUSE_JITTER := 16.0
+const SIDE_HOUSE_SIZE := Vector2(64, 44)   ## 도형 집 벽 (문은 가운데 12x18, 벽 아래 = 조각 아래 끝 − 6)
+# --- v11 U2: 배달 (서는 곳 = 집 줄 조각 그림 속 문) ---
+## 다음 서는 곳까지 갈 땅 거리 = 이상 거리 (구간 진행 × Road.leg_length, U14b)에서 가장 가까운 "문이 트럭 옆에 오는 거리".
+## 이상의 SHRINK ~ STRETCH배 안이고 화면 흐름 상한(3배, 움직임 줄이기 1배)을 안 넘을 때만 → 못 찾으면 이상 거리 그대로 (문 없는 자리에 섬, 기사는 가장 가까운 문으로)
+const SIDE_DOOR_AT := 1.2               ## [초안] 문이 오는 "트럭 옆" = 트럭 그림 왼쪽 끝에서 폭의 이만큼 (운전석 바로 앞, 길 건너. 0.5면 문이 짐칸에 가려 안 보임 — U2 미리보기)
+const SIDE_DOOR_STRETCH := 2.0          ## [초안] 한 구간을 이상보다 최대 이만큼 멀리 (그만큼 빨리. 상한 안에서만)
+const SIDE_DOOR_SHRINK := 0.4           ## [초안] 이상보다 최소 이만큼 (그만큼 느리게)
+const SIDE_DOOR_REACH := 80.0           ## [초안] 문 없는 자리에 섰을 때 기사가 걸어가는 문은 트럭 옆에서 이 칸 안 (없으면 길가로. U3 사이 구간)
+## 그림은 있는데 manifest에 "doors"가 없을 때의 문 자리 [초안]: 조각 그림 이름 → [[조각 안 x, 문 아래 캔버스 y], …]
+## (견본 art/inbox/side/mock_v1_game_2x.png·mock_v1_rows.png를 반으로 재서. 그림 페인 manifest가 오면 그것이 먼저)
+const SIDE_DOORS := {
+	"v1_row_1": [[86, 175], [152, 155], [387, 153]],
+	"v1_row_2": [[157, 160], [374, 160]],
+	"v1_row_3": [[100, 160], [170, 160], [422, 160]],
+	"v1_row_4": [[150, 163], [350, 163]],
+	"v1_row_5": [[70, 175], [145, 160], [212, 160], [340, 160]],
+	"v2_row_2": [[184, 160], [370, 165]], "v2_row_3": [[140, 160], [324, 162]], "v2_row_4": [[145, 170], [359, 172]], "v2_row_5": [[196, 170], [376, 172]],
+	"v3_row_2": [[109, 165], [385, 165]], "v3_row_3": [[113, 165], [264, 162]], "v3_row_4": [[116, 161], [212, 161]], "v3_row_5": [[164, 165], [386, 165]],
+}   # U3: 2·3번 마을은 mock_v2_rows.png·mock_v3_rows.png에서 (row_1은 견본이 없어 비움 → manifest가 오기 전엔 문 없는 조각)
+## 조각 위 낱개 [초안] (manifest "spots"가 없을 때): 조각 그림 이름 → [[낱개 그림, 조각 안 x (가운데), 발 캔버스 y], …].
+## "shape" = 그림이 없는 도형 조각 (낱개 자리 sit 담 위 / stand 길가 / hang 빨래 → 마을마다 SIDE_PROP_KINDS)
+const SIDE_PROPS := {
+	"v1_row_1": [["v1_cat", 452, 158]],
+	"v1_row_2": [["v1_cat", 24, 158]],
+	"v1_row_3": [["v1_laundry", 270, 168]],
+	"v1_row_4": [["v1_villager", 255, 176]],
+	"v1_row_5": [["v1_cat", 450, 160]],
+	"v2_row_2": [["v2_bird", 24, 160]], "v2_row_3": [["v2_shopkeeper", 230, 182]], "v2_row_5": [["v2_bird", 452, 168]],   # U3 [초안] 견본에서
+	"v3_row_2": [["v3_gull", 455, 162]], "v3_row_4": [["v3_fisher", 60, 182]], "v3_row_5": [["v3_gull", 24, 166]],
+	"shape": [["sit", 168, 170], ["stand", 100, 181], ["hang", 328, 178]],
+}
+const SIDE_PROP_KINDS := { "v1": { "sit": "v1_cat", "stand": "v1_villager", "hang": "v1_laundry" },
+	"v2": { "sit": "v2_bird", "stand": "v2_shopkeeper" }, "v3": { "sit": "v3_gull", "stand": "v3_fisher" } }
+## 낱개 움직임 [방향 (1칸), 한 번 초]: 반 동안 0칸, 반 동안 1칸 (그림 한 장이라 1칸만 들썩). 움직임 줄이기면 안 움직임
+const SIDE_PROP_MOTION := { "v1_cat": [Vector2(0, -1), 2.2], "v1_villager": [Vector2(0, -1), 0.9], "v1_laundry": [Vector2(1, 0), 1.4],
+	"v2_shopkeeper": [Vector2(1, 0), 0.8], "v2_bird": [Vector2(0, -1), 0.6], "v3_gull": [Vector2(0, -1), 1.1], "v3_fisher": [Vector2(0, -1), 1.7] }
+## 낱개 그림이 없을 때 도형 [크기, 색] (그림 크기 = 원본 × 0.2871쯤)
+const SIDE_PROP_SHAPES := { "v1_cat": [Vector2(15, 13), Color(0.92, 0.62, 0.30)], "v1_villager": [Vector2(12, 26), Color(0.30, 0.45, 0.75)],
+	"v1_laundry": [Vector2(50, 22), Color(0.95, 0.95, 0.98)], "v2_shopkeeper": [Vector2(12, 26), Color(0.55, 0.35, 0.25)], "v2_bird": [Vector2(11, 9), Color(0.55, 0.40, 0.28)],
+	"v3_gull": [Vector2(14, 13), Color(0.96, 0.96, 0.96)], "v3_fisher": [Vector2(16, 20), Color(0.25, 0.40, 0.55)] }
+const SIDE_DRIVER_SIZE := Vector2(7, 16)   ## 옆 화면 기사 (몸 + 머리)
+const SIDE_PARCEL_SIZE := Vector2(7, 6)
+const SIDE_DRIVER_FROM := Vector2(-8, 0)  ## 기사가 내리는 곳 = 트럭 오른쪽 아래 (바퀴 바닥 줄) + 이만큼
+const SIDE_BOUNCE_SECONDS := 0.32       ## [아이디어] 달릴 때 트럭 1칸 통통 한 번 (반은 1칸 위). 움직임 줄이기면 끔
+const SIDE_EXHAUST := Vector2(3, -6)    ## 배기구 = 트럭 그림 왼쪽 끝, 바퀴 바닥 줄에서 이만큼 (연기는 뒤·위로 퍼짐. 움직임 줄이기면 끔)
+const SIDE_TAIL_LIGHT := Vector2(1, -16)   ## 빛줄기(속도 단계 3) 시작 = 트럭 왼쪽 끝, 바퀴 바닥 줄에서 이만큼
+# --- v11 U3: 마을 3개 돌려쓰기 + 사이 구간, 지나가는 차, 회사 로고 ---
+## 마을 [표지판 글자 번역 키, 그림 앞글자, 먼 층 (산/바다), 먼 마을, 바탕]. 집 줄 = <앞글자>_row_1~SIDE_VILLAGE_ROWS, 앞쪽 = <앞글자>_front_1~2, 담 끝 = <앞글자>_cap
+const SIDE_VILLAGES := [
+	["SIDE_VILLAGE_1", "v1", "v1_mountain", "v1_far", "v1_mid"],   # 벚꽃 주택 골목
+	["SIDE_VILLAGE_2", "v2", "v1_mountain", "v2_far", "v2_mid"],   # 읍내 상점가
+	["SIDE_VILLAGE_3", "v3", "v3_sea", "v3_far", "v3_mid"],        # 바닷가 어촌 (먼 층 = 바다)
+]
+const SIDE_VILLAGE_ROWS := 5
+const SIDE_VILLAGE_FRONTS := 2
+const SIDE_VILLAGE_PIECES := 6      ## [초안] 한 마을 집 줄 조각 수: 1배 약 2분 (6 × 480칸 ÷ 집 줄 약 24칸/초), 화면 흐름 3배면 40초
+const SIDE_GAP_PIECES := 2          ## [초안] 사이 구간 조각 수 (gap_row_1~SIDE_GAP_ROWS 섞어서). 가운데(조각 사이)에 표지판
+const SIDE_GAP_ROWS := 3
+const SIDE_GAP_MID := "v1_mid"      ## 사이 구간 바탕. 바닷가로 들어가는 마지막 조각 = gap_mid_to_sea, 나오는 첫 조각 = gap_mid_from_sea
+const SIDE_SEA_VILLAGE := 2         ## 바닷가 마을 (SIDE_VILLAGES 번호)
+const SIDE_GAP_FRONT := "gap_front_1"
+const SIDE_SIGN := "sign_green"
+const SIDE_SIGN_BOARD := Rect2(0.03, 0.10, 0.94, 0.28)   ## 표지판 그림 안 초록 판 (그림 크기에 대한 비율, 원본 sign_green.png에서 잼). 마을 이름 글자(글자 층)가 여기
+const SIDE_SIGN_SHAPE := Vector2(36, 57)   ## 표지판 그림이 없을 때 (원본 126x199 × 0.2871)
+const SIDE_SIGN_FONT_MAX := 14      ## 표지판 글자 1배 크기 (판에 안 들어가면 줄임, 가장 작게 SIDE_SIGN_FONT_MIN)
+const SIDE_SIGN_FONT_MIN := 6
+const SIDE_CAP_SHAPE := Vector2(16, 26)    ## 담 끝 그림이 없을 때
+const COLOR_SIDE_SIGN := Color(0.10, 0.45, 0.25)
+const COLOR_SIDE_CAP := Color(0.62, 0.58, 0.62)
+## 도형 색 (그림이 없을 때도 마을·바다가 바뀌는 게 보이게): 그림 이름 → 색
+const SIDE_SHAPE_COLORS := { "v3_sea": Color(0.22, 0.50, 0.86), "v2_far": Color(0.62, 0.50, 0.46), "v3_far": Color(0.42, 0.60, 0.70),
+	"v2_mid": Color(0.58, 0.72, 0.40), "v3_mid": Color(0.80, 0.76, 0.56), "gap_mid_to_sea": Color(0.66, 0.74, 0.46), "gap_mid_from_sea": Color(0.66, 0.74, 0.46) }
+const COLOR_SIDE_HOUSE_V := { "v2": [Color(0.74, 0.40, 0.30), Color(0.82, 0.52, 0.38)], "v3": [Color(0.96, 0.96, 0.94), Color(0.90, 0.92, 0.95)] }   ## 2번 벽돌 가게, 3번 흰 벽
+const COLOR_SIDE_ROOF_V := { "v2": Color(0.86, 0.42, 0.22), "v3": Color(0.20, 0.32, 0.62) }
+const COLOR_SIDE_TREE := Color(0.26, 0.50, 0.24)   ## 도형 사이 구간: 나무
+## 지나가는 차 [초안]: 종류 (그림 이름) → [자기 배수, 뽑기 무게, 도형 크기, 도형 색]. 위쪽 차선 (바퀴 바닥 = 길 숫자 wheel_y_pass), 우리 트럭보다 먼저 그림 (우리 바퀴 안 가림)
+const SIDE_PASSERS := {
+	"bicycle": [0.5, 3, Vector2(45, 45), Color(0.30, 0.62, 0.45)],
+	"cultivator": [0.3, 2, Vector2(92, 42), Color(0.78, 0.22, 0.18)],
+	"rival_truck": [1.6, 2, Vector2(74, 42), Color(0.20, 0.62, 0.62)],
+}
+const SIDE_HELPER_MULT := 1.0       ## [초안] 보조 트럭 (반대 차선, 왼쪽으로) 자기 배수. 그림 = 우리 트럭 그림 뒤집어서 + 우리 로고
+const SIDE_HELPER_CHANCE := 0.35    ## [초안] 보조 트럭을 샀으면 지나가는 차 중 이만큼이 보조 트럭
+const SIDE_PASS_EVERY := Vector2(6, 16)   ## [초안] 차가 다 지나간 뒤 다음 차까지 진짜 초 (사이 무작위)
+const SIDE_PASS_PX := 30.0          ## 배수 1 = 이만큼 칸/초 (1배 땅 빠르기쯤). 화면 빠르기 = (그 차 배수 − 우리 진짜 배수) × 이것 (3배 상한 없음)
+const SIDE_PASS_MIN := 0.2          ## 배수 차이가 이보다 작으면 이만큼 (나란히 오래 가다 천천히 빠짐)
+## 회사 로고 [사용자 2026-11-19]: art/style/logos/<번호>.png 24x24. 쓸 것은 이 16장뿐 (나머지는 잘못 뽑힌 것 — 안 읽음)
+const LOGO_DIR := "res://art/style/logos/"
+const LOGOS_USABLE := [0, 1, 5, 12, 13, 17, 20, 22, 26, 27, 28, 43, 49, 50, 52, 60]
+## 회사 ↔ 로고 [초안, 조율자. 사용자가 바꿀 수 있는 표 하나]: −1 = 우리 회사 (로고 고르는 화면이 아직 없어 고정), 0~9 = 라이벌 (번역 RIVAL_<번호>, 0 = 순위 제일 낮음)
+const COMPANY_LOGOS := { -1: 12, 0: 0, 1: 43, 2: 60, 3: 50, 4: 17, 5: 28, 6: 1, 7: 13, 8: 5, 9: 49 }
+const SIDE_RIVAL := 0               ## 시골 맵 라이벌 = 순위 제일 낮은 회사 (거북이특송): 라이벌 트럭·게시판 라이벌 포스터
+## 로고 그림이 없을 때 회사 색 네모 [초안]
+const COMPANY_COLORS := { -1: Color(0.95, 0.60, 0.20), 0: Color(0.40, 0.62, 0.36) }
+const COLOR_COMPANY_OTHER := Color(0.55, 0.55, 0.60)
+## 로고 자리 (manifest truck.logo·rival_truck.logo·poster_*.logo가 없을 때 [초안], 그림 안 [x, y, w, h]). 로고는 이 안 가운데에 정수배 (안 들어가면 1/2, 1/3…), 늘 nearest
+const SIDE_TRUCK_LOGO := Rect2(10, 4, 32, 24)        ## 트럭 그림 화물칸 옆 평평한 면 (원본 truck_a·rival_truck을 0.2871배로 보고 잼)
+const SIDE_SHAPE_TRUCK_LOGO := Rect2(6, 4, 30, 24)   ## 도형 트럭 짐칸
+## 2번 마을 게시판 (manifest v2_row_4 "board"가 없을 때 [초안], 조각 안 x·캔버스 y [x, y, w, h], 견본 mock_v2_rows.png에서 잼)
+const SIDE_BOARD := { "v2_row_4": Rect2(258, 128, 32, 32) }
+const SIDE_POSTER_SHAPES := { "poster_small": Vector2(14, 12), "poster_big": Vector2(20, 18) }   ## 포스터 그림이 없을 때 (원본 × 0.2871)
+const SIDE_POSTER_TOP_RANK := 3     ## [초안] 우리 순위가 1~이 안이면 우리 포스터가 큰 종이·맨 위, 아니면 (창업 전 포함) 라이벌 것이 크게 위
+const COLOR_POSTER := Color(0.96, 0.94, 0.86)
 const COLOR_SIDE_DASH := Color(0.95, 0.93, 0.88)
 const COLOR_SIDE_CURB := Color(0.72, 0.70, 0.66)    ## 도형 길: 아스팔트 위아래 연석
 const COLOR_SIDE_HOUSE := [Color(0.95, 0.89, 0.76), Color(0.93, 0.82, 0.66), Color(0.88, 0.86, 0.80), Color(0.96, 0.84, 0.80), Color(0.86, 0.80, 0.70)]   ## 조각 번호대로
 const COLOR_SIDE_ROOF := Color(0.86, 0.42, 0.22)
 const COLOR_SIDE_FENCE := Color(0.52, 0.34, 0.20)
 const SIDE_FENCE_EVERY := 40.0          ## 도형 앞쪽: 울타리 기둥 간격 (480을 나눠 떨어지게)
-## 작은 창 = 큰 화면 통째로 줄임 (사용자 확정 견본 art/inbox/side/mock_v1_game_2x.png 오른쪽): 폭 180에 맞춰 180x101을 위쪽에,
-## 아래는 바탕색 + 작은 창 글자 (돈·시간당·배수). 줄일 때 3x3 평균 (가장 가까운 점이면 자글거림)
-const SIDE_SMALL_TOP := 0.0
-const SIDE_SMALL_TEXT_GAP := 4.0        ## 줄인 그림 아래 끝 ~ 첫 글자 줄
-const COLOR_SIDE_SMALL_BG := Color(0.16, 0.16, 0.17)
