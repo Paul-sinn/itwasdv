@@ -1,12 +1,13 @@
 ## v11 옆 화면 미리보기 PNG (창 없이). 확인 스크립트가 아니라 도우미.
 ## 화면 없는 실행은 그림 캔버스(SubViewport)를 PNG로 못 뽑아서, side_view.gd가 그린 것(log: 그림·네모·다각형·원)을 여기서 소프트웨어로 다시 그린다.
-## 장면 = 옆 화면 480x270 한 장 (큰 화면·작은 창이 같은 그림. 글자는 원래 해상도 층이라 안 그림 → 표지판 마을 이름도 안 보임). 2배로 두 칸씩
-## 장면: 1번 마을 + 자전거 / 2번 마을 게시판 (우리 2위) + 라이벌 트럭 / 3번 바닷가 + 경운기 / 사이 구간 1→2 가운데 (표지판·먼 층 겹침) /
-##   사이 구간 2→3 바닷가로 + 보조 트럭 (반대) / 1번 마을 문 앞에 서서 기사가 걷는 중
+## 장면 = 옆 화면 480x270 한 장 (큰 화면·작은 창이 같은 그림. 글자는 원래 해상도 층이라 안 그림 → 표지판·위쪽 마을 이름도 안 보임). 2배로 두 칸씩,
+## 맨 아래에 작은 창 1배 실제 크기 한 장 (첫 장면 그대로)
+## 장면: 1번 마을 (빨래·주민·고양이) + 자전거 / 2번 마을 게시판 (우리 2위) + 라이벌 트럭 (로고) / 3번 바닷가 (갈매기·어부) + 경운기 /
+##   1번 마을 끝 담 끝 → 사이 구간 (표지판·먼 층 겹침) / 사이 구간 → 3번 바닷가 담 끝 (뒤집음) + 보조 트럭 (반대, 우리 로고) / 1번 마을 문 앞에 서서 기사가 걷는 중
 ##
 ## 실행 (창이 안 뜸):
 ##   <GODOT_CONSOLE> --headless --path <프로젝트> -s tests/preview_side.gd -- "--out=<PNG 경로>" ["--dir=<그림 폴더 res://…/>"] ["--src=<원본 폴더 (절대 경로)>"]
-##   --out이 없으면 프로젝트 바깥 _reports/ui_v11_u3_preview.png. --dir이 없으면 Feel.SIDE_DIR (없는 그림은 도형).
+##   --out이 없으면 프로젝트 바깥 _reports/ui_v11_u4_preview.png. --dir이 없으면 Feel.SIDE_DIR (없는 그림은 도형).
 ##   --src를 주면 그 폴더의 원본 PNG(art/inbox/side/src, 1672칸 = 480칸)를 0.2871배로 줄이고 알파 반 기준 0/1로 잘라 임시 그림으로 씀 (프로젝트 파일은 안 건드림, 가져오기 없이)
 extends SceneTree
 
@@ -31,7 +32,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
-	var out := ProjectSettings.globalize_path("res://").path_join("../_reports/ui_v11_u3_preview.png").simplify_path()
+	var out := ProjectSettings.globalize_path("res://").path_join("../_reports/ui_v11_u4_preview.png").simplify_path()
 	var dir := Feel.SIDE_DIR
 	var src := ""
 	for a: String in OS.get_cmdline_user_args():
@@ -61,21 +62,23 @@ func _run() -> void:
 	var p: float = Trip.lap_stop_progress(m.balance, m.state, 0)
 	var n: int = Trip.stops(m.balance, m.state, 0)
 	side.set_state("town", 1.0, p, n, "drive")
-	var k4 := 0
-	while side._row_piece(k4, false)[0] != "v2_row_4":
-		k4 += 1
+	var at := func(img: String) -> float:   # 그 조각이 화면 왼쪽 끝에 오는 땅 (처음 나오는 것)
+		var k := 0
+		while side._row_piece(k, false)[0] != img:
+			k += 1
+		return (k * 480.0 + 0.5) / 0.8
 	# [이름, 땅 거리, 지나가는 차 (종류, 보조 트럭인가, 캔버스 x), 순위, 서 있나]
 	var scenes := [
-		["1번 마을 + 자전거", side.travel_at(0) + 300.0 / 0.8, ["bicycle", false, 300.0], 0, false],
-		["2번 마을 게시판 (우리 2위) + 라이벌 트럭", (k4 * 480.0 + 0.5) / 0.8 - 40.0 / 0.8, ["rival_truck", false, 330.0], 2, false],
-		["3번 바닷가 + 경운기", side.travel_at(2) + 600.0 / 0.8, ["cultivator", false, 280.0], 0, false],
-		["사이 구간 1→2 가운데", side.travel_at(0, true) + 240.0 / 0.8, [], 0, false],
-		["사이 구간 2→3 바닷가로 + 보조 트럭", side.travel_at(1, true) + 600.0 / 0.8, [Feel.SIDE_TRUCK, true, 300.0], 0, false],
+		["1번 마을 (빨래·주민) + 자전거", at.call("v1_row_1") + 60.0 / 0.8, ["bicycle", false, 330.0], 0, false],
+		["2번 마을 게시판 (우리 2위) + 라이벌 트럭", at.call("v2_row_4") + 40.0 / 0.8, ["rival_truck", false, 300.0], 2, false],
+		["3번 바닷가 (갈매기·어부) + 경운기", at.call("v3_row_1"), ["cultivator", false, 300.0], 0, false],
+		["1번 마을 끝 → 사이 구간 (표지판)", side.travel_at(0, true) - 120.0 / 0.8, [], 0, false],
+		["사이 구간 → 3번 바닷가 + 보조 트럭", side.travel_at(1, true) + 180.0 / 0.8, [Feel.SIDE_TRUCK, true, 330.0], 0, false],
 		["1번 마을 문 앞에 섬 (기사 걸어감)", side.travel_at(0) + 900.0 / 0.8, [], 0, true],
 	]
 	var cols := 2
 	var rows := ceili(scenes.size() / float(cols))
-	var sheet := Image.create(960 * cols + GAP * (cols - 1), (540 + GAP) * rows, false, Image.FORMAT_RGBA8)
+	var sheet := Image.create(960 * cols + GAP * (cols - 1), (540 + GAP) * rows + Feel.BIG_CANVAS.y, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(0.1, 0.1, 0.1))
 	for i in scenes.size():
 		var sc: Array = scenes[i]
@@ -99,10 +102,14 @@ func _run() -> void:
 			side.spawn_passer(sc[2][0], sc[2][1])
 			side.passer["x"] = sc[2][2]
 		var big := await _shot(side)
+		if i == 0:   # 작은 창 1배 실제 크기 (맨 아래 왼쪽)
+			sheet.blit_rect(big, Rect2i(Vector2i.ZERO, Feel.BIG_CANVAS), Vector2i(0, (540 + GAP) * rows))
 		big.resize(960, 540, Image.INTERPOLATE_NEAREST)
 		sheet.blit_rect(big, Rect2i(0, 0, 960, 540), Vector2i((i % cols) * (960 + GAP), (i / cols) * (540 + GAP)))
-		print("  %s: 땅 %.1f칸, 먼 층 %s, 담 끝 %s, 표지판 → %d, 포스터 %s, 차 %s" % [sc[0], side.travel, side.fades_shown, side.caps_shown.map(func(c): return c[0]),
-				side.sign_village, side.posters_shown.map(func(ps): return [ps[0], ps[1]]), side.passers_shown.map(func(ps): return ps[0])])
+		print("  %s: 땅 %.1f칸, 조각 %s, 먼 층 %s, 담 끝 %s, 표지판 → %d, 포스터 %s, 차 %s, 낱개 %s, 로고 %s" % [sc[0], side.travel,
+				side.pieces_shown.filter(func(pc): return pc[0] == "row" or pc[0] == "mid").map(func(pc): return pc[2]), side.fades_shown,
+				side.caps_shown.map(func(c): return [c[0], c[1]]), side.sign_village, side.posters_shown.map(func(ps): return [ps[0], ps[1], ps[2]]),
+				side.passers_shown.map(func(ps): return [ps[0], ps[1]]), side.props_shown.map(func(pr): return [pr[0], pr[1]]), side.logos_shown.map(func(l): return [l[0], l[1]])])
 	var err := sheet.save_png(out)
 	print("미리보기 %s → %s" % [error_string(err), out])
 	Engine.time_scale = 1.0

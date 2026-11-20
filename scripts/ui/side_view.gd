@@ -11,8 +11,13 @@
 ##   (마을 이름 글자는 town이 원래 해상도 층에 sign_board 자리로). 사이 구간에서도 계산대로 섬 (문이 없어 길가에)
 ## U3 지나가는 차 (연출 난수): 자전거·경운기·라이벌 트럭은 위쪽 차선, (그 차 배수 − 우리 진짜 배수) × SIDE_PASS_PX로 (3배 상한 없음), 보조 트럭을 샀으면 가끔 반대로.
 ## U3 로고: 우리 트럭 옆면·보조 트럭 = 우리 회사, 라이벌 트럭 = 시골 라이벌, 2번 마을 게시판에 둘의 포스터 (Feel.COMPANY_LOGOS, 쓸 16장만)
+## U4 진짜 그림 (그림 페인 manifest): 로고 자리는 singles, 낱개 자리는 집 줄 항목 키 (cat·laundry …, [그림 왼쪽 x, 맨 아래 줄 y], <키>_behind = 집 줄 뒤),
+##   이음매 담 끝은 ends (wall ↔ grass)·cap_bottom, 바퀴·낱개 y = 그림 맨 아래 줄. 사이 구간은 조각 1개, 거기서 설 때는 트럭만 (기사·상자 없음),
+##   표지판이 트럭을 지나면 sign_passed → town이 위쪽 가운데에 마을 이름
 ## 그리기만 한다. 계산은 town.set_drive가 넘긴 값(Trip)만 씀
 extends Node2D
+
+signal sign_passed(village: int)   ## 사이 구간 표지판 가운데가 트럭 옆(door_x)을 지남 → 다음 마을 (SIDE_VILLAGES 번호)
 
 const Feel = preload("res://scripts/ui/feel.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
@@ -27,7 +32,7 @@ var phase := "drive"     ## 보이는 트럭이 하는 일 (Trip.phase)
 var delivery := 0        ## 배달 모습 0~3 (Road.delivery_stage)
 var acts: Array[String] = []   ## 지금 그리는 연출 이름들 (Road.acts)
 var plan := []           ## 지금 구간 [시작 진행 누계, 시작 땅, 설 진행 누계, 설 땅, 그때 구간 길이, 문에 서나, 흐름 여유 배수] (확인 ④⑤)
-var last_stop := []      ## 마지막으로 닿은 서는 곳 [진행 누계, 땅, 문에 섰나]
+var last_stop := []      ## 마지막으로 닿은 서는 곳까지의 구간 (plan과 같은 모양: 문에 섰나 = [5], 찾은 범위는 [1]·[4]·[6]으로) (확인 ④)
 var shuffle_seed := 0    ## 조각 섞기 씨앗 (연출용 난수, main이 켤 때마다 다르게)
 var box_color := Feel.COLOR_TRUCK_BOX   ## 트럭 그림이 없을 때 도형 짐칸 색·랩핑 (보이는 트럭 것, town이 넣음)
 var wrap := ""
@@ -51,6 +56,7 @@ var _stop_t := 0.0       ## 선 뒤 지난 초
 var _chain_left := 0.0   ## 연속 배송: 기사가 옆집까지 뛰어가는 남은 초
 var _tex := {}           ## 그림 이름 → Texture2D (없는 파일은 null). 파일마다 한 번만 읽음
 var _lift := {}          ## 그림 → 아래 투명 줄 수 (트럭 바퀴 바닥 맞추기)
+var _used := {}          ## 로고 그림 → 보이는 칸 (투명 테두리 뺌)
 # U3
 var rank := 0            ## 우리 순위 (town.set_rank, 0 = 창업 전) → 게시판 포스터
 var helpers := 0         ## 보조 트럭 수 (town.set_truck_count) → 반대 차선으로 가끔
@@ -66,6 +72,8 @@ var passers_shown: Array = []  ## 이번 그림의 지나가는 차 [그림 이�
 var _ours := 0.0         ## 우리 트럭 진짜 배수 (달릴 때만, 섰으면 0) → 지나가는 차 상대 빠르기
 var _rng := RandomNumberGenerator.new()   ## 지나가는 차 (연출용 난수, 게임 난수 아님)
 var _pass_wait := -1.0   ## 다음 차까지 남은 진짜 초 (−1 = 아직 안 정함)
+var _sign_k := 0         ## U4: 표지판 가운데가 트럭 옆을 이미 지난 조각 중 가장 오른쪽 (sign_passed. 처음엔 아직 모름)
+var _sign_known := false
 
 
 func _init() -> void:
@@ -86,8 +94,8 @@ func use_dir(d: String) -> void:
 	plan = []
 
 
-## manifest.json → { "files": 그림 이름(확장자 뺀 파일 이름) → 항목, "road": 아는 길 숫자만 }.
-## "files"는 [{file, …}] 목록 또는 {이름: {…}} 둘 다, 길 숫자는 맨 위·"road" 묶음·road 그림 항목 어디든. 파일이 없거나 깨지면 빈 것 (기본 숫자·도형, 깨졌으면 경고)
+## manifest.json → { "files": 그림 이름(확장자 뺀 파일 이름) → 항목, "road": 아는 길 숫자만 }. 층 그림 "files"와 낱개 그림 "singles"(트럭 로고 자리 등)를 한 묶음으로.
+## 각각 [{file, …}] 목록 또는 {이름: {…}} 둘 다, 길 숫자는 맨 위·"road" 묶음·road 그림 항목 어디든. 파일이 없거나 깨지면 빈 것 (기본 숫자·도형, 깨졌으면 경고)
 static func read_manifest(path: String) -> Dictionary:
 	var out := { "files": {}, "road": {} }
 	if not FileAccess.file_exists(path):
@@ -97,15 +105,15 @@ static func read_manifest(path: String) -> Dictionary:
 		push_warning("옆 화면 manifest를 못 읽음 (기본 자리·도형으로): %s" % path)
 		return out
 	var j: Dictionary = json.data
-	var files = j.get("files", {})
-	if files is Array:
-		for e in files:
-			if e is Dictionary and e.has("file"):
-				out["files"][String(e["file"]).get_file().get_basename()] = e
-	elif files is Dictionary:
-		for k in files:
-			if files[k] is Dictionary:
-				out["files"][String(k).get_file().get_basename()] = files[k]
+	for group in [j.get("files", {}), j.get("singles", {})]:
+		if group is Array:
+			for e in group:
+				if e is Dictionary and e.has("file"):
+					out["files"][String(e["file"]).get_file().get_basename()] = e
+		elif group is Dictionary:
+			for k in group:
+				if group[k] is Dictionary:
+					out["files"][String(k).get_file().get_basename()] = group[k]
 	for src in [j, j.get("road"), out["files"].get("road")]:
 		if src is Dictionary:
 			for k in Feel.SIDE_ROAD:
@@ -163,7 +171,7 @@ func _follow(stretch: float) -> void:
 		plan = _plan_from(_g, travel, stretch)
 	var guard := 0
 	while _g >= plan[2] - eps and guard < 1000:
-		last_stop = [plan[2], plan[3], plan[5]]
+		last_stop = plan
 		plan = _plan_from(plan[2], plan[3], stretch)
 		guard += 1
 	travel = lerpf(plan[1], plan[3], (_g - plan[0]) / (plan[2] - plan[0]))
@@ -216,24 +224,15 @@ func door_travels(a: float, b: float) -> Array:
 	return out
 
 
-## 조각 그림 img(섞기 번호 pick)의 문 자리들 (조각 왼쪽 위 기준, 문 가운데 아래). manifest "doors" ([x, y] = 그림 안, 또는 x만 = 그림 아래 끝)가 먼저,
-## 그림만 있으면 Feel.SIDE_DOORS (캔버스 y), 그림이 없으면 도형 집의 문. 사이 구간처럼 집이 없는 조각은 빈 목록 (manifest 빈 목록 그대로)
+## 조각 그림 img(섞기 번호 pick)의 문 자리들 (조각 왼쪽 위 기준, 문 가운데 아래). manifest "doors" ([문 가운데 x, 문 아래 y] 그림 안)가 먼저,
+## 없으면 도형 집의 문. 사이 구간처럼 집이 없는 조각은 빈 목록 (manifest 빈 목록 그대로)
 func doors(img: String, pick: int, shape: Array) -> Array:
-	var e: Dictionary = man["files"].get(img, {})
-	var top := _top(img, shape)
 	var out := []
-	if e.get("doors") is Array:
-		var t := tex(img)
-		var h: float = e.get("h", t.get_height() if t != null else shape[1] - shape[0])
-		for d in e["doors"]:
+	var list = man["files"].get(img, {}).get("doors")
+	if list is Array:
+		for d in list:
 			if d is Array and d.size() >= 2:
 				out.append(Vector2(d[0], d[1]))
-			elif d is float:
-				out.append(Vector2(d, h))
-		return out
-	if tex(img) != null:
-		for d: Array in Feel.SIDE_DOORS.get(img, []):
-			out.append(Vector2(d[0], d[1] - top))
 		return out
 	if img.begins_with("gap_"):   # 사이 구간 도형 = 집 없음
 		return out
@@ -247,28 +246,31 @@ func _house_x(i: int, pick: int) -> float:
 	return float(Feel.BIG_CANVAS.x) * i / Feel.SIDE_HOUSES + Feel.SIDE_HOUSE_X0 + Feel.SIDE_HOUSE_JITTER * pick
 
 
-## 조각 위 낱개 [[낱개 그림 이름, 조각 왼쪽 위 기준 발 자리 (가운데 아래)], …]. manifest "spots" ({종류: [x, y] 또는 [[x, y], …]}, 그림 안 자리)가 먼저,
-## 없으면 Feel.SIDE_PROPS (캔버스 y. 그림이 없으면 "shape" 줄 → 마을 낱개 SIDE_PROP_KINDS). 종류 이름이 "cat"처럼 짧으면 마을 앞글자를 붙임
+## 조각 위 낱개 [[낱개 그림 이름, 조각 왼쪽 위 기준 발 자리 (가운데, 그림 아래 끝 바로 아래 줄), 집 줄 뒤에 그리나], …].
+## manifest에 그 조각 항목이 있으면 그 안의 자리 후보: 키 "cat" → <마을>_cat (SIDE_PROP_SHAPES에 있는 낱개만), 값 [그림 왼쪽 x, 맨 아래 줄 y], "<키>_behind": true = 집 줄 뒤.
+## 항목이 없는 도형 조각은 Feel.SIDE_PROPS (마을 낱개 SIDE_PROP_KINDS)
 func props(img: String, shape: Array) -> Array:
 	var village := img.get_slice("_", 0)
-	var kinds: Dictionary = Feel.SIDE_PROP_KINDS.get(village, {})
-	var e: Dictionary = man["files"].get(img, {})
 	var out := []
-	if e.get("spots") is Dictionary:
-		for k: String in e["spots"]:
-			var list = e["spots"][k]
-			if list is Array and not list.is_empty() and not list[0] is Array:
-				list = [list]
-			for s in list:
-				if s is Array and s.size() >= 2:
-					out.append([kinds.get(k, k if k.contains("_") else village + "_" + k), Vector2(s[0], s[1])])
+	if man["files"].has(img):
+		var e: Dictionary = man["files"][img]
+		for k: String in e:
+			var name := village + "_" + k
+			if Feel.SIDE_PROP_SHAPES.has(name) and e[k] is Array and e[k].size() >= 2:
+				out.append([name, Vector2(e[k][0] + floorf(prop_size(name).x / 2.0), e[k][1] + 1.0), e.get(k + "_behind") == true])
 		return out
+	var kinds: Dictionary = Feel.SIDE_PROP_KINDS.get(village, {})
 	var top := _top(img, shape)
-	for p: Array in Feel.SIDE_PROPS.get(img if tex(img) != null else "shape", []):
-		var name: String = kinds.get(p[0], p[0]) if tex(img) == null else p[0]
-		if Feel.SIDE_PROP_SHAPES.has(name):
-			out.append([name, Vector2(p[1], p[2] - top)])
+	for p: Array in Feel.SIDE_PROPS:
+		if Feel.SIDE_PROP_SHAPES.has(kinds.get(p[0], "")):
+			out.append([kinds[p[0]], Vector2(p[1], p[2] - top), false])
 	return out
+
+
+## 낱개 그림 크기 (없으면 도형 크기)
+func prop_size(name: String) -> Vector2:
+	var t := tex(name)
+	return Vector2(t.get_size()) if t != null else Feel.SIDE_PROP_SHAPES[name][0]
 
 
 func _process(delta: float) -> void:
@@ -280,7 +282,21 @@ func _process(delta: float) -> void:
 		travel += cruise * real
 		plan = []
 	_move_passer(real)
+	_watch_sign()
 	queue_redraw()
+
+
+## 사이 구간 표지판 가운데가 트럭 옆(door_x)을 지나면 sign_passed. 지난 표지판 조각 = 그 줄이 트럭 옆을 지난 가장 오른쪽 조각 (한 조각씩 넘을 때만:
+## 확인·녹화 도우미가 땅을 크게 옮기면 안 냄)
+func _watch_sign() -> void:
+	var row := _layer("row")
+	var w := _piece_w(row)
+	var k := floori((floorf(travel * row[1]) + door_x() - w * Feel.SIDE_GAP_PIECES / 2.0) / w)
+	var s := section(k)
+	if _sign_known and k == _sign_k + 1 and s[1] and s[2] == 0:
+		sign_passed.emit((s[0] + 1) % Feel.SIDE_VILLAGES.size())
+	_sign_k = k
+	_sign_known = true
 
 
 ## 조각 섞기: k번째 조각이 그림 몇 번인가 (0 ~ n − 1). n개 한 묶음씩 섞고 (씨앗 + 묶음 번호), 묶음 첫 조각이 앞 묶음 끝과 같으면 둘째와 바꿈
@@ -331,25 +347,40 @@ static func section(k: int) -> Array:
 	return [floori(float(r) / per), j >= vp, j - vp if j >= vp else j, floori(float(k) / (per * n))]
 
 
-## 집 줄(mid = 바탕) 조각 k: 마을이면 <앞글자>_row_<섞기> (바탕 = 그 마을 바탕), 사이 구간이면 gap_row_<섞기>
-## (바탕 = SIDE_GAP_MID, 바닷가로 들어가는 마지막 조각 gap_mid_to_sea, 나오는 첫 조각 gap_mid_from_sea). 섞기는 마을마다·사이 구간끼리 이어서 (바로 이어 같은 조각 없음)
+## 집 줄(mid = 바탕) 조각 k: 마을이면 <앞글자>_row_<섞기> (바탕 = 그 마을 바탕), 사이 구간이면 gap_row_<섞기> (바탕 = gap_mid). 섞기는 마을마다·사이 구간끼리 이어서 (바로 이어 같은 조각 없음).
+## 마을 마지막 조각 바탕: 그 마을에서 나오는 전환 바탕이 있는데 사이 구간이 다음 마을로 들어가는 전환을 쓰면 여기서 나옴 (사이 구간 1조각, 2번 → 바닷가)
 func _row_piece(k: int, mid: bool) -> Array:
 	var s := section(k)
 	var n := Feel.SIDE_VILLAGES.size()
 	var v: Array = Feel.SIDE_VILLAGES[s[0]]
 	if not s[1]:
 		if mid:
-			return [v[4], 0]
+			var leave := _transition("from", s[0])
+			return [leave if s[2] == Feel.SIDE_VILLAGE_PIECES - 1 and leave != "" and gap_mid(s[0], 0) != leave else v[4], 0]
 		var pick := piece(shuffle_seed + 7919 * (s[0] + 1), s[3] * Feel.SIDE_VILLAGE_PIECES + s[2], Feel.SIDE_VILLAGE_ROWS)
 		return ["%s_row_%d" % [v[1], pick + 1], pick]
 	if mid:
-		if (s[0] + 1) % n == Feel.SIDE_SEA_VILLAGE and s[2] == Feel.SIDE_GAP_PIECES - 1:
-			return ["gap_mid_to_sea", 0]
-		if s[0] == Feel.SIDE_SEA_VILLAGE and s[2] == 0:
-			return ["gap_mid_from_sea", 0]
-		return [Feel.SIDE_GAP_MID, 0]
+		return [gap_mid(s[0], s[2]), 0]
 	var gp := piece(shuffle_seed + 104729, (s[3] * n + s[0]) * Feel.SIDE_GAP_PIECES + s[2], Feel.SIDE_GAP_ROWS)
 	return ["gap_row_%d" % (gp + 1), gp]
+
+
+## 마을 a 뒤 사이 구간 j번째 조각 바탕: 마지막 조각은 다음 마을로 들어가는 전환 (gap_mid_to_<전환>)이 먼저, 첫 조각은 a에서 나오는 전환, 없으면 들판 SIDE_GAP_MID
+func gap_mid(a: int, j: int) -> String:
+	var into := _transition("to", (a + 1) % Feel.SIDE_VILLAGES.size())
+	var leave := _transition("from", a)
+	if j == Feel.SIDE_GAP_PIECES - 1 and into != "":
+		return into
+	if j == 0 and leave != "":
+		return leave
+	return Feel.SIDE_GAP_MID
+
+
+## 마을 v의 전환 바탕 gap_mid_<to|from>_<전환> (그림이 있거나 도형 색이 있을 때만, 아니면 ""). 2번 마을 것은 Codex가 그리는 중 → 파일이 오면 씀
+func _transition(way: String, v: int) -> String:
+	var t: String = Feel.SIDE_VILLAGES[v][5]
+	var name := "gap_mid_%s_%s" % [way, t]
+	return name if t != "" and (tex(name) != null or Feel.SIDE_SHAPE_COLORS.has(name)) else ""
 
 
 ## 앞쪽 조각 j (빠르기가 달라 집 줄과 칸이 안 맞음): 그 조각이 화면 왼쪽 끝에 올 때 화면 가운데 집 줄 자리의 마을 → <앞글자>_front_1~2 번갈아,
@@ -410,23 +441,25 @@ func _draw() -> void:
 	posters_shown.clear()
 	logos_shown.clear()
 	passers_shown.clear()
-	var props_here := []
 	var fade := fade_now()
 	for layer: Array in Feel.SIDE_LAYERS:
 		if layer[0] == "mountain" or layer[0] == "far":   # 먼 층: 앞 마을 그림 위에 뒤 마을 그림을 비율만큼 (같은 그림이면 한 번)
 			var col := 2 if layer[0] == "mountain" else 3
 			var a: String = Feel.SIDE_VILLAGES[fade[0]][col]
 			var b: String = Feel.SIDE_VILLAGES[fade[1]][col]
-			_draw_layer(layer, props_here, a)
+			_draw_layer(layer, a)
 			if b != a and fade[2] > 0.0:
-				_draw_layer(layer, props_here, b, fade[2])
+				_draw_layer(layer, b, fade[2])
 			fades_shown.append([layer[0], a, b, fade[2]])
-		else:
-			_draw_layer(layer, props_here)
-		if layer[0] == "row":
-			_draw_props(props_here)
+		elif layer[0] == "row":   # 낱개: 집 줄 뒤 것 (빨래) → 집 줄 → 나머지 (이웃 조각에 안 가려지게 조각을 다 그린 뒤) → 이음매
+			var here := _row_props(layer)
+			_draw_props(here.filter(func(p): return p[3]))
+			_draw_layer(layer)
+			_draw_props(here.filter(func(p): return not p[3]))
 			_draw_joins()
-		elif layer[0] == "road":
+		else:
+			_draw_layer(layer)
+		if layer[0] == "road":
 			_draw_passer()
 			var door := _stop_door()
 			var r := _truck_at()
@@ -443,9 +476,9 @@ func _draw() -> void:
 
 
 ## 층 하나: 흐른 칸 = 땅 거리 × 빠르기 (정수로 내림 → 그림이 칸에 맞음). 조각 폭마다 한 장 (layer_piece: 섞기·마을·사이 구간).
-## 집 줄이면 조각마다 문 자리(doors_shown)·얹을 낱개(props_here)·게시판 포스터를 모음.
+## 집 줄이면 조각마다 문 자리(doors_shown)를 모음.
 ## only = 이 그림 하나로 (먼 층 겹쳐 바꾸기), alpha < 1이면 위에 겹치는 것 (확인용 기록은 안 함)
-func _draw_layer(layer: Array, props_here: Array, only := "", alpha := 1.0) -> void:
+func _draw_layer(layer: Array, only := "", alpha := 1.0) -> void:
 	var name: String = layer[0]
 	var shape: Array = layer[3]
 	var off := floorf(travel * layer[1])
@@ -453,7 +486,7 @@ func _draw_layer(layer: Array, props_here: Array, only := "", alpha := 1.0) -> v
 	var over := alpha < 1.0
 	if not over:
 		layers_shown.append([name, layer[1], off, _top(layer[2][0] if only == "" else only, shape)])
-	for k in range(floori(off / w), floori((off + Feel.BIG_CANVAS.x - 1.0) / w) + 1):
+	for k in _span(off, w):
 		var pc := layer_piece(layer, k) if only == "" else [only, 0]
 		var img: String = pc[0]
 		var at := Vector2(k * w - off, _top(img, shape))
@@ -473,11 +506,27 @@ func _draw_layer(layer: Array, props_here: Array, only := "", alpha := 1.0) -> v
 		if name == "row":
 			for d: Vector2 in doors(img, pc[1], shape):
 				doors_shown.append(at + d)
-			for p: Array in props(img, shape):
-				props_here.append([p[0], at + p[1], k])
-			var board := _board(img, at)
-			if board.has_area():
-				props_here.append(["board", board, k])
+
+
+## 화면에 걸친 조각 번호들 (흐른 칸 off, 조각 폭 w)
+static func _span(off: float, w: float) -> Array:
+	return range(floori(off / w), floori((off + Feel.BIG_CANVAS.x - 1.0) / w) + 1)
+
+
+## 화면에 걸친 집 줄 조각의 낱개·게시판 [이름 (게시판은 "board"), 캔버스 발 자리 (게시판은 Rect2), 조각 번호, 집 줄 뒤에 그리나]
+func _row_props(layer: Array) -> Array:
+	var off := floorf(travel * layer[1])
+	var w := _piece_w(layer)
+	var out := []
+	for k in _span(off, w):
+		var img: String = layer_piece(layer, k)[0]
+		var at := Vector2(k * w - off, _top(img, layer[3]))
+		for p: Array in props(img, layer[3]):
+			out.append([p[0], at + p[1], k, p[2]])
+		var board := _board(img, at)
+		if board.has_area():
+			out.append(["board", board, k, false])
+	return out
 
 
 ## 그림 위 y: manifest가 먼저, 없으면 도형 위 y
@@ -528,7 +577,7 @@ func _shape(name: String, r: Rect2, color: Color, pick: int, img := "", alpha :=
 			_rect(r, color)
 
 
-## 낱개 (집 줄 조각 위, 이웃 조각에 안 가려지게 조각을 다 그린 뒤): 그림 (없으면 도형), 발 = 자리. 한 번 초의 반 동안 1칸 들썩 (조각마다 박자 다르게)
+## 낱개 (_row_props 줄): 그림 (없으면 도형), 발 = 자리. 한 번 초의 반 동안 1칸 들썩 (조각마다 박자 다르게)
 func _draw_props(list: Array) -> void:
 	var still: bool = Prefs.get_value("ui/reduce_motion")
 	for p: Array in list:
@@ -539,7 +588,7 @@ func _draw_props(list: Array) -> void:
 		var motion: Array = Feel.SIDE_PROP_MOTION.get(name, [Vector2.ZERO, 1.0])
 		var moved: Vector2 = Vector2.ZERO if still or fmod(_t + 0.37 * p[2], motion[1]) < motion[1] / 2.0 else motion[0]
 		var t := tex(name)
-		var size: Vector2 = t.get_size() if t != null else Feel.SIDE_PROP_SHAPES[name][0]
+		var size := prop_size(name)
 		var r := Rect2(p[1] - Vector2(floorf(size.x / 2.0), size.y) + moved, size)
 		if t != null:
 			_texture(t, r)
@@ -572,15 +621,20 @@ func _truck_at() -> Rect2:
 	return r
 
 
-## 트럭 그림 사각형 (캔버스 좌표): 왼쪽 끝 SIDE_TRUCK_X, 바퀴 바닥(그림 아래 투명 줄 뺌) = 길 숫자 wheel_y_own (아래쪽 차선)
+## 트럭 그림 사각형 (캔버스 좌표): 왼쪽 끝 SIDE_TRUCK_X, 바퀴 맨 아래 줄(그림 아래 투명 줄 뺌) = 길 숫자 wheel_y_own 줄 (아래쪽 차선)
 func truck_rect() -> Rect2:
 	var t := tex(Feel.SIDE_TRUCK)
 	if t == null:
 		var size := Vector2(Feel.TRUCK_SIZE.x, Truck.body_height()) * Feel.SIDE_TRUCK_SHAPE_SCALE
-		return Rect2(Vector2(Feel.SIDE_TRUCK_X, roundf(road["wheel_y_own"] - size.y)), size)
+		return Rect2(Vector2(Feel.SIDE_TRUCK_X, roundf(road["wheel_y_own"] + 1.0 - size.y)), size)
+	return Rect2(Vector2(Feel.SIDE_TRUCK_X, road["wheel_y_own"] + 1.0 - t.get_height() + _lift_of(t)), t.get_size())
+
+
+## 그림 아래 투명 줄 수 (바퀴 바닥 맞추기)
+func _lift_of(t: Texture2D) -> float:
 	if not _lift.has(t):
 		_lift[t] = t.get_height() - t.get_image().get_used_rect().end.y
-	return Rect2(Vector2(Feel.SIDE_TRUCK_X, road["wheel_y_own"] - t.get_height() + _lift[t]), t.get_size())
+	return _lift[t]
 
 
 ## 트럭: 그림이 없으면 옆모습 도형 (Truck.body_shapes + 바퀴 둘, 짐칸 색·랩핑은 보이는 트럭 것)
@@ -612,7 +666,8 @@ func _truck_shape(r: Rect2, color: Color, wrap_id: String, flip: bool) -> void:
 
 ## 트럭보다 먼저 (= 뒤에): 잔상·배기 연기·빛줄기, 길 건너 문으로 가는 기사 (트럭 뒤로 지나감), 돌발 (펑크 타이어·쉬는 기사)
 func _draw_behind(r: Rect2, door: Vector2) -> void:
-	var ground: float = road["wheel_y_own"]
+	var ground: float = road["wheel_y_own"] + 1.0   # 바퀴 맨 아래 줄 바로 아래 = 발 닿는 줄
+	var quiet := in_gap()
 	if acts.has("light_streak"):   # 단계 3: 미등에서 화면 왼쪽 끝으로
 		var y := ground + Feel.SIDE_TAIL_LIGHT.y
 		_rect(Rect2(0.0, y - Feel.LIGHT_STREAK_WIDTH / 2.0, r.position.x + Feel.SIDE_TAIL_LIGHT.x, Feel.LIGHT_STREAK_WIDTH), Feel.COLOR_LIGHT_STREAK)
@@ -630,10 +685,10 @@ func _draw_behind(r: Rect2, door: Vector2) -> void:
 			_circle(at, 1.5 + 3.0 * f, c)
 			fx_shown.append(["smoke", at])
 	var out := Vector2(r.end.x, ground) + Feel.SIDE_DRIVER_FROM   # 기사가 내리는 곳 (운전석 옆)
-	if acts.has("walk"):   # 배달 모습 0: 서서 기사가 문 앞까지 갔다 옴 (곧게)
+	if acts.has("walk") and not quiet:   # 배달 모습 0: 서서 기사가 문 앞까지 갔다 옴 (곧게)
 		var p := fmod(_stop_t, Feel.WALK_SECONDS) / Feel.WALK_SECONDS
 		_driver(out.lerp(door, 1.0 - absf(1.0 - 2.0 * p)))
-	if _chain_left > 0.0:   # 연속 배송: 문에서 옆집(오른쪽 다음 문)까지 뛰어갔다 옴
+	if _chain_left > 0.0 and not quiet:   # 연속 배송: 문에서 옆집(오른쪽 다음 문)까지 뛰어갔다 옴
 		var next := door
 		for d: Vector2 in doors_shown:
 			if d.x > door.x + 4.0 and (next == door or d.x < next.x):
@@ -654,9 +709,10 @@ func _draw_behind(r: Rect2, door: Vector2) -> void:
 func _draw_over(r: Rect2, door: Vector2) -> void:
 	var cycle := Feel.FX_CYCLE / maxf(Road.flow(mult, phase, delivery), 0.001)
 	var from := Vector2(r.end.x - r.size.x * 0.3, r.position.y + 6.0)
-	if acts.has("throw"):   # 배달 모습 1·2: 상자를 문 앞으로 휙
+	var quiet := in_gap()
+	if acts.has("throw") and not quiet:   # 배달 모습 1·2: 상자를 문 앞으로 휙
 		_parcel(from, door, fmod(_stop_t, Feel.THROW_SECONDS) / Feel.THROW_SECONDS)
-	if acts.has("fly"):   # 배달 모습 3: 안 서고 문과 그 옆으로 슝슝
+	if acts.has("fly") and not quiet:   # 배달 모습 3: 안 서고 문과 그 옆으로 슝슝
 		var p := fmod(_stop_t, Feel.FLY_SECONDS) / Feel.FLY_SECONDS
 		for to: Vector2 in [door, Vector2(door.x + Feel.SIDE_HOUSE_SIZE.x, door.y)]:
 			_parcel(from, to, p)
@@ -664,13 +720,19 @@ func _draw_over(r: Rect2, door: Vector2) -> void:
 		for k in Feel.WIND_LINES:
 			var f := fmod(_t / cycle + float(k) / Feel.WIND_LINES, 1.0)
 			var x := r.end.x - f * (r.size.x + 30.0)
-			for y: float in [r.position.y - 3.0 - k * 3.0, road["wheel_y_own"] + 2.0 + k * 2.0]:
+			for y: float in [r.position.y - 3.0 - k * 3.0, road["wheel_y_own"] + 3.0 + k * 2.0]:
 				_rect(Rect2(x, y, Feel.WIND_LINE_LENGTH, 1.0), Feel.COLOR_WIND)
 		fx_shown.append(["wind"])
 	if acts.has("turbo"):   # 배기구 불꽃
-		var at := Vector2(r.position.x + Feel.SIDE_EXHAUST.x, road["wheel_y_own"] + Feel.SIDE_EXHAUST.y)
+		var at := Vector2(r.position.x + Feel.SIDE_EXHAUST.x, road["wheel_y_own"] + 1.0 + Feel.SIDE_EXHAUST.y)
 		_poly(PackedVector2Array([at + Vector2(0, -2), at + Vector2(-7 - 2.0 * sin(_t * 30.0), 0), at + Vector2(0, 2)]), Feel.COLOR_FLAME)
 		fx_shown.append(["turbo"])
+
+
+## 트럭 옆(문이 오는 자리)이 사이 구간인가 (U4 사용자 답 (다): 사이 구간에서 설 때는 기사·상자 없이 트럭만 잠깐 섬)
+func in_gap() -> bool:
+	var row := _layer("row")
+	return section(floori((floorf(travel * row[1]) + door_x()) / _piece_w(row)))[1]
 
 
 ## 기사 (발 가운데 at): 몸 + 머리
@@ -690,34 +752,40 @@ func _parcel(from: Vector2, to: Vector2, p: float) -> void:
 
 # ---- U3: 마을 ↔ 사이 구간 이음매, 표지판, 게시판 포스터, 로고 ----
 
-## 화면 속 사이 구간마다: 마을 끝 = 그 마을 담 끝 조각, 사이 구간 끝 = 다음 마을 담 끝을 뒤집어 (마을 담이 시작), 가운데(조각 사이) = 초록 표지판.
-## 담 끝·표지판 발 = 길 위 끝 (road_y). 표지판 초록 판 자리는 sign_board로 (마을 이름 글자는 town이)
+## 화면 속 조각 이음매마다 끝 종류 (manifest "ends", 없으면 마을 wall·사이 구간 grass)가 담 ↔ 담 아님이면 담 끝 조각: 왼쪽이 담이면 그 마을 것,
+## 오른쪽이 담이면 그 마을 것을 뒤집어 (마을 담이 시작). 사이 구간 가운데 = 초록 표지판. 표지판 초록 판 자리는 sign_board로 (마을 이름 글자는 town이)
 func _draw_joins() -> void:
 	sign_board = Rect2()
 	sign_village = -1
 	var row := _layer("row")
 	var w := _piece_w(row)
 	var off := floorf(travel * row[1])
-	var foot: float = road["road_y"]
-	var n := Feel.SIDE_VILLAGES.size()
-	for k in range(floori(off / w) - Feel.SIDE_GAP_PIECES, floori((off + Feel.BIG_CANVAS.x) / w) + 2):
-		var s := section(k)
-		if not s[1]:
-			continue
+	for k in range(floori(off / w), floori((off + Feel.BIG_CANVAS.x) / w) + 2):
 		var x := k * w - off
-		var to: int = (s[0] + 1) % n
-		if s[2] == 0:
-			_draw_cap(Feel.SIDE_VILLAGES[s[0]][1] + "_cap", x, foot, false)
-			_draw_sign(x + w * Feel.SIDE_GAP_PIECES / 2.0, foot, to)
-		if s[2] == Feel.SIDE_GAP_PIECES - 1:
-			_draw_cap(Feel.SIDE_VILLAGES[to][1] + "_cap", x + w, foot, true)
+		var s := section(k)
+		var left: String = _ends(layer_piece(row, k - 1)[0])[1]
+		var right: String = _ends(layer_piece(row, k)[0])[0]
+		if left == "wall" and right != "wall":
+			_draw_cap(Feel.SIDE_VILLAGES[section(k - 1)[0]][1] + "_cap", x, false)
+		elif right == "wall" and left != "wall":
+			_draw_cap(Feel.SIDE_VILLAGES[s[0]][1] + "_cap", x, true)
+		if s[1] and s[2] == 0:
+			_draw_sign(x + w * Feel.SIDE_GAP_PIECES / 2.0, (s[0] + 1) % Feel.SIDE_VILLAGES.size())
 
 
-## 담 끝 조각: 가운데 x, 발 foot (그림이 없으면 돌 기둥 도형). 화면 밖이면 안 그림
-func _draw_cap(img: String, x: float, foot: float, flip: bool) -> void:
+## 조각 그림의 [왼쪽 끝, 오른쪽 끝] 종류: manifest "ends", 없으면 사이 구간 ["grass", "grass"]·마을 ["wall", "wall"]
+func _ends(img: String) -> Array:
+	var e = man["files"].get(img, {}).get("ends")
+	if e is Array and e.size() == 2:
+		return e
+	return ["grass", "grass"] if img.begins_with("gap_") else ["wall", "wall"]
+
+
+## 담 끝 조각: 가운데 x, 아래 끝 = cap_bottom (보도 윗줄 바로 위. 그림이 없으면 돌 기둥 도형). 화면 밖이면 안 그림
+func _draw_cap(img: String, x: float, flip: bool) -> void:
 	var t := tex(img)
 	var size: Vector2 = t.get_size() if t != null else Feel.SIDE_CAP_SHAPE
-	var r := Rect2(Vector2(floorf(x - size.x / 2.0), foot - size.y), size)
+	var r := Rect2(Vector2(floorf(x - size.x / 2.0), road["cap_bottom"] - size.y), size)
 	if r.end.x < 0.0 or r.position.x > Feel.BIG_CANVAS.x:
 		return
 	if t != null:
@@ -730,15 +798,15 @@ func _draw_cap(img: String, x: float, foot: float, flip: bool) -> void:
 	caps_shown.append([img, r, flip])
 
 
-## 사이 구간 가운데 초록 표지판 (가운데 x, 발 foot). 판 자리 = SIDE_SIGN_BOARD 비율 → sign_board (화면 안에 다 들어올 때만 글자)
-func _draw_sign(x: float, foot: float, to: int) -> void:
+## 사이 구간 가운데 초록 표지판 (가운데 x, 기둥 아래 끝 = cap_bottom + SIDE_SIGN_DROP, 보도 위). 판 자리 = SIDE_SIGN_BOARD 비율 → sign_board (화면 안에 다 들어올 때만 글자)
+func _draw_sign(x: float, to: int) -> void:
 	var t := tex(Feel.SIDE_SIGN)
 	var size: Vector2 = t.get_size() if t != null else Feel.SIDE_SIGN_SHAPE
-	var r := Rect2(Vector2(floorf(x - size.x / 2.0), foot - size.y), size)
+	var r := Rect2(Vector2(floorf(x - size.x / 2.0), road["cap_bottom"] + Feel.SIDE_SIGN_DROP - size.y), size)
 	if r.end.x < 0.0 or r.position.x > Feel.BIG_CANVAS.x:
 		return
 	var b := Feel.SIDE_SIGN_BOARD
-	var board := Rect2(r.position + b.position * size, b.size * size)
+	var board := Rect2((r.position + b.position * size).round(), (b.size * size).round())
 	if t != null:
 		_texture(t, r)
 		drawn[dir + Feel.SIDE_SIGN + ".png"] = true
@@ -751,7 +819,7 @@ func _draw_sign(x: float, foot: float, to: int) -> void:
 		sign_village = to
 
 
-## 조각 img (왼쪽 위 at)의 게시판 (캔버스): manifest "board" [x, y, w, h] (그림 안)가 먼저, 없으면 Feel.SIDE_BOARD (조각 안 x·캔버스 y). 없으면 크기 0
+## 조각 img (왼쪽 위 at)의 게시판 (캔버스): manifest "board" [x, y, w, h] (그림 안)가 먼저, 없으면 Feel.SIDE_BOARD (도형 조각, 조각 안 x·캔버스 y). 없으면 크기 0
 func _board(img: String, at: Vector2) -> Rect2:
 	var b = man["files"].get(img, {}).get("board")
 	if b is Array and b.size() >= 4:
@@ -762,16 +830,17 @@ func _board(img: String, at: Vector2) -> Rect2:
 	return Rect2()
 
 
-## 게시판 포스터 두 장 = 우리 회사 + 시골 라이벌. 우리 순위가 1~SIDE_POSTER_TOP_RANK면 우리 것이 큰 종이·맨 위, 아니면 (창업 전 포함) 라이벌 것이.
-## 큰 종이는 판 왼쪽 위, 작은 종이는 오른쪽 아래 (겹침). 종이 안 로고 자리 = manifest poster_*.logo (없으면 종이 안쪽 2칸 여백)
+## 게시판 포스터 두 장 = 우리 회사 + 시골 라이벌. 우리 순위가 1~SIDE_POSTER_TOP_RANK면 우리 것이 큰 종이, 아니면 (창업 전 포함) 라이벌 것이.
+## 큰 종이는 판 왼쪽 위 끝, 작은 종이는 오른쪽 아래 끝에 큰 종이 위로 (판이 26x18이라 겹침. U4: 큰 종이를 위에 두면 작은 종이 로고가 가려져서,
+## 끝에 붙여 두 로고 다 보이게). 종이 안 로고 자리 = manifest poster_*.logo (없으면 종이 안쪽 2칸 여백)
 func _draw_posters(board: Rect2) -> void:
-	var ours_top := rank > 0 and rank <= Feel.SIDE_POSTER_TOP_RANK
-	var order := [[Feel.SIDE_RIVAL, "poster_small"], [-1, "poster_big"]] if ours_top else [[-1, "poster_small"], [Feel.SIDE_RIVAL, "poster_big"]]
+	var ours_big := rank > 0 and rank <= Feel.SIDE_POSTER_TOP_RANK
+	var order := [[-1, "poster_big"], [Feel.SIDE_RIVAL, "poster_small"]] if ours_big else [[Feel.SIDE_RIVAL, "poster_big"], [-1, "poster_small"]]
 	for o: Array in order:
 		var img: String = o[1]
 		var t := tex(img)
 		var size: Vector2 = t.get_size() if t != null else Feel.SIDE_POSTER_SHAPES[img]
-		var at: Vector2 = board.position + Vector2(2, 2) if img == "poster_big" else board.end - size - Vector2(2, 2)
+		var at: Vector2 = board.position if img == "poster_big" else board.end - size
 		var r := Rect2(at.floor(), size)
 		if t != null:
 			_texture(t, r)
@@ -783,8 +852,8 @@ func _draw_posters(board: Rect2) -> void:
 		posters_shown.append([o[0], img, r])
 
 
-## 그림 img를 r(캔버스)에 그렸을 때 로고 자리 (캔버스): manifest <img>.logo [x, y, w, h] (그림 안)가 먼저, 없으면 트럭은 Feel.SIDE_TRUCK_LOGO
-## (도형 트럭은 SIDE_SHAPE_TRUCK_LOGO), 포스터는 종이 안쪽 2칸 여백. flip = 그림을 뒤집어 그렸으면 자리도 좌우로
+## 그림 img를 r(캔버스)에 그렸을 때 로고 자리 (캔버스): manifest <img>.logo [x, y, w, h] (singles, 그림 안)가 먼저, 없으면 트럭은 도형 짐칸 SIDE_SHAPE_TRUCK_LOGO,
+## 포스터는 종이 안쪽 2칸 여백. flip = 그림을 뒤집어 그렸으면 자리도 좌우로
 func _logo_spot(img: String, r: Rect2, flip: bool) -> Rect2:
 	var l = man["files"].get(img, {}).get("logo")
 	var spot: Rect2
@@ -793,7 +862,7 @@ func _logo_spot(img: String, r: Rect2, flip: bool) -> Rect2:
 	elif img.begins_with("poster"):
 		spot = Rect2(Vector2(2, 2), r.size - Vector2(4, 4))
 	else:
-		spot = Feel.SIDE_TRUCK_LOGO if tex(img) != null else Feel.SIDE_SHAPE_TRUCK_LOGO
+		spot = Feel.SIDE_SHAPE_TRUCK_LOGO
 	if flip:
 		spot.position.x = r.size.x - spot.end.x
 	return Rect2(r.position + spot.position, spot.size)
@@ -816,18 +885,25 @@ static func logo_scale(size: Vector2, room: Vector2) -> float:
 	return floorf(fit) if fit >= 1.0 else 1.0 / ceilf(1.0 / fit)
 
 
-## 회사 로고를 spot 가운데에 (logo_scale배, 정수 칸). 그림이 없으면 회사 색 네모 (24칸을 같은 배수로)
+## 회사 로고를 spot 가운데에 (logo_scale배, 정수 칸). 배수·가운데는 그림의 보이는 칸(투명 테두리 뺌)으로 (U4: 24x24 판은 트럭 옆면 21칸에 안 들어가
+## 1/2로 뭉개졌는데, 보이는 칸은 16장 다 21x19 이하라 1배로 들어감). 로고 기록(logos_shown)도 보이는 칸. 그림이 없으면 회사 색 네모 (24칸을 같은 배수로)
 func _draw_logo(company: int, spot: Rect2, flip := false) -> void:
 	var t := logo_tex(company)
-	var size := Vector2(t.get_size()) if t != null else Vector2(24, 24)
-	var s := (size * logo_scale(size, spot.size)).floor()
-	var r := Rect2((spot.position + (spot.size - s) / 2.0).floor(), s)
+	var full := Vector2(t.get_size()) if t != null else Vector2(24, 24)
+	if t != null and not _used.has(t):
+		_used[t] = Rect2(t.get_image().get_used_rect())
+	var used: Rect2 = _used[t] if t != null else Rect2(Vector2.ZERO, full)
+	if flip:
+		used.position.x = full.x - used.end.x
+	var k := logo_scale(used.size, spot.size)
+	var r := Rect2((spot.get_center() - (used.position + used.size / 2.0) * k).floor(), (full * k).floor())
+	var seen := Rect2(r.position + (used.position * k).floor(), (used.size * k).floor())
 	if t != null:
 		_texture(t, r, Color.WHITE, flip)
-		logos_shown.append([company, r, Feel.LOGO_DIR + "%d.png" % Feel.COMPANY_LOGOS[company]])
+		logos_shown.append([company, seen, Feel.LOGO_DIR + "%d.png" % Feel.COMPANY_LOGOS[company]])
 	else:
 		_rect(r, Feel.COMPANY_COLORS.get(company, Feel.COLOR_COMPANY_OTHER))
-		logos_shown.append([company, r, "color"])
+		logos_shown.append([company, seen, "color"])
 
 
 # ---- U3: 지나가는 차 (연출, 화면 난수) ----
@@ -891,7 +967,7 @@ func _passer_size(kind: String) -> Vector2:
 	return Vector2(t.get_size()) if t != null else Feel.SIDE_PASSERS[kind][2]
 
 
-## 지나가는 차: 위쪽 차선 (바퀴 바닥 = wheel_y_pass, 그림 아래 투명 줄 뺌), 우리 트럭보다 먼저. 라이벌 트럭 = 시골 라이벌 로고, 보조 트럭 = 우리 로고 (뒤집어)
+## 지나가는 차: 위쪽 차선 (바퀴 맨 아래 줄 = wheel_y_pass 줄, 그림 아래 투명 줄 뺌), 우리 트럭보다 먼저. 라이벌 트럭 = 시골 라이벌 로고, 보조 트럭 = 우리 로고 (뒤집어)
 func _draw_passer() -> void:
 	if passer.is_empty():
 		return
@@ -899,13 +975,8 @@ func _draw_passer() -> void:
 	var flip: bool = passer["helper"]
 	var t := tex(kind)
 	var size := _passer_size(kind)
-	var lift := 0.0
-	if t != null:
-		if not _lift.has(t):
-			_lift[t] = t.get_height() - t.get_image().get_used_rect().end.y
-		lift = _lift[t]
 	var wheel: float = road["wheel_y_pass"]
-	var r := Rect2(Vector2(floorf(passer["x"]), wheel - size.y + lift), size)
+	var r := Rect2(Vector2(floorf(passer["x"]), wheel + 1.0 - size.y + (_lift_of(t) if t != null else 0.0)), size)
 	if t != null:
 		_texture(t, r, Color.WHITE, flip)
 		drawn[dir + kind + ".png"] = true
