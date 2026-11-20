@@ -493,6 +493,7 @@ var _speed_label: Label   ## 속도 배수 "×3.6" / "×24" (보이는 트럭의
 var _mult := 1.0          ## 보이는 트럭의 진짜 배수 (글자용)
 var _boosting := false    ## 보이는 트럭이 오버부스트 바퀴 (배수 글자 반짝임)
 var _bubble: Label        ## 휴게소 말풍선 "잠깐 쉬어갈게요" (돌발 졸음운전으로 서 있는 동안)
+var _sign_label: Label    ## v11 U3 사이 구간 초록 표지판 위 다음 마을 이름 (원래 해상도 글자 층, side.sign_board 자리)
 var _quest_label: Label   ## "다음 할 일: 배송 20건 3/20"
 var _long_label: Label    ## "장거리 배송 중 · N분 N초" (장거리 트럭이 나가 있을 때. set_long)
 var _rush_left: Label     ## "급송 N건 남음" (받은 급송이 남아 있을 때)
@@ -556,6 +557,9 @@ func _ready() -> void:
 	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bubble.visible = false
 	add_child(_bubble)
+	_sign_label = make_label(Feel.SIDE_SIGN_FONT_MAX, Color.WHITE)
+	_sign_label.visible = false
+	add_child(_sign_label)
 	_tab_row = HBoxContainer.new()
 	add_child(_tab_row)
 	rush_button = TownIcon.new("phone")
@@ -701,6 +705,8 @@ func area() -> Rect2:
 
 ## 트럭 수를 계산 쪽에 맞춤 (보조 트럭을 사면 늘고, F3 처음부터면 줄어듦). 큰 운전 화면 트럭 탭도 같이
 func set_truck_count(n: int) -> void:
+	if side:   # v11 U3: 보조 트럭을 샀으면 옆 화면 반대 차선으로 가끔
+		side.helpers = n - 1
 	if n == trucks.size():
 		return
 	while trucks.size() < n:
@@ -774,8 +780,30 @@ func show_chain(which := 0) -> void:
 			side.chain_run()
 
 
+## v11 U3 사이 구간 표지판 위에 다음 마을 이름 (글자 층): 판 높이에 맞춘 크기에서 판 폭에 들어갈 때까지 줄임 (가장 작게 SIDE_SIGN_FONT_MIN).
+## 판이 화면 안에 다 들어올 때만, 운전 화면·작은 창에서만
+func _place_sign() -> void:
+	var on := side != null and side.sign_board.has_area() and side_show.visible and (view == "drive" or view == "small")
+	_sign_label.visible = on
+	if not on:
+		return
+	var text := tr(Feel.SIDE_VILLAGES[side.sign_village][0])
+	var box := Rect2(to_view(side.sign_board.position), side.sign_board.size * zoom)
+	var font := _sign_label.get_theme_font("font")
+	var size := mini(Feel.SIDE_SIGN_FONT_MAX * zoom, int(box.size.y * 0.8))
+	while size > Feel.SIDE_SIGN_FONT_MIN and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > box.size.x:
+		size -= 1
+	size = maxi(size, Feel.SIDE_SIGN_FONT_MIN)
+	if _sign_label.text != text or _sign_label.get_theme_font_size("font_size") != size:
+		_sign_label.text = text
+		_sign_label.add_theme_font_size_override("font_size", size)
+		_sign_label.reset_size()
+	_sign_label.position = (box.get_center() - _sign_label.size / 2.0).round()
+
+
 ## 오버부스트 바퀴: 배수 글자 반짝임 (진짜 시간)
 func _process(_delta: float) -> void:
+	_place_sign()
 	var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * Feel.MULT_SPARKLE_HZ) if _boosting and not Prefs.get_value("ui/reduce_motion") else 0.0
 	_speed_label.modulate = Color.WHITE.lerp(Feel.COLOR_FLAME, k)
 
@@ -790,6 +818,8 @@ func pick_truck(i: int) -> void:
 
 ## "N위" (rank 0 = 대리점 전 → 숨김)
 func set_rank(rank: int) -> void:
+	if side:   # v11 U3: 2번 마을 게시판 포스터
+		side.rank = rank
 	_rank_on = rank > 0
 	if rank > 0:
 		_rank_label.text = tr("TOWN_RANK") % rank
