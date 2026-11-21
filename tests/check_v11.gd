@@ -16,6 +16,9 @@
 ##    정차 초 표 (노선·단계별)
 ##    U10 [진짜 창 녹화 2026-11-20]: 진짜 게임처럼 프레임마다 달려 0.2초마다 집 줄 칸 — ×SIDE_SPRAY_MULT 이상은 10초 동안 0이 없음 (안 서고 뿌림),
 ##    ×1은 마을 서는 곳마다 멈춤, 사이 구간·뿌리기는 정차 앞·동안·뒤 땅 빠르기가 같은 값 ±10%, 뿌리기로 달려도 바퀴 끝 짐 싣기는 물류센터 앞
+##    U11 주유소: 주유하는 바퀴 끝 (Trip.laps_to_fuel == 1)에 물류센터 바로 앞 주유소 조각 주유기가 트럭 옆 + "주유 중" + "-N원" = 이벤트 paid,
+##    외상 줄, 그다음 물류센터 셔터로 가서 "짐 싣는 중", 큰 운전 화면 "기름값 N원 쌓임" = state.fuel_due (작은 창은 없음), 그림이 없으면 도형.
+##    [QA] 엔진 단계가 바뀌는 순간 땅이 안 뜀, 언어를 바꾸면 떠 있는·줄 선 알림도 새 언어로
 ## ⑫ U9 [사용자 2026-11-20]: 가게 손님 NPC (명장·마술사)는 그림이 없으면 안 그림 (도형 없음), 튜닝숍 큐브 "시간당 수익 +N.N%" (Setting.income_gain 값,
 ##    지금 줄 아래·고르는 화면 두 박스 아래, 높은 쪽 강조, 같으면 강조 없음, 박스를 고르면 갱신)
 ##    배달 모습 4단계 (걷기·던지기 둘·날리기)·돌발 (펑크·졸음)·연속 배송 그림이 문·트럭 옆에, "+돈"은 옆 트럭 위,
@@ -43,6 +46,7 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 const Save = preload("res://scripts/core/save.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Road = preload("res://scripts/ui/road.gd")
+const Fmt = preload("res://scripts/ui/fmt.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const SideView = preload("res://scripts/ui/side_view.gd")
@@ -94,6 +98,9 @@ func _run() -> void:
 	await _logos()
 	await _art()
 	await _spray()   # 마을 이름·지나가는 차 확인 뒤 (프레임을 오래 돌려 표지판을 지나감)
+	await _fuel_stop()
+	await _star_jump()
+	await _notice_lang()
 	_no_text()
 	await _guest_npc()
 	await _cube_gain()
@@ -740,6 +747,158 @@ func _spray() -> void:
 	await _frames(2)
 	_report(bad.is_empty(), "④ U10 진짜 게임 프레임 ([표] 줄): ×%s 이상은 안 섬 (10초 동안 0.2초마다 집 줄 칸 0 없음), ×1은 서는 곳마다 멈춤, 사이 구간·뿌리기 정차 앞·동안·뒤 땅 빠르기 = 앞의 ±10%% (가장 큰 차이 %.1f%%), 뿌리기 바퀴 끝 짐 싣기 = 물류센터 앞: %s %s" % [
 			Feel.SIDE_SPRAY_MULT, worst * 100.0, lines, bad.slice(0, 6)])
+
+
+# ---------------- ④ U11 주유소 ----------------
+
+## 화면 속 집 줄 조각 중 x(캔버스)를 덮는 것 [층, k, 그림, Rect2] (없으면 빈 것)
+func _piece_at(side, x: float) -> Array:
+	var under: Array = side.pieces_shown.filter(func(pc): return pc[0] == "row" and pc[3].position.x <= x and pc[3].end.x > x)
+	return under[0] if under.size() == 1 else []
+
+
+## U11: 주유하는 바퀴 (fuel_laps = fuel_every_laps − 1 → Trip.laps_to_fuel 1)를 싣는 중부터 서는 곳마다 놓아 가고 (main이 매 프레임 옆 화면에),
+## 바퀴 끝은 진짜 Trip.advance로 넘김 (다 배송한 것으로 → 배송 이벤트 없이 주유 이벤트만). 돈 넉넉 / 모자람 (외상) 두 번.
+## 바퀴 끝: 트럭 가운데 = 주유소 조각 주유기 (±2칸), "주유 중" 말풍선·막대, "-N원" (외상이면 "외상 N원" 줄) = 이벤트 paid·left, 빨간 계열.
+## 그다음 물류센터로 가는 동안 말풍선 없음 (땅이 주유기와 셔터 사이) → 셔터 가운데 = 트럭 가운데 + "짐 싣는 중" → 떠날 때 안 튐.
+## 큰 운전 화면 "기름값 N원 쌓임" = fuel_due (0이면 숨김), 작은 창은 없음. 그림이 없으면 도형
+func _fuel_stop() -> void:
+	var b = m.balance
+	var s = m.state
+	var tk = s.truck(0)
+	var side = m.town.side
+	var t = m.town
+	var bad := []
+	var seen := []
+	tk.star = 0
+	tk.lap_chain = PackedByteArray()
+	tk.lap_delay = 0.0
+	for c: Array in [[100000, 30000], [10000, 30000]]:   # [돈, 쌓인 기름값]
+		s.money = c[0]
+		s.fuel_due = c[1]
+		s.fuel_debt = 0
+		s.fuel_laps = b.fuel_every_laps - 1
+		tk.lap_clock = 0.0
+		_put(side, side.travel_at(0))
+		await _frames(2)
+		for st: float in _stop_starts():
+			tk.lap_clock = st
+			await _frames(2)
+		if side.gases.is_empty() or not side.gases.keys().all(func(k): return side.depots.has(k + 1)):
+			bad.append("돈 %d: 주유소 %s 바로 뒤 물류센터 %s" % [c[0], side.gases.keys(), side.depots.keys()])
+		tk.lap_clock = Trip.lap_seconds(b, s, 0) - 0.01
+		await _frames(2)
+		tk.lap_cargo = Trip.lap_cargo(b, s, 0)
+		tk.lap_delivered = tk.lap_cargo   # 다 배송함 → 바퀴 끝 (주유)만
+		var shown0: int = t.fuel_shown.size()
+		m._advance_truck(0, 0.02)
+		await _frames(2)
+		var paid := mini(c[1], c[0])
+		var want := tr("DRIVE_FUEL_PAID") % Fmt.money(paid) + ("\n" + tr("DRIVE_FUEL_DEBT") % Fmt.money(c[1] - paid) if c[1] > paid else "")
+		var center: float = side.truck_rect().get_center().x
+		var pc := _piece_at(side, center)
+		var floats: Array = t.payouts().filter(func(l): return l.text == want)
+		var gas_art: bool = side.tex(Feel.SIDE_GAS) != null
+		var drawn_ok: bool = side.drawn.has(side.dir + Feel.SIDE_GAS + ".png") if gas_art else side.drawn.has("shape:row")
+		seen.append("돈 %s·기름값 %s → '%s'" % [Fmt.money(c[0]), Fmt.money(c[1]), want.replace("\n", " / ")])
+		if t.fuel_shown.size() != shown0 + 1 or t.fuel_shown[-1] != want or floats.size() != 1 or floats[0].get_theme_color("font_color") != Feel.COLOR_FUEL_PAID \
+				or s.fuel_due != c[1] - paid or pc.is_empty() or pc[2] != Feel.SIDE_GAS or absf(pc[3].position.x + side.pump_x() - center) > 2.0 or not drawn_ok \
+				or not t._bubble.visible or t._bubble.text != tr("DRIVE_FUEL_BUBBLE") or not t.hold_bar.visible:
+			bad.append("돈 %d 바퀴 끝: 글자 %s, 떠오름 %d, 쌓인 기름값 %d, 트럭 옆 %s (주유기 %.1f, 트럭 가운데 %.1f, 그림 %s 그림 기록 %s), 말풍선 %s '%s' 막대 %s" % [
+					c[0], t.fuel_shown.slice(shown0), floats.size(), s.fuel_due, pc.slice(1, 3), (pc[3].position.x + side.pump_x()) if not pc.is_empty() else -1.0,
+					center, gas_art, drawn_ok, t._bubble.visible, t._bubble.text, t.hold_bar.visible])
+		var pump_t: float = side.travel
+		tk.lap_clock = Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE / 2.0   # 물류센터로 가는 중
+		await _frames(2)
+		var mid_t: float = side.travel
+		if t._bubble.visible or mid_t <= pump_t + 1.0:
+			bad.append("돈 %d 가는 중: 말풍선 %s '%s', 땅 %.1f → %.1f" % [c[0], t._bubble.visible, t._bubble.text, pump_t, mid_t])
+		tk.lap_clock = Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE + 0.3
+		await _frames(2)
+		pc = _piece_at(side, center)
+		if pc.is_empty() or pc[2] != Feel.SIDE_DEPOT or absf(pc[3].position.x + side.dock_x() - center) > 2.0 or side.travel <= mid_t \
+				or not t._bubble.visible or t._bubble.text != tr("DRIVE_LOAD_BUBBLE"):
+			bad.append("돈 %d 물류센터: 트럭 옆 %s, 말풍선 %s '%s'" % [c[0], pc.slice(1, 3), t._bubble.visible, t._bubble.text])
+		var dock_t: float = side.travel
+		tk.lap_clock = _first("drive") + 0.05   # 떠남: 셔터 자리에서 이어서
+		await _frames(2)
+		if side.travel < dock_t or side.travel - dock_t > 0.1 * side.leg_len:
+			bad.append("돈 %d 떠날 때 땅 %.1f → %.1f" % [c[0], dock_t, side.travel])
+	# 쌓인 기름값 글자: 큰 운전 화면만 (0이면 숨김)
+	var label: Label = t._fuel_label
+	var small_hidden: bool = not label.visible
+	await Walk.tap_small(self, m)
+	await _frames(2)
+	var big_text := label.text
+	var big_shown := label.is_visible_in_tree()
+	s.fuel_due = 0
+	await _frames(2)
+	var zero_hidden := not label.visible
+	s.fuel_due = 12345
+	await _frames(2)
+	await Walk.to_small(self, m)
+	await _frames(2)
+	if not small_hidden or not big_shown or big_text != tr("DRIVE_FUEL_DUE") % Fmt.money(20000) or not zero_hidden or label.visible:
+		bad.append("쌓인 기름값 글자: 작은 창 숨김 %s, 큰 화면 %s '%s', 0이면 숨김 %s, 다시 작은 창 %s" % [small_hidden, big_shown, big_text, zero_hidden, label.visible])
+	s.fuel_due = 0
+	s.fuel_laps = 0
+	_report(bad.is_empty(), "④ U11 주유소 (%s 그림 %s): 주유하는 바퀴 끝 = 물류센터 바로 앞 주유소 조각 주유기 옆 + \"%s\" 말풍선·막대 + 이벤트 paid·left 글자 %s (빨간 계열), %s초 뒤 물류센터 셔터로 (가는 동안 말풍선 없음) → \"%s\", 떠날 때 안 튐. 큰 운전 화면 \"%s\" (0이면 숨김, 작은 창 없음) %s" % [
+			Feel.SIDE_GAS, "있음" if side.tex(Feel.SIDE_GAS) != null else "없음 = 도형", tr("DRIVE_FUEL_BUBBLE"), seen, Feel.SIDE_GAS_SECONDS, tr("DRIVE_LOAD_BUBBLE"),
+			tr("DRIVE_FUEL_DUE") % Fmt.money(20000), bad])
+
+
+## [QA] 운전 화면에서 엔진 단계가 바뀌는 순간 (진짜 게임처럼 프레임마다): 바뀐 프레임 땅 움직임이 앞뒤 1초 프레임 중 가장 큰 것 이하 (+0.5칸).
+## 예전에는 +5 → +0에서 진행도가 줄어 바퀴가 바뀐 것으로 읽어 한 프레임에 3,000칸 넘게 뜀
+func _star_jump() -> void:
+	var s = m.state
+	var tk = s.truck(0)
+	var side = m.town.side
+	var dt := 1.0 / 60.0
+	var bad := []
+	var lines := []
+	m.set_process(false)
+	tk.lap_chain = PackedByteArray()
+	tk.lap_delay = 0.0
+	for c: Array in [[5, 0], [0, 5], [0, 20], [20, 0], [20, 30]]:
+		tk.star = c[0]
+		tk.lap_clock = _first("drive") + 20.0
+		_put(side, side.travel_at(0))
+		var a := _frames_real(1.0, dt)
+		tk.star = c[1]
+		var z := _frames_real(1.0, dt)
+		var steps := func(fr: Array, from: int) -> Array: return range(from, fr.size()).map(func(i): return fr[i][1] - fr[i - 1][1])
+		var normal: float = (steps.call(a, 2) + steps.call(z, 1)).max()
+		var jump: float = z[0][1] - a[-1][1]
+		lines.append("+%d → +%d 바뀐 프레임 %.2f칸 (앞뒤 가장 큰 %.2f)" % [c[0], c[1], jump, normal])
+		if jump < -0.01 or jump > normal + 0.5:
+			bad.append(lines[-1])
+	tk.star = 0
+	m.set_process(true)
+	tk.lap_clock = _first("drive") + 0.5
+	_put(side, side.travel_at(0))
+	await _frames(2)
+	_report(bad.is_empty(), "④ [QA] 엔진 단계가 바뀌어도 땅이 이어짐 (진행도가 새 빠르기로 다시 계산돼도 마을을 건너뛰지 않음): %s %s" % [lines, bad])
+
+
+## [QA] 언어를 바꿀 때 떠 있던 알림·줄 선 알림: 계산 쪽 알림 (main._notify) 둘을 띄우고 English로 → 둘 다 영어, 다시 한국어
+func _notice_lang() -> void:
+	var t = m.town
+	if t._notice.has_meta(&"tween"):
+		(t._notice.get_meta(&"tween") as Tween).kill()
+	t._notice_queue.clear()
+	t._next_notice()
+	m._notify({ "head": func(): return tr("NOTICE_RANK_FIRST") })
+	m._notify({ "head": func(): return tr("NOTICE_AGENCY") })
+	await _frames(1)
+	var ko := [t._notice.text, t._notice_queue[0] if not t._notice_queue.is_empty() else ""]
+	TranslationServer.set_locale("en")
+	await _frames(2)
+	var en := [t._notice.text, t._notice_queue[0] if not t._notice_queue.is_empty() else ""]
+	var want := [tr("NOTICE_RANK_FIRST"), tr("NOTICE_AGENCY")]
+	TranslationServer.set_locale("ko")
+	await _frames(2)
+	var back := [t._notice.text, t._notice_queue[0] if not t._notice_queue.is_empty() else ""]
+	_report(en == want and ko != en and back == ko and t._busy(), "④ [QA] 언어를 바꾸면 떠 있는 알림·줄 선 알림도 새 언어로: 한국어 %s → English %s → 한국어 %s" % [ko, en, back])
 
 
 ## 트럭 0의 이번 바퀴 "stop"이 시작하는 lap_clock들 (0.01초씩 훑음, lap_clock은 그대로 둠)

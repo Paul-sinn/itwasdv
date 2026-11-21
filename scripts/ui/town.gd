@@ -468,7 +468,8 @@ var payouts_shown := 0       ## 지금까지 띄운 "+금액" 수 (확인용. �
 var spares_shown := 0        ## 지금까지 띄운 "스페어 엔진 +1" 수 (확인용)
 var boosts_shown := 0        ## 지금까지 띄운 "오버부스트!" 수 (확인용)
 var tips_shown: Array[String] = []   ## 지금까지 띄운 "팁! +금액" 글자 (확인용)
-var payout_log: Array = []   ## 지금까지 받은 "+금액"마다 [트럭 번호, 금액] (확인용)
+var payout_log: Array = []   ## 지금까지 받은 "+금액"마다 [트럭 번호, 금액, 그 안의 기름값] (확인용. v11 C4: 금액 − 기름값 = 예전 식 내 돈)
+var fuel_shown: Array[String] = []   ## v11 U11: 지금까지 띄운 주유 글자 ("-N원" / "외상 N원") (확인용)
 var point_dot: Panel         ## 레벨 옆 점: 찍을 능력치 포인트가 남음 (set_point_dot)
 var rush_button: TownIcon     ## 전화 아이콘: 급송 벨(+ 남은 시간 막대, 누르면 받음) / 주간 예고 전화 (set_call) / 전화번호부 (v10c U2: 큰 화면엔 늘, 새 명함이면 "!" set_book)
 var letter_button: TownIcon   ## 편지봉투 + 느낌표 (NPC가 온 날. set_letter)
@@ -506,6 +507,11 @@ var _rush_left: Label     ## "급송 N건 남음" (받은 급송이 남아 있�
 var _rank_label: Label    ## "N위" (창업 뒤)
 var _notice: Label        ## 지금 떠 있는 알림 (하나만)
 var _notice_queue: Array[String] = []   ## 차례를 기다리는 알림
+var _notice_make: Array = []   ## U11 [QA]: 줄 선 알림마다 글자를 다시 만드는 Callable (글자로 받았으면 null) → 언어를 바꾸면 새 언어로
+var _notice_now = null         ## U11: 지금 떠 있는 알림의 Callable (없으면 null)
+var _fuel_label: Label         ## v11 U11 큰 운전 화면 "기름값 N원 쌓임" (state.fuel_due > 0일 때)
+var _fuel_on := false
+var _fuel_lap := false         ## U11: 이번 짐 싣기는 주유로 시작 (내 트럭 주유 이벤트, 짐 싣기가 끝나면 끔)
 var _tab_row: HBoxContainer
 var _tab_group := ButtonGroup.new()
 var _payouts: Array[Label] = []   ## 떠오르는 중인 "+금액"·"스페어 엔진 +1"들
@@ -545,6 +551,8 @@ func _ready() -> void:
 	add_child(_hourly_label)
 	_speed_label = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_TEXT)
 	add_child(_speed_label)
+	_fuel_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_FUEL_DUE)
+	add_child(_fuel_label)
 	_quest_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_QUEST)
 	add_child(_quest_label)
 	_long_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_LONG)
@@ -617,6 +625,12 @@ func retranslate() -> void:
 	_bubble.text = tr("DRIVE_REST_BUBBLE")
 	for i in truck_tabs.size():
 		truck_tabs[i].text = tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)
+	for i in mini(_notice_queue.size(), _notice_make.size()):   # U11 [QA]: 줄 선·떠 있는 알림도 새 언어로
+		if _notice_make[i] is Callable:
+			_notice_queue[i] = _notice_make[i].call()
+	if _notice_now is Callable and _busy():
+		_notice.text = _notice_now.call()
+		_place_notice()
 
 
 ## 어디에 얼마나 크게: top_left = 캔버스 왼쪽 위 (이 노드 좌표 = 창 좌표), k = 캔버스 정수배, text_k = 글자 배수,
@@ -638,7 +652,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	_hud.add_theme_constant_override("separation", int(roundf(8.0 * text_scale)))
 	for l in [_star_label, _money_label, _level_label, _rush_left, _rank_label, _speed_label]:
 		_set_font(l, Feel.HUD_FONT_SIZE)
-	for l in [_hourly_label, _quest_label, _long_label]:
+	for l in [_hourly_label, _quest_label, _long_label, _fuel_label]:
 		_set_font(l, Feel.QUEST_FONT_SIZE)
 	_set_font(_notice, Feel.NOTICE_FONT_SIZE)
 	_set_font(_banner, Feel.SIDE_BANNER_FONT)
@@ -676,6 +690,8 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 		_hourly_label.position = _hud.position + Vector2(0, _hud.get_combined_minimum_size().y)
 		_speed_label.reset_size()
 		_speed_label.position = _hourly_label.position + Vector2(0, _hourly_label.get_combined_minimum_size().y)
+		_fuel_label.reset_size()
+		_fuel_label.position = _speed_label.position + Vector2(0, _speed_label.get_combined_minimum_size().y)
 	# 위쪽 가운데 트럭 탭
 	_tab_row.add_theme_constant_override("separation", int(roundf(4.0 * text_scale)))
 	_tab_row.reset_size()
@@ -709,6 +725,7 @@ func _apply_visibility() -> void:
 	_rush_left.visible = _rush_left_on and not small
 	_hourly_label.visible = drive
 	_speed_label.visible = small or drive
+	_fuel_label.visible = _fuel_on and drive
 	_quest_label.visible = drive
 	_long_label.visible = _long_on and drive
 	_tab_row.visible = drive and trucks.size() > 1
@@ -762,14 +779,14 @@ func set_truck_count(n: int) -> void:
 ## 남는 정차 몫(Trip.unload_left → 배달 모습)·오버부스트 바퀴·돌발 종류("flat"/"drowsy", 이번 바퀴 incident 이벤트. 없으면 "")
 ## U6: 다음에 설 곳이 다가오게 progress = Trip.lap_stop_progress, places = Trip.stops, chain = 이번 바퀴 연속 배송 곳
 func set_drive(route: String, mult: float, phase: String, unload_left: float, boost: bool, incident: String,
-		progress := 0.0, places := 0, chain := PackedByteArray(), clock := 0.0, delay := 0.0) -> void:
+		progress := 0.0, places := 0, chain := PackedByteArray(), clock := 0.0, delay := 0.0, fuel := false) -> void:
 	var t := trucks[view_truck]
 	t.position.x = picture.canvas.x / 2.0 + (Feel.INCIDENT_TRUCK_SHIFT if phase == "incident" else 0.0)   # 갓길·휴게소로 비킴
 	picture.truck_box = t.body_rect()
 	picture.truck_ground = t.ground_rect()   # U14: set_state가 서는 곳을 이 바퀴 바닥 깊이에 놓아서 먼저
 	picture.set_state(route, mult, phase, Road.delivery_stage(unload_left), incident, progress, places, chain)
 	if side:   # v11 옆 화면도 같은 진행도·하는 일로 (U2 배달 문·배달 모습·돌발·연속 배송. 트럭 도형이면 보이는 트럭의 짐칸 색·랩핑)
-		side.set_state(route, mult, progress, places, phase, picture.delivery, incident, chain)
+		side.set_state(route, mult, progress, places, phase, picture.delivery, incident, chain, clock, fuel)
 		side.box_color = t.box_color
 		side.wrap = t.wrap
 	for i in trucks.size():
@@ -790,14 +807,22 @@ func _show_hold(phase: String, incident: String, clock: float, delay: float) -> 
 		_load_total = clock   # shortcut: 싣는 초를 싣기가 끝난 프레임의 바퀴 시계로 잼 (켜고 첫 싣기는 흐르는 막대). Trip에 싣는 초 약속 함수가 생기면 그것으로
 	if phase == "incident" and _was != "incident":
 		_hold_from = clock
+	if phase != "load":
+		_fuel_lap = false
 	_was = phase
 	var key := ""
 	var fill := -1.0   # 막대 0~1 (−1 = 막대 없음, 2 = 아직 모름 → 흐르는 막대)
 	if not _shows(view_truck):
 		pass
-	elif side and phase == "load":
-		key = "DRIVE_LOAD_BUBBLE"
-		fill = clock / _load_total if _load_total > 0.0 else 2.0
+	elif side and phase == "load":   # U11 주유로 시작한 짐 싣기: "주유 중" → (물류센터로 가는 동안 없음) → 남은 동안 "짐 싣는 중"
+		var gas := _fuel_lap and view_truck == 0
+		var from := Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE if gas else 0.0
+		if gas and clock < Feel.SIDE_GAS_SECONDS:
+			key = "DRIVE_FUEL_BUBBLE"
+			fill = clock / Feel.SIDE_GAS_SECONDS
+		elif clock >= from:
+			key = "DRIVE_LOAD_BUBBLE"
+			fill = (clock - from) / (_load_total - from) if _load_total > from else 2.0
 	elif side and phase == "incident":
 		key = "DRIVE_REST_BUBBLE" if incident == "drowsy" else "DRIVE_FLAT_BUBBLE"
 		fill = (clock - _hold_from) / delay if delay > 0.0 else 2.0
@@ -1008,6 +1033,17 @@ func set_point_dot(on: bool) -> void:
 	_apply_visibility()
 
 
+## v11 U11 큰 운전 화면 "기름값 N원 쌓임" (main.gd가 state.fuel_due: 다음 주유 때 빠질 돈, 0이면 숨김). 작은 창에는 없음
+func set_fuel_due(amount: int) -> void:
+	var text := tr("DRIVE_FUEL_DUE") % Fmt.money(amount)
+	if (amount > 0) == _fuel_on and _fuel_label.text == text:
+		return
+	_fuel_on = amount > 0
+	_fuel_label.text = text
+	_fuel_label.reset_size()
+	_apply_visibility()
+
+
 ## "다음 할 일" 한 줄 (글자는 main.gd가 만듦)
 func set_quest(text: String) -> void:
 	if _quest_label.text != text:
@@ -1015,11 +1051,15 @@ func set_quest(text: String) -> void:
 		_place_bottom()
 
 
-## 알림을 줄 세운다. 앞의 알림이 사라진 뒤에 하나씩 뜬다 (진짜 시간). always = 설정 알림 끄기여도 띄움 (돈이 걸린 안내)
-func notify(text: String, always := false) -> void:
+## 알림을 줄 세운다. 앞의 알림이 사라진 뒤에 하나씩 뜬다 (진짜 시간). always = 설정 알림 끄기여도 띄움 (돈이 걸린 안내).
+## text = 글자, 또는 글자를 돌려주는 Callable (U11 [QA]: 언어를 바꾸면 다시 불러 줄 선·떠 있는 알림도 새 언어로)
+func notify(text, always := false) -> void:
 	if not always and not Prefs.get_value("ui/notices"):
 		return
-	_notice_queue.append(text)
+	if _notice_make.size() != _notice_queue.size():   # 확인 스크립트가 줄을 직접 비웠으면 맞춤
+		_notice_make.resize(_notice_queue.size())
+	_notice_queue.append(text.call() if text is Callable else text)
+	_notice_make.append(text if text is Callable else null)
 	if not _busy():
 		_next_notice()
 
@@ -1034,7 +1074,10 @@ func _next_notice() -> void:
 		_notice.visible = false
 		_notice.text = ""
 		return
+	if _notice_make.size() != _notice_queue.size():
+		_notice_make.resize(_notice_queue.size())
 	var text: String = _notice_queue.pop_front()
+	_notice_now = _notice_make.pop_front()
 	notices_shown.append(text)
 	_notice.text = text
 	_notice.modulate.a = 0.0
@@ -1068,10 +1111,10 @@ func pop_star() -> void:
 
 ## 배송 "+금액" (계산 쪽 배송 이벤트가 올 때). 운전 장면에 보이는 트럭(which)이면 그 트럭 위에서 떠올랐다가 사라짐.
 ## v6b: 대형·VIP·급송 배송은 앞에 글자("대형 +5,625", "급송 VIP +…")를 붙이고 색을 다르게 (대형·VIP 색이 급송 색보다 먼저)
-## v7a: amount는 내 돈으로 들어온 금액
-func show_payout(amount: int, kind := "normal", rush := false, which := 0) -> void:
+## v7a: amount는 내 돈으로 들어온 금액. v11 C4: 기름값을 안 뺀 금액 (fuel = 그 안의 기름값, 다음 주유 때 냄)
+func show_payout(amount: int, kind := "normal", rush := false, which := 0, fuel := 0) -> void:
 	payouts_shown += 1
-	payout_log.append([which, amount])
+	payout_log.append([which, amount, fuel])
 	if not _shows(which):
 		_last_payout = null
 		return
@@ -1116,6 +1159,21 @@ func show_spare(which := 0) -> void:
 	spares_shown += 1
 	if _shows(which):
 		_float_text(tr("TOWN_SPARE"), Feel.SPARE_FONT_SIZE, Feel.COLOR_SPARE, Feel.SPARE_RISE, Feel.SPARE_DURATION)
+
+
+## v11 U11 주유 (내 트럭 바퀴 끝 주유 이벤트 paid·left): 트럭 위 "-N원" (빨간 계열), 외상이 남으면 아래 줄 "외상 N원" (둘 다 0이면 글자 없음).
+## 이번 짐 싣기 앞부분은 "주유 중" 말풍선 (_show_hold)
+func show_fuel(paid: int, left: int) -> void:
+	_fuel_lap = true
+	var lines := PackedStringArray()
+	if paid > 0:
+		lines.append(tr("DRIVE_FUEL_PAID") % Fmt.money(paid))
+	if left > 0:
+		lines.append(tr("DRIVE_FUEL_DEBT") % Fmt.money(left))
+	var text := "\n".join(lines)
+	fuel_shown.append(text)
+	if text != "" and _shows(0):
+		_float_text(text, Feel.PAYOUT_FONT_SIZE, Feel.COLOR_FUEL_PAID, Feel.PAYOUT_RISE, Feel.SIDE_GAS_SECONDS)
 
 
 ## 오버부스트가 걸린 바퀴 출발: 그 트럭(which) 위에 "오버부스트!"

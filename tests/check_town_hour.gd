@@ -166,16 +166,18 @@ func _on_frame() -> void:
 	# v10a: "+돈" 기록 한 줄 = [트럭 번호, 금액]. 측정을 켠 뒤 줄만 (트럭은 내 트럭 하나)
 	var logged: int = 0
 	var other_truck := 0
+	var fuel_in := 0   # v11 C4: '+돈' = 기름값을 안 뺀 금액 → 예전 식 내 돈 = 금액 − 그 건 기름값 (다음 주유 때 냄)
 	for row in town.payout_log.slice(_start_counts["log"]):
-		logged += row[1]
+		logged += row[1] - row[2]
+		fuel_in += row[2]
 		other_truck += 0 if row[0] == 0 else 1
 	# v5b: 번 돈에는 팁이 섞임 (기본 팁 확률) → 팁 돈을 빼고 나눔. "팁!" 글자 수 = 팁 이벤트 수
 	var tips: int = _main.tips_total - _start_counts["tips"]
 	var tip_events: int = _main.tips_found - _start_counts["tip_events"]
 	var tips_shown: int = town.tips_shown.size() - _start_counts["tips_shown"]
-	_report(shown == events and events > 0 and logged == earned - tips and logged == pay * events and other_truck == 0 and tips_shown == tip_events,
-			"%s: ① '+돈' %d번 = 배송 이벤트 %d번, '+돈' 기록 합 %d원 = 측정 뒤 번 돈 − 팁 %d원 = 보통 배송 1건 %d원 × %d건, '팁!' 글자 %d개 = 팁 이벤트 %d번" % [
-			what, shown, events, logged, tips, pay, events, tips_shown, tip_events])
+	_report(shown == events and events > 0 and logged == earned - tips and logged == pay * events and other_truck == 0 and tips_shown == tip_events and fuel_in > 0,
+			"%s: ① '+돈' %d번 = 배송 이벤트 %d번, '+돈' 기록 합 − 그 안의 기름값 %d원 = %d원 = 측정 뒤 번 돈 − 팁 %d원 = 보통 배송 1건 %d원 × %d건, '팁!' 글자 %d개 = 팁 이벤트 %d번" % [
+			what, shown, events, fuel_in, logged, tips, pay, events, tips_shown, tip_events])
 	if CASES[_case]["switch"] > 0:
 		_report(_switches > 0 and _switches == _case_frames / CASES[_case]["switch"],
 				"%s: 진짜 클릭으로 작은 창 ↔ 큰 화면이 %d번 바뀜 (누른 번 %d)" % [what, _switches, _case_frames / CASES[_case]["switch"]])
