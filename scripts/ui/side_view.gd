@@ -5,15 +5,16 @@
 ## U2 배달: 서는 곳 = 집 줄 조각 그림 속 문. 땅 거리(travel)는 서는 곳마다 "다음 서는 곳에서 문이 트럭 옆에 오는 거리"로 계획(plan)해 그 사이를
 ##   진행에 따라 곧게 감 (_follow). 계획 거리는 U14b 이상 거리(ideal: 진행 × Road.leg_length → 3배 상한·움직임 줄이기 1배)에서 가장 가까운 문,
 ##   단 이상의 1 ± SIDE_LEG_FIT배·앞 구간 배수 ± SIDE_LEG_FIT·화면 흐름 상한 안에서만 (U5: 땅 빠르기가 구간마다 거의 같게. 못 찾으면 이상 거리 =
-##   문 없는 자리에 서고 기사·상자가 가장 가까운 문까지 보도를 따라 감, SIDE_WALK_MAX까지). 서 있으면 진행이 안 늘어 다 멈춤.
-##   배달 모습 4단계·돌발·연속 배송·속도 단계 효과는 Road.acts 그대로 옆 화면 자리로, 조각 위 낱개(고양이 등)는 1칸씩 들썩
+##   문 없는 자리에 섬). 서 있으면 진행이 안 늘어 다 멈춤. 속도 단계 효과·돌발은 Road.acts 그대로 옆 화면 자리로, 조각 위 낱개(고양이 등)는 1칸씩 들썩
+## U7 배달 [사용자 2026-11-20]: 기사 없음. 배달 모습 0·1 = 트럭만 멈췄다 감 ("+돈"·말풍선은 town). 2·3 (STOP_FLOW > 0: 속도만 줄이고 던짐·안 서고 날림) =
+##   선 곳에서도 땅이 STOP_FLOW × 달리던 빠르기로 계속 흐르고 (진행은 안 늘어도), 닿는 순간 가장 가까운 문 쪽으로 상자를 뿌림 (집 줄과 같이 흐르며 끝까지 날아감)
 ## U3 마을: 집 줄 조각 k의 자리(section) = 마을 SIDE_VILLAGE_PIECES개 → 사이 구간 SIDE_GAP_PIECES개를 마을 3개 차례로 되풀이 (k만으로 정해짐).
 ##   바탕·앞쪽도 그 마을 것, 먼 층(산 ↔ 바다, 먼 마을)은 화면 가운데가 사이 구간을 지나는 동안 겹쳐 바뀜 (fade_now), 이음매에 담 끝, 사이 구간 가운데 표지판
 ##   (마을 이름 글자는 town이 원래 해상도 층에 sign_board 자리로). 사이 구간에서도 계산대로 섬 (문이 없어 길가에)
 ## U3 지나가는 차 (연출 난수): 자전거·경운기·라이벌 트럭은 위쪽 차선, (그 차 배수 − 우리 진짜 배수) × SIDE_PASS_PX로 (3배 상한 없음), 보조 트럭을 샀으면 가끔 반대로.
 ## U3 로고: 우리 트럭 옆면·보조 트럭 = 우리 회사, 라이벌 트럭 = 시골 라이벌, 2번 마을 게시판에 둘의 포스터 (Feel.COMPANY_LOGOS, 쓸 16장만)
 ## U4 진짜 그림 (그림 페인 manifest): 로고 자리는 singles, 낱개 자리는 집 줄 항목 키 (cat·laundry …, [그림 왼쪽 x, 맨 아래 줄 y], <키>_behind = 집 줄 뒤),
-##   이음매 담 끝은 ends (wall ↔ grass)·cap_bottom, 바퀴·낱개 y = 그림 맨 아래 줄. 사이 구간은 조각 1개, 거기서 설 때는 트럭만 (기사·상자 없음),
+##   이음매 담 끝은 ends (wall ↔ grass)·cap_bottom, 바퀴·낱개 y = 그림 맨 아래 줄. 사이 구간은 조각 1개, 거기서는 상자를 안 뿌림,
 ##   표지판이 트럭을 지나면 sign_passed → town이 위쪽 가운데에 마을 이름
 ## 그리기만 한다. 계산은 town.set_drive가 넘긴 값(Trip)만 씀
 extends Node2D
@@ -45,7 +46,7 @@ var layers_shown: Array = []   ## 층마다 [이름, 빠르기, 흐른 칸 (정�
 var pieces_shown: Array = []   ## 그린 조각마다 [층, 조각 번호 k, 그림 이름, Rect2] (확인 ③)
 var doors_shown: Array = []    ## 이번 그림의 문 (캔버스 자리 = 문 가운데 아래) (확인 ④)
 var props_shown: Array = []    ## 이번 그림의 낱개 [그림 이름, Rect2, 움직인 칸 Vector2] (확인)
-var fx_shown: Array = []       ## 이번 그림의 연출 [이름, 자리 …] ("driver", "parcel", "smoke", "bounce" …) (확인 ④)
+var fx_shown: Array = []       ## 이번 그림의 연출 [이름, 자리 …] ("parcel", "smoke", "bounce" …) (확인 ④)
 var truck_drawn := Rect2()     ## 이번에 그린 트럭 (통통 포함)
 var log = null           ## 미리보기(tests/preview_side.gd)가 배열을 넣으면 그린 것을 ["tex"/"rect"/"poly"/"circle", …]로 적음
 var _p := -1.0           ## 지금 구간 진행도 (Trip.lap_stop_progress. −1 = 아직 안 받음)
@@ -53,8 +54,11 @@ var _n := 0              ## 이번 바퀴 서는 곳 수 (Trip.stops)
 var _g := 0.0            ## 진행 누계 (바퀴가 바뀌어도 이어 셈. 계획은 이걸로)
 var _chain := PackedByteArray()   ## 이번 바퀴 연속 배송 곳 (TruckState.lap_chain)
 var _t := 0.0            ## 연출 시계 (진짜 초)
-var _stop_t := 0.0       ## 선 뒤 지난 초
-var _chain_left := 0.0   ## 연속 배송: 기사가 옆집까지 뛰어가는 남은 초
+var _v := 0.0            ## U7: 달리는 동안 땅 빠르기 (칸/게임 초, 지난 프레임에서 잰 것) → 빠른 배달로 선 곳을 지나갈 때
+var _last_travel := 0.0
+var _coasted := false    ## U7: 선 곳에서 땅이 흘렀음 → 다음 set_state가 그 자리에서 다시 계획
+var _toss_pending := false   ## U7: 빠른 배달로 선 곳을 지남 → 이번 그림에서 상자를 뿌림
+var _tosses := []        ## U7: 날아가는 상자 [뿌린 때 (_t), 집 줄 위 목표 x (흐른 칸 더함), 목표 y, 나는 초]
 var _tex := {}           ## 그림 이름 → Texture2D (없는 파일은 null). 파일마다 한 번만 읽음
 var _lift := {}          ## 그림 → 아래 투명 줄 수 (트럭 바퀴 바닥 맞추기)
 var _used := {}          ## 로고 그림 → 보이는 칸 (투명 테두리 뺌)
@@ -138,8 +142,6 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 	mult = minf(m, 1.0) if reduce else m
 	_ours = mult if p == "drive" or cruise > 0.0 else 0.0
 	leg_len = Road.leg_length(Road.map(route)["lap"] * Feel.SIDE_GROUND_PX, places, mult, m)
-	if (p == "stop" or p == "incident") and not (phase == "stop" or phase == "incident"):
-		_stop_t = 0.0
 	phase = p
 	delivery = d
 	_chain = chain
@@ -154,14 +156,7 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 		acts = Road.acts(mult, "drive", 0, "", route, false)
 		return
 	_follow((1.0 if reduce else Feel.ROAD_FLOW_CAP) / Road.flow_mult(mult))
-	acts = Road.acts(mult, p, d, incident, route, _chain_left > 0.0)
-
-
-## 연속 배송 이벤트: 기사가 옆집(다음 문)까지 뛰어갔다 옴
-func chain_run() -> void:
-	_chain_left = Feel.CHAIN_RUN_SECONDS
-	if not acts.has("chain"):
-		acts.append("chain")
+	acts = Road.acts(mult, p, d, incident, route, false)
 
 
 ## 땅 거리 = 지금 계획 위 (진행 누계로 곧게). 설 곳에 닿으면 그 자리에서 다음 계획 (한 번에 여러 곳을 지나도 차례로),
@@ -169,11 +164,15 @@ func chain_run() -> void:
 ## U6: 배수가 올라도 상한 아래면 구간 길이가 그대로라, 계획 빠르기가 지금 상한(stretch)을 넘으면 그것도 지금 자리에서 다시
 func _follow(stretch: float) -> void:
 	var eps := 0.000001   # 진행 누계는 소수 더하기라 설 곳에 아주 조금 모자랄 수 있음 → 닿은 것으로
+	if _coasted and not plan.is_empty():   # U7: 빠른 배달로 선 곳을 지나며 간 만큼 → 지금 자리에서 다시
+		plan = _plan_from(_g, travel, stretch, leg_ratio(plan))
+	_coasted = false
 	if plan.is_empty() or (_g < plan[2] - eps and (absf(leg_len - plan[4]) > plan[4] * 0.01 or leg_ratio(plan) > stretch + 0.0001)):
 		plan = _plan_from(_g, travel, stretch, 1.0 if plan.is_empty() else leg_ratio(plan))
 	var guard := 0
 	while _g >= plan[2] - eps and guard < 1000:
 		last_stop = plan
+		_toss_pending = _toss_pending or Feel.STOP_FLOW[delivery] > 0.0   # U7: 빠른 배달은 닿는 순간 뿌림 (선 프레임이 없어도)
 		plan = _plan_from(plan[2], plan[3], stretch, leg_ratio(plan))
 		guard += 1
 	travel = lerpf(plan[1], plan[3], (_g - plan[0]) / (plan[2] - plan[0]))
@@ -288,11 +287,17 @@ func prop_size(name: String) -> Vector2:
 func _process(delta: float) -> void:
 	var real := delta / Engine.time_scale if Engine.time_scale > 0.0 else delta
 	_t += real
-	_stop_t += real
-	_chain_left = maxf(0.0, _chain_left - real)
 	if cruise > 0.0:
 		travel += cruise * real
 		plan = []
+	if delta > 0.0:   # U7: 달리는 빠르기를 재 두고, 빠른 배달(STOP_FLOW > 0)이면 선 곳에서도 그만큼 흐름 (게임 초 = delta, 진행과 같은 시계)
+		if phase == "drive":
+			_v = (travel - _last_travel) / delta
+		elif phase == "stop" and Feel.STOP_FLOW[delivery] > 0.0:
+			travel += _v * Feel.STOP_FLOW[delivery] * delta
+			_coasted = true
+	_last_travel = travel
+	_tosses = _tosses.filter(func(k): return _t - k[0] < k[3])
 	_move_passer(real)
 	_watch_sign()
 	queue_redraw()
@@ -473,11 +478,10 @@ func _draw() -> void:
 			_draw_layer(layer)
 		if layer[0] == "road":
 			_draw_passer()
-			var door := _stop_door()
 			var r := _truck_at()
-			_draw_behind(r, door)
+			_draw_behind(r)
 			_draw_truck(r)
-			_draw_over(r, door)
+			_draw_over(r)
 	if acts.has("speed_lines"):   # 단계 2+: 화면을 가로지르는 줄 (왼쪽으로)
 		var cycle := Feel.FX_CYCLE / maxf(Road.flow(mult, phase, delivery), 0.001)
 		for k in Feel.SPEED_LINES * 2:
@@ -611,43 +615,20 @@ func _draw_props(list: Array) -> void:
 		props_shown.append([name, r, moved])
 
 
-## 기사·상자가 가는 곳 (U5): 트럭 옆(door_x)에 가장 가까운 화면 속 문. 그 문이 SIDE_WALK_MAX보다 멀면 그쪽 보도로 SIDE_WALK_MAX까지만,
-## 화면에 문이 없으면 트럭 옆 보도 (사이 구간은 기사·상자를 안 그림)
-func _stop_door() -> Vector2:
+## U7 상자를 뿌리는 곳: 트럭 옆(door_x)에 가장 가까운 화면 속 문. 그 문이 SIDE_TOSS_REACH보다 멀면 그쪽 보도로 SIDE_TOSS_REACH까지만,
+## 화면에 문이 없으면 트럭 옆 보도
+func _toss_to() -> Vector2:
 	var at := door_x()
+	var curb: float = road["cap_bottom"] + Feel.SIDE_SIGN_DROP   # 보도 줄 (표지판 기둥 아래 끝과 같은 줄)
 	if doors_shown.is_empty():
-		return Vector2(at, _walk_y())
+		return Vector2(at, curb)
 	var near: Vector2 = doors_shown[0]
 	for d: Vector2 in doors_shown:
 		if absf(d.x - at) < absf(near.x - at):
 			near = d
-	if absf(near.x - at) <= Feel.SIDE_WALK_MAX:
+	if absf(near.x - at) <= Feel.SIDE_TOSS_REACH:
 		return near
-	return Vector2(at + signf(near.x - at) * Feel.SIDE_WALK_MAX, _walk_y())
-
-
-## 기사가 걷는 보도 줄 (표지판 기둥 아래 끝과 같은 줄)
-func _walk_y() -> float:
-	return road["cap_bottom"] + Feel.SIDE_SIGN_DROP
-
-
-## 기사가 걷는 길 (U5): 내린 곳 → 트럭 옆 보도 → 보도를 따라 옆으로 → 문
-func walk_path(out: Vector2, to: Vector2) -> PackedVector2Array:
-	return PackedVector2Array([out, Vector2(door_x(), _walk_y()), Vector2(to.x, _walk_y()), to])
-
-
-## 꺾인 길 path 위 전체 길이의 f (0~1)만큼 간 곳
-static func along(path: PackedVector2Array, f: float) -> Vector2:
-	var s := 0.0
-	for i in path.size() - 1:
-		s += path[i].distance_to(path[i + 1])
-	s *= f
-	for i in path.size() - 1:
-		var seg := path[i].distance_to(path[i + 1])
-		if s <= seg:
-			return path[i].lerp(path[i + 1], s / seg) if seg > 0.0 else path[i]
-		s -= seg
-	return path[path.size() - 1]
+	return Vector2(at + signf(near.x - at) * Feel.SIDE_TOSS_REACH, curb)
 
 
 ## 이번에 그릴 트럭 자리 = truck_rect + 달리는 동안 1칸 통통 (움직임 줄이기면 안 함)
@@ -702,10 +683,9 @@ func _truck_shape(r: Rect2, color: Color, wrap_id: String, flip: bool) -> void:
 		_circle(to * Vector2(Feel.TRUCK_SIZE.x * x, Feel.TRUCK_SIZE.y + Feel.WHEEL_RADIUS * 0.6), Feel.WHEEL_RADIUS * k, Feel.COLOR_WHEEL)
 
 
-## 트럭보다 먼저 (= 뒤에): 잔상·배기 연기·빛줄기, 길 건너 문으로 가는 기사 (트럭 뒤로 지나감), 돌발 (펑크 타이어·쉬는 기사)
-func _draw_behind(r: Rect2, door: Vector2) -> void:
-	var ground: float = road["wheel_y_own"] + 1.0   # 바퀴 맨 아래 줄 바로 아래 = 발 닿는 줄
-	var quiet := in_gap()
+## 트럭보다 먼저 (= 뒤에): 잔상·배기 연기·빛줄기, 펑크 타이어 (U7: 기사 없음. 졸음은 트럭만 서고 말풍선은 town)
+func _draw_behind(r: Rect2) -> void:
+	var ground: float = road["wheel_y_own"] + 1.0   # 바퀴 맨 아래 줄 바로 아래
 	if acts.has("light_streak"):   # 단계 3: 미등에서 화면 왼쪽 끝으로
 		var y := ground + Feel.SIDE_TAIL_LIGHT.y
 		_rect(Rect2(0.0, y - Feel.LIGHT_STREAK_WIDTH / 2.0, r.position.x + Feel.SIDE_TAIL_LIGHT.x, Feel.LIGHT_STREAK_WIDTH), Feel.COLOR_LIGHT_STREAK)
@@ -722,38 +702,25 @@ func _draw_behind(r: Rect2, door: Vector2) -> void:
 			var at := Vector2(r.position.x + Feel.SIDE_EXHAUST.x - 14.0 * f, ground + Feel.SIDE_EXHAUST.y - 6.0 * f)
 			_circle(at, 1.5 + 3.0 * f, c)
 			fx_shown.append(["smoke", at])
-	var out := Vector2(r.end.x, ground) + Feel.SIDE_DRIVER_FROM   # 기사가 내리는 곳 (운전석 옆)
-	if acts.has("walk") and not quiet:   # 배달 모습 0: 서서 기사가 문 앞까지 갔다 옴 (보도를 따라, U5)
-		var p := fmod(_stop_t, Feel.WALK_SECONDS) / Feel.WALK_SECONDS
-		_driver(along(walk_path(out, door), 1.0 - absf(1.0 - 2.0 * p)))
-	if _chain_left > 0.0 and not quiet:   # 연속 배송: 문에서 옆집(오른쪽 다음 문)까지 뛰어갔다 옴
-		var next := door
-		for d: Vector2 in doors_shown:
-			if d.x > door.x + 4.0 and (next == door or d.x < next.x):
-				next = d
-		var k := 1.0 - absf(1.0 - 2.0 * (1.0 - _chain_left / Feel.CHAIN_RUN_SECONDS))
-		_driver(door.lerp(next, k))
-		fx_shown.append(["chain", door, next])
-	if acts.has("flat"):   # 펑크: 뒷바퀴 뒤에 타이어, 기사가 쪼그려 앉음
+	if acts.has("flat"):   # 펑크: 뒷바퀴 뒤에 타이어
 		_circle(Vector2(r.position.x - 8.0, ground - Feel.SPARE_TIRE_RADIUS), Feel.SPARE_TIRE_RADIUS, Feel.COLOR_WHEEL)
-		_driver(Vector2(r.position.x - 2.0, ground + roundf(sin(_t * 8.0))))
 		fx_shown.append(["flat"])
-	if acts.has("rest"):   # 졸음: 트럭 앞에 서서 쉼 (말풍선 글자는 town이 원래 해상도 층에)
-		_driver(Vector2(r.end.x + 6.0, ground))
-		fx_shown.append(["rest"])
 
 
-## 트럭 위에: 던지는·날리는 상자, 바람선 (단계 1+), 터보 불꽃 (단계 2+)
-func _draw_over(r: Rect2, door: Vector2) -> void:
+## 트럭 위에: 뿌리는 상자 (U7 빠른 배달), 바람선 (단계 1+), 터보 불꽃 (단계 2+)
+func _draw_over(r: Rect2) -> void:
 	var cycle := Feel.FX_CYCLE / maxf(Road.flow(mult, phase, delivery), 0.001)
 	var from := Vector2(r.end.x - r.size.x * 0.3, r.position.y + 6.0)
-	var quiet := in_gap()
-	if acts.has("throw") and not quiet:   # 배달 모습 1·2: 상자를 문 앞으로 휙
-		_parcel(from, door, fmod(_stop_t, Feel.THROW_SECONDS) / Feel.THROW_SECONDS)
-	if acts.has("fly") and not quiet:   # 배달 모습 3: 안 서고 문과 그 옆으로 슝슝
-		var p := fmod(_stop_t, Feel.FLY_SECONDS) / Feel.FLY_SECONDS
-		for to: Vector2 in [door, Vector2(door.x + Feel.SIDE_HOUSE_SIZE.x, door.y)]:
-			_parcel(from, to, p)
+	var row_off := floorf(travel * _layer("row")[1])   # 집 줄 흐른 칸 (목표 문이 집과 같이 흐르게)
+	if _toss_pending:   # 빠른 배달로 선 곳을 지나는 순간: 가장 가까운 문 쪽으로 (STOP_FLOW 1 = 안 서고 날림이면 그 옆으로 하나 더). 사이 구간은 안 뿌림
+		_toss_pending = false
+		if not in_gap():
+			var to := _toss_to()
+			var fly: bool = Feel.STOP_FLOW[delivery] >= 1.0
+			for dx: float in ([0.0, Feel.SIDE_HOUSE_SIZE.x] if fly else [0.0]):
+				_tosses.append([_t, to.x + dx + row_off, to.y, Feel.FLY_SECONDS if fly else Feel.THROW_SECONDS])
+	for k: Array in _tosses:
+		_parcel(from, Vector2(k[1] - row_off, k[2]), clampf((_t - k[0]) / k[3], 0.0, 1.0))
 	if acts.has("wind"):   # 트럭 위·아래로 뒤로 흐르는 하얀 줄
 		for k in Feel.WIND_LINES:
 			var f := fmod(_t / cycle + float(k) / Feel.WIND_LINES, 1.0)
@@ -767,18 +734,10 @@ func _draw_over(r: Rect2, door: Vector2) -> void:
 		fx_shown.append(["turbo"])
 
 
-## 트럭 옆(문이 오는 자리)이 사이 구간인가 (U4 사용자 답 (다): 사이 구간에서 설 때는 기사·상자 없이 트럭만 잠깐 섬)
+## 트럭 옆(문이 오는 자리)이 사이 구간인가 (U4 사용자 답 (다): 사이 구간에서는 상자를 안 뿌림)
 func in_gap() -> bool:
 	var row := _layer("row")
 	return section(floori((floorf(travel * row[1]) + door_x()) / _piece_w(row)))[1]
-
-
-## 기사 (발 가운데 at): 몸 + 머리
-func _driver(at: Vector2) -> void:
-	var s := Feel.SIDE_DRIVER_SIZE
-	_rect(Rect2(at.x - s.x / 2.0, at.y - s.y * 0.7, s.x, s.y * 0.7), Feel.COLOR_DRIVER)
-	_circle(Vector2(at.x, at.y - s.y * 0.85), s.x * 0.45, Feel.COLOR_TRUNK)
-	fx_shown.append(["driver", at])
 
 
 ## 상자가 from → to로 포물선 (p = 0~1)

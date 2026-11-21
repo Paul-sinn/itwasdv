@@ -87,14 +87,13 @@ func _run() -> void:
 		side.rank = sc[3]
 		side.helpers = 1
 		side.passer = {}
-		if sc[4]:   # 가장 가까운 문이 트럭 옆에 오게 (서는 곳 계획과 같은 식) + 배달 모습 0
+		if sc[4]:   # 가장 가까운 문이 트럭 옆에 오게 (서는 곳 계획과 같은 식) + 배달 모습 0 (U7: 트럭만 섬)
 			var ts: Array = side.door_travels(side.travel - 300.0, side.travel + 300.0)
 			ts.sort_custom(func(a, b): return absf(a - sc[1]) < absf(b - sc[1]))
 			if not ts.is_empty():
 				side.travel = ts[0]
 			side.set_state("town", 1.0, p, n, "stop", 0)
 			side.travel = ts[0] if not ts.is_empty() else sc[1]
-			side._stop_t = Feel.WALK_SECONDS * 0.3
 		else:
 			side.set_state("town", 1.0, p, n, "drive")
 			side.travel = sc[1]
