@@ -779,12 +779,10 @@ func _truck_rect() -> Rect2:
 	return side.truck_rect()
 
 
-## 연속 배송 (배송 이벤트 chain): 보이는 트럭이면 기사가 옆집까지 뛰어감
+## 연속 배송 (배송 이벤트 chain): 보이는 트럭이면 기사가 옆집까지 뛰어감 (뒤 화면만. v11 U7 옆 화면은 기사 없음)
 func show_chain(which := 0) -> void:
 	if _shows(which):
 		picture.chain_run()
-		if side:
-			side.chain_run()
 
 
 ## v11 U3 사이 구간 표지판 위에 다음 마을 이름 (글자 층): 판 높이에 맞춘 크기에서 판 폭에 들어갈 때까지 줄임 (가장 작게 SIDE_SIGN_FONT_MIN).
