@@ -131,10 +131,10 @@ func test_write_then_read_same() -> void:
 
 func test_format_14_dict() -> void:
 	var d := Save.to_dict(_sample_state(), 1794000000)
-	check_eq(d["version"], 15, "저장 형식")
+	check_eq(d["version"], 16, "저장 형식")
 	var keys := d.keys()
 	keys.sort()
-	check_eq(keys, ["abilities", "ability_points", "achievements_done", "agency_week", "company_stage", "contract_carry", "contracts", "depot_upgrades", "driver_level", "driver_xp", "insured_day", "insurer_event", "junk_seen", "junk_triples", "long_laps", "long_unlocked", "master_bonus",
+	check_eq(keys, ["abilities", "ability_points", "achievements_done", "agency_week", "company_stage", "contract_carry", "contracts", "depot_upgrades", "driver_level", "driver_xp", "fuel_debt", "fuel_due", "fuel_laps", "insured_day", "insurer_event", "junk_seen", "junk_triples", "long_laps", "long_unlocked", "master_bonus",
 			"master_unlocked", "milestones_done", "money", "night_level", "parcels_total", "parts_rolled", "premium_spares", "quest_id", "quest_index",
 			"rank_first_done", "reputation", "rush_enabled", "rush_left", "rush_next", "rush_ring", "saved_at_utc", "setting_rolls",
 			"spare_drop_carry", "spares", "spares_bought", "stats", "today_contract", "today_day", "today_sales", "today_staff", "today_tax", "trucks", "use_premium", "version",

@@ -15,6 +15,9 @@ const AGENCY := 1
 var money: int = 0
 var spares: int = 0                  ## 들고 있는 스페어 엔진
 var spare_drop_carry: float = 0.0    ## 꺼둔 동안 스페어 평균값의 소수 나머지 (0 이상 1 미만)
+var fuel_due: int = 0                ## 쌓인 기름값 (원, 모든 트럭. 외상 포함). 내 트럭 fuel_every_laps 바퀴마다 주유에서 냄 (v11 C4, Trip)
+var fuel_debt: int = 0               ## fuel_due 중 외상 (주유 때 돈이 모자라 남은 것). 들어오는 배달 돈에서 먼저 갚음. 0 ~ fuel_due
+var fuel_laps: int = 0               ## 지난 주유 뒤 내 트럭이 끝낸 바퀴 수 (0 ~ fuel_every_laps − 1)
 var premium_spares: int = 0          ## 고급 스페어 엔진 (중고 부품상 선물, v7-bal). 퍼지면 premium_drop_to(+17)에서 재시작
 var use_premium: bool = false        ## [고급 스페어 쓰기] 켜짐: 퍼질 때 고급을 먼저 씀 (enhance.gd)
 var trucks: Array = []               ## TruckState들. 새 게임은 1대. 0 = 내 트럭, 1~ = 보조 트럭 (company.gd)

@@ -135,15 +135,15 @@ func test_hour_of_advance_matches_hourly() -> void:
 		var t := s.truck(0)
 		var events := Trip.advance(s, bn, 0, 3600.0, _rng(1))
 		var hourly := Trip.hourly_income(bn, _st(t), 0)
-		var gap := absf(s.money - hourly)
+		var gap := absf(net_money(s) - hourly)
 		check(gap <= Trip.lap_income(bn, _st(t), 0), "+%d: 1시간 돈 %d, 시간당 %.1f, 차이 %.1f > 한 바퀴 %d"
-				% [star, s.money, hourly, gap, Trip.lap_income(bn, _st(t), 0)])
+				% [star, net_money(s), hourly, gap, Trip.lap_income(bn, _st(t), 0)])
 		var paid := 0
 		for ev in events:
 			if ev["type"] == "parcel" or ev["type"] == "tip":
-				paid += ev["pay"]
-		check_eq(paid, s.money, "+%d: 이벤트 돈 합(배송 + 팁) = 늘어난 돈" % star)
-		note("+%d: advance 1시간 %d원 / 시간당 %.1f원 (차이 %.1f, 허용 %d)" % [star, s.money, hourly, gap, Trip.lap_income(bn, _st(t), 0)])
+				paid += old_pay(ev)
+		check_eq(paid, net_money(s), "+%d: 이벤트 돈 합(배송 + 팁) = 늘어난 돈 (v11 C4: 기름값 뺀 예전 식)" % star)
+		note("+%d: advance 1시간 %d원 / 시간당 %.1f원 (차이 %.1f, 허용 %d)" % [star, net_money(s), hourly, gap, Trip.lap_income(bn, _st(t), 0)])
 
 
 ## 지시서 C1 ③: 0.1초씩 나눠 돌려도 한 번에 돌린 것과 돈·배송 수가 같음
@@ -156,7 +156,7 @@ func test_small_steps_equal_one_step() -> void:
 		var many_events := []
 		for k in 36000:
 			many_events.append_array(Trip.advance(many, b, 0, 0.1, rng))
-		check_eq(many.money, one.money, "+%d: 0.1초씩 돈" % star)
+		check_eq(net_money(many), net_money(one), "+%d: 0.1초씩 돈 (v11 C4: 기름값 뺀 예전 식. 바퀴 끝이 1시간 끝과 겹치면 주유가 갈려서)" % star)
 		check_eq(_count(many_events, "parcel"), _count(one_events, "parcel"), "+%d: 0.1초씩 배송 수" % star)
 		check_eq(many.spares, one.spares, "+%d: 0.1초씩 스페어" % star)
 		note("+%d: 1시간 한 번에 %d원·배송 %d건 / 0.1초씩 %d원·배송 %d건"
@@ -176,14 +176,14 @@ func test_house_times_in_one_lap() -> void:
 		check_eq(_count(at, "parcel"), 1, "%d번째 집: %s초에 배송 안 됨" % [i + 1, want[i]])
 		if not at.is_empty():
 			check_eq(at[0]["house"], i, "%d번째 집 번호" % (i + 1))
-			check_eq(at[0]["pay"], 75, "%d번째 집 돈" % (i + 1))
+			check_eq(old_pay(at[0]), 75, "%d번째 집 돈 (기름값 뺀 예전 식)" % (i + 1))
 	# 마지막 집 뒤 남은 길 20초 → 140초에 새 바퀴
 	Trip.advance(s, bv3, 0, 139.5 - s.truck(0).lap_clock, rng)
 	check_eq(s.truck(0).lap_delivered, 5, "140초 전: 아직 이번 바퀴")
 	Trip.advance(s, bv3, 0, 1.0, rng)
 	check_eq(s.truck(0).lap_delivered, 0, "140초: 새 바퀴")
 	check_eq(s.truck(0).lap_clock, 0.5, "새 바퀴 시각 (140.5 − 140)")
-	check_eq(s.money, 5 * 75, "한 바퀴 돈")
+	check_eq(net_money(s), 5 * 75, "한 바퀴 돈 (돈 − 쌓인 기름값)")
 	check_eq(Trip.advance(s, bv3, 0, 0.0, rng), [], "0초 진행 → 이벤트 없음")
 	check_eq(Trip.advance(s, bv3, 0, -5.0, rng), [], "음수 진행 → 이벤트 없음")
 	check_eq(s.truck(0).lap_clock, 0.5, "0·음수 진행에 시각이 바뀜")
@@ -244,7 +244,7 @@ func test_offline() -> void:
 		var s := _game(10)
 		var r := Trip.apply_offline(s, bv3, away)
 		check_eq(r, { "money": 0, "staff": 0, "tax": 0, "parcels": 0, "spares": 0, "hours": 0.0, "xp": 0, "full": false, "ignored": true,
-				"contract": 0 },
+				"contract": 0, "debt_paid": 0 },
 				"%s초 꺼둠 → 무시" % away)
 		check_eq([s.money, s.spares, s.spare_drop_carry, s.parcels_total], [0, 0, 0.0, 0], "%s초 꺼둠: 상태가 바뀜" % away)
 
@@ -363,10 +363,10 @@ func test_cargo_fraction_rolls() -> void:
 		counts[n] = counts.get(n, 0) + 1
 		sum += n
 		var lap := Trip.lap_seconds(b, _st(t), 0)
-		var money0 := s.money
+		var money0 := net_money(s)
 		var ev := Trip.advance(s, b, 0, lap, rng)
 		if (n != 21 and n != 22) or absf(lap - (130.0 + n * 0.5)) > 1e-9 or _count(ev, "parcel") != n \
-				or s.money - money0 != n * 1875 + _sum(ev, "tip"):
+				or net_money(s) - money0 != n * 1875 + _sum(ev, "tip"):
 			bad += 1
 	check_eq(counts.keys().size(), 2, "나온 건수 종류 %s" % [counts.keys()])
 	check_eq(bad, 0, "21·22가 아니거나, 바퀴 초·배송 수·돈이 실은 건수와 다른 바퀴")
@@ -570,7 +570,7 @@ func _sum(events: Array, type: String) -> int:
 	var n := 0
 	for ev in events:
 		if ev["type"] == type:
-			n += ev["pay"]
+			n += old_pay(ev)
 	return n
 
 

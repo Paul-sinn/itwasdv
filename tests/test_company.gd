@@ -190,10 +190,10 @@ func test_solo_no_tax() -> void:
 	var bad := 0
 	for e in ev:
 		gross += e["gross"]
-		if e["pay"] != e["gross"]:
+		if old_pay(e) != e["gross"]:
 			bad += 1
 	check_eq(bad, 0, "개인 기사 pay ≠ gross 인 이벤트 수")
-	check_eq([s.money, s.today_sales, s.today_staff, s.today_tax], [gross, gross, 0, 0], "내 돈 = 번 돈, 직원 몫·세금 0")
+	check_eq([net_money(s), s.today_sales, s.today_staff, s.today_tax], [gross, gross, 0, 0], "내 돈(돈 − 쌓인 기름값) = 번 돈, 직원 몫·세금 0")
 
 
 ## ⑤ 대리점 내 트럭: 내 돈 = 번 돈 − 3% (반올림한 세금)
@@ -206,10 +206,10 @@ func test_agency_my_truck_tax() -> void:
 	var bad := 0
 	for e in ev:
 		gross += e["gross"]
-		if e["pay"] != e["gross"] - roundi(e["gross"] * 0.03):
+		if old_pay(e) != e["gross"] - roundi(e["gross"] * 0.03):
 			bad += 1
 	check_eq(bad, 0, "내 트럭 pay = 번 돈 − round(번 돈 × 3%%) 아닌 이벤트 수")
-	check_eq([s.today_sales, s.today_staff, s.today_tax + s.money], [gross, 0, gross], "직원 몫 0, 세금 + 내 돈 = 번 돈")
+	check_eq([s.today_sales, s.today_staff, s.today_tax + net_money(s)], [gross, 0, gross], "직원 몫 0, 세금 + 내 돈(돈 − 쌓인 기름값) = 번 돈")
 	note("내 트럭 +18 20시간: 번 돈 %d, 세금 %d (%.4f), 이벤트 %d개" % [gross, s.today_tax, float(s.today_tax) / gross, ev.size()])
 
 
@@ -223,11 +223,11 @@ func test_helper_staff_and_tax() -> void:
 	for e in ev:
 		var g: int = e["gross"]
 		gross += g
-		if e["pay"] != g - roundi(g * 0.3) - roundi(g * 0.03):
+		if old_pay(e) != g - roundi(g * 0.3) - roundi(g * 0.03):
 			bad += 1
 	check_eq(bad, 0, "보조 트럭 pay = 번 돈 − round(30%%) − round(3%%) 아닌 이벤트 수")
 	check_eq(s.today_sales, gross, "오늘 매출 = 번 돈 합")
-	check_eq(s.today_staff + s.today_tax + s.money, gross, "직원 몫 + 세금 + 내 돈 = 번 돈")
+	check_eq(s.today_staff + s.today_tax + net_money(s), gross, "직원 몫 + 세금 + 내 돈(돈 − 쌓인 기름값) = 번 돈")
 	check_near(float(s.today_staff) / gross, 0.3, 0.001, "직원 몫 비율")
 	check_near(float(s.today_tax) / gross, 0.03, 0.001, "세금 비율")
 	# 번 돈 0~20만원 전부, 단계 0~4 세율, 내 트럭·보조 트럭: 합 = 번 돈, 음수 없음
@@ -241,7 +241,7 @@ func test_helper_staff_and_tax() -> void:
 				if parts[0] + parts[1] + parts[2] != g or parts[2] < 0 or parts[0] != staff or parts[1] != roundi(g * b.tax_rates[stage]):
 					wrong += 1
 	check_eq(wrong, 0, "번 돈 0~20만 × 단계 5 × 트럭 2: 틀린 나누기 수")
-	note("보조 트럭 2대 20시간: 번 돈 %d, 직원 몫 %d, 세금 %d, 내 돈 %d" % [gross, s.today_staff, s.today_tax, s.money])
+	note("보조 트럭 2대 20시간: 번 돈 %d, 직원 몫 %d, 세금 %d, 내 돈 %d" % [gross, s.today_staff, s.today_tax, net_money(s)])
 
 
 ## ⑦ 꺼둔 동안도 같은 비율, 결과에 staff·tax
@@ -274,9 +274,9 @@ func test_hourly_net() -> void:
 	var hours := 100
 	var sales := 0.0
 	for i in 3:
-		var before := s.money
+		var before := net_money(s)
 		_run(s, i, hours, rng)
-		var per_hour := float(s.money - before) / hours
+		var per_hour := float(net_money(s) - before) / hours
 		var net := Trip.hourly_net(b, s, i)
 		check_near(per_hour, net, net * 0.01, "트럭 %d (+%d) %d시간 내 돈 / 시간 vs hourly_net" % [i, s.truck(i).star, hours])
 		check(net < Trip.hourly_income(b, s, i), "트럭 %d: hourly_net이 hourly_income보다 작지 않음" % i)
@@ -299,7 +299,7 @@ func test_company_hourly_net() -> void:
 	var rng := _rng(15)
 	for i in 3:
 		_run(s, i, hours, rng)
-	var per_hour := float(s.money) / hours
+	var per_hour := float(net_money(s)) / hours
 	check_near(per_hour, sum, sum * 0.01, "3대 %d시간 내 돈 / 시간 vs Company.hourly_net" % hours)
 	note("대리점 3대 [+5, +12, +18]: Company.hourly_net %.0f, 돌린 내 돈 %.0f" % [sum, per_hour])
 
@@ -315,7 +315,7 @@ func test_today() -> void:
 	for e in ev:
 		gross += e["gross"]
 	var t := Company.today(s)
-	check_eq([t["sales"], t["profit"]], [gross, s.money], "켜 둔 동안: 매출 = 번 돈, 순이익 = 들어온 내 돈")
+	check_eq([t["sales"], t["profit"]], [gross, net_money(s)], "켜 둔 동안: 매출 = 번 돈, 순이익 = 들어온 내 돈 − 쌓인 기름값")
 	check_eq(t["sales"] - t["staff"] - t["tax"], t["profit"], "순이익 = 매출 − 직원 몫 − 세금")
 	check(t["staff"] > 0 and t["tax"] > 0, "직원 몫·세금이 0: %s" % [t])
 	var r := Trip.apply_offline(s, b, 2 * 3600.0)
