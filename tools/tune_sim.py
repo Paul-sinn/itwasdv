@@ -298,8 +298,7 @@ class Bal:
         self.success = [float(x) for x in eng["success"]]
         self.destroy = [float(x) for x in eng["destroy"]]
         self.drop_to = int(eng["broken_drop_to"])
-        self.cost_base = float(eng["cost_base"])
-        self.cost_mult = float(eng["cost_mult"])
+        self.cost = [int(x) for x in eng["cost"]]   # v11 C5: 단계별 1회 비용 표 (Economy.base_enhance_cost)
         self.spare_price = int(eng["spare_price"])
         self.spare_chance = float(eng["spare_drop_chance"])
         self.ignore_under = float(off["ignore_under_seconds"])
@@ -533,7 +532,7 @@ class Bal:
     # --- Economy / Enhance ---
     def enhance_cost(self, star):
         """Economy.base_enhance_cost (보너스 없음)"""
-        return roundi(self.cost_base * self.cost_mult ** star)
+        return self.cost[star]
 
     def cost_now(self, star, partner=False):
         """Economy.enhance_cost: 보험사 "제휴 할인" 날 가입했으면 round(기본 × (1 − partner_discount)) (모든 단계)"""

@@ -35,19 +35,19 @@ func test_chances_for_display() -> void:
 		check_eq(c["success"], b.success[star], "%d강 성공" % star)
 		check_eq(c["destroy"], b.destroy[star], "%d강 퍼짐" % star)
 	var c18 := Enhance.chances(b, 18)
-	check_near(c18["fail"], 0.68, 1e-9, "+18 실패(유지)")
+	check_near(c18["fail"], 0.80, 1e-9, "+18 실패(유지) = 1 − 18% − 2% (v11 C5)")
 
 
-## 경계값: 18강 (성공 0.3, 퍼짐 0.02)
+## 경계값: 18강 (성공 0.18, 퍼짐 0.02. v11 C5)
 func test_decide_boundaries() -> void:
 	var S := Enhance.Result.SUCCESS
 	var D := Enhance.Result.DESTROY
 	var F := Enhance.Result.FAIL
 	check_eq(Enhance.decide(b, 18, 0.0), S, "r=0")
-	check_eq(Enhance.decide(b, 18, 0.2999), S, "r=0.2999")
-	check_eq(Enhance.decide(b, 18, 0.3), D, "r=0.3 (성공 확률과 같음 → 퍼짐 구간)")
-	check_eq(Enhance.decide(b, 18, 0.3199), D, "r=0.3199")
-	check_eq(Enhance.decide(b, 18, 0.32), F, "r=0.32 (성공+퍼짐과 같음 → 실패)")
+	check_eq(Enhance.decide(b, 18, 0.1799), S, "r=0.1799")
+	check_eq(Enhance.decide(b, 18, 0.18), D, "r=0.18 (성공 확률과 같음 → 퍼짐 구간)")
+	check_eq(Enhance.decide(b, 18, 0.1999), D, "r=0.1999")
+	check_eq(Enhance.decide(b, 18, 0.2), F, "r=0.2 (성공+퍼짐과 같음 → 실패)")
 	check_eq(Enhance.decide(b, 18, 0.9999999), F, "r=0.9999999")
 
 
@@ -197,7 +197,7 @@ func test_each_press_updates_state() -> void:
 
 func test_blocked_when_no_money_or_max() -> void:
 	var rng := RandomNumberGenerator.new()
-	var cost := roundi(b.cost_base)   # +0 비용
+	var cost := b.cost[0]   # +0 비용
 	var s := _game(0, cost - 1)
 	check_eq(Enhance.block_reason(s, b, 0), Enhance.Block.NO_MONEY, "1원 모자란데 강화 가능으로 나옴")
 	check_eq(Enhance.try_enhance(s, b, 0, rng)["result"], Enhance.Result.BLOCKED, "돈이 모자란데 강화가 됨")

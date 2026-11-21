@@ -153,7 +153,7 @@ func test_bonuses() -> void:
 	check_near(Enhance.chances_for(b, plain, 0)["destroy"], 0.04, 1e-12, "보너스 없음 4%")
 	# success_mult: 성공 × 1.2, 성공 + 퍼짐이 1을 넘으면 성공을 자름, 10만 번 평균
 	var sm := _visiting(20, now, "success_mult")
-	check_near(Enhance.chances_for(b, sm, 0)["success"], 0.36, 1e-12, "+20 성공 30% × 1.2")
+	check_near(Enhance.chances_for(b, sm, 0)["success"], 0.216, 1e-12, "+20 성공 18% × 1.2 (v11 C5)")
 	sm.truck(0).star = 0
 	check_near(Enhance.chances_for(b, sm, 0)["success"], 1.0, 1e-12, "+0 95% × 1.2 → 1 (퍼짐 0)")
 	var succ := b.success.duplicate()
@@ -168,7 +168,7 @@ func test_bonuses() -> void:
 		sm.truck(0).star = 20
 		if Enhance.try_enhance(sm, b, 0, r2)["result"] == Enhance.Result.SUCCESS:
 			wins += 1
-	check_near(wins / 100000.0, 0.36, 0.01, "+20 10만 번 성공률 (30% × 1.2)")
+	check_near(wins / 100000.0, 0.216, 0.01, "+20 10만 번 성공률 (18% × 1.2)")
 	# 뺀 보너스(강화 비용 할인·세팅 등급업·드랍 2배·세팅 비용 할인)는 그 id를 넣어도 효과 없음 (옛 저장의 id는 Save가 ""로 바꿈)
 	var gone := _visiting(18, now, "destroy_cut")
 	gone.active_bonus = "enhance_discount"
