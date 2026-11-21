@@ -104,6 +104,7 @@ func _run() -> void:
 	_no_text()
 	await _guest_npc()
 	await _cube_gain()
+	await _routes()
 	await _close(m)
 	await _back()
 
@@ -452,7 +453,7 @@ func _doors() -> void:
 							bad.append("+%d 곳 %s: 앞 구간 %.3f배 → %.3f배로 튐" % [star, p, prev, ratio])
 					prev = ratio
 					var shown: Array = side.fx_shown.filter(func(f): return f[0] == "driver" or f[0] == "parcel" or f[0] == "chain")
-					var gap: bool = SideView.section(floori((floorf(side.travel * 0.8) + side.door_x()) / 480.0))[1]
+					var gap: bool = side.section(floori((floorf(side.travel * 0.8) + side.door_x()) / 480.0))[1]
 					if spray:   # U10: 닿는 순간 상자 하나 (사이 구간은 안 뿌림)
 						sprays += 1
 						if (side._tosses.size() > tossed) == gap:
@@ -1124,7 +1125,7 @@ func _villages() -> void:
 	var side = m.town.side
 	var t = m.town
 	var bad := []
-	var n := Feel.SIDE_VILLAGES.size()
+	var n: int = Feel.SIDE_ROUTE_VILLAGES["town"]["villages"].size()   # U15: 시골 노선 마을 (SIDE_VILLAGES에는 주택가·고속도로도 있음)
 	var vp := Feel.SIDE_VILLAGE_PIECES
 	var per := vp + Feel.SIDE_GAP_PIECES
 	var gp := Feel.SIDE_GAP_PIECES
@@ -1143,7 +1144,7 @@ func _villages() -> void:
 	side.depots.clear()
 	var order := []
 	for k in range(-per, per * n * 3):
-		var s: Array = SideView.section(k)
+		var s: Array = side.section(k)
 		var row: String = side._row_piece(k, false)[0]
 		var mid: String = side._row_piece(k, true)[0]
 		var village: Array = Feel.SIDE_VILLAGES[s[0]]
@@ -1454,6 +1455,190 @@ func _art() -> void:
 	_report(bad.is_empty() and all_shapes, "⑧ 그림이 있는 조각은 그림 (%d번), 없는 조각은 도형 (%d번), 없는 폴더면 층 7개 + 트럭 전부 도형·기본 길 숫자 %s" % [files, shapes, bad.slice(0, 5)])
 	if files == 0:
 		print("[참고] %s에 그림이 아직 없어 이번에는 전부 도형으로 봄 (그림 페인이 넣고 --import 한 뒤 다시 돌리면 그림 쪽도 확인)" % Feel.SIDE_DIR)
+
+
+# ---------------- U15 노선별 옆 화면 (주택가·고속도로) ----------------
+
+## U15 [지시서 v11 U15 6]: ① 노선마다 그 노선 조각만 (하늘·먼 산·먼 마을·바탕·집 줄·길·앞쪽 이름 = Feel.SIDE_ROUTE_VILLAGES, 물류센터·주유소는 그 노선 그림이
+## 없으면 시골 것), 그림 파일이 없는 조각은 도형. ② 고속도로: 서는 곳마다 서는 곳 조각(<앞글자>_stop_*) 문이 트럭 옆 (문 없는 조각에 안 섬), 화면 속 문은 서는 곳 조각에만.
+## ③ 그림 페인 manifest가 서는 곳 조각 문 자리를 주면 코드 그대로 그 자리에 섬. ④ 노선이 바뀌면 이번 바퀴 끝 물류센터 뒤 (그때 화면 밖) 조각부터 새 노선 —
+## 창업 (바퀴 중간 → 주택가)·장거리 스위치 (바퀴 끝 → 고속도로) 둘 다 화면 속 조각은 그대로, 새 노선은 사이 구간부터 (먼 층·하늘·길이 겹쳐 바뀜)
+func _routes() -> void:
+	var b = m.balance
+	var s = m.state
+	var tk = s.truck(0)
+	var side = m.town.side
+	var keep := [s.company_stage, tk.route, tk.lap_route, tk.star]
+	var bad := []
+	# ① 노선마다 조각 이름 + 그림 없으면 도형
+	var shapes := {}
+	for r: String in ["town", "city", "long"]:
+		await _route_state(r, keep[0])
+		shapes[r] = 0
+		if side.segs != [[0, r, -1]] or side.route_now != r:
+			bad.append("%s: 노선 구간 %s, 지금 노선 %s" % [r, side.segs, side.route_now])
+		for travel: float in [side.travel_at(0), side.travel_at(0, true) - 200.0, side.travel_at(0, true) + 300.0]:
+			_put(side, travel)
+			await _frames(2)
+			for pc: Array in side.pieces_shown:
+				if not _route_piece_ok(side, r, pc[0], pc[2]):
+					bad.append("%s %s 조각 %d = %s" % [r, pc[0], pc[1], pc[2]])
+				if not ResourceLoader.exists(Feel.SIDE_DIR + pc[2] + ".png"):
+					shapes[r] += 1
+					if not side.drawn.has("shape:" + pc[0]):
+						bad.append("%s %s 그림이 없는데 도형도 안 그림" % [r, pc[2]])
+	var city_depot: String = side.route_art("city", "depot")
+	var long_gas: String = side.route_art("long", "gas")
+	if city_depot != (Feel.SIDE_ROUTE_VILLAGES["city"]["depot"] if ResourceLoader.exists(Feel.SIDE_DIR + Feel.SIDE_ROUTE_VILLAGES["city"]["depot"] + ".png") else Feel.SIDE_DEPOT) \
+			or long_gas != (Feel.SIDE_ROUTE_VILLAGES["long"]["gas"] if ResourceLoader.exists(Feel.SIDE_DIR + Feel.SIDE_ROUTE_VILLAGES["long"]["gas"] + ".png") else Feel.SIDE_GAS):
+		bad.append("물류센터·주유소 그림: 주택가 %s, 고속도로 %s" % [city_depot, long_gas])
+	_report(bad.is_empty(), "U15 ① 노선마다 그 노선 조각만 (하늘·산·먼 마을·바탕·집 줄·길·앞쪽 = SIDE_ROUTE_VILLAGES, 주택가 s1·sgap, 고속도로 h1·hgap), 물류센터·주유소는 그 노선 그림이 없으면 시골 것 (주택가 물류센터 %s, 고속도로 주유소 %s), 그림이 없는 조각은 도형 (도형 조각 수 %s) %s" % [
+			city_depot, long_gas, shapes, bad.slice(0, 5)])
+	# ② 고속도로 서는 곳 = 서는 곳 조각 문 옆
+	bad = []
+	var stop_line := await _long_stops(side, bad)
+	_report(bad.is_empty(), "U15 ② 고속도로: %s, 화면 속 문은 서는 곳 조각에만 (가드레일·들판 집 줄 = 문 없음) %s" % [stop_line, bad.slice(0, 5)])
+	# ③ manifest 문 자리 (그림 페인이 서는 곳 조각을 넣으면 코드 그대로)
+	bad = []
+	var man := { "files": { "h1_stop_1": { "doors": [[100, 90]] }, "h1_stop_2": { "doors": [[380, 90]] } } }
+	DirAccess.make_dir_recursive_absolute(TEST_DIR + "u15/")
+	var f := FileAccess.open(TEST_DIR + "u15/manifest.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(man))
+	f.close()
+	side.use_dir(TEST_DIR + "u15/")
+	var man_line := await _long_stops(side, bad, [100.0, 380.0])
+	side.use_dir(Feel.SIDE_DIR)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_DIR + "u15/manifest.json"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_DIR + "u15/"))
+	_report(bad.is_empty(), "U15 ③ manifest가 서는 곳 조각 문 자리 (h1_stop_1 x 100, h1_stop_2 x 380)를 주면 코드 그대로 그 문에 섬: %s %s" % [man_line, bad.slice(0, 5)])
+	# ④ 노선이 바뀔 때 물류센터에서만 갈아탐
+	bad = []
+	var w := 480.0
+	await _route_state("town", keep[0])
+	tk.lap_clock = 0.0
+	_put(side, side.travel_at(0))
+	await _frames(2)
+	tk.lap_clock = Trip.lap_seconds(b, s, 0) * 0.4   # 바퀴 중간 (이번 바퀴 끝 물류센터는 화면 밖 앞)
+	await _frames(2)
+	var before: Array = side.pieces_shown.map(func(pc): return [pc[0], pc[1], pc[2]])
+	var off := floorf(side.travel * 0.8)
+	var depot_k: int = side._depot_k
+	s.company_stage = GameState.AGENCY   # 창업 → 바퀴 중간에 Trip.route_id "city"
+	await _frames(2)
+	var after: Array = side.pieces_shown.map(func(pc): return [pc[0], pc[1], pc[2]])
+	var seg: Array = side.segs[-1]
+	var mid_line := "창업 (바퀴 중간): 이번 바퀴 물류센터 조각 %d, 주택가 구간 시작 %d (그때 화면 오른쪽 끝 %.0f칸 → 조각 %d)" % [depot_k, seg[0], off + w, ceili((off + w) / w)]
+	if Trip.route_id(s, 0) != "city" or seg[1] != "city" or seg[0] != depot_k + 1 or seg[0] * w < off + w or after != before \
+			or side.section(depot_k)[5] != "town" or side.section(seg[0])[5] != "city" or not side.section(seg[0])[1]:
+		bad.append("%s, 구간 %s, 화면 조각 그대로 %s" % [mid_line, side.segs, after == before])
+	_put(side, (seg[0] * w + 0.5) / 0.8)   # 새 노선 첫 사이 구간 가운데가 화면 가운데
+	await _frames(2)
+	var fades: Array = side.fades_shown.filter(func(fd): return fd[0] in ["sky", "far", "road"])
+	var center := _piece_at(side, 240.0)
+	if fades.size() != 3 or not fades.all(func(fd): return fd[2] == side._fade_img(fd[0], 3) and fd[1] == side._fade_img(fd[0], seg[2]) and absf(fd[3] - 0.5) < 0.01) \
+			or center.is_empty() or not center[2].begins_with("sgap_row_") or side.sign_village != 3:
+		bad.append("주택가 들어가는 사이 구간: 겹쳐 바뀜 %s, 가운데 조각 %s, 표지판 %d" % [fades, center.slice(2, 3), side.sign_village])
+	# 주택가 → 고속도로: 장거리 스위치는 다음 바퀴부터 → 바퀴 끝 물류센터에 닿는 프레임에 바뀜
+	tk.star = maxi(tk.star, b.routes["long"]["unlock_star"])
+	tk.route = "long"
+	tk.lap_clock = 0.0
+	_put(side, side.travel_at(0))
+	await _frames(2)
+	tk.lap_clock = Trip.lap_seconds(b, s, 0) - 0.01
+	await _frames(2)
+	var on_city: bool = Trip.route_id(s, 0) == "city"
+	tk.lap_cargo = Trip.lap_cargo(b, s, 0)
+	tk.lap_delivered = tk.lap_cargo   # 다 배송함 → 바퀴 끝만
+	m._advance_truck(0, 0.02)
+	await _frames(2)
+	seg = side.segs[-1]
+	var dock := _piece_at(side, side.truck_rect().get_center().x)
+	off = floorf(side.travel * 0.8)
+	var shown_routes: Array = side.pieces_shown.filter(func(pc): return pc[0] == "row").map(func(pc): return side.section(pc[1])[5])
+	var end_line := "장거리 스위치 (바퀴 끝): 물류센터 조각 %s 앞에서 고속도로 구간 시작 %d, 화면 속 집 줄 노선 %s" % [dock.slice(1, 3), seg[0], shown_routes]
+	if not on_city or Trip.route_id(s, 0) != "long" or seg[1] != "long" or dock.is_empty() or SideView.piece_kind(dock[2]) != "depot" or seg[0] <= dock[1] \
+			or seg[0] * w < off + w - 1.0 or shown_routes.has("long") or side.route_now != "long":
+		bad.append("%s, 구간 %s, 바뀌기 전 주택가 %s" % [end_line, side.segs, on_city])
+	_report(bad.is_empty(), "U15 ④ 노선은 물류센터에서만 갈아탐 (화면 속 조각은 그대로, 새 노선은 사이 구간부터 하늘·먼 마을·길이 겹쳐 바뀜): %s / %s %s" % [mid_line, end_line, bad.slice(0, 4)])
+	# 되돌림
+	s.company_stage = keep[0]
+	tk.route = keep[1]
+	tk.lap_route = keep[2]
+	tk.star = keep[3]
+	tk.lap_cargo = 0
+	side.cut()
+	tk.lap_clock = _first("drive") + 0.5
+	await _frames(2)
+
+
+## U15: 상태를 노선 r로 (town = 원래 단계 stage0, city = 대리점, long = 대리점 + 장거리 스위치 + 장거리 여는 단계 + 이번 바퀴 장거리), 그 노선 평균 건수로.
+## 옆 화면은 처음처럼 (cut) → 다음 프레임에 그 노선 조각으로
+func _route_state(r: String, stage0: int) -> void:
+	var s = m.state
+	var tk = s.truck(0)
+	s.company_stage = stage0 if r == "town" else GameState.AGENCY
+	tk.star = m.balance.routes["long"]["unlock_star"] if r == "long" else 0
+	tk.route = "long" if r == "long" else "auto"
+	tk.lap_route = "long" if r == "long" else ""
+	tk.lap_cargo = 0
+	tk.lap_chain = PackedByteArray()
+	tk.lap_delay = 0.0
+	m.town.side.cut()
+	await _frames(2)
+
+
+## U15: 노선 r 화면의 층 조각 이름이 그 노선 것인가
+func _route_piece_ok(side, r: String, layer: String, img: String) -> bool:
+	var info: Dictionary = Feel.SIDE_ROUTE_VILLAGES[r]
+	var vs: Array = info["villages"].map(func(v): return Feel.SIDE_VILLAGES[v])
+	match layer:
+		"sky", "road":
+			return img == info[layer]
+		"mountain":
+			return vs.any(func(v): return v[2] == img)
+		"far":
+			return vs.any(func(v): return v[3] == img)
+		"mid":
+			return vs.any(func(v): return v[4] == img) or img == info["gap_mid"] or img.begins_with("gap_mid_")
+		"row":
+			return vs.any(func(v): return img.begins_with(v[1] + "_row_") or img.begins_with(v[1] + "_stop_")) or img.begins_with(info["gap"] + "_row_") \
+					or img == side.route_art(r, "depot") or img == side.route_art(r, "gas")
+		"front":
+			return vs.any(func(v): return img.begins_with(v[1] + "_front_")) or img == info["gap"] + "_front_1"
+	return false
+
+
+## U15 고속도로 한 바퀴 서는 곳마다 (싣는 중부터, 진행대로): 트럭 옆 조각 = 서는 곳 조각이고 그 문이 트럭 옆 (±2칸), 화면 속 문은 서는 곳 조각에만.
+## door_xs가 있으면 문이 조각 안 그 x 중 하나 (manifest). 한 줄 요약을 돌려줌
+func _long_stops(side, bad: Array, door_xs := []) -> String:
+	var b = m.balance
+	var s = m.state
+	var tk = s.truck(0)
+	await _route_state("long", s.company_stage)
+	tk.lap_clock = 0.0
+	_put(side, side.travel_at(0))
+	await _frames(2)
+	var n := 0
+	var kinds := {}
+	for st: float in _stop_starts():
+		tk.lap_clock = st
+		await _frames(2)
+		n += 1
+		var x: float = side.door_x()
+		var pc := _piece_at(side, x)
+		var near: Array = side.doors_shown.filter(func(d): return absf(d.x - x) <= 2.0)
+		if pc.is_empty() or SideView.piece_kind(pc[2]) != "stop" or near.is_empty() or side.last_stop.is_empty() or not side.last_stop[5] \
+				or (not door_xs.is_empty() and not door_xs.any(func(dx): return absf(near[0].x - pc[3].position.x - dx) <= 1.0)):
+			bad.append("서는 곳 %d: 트럭 옆 조각 %s, 문 %s (트럭 옆 %.1f)" % [n, pc.slice(1, 3), side.doors_shown, x])
+		else:
+			kinds[pc[2]] = kinds.get(pc[2], 0) + 1
+		for d: Vector2 in side.doors_shown:
+			var under := _piece_at(side, d.x)
+			if under.is_empty() or SideView.piece_kind(under[2]) != "stop":
+				bad.append("서는 곳 %d: 서는 곳 조각이 아닌 %s에 문 %s" % [n, under.slice(2, 3), d])
+	if n != Trip.stops(b, s, 0):
+		bad.append("서는 곳 %d곳 (Trip.stops %d)" % [n, Trip.stops(b, s, 0)])
+	return "+%d 한 바퀴 서는 곳 %d곳 (Trip.stops %d) 전부 서는 곳 조각 문 옆 %s" % [tk.star, n, Trip.stops(b, s, 0), kinds]
 
 
 # ---------------- ⑨ 그림 층 글자 0 ----------------

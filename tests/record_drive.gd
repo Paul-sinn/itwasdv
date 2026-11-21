@@ -4,7 +4,9 @@
 ## 시작 상태: 새 게임(시골), 1번 집까지 구간 한가운데 → 1배면 약 3초 뒤 첫 배달 정차, 그 뒤 약 6초마다
 ## 옵션 (-- 뒤에): --out=<폴더> (필수, f_0000.png …), --mode=big(기본: 큰 화면 창 모드 2배 960×540) | small(작은 창 1배. v11 옆 화면이면 가로 480×270),
 ##   --seconds=10, --every=0.2, --speed=<강화 단계 0~30> (기본 0 = ×1.0, 20 = ×3.0. 배수로는 못 줌)
-## v11 옆 화면 (Feel.DRIVE_VIEW "side"): --village=1|2|3 = 그 마을 첫 조각이 화면 왼쪽 끝에서 시작 (그 뒤는 게임 진행대로 달림),
+## U15 --route=town|city|long (기본 town = 시골): 시험 저장을 그 노선이 열린 상태로 (city = 대리점 창업 → 주택가, long = 대리점 + 장거리 스위치 +
+##   그 트럭 단계를 장거리 여는 단계(routes.long.unlock_star) 이상으로 → 첫 바퀴부터 고속도로). 옆 화면은 그 노선 조각부터
+## v11 옆 화면 (Feel.DRIVE_VIEW "side"): --village=1|2|3 = 그 노선 그 마을 첫 조각이 화면 왼쪽 끝에서 시작 (그 뒤는 게임 진행대로 달림. 주택가·고속도로는 마을 1개),
 ##   --gap = 그 마을(없으면 1번) 뒤 사이 구간이 오른쪽 끝에서 들어와 녹화 시간 안에 다 지나가게 — 녹화 동안 진행 대신 일정한 빠르기로 달림
 ##   (side_view.cruise. 사이 구간 2조각 + 화면 한 장 = 땅 1,800칸 ÷ 녹화 초 → 10초면 약 190칸/초 = 1배의 약 6배, 서지 않음)
 ##   --depot (U10) = 마지막 서는 곳 뒤 복귀 길에서 시작해 녹화 40%쯤에 바퀴가 끝나고 물류센터 앞에서 "짐 싣는 중" (땅을 그 물류센터 셔터가 바퀴 끝에 트럭 옆으로 오게 옮김)
@@ -20,12 +22,13 @@
 ## 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음 (창을 눌러도 큰 화면이 안 열림). 그래도 화면 모드가 바뀌면 되돌리고 "[주의]" 줄을 찍음 (= 게임 버그)
 ##
 ## 실행 (진짜 게임 창이 seconds초쯤 떴다 꺼짐):
-##   <GODOT> --path <프로젝트> -s tests/record_drive.gd -- --out=<폴더> [--mode=small] [--seconds=10] [--every=0.2] [--speed=20] [--village=2] [--gap] [--depot]
+##   <GODOT> --path <프로젝트> -s tests/record_drive.gd -- --out=<폴더> [--mode=small] [--seconds=10] [--every=0.2] [--speed=20] [--route=long] [--village=2] [--gap] [--depot]
 ##     [--fuel | --fuel=debt] [--garage]
 extends SceneTree
 
 const Save = preload("res://scripts/core/save.gd")
 const Trip = preload("res://scripts/core/trip.gd")
+const GameState = preload("res://scripts/core/game_state.gd")
 const Enhance = preload("res://scripts/core/enhance.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
@@ -47,6 +50,7 @@ var seconds := 10.0
 var every := 0.2
 var speed := 0
 var village := 0   ## v11: 1~3 (0 = 그대로)
+var route := "town"  ## U15: town / city / long
 var gap := false   ## v11: 사이 구간을 녹화 시간 안에
 var depot := false   ## U10: 녹화 시간 안에 바퀴 끝 물류센터 짐 싣기
 var fuel := ""       ## U13: "" / "paid" / "debt" (켜면 depot도 켬)
@@ -76,13 +80,16 @@ func _initialize() -> void:
 		elif a == "--fuel" or a == "--fuel=debt":
 			fuel = "debt" if a == "--fuel=debt" else "paid"
 			depot = true
+		elif a.begins_with("--route="):
+			route = a.trim_prefix("--route=")
 		elif a == "--garage":
 			garage = true
 		else:   # 모르는 옵션 (오타) → 아래에서 멈춤
 			print("[멈춤] 모르는 옵션: %s" % a)
 			out_dir = ""
-	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or village < 0 or village > Feel.SIDE_VILLAGES.size() or (depot and (gap or garage)):
-		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --village=1|2|3 --gap --depot --fuel[=debt] --garage (--depot·--fuel은 --gap·--garage와 같이 못 씀)")
+	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 \
+			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)):
+		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --village=1~그 노선 마을 수 (시골 3, 주택가·고속도로 1) --gap --depot --fuel[=debt] --garage (--depot·--fuel은 --gap·--garage와 같이 못 씀)")
 		quit(1)
 		return
 	if DisplayServer.get_name() == "headless":
@@ -103,6 +110,15 @@ func _run() -> void:
 	var b = m.balance
 	var s = m.state
 	var t = s.truck(0)
+	if route != "town":   # U15: 첫 프레임(첫 바퀴)부터 그 노선 (대리점이면 주택가, 장거리 스위치면 장거리 바퀴)
+		s.company_stage = GameState.AGENCY
+	if route == "long":
+		var lock: int = b.routes["long"].get("unlock_star", 0)
+		if speed < lock:
+			print("[참고] 고속도로는 +%d부터라 강화 단계를 +%d → +%d로" % [lock, speed, lock])
+			speed = lock
+		t.star = speed
+		Trip.set_route(b, s, 0, "long")
 	if fuel != "":   # 첫 프레임부터 주유하는 바퀴 → 옆 화면이 이번 바퀴 끝 물류센터 바로 앞 조각을 주유소로 깜
 		var c: Array = FUEL_DEBT if fuel == "debt" else FUEL_PAID
 		s.money = c[0]
@@ -180,7 +196,10 @@ func _run() -> void:
 	want = ScreenMode.Mode.FULL if mode == "big" or garage else ScreenMode.Mode.SMALL
 	var switched: Array[int] = []   # 그래도 화면 모드가 바뀐 프레임 (입력을 막았으니 게임이 스스로 바꾼 것 → 게임 버그. 되돌리고 계속)
 	await create_timer(SETTLE, true, false, true).timeout
-	print("녹화: %s (창 %s), 시골%s, 강화 +%d (×%.1f), %s초, %s초마다 → %s" % [mode, root.size, where, t.star, Trip.speed_mult(b, s, 0), seconds, every, out_dir])
+	print("녹화: %s (창 %s), %s%s, 강화 +%d (×%.1f), %s초, %s초마다 → %s" % [mode, root.size, { "town": "시골", "city": "주택가", "long": "고속도로" }[route], where, t.star,
+			Trip.speed_mult(b, s, 0), seconds, every, out_dir])
+	if Trip.route_id(s, 0) != route:
+		print("[주의] 노선이 %s가 아니라 %s (시험 저장 노선 맞추기 실패)" % [route, Trip.route_id(s, 0)])
 	var stops: Array[int] = []
 	var shots := 0
 	var drawn0 := Engine.get_frames_drawn()

@@ -608,7 +608,21 @@ const SIDE_VILLAGES := [
 	["SIDE_VILLAGE_1", "v1", "v1_mountain", "v1_far", "v1_mid", ""],      # 벚꽃 주택 골목 (바탕 = 들판)
 	["SIDE_VILLAGE_2", "v2", "v1_mountain", "v2_far", "v2_mid", "v2"],    # 읍내 상점가 (바탕 = 산울타리. 전환 바탕은 Codex가 그리는 중)
 	["SIDE_VILLAGE_3", "v3", "v3_sea", "v3_far", "v3_mid", "sea"],        # 바닷가 어촌 (먼 층 = 바다)
+	["SIDE_VILLAGE_S1", "s1", "s1_mountain", "s1_far", "s1_mid", ""],     # U15 주택가 (미국식 교외, 집이 빽빽함. 먼 층 = 먼 지붕·급수탑)
+	["SIDE_VILLAGE_H1", "h1", "h1_mountain", "h1_far", "h1_mid", ""],     # U15 고속도로 (바탕 = 논밭)
 ]
+## U15 노선 (Trip.route_id) → 옆 화면 [지시서 v11 U15, 그림 약속]: villages = 차례로 되풀이하는 마을 (SIDE_VILLAGES 번호), rows = 마을 집 줄 조각 수,
+## gap = 사이 구간 앞글자 (<gap>_row_1~gap_rows, 앞쪽 <gap>_front_1), gap_mid = 사이 구간 바탕, depot·gas = 물류센터·주유소 조각 (그림 파일이 없으면 시골 것 SIDE_DEPOT·SIDE_GAS),
+## sky·road = 하늘·길 층 그림, stop = 서는 곳 조각 수 (> 0이면 집 줄 <앞글자>_row_*는 문 없음, 서는 곳마다 <앞글자>_stop_1~stop 조각을 놓아 그 문에만 섬)
+## shortcut: 하늘·길은 노선마다 하나 (마을마다 다르게 그리면 s2_sky처럼 마을 칸으로 옮김)
+const SIDE_ROUTE_VILLAGES := {
+	"town": { "villages": [0, 1, 2], "rows": 5, "gap": "gap", "gap_rows": 3, "gap_mid": "v1_mid", "depot": "depot_row", "gas": "gas_row", "sky": "sky", "road": "road", "stop": 0 },
+	"city": { "villages": [3], "rows": 5, "gap": "sgap", "gap_rows": 2, "gap_mid": "s1_mid", "depot": "s_depot_row", "gas": "s_gas_row", "sky": "s1_sky", "road": "s1_road", "stop": 0 },
+	"long": { "villages": [4], "rows": 4, "gap": "hgap", "gap_rows": 2, "gap_mid": "h1_mid", "depot": "h_depot_row", "gas": "h_gas_row", "sky": "h1_sky", "road": "h1_road", "stop": 2 },
+}
+const SIDE_STOP_DOOR_X := 240.0     ## U15 서는 곳 조각(휴게소·물류 창고) 그림이 없을 때 (manifest doors가 없을 때) 문 가운데 x
+const COLOR_SIDE_STOP := Color(0.80, 0.80, 0.84)   ## U15 도형 휴게소·물류 창고 벽
+const COLOR_SIDE_RAIL := Color(0.78, 0.80, 0.82)   ## U15 도형 고속도로 가드레일
 const SIDE_VILLAGE_ROWS := 5
 const SIDE_VILLAGE_FRONTS := 2
 const SIDE_VILLAGE_PIECES := 6      ## [초안] 한 마을 집 줄 조각 수: 1배 약 2분 (6 × 480칸 ÷ 집 줄 약 24칸/초), 화면 흐름 3배면 40초
@@ -634,9 +648,15 @@ const COLOR_SIDE_SIGN := Color(0.10, 0.45, 0.25)
 const COLOR_SIDE_CAP := Color(0.62, 0.58, 0.62)
 ## 도형 색 (그림이 없을 때도 마을·바다가 바뀌는 게 보이게): 그림 이름 → 색
 const SIDE_SHAPE_COLORS := { "v3_sea": Color(0.22, 0.50, 0.86), "v2_far": Color(0.62, 0.50, 0.46), "v3_far": Color(0.42, 0.60, 0.70),
-	"v2_mid": Color(0.58, 0.72, 0.40), "v3_mid": Color(0.80, 0.76, 0.56), "gap_mid_to_sea": Color(0.66, 0.74, 0.46), "gap_mid_from_sea": Color(0.66, 0.74, 0.46) }
-const COLOR_SIDE_HOUSE_V := { "v2": [Color(0.74, 0.40, 0.30), Color(0.82, 0.52, 0.38)], "v3": [Color(0.96, 0.96, 0.94), Color(0.90, 0.92, 0.95)] }   ## 2번 벽돌 가게, 3번 흰 벽
-const COLOR_SIDE_ROOF_V := { "v2": Color(0.86, 0.42, 0.22), "v3": Color(0.20, 0.32, 0.62) }
+	"v2_mid": Color(0.58, 0.72, 0.40), "v3_mid": Color(0.80, 0.76, 0.56), "gap_mid_to_sea": Color(0.66, 0.74, 0.46), "gap_mid_from_sea": Color(0.66, 0.74, 0.46),
+	# U15 주택가 (잔디 바탕, 먼 지붕) · 고속도로 (논밭, 넓은 하늘, 진한 아스팔트)
+	"s1_sky": Color(0.46, 0.68, 0.94), "s1_mountain": Color(0.58, 0.46, 0.46), "s1_far": Color(0.66, 0.60, 0.56), "s1_mid": Color(0.46, 0.70, 0.36),
+	"s1_road": Color(0.36, 0.36, 0.40), "s1_front_1": Color(0.40, 0.66, 0.30), "s1_front_2": Color(0.40, 0.66, 0.30),
+	"h1_sky": Color(0.54, 0.76, 0.98), "h1_mountain": Color(0.40, 0.50, 0.62), "h1_far": Color(0.56, 0.66, 0.40), "h1_mid": Color(0.70, 0.74, 0.36),
+	"h1_road": Color(0.30, 0.30, 0.34), "h1_front_1": Color(0.56, 0.64, 0.30), "h1_front_2": Color(0.56, 0.64, 0.30) }
+const COLOR_SIDE_HOUSE_V := { "v2": [Color(0.74, 0.40, 0.30), Color(0.82, 0.52, 0.38)], "v3": [Color(0.96, 0.96, 0.94), Color(0.90, 0.92, 0.95)],   ## 2번 벽돌 가게, 3번 흰 벽
+	"s1": [Color(0.96, 0.78, 0.80), Color(0.70, 0.84, 0.96), Color(0.98, 0.90, 0.60), Color(0.74, 0.90, 0.74), Color(0.86, 0.78, 0.96)] }   ## U15 주택가 색색 집
+const COLOR_SIDE_ROOF_V := { "v2": Color(0.86, 0.42, 0.22), "v3": Color(0.20, 0.32, 0.62), "s1": Color(0.36, 0.34, 0.40) }
 const COLOR_SIDE_TREE := Color(0.26, 0.50, 0.24)   ## 도형 사이 구간: 나무
 ## 지나가는 차 [초안]: 종류 (그림 이름) → [자기 배수, 뽑기 무게, 도형 크기, 도형 색]. 위쪽 차선 (바퀴 바닥 = 길 숫자 wheel_y_pass), 우리 트럭보다 먼저 그림 (우리 바퀴 안 가림)
 const SIDE_PASSERS := {

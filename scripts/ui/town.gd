@@ -921,6 +921,8 @@ func _process(delta: float) -> void:
 
 ## 큰 운전 화면 트럭 탭: 그 트럭을 운전 장면에 (작은 창은 늘 본차)
 func pick_truck(i: int) -> void:
+	if side and clampi(i, 0, trucks.size() - 1) != view_truck:   # U15: 다른 트럭 = 그 트럭 노선 조각으로 바로 (물류센터를 기다리지 않음)
+		side.cut()
 	view_truck = clampi(i, 0, trucks.size() - 1)
 	for j in truck_tabs.size():
 		truck_tabs[j].set_pressed_no_signal(j == view_truck)

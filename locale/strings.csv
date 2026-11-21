@@ -587,6 +587,8 @@ SHOP_TAB_BOOKS,장부,Books
 SIDE_VILLAGE_1,벚꽃 주택 골목,Blossom Lane
 SIDE_VILLAGE_2,읍내 상점가,Market Street
 SIDE_VILLAGE_3,바닷가 어촌,Seaside Village
+SIDE_VILLAGE_S1,주택가,Suburbs
+SIDE_VILLAGE_H1,고속도로,Highway
 DRIVE_FUEL_BUBBLE,주유 중,Refueling
 DRIVE_FUEL_PAID,-%s원,-₩%s
 DRIVE_FUEL_DEBT,외상 %s원,Unpaid ₩%s
