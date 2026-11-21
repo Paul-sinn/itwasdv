@@ -11,11 +11,11 @@ local byte, char, floor = string.byte, string.char, math.floor
 -- 층 그림 (원본 이름 = PixelLab 결과 px/pl_<이름>.png). 결과 파일 이름이 다른 것만 OUT_NAME에
 L.LAYERS = {
   "v1_sky", "v1_mountain", "v3_sea", "v1_far", "v2_far", "v3_far",
-  "v1_mid", "v2_mid", "v3_mid", "gap_mid_to_sea", "gap_mid_from_sea",
+  "v1_mid", "v2_mid", "v3_mid", "gap_mid_to_sea", "gap_mid_from_sea", "gap_mid_to_v2", "gap_mid_from_v2",
   "v1_row_1", "v1_row_2", "v1_row_3", "v1_row_4", "v1_row_5",
   "v2_row_1", "v2_row_2", "v2_row_3", "v2_row_4", "v2_row_5",
   "v3_row_1", "v3_row_2", "v3_row_3", "v3_row_4", "v3_row_5",
-  "gap_row_1", "gap_row_2", "gap_row_3",
+  "gap_row_1", "gap_row_2", "gap_row_3", "depot_row",
   "v1_front_1", "v1_front_2", "v2_front_1", "v2_front_2", "v3_front_1", "v3_front_2", "gap_front_1",
   "v1_road",
 }

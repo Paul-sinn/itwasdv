@@ -26,6 +26,7 @@ return {
   gap_row_1 = { ends = G, doors = {} },
   gap_row_2 = { ends = G, doors = {} },
   gap_row_3 = { ends = G, doors = {} },
+  depot_row = { ends = G, doors = {}, dock = { 245 } },   -- 열린 셔터 안쪽 x 195~295의 가운데
   truck = { logo = { 6, 5, 36, 21 } },        -- 화물칸 옆 평평한 면 안쪽
   rival_truck = { logo = { 5, 4, 41, 20 } },
   poster_big = { logo = { 2, 4, 15, 11 } },    -- 종이 안쪽 (위 가운데 핀 아래)
@@ -34,6 +35,7 @@ return {
     coords = "doors·cat·laundry·board 등은 그 조각 그림 안의 칸. 캔버스 y = 조각 y + 그 값",
     doors = "{문 가운데 x, 문 아래 y}. 눈으로 읽음 ±1~2칸",
     spots = "{그림 왼쪽 x, 발 줄 y}: 낱개 그림의 맨 아래 줄을 그 y에. <이름>_behind = true면 집 줄 그림보다 먼저(뒤에) 그림",
+    dock = "depot_row의 {x, ...}: 트럭이 설 자리 = 열린 셔터 가운데 x (그 조각 그림 안의 칸). 눈으로 읽음 ±1~2칸",
     cap = "담 끝 조각(v1~3_cap)은 마을 ↔ 사이 구간 경계에 가운데를 맞추고 아래 끝을 cap_bottom에 (y = cap_bottom − h)",
     wheels = "wheel_y_* = 차 그림 맨 아래 줄(바퀴 바닥)의 캔버스 y. road_bottom = 길 그림 바로 아래 첫 줄 = 앞쪽 층 y",
   },
