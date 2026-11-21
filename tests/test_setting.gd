@@ -398,3 +398,41 @@ func _has_error(bb: Balance, part: String) -> bool:
 		if e.contains(part):
 			return true
 	return false
+
+
+## v11 C3 ①: 옵션 없음 = 0, 고르는 중이 아니면 "new" 없음 / 잡옵만 = 0
+func test_income_gain_none_and_junk() -> void:
+	var s := _game(0)
+	check_eq(Setting.income_gain(s, b, 0, "cargo_box"), { "now": 0.0 }, "옵션 없음 → now 0, new 없음")
+	s.truck(0).part("cargo_box")["lines"] = ["junk_ride", "junk_radio"]
+	check_eq(Setting.income_gain(s, b, 0, "cargo_box"), { "now": 0.0 }, "잡옵만 → 0")
+
+
+## v11 C3 ②: 속도·적재량 한 줄 (+0, 동네, 등급 0) = 손으로 계산한 값.
+## 한 바퀴 = 싣기 10 + 도로 12000 ÷ 출력 100 ÷ (1 + 속도) + 20건 × (1 + 적재량) × 정차 0.5. 시간당 ∝ 건수 ÷ 한 바퀴 초
+func test_income_gain_hand_values() -> void:
+	var s := _game(0)
+	var lap := func(sp: float, cg: float) -> float: return 10.0 + 120.0 / (1.0 + sp) + 20.0 * (1.0 + cg) * 0.5
+	s.truck(0).part("ecu")["lines"] = ["speed"]   # 등급 0 속도 3%
+	var want_speed: float = lap.call(0.0, 0.0) / lap.call(0.03, 0.0) - 1.0   # 140 ÷ 136.50… − 1 = +2.56%
+	check_near(Setting.income_gain(s, b, 0, "ecu")["now"], want_speed, 1e-9, "속도 3%% → +%.2f%%" % (want_speed * 100.0))
+	s.truck(0).part("cargo_box")["lines"] = ["cargo"]   # 등급 0 적재량 3.5%
+	var base: float = 20.0 * 1.03 / lap.call(0.03, 0.0)   # 기준 = 적재함 줄을 뺀 상태 (ECU 속도는 그대로)
+	var want_cargo: float = 20.0 * 1.035 * 1.03 / lap.call(0.03, 0.035) / base - 1.0
+	check_near(Setting.income_gain(s, b, 0, "cargo_box")["now"], want_cargo, 1e-9, "적재량 3.5%% → +%.2f%%" % (want_cargo * 100.0))
+	note("손 계산: 속도 3%% → +%.3f%%, 적재량 3.5%% → +%.3f%%" % [want_speed * 100.0, want_cargo * 100.0])
+
+
+## v11 C3 ③: 고르는 중이면 new가 있고, 새 것을 고른 뒤 now = 그 값. 부르기만 해서는 상태가 안 바뀜
+func test_income_gain_pending() -> void:
+	var s := _game(0)
+	var p := s.truck(0).part("ecu")
+	p["lines"] = ["speed"]
+	p["pending"] = { "grade": 1, "lines": ["speed", "overboost"] }
+	var g := Setting.income_gain(s, b, 0, "ecu")
+	check(g.has("new") and g["new"] > g["now"] and g["now"] > 0.0, "고르는 중: new > now > 0 (%s)" % [g])
+	check_eq([p["grade"], p["lines"], p["pending"]], [0, ["speed"], { "grade": 1, "lines": ["speed", "overboost"] }], "부른 뒤 상태 그대로")
+	Setting.choose(s, 0, "ecu", true)
+	var after := Setting.income_gain(s, b, 0, "ecu")
+	check(not after.has("new"), "고른 뒤 new 없음")
+	check_near(after["now"], g["new"], 1e-12, "고른 뒤 now = 고르기 전 new")
