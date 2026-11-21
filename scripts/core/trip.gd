@@ -35,6 +35,10 @@
 ## v9c 노선 스위치 "auto"(기본) / "city" / "long": 자동이면 바퀴 출발 때 route_income이 큰 노선 (장거리가 잠겼으면 시내)
 ## v7a 회사: 번 돈(배송 1건 돈·팁)마다 직원 몫(보조 트럭만, × staff_share)·세금(× 세율)을 반올림해 떼고 나머지가 내 돈 (_split).
 ##   오늘 집계(state.today_*)에 번 돈·직원 몫·세금을 더함. 배송 경험치는 내 트럭만 (대리점이면 시내 경험치), 보조 트럭 0
+## v11 C4 주유소: 켜 둔 동안 배송 1건은 기름값을 안 뺀 돈(예전 내 돈 + 그 건의 기름값 _fuel)이 들어오고, 그 기름값은 state.fuel_due(모든 트럭 합)에 쌓임.
+##   내 트럭이 fuel_every_laps 바퀴를 끝낼 때마다(바퀴 끝, 짐 싣기 전) fuel_due를 돈에서 냄 (_fuel_stop). 모자라면 있는 만큼, 나머지는 외상(state.fuel_debt).
+##   외상이 있으면 들어오는 배달 돈(배송·팁·꺼둔 동안)은 외상부터 갚음 (_take_in). 그래서 늘 (돈 − fuel_due) = 예전 식의 돈 → 총액 같음.
+##   직원 몫·세금·번 돈·오늘 집계·시간당 수입·꺼둔 동안 수익은 예전 그대로 (기름값을 뺀 순수익 기준)
 extends RefCounted
 
 const Company = preload("res://scripts/core/company.gd")
@@ -255,7 +259,11 @@ static func hourly_net(b: Balance, s: GameState, i: int) -> float:
 ##     연속 배송(v9c)으로 앞 집에서 같이 배송된 건은 "chain": true 가 더 붙음 (house = 그 옆집 자기 번호, 트럭은 house − 1 앞에 서 있음. 같은 때)
 ##   { "type": "spare" } (바로 앞 배송에서 나옴)
 ##   { "type": "tip", "pay": int, "gross": int } (바로 앞 배송에서 나옴. 돈은 이미 더해짐. 순서: parcel → spare(있으면) → tip(있으면))
-##   pay = 내 돈으로 들어온 금액 (직원 몫·세금 뗀 뒤), gross = 번 돈
+##   pay = 들어온 금액 (직원 몫·세금 뗀 뒤. 배송은 기름값을 안 뺀 금액, v11 C4), gross = 번 돈 (예전과 같음: 기름값·정비비 뺀 단가)
+##   배송의 "fuel" = 그 건 기름값 (fuel_due에 쌓인 것. pay − fuel = 예전 식 내 돈)
+##   외상이 있어 그 돈에서 먼저 갚았으면 "repaid": 갚은 금액 이 더 붙음 (돈에 더해진 것 = pay − repaid)
+##   { "type": "fuel", "kind": "fuel", "paid": int, "left": int } (v11 C4: 내 트럭 i = 0의 fuel_every_laps번째 바퀴 끝, 짐 싣기 전.
+##     paid = 돈에서 낸 기름값, left = 남은 외상 (= 그 뒤 fuel_due). 새 바퀴 이벤트(incident·boost)보다 먼저)
 ##   { "type": "boost" } (새 바퀴를 출발할 때 오버부스트가 걸림)
 ##   { "type": "incident", "kind": "flat"/"drowsy", "seconds": float } (v9c: 새 바퀴를 출발할 때 돌발 상황이 걸림. 둘 다면 2개, boost보다 먼저.
 ##     실제로 서는 때는 그 바퀴 복귀 길 한가운데 = lap_stop_progress가 n + 0.5에 머무는 동안)
@@ -292,7 +300,7 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 	var tip_p := tip_chance(b, state, i)
 	var vip_p: float = b.special["vip"]["share"] if t.star >= b.special["vip"]["unlock_star"] else 0.0
 	var large_p: float = b.special["large"]["share"] if t.star >= b.special["large"]["unlock_star"] else 0.0
-	var money_of := {}   # 배수 → [1건 번 돈, 그 _split, 팁 번 돈, 그 _split] (이번 호출 안에서 같은 배수는 한 번만 계산)
+	var money_of := {}   # 배수 → [1건 번 돈, 그 _split, 팁 번 돈, 그 _split, 1건 기름값] (이번 호출 안에서 같은 배수는 한 번만 계산)
 	var xp := _xp_per_parcel(b, state, i)
 	var boost_chance := minf(Setting.total(b, t, "overboost"), 1.0)
 	var drive := _drive_at(b, state, i, t.star, t.boost_lap)
@@ -314,12 +322,14 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 			if not money_of.has(mult):
 				var pay_g := _pay(b, state, i, mult)
 				var tip_g := _tip(b, state, i, mult)
-				money_of[mult] = [pay_g, _split(b, state, i, pay_g), tip_g, _split(b, state, i, tip_g)]
+				money_of[mult] = [pay_g, _split(b, state, i, pay_g), tip_g, _split(b, state, i, tip_g), _fuel(b, state, i, mult)]
 			var m: Array = money_of[mult]
-			_earn(state, m[0], m[1])
+			var repaid := _earn(state, m[0], m[1], m[4])
 			state.parcels_total += 1
 			Driver.add_xp(state, b, xp)
-			var e := { "type": "parcel", "pay": m[1][2], "gross": m[0], "house": k - 1, "kind": kind, "rush": rush }
+			var e := { "type": "parcel", "pay": m[1][2] + m[4], "fuel": m[4], "gross": m[0], "house": k - 1, "kind": kind, "rush": rush }
+			if repaid > 0:
+				e["repaid"] = repaid
 			if _chained(t, k):
 				e["chain"] = true
 			events.append(e)
@@ -329,12 +339,17 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 				state.spares += 1
 				events.append({ "type": "spare" })
 			if tip_p > 0.0 and Enhance.random01(rng) < tip_p:
-				_earn(state, m[2], m[3])
+				var tip_repaid := _earn(state, m[2], m[3])
 				Stats.add(state, "tips", 1)
-				events.append({ "type": "tip", "pay": m[3][2], "gross": m[2] })
+				var te := { "type": "tip", "pay": m[3][2], "gross": m[2] }
+				if tip_repaid > 0:
+					te["repaid"] = tip_repaid
+				events.append(te)
 		elif t.lap_clock >= _lap_end(t, load_s, places, drive, stop):
 			t.lap_clock -= _lap_end(t, load_s, places, drive, stop)
 			t.lap_delivered = 0
+			if i == 0:
+				_fuel_stop(state, b, events)
 			_start_lap(state, b, i, rng, events)
 			n = t.lap_cargo
 			per_stop = _route(b, state, i)["boxes_per_stop"]
@@ -353,8 +368,10 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 
 ## 꺼둔 동안을 상태에 반영(모든 트럭 + 기업 계약)하고 돌려준다:
 ##   { "money": int, "staff": int, "tax": int, "parcels": int, "spares": int, "hours": float, "xp": int, "full": bool, "ignored": bool,
-##     "contract": int }
+##     "contract": int, "debt_paid": int }
 ##   꺼둔 초 < offline.ignore_under_seconds(3분)면 아무것도 안 함: ignored = true, 나머지 0 (시계가 거꾸로 간 음수도)
+##   v11 C4: 기름값은 예전처럼 뺀 순수익 (fuel_due 안 쌓임). 외상(fuel_debt)이 있으면 트럭 돈에서 먼저 갚음 = debt_paid
+##   (money는 예전과 같은 번 내 돈. 실제로 돈에 더해진 것 = money − debt_paid)
 ##   시간 = min(꺼둔 초 ÷ 3600, 창고 시간). full = 창고 시간에 닿음
 ##   번 돈 = 트럭마다 floor(시간당 수입 × 시간 × 야간팀 비율) (시간당 수입은 오버부스트·팁·대형·VIP 평균, 능력치 포함. 급송 없음)
 ##   → 트럭마다 직원 몫·세금을 켜 둔 때와 같은 비율로 떼고(_split) 합. money = 내 돈 합, staff·tax = 뗀 합. 오늘 집계에도 더함
@@ -368,7 +385,7 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 static func apply_offline(state: GameState, b: Balance, seconds_away: float) -> Dictionary:
 	if seconds_away < b.offline_ignore_under_seconds:
 		return { "money": 0, "staff": 0, "tax": 0, "parcels": 0, "spares": 0, "hours": 0.0, "xp": 0, "full": false, "ignored": true,
-				"contract": 0 }
+				"contract": 0, "debt_paid": 0 }
 	var cap := Depot.cap_hours(b, state)
 	var rate := Depot.rate(b, state)
 	var hours := minf(seconds_away / Economy.SECONDS_PER_HOUR, cap)
@@ -377,12 +394,13 @@ static func apply_offline(state: GameState, b: Balance, seconds_away: float) -> 
 	var tax := 0
 	var parcels := 0
 	var xp := 0
+	var debt_paid := 0
 	for i in state.trucks.size():
 		var v: Array = _as_route(state, i, _next_lap_route(b, state, i), func(): return [hourly_income(b, state, i),
 				cargo(b, state, i) * Economy.SECONDS_PER_HOUR / avg_lap_seconds(b, state, i), _xp_per_parcel(b, state, i)])
 		var gross := floori(v[0] * hours * rate)
 		var parts := _split(b, state, i, gross)
-		_earn(state, gross, parts)
+		debt_paid += _earn(state, gross, parts)
 		staff += parts[0]
 		tax += parts[1]
 		money += parts[2]
@@ -401,7 +419,7 @@ static func apply_offline(state: GameState, b: Balance, seconds_away: float) -> 
 	Driver.add_xp(state, b, xp)
 	Weekly.add_parcels(state, b, parcels)
 	return { "money": money, "staff": staff, "tax": tax, "parcels": parcels, "spares": spares, "hours": hours, "xp": xp,
-			"full": hours >= cap, "ignored": false, "contract": con[0] }
+			"full": hours >= cap, "ignored": false, "contract": con[0], "debt_paid": debt_paid }
 
 
 ## 속도 = 출력 × (1 + 이동 속도 % [+ 장거리 속도 %: 장거리 바퀴만]). %끼리 더함
@@ -467,11 +485,43 @@ static func _route(b: Balance, s: GameState, i: int) -> Dictionary:
 
 ## 단가 × mult(대형·VIP·급송)인 배송 1건 돈. 기름값·정비비는 그 단가의 %
 static func _pay(b: Balance, s: GameState, i: int, mult: float) -> int:
-	var t := s.truck(i)
-	var f := minf(Setting.total(b, t, "fuel_cut"), b.fuel_cut_cap)
-	var m := minf(Setting.total(b, t, "maint_cut"), b.maint_cut_cap)   # 정비비 감소 (타이어·휠, v7a)
+	var m := minf(Setting.total(b, s.truck(i), "maint_cut"), b.maint_cut_cap)   # 정비비 감소 (타이어·휠, v7a)
 	var u := roundi(_unit(b, s, i) * mult)
-	return u - roundi(u * b.fuel_rate * (1.0 - f)) - roundi(u * b.maint_rate * (1.0 - m))
+	return u - _fuel(b, s, i, mult) - roundi(u * b.maint_rate * (1.0 - m))
+
+
+## 단가 × mult인 배송 1건의 기름값 = round(그 단가 × fuel_rate × (1 − min(기름값 절감 합, fuel_cut_cap))). _pay가 빼는 값 그대로
+static func _fuel(b: Balance, s: GameState, i: int, mult: float) -> int:
+	var f := minf(Setting.total(b, s.truck(i), "fuel_cut"), b.fuel_cut_cap)
+	return roundi(roundi(_unit(b, s, i) * mult) * b.fuel_rate * (1.0 - f))
+
+
+## 트럭 0이 이번 바퀴를 포함해 몇 바퀴 뒤 끝에서 주유하나 (1 = 이번 바퀴 끝, v11 C4. 화면이 주유소 조각을 미리 깔 때)
+static func laps_to_fuel(b: Balance, s: GameState) -> int:
+	return maxi(1, b.fuel_every_laps - s.fuel_laps)
+
+
+## 주유 (v11 C4): 트럭 0의 바퀴 끝마다 부름. fuel_every_laps번째면 fuel_due를 돈에서 냄 (돈이 모자라면 있는 만큼, 나머지는 외상).
+## 돈은 0 아래로 안 감. 이벤트 { "type": "fuel", "kind": "fuel", "paid", "left" }
+static func _fuel_stop(s: GameState, b: Balance, events: Array) -> void:
+	s.fuel_laps += 1
+	if s.fuel_laps < b.fuel_every_laps:
+		return
+	s.fuel_laps = 0
+	var paid := clampi(s.fuel_due, 0, maxi(s.money, 0))
+	s.money -= paid
+	s.fuel_due -= paid
+	s.fuel_debt = s.fuel_due
+	events.append({ "type": "fuel", "kind": "fuel", "paid": paid, "left": s.fuel_debt })
+
+
+## 들어온 배달 돈 amount를 상태에: 외상(fuel_debt)부터 갚고 나머지를 돈에. 갚은 금액을 돌려줌
+static func _take_in(s: GameState, amount: int) -> int:
+	var repaid := clampi(s.fuel_debt, 0, maxi(amount, 0))
+	s.fuel_debt -= repaid
+	s.fuel_due -= repaid
+	s.money += amount - repaid
+	return repaid
 
 
 ## 단가 × mult인 배송의 팁 = round(그 단가 × tip_rate)
@@ -499,13 +549,16 @@ static func _split(b: Balance, s: GameState, i: int, gross: int) -> Array:
 	return [staff, tax, gross - staff - tax]
 
 
-## 번 돈 gross와 그 _split을 상태에: 내 돈 + 오늘 집계 + 통계 "번 돈"
-static func _earn(s: GameState, gross: int, parts: Array) -> void:
+## 번 돈 gross와 그 _split을 상태에: 내 돈 + 오늘 집계 + 통계 "번 돈". fuel(v11 C4, 켜 둔 동안 배송만) = 안 뺀 기름값:
+## fuel_due에 쌓고 내 돈과 같이 들어옴. 외상이 있으면 들어온 돈에서 먼저 갚음 (_take_in). 갚은 금액을 돌려줌
+static func _earn(s: GameState, gross: int, parts: Array, fuel := 0) -> int:
 	Stats.add(s, "money_earned", gross)
-	s.money += parts[2]
+	s.fuel_due += fuel
+	var repaid := _take_in(s, parts[2] + fuel)
 	s.today_sales += gross
 	s.today_staff += parts[0]
 	s.today_tax += parts[1]
+	return repaid
 
 
 ## 배송 1건 경험치: 내 트럭만 (보조 트럭 0). 노선에 xp_per_parcel이 있으면 그것 (장거리), 없으면 대리점이면 시내 경험치

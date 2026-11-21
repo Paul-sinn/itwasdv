@@ -47,7 +47,7 @@ func _sum(events: Array, type: String) -> int:
 	var n := 0
 	for e in events:
 		if e["type"] == type:
-			n += e["pay"]
+			n += old_pay(e)
 	return n
 
 
@@ -158,7 +158,7 @@ func test_nego() -> void:
 	check_eq(Trip.parcel_pay(b, s20, 0), 2250, "협상 20: 3000 − 600 − 150 = 2250 = 1875 × 1.2")
 	check_eq(Trip.tip_pay(b, s20, 0), 3000, "협상 20: 팁도 단가 3000 × 1.0")
 	var ev := Trip.advance(s20, b, 0, 200.0, _rng(4))
-	var pays := ev.filter(func(e): return e["type"] == "parcel").map(func(e): return e["pay"])
+	var pays := ev.filter(func(e): return e["type"] == "parcel").map(func(e): return old_pay(e))
 	check(not pays.is_empty() and pays.all(func(x): return x == 2250), "advance 배송 돈이 2250이 아님: %s" % [pays])
 	note("협상 0~20: 1건 돈과 1875 × (1 + 협상) 차이 최대 %.2f원" % worst)
 
@@ -172,7 +172,7 @@ func test_kind_tips() -> void:
 		s.weekly_done = true   # 10만 건이면 주간 목표(6만 건) 보상 돈이 섞여서 (v7-bal)
 		var rng := _rng(77)
 		var events := []
-		var money0 := s.money
+		var money0 := net_money(s)
 		var parcels := 0
 		while parcels < 100000:   # 한 바퀴씩 (세는 것은 그 바퀴 이벤트만: 전체를 매번 다시 세면 느림)
 			var ev := Trip.advance(s, b, 0, Trip.lap_seconds(b, s, 0), rng)
@@ -183,7 +183,7 @@ func test_kind_tips() -> void:
 		check_near(rate, c[1], 0.01, "%s: 팁 비율 (%d건 중 %d번)" % [c[0], parcels, tips])
 		var tip_pays := events.filter(func(e): return e["type"] == "tip").map(func(e): return e["pay"])
 		check(tip_pays.all(func(x): return x == c[2]), "%s: 팁이 %d원이 아님" % [c[0], c[2]])
-		check_eq(s.money - money0, _sum(events, "parcel") + _sum(events, "tip"), "%s: 늘어난 돈 = 배송 + 팁" % [c[0]])
+		check_eq(net_money(s) - money0, _sum(events, "parcel") + _sum(events, "tip"), "%s: 늘어난 돈 = 배송 + 팁 (기름값 뺀 예전 식)" % [c[0]])
 		var bad_order := 0
 		for k in events.size():
 			if events[k]["type"] == "tip":

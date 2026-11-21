@@ -116,8 +116,8 @@ func test_special_pay() -> void:
 					parcels += 1
 					last_kind = e["kind"]
 					seen[last_kind] = true
-					if e["pay"] != want[last_kind][0]:
-						bad.append([last_kind, e["pay"]])
+					if old_pay(e) != want[last_kind][0]:
+						bad.append([last_kind, old_pay(e)])
 				elif e["type"] == "tip" and e["pay"] != want[last_kind][1]:
 					bad.append([last_kind, "팁", e["pay"]])
 		check_eq(seen.keys().size(), 3, "%s: 보통·대형·VIP 다 나옴" % [c[0]])
@@ -192,8 +192,8 @@ func test_rush() -> void:
 				p0.append(e)
 	var first := p0.slice(0, 50)
 	var after := p0.slice(50)
-	check(first.all(func(e): return e["rush"] and e["pay"] == 3750), "트럭 0 처음 50건이 급송 3750원이 아님: %s" % [first.map(func(e): return e["pay"])])
-	check(after.all(func(e): return not e["rush"] and e["pay"] == 1875), "51번째부터 보통이 아님: %s" % [after.map(func(e): return e["pay"])])
+	check(first.all(func(e): return e["rush"] and old_pay(e) == 3750), "트럭 0 처음 50건이 급송 3750원이 아님: %s" % [first.map(func(e): return old_pay(e))])
+	check(after.all(func(e): return not e["rush"] and old_pay(e) == 1875), "51번째부터 보통이 아님: %s" % [after.map(func(e): return old_pay(e))])
 	check_eq(Rush.parcels_left(s), 0, "급송 다 씀")
 	# 급송이 남은 동안 시계가 안 감
 	var g := _game(0)
@@ -277,7 +277,7 @@ func test_weekly() -> void:
 	var reward := floori(Company.hourly_net(b100, w) * 6.0)
 	check_eq(Weekly.reward_money(b100, w), reward, "reward_money = floor(시간당 내 돈 × 6) (v9 ⑪)")
 	check(reward > 0, "하루치 보상이 0원")
-	var money0 := w.money
+	var money0 := net_money(w)
 	var earned := 0
 	var parcels := 0
 	var done := []
@@ -285,10 +285,10 @@ func test_weekly() -> void:
 	while parcels < 300:
 		for e in Trip.advance(w, b100, 0, 10.0, r):
 			parcels += 1 if e["type"] == "parcel" else 0
-			earned += e["pay"] if e["type"] == "parcel" or e["type"] == "tip" else 0
+			earned += old_pay(e) if e["type"] == "parcel" or e["type"] == "tip" else 0
 		done.append_array(w.take_events().filter(func(e): return e["type"] == "weekly_done"))
 	check_eq(done, [{ "type": "weekly_done", "money": reward, "xp": 2000 }], "알림 한 번 (돈 = 하루치)")
-	check_eq([w.money - money0, Weekly.is_done(w)], [earned + reward, true], "돈 = 배송·팁 + 하루치, 달성")
+	check_eq([net_money(w) - money0, Weekly.is_done(w)], [earned + reward, true], "돈 = 배송·팁 + 하루치, 달성 (기름값 뺀 예전 식)")
 	check_eq(_total_xp(w) - xp0, parcels * 10 + 2000, "경험치 = 배송 × 10 + 2000")
 	# 같은 주 다른 날 tick: 그대로
 	Master.tick(w, b100, MON_1123 - 1, _rng(10))

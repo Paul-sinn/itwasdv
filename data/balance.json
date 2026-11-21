@@ -9,7 +9,8 @@
     "fuel_rate": 0.2,
     "maint_rate": 0.05,
     "tip_base_chance": 0.02,
-    "tip_rate": 1.0
+    "tip_rate": 1.0,
+    "fuel_every_laps": 3
   },
   "engine": {
     "max_star": 30,

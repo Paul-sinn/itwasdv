@@ -29,3 +29,13 @@ func note(text: String) -> void:
 func real_balance_dict() -> Dictionary:
 	var f := FileAccess.open("res://data/balance.json", FileAccess.READ)
 	return JSON.parse_string(f.get_as_text())
+
+
+## v11 C4 주유소: 예전 식의 내 돈 = 돈 − 아직 안 낸 기름값 (켜 둔 동안 배송 돈에 기름값이 들어 있다가 주유 때 빠지므로)
+func net_money(s) -> int:
+	return s.money - s.fuel_due
+
+
+## v11 C4: 배송·팁 이벤트의 예전 식 돈 = pay − 그 건 기름값 (팁은 기름값 없음)
+func old_pay(e: Dictionary) -> int:
+	return e["pay"] - e.get("fuel", 0)

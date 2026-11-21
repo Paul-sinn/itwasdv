@@ -53,6 +53,7 @@ var fuel_rate: float            ## 기름값 = 단가의 몇 % (0.1 = 10%)
 var maint_rate: float           ## 정비비 = 단가의 몇 %
 var tip_base_chance: float      ## 배송 1건마다 팁이 나올 기본 확률 (친절 포인트가 더해짐)
 var tip_rate: float             ## 팁 = (협상이 적용된) 단가 × tip_rate. 기름값·정비비 안 뗌
+var fuel_every_laps: int       ## 주유: 내 트럭이 이 바퀴 수를 끝낼 때마다 쌓인 기름값(GameState.fuel_due)을 한꺼번에 냄 (v11 C4)
 
 # --- engine ---
 var max_star: int               ## 최대 강화 단계
@@ -226,6 +227,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.maint_rate = float(trip["maint_rate"])
 	b.tip_base_chance = float(trip["tip_base_chance"])
 	b.tip_rate = float(trip["tip_rate"])
+	b.fuel_every_laps = int(trip["fuel_every_laps"])
 	b.max_star = int(engine["max_star"])
 	b.base_power = int(engine["base_power"])
 	b.power_gain = PackedInt64Array(engine["power_gain"])
@@ -389,6 +391,7 @@ static func validate(d: Dictionary) -> PackedStringArray:
 			errs.append("trip: 배송 1건 돈 = %d (기름값·정비비가 단가보다 큼. 0 이상이어야 함)" % pay)
 	var tip_ok := _check_number(trip, "trip", "tip_base_chance", errs, "0~1 사이여야 함", rate)
 	_check_number(trip, "trip", "tip_rate", errs, "0 이상이어야 함", func(v): return v >= 0.0)
+	_check_number(trip, "trip", "fuel_every_laps", errs, "1 이상의 정수여야 함", whole_pos)
 	_validate_abilities(abilities, float(trip["tip_base_chance"]) if tip_ok else 0.0, errs)
 
 	# --- offline ---
