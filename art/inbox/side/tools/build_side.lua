@@ -10,9 +10,10 @@ local t0 = os.clock()
 local ROAD_Y = 185  -- 길 그림 맨 위 = 원본 y 645 × 0.2871
 
 local function layer_of(n)
-  if n == "v1_sky" then return "sky" end
-  if n == "v1_mountain" or n == "v3_sea" then return "far_bg" end
-  if n == "v1_road" then return "road" end
+  if n:match("_sky$") then return "sky" end
+  if n:match("_mountain$") or n == "v3_sea" then return "far_bg" end
+  if n:match("_road$") then return "road" end
+  if n:match("_stop_") then return "row" end   -- 고속도로 서는 곳 (휴게소·물류 창고)
   return n:match("_(far)$") or n:match("(mid)") or n:match("(front)") or n:match("(row)")
 end
 
@@ -22,9 +23,9 @@ local function finish(src_name, extra)
   local out_name = L.OUT_NAME[src_name] or src_name
   local o = {
     name = out_name, pl = app.fs.joinPath(PX, "pl_" .. src_name .. ".png"),
-    src = app.fs.joinPath(L.SRC, src_name .. ".png"), pal = pal,
+    src = L.SRC_FILE[src_name] and app.fs.joinPath(L.SIDE, L.SRC_FILE[src_name]) or app.fs.joinPath(L.SRC, src_name .. ".png"), pal = pal,
     out = app.fs.joinPath(L.OUT, out_name .. ".png"), trim = "rows",
-    edges = src_name ~= "v1_road",  -- 끝 칸 그늘 고치기 (길은 원래 이음새가 맞고, 고치면 아스팔트에 띠가 생겨서 뺌)
+    edges = layer_of(src_name) ~= "road",  -- 끝 칸 그늘 고치기 (길은 원래 이음새가 맞고, 고치면 아스팔트에 띠가 생겨서 뺌)
   }
   for k, v in pairs(extra or {}) do o[k] = v end
   local info = L.finish(o)
@@ -42,34 +43,66 @@ for _, n in ipairs(L.LAYERS) do
 end
 
 -- 길 재기 (길 그림 안 줄 번호 → 캔버스 y = ROAD_Y + 줄)
-local road = R.road.img
-local asph = {}
-for y = 0, road.h - 1 do
-  local dark, bright = 0, 0
-  for x = 0, road.w - 1 do
-    local i = y * road.w + x + 1
-    local _, s, v = L.hsv(road.r[i], road.g[i], road.b[i])
-    if s < 0.35 and v < 0.5 then dark = dark + 1 end
-    if v > 0.8 and s < 0.35 then bright = bright + 1 end
+local function measure_road(name)
+  local road = R[name].img
+  local asph = {}
+  for y = 0, road.h - 1 do
+    local dark, bright = 0, 0
+    for x = 0, road.w - 1 do
+      local i = y * road.w + x + 1
+      local _, s, v = L.hsv(road.r[i], road.g[i], road.b[i])
+      if s < 0.35 and v < 0.5 then dark = dark + 1 end
+      if v > 0.8 and s < 0.35 then bright = bright + 1 end
+    end
+    asph[y] = { dark = dark / road.w, bright = bright / road.w }
   end
-  asph[y] = { dark = dark / road.w, bright = bright / road.w }
+  -- 점선 줄 = 어두운 칸도 25% 넘는 줄(점선 사이 아스팔트) 중 가장 밝은 줄 (꽉 찬 흰 선·연석 줄은 어두운 칸이 없어 빠짐)
+  local dash, best = nil, -1
+  for y = 0, road.h - 1 do
+    if asph[y].dark > 0.25 and asph[y].bright < 0.95 and asph[y].bright > best then best, dash = asph[y].bright, y end
+  end
+  -- 아스팔트 = 점선 줄에서 위아래로 어두운 줄(60% 넘음, 점선 바로 옆 줄은 25%)이 이어지는 데까지 (연석·가장자리 흰 선에서 멈춤)
+  local function asphaltish(y) return asph[y].dark > 0.6 or (math.abs(y - dash) <= 1 and asph[y].dark > 0.25) end
+  local a_top, a_bot = dash, dash
+  while a_top > 0 and asphaltish(a_top - 1) do a_top = a_top - 1 end
+  while a_bot < road.h - 1 and asphaltish(a_bot + 1) do a_bot = a_bot + 1 end
+  local rd = {
+    road_y = ROAD_Y, asphalt_top = ROAD_Y + a_top, asphalt_bottom = ROAD_Y + a_bot, dash_y = ROAD_Y + dash,
+    road_bottom = ROAD_Y + road.h,  -- 길 그림 바로 아래 첫 줄 = 앞쪽 층 맨 위
+  }
+  rd.wheel_y_own = rd.asphalt_bottom - 3   -- 아래 차선 (점선과 아스팔트 아래 끝 사이, 아래 끝에서 3칸 위)
+  rd.wheel_y_pass = rd.dash_y - 2          -- 위 차선 (점선 바로 위)
+  local prof = {}
+  for y = 0, road.h - 1 do prof[#prof + 1] = string.format("%d:%.0f/%.0f", ROAD_Y + y, asph[y].dark * 100, asph[y].bright * 100) end
+  print(string.format("[%s 줄별 어두운%%/밝은%%] %s", name, table.concat(prof, " ")))
+  print(string.format("[%s] y %d, 아스팔트 %d~%d, 점선 %d, 우리 바퀴 %d, 지나가는 차 바퀴 %d, 아래 끝 %d", name,
+    rd.road_y, rd.asphalt_top, rd.asphalt_bottom, rd.dash_y, rd.wheel_y_own, rd.wheel_y_pass, rd.road_bottom))
+  return rd
 end
-local a_top, a_bot, dash, best = nil, nil, nil, -1
-for y = 0, road.h - 1 do  -- 아스팔트 줄 = 어두운 칸 60% 넘음 (위 보도 턱은 밝아서 빠짐, 점선 줄은 위아래 사이라 범위 안)
-  if asph[y].dark > 0.6 then a_top = a_top or y; a_bot = y end
+local RD = measure_road("road")
+local road = R.road.img
+-- 주택가·고속도로 길 줄 맞추기: 시골 길과 아스팔트 줄(188~214)·점선(201)이 같게, 길 그림 안 줄 from~to를 한 줄씩 위로 (아래 줄을 끌어올림)
+--   s1_road: 위 연석이 3줄(185~187) → 2줄, 연석 그늘 188 → 187, 아스팔트가 188부터
+--   h1_road: 아래 흰 선 216 → 215, 갓길 217~218 → 216~218 (아스팔트가 214까지)
+-- (줄 번호는 지금 PixelLab 결과 기준. 다시 뽑으면 길 재기 출력을 보고 고칠 것)
+local function rows_up(img, from, to)
+  for y = from, to do
+    for x = 0, img.w - 1 do
+      local i, j = y * img.w + x + 1, (y + 1) * img.w + x + 1
+      img.r[i], img.g[i], img.b[i], img.a[i] = img.r[j], img.g[j], img.b[j], img.a[j]
+    end
+  end
 end
-for y = a_top, a_bot do if asph[y].bright > best then best, dash = asph[y].bright, y end end
-local RD = {
-  road_y = ROAD_Y, asphalt_top = ROAD_Y + a_top, asphalt_bottom = ROAD_Y + a_bot, dash_y = ROAD_Y + dash,
-  road_bottom = ROAD_Y + road.h,  -- 길 그림 바로 아래 첫 줄 = 앞쪽 층 맨 위
-}
-RD.wheel_y_own = RD.asphalt_bottom - 3   -- 아래 차선 (점선과 아스팔트 아래 끝 사이, 아래 끝에서 3칸 위)
-RD.wheel_y_pass = RD.dash_y - 2          -- 위 차선 (점선 바로 위)
-local prof = {}
-for y = 0, road.h - 1 do prof[#prof + 1] = string.format("%d:%.0f/%.0f", ROAD_Y + y, asph[y].dark * 100, asph[y].bright * 100) end
-print("[길 줄별 어두운%/밝은%] " .. table.concat(prof, " "))
-print(string.format("[길] y %d, 아스팔트 %d~%d, 점선 %d, 우리 바퀴 %d, 지나가는 차 바퀴 %d, 아래 끝 %d",
-  RD.road_y, RD.asphalt_top, RD.asphalt_bottom, RD.dash_y, RD.wheel_y_own, RD.wheel_y_pass, RD.road_bottom))
+rows_up(R.s1_road.img, 0, 3)
+rows_up(R.h1_road.img, 30, 32)
+for _, n in ipairs({ "s1_road", "h1_road" }) do L.save_indexed(R[n].img, pal, app.fs.joinPath(L.OUT, n .. ".png")) end
+-- 주택가·고속도로 길: 길 숫자가 시골과 같아야 함 (manifest road 하나를 같이 씀)
+for _, n in ipairs({ "s1_road", "h1_road" }) do
+  local rd = measure_road(n)
+  local diff = {}
+  for k, v in pairs(RD) do if rd[k] ~= v then diff[#diff + 1] = string.format("%s %d≠%d", k, rd[k], v) end end
+  print(string.format("[길 숫자] %s %s", n, #diff == 0 and "시골과 같음" or ("다름: " .. table.concat(diff, ", "))))
+end
 
 -- 길 아래 가장자리 풀색 (맨 아래 3줄의 풀 칸 평균) → 앞쪽 층 풀 평균을 여기로, 빈칸 채우는 색은 가장 가까운 팔레트 색
 local gr, gg, gb, gn = 0, 0, 0, 0
@@ -84,9 +117,15 @@ local fc = pal[near(math.floor(grass[1] + 0.5), math.floor(grass[2] + 0.5), math
 print(string.format("[풀색] 길 아래 가장자리 평균 %s → 앞쪽 빈칸 %s", L.hex(math.floor(grass[1]), math.floor(grass[2]), math.floor(grass[3])), L.hex(fc[1], fc[2], fc[3])))
 for _, n in ipairs(L.LAYERS) do
   if n:match("front") then
-    local info = finish(n, { top_to = RD.road_bottom, fill = fc, grass = grass })
-    local s = info.grass_shift
-    print(string.format("        풀색 옮김 R%+.0f G%+.0f B%+.0f", s[1], s[2], s[3]))
+    if n:match("^[hs]") then
+      -- 주택가·고속도로 길은 아래 끝이 풀이 아니라 흰 선·연석 → 풀색은 그대로, 빈칸은 그 그림 풀 평균색
+      local info = finish(n, { top_to = RD.road_bottom })
+      print(string.format("        빈칸 색 %s", L.hex(info.fill[1], info.fill[2], info.fill[3])))
+    else
+      local info = finish(n, { top_to = RD.road_bottom, fill = fc, grass = grass })
+      local s = info.grass_shift
+      print(string.format("        풀색 옮김 R%+.0f G%+.0f B%+.0f", s[1], s[2], s[3]))
+    end
   end
 end
 
@@ -151,6 +190,87 @@ for _, n in ipairs(fronts) do L.save_indexed(R[n].img, pal, app.fs.joinPath(L.OU
 for _, n in ipairs({ "v1_mountain", "v3_sea", "v1_far", "v3_far" }) do L.save_indexed(R[n].img, pal, app.fs.joinPath(L.OUT, n .. ".png")) end
 print(string.format("[보도] %d장 맨 아래 %d줄 = gap_row_1 보도 (캔버스 y %d~%d)", #rows, SIDEWALK, BASE - SIDEWALK, BASE - 1))
 
+-- 주택가 앞쪽 2장 고치기 (원본 문제 3가지, 숫자 이음새 검사는 통과하지만 눈에 보임):
+--  ① 보도 줄이 다름: s1_front_1 안쪽 보도 251~260, s1_front_2 안쪽 255~263 (+ 아래 턱 4줄), 둘 다 양 끝 12칸은 252~261로 휨
+--     → 두 장의 249줄 아래(보도 띠 + 아래 잔디)를 s1_front_1 것 하나로 (s1_front_2 산울타리 그늘 아래 1~2줄이 잘림)
+--  ② 양 끝이 번짐 (맨 위 연석 조각, 세로 점줄 꽃, 보도 휨) → 양 끝 K칸을 s1_front_1 안쪽 깨끗한 잔디·보도 세로 띠(x 188~211, 산울타리와 자전거 사이)로 되풀이
+--     (K = s1_front_1 16칸: 왼쪽 산울타리가 x 17부터, s1_front_2 왼 60·오른 64칸: 번진 점줄 꽃이 x 30쯤·430쯤까지)
+--  ③ s1_front_2 산울타리·꽃 위 세로 줄무늬(원본이 위로 늘어난 것) 219~228줄 → 같은 잔디 띠로
+-- (x·y는 지금 PixelLab 결과를 4배 눈금으로 본 값. Codex가 s1_front_2를 다시 그리면 이 고치기는 빼고 다시 볼 것)
+local function fix_s1_fronts()
+  local F1, F2 = R.s1_front_1, R.s1_front_2
+  local SX, SW = 188, 24          -- 깨끗한 세로 띠 (s1_front_1 안 x)
+  local BAND = 249 - F1.y         -- 이 줄부터 아래는 보도 띠
+  local src = L.crop(F1.img, 0, 0, F1.w, F1.h)   -- 고치기 전 s1_front_1 사본
+  local function put_col(dst, x, sx, y0, y1)     -- src의 sx열 y0~y1줄을 dst의 x열로
+    for y = y0, y1 do
+      local i, j = y * dst.w + x + 1, y * src.w + sx + 1
+      dst.r[i], dst.g[i], dst.b[i], dst.a[i] = src.r[j], src.g[j], src.b[j], src.a[j]
+    end
+  end
+  local function slice_col(x) return SX + ((x % SW) + SW) % SW end   -- 오른끝 479 → 띠 마지막 열, 왼끝 0 → 띠 첫 열
+  -- ① 보도 띠: s1_front_1 것을 두 장에 (양 끝은 ②가 다시 덮음)
+  for _, F in ipairs({ F1, F2 }) do
+    for x = 0, F.w - 1 do put_col(F.img, x, x, BAND, F.h - 1) end
+  end
+  -- ② 양 끝
+  for _, e in ipairs({ { F1, 16, 16 }, { F2, 60, 64 } }) do
+    local F, kl, kr = e[1], e[2], e[3]
+    for x = 0, kl - 1 do put_col(F.img, x, slice_col(x), 0, F.h - 1) end
+    for x = F.w - kr, F.w - 1 do put_col(F.img, x, slice_col(x - F.w), 0, F.h - 1) end
+  end
+  -- ③ s1_front_2 줄무늬 (산울타리 x 66~156, 수국 165~219, 분홍 꽃 261~307, 산울타리 320~411)
+  for _, r in ipairs({ { 66, 156 }, { 165, 219 }, { 261, 307 }, { 320, 411 } }) do
+    for x = r[1], r[2] do put_col(F2.img, x, slice_col(x), 0, 228 - F2.y) end
+  end
+  print("[주택가 앞쪽] 보도 띠 249~269 = s1_front_1 것, 양 끝 16/16·60/64칸 = 잔디·보도 띠, s1_front_2 줄무늬 219~228 = 잔디")
+end
+
+-- 주택가·고속도로 (U15): 집 줄 묶음 = 그 노선 길가 조각 전부 (사이 구간·서는 곳·물류센터·주유소)
+local ROUTES = {
+  -- bottom = 맨 아래 n줄을 ref 조각 것으로 똑같이 (시골 보도와 같은 까닭: PixelLab이 조각마다 그 띠를 조금씩 다르게 그림)
+  { name = "고속도로", rows = { "h1_row_1", "h1_row_2", "h1_row_3", "h1_row_4", "h1_stop_1", "h1_stop_2", "h_depot_row", "h_gas_row" },
+    fronts = { "h1_front_1", "h1_front_2" }, self = { "h1_sky", "h1_mountain", "h1_far", "h1_mid", "h1_road" },
+    bottom = { ref = "h1_row_1", n = 3 } },   -- 가드레일 아래 갓길 띠 (기둥은 조각마다 자리가 달라 그 위는 안 건드림)
+  { name = "주택가", rows = { "sgap_row_1", "sgap_row_2", "s_depot_row", "s_gas_row" },
+    fronts = { "s1_front_1", "s1_front_2" }, self = { "s1_sky", "s1_mountain", "s1_far", "s1_road" }, repair = fix_s1_fronts },
+}
+for _, g in ipairs(ROUTES) do
+  local ends = {}
+  for _, n in ipairs(g.rows) do
+    local r = R[n]
+    ends[#ends + 1] = string.format("%s %d~%d", n, r.y, r.y + r.h - 1)
+    -- 아래 끝을 시골 집 줄과 같은 줄(BASE 바로 위)로: 넘는 줄은 길 그림 밑에 가려지는 줄이라 지움
+    if r.y + r.h > BASE then r.img = L.crop(r.img, 0, 0, r.w, BASE - r.y); r.h = r.img.h end
+    if r.y + r.h < BASE then error(n .. " 아래 끝이 보도보다 위") end
+  end
+  print(string.format("[%s 집 줄 위~아래] %s → 아래 끝 %d", g.name, table.concat(ends, ", "), BASE - 1))
+  local keep = 0
+  if g.bottom then
+    local rr = R[g.bottom.ref]
+    keep = g.bottom.n
+    local band = L.crop(rr.img, 0, rr.h - keep, L.W, keep)
+    for _, n in ipairs(g.rows) do L.blit(R[n].img, band, 0, R[n].h - keep) end
+    print(string.format("[%s] %d장 맨 아래 %d줄 = %s 것 (캔버스 y %d~%d)", g.name, #g.rows, keep, g.bottom.ref, BASE - keep, BASE - 1))
+  end
+  -- 양 끝 색: 묶음 전체 끝 띠 평균으로 (시골 마을 집 줄과 같은 방법. 맞춘 아래 띠는 빼고)
+  local grp = {}
+  for _, n in ipairs(g.rows) do grp[#grp + 1] = { img = R[n].img, y = R[n].y, name = n } end
+  L.match_ends(grp, 8, BASE - keep)
+  if g.repair then g.repair() end
+  local fg2 = {}
+  for _, n in ipairs(g.fronts) do fg2[#fg2 + 1] = { img = R[n].img, y = R[n].y } end
+  L.match_ends(fg2, 8)
+  for _, n in ipairs(g.rows) do L.save_indexed(R[n].img, pal, app.fs.joinPath(L.OUT, n .. ".png")) end
+  for _, n in ipairs(g.fronts) do L.save_indexed(R[n].img, pal, app.fs.joinPath(L.OUT, n .. ".png")) end
+end
+-- s1_mountain 자기 되풀이: 오른끝 산비탈이 왼끝보다 6줄 높음 → 오른끝 40칸 윤곽을 깎아 왼끝 높이로 비스듬히 (늘리면 민무늬 혹이 생겨서 깎기만)
+do
+  local fixed = L.match_heights({ { img = R.s1_mountain.img, y = R.s1_mountain.y, name = "s1_mountain" } }, 40, 8, "low")
+  print("[끝 높이] " .. table.concat(fixed, ", "))
+  L.save_indexed(R.s1_mountain.img, pal, app.fs.joinPath(L.OUT, "s1_mountain.png"))
+end
+
 -- 이음새 검사
 local HMAX, CMAX = 1, 20  -- [초안] 높이 1칸, 색 20 넘으면 안 맞음
 local bad, total = {}, 0
@@ -193,6 +313,14 @@ end end end
 local fmx = 0
 for _, a in ipairs(fronts) do for _, b in ipairs(fronts) do local _, cd = check(a, b); fmx = math.max(fmx, cd) end end
 stats[#stats + 1] = string.format("앞쪽 49쌍 색 차 최대 %.1f", fmx)
+-- 주택가·고속도로: 자기 되풀이, 집 줄 묶음 안 아무 둘 (양쪽), 앞쪽 2장 아무 둘
+for _, g in ipairs(ROUTES) do
+  for _, n in ipairs(g.self) do check(n, n) end
+  local rmx, fmx2 = 0, 0
+  for _, a in ipairs(g.rows) do for _, b in ipairs(g.rows) do local _, cd = check(a, b); rmx = math.max(rmx, cd) end end
+  for _, a in ipairs(g.fronts) do for _, b in ipairs(g.fronts) do local _, cd = check(a, b); fmx2 = math.max(fmx2, cd) end end
+  stats[#stats + 1] = string.format("%s 집 줄 %d쌍 색 차 최대 %.1f, 앞쪽 %d쌍 최대 %.1f", g.name, #g.rows * #g.rows, rmx, #g.fronts * #g.fronts, fmx2)
+end
 print(string.format("[이음새] %d쌍 중 안 맞음 %d (기준 높이 %d칸·색 %d). %s", total, #bad, HMAX, CMAX, table.concat(stats, ", ")))
 for _, s in ipairs(bad) do print(s) end
 
@@ -202,7 +330,7 @@ local hand = app.fs.isFile(hand_path) and dofile(hand_path) or {}
 local M = { canvas = { 480, 270 }, scale = L.SCALE, palette = "side_palette.png", files = {}, road = RD, singles = {} }
 for _, n in ipairs(order) do
   local r = R[n]
-  local e = { file = n .. ".png", layer = r.layer, w = r.w, h = r.h, y = (n == "road") and ROAD_Y or r.y }
+  local e = { file = n .. ".png", layer = r.layer, w = r.w, h = r.h, y = (r.layer == "road") and ROAD_Y or r.y }
   local hd = hand[n]
   if hd then for k, v in pairs(hd) do e[k] = v end end
   M.files[#M.files + 1] = e

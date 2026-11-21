@@ -4,7 +4,7 @@
 --   ends   = {왼끝, 오른끝} "wall" | "grass"
 --   자리 후보 = {그림 왼쪽 x, 발(그림 맨 아래 줄) y}. <이름>_behind = true면 집 줄보다 뒤에 그림
 --   board / logo = {x, y, w, h}
-local W, G = { "wall", "wall" }, { "grass", "grass" }
+local W, G, RL = { "wall", "wall" }, { "grass", "grass" }, { "rail", "rail" }
 return {
   v1_row_1 = { ends = W, doors = { { 87, 106 }, { 153, 85 }, { 388, 82 } },
     cat = { 31, 86 }, laundry = { 236, 100 }, laundry_behind = true, villager = { 300, 110 } },
@@ -28,6 +28,20 @@ return {
   gap_row_3 = { ends = G, doors = {} },
   depot_row = { ends = G, doors = {}, dock = { 245 } },   -- 열린 셔터 안쪽 x 195~295의 가운데
   gas_row = { ends = G, doors = {}, pump = { 297 } },     -- 빨간 주유기 x 268~284, 흰 주유기 x 310~325 사이 가운데
+  -- 고속도로 (U15): 양 끝 = 가드레일 ("rail"). 사이 조각은 문 없음 (안 섬), 서는 곳은 트럭이 설 자리 1개
+  h1_row_1 = { ends = RL, doors = {} },
+  h1_row_2 = { ends = RL, doors = {} },
+  h1_row_3 = { ends = RL, doors = {} },
+  h1_row_4 = { ends = RL, doors = {} },
+  h1_stop_1 = { ends = RL, doors = { { 286, 83 } } },   -- 휴게소: 가드레일이 끊긴 진입로 x 215~357 가운데, 주차장 아스팔트 아래 끝
+  h1_stop_2 = { ends = RL, doors = { { 257, 79 } } },   -- 물류 창고: 가운데 셔터 안쪽 x 230~285 가운데, 하역장 바닥
+  h_depot_row = { ends = RL, doors = {}, dock = { 222 } },   -- 열린 셔터 안쪽 x 173~271 가운데
+  h_gas_row = { ends = RL, doors = {}, pump = { 240 } },     -- 왼 주유기 x 177~199, 오른 주유기 x 281~302 사이 가운데
+  -- 주택가 (U15): 양 끝 = 잔디 ("grass")
+  sgap_row_1 = { ends = G, doors = {} },
+  sgap_row_2 = { ends = G, doors = {} },
+  s_depot_row = { ends = G, doors = {}, dock = { 245 } },   -- 열린 셔터 안쪽 x 206~284 가운데
+  s_gas_row = { ends = G, doors = {}, pump = { 286 } },     -- 빨간 주유기 x 263~276, 흰 주유기 x 296~310 사이 가운데
   truck = { logo = { 6, 5, 36, 21 } },        -- 화물칸 옆 평평한 면 안쪽
   rival_truck = { logo = { 5, 4, 41, 20 } },
   poster_big = { logo = { 2, 4, 15, 11 } },    -- 종이 안쪽 (위 가운데 핀 아래)
@@ -38,6 +52,8 @@ return {
     spots = "{그림 왼쪽 x, 발 줄 y}: 낱개 그림의 맨 아래 줄을 그 y에. <이름>_behind = true면 집 줄 그림보다 먼저(뒤에) 그림",
     dock = "depot_row의 {x, ...}: 트럭이 설 자리 = 열린 셔터 가운데 x (그 조각 그림 안의 칸). 눈으로 읽음 ±1~2칸",
     pump = "gas_row의 {x, ...}: 트럭이 설 자리 = 두 주유기 사이 가운데 x (그 조각 그림 안의 칸). 눈으로 읽음 ±1~2칸",
+    ends = "{왼끝, 오른끝}: wall = 시골 마을 담, grass = 풀밭·잔디 (시골 사이 구간·주택가), rail = 고속도로 가드레일 (rail ↔ rail은 그대로 이어짐, 담 끝 조각 없음)",
+    routes = "노선별 접두어 (docs/PROTOTYPE_V11.md U15): 시골 v1~3·gap_* (하늘 sky, 길 road), 주택가 s1·sgap_*·s_depot_row·s_gas_row, 고속도로 h1·h_depot_row·h_gas_row. 길 숫자(road)는 세 길 그림이 같음",
     cap = "담 끝 조각(v1~3_cap)은 마을 ↔ 사이 구간 경계에 가운데를 맞추고 아래 끝을 cap_bottom에 (y = cap_bottom − h)",
     wheels = "wheel_y_* = 차 그림 맨 아래 줄(바퀴 바닥)의 캔버스 y. road_bottom = 길 그림 바로 아래 첫 줄 = 앞쪽 층 y",
   },

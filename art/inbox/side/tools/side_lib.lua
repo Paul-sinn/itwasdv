@@ -18,8 +18,17 @@ L.LAYERS = {
   "gap_row_1", "gap_row_2", "gap_row_3", "depot_row", "gas_row",
   "v1_front_1", "v1_front_2", "v2_front_1", "v2_front_2", "v3_front_1", "v3_front_2", "gap_front_1",
   "v1_road",
+  -- 고속도로 (h1, 장거리 노선)·주택가 (s1, 시내 노선). 접두어 약속은 docs/PROTOTYPE_V11.md U15
+  "h1_sky", "h1_mountain", "h1_far", "h1_mid",
+  "h1_row_1", "h1_row_2", "h1_row_3", "h1_row_4", "h1_stop_1", "h1_stop_2", "h_depot_row", "h_gas_row",
+  "h1_front_1", "h1_front_2", "h1_road",
+  "s1_sky", "s1_mountain", "s1_far",
+  "sgap_row_1", "sgap_row_2", "s_depot_row", "s_gas_row",
+  "s1_front_1", "s1_front_2", "s1_road",
 }
 L.OUT_NAME = { v1_sky = "sky", v1_road = "road" }
+-- 원본이 src/<이름>.png가 아닌 것 (길: 1672×941 틀에서 길 띠만 자른 것, tools/crop_roads.lua)
+L.SRC_FILE = { h1_road = "px/src_h1_road.png", s1_road = "px/src_s1_road.png" }
 
 -- 이 스크립트 폴더 (tools/)와 그 위 폴더들
 L.TOOLS = app.fs.filePath(debug.getinfo(1, "S").source:sub(2))
@@ -399,8 +408,16 @@ function L.finish(o)
       info.grass_shift = { dr, dg, db }
     end
   end
-  -- 앞쪽 층: 맨 위를 top_to로 옮기고 그 아래 빈칸을 fill 색으로
+  -- 앞쪽 층: 맨 위를 top_to로 옮기고 그 아래 빈칸을 fill 색으로 (fill이 없으면 그 그림 풀 칸 평균에 가장 가까운 팔레트 색)
   if o.top_to then
+    if not o.fill then
+      local R, G, B, n = 0, 0, 0, 0
+      for i = 1, p.w * p.h do
+        if p.a[i] > 0 and L.is_grass(p.r[i], p.g[i], p.b[i]) then R, G, B, n = R + p.r[i], G + p.g[i], B + p.b[i], n + 1 end
+      end
+      o.fill = o.pal[L.nearest_fn(o.pal)(floor(R / n + 0.5), floor(G / n + 0.5), floor(B / n + 0.5))]
+      info.fill = o.fill
+    end
     local top = L.rows(p)
     info.moved = o.top_to - top
     local q = L.new(p.w, p.h)
@@ -533,7 +550,8 @@ end
 -- 양 끝 높이 맞추기 (1~2칸만): 묶음의 모든 끝 4칸 윤곽 맨 위(캔버스 y)의 중앙값을 목표로,
 -- 끝 K칸 칸마다 맨 위를 깎거나(높을 때) 맨 위 색을 위로 늘림(낮을 때). 끝 칸에서 전부, 안쪽으로 갈수록 줄어듦
 -- 돌려줌: 고친 끝 목록 ("이름 왼/오른 ±n")
-function L.match_heights(group, K, maxfix)
+-- pick = "low"면 목표 = 가장 낮은 끝 (높은 끝을 깎기만 함)
+function L.match_heights(group, K, maxfix, pick)
   maxfix = maxfix or 2
   local band = 4
   local function top_col(p, x)
@@ -549,7 +567,7 @@ function L.match_heights(group, K, maxfix)
     for _, x0 in ipairs({ 0, it.img.w - band }) do local t = band_top(it, x0); if t then tops[#tops + 1] = t end end
   end
   table.sort(tops)
-  local target = tops[math.floor((#tops + 1) / 2)]
+  local target = (pick == "low") and tops[#tops] or tops[math.floor((#tops + 1) / 2)]
   local fixed = {}
   for _, it in ipairs(group) do
     local p = it.img

@@ -35,10 +35,10 @@ local function draw_strip(segs, extras)
   local function at(name, x, y) local q = img(name); L.blit(p, q, x, y); return q end
   for k, s in ipairs(segs) do
     local x = (k - 1) * L.W
-    at("sky", x, 0)
+    at(s.sky or "sky", x, 0)
     at(s.far_bg, x, Y[s.far_bg].y)
     if s.far then at(s.far, x, Y[s.far].y) end
-    at(s.mid, x, Y[s.mid].y)
+    if s.mid then at(s.mid, x, Y[s.mid].y) end
     for _, e in ipairs(extras or {}) do
       if e[4] then local q = img(e[1]); L.blit(p, q, e[2], e[3] - q.h + 1) end
     end
@@ -58,7 +58,7 @@ local function draw_strip(segs, extras)
     if not s.v and not s.depot and k > 1 and segs[k - 1].v then  -- 마을을 나온 첫 사이 구간에 초록 표지판
       local sg = img("sign_green"); L.blit(p, sg, x + 300, CAP_BOTTOM + 3 - sg.h)
     end
-    at("road", x, RD.road_y)
+    at(s.road or "road", x, RD.road_y)
   end
   for _, e in ipairs(extras or {}) do
     if not e[4] then local q = img(e[1]); L.blit(p, q, e[2], e[3] - q.h + 1) end
@@ -157,4 +157,46 @@ local pump = Y.gas_row.pump[1]
 local p3 = draw_strip({ G(2, "v1_mountain", "v1_far", "v1_mid"), gas, depot, G(1, "v1_mountain", "v1_far", "v1_mid") },
   { { "truck", L.W + pump - math.floor(tw / 2), RD.wheel_y_own } })
 L.save(L.zoom(p3, 2), app.fs.joinPath(L.SIDE, "px3_gas.png"))
-print("[확인 그림] px_long_strip / px_joins / px_v1 / px_v2 / px_v3 / px2_strip / px3_gas 저장")
+
+-- px4_h1 / px4_s1 (2배, 두 줄): 노선마다 자기 하늘·먼 층·바탕·길·앞쪽. 트럭은 서는 곳 문 / 주유소 pump / 물류센터 dock 자리
+local function two_rows(rows, name)
+  local W4 = 0
+  for _, r in ipairs(rows) do W4 = math.max(W4, r.w) end
+  local out = L.new(W4, L.H * #rows + 8 * (#rows - 1))
+  L.fill(out, 0, 0, out.w, out.h, 40, 40, 40)
+  for i, r in ipairs(rows) do L.blit(out, r, 0, (i - 1) * (L.H + 8)) end
+  L.save(L.zoom(out, 2), app.fs.joinPath(L.SIDE, name))
+end
+local function truck_at(k, cx, kind) return { kind or "truck", (k - 1) * L.W + cx - math.floor(img(kind or "truck").w / 2), RD.wheel_y_own } end
+local H = function(row, f)
+  return { row = row, sky = "h1_sky", far_bg = "h1_mountain", far = "h1_far", mid = "h1_mid", front = "h1_front_" .. (f or 1), road = "h1_road" }
+end
+local stop1, stop2 = Y.h1_stop_1.doors[1][1], Y.h1_stop_2.doors[1][1]
+two_rows({
+  draw_strip({ H("h1_row_1", 1), H("h1_stop_1", 2), H("h1_row_2", 1), H("h1_row_3", 2) },
+    { truck_at(2, stop1), { "rival_truck", 1100, RD.wheel_y_pass } }),
+  draw_strip({ H("h1_row_4", 2), H("h1_stop_2", 1), H("h_gas_row", 2), H("h_depot_row", 1) },
+    { truck_at(2, stop2), truck_at(3, Y.h_gas_row.pump[1], "rival_truck"), truck_at(4, Y.h_depot_row.dock[1]) }),
+}, "px4_h1.png")
+-- 주택가: s1_mid·s1_row_*는 2차 (Codex 다시 뽑는 중). 없으면 바탕은 v1_mid로 대신, 집 줄 없이 사이 구간·주유소·물류센터만
+local smid = Y.s1_mid and "s1_mid" or "v1_mid"
+local S = function(row, f)
+  return { row = row, sky = "s1_sky", far_bg = "s1_mountain", far = "s1_far", mid = smid, front = "s1_front_" .. (f or 1), road = "s1_road" }
+end
+local srows = {}
+for i = 1, 5 do if Y["s1_row_" .. i] then srows[#srows + 1] = "s1_row_" .. i end end
+local s_top, s_bot
+if #srows >= 5 then
+  local d = Y.s1_row_2.doors and Y.s1_row_2.doors[1]
+  s_top = draw_strip({ S("s1_row_1", 1), S("s1_row_2", 2), S("sgap_row_1", 1), S("s1_row_3", 2), S("s1_row_4", 1) },
+    { d and truck_at(2, d[1]) or { "truck", 140, RD.wheel_y_own }, { "bicycle", 1500, RD.wheel_y_pass } })
+  s_bot = draw_strip({ S("s1_row_5", 2), S("s_gas_row", 1), S("s_depot_row", 2), S("sgap_row_2", 1), S("s1_row_1", 2) },
+    { truck_at(2, Y.s_gas_row.pump[1]), truck_at(3, Y.s_depot_row.dock[1], "rival_truck") })
+else
+  s_top = draw_strip({ S("sgap_row_1", 1), S("s_gas_row", 2), S("s_depot_row", 1), S("sgap_row_2", 2) },
+    { truck_at(2, Y.s_gas_row.pump[1]), { "bicycle", 1600, RD.wheel_y_pass } })
+  s_bot = draw_strip({ S("sgap_row_2", 1), S("s_depot_row", 2), S("sgap_row_1", 1), S("sgap_row_1", 2) },
+    { truck_at(2, Y.s_depot_row.dock[1]), { "rival_truck", 1300, RD.wheel_y_pass } })
+end
+two_rows({ s_top, s_bot }, "px4_s1.png")
+print("[확인 그림] px_long_strip / px_joins / px_v1 / px_v2 / px_v3 / px2_strip / px3_gas / px4_h1 / px4_s1 저장 (주택가 바탕 " .. smid .. ")")
