@@ -566,6 +566,13 @@ const SIDE_DOOR_AT := 1.2               ## [초안] 문이 오는 "트럭 옆" =
 const SIDE_LEG_FIT := 0.15              ## 구간 길이를 문에 맞춰 늘이고 줄이는 한도 (= 빠르기 차이). U5: U4의 0.4~3배는 진짜 창에서 땅 빠르기가 7배 흔들려 ±15%로
 const SIDE_DEPOT := "depot_row"         ## U8 물류센터 조각 그림 이름 (집 줄, 바퀴 끝 짐 싣는 자리. 없으면 도형 창고)
 const COLOR_SIDE_DEPOT := Color(0.78, 0.74, 0.66)   ## U8 도형 물류센터 벽
+const SIDE_GAS := "gas_row"             ## U11 주유소 조각 그림 이름 (집 줄. 주유하는 바퀴 끝에 물류센터 바로 앞. 없으면 도형)
+const SIDE_GAS_PUMP_X := 360.0          ## U11 그림이 없을 때(또는 manifest pump가 없을 때) 조각 안 주유기 x = 트럭 가운데가 설 자리
+const SIDE_GAS_SECONDS := 3.0           ## [초안] U11 짐 싣기 처음 이만큼 주유기 옆 ("주유 중", 계산 시간은 안 늘림)
+const SIDE_GAS_MOVE := 2.5              ## [초안] U11 그다음 이만큼 동안 주유기 → 물류센터 셔터로 (그 뒤 "짐 싣는 중")
+const COLOR_SIDE_GAS := Color(0.86, 0.28, 0.24)     ## U11 도형 주유소 지붕·주유기
+const COLOR_FUEL_PAID := Color(1.0, 0.45, 0.40)     ## U11 주유 "-N원"·"외상 N원" (빨간 계열, "+돈" 초록과 구분)
+const COLOR_FUEL_DUE := Color(0.95, 0.72, 0.62)     ## U11 큰 운전 화면 "기름값 N원 쌓임"
 const SIDE_TOSS_REACH := 120.0          ## [초안] 빠른 배달(U7)로 뿌리는 상자가 가는 문은 트럭 옆에서 이 칸 안 (가장 가까운 문이 더 멀면 그쪽 보도로 여기까지만)
 const SIDE_SPRAY_MULT := 3.0            ## [초안] U10: 진짜 배수가 이 이상이면 옆 화면 트럭은 서는 곳에서도 안 서고 상자를 뿌림 (= 화면 흐름 상한에 닿는 배수). 옆 화면은 배달 모습 단계(DELIVERY_STAGE_AT)보다 이 규칙이 우선
 ## 그림이 없는 도형 조각의 낱개 자리 [종류 (sit 담 위 / stand 길가 / hang 빨래 → 마을마다 SIDE_PROP_KINDS), 조각 안 x (가운데), 발 캔버스 y].

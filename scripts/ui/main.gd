@@ -460,11 +460,13 @@ func _process(delta: float) -> void:
 	var vt := state.truck(v)
 	town.set_drive(Trip.route_id(state, v), Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
 			Trip.unload_left(balance, state, v), vt.boost_lap, incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
-			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_chain, vt.lap_clock, vt.lap_delay)
+			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_chain, vt.lap_clock, vt.lap_delay,
+			v == TRUCK and Trip.laps_to_fuel(balance, state) == 1)   # v11 U11: 이번 바퀴 끝에 주유 → 옆 화면 물류센터 앞 주유소
 	_show_long()
 	_show_events(state.take_events())
 	town.set_hud(state.money, t.star, state.driver_level)
 	town.set_hourly(int(Company.hourly_net(balance, state)))
+	town.set_fuel_due(state.fuel_due)
 	town.set_point_dot(Ability.points_left(state) > 0)
 	town.set_rush(Rush.is_ringing(state), state.rush_ring / balance.rush_ring_seconds, Rush.parcels_left(state))
 	town.set_quest(_quest_line())
@@ -512,13 +514,15 @@ func _advance_truck(i: int, delta: float) -> void:
 	for e in events:
 		match e["type"]:
 			"parcel":
-				town.show_payout(e["pay"], e.get("kind", "normal"), e.get("rush", false), i)
+				town.show_payout(e["pay"], e.get("kind", "normal"), e.get("rush", false), i, e.get("fuel", 0))
 				if e.get("chain", false):   # 연속 배송: 옆집까지 뛰어가는 그림 (v10b)
 					town.show_chain(i)
 				earned_total += e["pay"]
 				parcels_total += e.get("boxes", 1)
 				if _measuring:
-					_measure_earned += e["pay"]
+					_measure_earned += e["pay"] - e.get("fuel", 0)   # v11 C4: 시간당 수입(기름값 뺀 순수익)과 견줌
+			"fuel":   # v11 C4·U11: 내 트럭 바퀴 끝 주유 (돈은 계산 쪽이 이미 뺌) → 트럭 위 "-N원"·외상, "주유 중"
+				town.show_fuel(e["paid"], e["left"])
 			"spare":   # 바로 앞 배송에서 나옴
 				town.show_spare(i)
 				spares_found += 1
@@ -527,7 +531,7 @@ func _advance_truck(i: int, delta: float) -> void:
 				boosts_found += 1
 			"incident":   # 장거리 바퀴 출발 때 펑크·졸음 (돈은 그대로, 그 바퀴만 늦어짐)
 				incident_kinds[i] = e["kind"]   # 운전 장면 갓길·휴게소 그림 (둘 다 걸리면 나중 것)
-				town.notify(tr(INCIDENT_KEYS[e["kind"]]) % (tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)))
+				town.notify(func(): return tr(INCIDENT_KEYS[e["kind"]]) % (tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)))
 			"tip":   # 바로 앞 배송에서 팁 (돈은 계산 쪽이 이미 더함) → "+금액" 옆에 "팁!"
 				town.show_tip(e["pay"], i)
 				earned_total += e["pay"]
@@ -550,6 +554,7 @@ static func merge_stops(events: Array) -> Array:
 					var p: Dictionary = out[at]
 					p["pay"] += e["pay"]
 					p["gross"] += e["gross"]
+					p["fuel"] = p.get("fuel", 0) + e.get("fuel", 0)
 					p["boxes"] += 1
 					p["rush"] = p["rush"] or e["rush"]
 					if KIND_RANK[e["kind"]] > KIND_RANK[p["kind"]]:
@@ -671,10 +676,10 @@ func _show_events(events: Array) -> void:
 				achieved.append(e)
 			"quest_done":
 				_notify(cur)
-				cur = { "head": tr("NOTICE_QUEST") % [Fmt.quest_name(e["id"]), Fmt.money(e["money"]), e["xp"]] }
+				cur = { "head": func(): return tr("NOTICE_QUEST") % [Fmt.quest_name(e["id"]), Fmt.money(e["money"]), e["xp"]] }
 			"milestone":
 				_notify(cur)
-				cur = { "head": tr("NOTICE_MILESTONE") % [e["star"], e["xp"]] }
+				cur = { "head": func(): return tr("NOTICE_MILESTONE") % [e["star"], e["xp"]] }
 			"level_up":
 				cur["level"] = e["level"]
 				cur["points"] = cur.get("points", 0) + e["points"]
@@ -682,28 +687,29 @@ func _show_events(events: Array) -> void:
 				cur["max"] = true
 			"weekly_done":   # 경험치 보상으로 레벨업하면 그 줄이 이 알림에 붙음
 				_notify(cur)
-				cur = { "head": tr("NOTICE_WEEKLY") % [Fmt.money(e["money"]), Fmt.count(e["xp"])] }
+				cur = { "head": func(): return tr("NOTICE_WEEKLY") % [Fmt.money(e["money"]), Fmt.count(e["xp"])] }
 			"visitor":   # NPC가 옴 (명장 포함. 그날 한 번. 부품상은 선물이 이미 들어옴)
 				_notify(cur)
-				cur = { "head": _visitor_notice(e) }
+				cur = { "head": func(): return _visitor_notice(e) }
 			"visit_missed":   # 방문을 놓침 (돈이 걸린 일이라 알림 끄기여도 띄움)
-				town.notify(tr(MISSED_KEYS[e["reason"]].pick_random()) % _npc_name(e["who"]), true)
+				var missed: String = MISSED_KEYS[e["reason"]].pick_random()
+				town.notify(func(): return tr(missed) % _npc_name(e["who"]), true)
 			"card":   # 명함 (튜닝숍 [방문] 칸 "!"는 그 칸을 열 때까지)
 				_notify(cur)
-				cur = { "head": tr("NOTICE_CARD") % _npc_name(e["who"]) }
+				cur = { "head": func(): return tr("NOTICE_CARD") % _npc_name(e["who"]) }
 				phone_alert = true   # 전화 아이콘 "!" (전화번호부를 열면 꺼짐)
 			"agency_founded":   # 창업 할 일 끝 알림은 다음 Quest.check에서 따로
 				_notify(cur)
-				cur = { "head": tr("NOTICE_AGENCY") }
+				cur = { "head": func(): return tr("NOTICE_AGENCY") }
 			"rank_first":   # 시내 1위 (계산 쪽이 한 번만 보냄)
 				_notify(cur)
-				cur = { "head": tr("NOTICE_RANK_FIRST") }
+				cur = { "head": func(): return tr("NOTICE_RANK_FIRST") }
 			"long_unlocked":   # 대리점 + 어느 트럭이 처음 +10 (계산 쪽이 한 번만 보냄)
 				_notify(cur)
-				cur = { "head": tr("NOTICE_LONG_UNLOCKED") }
+				cur = { "head": func(): return tr("NOTICE_LONG_UNLOCKED") }
 			"contract":   # 기업 계약 체결 (hourly = 그 계약 시간당, 협상 반영)
 				_notify(cur)
-				cur = { "head": tr("NOTICE_CONTRACT") % Fmt.money(e["hourly"]) }
+				cur = { "head": func(): return tr("NOTICE_CONTRACT") % Fmt.money(e["hourly"]) }
 	_notify(cur)
 	_notify_achievements(achieved)
 
@@ -711,8 +717,11 @@ func _show_events(events: Array) -> void:
 ## 업적 알림 한 개로 묶기 (옛 저장을 읽은 첫 프레임에 한꺼번에 달성해도 알림이 줄줄이 안 뜨게):
 ## 1개 "업적 달성: 이름" / 여러 개 "업적 N개 달성!", 받은 랩핑이 있으면 아래 줄 (1개 이름, 여러 개 수)
 func _notify_achievements(list: Array) -> void:
-	if list.is_empty():
-		return
+	if not list.is_empty():
+		town.notify(_achievements_text.bind(list))   # U11 [QA]: 언어를 바꾸면 town이 다시 부름
+
+
+func _achievements_text(list: Array) -> String:
 	var lines := PackedStringArray()
 	if list.size() == 1:
 		lines.append(tr("NOTICE_ACHIEVEMENT") % tr("ACH_" + String(list[0]["id"]).to_upper()))
@@ -723,19 +732,24 @@ func _notify_achievements(list: Array) -> void:
 		lines.append(tr("NOTICE_WRAP_GOT") % tr("WRAP_" + String(wraps[0]["wrap"]).to_upper()))
 	elif wraps.size() > 1:
 		lines.append(tr("NOTICE_WRAPS_GOT") % wraps.size())
-	town.notify("\n".join(lines))
+	return "\n".join(lines)
 
 
 func _notify(n: Dictionary) -> void:
+	if n.has("head") or n.has("level") or n.has("max"):
+		town.notify(_notice_text.bind(n))   # U11 [QA]: 언어를 바꾸면 town이 다시 부름
+
+
+## 알림 글자: 머리 줄 (Callable) + 레벨업·만렙 줄
+func _notice_text(n: Dictionary) -> String:
 	var lines := PackedStringArray()
 	if n.has("head"):
-		lines.append(n["head"])
+		lines.append(n["head"].call())
 	if n.has("level"):
 		lines.append(tr("NOTICE_LEVEL") % [n["level"], n["points"]])
 	if n.has("max"):
 		lines.append(tr("NOTICE_MAX_LEVEL") % Driver.max_level(balance))
-	if not lines.is_empty():
-		town.notify("\n".join(lines))
+	return "\n".join(lines)
 
 
 ## 복귀 팝업: 캔버스 가운데
@@ -910,7 +924,8 @@ func _on_day_picked(day: int) -> void:
 		return
 	call_dialog.visible = false
 	_save()
-	town.notify(tr("CALL_REPLY") % [_npc_name(Visitor.week_who(state)), Fmt.day_name(day)])
+	var who := Visitor.week_who(state)
+	town.notify(func(): return tr("CALL_REPLY") % [_npc_name(who), Fmt.day_name(day)])
 	phone.refresh(balance, state)
 
 
@@ -1082,7 +1097,8 @@ func _on_center_upgrade_pressed(id: String) -> void:
 	if Upgrade.buy(balance, state, id):
 		panel.driver.show_upgraded(id)
 		panel.picture.bounce()
-		town.notify(tr("NOTICE_UPGRADE") % [tr("UPGRADE_" + id.to_upper()), Upgrade.level(state, id)])
+		var lv := Upgrade.level(state, id)
+		town.notify(func(): return tr("NOTICE_UPGRADE") % [tr("UPGRADE_" + id.to_upper()), lv])
 		_save()
 	panel.refresh(balance, state)
 

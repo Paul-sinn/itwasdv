@@ -85,9 +85,12 @@ func _run() -> void:
 	var colors := {}
 	for k in seen:
 		colors[seen[k][1]] = true
+	# v11 C4: '+금액' = 기름값을 안 뺀 금액 → 기록(payout_log)에서 금액 − 기름값이 예전 급송 1건 돈인 줄의 금액
+	var rush_net := int(Trip.parcel_pay(b, m.state, 0) * b.rush_pay_mult)
+	var rush_rows: Array = town.payout_log.filter(func(r): return r[1] - r[2] == rush_net)
 	var pay_ok: bool = seen.size() == 4 and colors.size() == 4 and seen["normal"][1] == Feel.COLOR_PAYOUT \
 			and seen["large"][1] == Feel.COLOR_PAYOUT_LARGE and seen["vip"][1] == Feel.COLOR_PAYOUT_VIP and seen["rush"][1] == Feel.COLOR_PAYOUT_RUSH \
-			and seen["rush"][0] == "급송 +" + Fmt.money(int(Trip.parcel_pay(b, m.state, 0) * b.rush_pay_mult))
+			and not rush_rows.is_empty() and seen["rush"][0] == "급송 +" + Fmt.money(rush_rows[0][1])
 	_report(pay_ok, "① +18 '+금액': 보통 %s, 대형 %s, VIP %s, 급송 %s (색 %d가지)" % [
 			seen.get("normal", ["없음"])[0], seen.get("large", ["없음"])[0], seen.get("vip", ["없음"])[0], seen.get("rush", ["없음"])[0], colors.size()])
 	await _close(m)

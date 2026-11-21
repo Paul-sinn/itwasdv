@@ -203,7 +203,7 @@ func _run() -> void:
 	var drawn_tab: Array = _drawn(town)
 	var drawn_ok: bool = town.trucks.size() == 3 and m.state.trucks.size() == 3 and drawn_small == [0] and m.view == m.View.DRIVE \
 			and tab_names == ["내 트럭", "2호차", "3호차"] and town.view_truck == 2 and town.truck_tabs[2].button_pressed and drawn_tab == [2]
-	var money_before: int = m.state.money
+	var money_before: int = m.state.money - m.state.fuel_due   # v11 C4: 돈 − 쌓인 기름값 = 예전 식 돈 (주유·외상과 상관없이)
 	var tips_before: int = m.tips_total
 	var log_before: int = town.payout_log.size()
 	Engine.time_scale = Feel.CHEAT_TIME_SCALE
@@ -218,18 +218,18 @@ func _run() -> void:
 	var helper_ok := true
 	var helper_amounts := {}
 	for e: Array in town.payout_log.slice(log_before):
-		got += e[1]
+		got += e[1] - e[2]   # v11 C4: '+금액' − 그 안의 기름값 = 예전 식 내 돈
 		per_truck[e[0]] += 1
 		if e[0] > 0:   # 보조 트럭 +0: 보통 배송만 (대형·VIP는 +15부터), 팁 없음 (능력치는 내 트럭만)
 			var gross := Trip.parcel_pay(b, m.state, e[0])
 			var net: int = Trip._split(b, m.state, e[0], gross)[2]
-			helper_ok = helper_ok and e[1] == net and net < gross
+			helper_ok = helper_ok and e[1] - e[2] == net and net < gross and e[2] > 0
 			helper_amounts[e[1]] = true
-	var money_ok: bool = m.state.money - money_before == got + (m.tips_total - tips_before)
+	var money_ok: bool = m.state.money - m.state.fuel_due - money_before == got + (m.tips_total - tips_before)
 	_report(drawn_ok and colors.size() == 3 and helper_ok and money_ok and per_truck[1] > 0 and per_truck[2] > 0,
 			"④ 트럭 %d대 (짐칸 색 %d가지), 그려진 트럭: 작은 창 %s / 큰 운전 화면 탭 %s → [3호차] %s / [작게] 뒤 %s, '+금액' 트럭별 %s건, 보조 트럭 '+금액' %s = 번 돈 %s − 직원 몫 − 세금, '+금액'·팁 합 %s = 늘어난 돈 %s" % [
 			town.trucks.size(), colors.size(), drawn_small, tab_names, drawn_tab, drawn_back, per_truck, helper_amounts.keys(), Fmt.money(Trip.parcel_pay(b, m.state, 1)),
-			Fmt.money(got + m.tips_total - tips_before), Fmt.money(m.state.money - money_before)])
+			Fmt.money(got + m.tips_total - tips_before), Fmt.money(m.state.money - m.state.fuel_due - money_before)])
 	await _close(m)
 
 	# ⑤ 꺼둔 동안 요약: 대리점(보조 트럭 2대, 노하우 경험치 줄도 있는 가장 긴 때) → 직원 몫·세금 줄 / 개인 기사 → 그 줄 없음
