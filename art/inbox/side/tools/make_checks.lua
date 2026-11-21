@@ -149,4 +149,12 @@ local p2s = L.new(W2, L.H * 3 + 16)
 L.fill(p2s, 0, 0, p2s.w, p2s.h, 40, 40, 40)
 for i, s in ipairs(P2) do L.blit(p2s, s, 0, (i - 1) * (L.H + 8)) end
 L.save(L.zoom(p2s, 2), app.fs.joinPath(L.SIDE, "px2_strip.png"))
-print("[확인 그림] px_long_strip / px_joins / px_v1 / px_v2 / px_v3 / px2_strip 저장")
+
+-- px3_gas (2배): 사이 → 주유소 → 물류센터 → 사이 (트럭은 주유기 사이 pump 자리)
+local gas = seg(nil, "gas_row", "v1_mountain", "v1_far", "v1_mid", "gap_front_1")
+gas.depot = true   -- 표지판 안 놓음
+local pump = Y.gas_row.pump[1]
+local p3 = draw_strip({ G(2, "v1_mountain", "v1_far", "v1_mid"), gas, depot, G(1, "v1_mountain", "v1_far", "v1_mid") },
+  { { "truck", L.W + pump - math.floor(tw / 2), RD.wheel_y_own } })
+L.save(L.zoom(p3, 2), app.fs.joinPath(L.SIDE, "px3_gas.png"))
+print("[확인 그림] px_long_strip / px_joins / px_v1 / px_v2 / px_v3 / px2_strip / px3_gas 저장")
