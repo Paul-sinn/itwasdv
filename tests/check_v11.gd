@@ -780,6 +780,8 @@ func _piece_at(side, x: float) -> Array:
 ## 바퀴 끝: 트럭 가운데 = 주유소 조각 주유기 (±2칸), "주유 중" 말풍선·막대, "-N원" (외상이면 "외상 N원" 줄) = 이벤트 paid·left, 빨간 계열.
 ## 그다음 물류센터로 가는 동안 말풍선 없음 (땅이 주유기와 셔터 사이) → 셔터 가운데 = 트럭 가운데 + "짐 싣는 중" → 떠날 때 안 튐.
 ## 큰 운전 화면 "기름값 N원 쌓임" = fuel_due (0이면 숨김), 작은 창은 없음. 그림이 없으면 도형
+## U14 [진짜 창 녹화: 글자가 말풍선에 겹치고 처음부터 흐려짐]: 작은 창 1배 (넉넉·외상), 2배·큰 화면 (외상)에서 바퀴 끝 "-N원"(외상 줄 포함) 글자 아래 끝 ≤
+##   "주유 중" 말풍선 위 끝, FUEL_TEXT_HOLD초 감아도 불투명·말풍선 위·캔버스 안
 func _fuel_stop() -> void:
 	var b = m.balance
 	var s = m.state
@@ -788,10 +790,20 @@ func _fuel_stop() -> void:
 	var t = m.town
 	var bad := []
 	var seen := []
+	var apart_bad := []   # U14
+	var apart_seen := []
 	tk.star = 0
 	tk.lap_chain = PackedByteArray()
 	tk.lap_delay = 0.0
-	for c: Array in [[100000, 30000], [10000, 30000]]:   # [돈, 쌓인 기름값]
+	for c: Array in [[100000, 30000, 1, false], [10000, 30000, 1, false], [10000, 30000, 2, false], [10000, 30000, 1, true]]:   # [돈, 쌓인 기름값, 작은 창 배수, 큰 화면]
+		m.screen.set_small_scale(c[2])
+		if c[3] != (m.screen.mode == ScreenMode.Mode.FULL):
+			if c[3]:
+				Walk.tap_small(self, m)
+			else:
+				await Walk.to_small(self, m)
+			await _frames(3)
+		var where := "큰 화면" if c[3] else "작은 창 %d배" % c[2]
 		s.money = c[0]
 		s.fuel_due = c[1]
 		s.fuel_debt = 0
@@ -825,6 +837,21 @@ func _fuel_stop() -> void:
 			bad.append("돈 %d 바퀴 끝: 글자 %s, 떠오름 %d, 쌓인 기름값 %d, 트럭 옆 %s (주유기 %.1f, 트럭 가운데 %.1f, 그림 %s 그림 기록 %s), 말풍선 %s '%s' 막대 %s" % [
 					c[0], t.fuel_shown.slice(shown0), floats.size(), s.fuel_due, pc.slice(1, 3), (pc[3].position.x + side.pump_x()) if not pc.is_empty() else -1.0,
 					center, gas_art, drawn_ok, t._bubble.visible, t._bubble.text, t.hold_bar.visible])
+		# U14: 글자 아래 끝 ≤ 말풍선 위 끝 → hold초 뒤에도 불투명·말풍선 위·캔버스 안 → 끝까지 감아 지움 (다음 경우가 글자 하나만 보게)
+		if floats.size() == 1:
+			var lab: Label = floats[0]
+			var r0: Rect2 = lab.get_global_rect()
+			var bub: Rect2 = t._bubble.get_global_rect()
+			var tw: Tween = lab.get_meta(&"tween")
+			tw.custom_step(Feel.FUEL_TEXT_HOLD - 0.05)
+			var r1: Rect2 = lab.get_global_rect()
+			var a1: float = lab.modulate.a
+			apart_seen.append("%s %s: 글자 아래 %.0f / 말풍선 위 %.0f" % [where, Fmt.money(c[0]), r0.end.y, bub.position.y])
+			if r0.end.y > bub.position.y or r1.end.y > bub.position.y or a1 < 0.99 or not t.area().encloses(lab.get_rect()):
+				apart_bad.append("%s 돈 %d: 글자 %s → %.2f초 뒤 %s 불투명 %.2f, 말풍선 %s, 캔버스 %s" % [where, c[0], r0, Feel.FUEL_TEXT_HOLD - 0.05, r1, a1, bub, t.area()])
+			tw.custom_step(Feel.SIDE_GAS_SECONDS)
+		else:
+			apart_bad.append("%s 돈 %d: 주유 글자 %d개" % [where, c[0], floats.size()])
 		var pump_t: float = side.travel
 		tk.lap_clock = Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE / 2.0   # 물류센터로 가는 중
 		await _frames(2)
@@ -842,6 +869,11 @@ func _fuel_stop() -> void:
 		await _frames(2)
 		if side.travel < dock_t or side.travel - dock_t > 0.1 * side.leg_len:
 			bad.append("돈 %d 떠날 때 땅 %.1f → %.1f" % [c[0], dock_t, side.travel])
+	await Walk.to_small(self, m)   # 아래 쌓인 기름값 글자는 작은 창 1배에서 시작
+	m.screen.set_small_scale(1)
+	await _frames(2)
+	_report(apart_bad.is_empty(), "④ U14 기름값 글자와 말풍선 네모가 안 겹침 (작은 창 1배·2배·큰 화면, 외상 줄 포함): 글자 아래 끝 ≤ \"%s\" 말풍선 위 끝, %.1f초 뒤에도 또렷(불투명)·말풍선 위·캔버스 안 %s %s" % [
+			tr("DRIVE_FUEL_BUBBLE"), Feel.FUEL_TEXT_HOLD, apart_seen, apart_bad])
 	# 쌓인 기름값 글자: 큰 운전 화면만 (0이면 숨김)
 	var label: Label = t._fuel_label
 	var small_hidden: bool = not label.visible

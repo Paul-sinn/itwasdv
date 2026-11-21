@@ -580,6 +580,8 @@ const SIDE_GAS_SECONDS := 3.0           ## [초안] U11 짐 싣기 처음 이만
 const SIDE_GAS_MOVE := 2.5              ## [초안] U11 그다음 이만큼 동안 주유기 → 물류센터 셔터로 (그 뒤 "짐 싣는 중")
 const COLOR_SIDE_GAS := Color(0.86, 0.28, 0.24)     ## U11 도형 주유소 지붕·주유기
 const COLOR_FUEL_PAID := Color(1.0, 0.45, 0.40)     ## U11 주유 "-N원"·"외상 N원" (빨간 계열, "+돈" 초록과 구분)
+const FUEL_TEXT_HOLD := 1.5             ## U14 주유 글자가 흐려지기 전 또렷이 있는 초 (그 뒤 SIDE_GAS_SECONDS까지 흐려짐. 진짜 창 녹화: 처음부터 흐려져 안 읽힘)
+const FUEL_TEXT_GAP := 3.0              ## U14 주유 글자 아래 끝 ↔ "주유 중" 말풍선 위 끝 (칸 × 글자 배수. 테두리 반쯤이 글자 네모 밖으로 나가서)
 const COLOR_FUEL_DUE := Color(0.95, 0.72, 0.62)     ## U11 큰 운전 화면 "기름값 N원 쌓임"
 const SIDE_TOSS_REACH := 120.0          ## [초안] 빠른 배달(U7)로 뿌리는 상자가 가는 문은 트럭 옆에서 이 칸 안 (가장 가까운 문이 더 멀면 그쪽 보도로 여기까지만)
 const SIDE_SPRAY_MULT := 3.0            ## [초안] U10: 진짜 배수가 이 이상이면 옆 화면 트럭은 서는 곳에서도 안 서고 상자를 뿌림 (= 화면 흐름 상한에 닿는 배수). 옆 화면은 배달 모습 단계(DELIVERY_STAGE_AT)보다 이 규칙이 우선

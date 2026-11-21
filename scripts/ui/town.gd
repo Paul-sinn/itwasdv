@@ -841,17 +841,22 @@ func _show_hold(phase: String, incident: String, clock: float, delay: float) -> 
 	if _bubble.text != tr(key):
 		_bubble.text = tr(key)
 	_bubble.reset_size()
-	var bar := hold_bar.custom_minimum_size.y + 1.0 if hold_bar.visible else 0.0   # 막대는 말풍선과 트럭 사이
-	var body := _truck_rect()
-	var top := to_view(Vector2(body.get_center().x, body.position.y - Feel.BUBBLE_ABOVE_TRUCK))
-	var box := area()
-	_bubble.position = Vector2(clampf(top.x - _bubble.size.x / 2.0, box.position.x, maxf(box.position.x, box.end.x - _bubble.size.x)),
-			maxf(box.position.y, top.y - _bubble.size.y - bar))
+	_bubble.position = _bubble_pos(hold_bar.visible)
 	if hold_bar.visible:   # 트럭 위 가운데, 캔버스 밖으로는 안 나감
 		hold_bar.indeterminate = fill > 1.5
 		hold_bar.value = clampf(fill, 0.0, 1.0)
 		hold_bar.size = Vector2(_bubble.size.x, hold_bar.custom_minimum_size.y)
 		hold_bar.position = _bubble.position + Vector2(0.0, _bubble.size.y + 1.0)
+
+
+## 말풍선 왼쪽 위 (지금 _bubble 크기로): 트럭 위 가운데, 막대(bar)가 있으면 그만큼 더 위, 캔버스 밖으로는 안 나감
+func _bubble_pos(bar: bool) -> Vector2:
+	var under := hold_bar.custom_minimum_size.y + 1.0 if bar else 0.0   # 막대는 말풍선과 트럭 사이
+	var body := _truck_rect()
+	var top := to_view(Vector2(body.get_center().x, body.position.y - Feel.BUBBLE_ABOVE_TRUCK))
+	var box := area()
+	return Vector2(clampf(top.x - _bubble.size.x / 2.0, box.position.x, maxf(box.position.x, box.end.x - _bubble.size.x)),
+			maxf(box.position.y, top.y - _bubble.size.y - under))
 
 
 ## 보이는 트럭 그림 사각형 (운전 캔버스 좌표. "+돈"·말풍선을 이 위에). v11 옆 화면이면 옆 트럭 (작은 창은 줄인 자리)
@@ -1173,7 +1178,8 @@ func show_spare(which := 0) -> void:
 
 
 ## v11 U11 주유 (내 트럭 바퀴 끝 주유 이벤트 paid·left): 트럭 위 "-N원" (빨간 계열), 외상이 남으면 아래 줄 "외상 N원" (둘 다 0이면 글자 없음).
-## 이번 짐 싣기 앞부분은 "주유 중" 말풍선 (_show_hold)
+## 이번 짐 싣기 앞부분은 "주유 중" 말풍선 (_show_hold). U14 [진짜 창 녹화]: 글자는 그 말풍선(막대 포함) 위 끝보다 위에서 떠오르고 (안 겹침),
+## FUEL_TEXT_HOLD초 또렷이 있다가 흐려짐 (테두리는 "+돈"과 같음)
 func show_fuel(paid: int, left: int) -> void:
 	_fuel_lap = true
 	var lines := PackedStringArray()
@@ -1184,7 +1190,10 @@ func show_fuel(paid: int, left: int) -> void:
 	var text := "\n".join(lines)
 	fuel_shown.append(text)
 	if text != "" and _shows(0):
-		_float_text(text, Feel.PAYOUT_FONT_SIZE, Feel.COLOR_FUEL_PAID, Feel.PAYOUT_RISE, Feel.SIDE_GAS_SECONDS)
+		_bubble.text = tr("DRIVE_FUEL_BUBBLE")   # 말풍선은 다음 프레임 _show_hold가 띄움 → 그 크기·자리를 미리
+		_bubble.reset_size()
+		_float_text(text, Feel.PAYOUT_FONT_SIZE, Feel.COLOR_FUEL_PAID, Feel.PAYOUT_RISE, Feel.SIDE_GAS_SECONDS, Feel.FUEL_TEXT_HOLD,
+				_bubble_pos(true).y - Feel.FUEL_TEXT_GAP * text_scale)
 
 
 ## 오버부스트가 걸린 바퀴 출발: 그 트럭(which) 위에 "오버부스트!"
@@ -1194,8 +1203,9 @@ func show_boost(which := 0) -> void:
 		_float_text(tr("TOWN_BOOST"), Feel.BOOST_FONT_SIZE, Feel.COLOR_FLAME, Feel.BOOST_RISE, Feel.BOOST_DURATION_TEXT)
 
 
-## 보이는 트럭 위쪽에서 글자가 떠올랐다가 사라짐 (캔버스 밖으로는 안 나감)
-func _float_text(text: String, font_size: int, color: Color, rise_px: float, seconds: float) -> Label:
+## 보이는 트럭 위쪽에서 글자가 떠올랐다가 사라짐 (캔버스 밖으로는 안 나감). hold초는 또렷이 있다가 흐려짐 (U14),
+## floor_y = 글자 아래 끝이 이보다 위에서 시작 (U14 주유: 말풍선 위. 캔버스 위 끝이 모자라면 캔버스 안이 먼저)
+func _float_text(text: String, font_size: int, color: Color, rise_px: float, seconds: float, hold := 0.0, floor_y := INF) -> Label:
 	var label := make_label(font_size, color)
 	_set_font(label, font_size)
 	label.text = text
@@ -1206,14 +1216,15 @@ func _float_text(text: String, font_size: int, color: Color, rise_px: float, sec
 	var top := to_view(Vector2(body.get_center().x, body.position.y - Feel.PAYOUT_ABOVE_TRUCK))
 	var box := area()
 	var x := clampf(top.x - label.size.x / 2.0, box.position.x, maxf(box.position.x, box.end.x - label.size.x))
-	var y := maxf(top.y - label.size.y, box.position.y + rise)
+	var y := maxf(minf(top.y, floor_y) - label.size.y, box.position.y + rise)
 	label.position = Vector2(x, y)
 	label.set_meta(&"rise", rise)
 	_payouts.append(label)
 	var tw := label.create_tween()
+	label.set_meta(&"tween", tw)   # 확인용 (check_v11: 시간을 멈춘 채 hold초 감아 봄)
 	tw.set_parallel(true)
 	tw.tween_property(label, "position:y", label.position.y - rise, seconds)
-	tw.tween_property(label, "modulate:a", 0.0, seconds).set_ease(Tween.EASE_IN)
+	tw.tween_property(label, "modulate:a", 0.0, seconds - hold).set_ease(Tween.EASE_IN).set_delay(hold)
 	tw.chain().tween_callback(func():
 		_payouts.erase(label)
 		label.queue_free())
