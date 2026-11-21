@@ -8,21 +8,38 @@
 ##   --gap = 그 마을(없으면 1번) 뒤 사이 구간이 오른쪽 끝에서 들어와 녹화 시간 안에 다 지나가게 — 녹화 동안 진행 대신 일정한 빠르기로 달림
 ##   (side_view.cruise. 사이 구간 2조각 + 화면 한 장 = 땅 1,800칸 ÷ 녹화 초 → 10초면 약 190칸/초 = 1배의 약 6배, 서지 않음)
 ##   --depot (U10) = 마지막 서는 곳 뒤 복귀 길에서 시작해 녹화 40%쯤에 바퀴가 끝나고 물류센터 앞에서 "짐 싣는 중" (땅을 그 물류센터 셔터가 바퀴 끝에 트럭 옆으로 오게 옮김)
-## 끝나면 프레임 수·평균 fps·선 프레임 번호를 한 줄씩 찍고 종료 코드 0. 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1
+##   --fuel (U13) = --depot처럼 복귀 길에서, 단 이번 바퀴가 주유하는 바퀴 (fuel_laps = fuel_every_laps − 1 → Trip.laps_to_fuel 1)이고 기름값이 쌓여 있어
+##     녹화 30%쯤 바퀴 끝에 주유소 주유기 옆 "주유 중" + "-N원" → SIDE_GAS_SECONDS 뒤 물류센터로 → "짐 싣는 중" (10초면 끝 1.5초쯤).
+##     시험 저장 돈·쌓인 기름값 = FUEL_PAID (넉넉) / --fuel=debt 는 FUEL_DEBT (모자람 → "-N원" 아래 "외상 N원"). 이번 바퀴 배송은 다 한 것으로 (돈이 안 바뀌게)
+## --garage (U13): 정비소 [강화] (내 트럭 --speed 단계)를 연 채 시작 → GARAGE_SHOW초 (엔진 힘 막대 다음 칸 깜빡임) → [강화] 성공 → 새 단계 글자 GARAGE_RESULT초
+##   → big: [뒤로] 마을 → [뒤로] 운전 화면 (배수 글자 한 번 튐) / small: [작게] → 작은 창 (배수 글자 튐. 앞부분은 큰 화면 창 960×540이라 프레임 크기가 바뀜).
+##   성공은 규칙을 안 바꾸고 씨앗으로: 뜸 동안만 Engine.time_scale 0 (바퀴·손님 굴리기가 m.rng를 안 씀, check_garage와 같은 방법) + 첫 난수가 성공인 씨앗.
+##   강화 비용·스페어가 모자라면 시험 저장에 채움. 녹화 중 입력을 막아서 버튼은 pressed 신호로 누름. --speed는 최고 단계 아래
+## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
+## 옵션이 틀리면 "[멈춤] 옵션"을 찍고 1. 옵션이 맞아도 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1 (화면 없이는 옵션 검사까지만)
 ## 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음 (창을 눌러도 큰 화면이 안 열림). 그래도 화면 모드가 바뀌면 되돌리고 "[주의]" 줄을 찍음 (= 게임 버그)
 ##
 ## 실행 (진짜 게임 창이 seconds초쯤 떴다 꺼짐):
 ##   <GODOT> --path <프로젝트> -s tests/record_drive.gd -- --out=<폴더> [--mode=small] [--seconds=10] [--every=0.2] [--speed=20] [--village=2] [--gap] [--depot]
+##     [--fuel | --fuel=debt] [--garage]
 extends SceneTree
 
 const Save = preload("res://scripts/core/save.gd")
 const Trip = preload("res://scripts/core/trip.gd")
+const Enhance = preload("res://scripts/core/enhance.gd")
+const Economy = preload("res://scripts/core/economy.gd")
+const Fmt = preload("res://scripts/ui/fmt.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const TEST_SAVE := "user://test_rec.json"
 const TEST_SETTINGS := "user://test_rec_settings.cfg"
 const BIG_SCALE := 2      ## 큰 화면 창 모드 배수 (960×540)
 const SETTLE := 0.5       ## 창이 자리 잡을 때까지 기다리는 초 (녹화 전)
+const FUEL_PAID := [100000, 30000]   ## --fuel 시험 저장 [돈, 쌓인 기름값] → "-3만원" (check_v11 ④와 같은 값)
+const FUEL_DEBT := [10000, 30000]    ## --fuel=debt → "-1만원" / "외상 2만원"
+const GARAGE_SHOW := 2.0      ## --garage [강화]를 누르기 전 보여 주는 초
+const GARAGE_RESULT := 1.5    ## 성공 뒤 새 단계 글자를 보여 주는 초
+const GARAGE_VILLAGE := 0.5   ## big: [뒤로] 마을에 머무는 초 (그다음 [뒤로] 운전 화면)
 
 var out_dir := ""
 var mode := "big"
@@ -32,13 +49,13 @@ var speed := 0
 var village := 0   ## v11: 1~3 (0 = 그대로)
 var gap := false   ## v11: 사이 구간을 녹화 시간 안에
 var depot := false   ## U10: 녹화 시간 안에 바퀴 끝 물류센터 짐 싣기
+var fuel := ""       ## U13: "" / "paid" / "debt" (켜면 depot도 켬)
+var garage := false  ## U13: 정비소 [강화] 성공 → 운전 화면 배수 글자
+var want: ScreenMode.Mode = ScreenMode.Mode.FULL   ## 녹화 중 있어야 할 화면 모드 (--garage small은 [작게] 때 바꿈)
+var _t0 := 0         ## 녹화 시작 (ticks usec)
 
 
 func _initialize() -> void:
-	if DisplayServer.get_name() == "headless":
-		print("[멈춤] 진짜 창이 필요함 (--headless로는 녹화 못 함)")
-		quit(1)
-		return
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out_dir = a.trim_prefix("--out=")
@@ -56,8 +73,20 @@ func _initialize() -> void:
 			gap = true
 		elif a == "--depot":
 			depot = true
-	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or village < 0 or village > Feel.SIDE_VILLAGES.size() or (gap and depot):
-		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --village=1|2|3 --gap 또는 --depot")
+		elif a == "--fuel" or a == "--fuel=debt":
+			fuel = "debt" if a == "--fuel=debt" else "paid"
+			depot = true
+		elif a == "--garage":
+			garage = true
+		else:   # 모르는 옵션 (오타) → 아래에서 멈춤
+			print("[멈춤] 모르는 옵션: %s" % a)
+			out_dir = ""
+	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or village < 0 or village > Feel.SIDE_VILLAGES.size() or (depot and (gap or garage)):
+		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --village=1|2|3 --gap --depot --fuel[=debt] --garage (--depot·--fuel은 --gap·--garage와 같이 못 씀)")
+		quit(1)
+		return
+	if DisplayServer.get_name() == "headless":
+		print("[멈춤] 진짜 창이 필요함 (--headless로는 녹화 못 함. 옵션은 맞음)")
 		quit(1)
 		return
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -71,11 +100,21 @@ func _run() -> void:
 	var m: Node = load("res://scenes/main.tscn").instantiate()
 	m.save_path = TEST_SAVE
 	root.add_child(m)
-	await process_frame
 	var b = m.balance
 	var s = m.state
 	var t = s.truck(0)
+	if fuel != "":   # 첫 프레임부터 주유하는 바퀴 → 옆 화면이 이번 바퀴 끝 물류센터 바로 앞 조각을 주유소로 깜
+		var c: Array = FUEL_DEBT if fuel == "debt" else FUEL_PAID
+		s.money = c[0]
+		s.fuel_due = c[1]
+		s.fuel_debt = 0
+		s.fuel_laps = b.fuel_every_laps - 1
+	await process_frame
 	t.star = speed
+	if garage and speed >= b.max_star:
+		print("[멈춤] --garage는 --speed가 최고 단계 +%d 아래여야 함 (강화할 게 없음)" % b.max_star)
+		_finish(m, 1)
+		return
 	# 1번 집까지 구간 한가운데에서 시작 (곧 배달 정차가 들어옴)
 	var start := _first(m, "drive", 0.0)
 	t.lap_clock = (start + _first(m, "stop", start)) / 2.0
@@ -104,14 +143,33 @@ func _run() -> void:
 		while c > 0.0 and Trip.phase(b, s, 0) == "drive":
 			c -= 0.01
 			t.lap_clock = c
-		t.lap_clock = maxf(c + 0.02, lap - SETTLE - seconds * 0.4)
+		t.lap_clock = maxf(c + 0.02, lap - SETTLE - seconds * (0.3 if fuel != "" else 0.4))
+		if fuel != "":   # 이번 바퀴 배송은 다 한 것으로 → 바퀴 끝 주유 이벤트만 (돈·쌓인 기름값이 위 값 그대로. main이 아직 바퀴를 안 열었으면 여기서 짐 수를 정함)
+			t.lap_cargo = Trip.lap_cargo(b, s, 0)
+			t.lap_delivered = t.lap_cargo
+			if seconds * 0.7 < Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE + 0.5:
+				print("[주의] --seconds %s초는 짧아서 주유 뒤 \"짐 싣는 중\"이 안 찍힐 수 있음 (10초 권장)" % seconds)
 		await process_frame   # main이 그 자리까지 계획 (바퀴 끝 물류센터는 떠날 때 화면 밖 앞에 정해 둠)
 		side.travel = side._depot_t - (side._depot_g - side._g) * side.leg_len   # 그 셔터가 바퀴 끝에 트럭 옆
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
-		where += ", 바퀴 끝 %.1f초 전부터 (물류센터 짐 싣기)" % (lap - t.lap_clock)
-	if mode == "big":
+		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
+				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
+	if mode == "big" or garage:
 		m.screen.set_big_scale(BIG_SCALE)
 		m.screen.enter_full()
+	if garage:   # 정비소 [강화]를 연 채로 녹화 시작 (잡담은 넘기고 판이 튀어나오는 움직임은 끝까지 = ui_walk.skip_talk와 같게)
+		s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))
+		if Enhance.needs_spare(b, t.star):
+			s.spares = maxi(s.spares, 1)
+		m.open_building("car_center")
+		while m.panel.intro:
+			m.panel.skip_talk()
+		if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+			m.panel._open_tween.custom_step(1.0)
+		m.panel.show_tab("enhance")
+		if seconds < GARAGE_SHOW + Feel.SUSPENSE_DANGER + GARAGE_RESULT + GARAGE_VILLAGE + 1.0:
+			print("[주의] --seconds %s초는 짧아서 운전 화면 배수 글자 튐이 안 찍힐 수 있음 (10초 권장)" % seconds)
+		where += ", 정비소 [강화] 성공 → %s" % ("[뒤로] 운전 화면" if mode == "big" else "[작게] 작은 창")
 	# 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음. 작은 창은 오른쪽 아래에 늘 위라, 그 밑 터미널 등을 누르면
 	# 게임 규칙대로 "작은 창 짧게 누름 = 큰 화면"이 됨 (2026-11-19 첫 rec_small: 프레임 10부터 큰 화면)
 	m.set_process_unhandled_input(false)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키
@@ -119,7 +177,7 @@ func _run() -> void:
 	if m.screen.tray != null:              # 알림 영역 아이콘 클릭·메뉴 (큰 화면·설정)
 		m.screen.tray.queue_free()
 		m.screen.tray = null
-	var want: ScreenMode.Mode = ScreenMode.Mode.FULL if mode == "big" else ScreenMode.Mode.SMALL
+	want = ScreenMode.Mode.FULL if mode == "big" or garage else ScreenMode.Mode.SMALL
 	var switched: Array[int] = []   # 그래도 화면 모드가 바뀐 프레임 (입력을 막았으니 게임이 스스로 바꾼 것 → 게임 버그. 되돌리고 계속)
 	await create_timer(SETTLE, true, false, true).timeout
 	print("녹화: %s (창 %s), 시골%s, 강화 +%d (×%.1f), %s초, %s초마다 → %s" % [mode, root.size, where, t.star, Trip.speed_mult(b, s, 0), seconds, every, out_dir])
@@ -127,7 +185,10 @@ func _run() -> void:
 	var shots := 0
 	var drawn0 := Engine.get_frames_drawn()
 	var t0 := Time.get_ticks_usec()
+	_t0 = t0
 	var end := t0 + int(seconds * 1000000.0)
+	if garage:
+		_garage_show(m)   # 녹화와 같이 진짜 시간으로 진행 (기다리지 않음)
 	while true:
 		var next := t0 + int(shots * every * 1000000.0)
 		if next >= end:
@@ -150,13 +211,66 @@ func _run() -> void:
 	print("프레임 %d장 (%s초마다, 창 %s)" % [shots, every, root.size])
 	print("평균 fps %.1f (화면 프레임 %d / %.2f초)" % [frames / spent, frames, spent])
 	print("선 프레임: %s" % [stops])
+	if fuel != "":
+		print("주유 글자: %s (남은 쌓인 기름값 %s)" % [m.town.fuel_shown, Fmt.money(s.fuel_due)])
 	if not switched.is_empty():
 		print("[주의] 입력을 막았는데 화면 모드가 바뀜 (되돌림): 프레임 %s → 게임 버그로 보고" % [switched])
+	_finish(m, 0)
+
+
+## 게임을 지우고 시험 저장·설정 파일을 지운 뒤 종료
+func _finish(m: Node, code: int) -> void:
+	Engine.time_scale = 1.0
 	root.remove_child(m)
 	m.free()
 	Save.delete_file(TEST_SAVE)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
-	quit(0)
+	quit(code)
+
+
+## --garage: 녹화 시작부터 GARAGE_SHOW초 [강화] 화면 → 성공 → GARAGE_RESULT초 → big [뒤로]·[뒤로] / small [작게]. 녹화 루프와 같이 돎
+func _garage_show(m: Node) -> void:
+	var t = m.state.truck(0)
+	await create_timer(GARAGE_SHOW, true, false, true).timeout
+	Engine.time_scale = 0.0   # 뜸 동안 진행 멈춤 → m.rng를 강화만 씀 (다른 굴리기는 delta 0이면 안 굴림)
+	await process_frame       # 이번 프레임 delta는 이미 1배로 정해져서 한 프레임 넘김
+	var star0: int = t.star
+	if not _seed_success(m):
+		print("[주의] +%d에서 성공이 나오는 씨앗을 못 찾음 (그대로 굴림)" % star0)
+	m.panel.engine._enhance_button.pressed.emit()
+	while m.enhancing:
+		await process_frame
+	Engine.time_scale = 1.0
+	print("강화 +%d → +%d (%.1f초쯤, 프레임 %d쯤)" % [star0, t.star, _now_s(), floori(_now_s() / every)])
+	await create_timer(GARAGE_RESULT, true, false, true).timeout
+	var pops0: int = m.town.speed_pops
+	if mode == "big":
+		m.back_button.pressed.emit()   # 가게 → 마을
+		await create_timer(GARAGE_VILLAGE, true, false, true).timeout
+		m.back_button.pressed.emit()   # 마을 → 운전 화면 (처음 뜰 때 배수 글자 튐)
+	else:
+		want = ScreenMode.Mode.SMALL
+		m.small_button.pressed.emit()   # 가게 → 작은 창 (배수 글자 튐)
+	await process_frame
+	await process_frame
+	print("배수 글자 튐 %d번 (%.1f초쯤, 프레임 %d쯤)" % [m.town.speed_pops - pops0, _now_s(), floori(_now_s() / every)])
+
+
+## 다음 강화 굴리기(try_enhance의 첫 난수)가 성공이 나오는 씨앗을 m.rng에 (굴리는 확률 = Enhance.chances_for의 성공 몫 그대로)
+func _seed_success(m: Node) -> bool:
+	var c := Enhance.chances_for(m.balance, m.state, 0)
+	var probe := RandomNumberGenerator.new()
+	for k in 100000:
+		probe.seed = k
+		if Enhance.decide_chances(c, Enhance.random01(probe)) == Enhance.Result.SUCCESS:
+			m.rng.seed = k
+			return true
+	return false
+
+
+## 녹화 시작 뒤 지난 진짜 초
+func _now_s() -> float:
+	return (Time.get_ticks_usec() - _t0) / 1000000.0
 
 
 ## lap_clock을 from부터 0.01초씩 (계산만) 훑어 Trip.phase가 want인 첫 때 (못 찾으면 from)
