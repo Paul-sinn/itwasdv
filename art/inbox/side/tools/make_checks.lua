@@ -55,7 +55,7 @@ local function draw_strip(segs, extras)
   end
   for k, s in ipairs(segs) do
     local x = (k - 1) * L.W
-    if not s.v and k > 1 and segs[k - 1].v then  -- 마을을 나온 첫 사이 구간에 초록 표지판
+    if not s.v and not s.depot and k > 1 and segs[k - 1].v then  -- 마을을 나온 첫 사이 구간에 초록 표지판
       local sg = img("sign_green"); L.blit(p, sg, x + 300, CAP_BOTTOM + 3 - sg.h)
     end
     at("road", x, RD.road_y)
@@ -128,4 +128,25 @@ if gull then e3[#e3 + 1] = { "v3_gull", gull[1], Y.v3_row_1.y + gull[2] } end
 local fisher = spot("v3_row_1", "fisher")
 if fisher then e3[#e3 + 1] = { "v3_fisher", fisher[1], Y.v3_row_1.y + fisher[2] } end
 screen(V3(1, 1), e3, "px_v3.png")
-print("[확인 그림] px_long_strip / px_joins / px_v1 / px_v2 / px_v3 저장")
+
+-- px2_strip (2배): 위 = 1번 → 사이(gap_mid_to_v2) → 2번 → 사이(gap_mid_from_v2) → 1번,
+-- 가운데 = 사이 → 물류센터 → 사이 (트럭은 dock 자리), 아래 = 마을 → 물류센터 → 마을 (물류센터 양 끝에 담 끝 조각)
+local depot = seg(nil, "depot_row", "v1_mountain", "v1_far", "v1_mid", "gap_front_1")
+depot.depot = true
+local depot2 = seg(nil, "depot_row", "v1_mountain", "v1_far", "gap_mid_to_v2", "gap_front_1")  -- 2번 마을 앞이라 바탕은 전환
+depot2.depot = true
+local dock = Y.depot_row.dock[1]
+local tw = img("truck").w
+local P2 = {
+  draw_strip({ V1(3, 1), G(1, "v1_mountain", "v1_far", "gap_mid_to_v2"), V2(1, 1), G(3, "v1_mountain", "v1_far", "gap_mid_from_v2"), V1(4, 2) },
+    { { "truck", 140, RD.wheel_y_own } }),
+  draw_strip({ G(2, "v1_mountain", "v1_far", "v1_mid"), depot, G(1, "v1_mountain", "v1_far", "v1_mid") },
+    { { "truck", L.W + dock - math.floor(tw / 2), RD.wheel_y_own } }),
+  draw_strip({ V1(2, 1), depot2, V2(3, 1) }),
+}
+local W2 = P2[1].w
+local p2s = L.new(W2, L.H * 3 + 16)
+L.fill(p2s, 0, 0, p2s.w, p2s.h, 40, 40, 40)
+for i, s in ipairs(P2) do L.blit(p2s, s, 0, (i - 1) * (L.H + 8)) end
+L.save(L.zoom(p2s, 2), app.fs.joinPath(L.SIDE, "px2_strip.png"))
+print("[확인 그림] px_long_strip / px_joins / px_v1 / px_v2 / px_v3 / px2_strip 저장")

@@ -116,6 +116,7 @@ local fronts = { "v1_front_1", "v1_front_2", "v2_front_1", "v2_front_2", "v3_fro
 local rows = {}
 for v = 1, 3 do for i = 1, 5 do rows[#rows + 1] = "v" .. v .. "_row_" .. i end end
 for g = 1, 3 do rows[#rows + 1] = "gap_row_" .. g end
+rows[#rows + 1] = "depot_row"  -- 물류센터 조각 (사이 구간처럼 양 끝 풀밭)
 -- ① 보도: 집 줄·사이 구간 18장의 아래 끝을 같은 줄에 맞추고, 맨 아래 5줄(보도)을 gap_row_1의 보도로 똑같이
 --    (PixelLab이 조각마다 보도 윗줄을 회색·분홍으로 다르게 그려서 마을 ↔ 사이 구간 이음새에 줄이 생김. gap_row_1 보도는 자기 되풀이가 맞음)
 local SIDEWALK = 5
@@ -147,7 +148,7 @@ for _, n in ipairs({ "v1_mountain", "v3_sea", "v1_far", "v3_far" }) do L.match_e
 for _, n in ipairs(rows) do L.save_indexed(R[n].img, pal, app.fs.joinPath(L.OUT, n .. ".png")) end
 for _, n in ipairs(fronts) do L.save_indexed(R[n].img, pal, app.fs.joinPath(L.OUT, n .. ".png")) end
 for _, n in ipairs({ "v1_mountain", "v3_sea", "v1_far", "v3_far" }) do L.save_indexed(R[n].img, pal, app.fs.joinPath(L.OUT, n .. ".png")) end
-print(string.format("[보도] 18장 맨 아래 %d줄 = gap_row_1 보도 (캔버스 y %d~%d)", SIDEWALK, BASE - SIDEWALK, BASE - 1))
+print(string.format("[보도] %d장 맨 아래 %d줄 = gap_row_1 보도 (캔버스 y %d~%d)", #rows, SIDEWALK, BASE - SIDEWALK, BASE - 1))
 
 -- 이음새 검사
 local HMAX, CMAX = 1, 20  -- [초안] 높이 1칸, 색 20 넘으면 안 맞음
@@ -166,7 +167,8 @@ end
 local self = { "sky", "v1_mountain", "v3_sea", "v1_far", "v2_far", "v3_far", "v1_mid", "v2_mid", "v3_mid", "road" }
 for _, n in ipairs(self) do check(n, n) end
 for _, p in ipairs({ { "v1_mid", "gap_mid_to_sea" }, { "gap_mid_to_sea", "v3_mid" }, { "v3_mid", "gap_mid_from_sea" }, { "gap_mid_from_sea", "v1_mid" },
-  { "v1_mid", "v2_mid" }, { "v2_mid", "v1_mid" } }) do check(p[1], p[2]) end
+  -- 2번 마을: v1_mid ↔ v2_mid를 바로 잇지 않고 전환 바탕 둘을 사이에 둠 (지난번 못 고친 쌍)
+  { "v1_mid", "gap_mid_to_v2" }, { "gap_mid_to_v2", "v2_mid" }, { "v2_mid", "gap_mid_from_v2" }, { "gap_mid_from_v2", "v1_mid" } }) do check(p[1], p[2]) end
 local stats = {}
 for v = 1, 3 do
   local mx = 0
@@ -177,10 +179,12 @@ for v = 1, 3 do
   stats[#stats + 1] = string.format("v%d 집 줄 25쌍 색 차 최대 %.1f", v, mx)
 end
 for i = 1, 3 do for j = 1, 3 do check("gap_row_" .. i, "gap_row_" .. j) end end
--- 마을 ↔ 사이 구간: 끝이 담 ↔ 풀이라 원래 다름 → 경계는 담 끝 조각(폭 36~48)이 덮음. 보도 5줄만 색 비교
-for v = 1, 3 do for i = 1, 5 do for g = 1, 3 do
-  check("v" .. v .. "_row_" .. i, "gap_row_" .. g, 5, " (보도 5줄)")
-  check("gap_row_" .. g, "v" .. v .. "_row_" .. i, 5, " (보도 5줄)")
+for g = 1, 3 do check("gap_row_" .. g, "depot_row"); check("depot_row", "gap_row_" .. g) end
+-- 마을 ↔ 사이 구간·물류센터: 끝이 담 ↔ 풀이라 원래 다름 → 경계는 담 끝 조각(폭 36~48)이 덮음. 보도 5줄만 색 비교
+local gaps = { "gap_row_1", "gap_row_2", "gap_row_3", "depot_row" }
+for v = 1, 3 do for i = 1, 5 do for _, g in ipairs(gaps) do
+  check("v" .. v .. "_row_" .. i, g, 5, " (보도 5줄)")
+  check(g, "v" .. v .. "_row_" .. i, 5, " (보도 5줄)")
 end end end
 local fmx = 0
 for _, a in ipairs(fronts) do for _, b in ipairs(fronts) do local _, cd = check(a, b); fmx = math.max(fmx, cd) end end
