@@ -12,6 +12,7 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Master = preload("res://scripts/core/master.gd")
 const Stats = preload("res://scripts/core/stats.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
+const Trip = preload("res://scripts/core/trip.gd")   # trip.gd도 이 파일을 불러옴 (company.gd ↔ trip.gd처럼 서로 불러와도 됨)
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 ## 강화 결과. BLOCKED = 강화할 수 없는 상태라 아무 일도 안 일어남.
@@ -34,6 +35,18 @@ static func chances(b: Balance, star: int) -> Dictionary:
 	var s := b.success[star]
 	var d := b.destroy[star]
 	return { "success": s, "fail": maxf(0.0, 1.0 - s - d), "destroy": d }
+
+
+## v11 C6 정비소 [강화] 표기: 트럭 i가 한 단계 오르면 무엇이 오르나. { "mult_now", "mult_next", "income_gain" }
+##   배수 = Trip.speed_mult_at (운전 화면 배수 글자와 같은 기준, 오버부스트 뺀 평소 값). income_gain = 성공했을 때 시간당 내 돈이
+##   몇 배 − 1 (Trip.hourly_net_at: 단계만 +1, 대형·VIP 몫도 그 단계로). 최고 단계면 mult_next = mult_now, income_gain 0
+static func preview(state: GameState, b: Balance, i: int) -> Dictionary:
+	var star := state.truck(i).star
+	var now := Trip.speed_mult_at(b, state, i, star)
+	if star >= b.max_star:
+		return { "mult_now": now, "mult_next": now, "income_gain": 0.0 }
+	return { "mult_now": now, "mult_next": Trip.speed_mult_at(b, state, i, star + 1),
+			"income_gain": Trip.hourly_net_at(b, state, i, star + 1) / Trip.hourly_net(b, state, i) - 1.0 }
 
 
 ## 트럭 i의 확률 세 개 (화면에 보여 줄 확률). 최고 단계에서는 부르지 않는다.

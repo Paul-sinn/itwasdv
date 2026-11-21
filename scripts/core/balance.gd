@@ -62,8 +62,7 @@ var power_gain: PackedInt64Array    ## power_gain[단계] = 그 단계에서 한
 var success: PackedFloat64Array     ## success[단계] = 그 단계에서 강화 성공 확률
 var destroy: PackedFloat64Array     ## destroy[단계] = 그 단계에서 퍼질 확률 (0보다 크면 스페어가 있어야 누름)
 var broken_drop_to: int         ## 퍼지면 내려가는 단계
-var cost_base: float            ## 강화 비용 기본값 (+0 비용)
-var cost_mult: float            ## 강화 비용: 단계마다 곱하는 수
+var cost: PackedInt64Array      ## cost[단계] = 그 단계에서 강화 1번 기본 비용 (원, v11 C5 단계별 표. 예전 cost_base × cost_mult^단계)
 var spare_price: int            ## 스페어 엔진 가격 (고정 금액, 원)
 var spare_drop_chance: float    ## 배송 1건마다 스페어 엔진 +1 확률
 
@@ -234,8 +233,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.success = PackedFloat64Array(engine["success"])
 	b.destroy = PackedFloat64Array(engine["destroy"])
 	b.broken_drop_to = int(engine["broken_drop_to"])
-	b.cost_base = float(engine["cost_base"])
-	b.cost_mult = float(engine["cost_mult"])
+	b.cost = PackedInt64Array(engine["cost"])
 	b.spare_price = int(engine["spare_price"])
 	b.spare_drop_chance = float(engine["spare_drop_chance"])
 	b.offline_ignore_under_seconds = float(offline["ignore_under_seconds"])
@@ -400,8 +398,6 @@ static func validate(d: Dictionary) -> PackedStringArray:
 
 	# --- engine ---
 	_check_number(engine, "engine", "base_power", errs, "1 이상의 정수여야 함", whole_pos)
-	_check_number(engine, "engine", "cost_base", errs, "0보다 커야 함", func(v): return v > 0.0)
-	_check_number(engine, "engine", "cost_mult", errs, "1보다 커야 함", func(v): return v > 1.0)
 	_check_number(engine, "engine", "spare_price", errs, "0 이상의 정수여야 함", whole)
 	_check_number(engine, "engine", "spare_drop_chance", errs, "0~1 사이여야 함", rate)
 	var max_ok := _check_number(engine, "engine", "max_star", errs, "1 이상의 정수여야 함", whole_pos)
@@ -417,6 +413,8 @@ static func validate(d: Dictionary) -> PackedStringArray:
 	_check_list(engine, "engine", "power_gain", max_star, by_star, errs, "0 이상의 정수여야 함", whole)
 	var success_ok := _check_list(engine, "engine", "success", max_star, by_star, errs, "0~1 사이여야 함", rate)
 	var destroy_ok := _check_list(engine, "engine", "destroy", max_star, by_star, errs, "0~1 사이여야 함", rate)
+	if _check_list(engine, "engine", "cost", max_star, by_star, errs, "1 이상의 정수여야 함", whole_pos):
+		_check_not_decreasing(engine["cost"], "engine.cost", errs)
 
 	if success_ok and destroy_ok:
 		for s in max_star:
