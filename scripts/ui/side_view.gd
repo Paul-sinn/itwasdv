@@ -4,7 +4,8 @@
 ## 그림 = Feel.SIDE_DIR <이름>.png + manifest.json (자리 숫자는 manifest에서, 코드에 안 박음). 파일·manifest가 없으면 Feel 기본 자리·도형.
 ## U2 배달: 서는 곳 = 집 줄 조각 그림 속 문. 땅 거리(travel)는 서는 곳마다 "다음 서는 곳에서 문이 트럭 옆에 오는 거리"로 계획(plan)해 그 사이를
 ##   진행에 따라 곧게 감 (_follow). 계획 거리는 U14b 이상 거리(ideal: 진행 × Road.leg_length → 3배 상한·움직임 줄이기 1배)에서 가장 가까운 문,
-##   단 이상의 SIDE_DOOR_SHRINK ~ STRETCH배이고 화면 흐름 상한을 안 넘을 때만 (못 찾으면 이상 거리 그대로 = 문 없는 자리에 섬). 서 있으면 진행이 안 늘어 다 멈춤.
+##   단 이상의 1 ± SIDE_LEG_FIT배·앞 구간 배수 ± SIDE_LEG_FIT·화면 흐름 상한 안에서만 (U5: 땅 빠르기가 구간마다 거의 같게. 못 찾으면 이상 거리 =
+##   문 없는 자리에 서고 기사·상자가 가장 가까운 문까지 보도를 따라 감, SIDE_WALK_MAX까지). 서 있으면 진행이 안 늘어 다 멈춤.
 ##   배달 모습 4단계·돌발·연속 배송·속도 단계 효과는 Road.acts 그대로 옆 화면 자리로, 조각 위 낱개(고양이 등)는 1칸씩 들썩
 ## U3 마을: 집 줄 조각 k의 자리(section) = 마을 SIDE_VILLAGE_PIECES개 → 사이 구간 SIDE_GAP_PIECES개를 마을 3개 차례로 되풀이 (k만으로 정해짐).
 ##   바탕·앞쪽도 그 마을 것, 먼 층(산 ↔ 바다, 먼 마을)은 화면 가운데가 사이 구간을 지나는 동안 겹쳐 바뀜 (fade_now), 이음매에 담 끝, 사이 구간 가운데 표지판
@@ -31,8 +32,8 @@ var mult := 1.0          ## 그리는 배수 (진짜 배수, 움직임 줄이기
 var phase := "drive"     ## 보이는 트럭이 하는 일 (Trip.phase)
 var delivery := 0        ## 배달 모습 0~3 (Road.delivery_stage)
 var acts: Array[String] = []   ## 지금 그리는 연출 이름들 (Road.acts)
-var plan := []           ## 지금 구간 [시작 진행 누계, 시작 땅, 설 진행 누계, 설 땅, 그때 구간 길이, 문에 서나, 흐름 여유 배수] (확인 ④⑤)
-var last_stop := []      ## 마지막으로 닿은 서는 곳까지의 구간 (plan과 같은 모양: 문에 섰나 = [5], 찾은 범위는 [1]·[4]·[6]으로) (확인 ④)
+var plan := []           ## 지금 구간 [시작 진행 누계, 시작 땅, 설 진행 누계, 설 땅, 그때 구간 길이, 문에 서나, 찾은 범위 아래 배수, 위 배수] (확인 ④⑤)
+var last_stop := []      ## 마지막으로 닿은 서는 곳까지의 구간 (plan과 같은 모양) (확인 ④)
 var shuffle_seed := 0    ## 조각 섞기 씨앗 (연출용 난수, main이 켤 때마다 다르게)
 var box_color := Feel.COLOR_TRUCK_BOX   ## 트럭 그림이 없을 때 도형 짐칸 색·랩핑 (보이는 트럭 것, town이 넣음)
 var wrap := ""
@@ -168,29 +169,39 @@ func chain_run() -> void:
 func _follow(stretch: float) -> void:
 	var eps := 0.000001   # 진행 누계는 소수 더하기라 설 곳에 아주 조금 모자랄 수 있음 → 닿은 것으로
 	if plan.is_empty() or (_g < plan[2] - eps and absf(leg_len - plan[4]) > plan[4] * 0.01):
-		plan = _plan_from(_g, travel, stretch)
+		plan = _plan_from(_g, travel, stretch, 1.0 if plan.is_empty() else leg_ratio(plan))
 	var guard := 0
 	while _g >= plan[2] - eps and guard < 1000:
 		last_stop = plan
-		plan = _plan_from(plan[2], plan[3], stretch)
+		plan = _plan_from(plan[2], plan[3], stretch, leg_ratio(plan))
 		guard += 1
 	travel = lerpf(plan[1], plan[3], (_g - plan[0]) / (plan[2] - plan[0]))
 
 
-## 진행 누계 g0, 땅 x0에서 다음 서는 곳까지: [g0, x0, g1, x1, 구간 길이, 문에 서나, stretch]
-func _plan_from(g0: float, x0: float, stretch: float) -> Array:
+## 진행 누계 g0, 땅 x0에서 다음 서는 곳까지: [g0, x0, g1, x1, 구간 길이, 문에 서나, 찾은 범위 아래 배수, 위 배수].
+## 찾는 범위 = 이상 거리의 1 ± SIDE_LEG_FIT배 ∩ 앞 구간 배수(prev) ± SIDE_LEG_FIT ∩ 흐름 상한(stretch, 늘 1 이상) → 구간이 바뀌어도 빠르기가 툭 안 바뀜.
+## 그 안의 문 중 이상에 가장 가까운 곳, 없으면 범위 안에서 이상에 가장 가까운 자리
+func _plan_from(g0: float, x0: float, stretch: float, prev: float) -> Array:
 	var q := _p - (_g - g0)   # 계획 시작 자리의 이번 바퀴 진행
 	if absf(q - roundf(q)) < 0.000001:
 		q = roundf(q)
 	var g1 := g0 + next_stop(q, _n, _chain) - q
 	var want := (g1 - g0) * leg_len
-	var x1 := x0 + want
+	var fit := Feel.SIDE_LEG_FIT
+	var lo := maxf(1.0 - fit, prev / (1.0 + fit))
+	var hi := minf(1.0 + fit, minf(prev * (1.0 + fit), stretch))
+	var x1 := x0 + want * clampf(1.0, lo, hi)
 	var door := false
-	for t: float in door_travels(x0 + want * Feel.SIDE_DOOR_SHRINK, x0 + want * minf(stretch, Feel.SIDE_DOOR_STRETCH)):
+	for t: float in door_travels(x0 + want * lo, x0 + want * hi):
 		if not door or absf(t - x0 - want) < absf(x1 - x0 - want):
 			x1 = t
 			door = true
-	return [g0, x0, g1, x1, leg_len, door, stretch]
+	return [g0, x0, g1, x1, leg_len, door, lo, hi]
+
+
+## 구간 계획의 땅 빠르기 배수 (이상 거리에 대한 계획 거리. 1 = U14b 그대로)
+static func leg_ratio(p: Array) -> float:
+	return (p[3] - p[1]) / ((p[2] - p[0]) * p[4])
 
 
 ## 진행 q 다음에 서는 곳 (이번 바퀴 진행 값): 연속 배송으로 건너뛰는 곳은 안 섬, 이번 바퀴에 더 없으면 다음 바퀴 1번 = n + 2
@@ -599,17 +610,43 @@ func _draw_props(list: Array) -> void:
 		props_shown.append([name, r, moved])
 
 
-## 지금 선 곳(또는 다음에 설 곳)의 문: 트럭 옆에 가장 가까운 화면 속 문. 문 없는 자리에 섰으면 SIDE_DOOR_REACH 안의 가장 가까운 문,
-## 그 안에 문이 없으면 (사이 구간 등) 트럭 옆 길가 = 집 줄 아래 끝 (기사가 멀리 있는 집까지 화면을 가로질러 가지 않게)
+## 기사·상자가 가는 곳 (U5): 트럭 옆(door_x)에 가장 가까운 화면 속 문. 그 문이 SIDE_WALK_MAX보다 멀면 그쪽 보도로 SIDE_WALK_MAX까지만,
+## 화면에 문이 없으면 트럭 옆 보도 (사이 구간은 기사·상자를 안 그림)
 func _stop_door() -> Vector2:
 	var at := door_x()
-	var best := Vector2(at, _layer("row")[3][1])
-	var near := Feel.SIDE_DOOR_REACH
+	if doors_shown.is_empty():
+		return Vector2(at, _walk_y())
+	var near: Vector2 = doors_shown[0]
 	for d: Vector2 in doors_shown:
-		if absf(d.x - at) <= near:
-			best = d
-			near = absf(d.x - at)
-	return best
+		if absf(d.x - at) < absf(near.x - at):
+			near = d
+	if absf(near.x - at) <= Feel.SIDE_WALK_MAX:
+		return near
+	return Vector2(at + signf(near.x - at) * Feel.SIDE_WALK_MAX, _walk_y())
+
+
+## 기사가 걷는 보도 줄 (표지판 기둥 아래 끝과 같은 줄)
+func _walk_y() -> float:
+	return road["cap_bottom"] + Feel.SIDE_SIGN_DROP
+
+
+## 기사가 걷는 길 (U5): 내린 곳 → 트럭 옆 보도 → 보도를 따라 옆으로 → 문
+func walk_path(out: Vector2, to: Vector2) -> PackedVector2Array:
+	return PackedVector2Array([out, Vector2(door_x(), _walk_y()), Vector2(to.x, _walk_y()), to])
+
+
+## 꺾인 길 path 위 전체 길이의 f (0~1)만큼 간 곳
+static func along(path: PackedVector2Array, f: float) -> Vector2:
+	var s := 0.0
+	for i in path.size() - 1:
+		s += path[i].distance_to(path[i + 1])
+	s *= f
+	for i in path.size() - 1:
+		var seg := path[i].distance_to(path[i + 1])
+		if s <= seg:
+			return path[i].lerp(path[i + 1], s / seg) if seg > 0.0 else path[i]
+		s -= seg
+	return path[path.size() - 1]
 
 
 ## 이번에 그릴 트럭 자리 = truck_rect + 달리는 동안 1칸 통통 (움직임 줄이기면 안 함)
@@ -685,9 +722,9 @@ func _draw_behind(r: Rect2, door: Vector2) -> void:
 			_circle(at, 1.5 + 3.0 * f, c)
 			fx_shown.append(["smoke", at])
 	var out := Vector2(r.end.x, ground) + Feel.SIDE_DRIVER_FROM   # 기사가 내리는 곳 (운전석 옆)
-	if acts.has("walk") and not quiet:   # 배달 모습 0: 서서 기사가 문 앞까지 갔다 옴 (곧게)
+	if acts.has("walk") and not quiet:   # 배달 모습 0: 서서 기사가 문 앞까지 갔다 옴 (보도를 따라, U5)
 		var p := fmod(_stop_t, Feel.WALK_SECONDS) / Feel.WALK_SECONDS
-		_driver(out.lerp(door, 1.0 - absf(1.0 - 2.0 * p)))
+		_driver(along(walk_path(out, door), 1.0 - absf(1.0 - 2.0 * p)))
 	if _chain_left > 0.0 and not quiet:   # 연속 배송: 문에서 옆집(오른쪽 다음 문)까지 뛰어갔다 옴
 		var next := door
 		for d: Vector2 in doors_shown:
