@@ -15,7 +15,7 @@ L.LAYERS = {
   "v1_row_1", "v1_row_2", "v1_row_3", "v1_row_4", "v1_row_5",
   "v2_row_1", "v2_row_2", "v2_row_3", "v2_row_4", "v2_row_5",
   "v3_row_1", "v3_row_2", "v3_row_3", "v3_row_4", "v3_row_5",
-  "gap_row_1", "gap_row_2", "gap_row_3", "depot_row",
+  "gap_row_1", "gap_row_2", "gap_row_3", "depot_row", "gas_row",
   "v1_front_1", "v1_front_2", "v2_front_1", "v2_front_2", "v3_front_1", "v3_front_2", "gap_front_1",
   "v1_road",
 }

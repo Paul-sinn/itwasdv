@@ -22,7 +22,11 @@ func test_real_file_is_ok() -> void:
 	check_eq([b.unit_price, b.base_cargo, b.road_length, b.load_seconds, b.stop_seconds],
 			[2500, 20, 12000.0, 10.0, 0.5], "trip 숫자 (v4에서 고침)")
 	check_eq([b.fuel_rate, b.maint_rate], [0.2, 0.05], "기름값·정비비 비율 (v6-bal: 기름값 20%)")
-	check_eq([b.cost_base, b.cost_mult, b.spare_drop_chance], [95000.0, 1.5, 0.000006], "강화 비용·스페어 드랍 (v9 C3: 95,000, v7-bal: 0.000006)")
+	check_eq(b.cost, PackedInt64Array([95000, 142000, 214000, 321000, 481000, 721000, 1080000, 1620000, 2430000, 3650000, 3830000, 4020000, 4220000, 6160000, 9240000, 13900000, 20800000, 31200000, 140000000, 175000000, 219000000, 273000000, 342000000, 427000000, 534000000, 668000000, 834000000, 1040000000, 1300000000, 1630000000]),
+			"강화 1회 비용 표 engine.cost (v11 C5 메이플 안 P2: +0~+9 예전 값을 유효숫자 3자리로, +10~+17 약 1/3, +18 위 1.40억 × 1.25)")
+	check_eq(b.spare_drop_chance, 0.000006, "스페어 드랍 (v7-bal: 0.000006)")
+	var eng: Dictionary = real_balance_dict()["engine"]
+	check(not eng.has("cost_base") and not eng.has("cost_mult"), "옛 키 cost_base·cost_mult가 json에 남아 있음 (v11 C5에서 표로 바꿈)")
 	check_eq(b.spare_price, 5000000, "spare_price (v4에서 고침)")
 	# v5: 꺼둔 동안 시간·비율은 depot 표로 (test_v5_numbers_match_spec)
 	check_eq(b.offline_ignore_under_seconds, 180.0, "꺼둔 동안 3분 미만 무시")
@@ -36,7 +40,7 @@ func test_real_file_shape() -> void:
 	keys.sort()
 	check_eq(keys, ["abilities", "achievements", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "master", "offline", "quests", "routes", "rush", "setting", "special",
 			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements)")
-	check_eq(d["version"], "0.25", "version")
+	check_eq(d["version"], "0.26", "version (v11 C5)")
 	check(not d["engine"].has("cost_hours"), "engine.cost_hours 가 남아 있음")
 	check_eq(d["offline"].keys(), ["ignore_under_seconds"], "offline 묶음에는 ignore_under_seconds만 (cap_hours·rate는 depot 표로)")
 
@@ -104,16 +108,22 @@ func test_negative_parcel_pay_is_reported() -> void:
 	check(_has_error(Balance.from_dict(d2), "배송 1건 돈 = -1"), "반올림으로 생긴 마이너스를 못 찾음")
 
 
-## 지시서 C1 ⑧: cost_mult > 1
-func test_cost_mult_over_one() -> void:
-	for v in [1, 0.9, 0]:
+## v11 C5: engine.cost 표 검사 = 30칸 (max_star), 1 이상의 정수, 단계가 오를수록 줄지 않음
+func test_cost_table_checked() -> void:
+	var cases := [["짧음", func(c): c.pop_back(), "engine.cost 길이가 29개"], ["0원", func(c): c[3] = 0, "engine.cost[3] = 0 (1 이상의 정수여야 함)"],
+			["소수", func(c): c[3] = 1.5, "engine.cost[3] = 1.5 (1 이상의 정수여야 함)"],
+			["줄어듦", func(c): c[20] = 100, "engine.cost[20] = 100 (앞 등급"]]
+	for case in cases:
 		var d := real_balance_dict()
-		d["engine"]["cost_mult"] = v
+		case[1].call(d["engine"]["cost"])
 		var b: Balance = Balance.from_dict(d)
-		check(_has_error(b, "engine.cost_mult = %s (1보다 커야 함)" % v), "cost_mult = %s 를 못 찾음: %s" % [v, ", ".join(b.errors)])
+		check(_has_error(b, case[2]), "%s 를 못 찾음: %s" % [case[0], ", ".join(b.errors)])
 	var d2 := real_balance_dict()
-	d2["engine"]["cost_mult"] = 1.0001
-	check(Balance.from_dict(d2).is_ok(), "cost_mult 1.0001인데 막힘")
+	d2["engine"].erase("cost")
+	check(_has_error(Balance.from_dict(d2), "engine.cost 이 없음"), "cost 표가 없는데 안 막힘")
+	var d3 := real_balance_dict()
+	d3["engine"]["cost"][5] = d3["engine"]["cost"][4]   # 같은 값은 됨
+	check(Balance.from_dict(d3).is_ok(), "앞 단계와 같은 비용인데 막힘")
 
 
 func test_bad_values_are_reported() -> void:
@@ -123,13 +133,13 @@ func test_bad_values_are_reported() -> void:
 	d["trip"]["road_length"] = 0
 	d["trip"]["stop_seconds"] = -1
 	d["engine"]["base_power"] = 0
-	d["engine"]["cost_base"] = 0
+	d["engine"]["cost"][0] = 0
 	d["engine"]["spare_price"] = 100.5
 	d["engine"]["success"][5] = "많이"
 	d["offline"]["ignore_under_seconds"] = -1
 	var b: Balance = Balance.from_dict(d)
 	for part in ["trip.unit_price 이 없음", "trip.base_cargo = 0", "trip.road_length = 0", "trip.stop_seconds = -1",
-			"engine.base_power = 0", "engine.cost_base = 0", "engine.spare_price = 100.5",
+			"engine.base_power = 0", "engine.cost[0] = 0", "engine.spare_price = 100.5",
 			"engine.success[5] 가 숫자가 아님", "offline.ignore_under_seconds = -1"]:
 		check(_has_error(b, part), "못 찾음: %s" % part)
 	note("찾은 문제: " + " / ".join(b.errors))
@@ -224,12 +234,12 @@ func test_v5_numbers_match_spec() -> void:
 func test_v6bal_numbers_match_spec() -> void:
 	var b: Balance = Balance.load_file()
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	var success := PackedFloat64Array([0.95, 0.91, 0.87, 0.83, 0.79, 0.75, 0.71, 0.67, 0.63, 0.59, 0.50, 0.46, 0.42, 0.39, 0.35,
-			0.33, 0.32, 0.30, 0.30, 0.30, 0.30, 0.30, 0.10, 0.06, 0.03, 0.03, 0.025, 0.02, 0.015, 0.01])
+	var success := PackedFloat64Array([0.95, 0.91, 0.87, 0.83, 0.79, 0.75, 0.71, 0.67, 0.63, 0.59, 0.35, 0.33, 0.32, 0.31, 0.30,
+			0.29, 0.28, 0.27, 0.18, 0.18, 0.18, 0.18, 0.10, 0.06, 0.03, 0.03, 0.025, 0.02, 0.015, 0.01])   # v11 C5 메이플 안 P2 (+10~+21)
 	var destroy := PackedFloat64Array()
 	destroy.resize(18)   # +0~+17은 0
 	destroy.append_array([0.02, 0.03, 0.04, 0.05, 0.08, 0.11, 0.15, 0.15, 0.16, 0.17, 0.18, 0.20])
-	check_eq(b.success, success, "engine.success (스냅샷 1번)")
+	check_eq(b.success, success, "engine.success (스냅샷 1번, v11 C5 P2로 +10~+21 바꿈)")
 	check_eq(b.destroy, destroy, "engine.destroy (스냅샷 1번)")
 	var worst := 0.0
 	for s in b.max_star:

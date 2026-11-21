@@ -462,8 +462,8 @@ func test_setting_engine_guard() -> void:
 	_put(t, "ecu", 4, ["engine_guard", "engine_guard", "engine_guard"])
 	var c := Enhance.chances_for(b, _st(t), 0)
 	check_near(c["destroy"], 0.04 * 0.7, 1e-12, "+20 퍼짐 4% × 0.7")
-	check_near(c["success"], 0.3, 1e-12, "성공은 그대로")
-	check_near(c["fail"], 1.0 - 0.3 - 0.04 * 0.7, 1e-12, "줄어든 만큼 실패")
+	check_near(c["success"], 0.18, 1e-12, "성공은 그대로 (+20 18%, v11 C5)")
+	check_near(c["fail"], 1.0 - 0.18 - 0.04 * 0.7, 1e-12, "줄어든 만큼 실패")
 	note("+20 엔진 보호 30%%: 성공 %.4f / 실패 %.4f / 퍼짐 %.4f" % [c["success"], c["fail"], c["destroy"]])
 	# 상한 0.3: 수치를 키운 balance에서 합이 0.6이어도 × 0.7
 	var d := real_balance_dict()

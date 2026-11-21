@@ -117,6 +117,7 @@ local rows = {}
 for v = 1, 3 do for i = 1, 5 do rows[#rows + 1] = "v" .. v .. "_row_" .. i end end
 for g = 1, 3 do rows[#rows + 1] = "gap_row_" .. g end
 rows[#rows + 1] = "depot_row"  -- 물류센터 조각 (사이 구간처럼 양 끝 풀밭)
+rows[#rows + 1] = "gas_row"    -- 주유소 조각 (〃, 물류센터 바로 앞에 놓임)
 -- ① 보도: 집 줄·사이 구간 18장의 아래 끝을 같은 줄에 맞추고, 맨 아래 5줄(보도)을 gap_row_1의 보도로 똑같이
 --    (PixelLab이 조각마다 보도 윗줄을 회색·분홍으로 다르게 그려서 마을 ↔ 사이 구간 이음새에 줄이 생김. gap_row_1 보도는 자기 되풀이가 맞음)
 local SIDEWALK = 5
@@ -179,9 +180,12 @@ for v = 1, 3 do
   stats[#stats + 1] = string.format("v%d 집 줄 25쌍 색 차 최대 %.1f", v, mx)
 end
 for i = 1, 3 do for j = 1, 3 do check("gap_row_" .. i, "gap_row_" .. j) end end
-for g = 1, 3 do check("gap_row_" .. g, "depot_row"); check("depot_row", "gap_row_" .. g) end
--- 마을 ↔ 사이 구간·물류센터: 끝이 담 ↔ 풀이라 원래 다름 → 경계는 담 끝 조각(폭 36~48)이 덮음. 보도 5줄만 색 비교
-local gaps = { "gap_row_1", "gap_row_2", "gap_row_3", "depot_row" }
+for _, s in ipairs({ "depot_row", "gas_row" }) do
+  for g = 1, 3 do check("gap_row_" .. g, s); check(s, "gap_row_" .. g) end
+end
+check("gas_row", "depot_row"); check("depot_row", "gas_row")
+-- 마을 ↔ 사이 구간·물류센터·주유소: 끝이 담 ↔ 풀이라 원래 다름 → 경계는 담 끝 조각(폭 36~48)이 덮음. 보도 5줄만 색 비교
+local gaps = { "gap_row_1", "gap_row_2", "gap_row_3", "depot_row", "gas_row" }
 for v = 1, 3 do for i = 1, 5 do for _, g in ipairs(gaps) do
   check("v" .. v .. "_row_" .. i, g, 5, " (보도 5줄)")
   check(g, "v" .. v .. "_row_" .. i, 5, " (보도 5줄)")

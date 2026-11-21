@@ -11,11 +11,11 @@ const Visitor = preload("res://scripts/core/visitor.gd")
 const SECONDS_PER_HOUR := 3600.0
 
 
-## 강화 1번 기본 비용 = round(cost_base × cost_mult ^ 단계). 수입과 상관없는 고정표 (보너스 없음. 시뮬·표용).
+## 강화 1번 기본 비용 = engine.cost[단계] (v11 C5 단계별 표). 수입과 상관없는 고정표 (보너스 없음. 시뮬·표용).
 ## 단계는 0 이상 max_star 미만이어야 한다 (max_star에서는 더 강화할 수 없음).
 static func base_enhance_cost(b: Balance, star: int) -> int:
 	assert(star >= 0 and star < b.max_star, "강화할 수 없는 단계: %d" % star)
-	return roundi(b.cost_base * pow(b.cost_mult, star))
+	return b.cost[star]
 
 
 ## 지금 강화 1번 비용 = 기본 비용. 보험사 "제휴 할인" 날 가입했으면 round(기본 × (1 − partner_discount)) (모든 단계).

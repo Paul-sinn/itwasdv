@@ -7,18 +7,16 @@ const Economy = preload("res://scripts/core/economy.gd")
 var b: Balance = Balance.load_file()
 
 
-## 지시서 C1 ⑥: 강화 비용 = round(cost_base × cost_mult ^ 단계), 정수
+## 지시서 C1 ⑥ → v11 C5: 강화 비용 = engine.cost[단계] (단계별 표), 정수
 func test_enhance_cost_formula() -> void:
 	for star in b.max_star:
 		var cost = Economy.base_enhance_cost(b, star)
 		check_eq(typeof(cost), TYPE_INT, "+%d 비용이 정수가 아님" % star)
-		check_eq(cost, roundi(95000.0 * pow(1.5, star)), "+%d 비용" % star)
-	# 손으로 계산한 값 (0.5는 0에서 먼 쪽으로 올림. v9 C3 cost_base 95,000)
-	check_eq(Economy.base_enhance_cost(b, 0), 95000, "+0 비용")
-	check_eq(Economy.base_enhance_cost(b, 1), 142500, "+1 비용")
-	check_eq(Economy.base_enhance_cost(b, 3), 320625, "+3 비용")
-	check_eq(Economy.base_enhance_cost(b, 4), 480938, "+4 비용 (480937.5 → 480938)")
-	check_eq(Economy.base_enhance_cost(b, 5), 721406, "+5 비용 (721406.25 → 721406)")
+		check_eq(cost, b.cost[star], "+%d 비용 = 표 값" % star)
+	# 표 값 (v11 C5 메이플 안 P2): +0~+9 예전 값(95,000 × 1.5^단계)을 유효숫자 3자리로, 중반 약 1/3, +18 = 1.40억
+	check_eq([Economy.base_enhance_cost(b, 0), Economy.base_enhance_cost(b, 1), Economy.base_enhance_cost(b, 5)], [95000, 142000, 721000], "+0·+1·+5 (예전 95,000·142,500·721,406)")
+	check_eq([Economy.base_enhance_cost(b, 10), Economy.base_enhance_cost(b, 17)], [3830000, 31200000], "+10·+17 (예전 548만·9,360만)")
+	check_eq([Economy.base_enhance_cost(b, 18), Economy.base_enhance_cost(b, 22), Economy.base_enhance_cost(b, 29)], [140000000, 342000000, 1630000000], "+18·+22·+29 (1.40억 × 1.25^단계, 유효숫자 3자리)")
 	for star in [0, 10, 17, 18, 29]:
 		note("+%d 강화 비용 %d원" % [star, Economy.base_enhance_cost(b, star)])
 
