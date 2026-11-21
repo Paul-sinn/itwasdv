@@ -12,6 +12,7 @@ const Enhance = preload("res://scripts/core/enhance.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Stats = preload("res://scripts/core/stats.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
+const Trip = preload("res://scripts/core/trip.gd")   # trip.gd도 이 파일을 불러옴 (company.gd ↔ trip.gd처럼 서로 불러와도 됨)
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 ## 돌릴 수 없는 이유. NONE이면 돌릴 수 있음.
@@ -180,6 +181,26 @@ static func choose(state: GameState, i: int, part: String, take_new: bool) -> vo
 		p["grade"] = pending["grade"]
 		p["lines"] = pending["lines"]
 	p["pending"] = null
+
+
+## v11 C3: 트럭 i의 이 부품 옵션이 시간당 순수익(Trip.hourly_net)을 몇 % 올리나 (0.032 = +3.2%).
+## { "now": 지금 줄, "new": 새 줄 (고르는 중일 때만 키가 있음) }. 기준 = 이 부품 줄을 다 뺀 시간당 순수익.
+## 오버부스트처럼 확률로 걸리는 옵션은 hourly_net이 쓰는 기대값 그대로. 잡옵만 있으면 0. 상태는 그대로 (잠깐 바꿨다 되돌림)
+static func income_gain(state: GameState, b: Balance, i: int, part: String) -> Dictionary:
+	var p := state.truck(i).part(part)
+	var grade: int = p["grade"]
+	var lines: Array = p["lines"]
+	p["lines"] = []
+	var base := Trip.hourly_net(b, state, i)
+	p["lines"] = lines
+	var out := { "now": Trip.hourly_net(b, state, i) / base - 1.0 }
+	if p["pending"] != null:
+		p["grade"] = p["pending"]["grade"]
+		p["lines"] = p["pending"]["lines"]
+		out["new"] = Trip.hourly_net(b, state, i) / base - 1.0
+		p["grade"] = grade
+		p["lines"] = lines
+	return out
 
 
 ## 줄 하나 뽑기: option_chances 비율로
