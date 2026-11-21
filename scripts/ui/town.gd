@@ -2,10 +2,10 @@
 ## 도형으로, 글자·아이콘·버튼은 이 노드가 원래 해상도 층에 (UI_PLAN 3.3 [확정 2026-11-17] 글자는 또렷한 일반 글꼴).
 ## v10b: 길은 가짜 3D (road.gd) + 맵 3개 (보이는 트럭의 노선: 시골·주택가·고속도로), 흐름 속도 = 진짜 배수 1~3배 (3배 고정).
 ##
-## 작은 창 (UI_PLAN 4장): 돈 + 속도 배수("×3.6", v10b: Trip.speed_mult, 오버부스트 바퀴는 반짝임) + 편지봉투·전화 아이콘 + 트럭 위 "+돈". 트럭은 늘 본차(1호차)
+## 작은 창 (UI_PLAN 4장): 돈 + 속도 배수("×3.64", v10b: Trip.speed_mult, 오버부스트 바퀴는 반짝임) + 편지봉투·전화 아이콘 + 트럭 위 "+돈". 트럭은 늘 본차(1호차)
 ## v10b U2: 속도 단계 효과·배달 모습·돌발(갓길·휴게소 + 말풍선)·연속 배송 그림 (Picture.acts). 말풍선 글자는 원래 해상도 층
 ## v10d 움직임 줄이기 (Prefs ui/reduce_motion): 그림은 배수 1로 쳐서 길 흐름 1배·속도 단계 효과(바람선·잔상·터보·속도선·빛줄기) 없음,
-##   오버부스트 배수 글자 반짝임도 끔. 배수 글자("×3.6")는 진짜 배수 그대로
+##   오버부스트 배수 글자 반짝임도 끔. 배수 글자("×3.64")는 진짜 배수 그대로
 ## 큰 운전 화면 (UI_PLAN 5.3): 왼쪽 위 "+N"·돈·"Lv.N"·점·"N위"·"급송 N건 남음", 그 아래 시간당 수입·배수,
 ##   위쪽 가운데 트럭 탭(2대 이상), 오른쪽 위 아이콘(위 버튼 줄 아래) + 그 왼쪽 알림, 왼쪽 아래 다음 할 일·"장거리 배송 중"
 ## 마을·가게 화면에서는 돈 줄과 알림만 (아이콘은 마을까지. 가게는 오른쪽에 건물 화면이 있어 알림을 왼쪽 절반에)
@@ -475,6 +475,8 @@ var rush_button: TownIcon     ## 전화 아이콘: 급송 벨(+ 남은 시간 �
 var letter_button: TownIcon   ## 편지봉투 + 느낌표 (NPC가 온 날. set_letter)
 var truck_tabs: Array[Button] = []   ## 큰 운전 화면 위쪽 트럭 탭 ("내 트럭", "2호차" …)
 var notices_shown: Array[String] = []   ## 지금까지 띄운 알림 글자, 띄운 순서대로 (확인용)
+var speed_pops := 0           ## v11 U12: 강화 성공 뒤 운전 화면에서 배수 글자가 튀어 오른 수 (확인용)
+var _speed_pop_truck := -1    ## U12: 가게에서 강화에 성공한 트럭 → 그 트럭이 보이는 운전 화면(작은 창·큰 화면)이 처음 뜰 때 배수 글자 pop 한 번
 
 var _ringing := false         ## 급송 벨이 울리는 중 (전화 아이콘은 급송 먼저)
 var _calling := false         ## 주간 예고 전화가 와 있음 (요일을 아직 안 고름)
@@ -490,7 +492,7 @@ var _star_label: Label
 var _money_label: Label
 var _level_label: Label
 var _hourly_label: Label  ## "시간당 +N" (큰 운전 화면)
-var _speed_label: Label   ## 속도 배수 "×3.6" / "×24" (보이는 트럭의 Trip.speed_mult. set_drive)
+var _speed_label: Label   ## 속도 배수 "×3.64" / "×24" (보이는 트럭의 Trip.speed_mult. set_drive)
 var _mult := 1.0          ## 보이는 트럭의 진짜 배수 (글자용)
 var _boosting := false    ## 보이는 트럭이 오버부스트 바퀴 (배수 글자 반짝임)
 var _bubble: Label        ## 휴게소 말풍선 "잠깐 쉬어갈게요" (돌발 졸음운전으로 서 있는 동안). v11 U8 옆 화면: 오래 서는 까닭 (짐 싣는 중·펑크·졸음)
@@ -698,6 +700,10 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	_tab_row.position = Vector2(origin.x + (Feel.BIG_CANVAS.x * zoom - _tab_row.size.x) / 2.0, to_view(Feel.DRIVE_HUD_POS).y)
 	_place_bottom()
 	_place_icons()
+	if _speed_pop_truck >= 0 and (kind == "small" or kind == "drive") and view_truck == _speed_pop_truck:   # U12
+		_speed_pop_truck = -1
+		speed_pops += 1
+		pop(_speed_label, Feel.POP_PIVOT_LEFT)
 
 	# 떠오르던 "+금액"은 자리가 안 맞게 되니 지운다
 	for p in _payouts:
@@ -1107,6 +1113,11 @@ func _place_notice() -> void:
 ## 성공 연출: "+N" 숫자가 커졌다 돌아옴
 func pop_star() -> void:
 	pop(_star_label)
+
+
+## v11 U12 가게에서 트럭 which 강화 성공 → 그 트럭이 보이는 운전 화면이 다음에 뜰 때 배수 글자가 한 번 튀어 오름
+func pend_speed_pop(which: int) -> void:
+	_speed_pop_truck = which
 
 
 ## 배송 "+금액" (계산 쪽 배송 이벤트가 올 때). 운전 장면에 보이는 트럭(which)이면 그 트럭 위에서 떠올랐다가 사라짐.

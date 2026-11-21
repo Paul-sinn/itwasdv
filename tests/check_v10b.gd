@@ -1,7 +1,7 @@
 ## v10b 가짜 3D 운전 화면 완료 기준 (docs/PROTOTYPE_V10B.md "화면 없는 확인"). 진짜 게임 화면(main.tscn) + 순수 함수(road.gd).
 ## ① 투영: 멀수록 작고 지평선 쪽, 가까울수록 크고 아래 (단조), 180·480 둘 다 캔버스 안
 ## ② 흐름 속도: 배수 1·2·3·12에서 1·2·3·3배 (+ 게임 화면: 달리면 흐르고 싣는 중엔 멈춤)
-## ③ 배수 글자: 3.64 → "×3.6", 24.8 → "×24" (+ 게임 화면 작은 창·큰 화면 글자 = Trip.speed_mult, 오버부스트 바퀴는 2배 + 반짝임)
+## ③ 배수 글자 (v11 U12: 소수 둘째 자리): 3.64 → "×3.64", 24.8 → "×24" (+ 게임 화면 작은 창·큰 화면 글자 = Trip.speed_mult, 오버부스트 바퀴는 2배 + 반짝임)
 ## ④ 속도 단계 경계 (2·5·12) (+ 게임 화면: 단계 2면 잔상·터보 불꽃·속도선)
 ## ⑤ 배달 단계 경계 (70·40·15%) (+ 섰을 때 흐름 0·0·0.35·1배, 게임 화면 기본 = 서서 기사가 내림, 계산 시간은 그대로)
 ## ⑥ 맵: town·city·long 다른 길가 묶음, long은 길가에 집·창고 0이고 설 때만 창고 (+ 게임 화면 맵이 노선대로)
@@ -111,9 +111,9 @@ func _run() -> void:
 	_check(pic.travel > before, "달리는 중인데 길이 안 흐름 (%s → %s)" % [before, pic.travel])
 	_report("② 흐름 속도: 배수 1·2·3·12 → 1·2·3·3배, 게임 화면은 달리면 흐르고 싣는 중엔 멈춤")
 
-	for pair: Array in [[3.64, "3.6"], [24.8, "24"], [1.0, "1.0"], [9.99, "9.9"], [10.0, "10"], [2.0, "2.0"], [12.4, "12"]]:
+	for pair: Array in [[3.64, "3.64"], [24.8, "24"], [1.0, "1.00"], [1.05, "1.05"], [9.997, "9.99"], [10.0, "10"], [2.0, "2.00"], [12.4, "12"]]:
 		_check(Road.mult_text(pair[0]) == pair[1], "배수 %s → '%s' (기대 '%s')" % [pair[0], Road.mult_text(pair[0]), pair[1]])
-	_check(tr("DRIVE_SPEED") % Road.mult_text(3.64) == "×3.6" and tr("DRIVE_SPEED") % Road.mult_text(24.8) == "×24", "앞에 ×가 안 붙음")
+	_check(tr("DRIVE_SPEED") % Road.mult_text(3.64) == "×3.64" and tr("DRIVE_SPEED") % Road.mult_text(24.8) == "×24", "앞에 ×가 안 붙음")
 	await _speed_text("작은 창")
 	await Walk.to_drive(self, m)
 	await _speed_text("큰 화면")
@@ -126,7 +126,7 @@ func _run() -> void:
 		await process_frame
 		lit = lit or m.town._speed_label.modulate != Color.WHITE
 	var boosted: String = m.town._speed_label.text
-	_check(plain == "×3.0" and boosted == "×6.0", "+20 '%s' → 오버부스트 바퀴 '%s' (기대 ×3.0 → ×6.0)" % [plain, boosted])
+	_check(plain == "×3.00" and boosted == "×6.00", "+20 '%s' → 오버부스트 바퀴 '%s' (기대 ×3.00 → ×6.00)" % [plain, boosted])
 	_check(lit, "오버부스트 바퀴인데 배수 글자가 안 반짝임")
 	s.truck(0).boost_lap = false
 	await _frames(2)

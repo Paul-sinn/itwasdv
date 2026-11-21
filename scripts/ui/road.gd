@@ -188,10 +188,11 @@ static func stop_places(p: float, n: int, chain: PackedByteArray, rest: bool, ba
 
 ## v10b U2 ---------------------------------------------------------------
 
-## 배수 숫자 (앞의 "×"는 번역 글자 DRIVE_SPEED): 10 미만은 소수 한 자리, 10 이상은 정수. 둘 다 버림 (9.97 → "9.9", 24.8 → "24")
+## 배수 숫자 (앞의 "×"는 번역 글자 DRIVE_SPEED): 10 미만은 소수 두 자리, 10 이상은 정수. 둘 다 버림 (9.997 → "9.99", 24.8 → "24").
+## v11 U12 [사용자 결정]: 소수 둘째 자리 (+0~+9는 한 단계 0.05씩 → 첫째 자리면 "×1.0 → ×1.0"). 정비소 [강화] 속도 줄도 이것
 static func mult_text(mult: float) -> String:
 	if mult < 10.0:
-		return "%.1f" % (floorf(mult * 10.0 + 0.0001) / 10.0)
+		return "%.2f" % (floorf(mult * 100.0 + 0.0001) / 100.0)
 	return str(floori(mult + 0.0001))
 
 

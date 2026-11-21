@@ -180,8 +180,10 @@ func _small_whole() -> void:
 	await _frames(3)
 	_whole_check(bad, "작은 창 2배", true, 2)
 	_small_text(bad, "2배")
+	await _speed_fit(bad, 2)
 	m.screen.set_small_scale(1)
 	await _frames(3)
+	await _speed_fit(bad, 1)
 	var rects := [1, 2].map(func(k): return DesktopWindow.small_rect([Rect2i(0, 0, 1920, 1040)], 0, null, k).size)
 	if rects != [Vector2i(480, 270), Vector2i(960, 540)] or m.screen.small_canvas != Feel.SIDE_SMALL_CANVAS:
 		bad.append("창 자리 계산 크기 %s, screen.small_canvas %s" % [rects, m.screen.small_canvas])
@@ -197,8 +199,24 @@ func _small_whole() -> void:
 	Walk.click(self, m.small_button.get_global_rect().get_center())   # [작게]
 	await _frames(3)
 	_whole_check(bad, "[작게]", true, 1)
-	_report(bad.is_empty(), "② 작은 창 = 가로 %s 창: 1배 480x270·2배 960x540 정수배 (줄이기 없음), 큰 화면과 같은 옆 화면 캔버스 그대로, 층마다 0~480 다 그림, 글자는 그림 위 왼쪽 위 돈 → 배수 (시간당 없음), 아이콘 오른쪽 위, 창 자리 계산 480x270·960x540 %s" % [
+	_report(bad.is_empty(), "② 작은 창 = 가로 %s 창: 1배 480x270·2배 960x540 정수배 (줄이기 없음), 큰 화면과 같은 옆 화면 캔버스 그대로, 층마다 0~480 다 그림, 글자는 그림 위 왼쪽 위 돈 → 배수 (시간당 없음, U12 소수 둘째 자리 가장 긴 '×9.99'·'×15'도 1·2배 창 안), 아이콘 오른쪽 위, 창 자리 계산 480x270·960x540 %s" % [
 			Feel.SIDE_SMALL_CANVAS, bad])
+
+
+## v11 U12 [사용자 결정]: 배수 글자 소수 둘째 자리 → 작은 창 k배에서 가장 긴 글자 ("×9.99", 오버부스트 "×15")도 창 안 왼쪽 위 4분의 1, 돈 아래 (안 넘침)
+func _speed_fit(bad: Array, k: int) -> void:
+	var t = m.town
+	m.set_process(false)
+	for mm: float in [9.997, 15.5]:
+		t.set_drive("town", mm, "drive", 1.0, false, "")
+		await _frames(1)
+		var canvas: Rect2 = m.canvas_rect
+		var speed: Rect2 = t._speed_label.get_global_rect()
+		var money: Rect2 = t._money_label.get_global_rect()
+		if t._speed_label.text != tr("DRIVE_SPEED") % Road.mult_text(mm) or not Rect2(canvas.position, canvas.size / 2.0).encloses(speed) or speed.intersects(money):
+			bad.append("작은 창 %d배 배수 '%s' %s가 왼쪽 위 밖이거나 돈 %s과 겹침 (캔버스 %s)" % [k, t._speed_label.text, speed, money, canvas])
+	m.set_process(true)
+	await _frames(2)
 
 
 ## 지금 화면이 작은 창(k배)/큰 운전 화면일 때 옆 화면이 그대로 붙었나 (작은 창은 창 = 캔버스 × k, 정수배)

@@ -311,9 +311,9 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		_show_lines(_new_lines, b, new_grade, pending["lines"])
 
 
-## v11 U9 "시간당 수익 +3.2%" (gain = Setting.income_gain 값, 0.032 = +3.2%)
-func gain_text(gain: float) -> String:
-	return tr("SETTING_INCOME_GAIN") % ("%s%.1f%%" % ["+" if gain >= 0.0 else "", gain * 100.0])
+## v11 U9 "시간당 수익 +3.2%" (gain = Setting.income_gain 값, 0.032 = +3.2%). U12 정비소 [강화]도 같은 글자 (static)
+static func gain_text(gain: float) -> String:
+	return TranslationServer.translate("SETTING_INCOME_GAIN") % ("%s%.1f%%" % ["+" if gain >= 0.0 else "", gain * 100.0])
 
 
 ## 줄 글자들을 box에 (모자라면 글자를 더 만들고, 남으면 숨김). 줄이 없으면 "줄 없음"

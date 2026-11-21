@@ -25,6 +25,10 @@ const Fmt = preload("res://scripts/ui/fmt.gd")
 const DesktopWindow = preload("res://scripts/ui/desktop_window.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
+const EngineTab = preload("res://scripts/ui/engine_tab.gd")
+const Road = preload("res://scripts/ui/road.gd")
+const SettingTab = preload("res://scripts/ui/setting_tab.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
 const TEST_SAVE := "user://test_town_garage.json"
 const TEST_SETTINGS := "user://test_garage_settings.cfg"   ## [설정]에서 고른 값이 저장되는 곳 (진짜 설정 말고)
 const FULL_SIZES := [Vector2i(1440, 810), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3440, 1440)]
@@ -149,7 +153,14 @@ func _run() -> void:
 	# 3) F4로 +0 → +30. 단계마다 비용 = Economy.enhance_cost, 퍼질 수 있으면 스페어 없을 때 이유 글
 	var cost_ok := true
 	var spare_rule_ok := true
+	var preview_bad := []   # v11 U12: "속도 ×지금 →" "×성공하면" "시간당 수익 +N.N%" = Enhance.preview, 막대 채운 칸 = 단계, 굵은 눈금 = power_gain이 바뀌는 칸
+	var ticks := []
+	for k in range(1, b.power_gain.size()):
+		if b.power_gain[k] != b.power_gain[k - 1]:
+			ticks.append(k)
+	var shown_lines := []
 	for star in range(0, b.max_star):
+		_preview_check(star, ticks, preview_bad, shown_lines)
 		_check(t.star == star, "F4 %d번째: 단계 %d (기대 %d)" % [star, t.star, star])
 		var want_cost := tr("GARAGE_COST") % Fmt.money(Economy.enhance_cost(b, star, m.state))
 		if p.engine._cost.text != want_cost:
@@ -167,6 +178,10 @@ func _run() -> void:
 		await _frames(1)
 	_report(cost_ok, "② +0~+%d 강화 비용 글자 = Economy.enhance_cost" % (b.max_star - 1))
 	_report(spare_rule_ok, "② 퍼질 수 있는 단계(+18~)에서만 스페어 0개면 강화 버튼 꺼짐 + 이유 글 '%s'" % tr("GARAGE_NEED_SPARE"))
+	_preview_check(b.max_star, ticks, preview_bad, shown_lines)
+	_report(preview_bad.is_empty() and ticks.size() > 0,
+			"② U12 [강화] +0~+%d: 속도 줄·시간당 수익 줄 = Enhance.preview (최고 단계는 지금 배수만), 엔진 힘 막대 %d칸 채운 칸 = 단계, 굵은 눈금 칸 %s = power_gain이 바뀌는 칸, 다음 칸 깜빡임 (움직임 줄이기면 켜 둔 채) %s %s" % [
+			b.max_star, b.max_star, ticks, shown_lines, preview_bad.slice(0, 4)])
 	_check(t.star == b.max_star, "F4를 30번 눌렀는데 +30이 아님: %d" % t.star)
 	_check(not p.engine._enhance_button.visible and p.engine._title.text.contains("최대"), "+30인데 강화 버튼이 보이거나 '(최대)'가 없음")
 	_key(KEY_F4)
@@ -246,6 +261,7 @@ func _run() -> void:
 	await create_timer(maxf(Feel.DESTROY_SHAKE_DURATION, Feel.FAIL_SHAKE_DURATION) + 0.1, true, false, true).timeout
 	await _frames(2)
 	_check(m.position == Vector2.ZERO and p.position == p.home, "흔들림이 끝났는데 제자리로 안 돌아옴")
+	await _success_then_drive()
 
 	# 8) 여러 창 크기에서 차고가 가장 길 때 / +30일 때 다 들어오나
 	for size in FULL_SIZES:
@@ -331,6 +347,63 @@ func _check_states_at(size: Vector2i, tag: String) -> void:
 	m.panel.clear_result()
 
 
+## U12 [강화] 이 단계 (F4로 올린 뒤 한 프레임): 글자 = Enhance.preview, 막대
+func _preview_check(star: int, ticks: Array, bad: Array, shown: Array) -> void:
+	var e = m.panel.engine
+	var pv := Enhance.preview(m.state, m.balance, 0)
+	var at_max: bool = star >= m.balance.max_star
+	var want := [tr("GARAGE_SPEED" if at_max else "GARAGE_SPEED_FROM") % Road.mult_text(pv["mult_now"]), tr("DRIVE_SPEED") % Road.mult_text(pv["mult_next"]),
+			SettingTab.gain_text(pv["income_gain"])]
+	var got := [e._speed.text, e._speed_next.text, e._gain.text]
+	if star in [0, 9, 10, m.balance.max_star]:
+		shown.append("+%d '%s %s' '%s'" % ([star] + (got if not at_max else [got[0], "", ""])))
+	if got != want or e._speed_next.visible == at_max or e._gain.visible == at_max or not e._speed.is_visible_in_tree() \
+			or e._bar.star != star or e._bar.cells != m.balance.max_star or e._bar.ticks != ticks or not e._bar.is_visible_in_tree() \
+			or (pv["mult_next"] <= pv["mult_now"]) != at_max or e._speed_next.get_theme_color("font_color") != Feel.COLOR_SETTING_GAIN_BETTER:
+		bad.append("+%d: 글자 %s (기대 %s), 막대 %d칸 중 %d, 눈금 %s" % [star, got, want, e._bar.cells, e._bar.star, e._bar.ticks])
+	var keep = Prefs.get_value("ui/reduce_motion")
+	Prefs.set_value("ui/reduce_motion", false)
+	var blinks: bool = EngineTab.PowerBar.lit_at(0.1) != EngineTab.PowerBar.lit_at(Feel.ENGINE_BAR_BLINK * 0.75)
+	Prefs.set_value("ui/reduce_motion", true)
+	var still: bool = EngineTab.PowerBar.lit_at(0.1) and EngineTab.PowerBar.lit_at(Feel.ENGINE_BAR_BLINK * 0.75)
+	Prefs.set_value("ui/reduce_motion", keep)
+	if star == 0 and not (blinks and still):
+		bad.append("다음 칸 깜빡임 %s, 움직임 줄이기면 켜 둔 채 %s" % [blinks, still])
+
+
+## U12: 강화 성공을 진짜로 눌러 → 글자가 새 단계 preview로 바뀜 → [뒤로] 마을 → [뒤로] 운전 화면이 처음 뜰 때 배수 글자가 한 번 튐 (마을 → 운전을 또 해도 안 튐) → 정비소로
+func _success_then_drive() -> void:
+	var p = m.panel
+	var t = m.state.truck(0)
+	var town = m.town
+	Engine.time_scale = 0.0
+	_seed_for(Enhance.Result.SUCCESS, t.star)
+	var star0: int = t.star
+	_click(p.engine._enhance_button.get_global_rect().get_center())
+	await _until_done()
+	await _frames(2)
+	var pv := Enhance.preview(m.state, m.balance, 0)
+	var text_ok: bool = t.star > star0 and p.engine._speed.text == tr("GARAGE_SPEED_FROM") % Road.mult_text(pv["mult_now"]) \
+			and p.engine._speed_next.text == tr("DRIVE_SPEED") % Road.mult_text(pv["mult_next"]) and p.engine._bar.star == t.star
+	var pops0: int = town.speed_pops
+	_click(m.back_button.get_global_rect().get_center())   # 가게 → 마을
+	await _frames(2)
+	var at_village: int = town.speed_pops
+	_click(m.back_button.get_global_rect().get_center())   # 마을 → 운전
+	await _frames(2)
+	var at_drive: int = town.speed_pops
+	var popped: bool = town._speed_label.scale.x > 1.0
+	_click(m.to_village_button.get_global_rect().get_center())
+	await _frames(2)
+	_click(m.back_button.get_global_rect().get_center())
+	await _frames(2)
+	Engine.time_scale = 1.0
+	_report(text_ok and m.view == m.View.DRIVE and at_village == pops0 and at_drive == pops0 + 1 and popped and town.speed_pops == pops0 + 1,
+			"② U12 강화 성공 +%d → +%d: 속도 줄 '%s %s'·막대 = 새 단계, 마을에선 안 튀고 운전 화면이 처음 뜰 때 배수 글자 한 번 튐 (%d → %d → %d), 마을 → 운전을 또 해도 그대로 %d" % [
+			star0, t.star, p.engine._speed.text, p.engine._speed_next.text, pops0, at_village, at_drive, town.speed_pops])
+	await Walk.open_tab(self, m, "car_center", "enhance")
+
+
 ## 이 단계에서 다음 굴리기가 want가 나오게 m.rng 씨앗을 고른다
 func _seed_for(want: int, star: int) -> void:
 	var probe := RandomNumberGenerator.new()
@@ -365,6 +438,10 @@ func _check_layout(tag: String) -> void:
 	_check(canvas.encloses(pr), "%s: 차고가 캔버스 밖으로 나감 %s (캔버스 %s)" % [tag, pr, canvas])
 	_check(canvas.encloses(sb) and canvas.encloses(gb) and canvas.encloses(bb), "%s: [작게]/[설정]/[뒤로]가 캔버스 밖으로 나감" % tag)
 	_check(not pr.intersects(sb) and not pr.intersects(gb) and not sb.intersects(gb) and not bb.intersects(pr), "%s: 버튼끼리 또는 차고와 겹침" % tag)
+	if m.panel.engine.is_visible_in_tree():   # U12: 속도 줄·엔진 힘 막대가 판 폭 안 (판 안 세로 스크롤은 허용)
+		for c: Control in [m.panel.engine._speed_row, m.panel.engine._bar]:
+			var r: Rect2 = c.get_global_rect()
+			_check(r.size.x > 0.0 and r.position.x >= pr.position.x - 0.5 and r.end.x <= pr.end.x + 0.5, "%s: U12 %s가 판 폭 밖 %s (판 %s)" % [tag, c.get_class(), r, pr])
 	_check(m.panel.ui_scale() >= Feel.GARAGE_SCALE * Feel.FULL_UI_SCALE_MIN - 0.001, "%s: 차고 배수가 너무 작음 %.2f" % [tag, m.panel.ui_scale()])
 	if m._debug_label.visible:
 		_check(_win().encloses(m._debug_label.get_global_rect()) or m._debug_label.get_global_rect().position.x >= 0.0,

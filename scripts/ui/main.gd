@@ -6,7 +6,7 @@
 ## v10a 창 틀 (UI_PLAN 3.3·4장·5.3·9.1. 창 다루기는 screen_mode.gd, 창 사각형 계산은 desktop_window.gd):
 ##   그림은 작은 캔버스(stage: SubViewport. 작은 창 180x270 / 큰 화면 480x270)에 도형으로 그리고 정수배로 붙임(NEAREST),
 ##   남는 곳은 검정. 글자·버튼·건물 화면·설정·대화 창은 원래 해상도 층(이 노드 아래)에. 창 크기가 바뀔 때마다 _layout()
-##   작은 세로 창: 운전 장면(town.gd) + 돈·"×1.0"·아이콘·"+돈". 짧게 누르면 큰 화면, 누른 채 움직이면 옮기기, 오른쪽 클릭 메뉴
+##   작은 세로 창: 운전 장면(town.gd) + 돈·"×1.00"·아이콘·"+돈". 짧게 누르면 큰 화면, 누른 채 움직이면 옮기기, 오른쪽 클릭 메뉴
 ##   큰 가로 화면: ① 운전(town) → [마을로 가기] → ② 마을(village.gd) → 건물 → ③ 가게(shop.gd, v10c: 왼쪽 NPC·대화창, 오른쪽 메뉴 판).
 ##     각 화면 [뒤로], 오른쪽 위 [설정] [작게]. Esc = 겹친 창(요약·NPC 대화·요일 창·전화번호부·설정)이 있으면 위 창부터 닫고, 없으면 한 단계 뒤로 (가게 → 마을 → 운전 → 작은 창). 어느 화면이든 트럭은 계속 달림 (계산은 _process가 매 프레임)
 ##   v1~v9의 띠(투명 창·클릭 통과·꼬불길 동네)는 v10a에서 지움 (git에는 남음)
@@ -975,6 +975,7 @@ func _on_enhance_pressed() -> void:
 			panel.celebrate()
 			if i == TRUCK:   # 구석 줄 "+N"은 내 트럭 단계
 				town.pop_star()
+			town.pend_speed_pop(i)   # v11 U12: 운전 화면으로 돌아오면 배수 글자가 한 번 튐
 			town.trucks[i].flash(Feel.FLASH_DURATION)
 			town.trucks[i].boost(Feel.BOOST_DURATION)
 		Enhance.Result.FAIL when r["insured"]:   # 퍼짐이 떴지만 보험이 막음 (단계 그대로, 스페어 안 씀)

@@ -2,6 +2,8 @@
 ##   [강화]: "엔진 +N" + 스페어 개수, 명장 보너스 줄, 시간당 수입, 성공·실패·퍼짐 확률, 퍼짐 설명, 비용(제휴 할인), 보험료 줄,
 ##          "지금 돈이면 N번 시도 가능", 못 누르는 이유(스페어 없음 / 돈 모자람 · 약 N분 뒤), [강화] [고급 스페어 쓰기] [상점으로], 통계
 ##   [상점]: 들고 있는 스페어 개수, 설명, [스페어 엔진 사기], 모자란 금액, 산 결과
+## v11 U12: 제목 아래 "속도 ×지금 → ×성공하면" (크게, 오르는 쪽 강조색) + "시간당 수익 +N.N%" (튜닝숍과 같은 글자) + 엔진 힘 막대.
+##   값은 Enhance.preview 그대로 (화면에서 배수·수익 계산 안 함). 최고 단계면 지금 배수만
 ## 확률·비용·보험료·횟수는 Enhance·Economy 값을 그대로. 버튼은 신호만 → shop.gd → main.gd → scripts/core
 ## 강화 결과 한마디는 가게 대화창(shop.gd show_result)에 뜬다
 extends VBoxContainer
@@ -14,7 +16,10 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
+const SettingTab = preload("res://scripts/ui/setting_tab.gd")
+const Road = preload("res://scripts/ui/road.gd")
 const Town = preload("res://scripts/ui/town.gd")
 
 signal enhance_pressed
@@ -34,6 +39,10 @@ var _title_row: HBoxContainer    ## [엔진 +N] ... [스페어 엔진 N개]
 var _title: Label
 var _master_line: Label          ## "명장 방문 중: 강화 비용 20% 할인" (방문 중에만)
 var _spares: Label               ## "스페어 엔진 N개"
+var _speed_row: HFlowContainer   ## U12 "속도 ×1.90 →" "×2.00" (판 폭을 넘으면 다음 줄로)
+var _speed: Label
+var _speed_next: Label           ## 오르는 쪽 (강조색). 최고 단계면 숨김
+var _gain: Label                 ## U12 "시간당 수익 +5.3%" (성공했을 때)
 var _income: Label
 var _chances: Label
 var _danger: Label
@@ -54,6 +63,35 @@ var _car_result: Label
 var _busy := false               ## 강화 결과를 기다리는 중 (뜸)
 var _scale := 1.0
 var _font_sizes := {}            ## 글자 → 배수 곱하기 전 크기
+var _bar: PowerBar               ## v11 U12 엔진 힘 막대
+
+
+## v11 U12 엔진 힘 막대: 칸 = +0~+최고 단계, 지금 단계까지 채움, 다음 칸 깜빡임 (움직임 줄이기면 켜 둔 채),
+## 힘이 크게 뛰는 구간 시작 (b.power_gain이 바뀌는 칸 앞) = 굵은 눈금. 숫자는 json에서 (refresh)
+class PowerBar extends Control:
+	var star := 0
+	var cells := 0                ## 칸 수 = 최고 단계
+	var ticks: Array[int] = []    ## 굵은 눈금이 앞에 오는 칸 k (power_gain[k] != power_gain[k − 1])
+	var k := 1.0                  ## 판 배수
+	var next_lit := false         ## 이번에 그린 다음 칸이 켜졌나 (확인용)
+
+	## 진짜 초 seconds에 다음 칸이 켜졌나
+	static func lit_at(seconds: float) -> bool:
+		return Prefs.get_value("ui/reduce_motion") or fmod(seconds, Feel.ENGINE_BAR_BLINK) < Feel.ENGINE_BAR_BLINK / 2.0
+
+	func _draw() -> void:
+		if cells <= 0:
+			return
+		var gap := maxf(1.0, roundf(k))
+		var over := roundf(Feel.ENGINE_BAR_TICK_OVER * k)
+		var w := (size.x - gap * (cells - 1)) / cells
+		next_lit = star < cells and lit_at(Time.get_ticks_msec() / 1000.0)
+		for i in cells:
+			var c := Feel.COLOR_ENGINE_BAR_FILL if i < star else (Feel.COLOR_ENGINE_BAR_NEXT if i == star and next_lit else Feel.COLOR_ENGINE_BAR_EMPTY)
+			draw_rect(Rect2(i * (w + gap), over, w, size.y - over * 2.0), c)
+		var t := maxf(2.0, roundf(2.0 * k))
+		for i in ticks:
+			draw_rect(Rect2(i * (w + gap) - (gap + t) / 2.0, 0.0, t, size.y), Feel.COLOR_ENGINE_BAR_TICK)
 
 
 func _ready() -> void:
@@ -70,6 +108,16 @@ func _ready() -> void:
 	_spares.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_spares.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_spares.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_speed_row = HFlowContainer.new()
+	e.add_child(_speed_row)
+	_speed = _label(_speed_row, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
+	_speed_next = _label(_speed_row, Feel.PANEL_TITLE_SIZE, Feel.COLOR_SETTING_GAIN_BETTER)
+	for l: Label in [_speed, _speed_next]:
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_gain = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)   # 튜닝숍 박스 아래 % 글자와 같은 크기·색
+	_bar = PowerBar.new()
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	e.add_child(_bar)
 	_master_line = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_MASTER)
 	_income = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_chances = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
@@ -125,10 +173,13 @@ func set_ui_scale(s: float) -> void:
 	var gap := int(roundf(Feel.PANEL_GAP_SMALL * s))
 	for row: Control in [_engine_box, _car_box, _title_row]:
 		row.add_theme_constant_override("separation", gap)
-	_enhance_row.add_theme_constant_override("h_separation", gap)
-	_enhance_row.add_theme_constant_override("v_separation", gap)
+	for flow: HFlowContainer in [_enhance_row, _speed_row]:
+		flow.add_theme_constant_override("h_separation", gap)
+		flow.add_theme_constant_override("v_separation", gap)
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", _px(_font_sizes[c]))
+	_bar.k = s
+	_bar.custom_minimum_size.y = roundf((Feel.ENGINE_BAR_HEIGHT + Feel.ENGINE_BAR_TICK_OVER * 2.0) * s)
 
 
 func show_page(p: Page) -> void:
@@ -175,6 +226,19 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	if _master_line.visible:
 		_master_line.text = tr("GARAGE_MASTER_VISIT") % Fmt.master_bonus(b.master_bonuses, s.active_bonus)
 	_spares.text = tr("GARAGE_SPARES") % s.spares if s.premium_spares == 0 else tr("GARAGE_SPARES_BOTH") % [s.spares, s.premium_spares]
+	var pv := Enhance.preview(s, b, truck)   # U12: 배수·수익은 계산 쪽 값 그대로
+	_speed.text = tr("GARAGE_SPEED" if at_max else "GARAGE_SPEED_FROM") % Road.mult_text(pv["mult_now"])   # 운전 화면 배수 글자와 같은 숫자
+	_speed_next.text = tr("DRIVE_SPEED") % Road.mult_text(pv["mult_next"])
+	_speed_next.visible = not at_max
+	_gain.text = SettingTab.gain_text(pv["income_gain"])
+	_gain.visible = not at_max
+	_bar.star = t.star
+	_bar.cells = b.max_star
+	_bar.ticks.clear()
+	for k in range(1, b.power_gain.size()):
+		if b.power_gain[k] != b.power_gain[k - 1]:
+			_bar.ticks.append(k)
+	_bar.queue_redraw()   # 다음 칸 깜빡임 (보이는 동안 매 프레임)
 	var now := Trip.hourly_income(b, s, truck)
 	var mine := Company.hourly_net(b, s)   # "약 N분 뒤": 모든 트럭 시간당 내 돈 (직원 몫·세금 뗀 뒤)
 	premium_button.set_pressed_no_signal(s.use_premium)

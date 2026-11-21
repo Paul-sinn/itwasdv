@@ -591,3 +591,5 @@ DRIVE_FUEL_BUBBLE,주유 중,Refueling
 DRIVE_FUEL_PAID,-%s원,-₩%s
 DRIVE_FUEL_DEBT,외상 %s원,Unpaid ₩%s
 DRIVE_FUEL_DUE,기름값 %s원 쌓임,Fuel owed ₩%s
+GARAGE_SPEED,속도 ×%s,Speed ×%s
+GARAGE_SPEED_FROM,속도 ×%s →,Speed ×%s →

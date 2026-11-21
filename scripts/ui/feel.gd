@@ -315,6 +315,14 @@ const ENGINE_SHAKE_GROW := 2.0        ## 떨림이 뜸 끝으로 갈수록 몇 �
 const FLASH_DURATION := 0.35          ## 성공 번쩍임이 사라지는 시간
 const FLASH_ALPHA := 0.75             ## 번쩍임 처음 밝기 (0~1)
 const STAR_POP_SCALE := 1.7           ## 성공 시 "+N" 숫자가 커지는 배수
+## v11 U12 정비소 [강화] 엔진 힘 막대 (+0~+최고 단계 칸, 판 배수만큼 커짐)
+const ENGINE_BAR_HEIGHT := 8.0        ## 칸 높이
+const ENGINE_BAR_TICK_OVER := 2.0     ## 굵은 눈금이 칸 위아래로 더 나온 만큼
+const ENGINE_BAR_BLINK := 0.8         ## 다음 칸 깜빡임 한 번 (초, 반은 켜짐)
+const COLOR_ENGINE_BAR_FILL := Color(1.0, 0.85, 0.30)    ## 지금 단계까지 (COLOR_STAR와 같은 금색)
+const COLOR_ENGINE_BAR_NEXT := Color(1.0, 0.95, 0.70)    ## 다음 칸 (깜빡일 때 켜진 쪽)
+const COLOR_ENGINE_BAR_EMPTY := Color(0.25, 0.27, 0.30)  ## 아직
+const COLOR_ENGINE_BAR_TICK := Color(0.92, 0.94, 0.96)   ## 힘이 크게 뛰는 구간 시작 (power_gain이 바뀌는 칸 앞)
 const STAR_POP_DURATION := 0.45       ## 커졌다 돌아오는 시간
 const POP_PIVOT_LEFT := Vector2(0.0, 0.5)  ## 차고 글자가 커질 때 기준점: 왼쪽 끝 (패널 밖으로 안 삐져나감)
 const BOOST_DURATION := 0.9           ## 성공 시 트럭 뒤 불꽃이 나오는 시간
