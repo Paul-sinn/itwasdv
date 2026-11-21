@@ -232,8 +232,8 @@ local ROUTES = {
   { name = "고속도로", rows = { "h1_row_1", "h1_row_2", "h1_row_3", "h1_row_4", "h1_stop_1", "h1_stop_2", "h_depot_row", "h_gas_row" },
     fronts = { "h1_front_1", "h1_front_2" }, self = { "h1_sky", "h1_mountain", "h1_far", "h1_mid", "h1_road" },
     bottom = { ref = "h1_row_1", n = 3 } },   -- 가드레일 아래 갓길 띠 (기둥은 조각마다 자리가 달라 그 위는 안 건드림)
-  { name = "주택가", rows = { "sgap_row_1", "sgap_row_2", "s_depot_row", "s_gas_row" },
-    fronts = { "s1_front_1", "s1_front_2" }, self = { "s1_sky", "s1_mountain", "s1_far", "s1_road" }, repair = fix_s1_fronts },
+  { name = "주택가", rows = { "s1_row_1", "s1_row_2", "s1_row_3", "s1_row_4", "s1_row_5", "sgap_row_1", "sgap_row_2", "s_depot_row", "s_gas_row" },
+    fronts = { "s1_front_1", "s1_front_2" }, self = { "s1_sky", "s1_mountain", "s1_far", "s1_mid", "s1_road" }, repair = fix_s1_fronts },
 }
 for _, g in ipairs(ROUTES) do
   local ends = {}

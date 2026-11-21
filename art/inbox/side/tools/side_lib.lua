@@ -22,7 +22,8 @@ L.LAYERS = {
   "h1_sky", "h1_mountain", "h1_far", "h1_mid",
   "h1_row_1", "h1_row_2", "h1_row_3", "h1_row_4", "h1_stop_1", "h1_stop_2", "h_depot_row", "h_gas_row",
   "h1_front_1", "h1_front_2", "h1_road",
-  "s1_sky", "s1_mountain", "s1_far",
+  "s1_sky", "s1_mountain", "s1_far", "s1_mid",
+  "s1_row_1", "s1_row_2", "s1_row_3", "s1_row_4", "s1_row_5",
   "sgap_row_1", "sgap_row_2", "s_depot_row", "s_gas_row",
   "s1_front_1", "s1_front_2", "s1_road",
 }
