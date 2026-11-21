@@ -7,7 +7,7 @@
 ##      Enter·Space·클릭 (main이 skip_talk) → 용건 멘트 + 메뉴 판이 튀어나오고 그림·대화창은 왼쪽 절반으로 미끄러짐. 움직임 줄이기면 바로
 ##   정비소 = [강화] [상점] (engine_tab.gd), 튜닝숍 = 부품 5개 탭 (setting_tab.gd), 랩핑샵 = 탭 없음 (wrap_tab.gd),
 ##   물류센터 = [퀘스트] [주간 목표] [업그레이드] [기사] (driver_tab.gd), 사무실 = [트럭·직원] [순위] [장부] (office_tab.gd)
-##   이벤트 NPC (U2): 명장이 온 날은 정비소, 마술사가 온 날은 튜닝숍 왼쪽에 가게 NPC 옆 도형 (GUEST_SHOPS)
+##   이벤트 NPC (U2): 명장이 온 날은 정비소, 마술사가 온 날은 튜닝숍 왼쪽에 가게 NPC 옆 (GUEST_SHOPS). v11 U9: 그림(npc_<손님>_normal.png)이 있을 때만, 없으면 안 그림
 ##   U10 (UI_PLAN 6장): NPC 얼굴 기본 + 웃음 (npc_<이름>_laugh.png, 없으면 기본). 말풍선 기본 3개 → 웃음 1개, [웃음] 줄은 바로 웃음.
 ##      잡담은 여러 줄 묶음 (넘길 때마다 한 줄, 튜닝숍 처음엔 큐브 설명). NPC 몸 아래 끝 y=226, 카운터를 NPC 위에, 숨쉬기·튐·흔들림
 ## 배치는 rects() 순수 함수 (캔버스 정수배 k, 위 버튼 줄 높이 → 네모들). 보여주기만 한다. 버튼은 신호만 → main.gd → scripts/core
@@ -59,7 +59,8 @@ class Picture extends Node2D:
 	var npc_laugh: Texture2D   ## 웃는 얼굴 (npc_<이름>_laugh.png, 없으면 null → 기본 얼굴)
 	var npc_at := Vector2.ZERO ## NPC 그림 왼쪽 위 (반응 움직임 빼고)
 	var laugh := false         ## 지금 말풍선이 웃는 얼굴 차례 (shop._say가 정함)
-	var guest := ""      ## 가게 NPC 옆에 서 있는 이벤트 NPC ("master" / "magician" / ""). 도형
+	var guest := ""      ## 가게 NPC 옆에 서 있는 이벤트 NPC ("master" / "magician" / "")
+	var guest_art: Texture2D   ## v11 U9 그 손님 그림 (npc_<손님>_normal.png). 없으면 null → 아무것도 안 그림 (도형 금지, 사용자 2026-11-20)
 	var motion := Vector2.ZERO ## 지금 반응 움직임 (칸, 정수. 움직임 줄이기면 0)
 	var layers: Array[String] = []   ## 이번 그림에 그린 층 순서 (확인용)
 	var _clock := 0.0          ## 숨쉬기 시계 (dt를 더함)
@@ -117,6 +118,7 @@ class Picture extends Node2D:
 	func set_guest(id: String) -> void:
 		if guest != id:
 			guest = id
+			guest_art = Truck.load_art(art_dir + "npc_%s_normal.png" % id) if id != "" else null
 			queue_redraw()
 
 	func _draw() -> void:
@@ -131,10 +133,8 @@ class Picture extends Node2D:
 			draw_rect(Rect2(0, 0, half, h), Village.BUILDING_COLORS[shop].darkened(Feel.SHOP_BG_DARKEN))
 			draw_rect(Feel.SHOP_COUNTER, Feel.COLOR_SHOP_COUNTER)
 		layers.append("bg")
-		if guest != "":   # 가게 NPC 뒤 옆자리 (도형: 몸 + 얼굴 자리 NPC 색)
-			var g := Feel.SHOP_GUEST_RECT
-			draw_rect(g, Feel.COLOR_SHOP_NPC.lightened(Feel.SHOP_GUEST_LIGHTEN))
-			draw_rect(Rect2(g.position + Feel.SHOP_GUEST_FACE.position, Feel.SHOP_GUEST_FACE.size), Feel.NPC_FACE_COLORS[guest])
+		if guest_art != null:   # 가게 NPC 뒤 옆자리, 몸 아래 끝을 가게 NPC와 같은 줄에 (그림이 없으면 안 그림)
+			draw_texture(guest_art, Vector2(Feel.SHOP_GUEST_X, Feel.SHOP_NPC_FOOT_Y - guest_art.get_image().get_used_rect().end.y))
 			layers.append("guest")
 		var at := npc_at + motion
 		if npc != null:

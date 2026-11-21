@@ -14,6 +14,8 @@
 ##    U7 [사용자 2026-11-20]: 기사 없음. 배달 모습 0·1 = 트럭만 멈췄다 감, 2·3 = 선 곳에서도 땅이 흐르고 상자를 가장 가까운 문 쪽으로 뿌림
 ##    U8 [사용자 플레이 2026-11-20]: 바퀴 끝 짐 싣기 = 물류센터 조각 앞 + "짐 싣는 중" 막대, 돌발 펑크·졸음 말풍선 + 막대, 사이 구간에서는 선 곳이어도 땅이 흐름,
 ##    정차 초 표 (노선·단계별)
+## ⑫ U9 [사용자 2026-11-20]: 가게 손님 NPC (명장·마술사)는 그림이 없으면 안 그림 (도형 없음), 튜닝숍 큐브 "시간당 수익 +N.N%" (Setting.income_gain 값,
+##    지금 줄 아래·고르는 화면 두 박스 아래, 높은 쪽 강조, 같으면 강조 없음, 박스를 고르면 갱신)
 ##    배달 모습 4단계 (걷기·던지기 둘·날리기)·돌발 (펑크·졸음)·연속 배송 그림이 문·트럭 옆에, "+돈"은 옆 트럭 위,
 ##    조각 위 낱개 (집 줄 조각 위, 1칸 들썩, 움직임 줄이기면 그대로), 트럭 1칸 통통·배기 연기 (달릴 때만, 움직임 줄이기면 없음)
 ## ⑤ 땅 거리 연속 (구간 안·섬·떠남·바퀴가 바뀔 때 진행만큼만 × 문 맞추기 배수 이하, 안 튐), 설 때 전 층 멈춤,
@@ -45,6 +47,8 @@ const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const DesktopWindow = preload("res://scripts/ui/desktop_window.gd")
 const Walk = preload("res://tests/ui_walk.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
+const Setting = preload("res://scripts/core/setting.gd")
+const Shop = preload("res://scripts/ui/shop.gd")
 const TEST_SAVE := "user://test_v11.json"
 const TEST_SETTINGS := "user://test_v11_settings.cfg"
 const TEST_DIR := "user://test_v11_side/"
@@ -87,6 +91,8 @@ func _run() -> void:
 	await _logos()
 	await _art()
 	_no_text()
+	await _guest_npc()
+	await _cube_gain()
 	await _close(m)
 	await _back()
 
@@ -1158,6 +1164,81 @@ func _back() -> void:
 			"⑩ 스위치: Feel.DRIVE_VIEW 기본 \"%s\" (옆 화면, 옛 뒤 그림 숨김 = ②), drive_view \"back\"이면 옆 화면 노드 없음·옛 뒤 그림이 작은 창(세로 %s)·큰 화면에 보임·작은 창 글자 자리 그대로 (작은 창 %s, 큰 화면 %s)" % [
 			Feel.DRIVE_VIEW, Feel.BACK_SMALL_CANVAS, small_ok, big_ok])
 	await _close(b)
+
+
+# ---------------- ⑫ U9 ----------------
+
+## 가게 손님 NPC: 가게 그림 하나를 따로 띄워 (main이 매 프레임 손님을 다시 넣지 않게) 명장 → 그림 파일이 없으면 층에 손님 없음·도형 없음,
+## 그림이 있으면 (가게 NPC 그림을 잠깐 빌림) 가게 NPC보다 먼저(뒤에) 그림
+func _guest_npc() -> void:
+	var pic = Shop.Picture.new()
+	root.add_child(pic)
+	pic.set_shop("car_center")
+	pic.set_guest("master")
+	await _frames(2)
+	var none: Array = pic.layers.duplicate()
+	var no_art: bool = pic.guest == "master" and pic.guest_art == null and not none.has("guest")
+	pic.guest_art = pic.npc
+	pic.queue_redraw()
+	await _frames(2)
+	var with_art: Array = pic.layers.duplicate()
+	root.remove_child(pic)
+	pic.queue_free()
+	var src: String = FileAccess.get_file_as_string("res://scripts/ui/shop.gd")
+	_report(no_art and with_art.find("guest") >= 0 and with_art.find("guest") < with_art.find("npc") and not src.contains("SHOP_GUEST_RECT"),
+			"⑫ 가게 손님 NPC (U9): 명장 날 그림(npc_master_normal.png)이 없으면 층 %s (손님 없음, 도형 없음), 그림이 있으면 %s (가게 NPC 뒤)" % [none, with_art])
+
+
+## 튜닝숍 ECU: 지금 줄만 → 줄 아래 % (income_gain now), 고르는 중 (새 것이 더 좋음) → 두 박스 아래 now·new, 새 쪽만 강조, 지금 줄 아래 글자는 숨김,
+## 새 박스를 누름 → 그 값이 지금 줄 아래로, 같은 줄이 다시 나옴 → 강조 없음, 잡옵만 → +0.0%
+func _cube_gain() -> void:
+	var b = m.balance
+	var s = m.state
+	var t = s.truck(0)
+	var keep_star: int = t.star
+	t.star = 5   # ECU 열림
+	var ecu: Dictionary = t.part("ecu")
+	ecu["grade"] = 0
+	ecu["lines"] = ["speed"]
+	ecu["pending"] = null
+	await Walk.open_setting(self, m)
+	var st = m.panel.setting
+	Walk.click(self, st.part_buttons["ecu"].get_global_rect().get_center())
+	await _frames(3)
+	var bad := []
+	var shown := []
+	var g: Dictionary = Setting.income_gain(s, b, 0, "ecu")
+	shown.append(st._gain.text)
+	if st.selected != "ecu" or not st._gain.is_visible_in_tree() or st._gain.text != st.gain_text(g["now"]) or g["now"] <= 0.0 or st._choose.visible:
+		bad.append("지금 줄만: '%s' (계산 %s)" % [st._gain.text, g])
+	ecu["pending"] = { "grade": 1, "lines": ["speed", "speed"] }
+	await _frames(3)
+	g = Setting.income_gain(s, b, 0, "ecu")
+	shown.append([st._old_gain.text, st._new_gain.text])
+	if not st._choose.visible or st._gain.visible or st._old_gain.text != st.gain_text(g["now"]) or st._new_gain.text != st.gain_text(g["new"]) or g["new"] <= g["now"] \
+			or st._new_gain.get_theme_color("font_color") != Feel.COLOR_SETTING_GAIN_BETTER or st._old_gain.get_theme_color("font_color") != Feel.COLOR_TEXT:
+		bad.append("고르는 중: '%s' / '%s' (계산 %s)" % [st._old_gain.text, st._new_gain.text, g])
+	var took: float = g["new"]
+	Walk.click(self, st.new_box.get_global_rect().get_center())
+	await _frames(3)
+	shown.append(st._gain.text)
+	if ecu["pending"] != null or st._gain.text != st.gain_text(took):
+		bad.append("새 것 고른 뒤: '%s' (고른 값 %s)" % [st._gain.text, took])
+	ecu["pending"] = { "grade": 1, "lines": ["speed", "speed"] }   # 같은 줄
+	await _frames(3)
+	shown.append([st._old_gain.text, st._new_gain.text])
+	if st._old_gain.text != st._new_gain.text or st._old_gain.get_theme_color("font_color") != Feel.COLOR_TEXT or st._new_gain.get_theme_color("font_color") != Feel.COLOR_TEXT:
+		bad.append("같은 값인데 강조: '%s' / '%s'" % [st._old_gain.text, st._new_gain.text])
+	ecu["pending"] = null
+	ecu["lines"] = ["junk_ride"]
+	await _frames(3)
+	shown.append(st._gain.text)
+	if st._gain.text != st.gain_text(0.0):
+		bad.append("잡옵만: '%s'" % st._gain.text)
+	ecu["lines"] = []
+	t.star = keep_star
+	await Walk.to_drive(self, m)
+	_report(bad.is_empty(), "⑫ 큐브 시간당 수익 %% (U9, 값 = Setting.income_gain): 지금 줄 아래 → 고르는 화면 두 박스 아래 (새 것이 높으면 새 쪽만 강조) → 새 박스 고르면 그 값 → 같으면 강조 없음 → 잡옵만 +0.0%%: %s %s" % [shown, bad])
 
 
 # ---------------- 도우미 ----------------

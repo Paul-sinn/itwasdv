@@ -97,6 +97,7 @@ SETTING_OVERBOOST_NOTE,오버부스트: 걸리면 그 바퀴 내내 운전 속�
 SETTING_SHORT,%s원 모자람 · %s,₩%s short · %s
 SETTING_OLD,지금 쓰는 것,Current
 SETTING_NEW,새로 나온 것,New
+SETTING_INCOME_GAIN,시간당 수익 %s,Hourly income %s
 SETTING_GRADE_UP,등급업!,Grade up!
 SETTING_NO_LINES,줄 없음 (처음),No lines yet
 SETTING_RESULT_UP,등급업! %s → %s,Grade up! %s → %s

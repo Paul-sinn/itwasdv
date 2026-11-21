@@ -244,9 +244,7 @@ const SHOP_COUNTER := Rect2(0, 220, 240, 50)     ## 그림이 없을 때 카운�
 const COLOR_SHOP_NPC := Color(0.20, 0.20, 0.24)
 const COLOR_SHOP_COUNTER := Color(0.36, 0.26, 0.18)
 const COLOR_SHOP_BOARD_BACK := Color(0.06, 0.07, 0.09)   ## 메뉴 판 뒤 캔버스 바탕
-const SHOP_GUEST_RECT := Rect2(176, 120, 60, 150)  ## U2 이벤트 NPC (명장·마술사) 도형: 가게 NPC 오른쪽 뒤
-const SHOP_GUEST_FACE := Rect2(12, 10, 36, 36)     ## 그 안 얼굴 자리 (NPC 색)
-const SHOP_GUEST_LIGHTEN := 0.15                   ## 몸 색 = 가게 NPC 도형 색을 이만큼 밝게 (뒤에 서 있어도 구분)
+const SHOP_GUEST_X := 176.0                        ## 이벤트 NPC (명장·마술사) 그림 왼쪽 x: 가게 NPC 오른쪽 뒤 (v11 U9: 그림이 없으면 안 그림, 도형 지움)
 # U10: NPC 놓는 자리·얼굴·반응 움직임 (UI_PLAN 6장)
 const SHOP_NPC_FOOT_Y := 226.0                     ## NPC 그림의 몸 아래 끝(투명하지 않은 맨 아래 줄) = 카운터 윗선(SHOP_COUNTER 220) + 6칸
 const SHOP_LAUGH_EVERY := 4                        ## 말풍선 기본 얼굴 3개 → 웃는 얼굴 1개 (이 번째마다 웃음)
@@ -364,6 +362,7 @@ const SETTING_GRADE_COLORS: Array[Color] = [
 ]
 const COLOR_SETTING_JUNK := Color(0.52, 0.54, 0.58)   ## 잡옵 줄 (효과 없음)
 const COLOR_SETTING_NEW := Color(0.55, 0.95, 0.55)    ## "새로 나온 것" 칸 제목
+const COLOR_SETTING_GAIN_BETTER := Color(1.0, 0.85, 0.30)   ## v11 U9 고르는 화면에서 시간당 수익 %가 더 높은 박스 쪽 글자 (같으면 보통 색)
 const SETTING_TAB_SIZE := 16          ## [엔진 강화] [세팅] 칸 글자
 const SETTING_LINE_SIZE := 14         ## 옵션 한 줄
 const SETTING_SUSPENSE := 0.35        ## 돌리기 결과 나오기 전 뜸 (초, 진짜 시간)

@@ -59,6 +59,9 @@ var _old_lines: VBoxContainer
 var _new_title: Label
 var _new_grade: Label
 var _new_lines: VBoxContainer
+var _gain: Label            ## v11 U9 지금 줄 아래 "시간당 수익 +N.N%" (고르는 중이 아닐 때. 값은 Setting.income_gain["now"])
+var _old_gain: Label        ## 고르는 화면 왼쪽 박스 아래 (now)
+var _new_gain: Label        ## 오른쪽 박스 아래 (new). 더 높은 쪽 = COLOR_SETTING_GAIN_BETTER, 같으면 둘 다 보통 색
 var _result := ""          ## 결과 한마디 (가게 대화창에 뜬 글)
 var _busy := false          ## 돌리기 뜸 중
 var _choose_locked := false ## 뜸·강화 중엔 박스를 눌러도 아무 일 없음
@@ -72,6 +75,7 @@ func _ready() -> void:
 	_grade.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 글자 폭만큼만 (커질 때 기준점이 글자에 맞게)
 	_grade.autowrap_mode = TextServer.AUTOWRAP_OFF   # 글자 폭만큼이라 줄바꿈하면 한 글자씩 꺾임
 	_lines = _box(self)
+	_gain = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
 	_effect = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_up = _label(self, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_chances = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
@@ -100,6 +104,8 @@ func _ready() -> void:
 	_new_grade.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_old_lines = _box(old_col)
 	_new_lines = _box(new_col)
+	_old_gain = _label(old_col, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
+	_new_gain = _label(new_col, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
 	_choose.visible = false
 
 	retranslate()
@@ -282,6 +288,18 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	_chances.visible = pending == null   # 고르는 동안은 자리를 아낌
 	_effect.visible = pending == null and _effect.text != ""
 	_choose_locked = locked or _busy
+	# v11 U9 옵션이 시간당 수익을 얼마나 올리나 (계산 = Setting.income_gain, 그 부품 옵션이 하나도 없을 때 대비). 고르는 중이면 두 박스 아래, 높은 쪽 강조
+	var gain := Setting.income_gain(s, b, truck, selected)
+	_gain.text = gain_text(gain["now"])
+	_gain.visible = pending == null
+	if pending != null:
+		var now: float = gain["now"]
+		var new: float = gain.get("new", now)
+		var diff := signi(roundi(new * 1000.0) - roundi(now * 1000.0))   # 보이는 자리(0.1%)에서 같으면 강조 없음
+		_old_gain.text = gain_text(now)
+		_new_gain.text = gain_text(new)
+		_old_gain.add_theme_color_override("font_color", Feel.COLOR_SETTING_GAIN_BETTER if diff < 0 else Feel.COLOR_TEXT)
+		_new_gain.add_theme_color_override("font_color", Feel.COLOR_SETTING_GAIN_BETTER if diff > 0 else Feel.COLOR_TEXT)
 	if pending != null:
 		var new_grade: int = pending["grade"]
 		_old_grade.text = grade_name(grade)
@@ -291,6 +309,11 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		_new_grade.text = grade_name(new_grade)
 		_new_grade.add_theme_color_override("font_color", Feel.SETTING_GRADE_COLORS[new_grade])
 		_show_lines(_new_lines, b, new_grade, pending["lines"])
+
+
+## v11 U9 "시간당 수익 +3.2%" (gain = Setting.income_gain 값, 0.032 = +3.2%)
+func gain_text(gain: float) -> String:
+	return tr("SETTING_INCOME_GAIN") % ("%s%.1f%%" % ["+" if gain >= 0.0 else "", gain * 100.0])
 
 
 ## 줄 글자들을 box에 (모자라면 글자를 더 만들고, 남으면 숨김). 줄이 없으면 "줄 없음"
