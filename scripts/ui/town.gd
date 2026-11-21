@@ -492,7 +492,11 @@ var _hourly_label: Label  ## "시간당 +N" (큰 운전 화면)
 var _speed_label: Label   ## 속도 배수 "×3.6" / "×24" (보이는 트럭의 Trip.speed_mult. set_drive)
 var _mult := 1.0          ## 보이는 트럭의 진짜 배수 (글자용)
 var _boosting := false    ## 보이는 트럭이 오버부스트 바퀴 (배수 글자 반짝임)
-var _bubble: Label        ## 휴게소 말풍선 "잠깐 쉬어갈게요" (돌발 졸음운전으로 서 있는 동안)
+var _bubble: Label        ## 휴게소 말풍선 "잠깐 쉬어갈게요" (돌발 졸음운전으로 서 있는 동안). v11 U8 옆 화면: 오래 서는 까닭 (짐 싣는 중·펑크·졸음)
+var hold_bar: ProgressBar ## v11 U8 옆 화면: 그 말풍선 아래 진행 막대 (짐 싣기 = 지난번 싣기 초, 돌발 = lap_delay. 아직 모르면 흐르는 막대)
+var _load_total := 0.0    ## U8: 지난번 짐 싣기 초 (바퀴 시계로 잼. 0 = 아직 못 잼)
+var _hold_from := 0.0     ## U8: 돌발로 서기 시작한 바퀴 시계
+var _was := ""            ## U8: 지난 set_drive의 하는 일
 var _sign_label: Label    ## v11 U3 사이 구간 초록 표지판 위 다음 마을 이름 (원래 해상도 글자 층, side.sign_board 자리. U4: 큰 운전 화면 2배 이상만)
 var _banner: Label        ## v11 U4 표지판이 트럭을 지난 뒤 위쪽 가운데 다음 마을 이름 (글자 층, 작은 창에서도)
 var _banner_left := 0.0   ## 그 글자가 떠 있을 남은 진짜 초
@@ -559,6 +563,19 @@ func _ready() -> void:
 	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bubble.visible = false
 	add_child(_bubble)
+	hold_bar = ProgressBar.new()
+	hold_bar.show_percentage = false
+	hold_bar.max_value = 1.0
+	hold_bar.step = 0.0
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Feel.COLOR_BUBBLE_BG
+	var bar_fill := StyleBoxFlat.new()
+	bar_fill.bg_color = Feel.COLOR_HOLD_BAR
+	hold_bar.add_theme_stylebox_override("background", bar_bg)
+	hold_bar.add_theme_stylebox_override("fill", bar_fill)
+	hold_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hold_bar.visible = false
+	add_child(hold_bar)
 	_sign_label = make_label(Feel.SIDE_SIGN_FONT_MAX, Color.WHITE)
 	_sign_label.visible = false
 	add_child(_sign_label)
@@ -638,6 +655,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 		notice_bg = dark
 	_notice.add_theme_stylebox_override("normal", notice_bg)
 	_bubble.add_theme_font_size_override("font_size", maxi(1, int(roundf(Feel.BUBBLE_FONT_SIZE * text_scale))))
+	hold_bar.custom_minimum_size.y = maxf(1.0, roundf(Feel.HOLD_BAR_HEIGHT * text_scale))
 	var d := Feel.POINT_DOT_SIZE * text_scale
 	point_dot.custom_minimum_size = Vector2(d, d)
 	_dot_style.set_corner_radius_all(int(ceilf(d / 2.0)))
@@ -744,7 +762,7 @@ func set_truck_count(n: int) -> void:
 ## 남는 정차 몫(Trip.unload_left → 배달 모습)·오버부스트 바퀴·돌발 종류("flat"/"drowsy", 이번 바퀴 incident 이벤트. 없으면 "")
 ## U6: 다음에 설 곳이 다가오게 progress = Trip.lap_stop_progress, places = Trip.stops, chain = 이번 바퀴 연속 배송 곳
 func set_drive(route: String, mult: float, phase: String, unload_left: float, boost: bool, incident: String,
-		progress := 0.0, places := 0, chain := PackedByteArray()) -> void:
+		progress := 0.0, places := 0, chain := PackedByteArray(), clock := 0.0, delay := 0.0) -> void:
 	var t := trucks[view_truck]
 	t.position.x = picture.canvas.x / 2.0 + (Feel.INCIDENT_TRUCK_SHIFT if phase == "incident" else 0.0)   # 갓길·휴게소로 비킴
 	picture.truck_box = t.body_rect()
@@ -762,14 +780,47 @@ func set_drive(route: String, mult: float, phase: String, unload_left: float, bo
 	if _speed_label.text != text:
 		_speed_label.text = text
 		_speed_label.reset_size()
-	_bubble.visible = picture.acts.has("rest") and _shows(view_truck)
-	if _bubble.visible:   # 트럭 위 가운데, 캔버스 밖으로는 안 나감
-		_bubble.reset_size()
-		var body := _truck_rect()
-		var top := to_view(Vector2(body.get_center().x, body.position.y - Feel.BUBBLE_ABOVE_TRUCK))
-		var box := area()
-		_bubble.position = Vector2(clampf(top.x - _bubble.size.x / 2.0, box.position.x, maxf(box.position.x, box.end.x - _bubble.size.x)),
-				maxf(box.position.y, top.y - _bubble.size.y))
+	_show_hold(phase, incident, clock, delay)
+
+
+## 트럭 위 말풍선 + 진행 막대 (v11 U8: 옆 화면에서 오래 서는 까닭. 뒤 화면은 예전처럼 졸음 말풍선만).
+## 짐 싣기 = "짐 싣는 중", 막대 = 바퀴 시계 ÷ 지난번 싣기 초. 돌발 = 펑크·졸음 말풍선, 막대 = 선 뒤 바퀴 시계 ÷ lap_delay
+func _show_hold(phase: String, incident: String, clock: float, delay: float) -> void:
+	if _was == "load" and phase != "load" and clock > 0.0:
+		_load_total = clock   # shortcut: 싣는 초를 싣기가 끝난 프레임의 바퀴 시계로 잼 (켜고 첫 싣기는 흐르는 막대). Trip에 싣는 초 약속 함수가 생기면 그것으로
+	if phase == "incident" and _was != "incident":
+		_hold_from = clock
+	_was = phase
+	var key := ""
+	var fill := -1.0   # 막대 0~1 (−1 = 막대 없음, 2 = 아직 모름 → 흐르는 막대)
+	if not _shows(view_truck):
+		pass
+	elif side and phase == "load":
+		key = "DRIVE_LOAD_BUBBLE"
+		fill = clock / _load_total if _load_total > 0.0 else 2.0
+	elif side and phase == "incident":
+		key = "DRIVE_REST_BUBBLE" if incident == "drowsy" else "DRIVE_FLAT_BUBBLE"
+		fill = (clock - _hold_from) / delay if delay > 0.0 else 2.0
+	elif picture.acts.has("rest"):
+		key = "DRIVE_REST_BUBBLE"
+	_bubble.visible = key != ""
+	hold_bar.visible = _bubble.visible and fill >= 0.0
+	if not _bubble.visible:
+		return
+	if _bubble.text != tr(key):
+		_bubble.text = tr(key)
+	_bubble.reset_size()
+	var bar := hold_bar.custom_minimum_size.y + 1.0 if hold_bar.visible else 0.0   # 막대는 말풍선과 트럭 사이
+	var body := _truck_rect()
+	var top := to_view(Vector2(body.get_center().x, body.position.y - Feel.BUBBLE_ABOVE_TRUCK))
+	var box := area()
+	_bubble.position = Vector2(clampf(top.x - _bubble.size.x / 2.0, box.position.x, maxf(box.position.x, box.end.x - _bubble.size.x)),
+			maxf(box.position.y, top.y - _bubble.size.y - bar))
+	if hold_bar.visible:   # 트럭 위 가운데, 캔버스 밖으로는 안 나감
+		hold_bar.indeterminate = fill > 1.5
+		hold_bar.value = clampf(fill, 0.0, 1.0)
+		hold_bar.size = Vector2(_bubble.size.x, hold_bar.custom_minimum_size.y)
+		hold_bar.position = _bubble.position + Vector2(0.0, _bubble.size.y + 1.0)
 
 
 ## 보이는 트럭 그림 사각형 (운전 캔버스 좌표. "+돈"·말풍선을 이 위에). v11 옆 화면이면 옆 트럭 (작은 창은 줄인 자리)

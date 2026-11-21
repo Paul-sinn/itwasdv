@@ -460,7 +460,7 @@ func _process(delta: float) -> void:
 	var vt := state.truck(v)
 	town.set_drive(Trip.route_id(state, v), Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
 			Trip.unload_left(balance, state, v), vt.boost_lap, incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
-			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_chain)
+			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_chain, vt.lap_clock, vt.lap_delay)
 	_show_long()
 	_show_events(state.take_events())
 	town.set_hud(state.money, t.star, state.driver_level)

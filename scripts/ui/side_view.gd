@@ -8,6 +8,9 @@
 ##   문 없는 자리에 섬). 서 있으면 진행이 안 늘어 다 멈춤. 속도 단계 효과·돌발은 Road.acts 그대로 옆 화면 자리로, 조각 위 낱개(고양이 등)는 1칸씩 들썩
 ## U7 배달 [사용자 2026-11-20]: 기사 없음. 배달 모습 0·1 = 트럭만 멈췄다 감 ("+돈"·말풍선은 town). 2·3 (STOP_FLOW > 0: 속도만 줄이고 던짐·안 서고 날림) =
 ##   선 곳에서도 땅이 STOP_FLOW × 달리던 빠르기로 계속 흐르고 (진행은 안 늘어도), 닿는 순간 가장 가까운 문 쪽으로 상자를 뿌림 (집 줄과 같이 흐르며 끝까지 날아감)
+## U8 [사용자 플레이 2026-11-20]: 사이 구간에서는 안 섬 (선 곳이어도 땅이 달리던 빠르기 그대로). 바퀴 끝(진행 n + 1) = 물류센터: 바퀴를 떠날 때 그 바퀴 끝 자리
+##   (이상 거리)에 가장 가까운 집 줄 조각을 화면 밖 앞에서 물류센터 조각(SIDE_DEPOT)으로 바꾸고, 그 바퀴 구간들이 그 문까지 고르게 맞춰 감 (±SIDE_LEG_FIT 안)
+##   → 짐 싣는 동안 트럭이 물류센터 앞. "짐 싣는 중"·막대는 town (글자 층)
 ## U3 마을: 집 줄 조각 k의 자리(section) = 마을 SIDE_VILLAGE_PIECES개 → 사이 구간 SIDE_GAP_PIECES개를 마을 3개 차례로 되풀이 (k만으로 정해짐).
 ##   바탕·앞쪽도 그 마을 것, 먼 층(산 ↔ 바다, 먼 마을)은 화면 가운데가 사이 구간을 지나는 동안 겹쳐 바뀜 (fade_now), 이음매에 담 끝, 사이 구간 가운데 표지판
 ##   (마을 이름 글자는 town이 원래 해상도 층에 sign_board 자리로). 사이 구간에서도 계산대로 섬 (문이 없어 길가에)
@@ -59,6 +62,9 @@ var _last_travel := 0.0
 var _coasted := false    ## U7: 선 곳에서 땅이 흘렀음 → 다음 set_state가 그 자리에서 다시 계획
 var _toss_pending := false   ## U7: 빠른 배달로 선 곳을 지남 → 이번 그림에서 상자를 뿌림
 var _tosses := []        ## U7: 날아가는 상자 [뿌린 때 (_t), 집 줄 위 목표 x (흐른 칸 더함), 목표 y, 나는 초]
+var depots := {}         ## U8: 물류센터 조각으로 바꾼 집 줄 조각 번호 k → true (확인)
+var _depot_g := -1.0     ## U8: 이번 바퀴 끝 물류센터의 진행 누계 (−1 = 아직 안 정함)
+var _depot_t := 0.0      ## U8: 그 물류센터 문이 트럭 옆에 오는 땅 거리 (구간 계획이 여기로 맞춰 감)
 var _tex := {}           ## 그림 이름 → Texture2D (없는 파일은 null). 파일마다 한 번만 읽음
 var _lift := {}          ## 그림 → 아래 투명 줄 수 (트럭 바퀴 바닥 맞추기)
 var _used := {}          ## 로고 그림 → 보이는 칸 (투명 테두리 뺌)
@@ -164,6 +170,12 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 ## U6: 배수가 올라도 상한 아래면 구간 길이가 그대로라, 계획 빠르기가 지금 상한(stretch)을 넘으면 그것도 지금 자리에서 다시
 func _follow(stretch: float) -> void:
 	var eps := 0.000001   # 진행 누계는 소수 더하기라 설 곳에 아주 조금 모자랄 수 있음 → 닿은 것으로
+	if plan.is_empty():   # U8 처음·밖에서 땅을 옮김 (확인·녹화 도우미): 물류센터를 다시 정함. 싣는 중이면 가장 가까운 조각을 물류센터로 하고 땅을 그 문에
+		depots.clear()
+		_depot_g = -1.0
+		if phase == "load":
+			_place_depot(_g, travel, -INF, 1.0)
+			travel = _depot_t
 	if _coasted and not plan.is_empty():   # U7: 빠른 배달로 선 곳을 지나며 간 만큼 → 지금 자리에서 다시
 		plan = _plan_from(_g, travel, stretch, leg_ratio(plan))
 	_coasted = false
@@ -187,13 +199,19 @@ func _plan_from(g0: float, x0: float, stretch: float, prev: float) -> Array:
 		q = roundf(q)
 	var g1 := g0 + next_stop(q, _n, _chain) - q
 	var want := (g1 - g0) * leg_len
+	var lap_q := q - (_n + 1.0) if q >= _n + 1.0 - 0.000001 else q   # 이번 바퀴 진행 (물류센터 = 0)
+	if _depot_g < g0 + 0.000001:   # U8: 지난 물류센터를 떠남 (또는 처음) → 이번 바퀴 끝 물류센터를 화면 밖 앞에
+		_place_depot(g0 + _n + 1.0 - lap_q, x0 + (_n + 1.0 - lap_q) * leg_len, x0, stretch)
+	var aim := 1.0   # U8: 물류센터까지 남은 구간들이 고르게 나눠 맞출 배수 (마지막 구간은 그 문)
+	if g1 <= _depot_g + 0.000001:
+		aim = (_depot_t - x0) / ((_depot_g - g0) * leg_len)
 	var fit := Feel.SIDE_LEG_FIT
 	var lo := maxf(1.0 - fit, prev / (1.0 + fit))
 	var hi := minf(1.0 + fit, minf(prev * (1.0 + fit), stretch))
-	var x1 := x0 + want * clampf(1.0, lo, hi)
+	var x1 := x0 + want * clampf(aim, lo, hi)
 	var door := false
 	for t: float in door_travels(x0 + want * lo, x0 + want * hi):
-		if not door or absf(t - x0 - want) < absf(x1 - x0 - want):
+		if not door or absf(t - x0 - want * aim) < absf(x1 - x0 - want * aim):
 			x1 = t
 			door = true
 	return [g0, x0, g1, x1, leg_len, door, lo, hi]
@@ -204,13 +222,54 @@ static func leg_ratio(p: Array) -> float:
 	return (p[3] - p[1]) / ((p[2] - p[0]) * p[4])
 
 
-## 진행 q 다음에 서는 곳 (이번 바퀴 진행 값): 연속 배송으로 건너뛰는 곳은 안 섬, 이번 바퀴에 더 없으면 다음 바퀴 1번 = n + 2
-## (다음 바퀴 연속 배송은 아직 모름 → 섬). q가 음수(큰 걸음으로 지난 바퀴에서 계획)면 이번 바퀴 1번
+## 진행 q 다음에 서는 곳 (이번 바퀴 진행 값): 연속 배송으로 건너뛰는 곳은 안 섬, 이번 바퀴에 더 없으면 물류센터 = n + 1 (U8: 짐 싣는 자리),
+## 물류센터에서는 다음 바퀴 1번 = n + 2 (다음 바퀴 연속 배송은 아직 모름 → 섬). q가 음수(큰 걸음으로 지난 바퀴에서 계획)면 이번 바퀴 1번
 static func next_stop(q: float, n: int, chain: PackedByteArray) -> float:
 	var h := 1 if q < 0.0 else floori(q) + 1
 	while h <= n and h <= chain.size() and chain[h - 1] == 1:
 		h += 1
-	return float(h) if h <= n else n + 2.0
+	if h <= n:
+		return float(h)
+	return n + 1.0 if q < n + 1.0 - 0.000001 else n + 2.0
+
+
+## U8 물류센터 조각 안에서 트럭(가운데)이 설 자리 x = manifest "dock" (열린 셔터 가운데), 없으면 조각 가운데 (도형 셔터)
+func dock_x() -> float:
+	var d = man["files"].get(Feel.SIDE_DEPOT, {}).get("dock")
+	return float(d[0]) if d is Array and not d.is_empty() else Feel.BIG_CANVAS.x / 2.0
+
+
+## U8 물류센터 자리: 땅 x (이상으로 바퀴 끝에 닿는 곳) 근처 집 줄 조각 중, 그 셔터(dock)까지 가려면 남은 구간들이 평균 몇 배로 가야 하나(r)가
+## 맞출 수 있는 범위 (1 ± SIDE_LEG_FIT의 0.8, 흐름 상한 stretch 아래) 안에서 1에 가장 가까운 것 (범위 안에 없으면 범위에 가장 가까운 것).
+## 사이 구간 조각과 지금(땅 x0) 화면에 보이는 조각은 안 바꿈 (x0 = −INF면 화면 상관없이 x에 가장 가까운 것). 화면 왼쪽으로 다 지나간 물류센터는 지움
+## (떠나는 순간에는 싣는 물류센터가 아직 화면에 있어서 남음)
+func _place_depot(g: float, x: float, x0: float, stretch: float) -> void:
+	var row := _layer("row")
+	var v: float = row[1]
+	var w := _piece_w(row)
+	var at := truck_rect().get_center().x - dock_x()   # 조각 왼쪽이 화면 여기 오면 트럭 가운데 = 셔터 가운데
+	var kf := (x * v + at) / w
+	var first := floori(kf) - 2 if x0 == -INF else maxi(floori(kf) - 2, ceili((floorf(x0 * v) + Feel.BIG_CANVAS.x) / w))
+	var lo := 1.0 - Feel.SIDE_LEG_FIT * 0.8
+	var hi := minf(1.0 + Feel.SIDE_LEG_FIT * 0.8, stretch)
+	var best := first
+	var best_cost := INF
+	for k in range(first, first + 12):
+		if section(k)[1]:
+			continue
+		var cost := absf(k - kf)   # 화면 상관없이 (켤 때·땅을 옮겼을 때 싣는 자리)
+		if x0 != -INF:
+			var r := ((k * w - at + 0.5) / v - x0) / maxf(x - x0, 1.0)
+			cost = absf(r - 1.0) if r >= lo and r <= hi else 10.0 + minf(absf(r - lo), absf(r - hi))
+		if cost < best_cost:
+			best = k
+			best_cost = cost
+	for k: int in depots.keys():
+		if (k + 1) * w < floorf(x0 * v):
+			depots.erase(k)
+	depots[best] = true
+	_depot_g = g
+	_depot_t = (best * w - at + 0.5) / v
 
 
 ## 문이 오는 트럭 옆 x (캔버스)
@@ -246,6 +305,8 @@ func doors(img: String, pick: int, shape: Array) -> Array:
 				out.append(Vector2(d[0], d[1]))
 		return out
 	if img.begins_with("gap_"):   # 사이 구간 도형 = 집 없음
+		return out
+	if img == Feel.SIDE_DEPOT:   # U8 물류센터는 배달 문이 없음 (트럭은 dock_x에 섬)
 		return out
 	for i in Feel.SIDE_HOUSES:
 		out.append(Vector2(_house_x(i, pick) + Feel.SIDE_HOUSE_SIZE.x / 2.0, shape[1] - shape[0] - 6.0))
@@ -293,8 +354,8 @@ func _process(delta: float) -> void:
 	if delta > 0.0:   # U7: 달리는 빠르기를 재 두고, 빠른 배달(STOP_FLOW > 0)이면 선 곳에서도 그만큼 흐름 (게임 초 = delta, 진행과 같은 시계)
 		if phase == "drive":
 			_v = (travel - _last_travel) / delta
-		elif phase == "stop" and Feel.STOP_FLOW[delivery] > 0.0:
-			travel += _v * Feel.STOP_FLOW[delivery] * delta
+		elif phase == "stop" and (Feel.STOP_FLOW[delivery] > 0.0 or in_gap()):   # U8: 사이 구간에서는 안 섬 (달리던 빠르기 그대로)
+			travel += _v * (1.0 if in_gap() else Feel.STOP_FLOW[delivery]) * delta
 			_coasted = true
 	_last_travel = travel
 	_tosses = _tosses.filter(func(k): return _t - k[0] < k[3])
@@ -367,6 +428,8 @@ static func section(k: int) -> Array:
 ## 집 줄(mid = 바탕) 조각 k: 마을이면 <앞글자>_row_<섞기> (바탕 = 그 마을 바탕), 사이 구간이면 gap_row_<섞기> (바탕 = gap_mid). 섞기는 마을마다·사이 구간끼리 이어서 (바로 이어 같은 조각 없음).
 ## 마을 마지막 조각 바탕: 그 마을에서 나오는 전환 바탕이 있는데 사이 구간이 다음 마을로 들어가는 전환을 쓰면 여기서 나옴 (사이 구간 1조각, 2번 → 바닷가)
 func _row_piece(k: int, mid: bool) -> Array:
+	if not mid and depots.has(k):   # U8 물류센터 (바탕은 그 자리 마을 것 그대로)
+		return [Feel.SIDE_DEPOT, 0]
 	var s := section(k)
 	var n := Feel.SIDE_VILLAGES.size()
 	var v: Array = Feel.SIDE_VILLAGES[s[0]]
@@ -406,8 +469,9 @@ func _front_piece(j: int) -> Array:
 	var front := _layer("front")
 	var row := _layer("row")
 	var ground := j * _piece_w(front) / float(front[1])
-	var s := section(floori((ground * row[1] + Feel.BIG_CANVAS.x / 2.0) / _piece_w(row)))
-	if s[1]:
+	var k := floori((ground * row[1] + Feel.BIG_CANVAS.x / 2.0) / _piece_w(row))
+	var s := section(k)
+	if s[1] or depots.has(k):   # 사이 구간·U8 물류센터 앞은 사이 구간 앞쪽 (그림 페인 확인 그림과 같음)
 		return [Feel.SIDE_GAP_FRONT, 0]
 	var pick := piece(shuffle_seed + 31, j, Feel.SIDE_VILLAGE_FRONTS)
 	return ["%s_front_%d" % [Feel.SIDE_VILLAGES[s[0]][1], pick + 1], pick]
@@ -565,6 +629,13 @@ func _shape(name: String, r: Rect2, color: Color, pick: int, img := "", alpha :=
 				var x := r.position.x + r.size.x * (i + 0.5) / 3.0
 				_poly(PackedVector2Array([Vector2(x - 110.0, r.end.y), Vector2(x, r.position.y + 14.0 * (i % 2)), Vector2(x + 110.0, r.end.y)]), color)
 		"row":   # 돌담 + 집 (조각 번호대로 색·자리가 달라서 섞이는 게 보임). 문 = doors()와 같은 자리
+			if img == Feel.SIDE_DEPOT:   # U8 도형 물류센터: 긴 창고 + 지붕 띠 + 셔터 (dock_x 가운데)
+				var body := Rect2(r.position.x + 40.0, r.end.y - 6.0 - 70.0, r.size.x - 80.0, 70.0)
+				_rect(Rect2(r.position.x, r.end.y - 12.0, r.size.x, 12.0), color)
+				_rect(body, Feel.COLOR_SIDE_DEPOT)
+				_rect(Rect2(body.position.x - 6.0, body.position.y - 8.0, body.size.x + 12.0, 8.0), Feel.COLOR_SIDE_ROOF)
+				_rect(Rect2(r.position.x + dock_x() - 24.0, body.end.y - 34.0, 48.0, 34.0), Feel.COLOR_SIDE_FENCE)
+				return
 			if village == "gap":   # 사이 구간: 집 없이 풀숲·나무 (조각 번호대로 자리가 다름)
 				_rect(Rect2(r.position.x, r.end.y - 8.0, r.size.x, 8.0), Feel.COLOR_SIDE_TREE.lightened(0.3))
 				for i in 2:

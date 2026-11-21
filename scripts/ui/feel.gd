@@ -198,6 +198,8 @@ const INCIDENT_TRUCK_SHIFT := 24.0             ## 돌발: 트럭이 갓길·휴�
 const BUBBLE_FONT_SIZE := 11                   ## 휴게소 말풍선 "잠깐 쉬어갈게요" (원래 해상도 층)
 const BUBBLE_PAD := 4                          ## 말풍선 안쪽 여백
 const BUBBLE_ABOVE_TRUCK := 4.0                ## 말풍선이 트럭 위 몇 칸에
+const HOLD_BAR_HEIGHT := 3.0                   ## v11 U8 말풍선 아래 진행 막대 굵기 (짐 싣기·돌발, 원래 해상도 층 × 글자 배수)
+const COLOR_HOLD_BAR := Color(0.30, 0.68, 0.36)
 const COLOR_DRIVER := Color(0.20, 0.36, 0.70)
 const COLOR_PARCEL := Color(0.78, 0.58, 0.34)
 const COLOR_WIND := Color(1, 1, 1, 0.7)
@@ -563,6 +565,8 @@ const SIDE_HOUSE_SIZE := Vector2(64, 44)   ## 도형 집 벽 (문은 가운데 1
 ## → 같은 배수면 땅 빠르기가 구간마다 거의 같음. 못 찾으면 이상 거리 (문 없는 자리에 섬. U7: 기사 없음, 빠른 배달 상자는 가장 가까운 문으로)
 const SIDE_DOOR_AT := 1.2               ## [초안] 문이 오는 "트럭 옆" = 트럭 그림 왼쪽 끝에서 폭의 이만큼 (운전석 바로 앞, 길 건너. 0.5면 문이 짐칸에 가려 안 보임 — U2 미리보기)
 const SIDE_LEG_FIT := 0.15              ## 구간 길이를 문에 맞춰 늘이고 줄이는 한도 (= 빠르기 차이). U5: U4의 0.4~3배는 진짜 창에서 땅 빠르기가 7배 흔들려 ±15%로
+const SIDE_DEPOT := "depot_row"         ## U8 물류센터 조각 그림 이름 (집 줄, 바퀴 끝 짐 싣는 자리. 없으면 도형 창고)
+const COLOR_SIDE_DEPOT := Color(0.78, 0.74, 0.66)   ## U8 도형 물류센터 벽
 const SIDE_TOSS_REACH := 120.0          ## [초안] 빠른 배달(U7)로 뿌리는 상자가 가는 문은 트럭 옆에서 이 칸 안 (가장 가까운 문이 더 멀면 그쪽 보도로 여기까지만)
 ## 그림이 없는 도형 조각의 낱개 자리 [종류 (sit 담 위 / stand 길가 / hang 빨래 → 마을마다 SIDE_PROP_KINDS), 조각 안 x (가운데), 발 캔버스 y].
 ## 그림이 있으면 manifest 항목의 자리 후보 (U4)
