@@ -7,11 +7,12 @@
 ## v11 옆 화면 (Feel.DRIVE_VIEW "side"): --village=1|2|3 = 그 마을 첫 조각이 화면 왼쪽 끝에서 시작 (그 뒤는 게임 진행대로 달림),
 ##   --gap = 그 마을(없으면 1번) 뒤 사이 구간이 오른쪽 끝에서 들어와 녹화 시간 안에 다 지나가게 — 녹화 동안 진행 대신 일정한 빠르기로 달림
 ##   (side_view.cruise. 사이 구간 2조각 + 화면 한 장 = 땅 1,800칸 ÷ 녹화 초 → 10초면 약 190칸/초 = 1배의 약 6배, 서지 않음)
+##   --depot (U10) = 마지막 서는 곳 뒤 복귀 길에서 시작해 녹화 40%쯤에 바퀴가 끝나고 물류센터 앞에서 "짐 싣는 중" (땅을 그 물류센터 셔터가 바퀴 끝에 트럭 옆으로 오게 옮김)
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호를 한 줄씩 찍고 종료 코드 0. 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1
 ## 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음 (창을 눌러도 큰 화면이 안 열림). 그래도 화면 모드가 바뀌면 되돌리고 "[주의]" 줄을 찍음 (= 게임 버그)
 ##
 ## 실행 (진짜 게임 창이 seconds초쯤 떴다 꺼짐):
-##   <GODOT> --path <프로젝트> -s tests/record_drive.gd -- --out=<폴더> [--mode=small] [--seconds=10] [--every=0.2] [--speed=20] [--village=2] [--gap]
+##   <GODOT> --path <프로젝트> -s tests/record_drive.gd -- --out=<폴더> [--mode=small] [--seconds=10] [--every=0.2] [--speed=20] [--village=2] [--gap] [--depot]
 extends SceneTree
 
 const Save = preload("res://scripts/core/save.gd")
@@ -30,6 +31,7 @@ var every := 0.2
 var speed := 0
 var village := 0   ## v11: 1~3 (0 = 그대로)
 var gap := false   ## v11: 사이 구간을 녹화 시간 안에
+var depot := false   ## U10: 녹화 시간 안에 바퀴 끝 물류센터 짐 싣기
 
 
 func _initialize() -> void:
@@ -52,8 +54,10 @@ func _initialize() -> void:
 			village = a.trim_prefix("--village=").to_int()
 		elif a == "--gap":
 			gap = true
-	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or village < 0 or village > Feel.SIDE_VILLAGES.size():
-		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --village=1|2|3 --gap")
+		elif a == "--depot":
+			depot = true
+	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or village < 0 or village > Feel.SIDE_VILLAGES.size() or (gap and depot):
+		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --village=1|2|3 --gap 또는 --depot")
 		quit(1)
 		return
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -91,6 +95,20 @@ func _run() -> void:
 			side.travel = side.travel_at(v)
 			where = ", %d번 마을 처음부터" % (v + 1)
 		side.plan = []
+	if depot and side == null:
+		print("[주의] 옆 화면이 아니라 (DRIVE_VIEW \"back\") --depot은 무시")
+	elif depot:   # 바퀴 끝 = 창이 자리 잡은 뒤 녹화 40%쯤, 마지막 서는 곳보다 뒤 (남은 정차 없음 → 옮긴 땅 그대로 물류센터에 닿음)
+		var lap: float = Trip.lap_seconds(b, s, 0)
+		var c := lap - 0.01
+		t.lap_clock = c
+		while c > 0.0 and Trip.phase(b, s, 0) == "drive":
+			c -= 0.01
+			t.lap_clock = c
+		t.lap_clock = maxf(c + 0.02, lap - SETTLE - seconds * 0.4)
+		await process_frame   # main이 그 자리까지 계획 (바퀴 끝 물류센터는 떠날 때 화면 밖 앞에 정해 둠)
+		side.travel = side._depot_t - (side._depot_g - side._g) * side.leg_len   # 그 셔터가 바퀴 끝에 트럭 옆
+		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
+		where += ", 바퀴 끝 %.1f초 전부터 (물류센터 짐 싣기)" % (lap - t.lap_clock)
 	if mode == "big":
 		m.screen.set_big_scale(BIG_SCALE)
 		m.screen.enter_full()

@@ -7,10 +7,13 @@
 ##   단 이상의 1 ± SIDE_LEG_FIT배·앞 구간 배수 ± SIDE_LEG_FIT·화면 흐름 상한 안에서만 (U5: 땅 빠르기가 구간마다 거의 같게. 못 찾으면 이상 거리 =
 ##   문 없는 자리에 섬). 서 있으면 진행이 안 늘어 다 멈춤. 속도 단계 효과·돌발은 Road.acts 그대로 옆 화면 자리로, 조각 위 낱개(고양이 등)는 1칸씩 들썩
 ## U7 배달 [사용자 2026-11-20]: 기사 없음. 배달 모습 0·1 = 트럭만 멈췄다 감 ("+돈"·말풍선은 town). 2·3 (STOP_FLOW > 0: 속도만 줄이고 던짐·안 서고 날림) =
-##   선 곳에서도 땅이 STOP_FLOW × 달리던 빠르기로 계속 흐르고 (진행은 안 늘어도), 닿는 순간 가장 가까운 문 쪽으로 상자를 뿌림 (집 줄과 같이 흐르며 끝까지 날아감)
+##   선 곳에서도 땅이 STOP_FLOW × 달리던 빠르기로 계속 흐르고 (진행은 안 늘어도), 닿는 순간 가장 가까운 문 쪽으로 상자를 뿌림 (집 줄과 같이 흐르며 끝까지 날아감). U10부터 흐를지는 배수로 (아래)
 ## U8 [사용자 플레이 2026-11-20]: 사이 구간에서는 안 섬 (선 곳이어도 땅이 달리던 빠르기 그대로). 바퀴 끝(진행 n + 1) = 물류센터: 바퀴를 떠날 때 그 바퀴 끝 자리
 ##   (이상 거리)에 가장 가까운 집 줄 조각을 화면 밖 앞에서 물류센터 조각(SIDE_DEPOT)으로 바꾸고, 그 바퀴 구간들이 그 문까지 고르게 맞춰 감 (±SIDE_LEG_FIT 안)
 ##   → 짐 싣는 동안 트럭이 물류센터 앞. "짐 싣는 중"·막대는 town (글자 층)
+## U10 [진짜 창 녹화 2026-11-20]: 선 곳에서 땅이 흐르나는 배달 모습(STOP_FLOW)이 아니라 진짜 배수로 — SIDE_SPRAY_MULT 이상이면 안 섬 (spray: 선 동안에도
+##   달리던 빠르기 그대로, 닿는 순간 상자를 뿌림, 연출·지나가는 차도 달리는 모습, 문 맞추기 없음, 남은 정차 동안 더 갈 땅을 물류센터 맞추기에 셈), 그 아래는 멈췄다 감.
+##   녹화 도우미(cruise)는 일정한 빠르기로만 (사이 구간 정차에서 또 더해 2배가 되던 것)
 ## U3 마을: 집 줄 조각 k의 자리(section) = 마을 SIDE_VILLAGE_PIECES개 → 사이 구간 SIDE_GAP_PIECES개를 마을 3개 차례로 되풀이 (k만으로 정해짐).
 ##   바탕·앞쪽도 그 마을 것, 먼 층(산 ↔ 바다, 먼 마을)은 화면 가운데가 사이 구간을 지나는 동안 겹쳐 바뀜 (fade_now), 이음매에 담 끝, 사이 구간 가운데 표지판
 ##   (마을 이름 글자는 town이 원래 해상도 층에 sign_board 자리로). 사이 구간에서도 계산대로 섬 (문이 없어 길가에)
@@ -65,6 +68,10 @@ var _tosses := []        ## U7: 날아가는 상자 [뿌린 때 (_t), 집 줄 �
 var depots := {}         ## U8: 물류센터 조각으로 바꾼 집 줄 조각 번호 k → true (확인)
 var _depot_g := -1.0     ## U8: 이번 바퀴 끝 물류센터의 진행 누계 (−1 = 아직 안 정함)
 var _depot_t := 0.0      ## U8: 그 물류센터 문이 트럭 옆에 오는 땅 거리 (구간 계획이 여기로 맞춰 감)
+var spray := false       ## U10: 진짜 배수 ≥ SIDE_SPRAY_MULT → 선 곳에서도 안 섬 (확인)
+var look := "drive"      ## U10: 보이는 하는 일 (안 서는 정차·녹화 도우미면 "drive") → 연출·지나가는 차
+var _stopped := 0.0      ## U10: 지금 정차가 이어진 게임 초
+var _stop_s := 0.0       ## U10: 지난 정차 게임 초 (안 서는 정차 동안 더 갈 땅 = _coast)
 var _tex := {}           ## 그림 이름 → Texture2D (없는 파일은 null). 파일마다 한 번만 읽음
 var _lift := {}          ## 그림 → 아래 투명 줄 수 (트럭 바퀴 바닥 맞추기)
 var _used := {}          ## 로고 그림 → 보이는 칸 (투명 테두리 뺌)
@@ -146,7 +153,9 @@ func tex(name: String) -> Texture2D:
 func set_state(route: String, m: float, progress := 0.0, places := 0, p := "drive", d := 0, incident := "", chain := PackedByteArray()) -> void:
 	var reduce: bool = Prefs.get_value("ui/reduce_motion")
 	mult = minf(m, 1.0) if reduce else m
-	_ours = mult if p == "drive" or cruise > 0.0 else 0.0
+	spray = m >= Feel.SIDE_SPRAY_MULT - 0.0001
+	look = "drive" if cruise > 0.0 or (p == "stop" and spray) else p
+	_ours = mult if look == "drive" else 0.0
 	leg_len = Road.leg_length(Road.map(route)["lap"] * Feel.SIDE_GROUND_PX, places, mult, m)
 	phase = p
 	delivery = d
@@ -159,10 +168,10 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 	_g += dp
 	ideal += dp * leg_len
 	if cruise > 0.0:   # 녹화 도우미: 땅은 _process가 (계획은 끝나면 그 자리에서 다시)
-		acts = Road.acts(mult, "drive", 0, "", route, false)
+		acts = Road.acts(mult, look, 0, "", route, false)
 		return
 	_follow((1.0 if reduce else Feel.ROAD_FLOW_CAP) / Road.flow_mult(mult))
-	acts = Road.acts(mult, p, d, incident, route, false)
+	acts = Road.acts(mult, look, d, incident, route, false)
 
 
 ## 땅 거리 = 지금 계획 위 (진행 누계로 곧게). 설 곳에 닿으면 그 자리에서 다음 계획 (한 번에 여러 곳을 지나도 차례로),
@@ -184,7 +193,7 @@ func _follow(stretch: float) -> void:
 	var guard := 0
 	while _g >= plan[2] - eps and guard < 1000:
 		last_stop = plan
-		_toss_pending = _toss_pending or Feel.STOP_FLOW[delivery] > 0.0   # U7: 빠른 배달은 닿는 순간 뿌림 (선 프레임이 없어도)
+		_toss_pending = _toss_pending or (spray and plan[2] < _depot_g - 0.000001)   # U10: 안 서는 정차는 닿는 순간 뿌림 (선 프레임이 없어도). 바퀴 끝 물류센터는 싣는 곳이라 안 뿌림
 		plan = _plan_from(plan[2], plan[3], stretch, leg_ratio(plan))
 		guard += 1
 	travel = lerpf(plan[1], plan[3], (_g - plan[0]) / (plan[2] - plan[0]))
@@ -201,20 +210,32 @@ func _plan_from(g0: float, x0: float, stretch: float, prev: float) -> Array:
 	var want := (g1 - g0) * leg_len
 	var lap_q := q - (_n + 1.0) if q >= _n + 1.0 - 0.000001 else q   # 이번 바퀴 진행 (물류센터 = 0)
 	if _depot_g < g0 + 0.000001:   # U8: 지난 물류센터를 떠남 (또는 처음) → 이번 바퀴 끝 물류센터를 화면 밖 앞에
-		_place_depot(g0 + _n + 1.0 - lap_q, x0 + (_n + 1.0 - lap_q) * leg_len, x0, stretch)
-	var aim := 1.0   # U8: 물류센터까지 남은 구간들이 고르게 나눠 맞출 배수 (마지막 구간은 그 문)
+		_place_depot(g0 + _n + 1.0 - lap_q, x0 + (_n + 1.0 - lap_q) * leg_len + _coast(lap_q), x0, stretch)
+	var aim := 1.0   # U8: 물류센터까지 남은 구간들이 고르게 나눠 맞출 배수 (마지막 구간은 그 문). U10: 남은 안 서는 정차 동안 갈 땅은 빼고
 	if g1 <= _depot_g + 0.000001:
-		aim = (_depot_t - x0) / ((_depot_g - g0) * leg_len)
+		aim = (_depot_t - x0 - _coast(lap_q)) / ((_depot_g - g0) * leg_len)
 	var fit := Feel.SIDE_LEG_FIT
 	var lo := maxf(1.0 - fit, prev / (1.0 + fit))
 	var hi := minf(1.0 + fit, minf(prev * (1.0 + fit), stretch))
 	var x1 := x0 + want * clampf(aim, lo, hi)
 	var door := false
-	for t: float in door_travels(x0 + want * lo, x0 + want * hi):
+	for t: float in ([] if spray else door_travels(x0 + want * lo, x0 + want * hi)):   # U10: 안 서면 문에 맞출 까닭이 없음 (빠르기만 고르게)
 		if not door or absf(t - x0 - want * aim) < absf(x1 - x0 - want * aim):
 			x1 = t
 			door = true
 	return [g0, x0, g1, x1, leg_len, door, lo, hi]
+
+
+## U10 안 서는 정차(spray)면 진행 q 뒤 이번 바퀴에 남은 서는 곳마다 선 동안 더 갈 땅 (달리던 빠르기 × 지난 정차 초), 아니면 0
+## shortcut: 정차 초를 지난 정차로 잼 (켜고 첫 정차 전엔 0 → 그 바퀴는 물류센터를 조금 지나칠 수 있음). Trip에 정차 초 약속 함수가 생기면 그것으로
+func _coast(q: float) -> float:
+	if not spray:
+		return 0.0
+	var k := 0
+	for h in range(maxi(1, floori(q) + 1), _n + 1):
+		if h > _chain.size() or _chain[h - 1] == 0:
+			k += 1
+	return _v * _stop_s * k
 
 
 ## 구간 계획의 땅 빠르기 배수 (이상 거리에 대한 계획 거리. 1 = U14b 그대로)
@@ -348,15 +369,20 @@ func prop_size(name: String) -> Vector2:
 func _process(delta: float) -> void:
 	var real := delta / Engine.time_scale if Engine.time_scale > 0.0 else delta
 	_t += real
-	if cruise > 0.0:
+	if cruise > 0.0:   # 녹화 도우미: 땅은 이 빠르기로만 (U10: 사이 구간 정차에서 아래처럼 또 더해 2배가 됐음)
 		travel += cruise * real
 		plan = []
-	if delta > 0.0:   # U7: 달리는 빠르기를 재 두고, 빠른 배달(STOP_FLOW > 0)이면 선 곳에서도 그만큼 흐름 (게임 초 = delta, 진행과 같은 시계)
+	elif delta > 0.0:   # U7: 달리는 빠르기를 재 두고, 안 서는 정차면 선 곳에서도 그 빠르기로 흐름 (게임 초 = delta, 진행과 같은 시계)
 		if phase == "drive":
 			_v = (travel - _last_travel) / delta
-		elif phase == "stop" and (Feel.STOP_FLOW[delivery] > 0.0 or in_gap()):   # U8: 사이 구간에서는 안 섬 (달리던 빠르기 그대로)
-			travel += _v * (1.0 if in_gap() else Feel.STOP_FLOW[delivery]) * delta
+		elif phase == "stop" and (spray or in_gap()):   # U8 사이 구간·U10 진짜 배수 SIDE_SPRAY_MULT 이상은 안 섬
+			travel += _v * delta
 			_coasted = true
+		if phase == "stop":
+			_stopped += delta
+		elif _stopped > 0.0:
+			_stop_s = _stopped
+			_stopped = 0.0
 	_last_travel = travel
 	_tosses = _tosses.filter(func(k): return _t - k[0] < k[3])
 	_move_passer(real)
@@ -547,7 +573,7 @@ func _draw() -> void:
 			_draw_truck(r)
 			_draw_over(r)
 	if acts.has("speed_lines"):   # 단계 2+: 화면을 가로지르는 줄 (왼쪽으로)
-		var cycle := Feel.FX_CYCLE / maxf(Road.flow(mult, phase, delivery), 0.001)
+		var cycle := Feel.FX_CYCLE / maxf(Road.flow(mult, look, delivery), 0.001)
 		for k in Feel.SPEED_LINES * 2:
 			var f := fmod(_t / cycle * 1.5 + float(k) / (Feel.SPEED_LINES * 2), 1.0)
 			var y := 20.0 + (Feel.BIG_CANVAS.y - 40.0) * (k + 0.5) / (Feel.SPEED_LINES * 2)
@@ -780,10 +806,10 @@ func _draw_behind(r: Rect2) -> void:
 
 ## 트럭 위에: 뿌리는 상자 (U7 빠른 배달), 바람선 (단계 1+), 터보 불꽃 (단계 2+)
 func _draw_over(r: Rect2) -> void:
-	var cycle := Feel.FX_CYCLE / maxf(Road.flow(mult, phase, delivery), 0.001)
+	var cycle := Feel.FX_CYCLE / maxf(Road.flow(mult, look, delivery), 0.001)
 	var from := Vector2(r.end.x - r.size.x * 0.3, r.position.y + 6.0)
 	var row_off := floorf(travel * _layer("row")[1])   # 집 줄 흐른 칸 (목표 문이 집과 같이 흐르게)
-	if _toss_pending:   # 빠른 배달로 선 곳을 지나는 순간: 가장 가까운 문 쪽으로 (STOP_FLOW 1 = 안 서고 날림이면 그 옆으로 하나 더). 사이 구간은 안 뿌림
+	if _toss_pending:   # U10 안 서는 정차로 선 곳을 지나는 순간: 가장 가까운 문 쪽으로 (배달 모습 3 = 날림이면 그 옆으로 하나 더). 사이 구간은 안 뿌림
 		_toss_pending = false
 		if not in_gap():
 			var to := _toss_to()
