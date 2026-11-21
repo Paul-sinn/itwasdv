@@ -165,10 +165,11 @@ func chain_run() -> void:
 
 
 ## 땅 거리 = 지금 계획 위 (진행 누계로 곧게). 설 곳에 닿으면 그 자리에서 다음 계획 (한 번에 여러 곳을 지나도 차례로),
-## 구간 길이가 바뀌면 (단계·노선·움직임 줄이기) 지금 자리에서 다시 → 안 튐. stretch = 화면 흐름 상한까지 남은 배수
+## 구간 길이가 바뀌면 (단계·노선·움직임 줄이기) 지금 자리에서 다시 → 안 튐. stretch = 화면 흐름 상한까지 남은 배수.
+## U6: 배수가 올라도 상한 아래면 구간 길이가 그대로라, 계획 빠르기가 지금 상한(stretch)을 넘으면 그것도 지금 자리에서 다시
 func _follow(stretch: float) -> void:
 	var eps := 0.000001   # 진행 누계는 소수 더하기라 설 곳에 아주 조금 모자랄 수 있음 → 닿은 것으로
-	if plan.is_empty() or (_g < plan[2] - eps and absf(leg_len - plan[4]) > plan[4] * 0.01):
+	if plan.is_empty() or (_g < plan[2] - eps and (absf(leg_len - plan[4]) > plan[4] * 0.01 or leg_ratio(plan) > stretch + 0.0001)):
 		plan = _plan_from(_g, travel, stretch, 1.0 if plan.is_empty() else leg_ratio(plan))
 	var guard := 0
 	while _g >= plan[2] - eps and guard < 1000:

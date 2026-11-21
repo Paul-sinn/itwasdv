@@ -46,6 +46,7 @@ const TEST_SETTINGS := "user://test_v11_settings.cfg"
 const TEST_DIR := "user://test_v11_side/"
 const ORDER := ["sky", "mountain", "far", "mid", "row", "road", "front"]   ## 그리는 순서 (mid = 바탕, row와 같은 빠르기)
 const BIG_SIZE := Vector2i(1440, 810)   ## 큰 화면 3배
+const DOOR_SEEDS := 20   ## ④ 조각 섞기 씨앗 0~19 (켤 때 씨앗과 상관없이 늘 같은 문 자리들, U6)
 
 var fails := PackedStringArray()
 var checks := 0
@@ -357,87 +358,93 @@ func _doors() -> void:
 	var jumps := {}        # 별 → 앞 구간 대비 가장 큰 바뀜
 	var walks := []        # 마을 곳에서 트럭 옆 → 기사·상자 가는 곳 칸
 	var stills := 0
-	_put(side, side.travel_at(0))   # 1번 마을 처음부터 (두 바퀴면 사이 구간도 지남)
-	s.truck(0).lap_clock = 0.0       # 싣는 중부터 (1번 곳까지 온 구간을 문에 맞춰 계획. 땅을 옮긴 바로 그 구간은 못 맞춤)
-	await _frames(2)
 	for star: int in [0, 20]:
-		tk.star = star
-		tk.lap_delay = 0.0
-		var n: int = Trip.stops(m.balance, s, 0)
-		var chain := PackedByteArray()
-		chain.resize(n)
-		if star == 0 and n >= 6:
-			chain[2] = 1
-			chain[3] = 1
-		tk.lap_chain = chain
-		var stops := _stop_starts()
-		var at_door := 0
-		var seen := 0
-		var fit: float = Feel.SIDE_LEG_FIT + 0.0001
-		var prev := -1.0   # 별을 바꾼 뒤 첫 곳은 구간 길이가 바뀌어 앞 구간과 안 견줌
+		res[star] = [0, 0]
 		ratios[star] = []
 		jumps[star] = 0.0
-		for lap in 2:
-			for c: float in stops:
-				tk.lap_clock = c
-				await _frames(2)
-				if Trip.phase(m.balance, s, 0) != "stop":
-					continue
-				seen += 1
-				var p: float = Trip.lap_stop_progress(m.balance, s, 0)
-				if p >= 1.0 and p <= chain.size() and chain[int(p) - 1] == 1:
-					bad.append("+%d: 연속 배송 곳 %s에 섬" % [star, p])
-				var near := _nearest_door(side)
-				var r: Array = side.last_stop   # 여기까지 온 구간 계획 [시작 진행, 시작 땅, 설 진행, 설 땅, 구간 길이, 문에 서나, 찾은 범위 아래 배수, 위 배수]
-				var ratio: float = SideView.leg_ratio(r)
-				ratios[star].append(ratio)
-				if absf(ratio - 1.0) > fit or ratio < r[6] - 0.0001 or ratio > r[7] + 0.0001 or ratio * minf(side.mult, Feel.ROAD_FLOW_CAP) > Feel.ROAD_FLOW_CAP + 0.001:
-					bad.append("+%d 곳 %s: 구간 빠르기 이상의 %.3f배 (찾은 범위 %.3f~%.3f, 흐름 상한 %s배)" % [star, p, ratio, r[6], r[7], Feel.ROAD_FLOW_CAP])
-				if prev > 0.0:
-					jumps[star] = maxf(jumps[star], absf(ratio / prev - 1.0))
-					if absf(ratio / prev - 1.0) > fit:
-						bad.append("+%d 곳 %s: 앞 구간 %.3f배 → %.3f배로 튐" % [star, p, prev, ratio])
-				prev = ratio
-				if SideView.section(floori((floorf(side.travel * 0.8) + side.door_x()) / 480.0))[1]:
-					gap_stops[star] = gap_stops.get(star, 0) + 1   # U3 사이 구간: 집이 없어 길가에 섬. U4: 기사·상자 없이 트럭만
-					var shown: Array = side.fx_shown.filter(func(f): return f[0] == "driver" or f[0] == "parcel" or f[0] == "chain")
-					if not shown.is_empty():
-						bad.append("+%d 사이 구간 곳 %s: 기사·상자가 보임 %s" % [star, p, shown.slice(0, 2)])
-				else:
-					if absf(near - side.door_x()) <= 2.0 and r[5]:
-						at_door += 1
+	var keep_seed: int = side.shuffle_seed
+	for seed in DOOR_SEEDS:   # U6: 조각 섞기 씨앗마다 문 자리가 달라 결과가 갈렸음 → 고정 씨앗 여러 개
+		side.shuffle_seed = seed
+		_put(side, side.travel_at(0))   # 1번 마을 처음부터 (두 바퀴면 사이 구간도 지남)
+		for star: int in [0, 20]:
+			tk.star = star
+			tk.lap_delay = 0.0
+			var n: int = Trip.stops(m.balance, s, 0)
+			var chain := PackedByteArray()
+			chain.resize(n)
+			if star == 0 and n >= 6:
+				chain[2] = 1
+				chain[3] = 1
+			tk.lap_chain = chain
+			tk.lap_clock = 0.0   # 싣는 중부터. U6: 별을 바꾸면 앞 별에서 계획한 구간 한가운데 → 배수가 올라 흐름 상한을 넘으면 그 자리에서 다시 계획
+			await _frames(2)
+			var stops := _stop_starts()
+			var at_door := 0
+			var seen := 0
+			var fit: float = Feel.SIDE_LEG_FIT + 0.0001
+			var prev := -1.0   # 별을 바꾼 뒤 첫 곳은 구간 길이가 바뀌어 앞 구간과 안 견줌
+			for lap in 2:
+				for c: float in stops:
+					tk.lap_clock = c
+					await _frames(2)
+					if Trip.phase(m.balance, s, 0) != "stop":
+						continue
+					seen += 1
+					var p: float = Trip.lap_stop_progress(m.balance, s, 0)
+					if p >= 1.0 and p <= chain.size() and chain[int(p) - 1] == 1:
+						bad.append("+%d: 연속 배송 곳 %s에 섬" % [star, p])
+					var near := _nearest_door(side)
+					var r: Array = side.last_stop   # 여기까지 온 구간 계획 [시작 진행, 시작 땅, 설 진행, 설 땅, 구간 길이, 문에 서나, 찾은 범위 아래 배수, 위 배수]
+					var ratio: float = SideView.leg_ratio(r)
+					ratios[star].append(ratio)
+					if absf(ratio - 1.0) > fit or ratio < r[6] - 0.0001 or ratio > r[7] + 0.0001 or ratio * minf(side.mult, Feel.ROAD_FLOW_CAP) > Feel.ROAD_FLOW_CAP + 0.001:
+						bad.append("씨앗 %d +%d 곳 %s: 구간 빠르기 이상의 %.3f배 × 배수 %.2f (찾은 범위 %.3f~%.3f, 흐름 상한 %s배)" % [seed, star, p, ratio, side.mult, r[6], r[7], Feel.ROAD_FLOW_CAP])
+					if prev > 0.0:
+						jumps[star] = maxf(jumps[star], absf(ratio / prev - 1.0))
+						if absf(ratio / prev - 1.0) > fit:
+							bad.append("+%d 곳 %s: 앞 구간 %.3f배 → %.3f배로 튐" % [star, p, prev, ratio])
+					prev = ratio
+					if SideView.section(floori((floorf(side.travel * 0.8) + side.door_x()) / 480.0))[1]:
+						gap_stops[star] = gap_stops.get(star, 0) + 1   # U3 사이 구간: 집이 없어 길가에 섬. U4: 기사·상자 없이 트럭만
+						var shown: Array = side.fx_shown.filter(func(f): return f[0] == "driver" or f[0] == "parcel" or f[0] == "chain")
+						if not shown.is_empty():
+							bad.append("+%d 사이 구간 곳 %s: 기사·상자가 보임 %s" % [star, p, shown.slice(0, 2)])
 					else:
-						# 문 없는 자리에 서는 것은 그 구간에서 찾은 땅 범위 (이상의 r[6]~r[7]배) 안에 트럭 옆으로 올 문이 화면에 하나도 없을 때만
-						# (문 x → 그 문이 트럭 옆에 오는 땅 = 지금 땅 + (문 x − 트럭 옆) ÷ 집 줄 빠르기)
-						var want: float = (r[2] - r[0]) * r[4]
-						var a: float = r[1] + want * r[6]
-						var b: float = r[1] + want * r[7]
-						var fits: Array = side.doors_shown.filter(func(d): var g: float = side.travel + (d.x - side.door_x()) / 0.8; return g > a + 2.5 and g < b - 2.5)
-						no_door[star] = no_door.get(star, 0) + 1
-						if r[5] or not fits.is_empty():
-							bad.append("+%d %d바퀴 곳 %s: 트럭 옆 %.1f, 가장 가까운 문 %.1f (문에 맞춘 계획 %s, 찾을 땅 %.0f~%.0f 안의 문 %s)" % [star, lap + 1, p, side.door_x(), near, r[5], a, b, fits])
-					await _walk_target(side, star, p, near, walk_bad, walks)
-				# 설 때 전 층 멈춤: 선 순간 → 0.1초 뒤
-				var offs: Array = side.layers_shown.map(func(l): return l[2])
-				var t0: float = side.travel
-				tk.lap_clock = c + 0.1
-				await _frames(2)
-				if Trip.phase(m.balance, s, 0) == "stop":
-					stills += 1
-					if side.travel != t0 or side.layers_shown.map(func(l): return l[2]) != offs:
-						still_bad.append("+%d 곳 %s: 땅 %.2f → %.2f, 층 %s → %s" % [star, p, t0, side.travel, offs, side.layers_shown.map(func(l): return l[2])])
-			if lap == 0:   # 다음 바퀴로: 복귀 길 끝 (진행이 이어짐)
-				tk.lap_clock = Trip.lap_seconds(m.balance, s, 0) - 0.01
-				await _frames(2)
-		res[star] = [at_door, seen]
+						if absf(near - side.door_x()) <= 2.0 and r[5]:
+							at_door += 1
+						else:
+							# 문 없는 자리에 서는 것은 그 구간에서 찾은 땅 범위 (이상의 r[6]~r[7]배) 안에 트럭 옆으로 올 문이 화면에 하나도 없을 때만
+							# (문 x → 그 문이 트럭 옆에 오는 땅 = 지금 땅 + (문 x − 트럭 옆) ÷ 집 줄 빠르기)
+							var want: float = (r[2] - r[0]) * r[4]
+							var a: float = r[1] + want * r[6]
+							var b: float = r[1] + want * r[7]
+							var fits: Array = side.doors_shown.filter(func(d): var g: float = side.travel + (d.x - side.door_x()) / 0.8; return g > a + 2.5 and g < b - 2.5)
+							no_door[star] = no_door.get(star, 0) + 1
+							if r[5] or not fits.is_empty():
+								bad.append("+%d %d바퀴 곳 %s: 트럭 옆 %.1f, 가장 가까운 문 %.1f (문에 맞춘 계획 %s, 찾을 땅 %.0f~%.0f 안의 문 %s)" % [star, lap + 1, p, side.door_x(), near, r[5], a, b, fits])
+						await _walk_target(side, star, p, near, walk_bad, walks)
+					# 설 때 전 층 멈춤: 선 순간 → 0.1초 뒤
+					var offs: Array = side.layers_shown.map(func(l): return l[2])
+					var t0: float = side.travel
+					tk.lap_clock = c + 0.1
+					await _frames(2)
+					if Trip.phase(m.balance, s, 0) == "stop":
+						stills += 1
+						if side.travel != t0 or side.layers_shown.map(func(l): return l[2]) != offs:
+							still_bad.append("+%d 곳 %s: 땅 %.2f → %.2f, 층 %s → %s" % [star, p, t0, side.travel, offs, side.layers_shown.map(func(l): return l[2])])
+				if lap == 0:   # 다음 바퀴로: 복귀 길 끝 (진행이 이어짐)
+					tk.lap_clock = Trip.lap_seconds(m.balance, s, 0) - 0.01
+					await _frames(2)
+			res[star] = [res[star][0] + at_door, res[star][1] + seen]
+	side.shuffle_seed = keep_seed
 	tk.star = 0
 	tk.lap_chain = PackedByteArray()
 	var village0: int = res[0][1] - gap_stops.get(0, 0)
 	var village20: int = res[20][1] - gap_stops.get(20, 0)
 	var spread := func(a: Array) -> String: return "%.3f~%.3f" % [a.min(), a.max()] if not a.is_empty() else "없음"
 	_report(bad.is_empty() and res[0][0] >= 1 and village0 > 0 and res[0][1] >= 10 and res[20][1] >= 10,
-			"④ 구간 땅 빠르기 (같은 배수, 서는 곳 사이 구간마다 문에 맞춘 계획): +0 두 바퀴 %d곳 이상의 %s배, 앞 구간 대비 가장 큰 바뀜 %.1f%%, +20 %d곳 %s배, 바뀜 %.1f%% (한도 ±%d%%, 흐름 3배 상한 안). 문 앞에 섬 +0 마을 %d곳 중 %d곳 (%.0f%%), +20 마을 %d곳 중 %d곳 (%.0f%%), 나머지는 찾을 범위 안에 문이 없음. 사이 구간 %d·%d곳은 트럭만, 3·4번 = 2번 옆집은 안 섬 %s" % [
-			res[0][1], spread.call(ratios[0]), jumps[0] * 100.0, res[20][1], spread.call(ratios[20]), jumps[20] * 100.0, roundi(Feel.SIDE_LEG_FIT * 100.0),
+			"④ 구간 땅 빠르기 (같은 배수, 서는 곳 사이 구간마다 문에 맞춘 계획, 조각 섞기 씨앗 %d개 × 두 바퀴): +0 %d곳 이상의 %s배, 앞 구간 대비 가장 큰 바뀜 %.1f%%, +20 %d곳 %s배, 바뀜 %.1f%% (한도 ±%d%%, 흐름 3배 상한 안). 문 앞에 섬 +0 마을 %d곳 중 %d곳 (%.0f%%), +20 마을 %d곳 중 %d곳 (%.0f%%), 나머지는 찾을 범위 안에 문이 없음. 사이 구간 %d·%d곳은 트럭만, 3·4번 = 2번 옆집은 안 섬 %s" % [
+			DOOR_SEEDS, res[0][1], spread.call(ratios[0]), jumps[0] * 100.0, res[20][1], spread.call(ratios[20]), jumps[20] * 100.0, roundi(Feel.SIDE_LEG_FIT * 100.0),
 			village0, res[0][0], 100.0 * res[0][0] / maxi(village0, 1), village20, res[20][0], 100.0 * res[20][0] / maxi(village20, 1),
 			gap_stops.get(0, 0), gap_stops.get(20, 0), bad.slice(0, 5)])
 	var far := walks.filter(func(w): return w >= Feel.SIDE_WALK_MAX - 0.01)
