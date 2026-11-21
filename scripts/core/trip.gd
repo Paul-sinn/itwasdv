@@ -79,7 +79,12 @@ static func speed(b: Balance, t: TruckState) -> float:
 ## 장거리 속도는 장거리 바퀴만 (_drive_at과 같은 식). 능력치는 이동 속도에 안 닿음 (상하차는 싣기·정차 시간만)
 static func speed_mult(b: Balance, s: GameState, i: int) -> float:
 	var t := s.truck(i)
-	return _speed_at(b, t, t.star, route_id(s, i) == "long") / power(b, 0) * (b.overboost_mult if t.boost_lap else 1.0)
+	return speed_mult_at(b, s, i, t.star) * (b.overboost_mult if t.boost_lap else 1.0)
+
+
+## 트럭 i가 단계 star일 때의 평소 속도 배수 (speed_mult에서 오버부스트를 뺀 것. v11 C6 정비소 "속도 ×1.90 → ×2.00")
+static func speed_mult_at(b: Balance, s: GameState, i: int, star: int) -> float:
+	return _speed_at(b, s.truck(i), star, route_id(s, i) == "long") / power(b, 0)
 
 
 ## 트럭 i의 이번 바퀴 노선 "town" / "city" / "long" (계산·화면 모두 이것). 장거리 바퀴가 아니면 회사 단계로:
@@ -252,6 +257,11 @@ static func hourly_income_at(b: Balance, s: GameState, i: int, star: int) -> flo
 ## 트럭 i의 시간당 내 돈 (hourly_income과 같은 식, 배송 1건 돈·팁마다 직원 몫·세금을 뗀 뒤)
 static func hourly_net(b: Balance, s: GameState, i: int) -> float:
 	return _hourly(b, s, i, s.truck(i).star, true)
+
+
+## 단계만 star로 바꿨을 때의 시간당 내 돈 (hourly_net과 같은 식. v11 C6 Enhance.preview)
+static func hourly_net_at(b: Balance, s: GameState, i: int, star: int) -> float:
+	return _hourly(b, s, i, star, true)
 
 
 ## 트럭 i를 dt초 진행. 그사이 끝난 배송마다 돈을 더하고 이벤트를 돌려준다 (dt가 길면 여러 바퀴).

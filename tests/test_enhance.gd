@@ -6,6 +6,7 @@ const Economy = preload("res://scripts/core/economy.gd")
 const Enhance = preload("res://scripts/core/enhance.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
+const Trip = preload("res://scripts/core/trip.gd")
 
 const ROLLS_PER_STAR := 100000
 const RATE_TOLERANCE := 0.01   # 1%p
@@ -252,3 +253,43 @@ func _game(star: int, money: int) -> GameState:
 	s.truck(0).star = star
 	s.money = money
 	return s
+
+
+## v11 C6 Enhance.preview: 속도 배수 지금 → 성공하면, 시간당 내 돈 증가 (손 계산: +0 동네 한 바퀴 = 싣기 10 + 12000 ÷ 출력 + 20건 × 0.5)
+func test_preview() -> void:
+	var s := _game(0, 0)
+	var p := Enhance.preview(s, b, 0)
+	var lap := func(power: float) -> float: return 10.0 + 12000.0 / power + 20.0 * 0.5
+	check_eq([p["mult_now"], p["mult_next"]], [1.0, 1.05], "+0 → ×1.00 / ×1.05 (출력 100 → 105)")
+	check_near(p["income_gain"], lap.call(100.0) / lap.call(105.0) - 1.0, 1e-9, "+0 시간당 +%.2f%% (140초 → 134.29초)" % (p["income_gain"] * 100.0))
+	check_eq(p["mult_now"], Trip.speed_mult(b, s, 0), "운전 화면 배수와 같은 값")
+	for c in [[9, 1.45, 1.50], [10, 1.50, 1.60]]:   # +10부터 한 단계 +10 (power_gain 5 → 10)
+		s.truck(0).star = c[0]
+		var q := Enhance.preview(s, b, 0)
+		check_near(q["mult_now"], c[1], 1e-12, "+%d 지금 배수" % c[0])
+		check_near(q["mult_next"], c[2], 1e-12, "+%d 성공하면 배수" % c[0])
+		check_near(q["income_gain"], Trip.hourly_net_at(b, s, 0, c[0] + 1) / Trip.hourly_net(b, s, 0) - 1.0, 1e-12, "+%d 시간당 증가" % c[0])
+	s.truck(0).star = b.max_star
+	var top := Enhance.preview(s, b, 0)
+	check_eq([top["mult_next"], top["income_gain"]], [top["mult_now"], 0.0], "최고 단계: 다음 = 지금, 증가 0")
+	check_near(top["mult_now"], 7.75, 1e-12, "+30 = 출력 775 ÷ 100")
+	# 오버부스트가 걸린 바퀴여도 preview는 평소 값 (운전 화면은 × 2)
+	s.truck(0).star = 10
+	s.truck(0).boost_lap = true
+	check_near(Trip.speed_mult(b, s, 0), Enhance.preview(s, b, 0)["mult_now"] * b.overboost_mult, 1e-12, "오버부스트 바퀴: 화면 배수 = preview × 2")
+	check_eq(s.truck(0).star, 10, "preview가 상태를 안 바꿈")
+
+
+## v11 C6: 보조 트럭은 그 트럭 단계로 (직원 몫·세금 뗀 시간당 내 돈 기준)
+func test_preview_helper_truck() -> void:
+	var s := _game(20, 0)
+	s.company_stage = GameState.AGENCY
+	var t := TruckState.new()
+	t.star = 5
+	s.trucks.append(t)
+	var p := Enhance.preview(s, b, 1)
+	check_near(p["mult_now"], 1.25, 1e-12, "2호차 +5 지금 ×1.25")
+	check_near(p["mult_next"], 1.30, 1e-12, "2호차 +5 → +6 ×1.30")
+	check_near(p["income_gain"], Trip.hourly_net_at(b, s, 1, 6) / Trip.hourly_net(b, s, 1) - 1.0, 1e-12, "2호차 시간당 증가 (내 돈 기준)")
+	check(p["income_gain"] > 0.0 and p["mult_now"] != Enhance.preview(s, b, 0)["mult_now"], "내 트럭(+20)과 다른 값")
+	note("2호차 +5: ×%.2f → ×%.2f, 시간당 +%.2f%% / 내 트럭 +20: %s" % [p["mult_now"], p["mult_next"], p["income_gain"] * 100.0, Enhance.preview(s, b, 0)])
