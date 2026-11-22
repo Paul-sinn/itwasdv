@@ -277,8 +277,10 @@ function L.read_palette(path)
 end
 
 -- 가장 가까운 팔레트 색 번호 (RGB 거리, 디더링 없음). 돌려주는 번호는 1부터
+-- pal.base_n·pal.extra_max가 있으면 base_n번 뒤 색은 거리 extra_max 안일 때만 고름 (붙인 색이 엉뚱한 칸을 끌어가지 않게)
 function L.nearest_fn(pal)
   local cache = {}
+  local base, lim = pal.base_n, pal.extra_max and pal.extra_max * pal.extra_max
   return function(r, g, b)
     local key = r * 65536 + g * 256 + b
     local k = cache[key]
@@ -288,7 +290,7 @@ function L.nearest_fn(pal)
       local c = pal[j]
       local dr, dg, db = r - c[1], g - c[2], b - c[3]
       local d = dr * dr + dg * dg + db * db
-      if d < bd then best, bd = j, d end
+      if d < bd and (not base or j <= base or d <= lim) then best, bd = j, d end
     end
     cache[key] = best
     return best

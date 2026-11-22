@@ -3,8 +3,17 @@
 -- 순서: 층 그림(앞쪽 빼고) → 길 재기 → 앞쪽 7장(풀색 = 길 아래 가장자리 풀색, 맨 위 = 길 아래 끝) → 낱개 판 자르기 → 이음새 → manifest
 local L = dofile(app.fs.joinPath(app.fs.filePath(debug.getinfo(1, "S").source:sub(2)), "side_lib.lua"))
 local PX = app.fs.joinPath(L.SIDE, "px")
-local pal = L.read_palette(app.fs.joinPath(L.OUT, "side_palette.png"))
+-- 팔레트: 1~96번 = 시골 (그 안에서만 고름 → 색을 뒤에 붙여도 시골 그림은 한 칸도 안 바뀜),
+--         97~102번 = 고속도로·주택가용 (표지판 초록·세이지 벽·빨간 판자 벽, tools/extend_palette.lua). h·s 조각만 전부 씀
+local palx = L.read_palette(app.fs.joinPath(L.OUT, "side_palette.png"))
+-- 97~102번은 그 색과 거리 16 안인 칸만 (표지판·세이지·빨간 벽은 PixelLab이 거의 그 색 그대로 줌. 제한 없으면 갈색 덧문·지붕 윤곽·산까지 끌려감)
+palx.base_n, palx.extra_max = 96, 16
+local pal = {}
+for i = 1, 96 do pal[i] = palx[i] end
 local near = L.nearest_fn(pal)
+local function route_pal(n)  -- 고속도로(h1_·h_)·주택가(s1_·s_·sgap_) 조각이면 전체 팔레트
+  return (n:match("^h1_") or n:match("^h_") or n:match("^s1_") or n:match("^s_") or n:match("^sgap_")) and palx or pal
+end
 local t0 = os.clock()
 
 local ROAD_Y = 185  -- 길 그림 맨 위 = 원본 y 645 × 0.2871
@@ -23,7 +32,7 @@ local function finish(src_name, extra)
   local out_name = L.OUT_NAME[src_name] or src_name
   local o = {
     name = out_name, pl = app.fs.joinPath(PX, "pl_" .. src_name .. ".png"),
-    src = L.SRC_FILE[src_name] and app.fs.joinPath(L.SIDE, L.SRC_FILE[src_name]) or app.fs.joinPath(L.SRC, src_name .. ".png"), pal = pal,
+    src = L.SRC_FILE[src_name] and app.fs.joinPath(L.SIDE, L.SRC_FILE[src_name]) or app.fs.joinPath(L.SRC, src_name .. ".png"), pal = route_pal(src_name),
     out = app.fs.joinPath(L.OUT, out_name .. ".png"), trim = "rows",
     edges = layer_of(src_name) ~= "road",  -- 끝 칸 그늘 고치기 (길은 원래 이음새가 맞고, 고치면 아스팔트에 띠가 생겨서 뺌)
   }
@@ -95,7 +104,7 @@ local function rows_up(img, from, to)
 end
 rows_up(R.s1_road.img, 0, 3)
 rows_up(R.h1_road.img, 30, 32)
-for _, n in ipairs({ "s1_road", "h1_road" }) do L.save_indexed(R[n].img, pal, app.fs.joinPath(L.OUT, n .. ".png")) end
+for _, n in ipairs({ "s1_road", "h1_road" }) do L.save_indexed(R[n].img, palx, app.fs.joinPath(L.OUT, n .. ".png")) end
 -- 주택가·고속도로 길: 길 숫자가 시골과 같아야 함 (manifest road 하나를 같이 씀)
 for _, n in ipairs({ "s1_road", "h1_road" }) do
   local rd = measure_road(n)
@@ -194,7 +203,7 @@ print(string.format("[보도] %d장 맨 아래 %d줄 = gap_row_1 보도 (캔버�
 --  ① 보도 줄이 다름: s1_front_1 안쪽 보도 251~260, s1_front_2 안쪽 255~263 (+ 아래 턱 4줄), 둘 다 양 끝 12칸은 252~261로 휨
 --     → 두 장의 249줄 아래(보도 띠 + 아래 잔디)를 s1_front_1 것 하나로 (s1_front_2 산울타리 그늘 아래 1~2줄이 잘림)
 --  ② 양 끝이 번짐 (맨 위 연석 조각, 세로 점줄 꽃, 보도 휨) → 양 끝 K칸을 s1_front_1 안쪽 깨끗한 잔디·보도 세로 띠(x 188~211, 산울타리와 자전거 사이)로 되풀이
---     (K = s1_front_1 16칸: 왼쪽 산울타리가 x 17부터, s1_front_2 왼 60·오른 64칸: 번진 점줄 꽃이 x 30쯤·430쯤까지)
+--     (K = s1_front_1 왼 16칸·오른 24칸: 왼쪽 산울타리가 x 17부터, 오른끝 번짐이 x 456쯤까지, s1_front_2 왼 60·오른 64칸: 번진 점줄 꽃이 x 30쯤·430쯤까지)
 --  ③ s1_front_2 산울타리·꽃 위 세로 줄무늬(원본이 위로 늘어난 것) 219~228줄 → 같은 잔디 띠로
 -- (x·y는 지금 PixelLab 결과를 4배 눈금으로 본 값. Codex가 s1_front_2를 다시 그리면 이 고치기는 빼고 다시 볼 것)
 local function fix_s1_fronts()
@@ -214,16 +223,31 @@ local function fix_s1_fronts()
     for x = 0, F.w - 1 do put_col(F.img, x, x, BAND, F.h - 1) end
   end
   -- ② 양 끝
-  for _, e in ipairs({ { F1, 16, 16 }, { F2, 60, 64 } }) do
+  for _, e in ipairs({ { F1, 16, 24 }, { F2, 60, 64 } }) do
     local F, kl, kr = e[1], e[2], e[3]
     for x = 0, kl - 1 do put_col(F.img, x, slice_col(x), 0, F.h - 1) end
     for x = F.w - kr, F.w - 1 do put_col(F.img, x, slice_col(x - F.w), 0, F.h - 1) end
   end
-  -- ③ s1_front_2 줄무늬 (산울타리 x 66~156, 수국 165~219, 분홍 꽃 261~307, 산울타리 320~411)
-  for _, r in ipairs({ { 66, 156 }, { 165, 219 }, { 261, 307 }, { 320, 411 } }) do
-    for x = r[1], r[2] do put_col(F2.img, x, slice_col(x), 0, 228 - F2.y) end
+  -- ③ s1_front_2 줄무늬 (산울타리 x 66~156, 수국 165~219, 분홍 꽃 261~307, 산울타리 320~411, 사이 틈에도 남음)
+  --    219~228줄을 x 60~416 전부 잔디로 (표지판 기둥 x 232~246만 뺌), 그 아래는 모양만 다듬음:
+  --    산울타리 = 위 모서리 3칸 둥글게 (s1_front_1 산울타리처럼), 꽃 덤불 = 가운데가 높은 둥근 윗면 (가장자리 6줄 더 깎음. 일자로 잘리면 네모 상자처럼 보여서)
+  local TOP = 228 - F2.y
+  local function lawn(x, ybot) put_col(F2.img, x, slice_col(x), 0, ybot) end
+  for x = 60, 416 do if x < 232 or x > 246 then lawn(x, TOP) end end
+  for _, r in ipairs({ { 66, 156, "hedge" }, { 165, 219, "flower" }, { 261, 307, "flower" }, { 320, 411, "hedge" } }) do
+    local a, b = r[1], r[2]
+    for x = a, b do
+      local extra
+      if r[3] == "hedge" then
+        extra = math.max(0, 3 - math.min(x - a, b - x))
+      else
+        local u = (x - a) / (b - a) * 2 - 1
+        extra = math.floor(6 * u * u + 0.5)
+      end
+      if extra > 0 then lawn(x, TOP + extra) end
+    end
   end
-  print("[주택가 앞쪽] 보도 띠 249~269 = s1_front_1 것, 양 끝 16/16·60/64칸 = 잔디·보도 띠, s1_front_2 줄무늬 219~228 = 잔디")
+  print("[주택가 앞쪽] 보도 띠 249~269 = s1_front_1 것, 양 끝 16/24·60/64칸 = 잔디·보도 띠, s1_front_2 줄무늬 219~228 = 잔디 (산울타리 모서리·꽃 덤불 윗면 둥글게)")
 end
 
 -- 주택가·고속도로 (U15): 집 줄 묶음 = 그 노선 길가 조각 전부 (사이 구간·서는 곳·물류센터·주유소)
@@ -261,14 +285,14 @@ for _, g in ipairs(ROUTES) do
   local fg2 = {}
   for _, n in ipairs(g.fronts) do fg2[#fg2 + 1] = { img = R[n].img, y = R[n].y } end
   L.match_ends(fg2, 8)
-  for _, n in ipairs(g.rows) do L.save_indexed(R[n].img, pal, app.fs.joinPath(L.OUT, n .. ".png")) end
-  for _, n in ipairs(g.fronts) do L.save_indexed(R[n].img, pal, app.fs.joinPath(L.OUT, n .. ".png")) end
+  for _, n in ipairs(g.rows) do L.save_indexed(R[n].img, palx, app.fs.joinPath(L.OUT, n .. ".png")) end
+  for _, n in ipairs(g.fronts) do L.save_indexed(R[n].img, palx, app.fs.joinPath(L.OUT, n .. ".png")) end
 end
 -- s1_mountain 자기 되풀이: 오른끝 산비탈이 왼끝보다 6줄 높음 → 오른끝 40칸 윤곽을 깎아 왼끝 높이로 비스듬히 (늘리면 민무늬 혹이 생겨서 깎기만)
 do
   local fixed = L.match_heights({ { img = R.s1_mountain.img, y = R.s1_mountain.y, name = "s1_mountain" } }, 40, 8, "low")
   print("[끝 높이] " .. table.concat(fixed, ", "))
-  L.save_indexed(R.s1_mountain.img, pal, app.fs.joinPath(L.OUT, "s1_mountain.png"))
+  L.save_indexed(R.s1_mountain.img, palx, app.fs.joinPath(L.OUT, "s1_mountain.png"))
 end
 
 -- 이음새 검사
