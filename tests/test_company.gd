@@ -538,3 +538,53 @@ func test_save() -> void:
 		var db := d.duplicate(true)
 		db[bad[0]] = bad[1]
 		check_eq(Save.from_dict(db, b)["status"], Save.Status.BROKEN, "%s = %s 를 못 걸러냄" % bad)
+
+
+## ⑮ v11 C8 1장 엔딩 (Company.ending): 1위 전엔 지금 값·오늘까지 지난 날, 처음 1위가 된 순간 값을 남김 (라이벌이 다시 앞서도 그대로).
+##    시작 날 = 처음 Master.tick 날. 저장 형식 18: 왕복, 옛 저장(17) = 처음 값, 1위였던 옛 저장은 지금 값·0일, 숫자가 아니면 깨진 저장
+func test_ending() -> void:
+	var s := _game([10], true)
+	var t0 := 20000 * DAY + 9 * 3600
+	Master.tick(s, b, t0, _rng(1))
+	Master.tick(s, b, t0 + 5 * DAY, _rng(1))
+	check_eq(s.start_day, 20000, "처음 tick 날 = 시작 날 (뒤 tick이 안 바꿈)")
+	var e := Company.ending(s, b)
+	check_eq([e["chapter"], e["done"], e["days"]], [1, false, 5], "1위 전: 1장, 아직, 5일 지남")
+	check_near(e["my_sales"], Company.hourly_sales(b, s), 1e-6, "1위 전 내 매출 = 지금")
+	check_near(e["top_rival_sales"], Company.rival_sales(b, s)[-1], 1e-6, "1위 전 라이벌 = 지금 가장 큰 라이벌")
+	var mine := Company.hourly_sales(b, s)
+	var d := real_balance_dict()
+	d["company"]["rivals"] = [mine * 0.5, mine * 0.99]
+	d["company"]["rival_trucks"] = [1, 1]
+	var b3: Balance = Balance.from_dict(d)
+	check(b3.is_ok(), "시험 json: %s" % [b3.errors])
+	var top3: float = Company.rival_sales(b3, s)[-1]
+	Trip.advance(s, b3, 0, 1.0, _rng(2))
+	check_eq([s.rank_first_done, s.first_day], [true, 20005], "1위가 된 날")
+	e = Company.ending(s, b3)
+	check_eq([e["done"], e["days"]], [true, 5], "1위: 끝, 5일 걸림")
+	check_near(e["my_sales"], mine, 1e-6, "그 순간 내 매출")
+	check_near(e["top_rival_sales"], top3, 1e-6, "그 순간 넘어선 라이벌")
+	Master.tick(s, b, t0 + 40 * DAY, _rng(3))
+	e = Company.ending(s, b)
+	check(Company.rank(b, s) > 1, "진짜 json으로는 다시 뒤 (시험 준비)")
+	check_eq([e["done"], e["days"], e["my_sales"], e["top_rival_sales"]], [true, 5, s.first_sales, s.first_rival], "그 뒤엔 그대로 (40일 뒤, 라이벌이 다시 앞서도)")
+	var sd: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1_700_000_000), "", false, true))   # write_file처럼 소수 전부
+	var r := Save.from_dict(sd, b)
+	check_eq(r["status"], Save.Status.OK, "읽기 (%s)" % r["error"])
+	var t: GameState = r["state"]
+	check_eq([t.start_day, t.first_day, t.first_sales, t.first_rival], [20000, 20005, s.first_sales, s.first_rival], "저장 왕복")
+	var old := sd.duplicate(true)
+	for k in Save.ENDING_FIELDS:
+		old.erase(k)
+	old["version"] = 17.0
+	var to: GameState = Save.from_dict(old, b)["state"]
+	check_eq([to.start_day, to.first_day, to.first_sales, to.first_rival], [-1, -1, 0.0, 0.0], "옛 저장 = 처음 값")
+	var oe := Company.ending(to, b)
+	check_eq([oe["done"], oe["days"]], [true, 0], "1위였던 옛 저장: 끝, 날은 모름 → 0")
+	check_near(oe["my_sales"], Company.hourly_sales(b, to), 1e-6, "1위였던 옛 저장: 그때 값이 없어 지금 값")
+	var bad := sd.duplicate(true)
+	bad["first_sales"] = -5.0
+	check_eq(Save.from_dict(bad, b)["state"].first_sales, 0.0, "음수 매출 → 0")
+	bad["start_day"] = "어제"
+	check_eq(Save.from_dict(bad, b)["status"], Save.Status.BROKEN, "숫자가 아니면 깨진 저장")

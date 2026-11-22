@@ -22,13 +22,18 @@
 ##   route = 급송을 받은 운전 화면에서 시작 → [지름길 찾기] → 가장 짧은 순서로 집을 하나씩 누름 → "급송 보상 ×N"
 ##   scratch = 오늘 중고 부품상이 와 있게 → 편지봉투 → [복권 긁기] → 가운데 카드 → 상 + 나머지 공개
 ##   이때만 버튼 입력을 켜 둠 (진짜 클릭을 넣으려고. 키·작은 창 누르기는 그대로 막음) → 녹화 중 마우스를 게임 창 위에 두지 말 것. --garage·--depot·--fuel과 같이 못 씀
+## --ending (v11 U19): 대리점 운전 화면에서 녹화 ENDING_AT초에 처음 시내 1위 알림 (Company.check_first와 같은 { "type": "rank_first" } + 그 순간 값) →
+##   큰 화면 1장 엔딩 창 → ENDING_CLOSE초에 진짜 클릭 [계속하기]. 시험 상태라 1위 순간 값은 꾸민 값 (내 매출 = 1위 라이벌 × ENDING_SALES_X, 걸린 날 ENDING_DAYS일)
+## --guide (v11 U19): 새 게임 큰 운전 화면 → 처음 안내 (첫 배달 트럭 → [마을로 가기] → 마을 정비소 → [강화]). 첫 배달은 GUIDE_PARCEL_WAIT초까지 기다리고
+##   안 끝나면 넘김 (줄에 찍음), 그 뒤 진짜 클릭으로 [마을로 가기] → 정비소 건물 → 잡담 넘기기. 이때는 버튼·마을 클릭 입력을 켜 둠 (마우스를 창 위에 두지 말 것)
+## --minigame·--ending·--guide는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
 ## 옵션이 틀리면 "[멈춤] 옵션"을 찍고 1. 옵션이 맞아도 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1 (화면 없이는 옵션 검사까지만)
 ## 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음 (창을 눌러도 큰 화면이 안 열림). 그래도 화면 모드가 바뀌면 되돌리고 "[주의]" 줄을 찍음 (= 게임 버그)
 ##
 ## 실행 (진짜 게임 창이 seconds초쯤 떴다 꺼짐):
 ##   <GODOT> --path <프로젝트> -s tests/record_drive.gd -- --out=<폴더> [--mode=small] [--seconds=10] [--every=0.2] [--speed=20] [--route=long] [--village=2] [--gap] [--depot]
-##     [--fuel | --fuel=debt] [--garage] [--minigame=load|route|scratch]
+##     [--fuel | --fuel=debt] [--garage] [--minigame=load|route|scratch] [--ending] [--guide]
 extends SceneTree
 
 const Save = preload("res://scripts/core/save.gd")
@@ -43,6 +48,7 @@ const Master = preload("res://scripts/core/master.gd")
 const Rush = preload("res://scripts/core/rush.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 const Walk = preload("res://tests/ui_walk.gd")
+const Company = preload("res://scripts/core/company.gd")
 const TEST_SAVE := "user://test_rec.json"
 const TEST_SETTINGS := "user://test_rec_settings.cfg"
 const BIG_SCALE := 2      ## 큰 화면 창 모드 배수 (960×540)
@@ -55,6 +61,12 @@ const GARAGE_VILLAGE := 0.5   ## big: [뒤로] 마을에 머무는 초 (그다�
 const MINI_START := 0.5       ## --minigame: 녹화 시작 뒤 여는 버튼을 누르는 초
 const MINI_PAUSE := 0.4       ## 창이 뜨고 풀기 시작할 때까지 (복권: 편지봉투 → [복권 긁기] 사이도)
 const MINI_SOLVE := 2.5       ## 푸는 데 쓰는 초 (사용자 지시 2~3초)
+const ENDING_AT := 1.0        ## --ending: 1위 알림을 넣는 초
+const ENDING_CLOSE := 6.0     ## [계속하기]를 누르는 초
+const ENDING_SALES_X := 1.04  ## 꾸민 1위 순간 내 매출 = 1위 라이벌 × 이것
+const ENDING_DAYS := 63       ## 꾸민 걸린 날
+const GUIDE_PARCEL_WAIT := 3.5   ## --guide: 첫 배달을 기다리는 가장 긴 초
+const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그다음 진짜 클릭)
 
 var out_dir := ""
 var mode := "big"
@@ -68,6 +80,8 @@ var depot := false   ## U10: 녹화 시간 안에 바퀴 끝 물류센터 짐 �
 var fuel := ""       ## U13: "" / "paid" / "debt" (켜면 depot도 켬)
 var garage := false  ## U13: 정비소 [강화] 성공 → 운전 화면 배수 글자
 var minigame := ""   ## U18: "" / "load" / "route" / "scratch"
+var ending := false  ## U19: 1장 엔딩 창이 뜨는 장면
+var guide := false   ## U19: 새 게임 처음 안내
 var want: ScreenMode.Mode = ScreenMode.Mode.FULL   ## 녹화 중 있어야 할 화면 모드 (--garage small은 [작게] 때 바꿈)
 var _t0 := 0         ## 녹화 시작 (ticks usec)
 
@@ -99,13 +113,18 @@ func _initialize() -> void:
 			garage = true
 		elif a.begins_with("--minigame="):
 			minigame = a.trim_prefix("--minigame=")
+		elif a == "--ending":
+			ending = true
+		elif a == "--guide":
+			guide = true
 		else:   # 모르는 옵션 (오타) → 아래에서 멈춤
 			print("[멈춤] 모르는 옵션: %s" % a)
 			out_dir = ""
 	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 \
 			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)) \
-			or not minigame in ["", "load", "route", "scratch"] or (minigame != "" and (garage or depot)):
-		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch (--depot·--fuel은 --gap·--garage와, --minigame은 --garage·--depot·--fuel과 같이 못 씀)")
+			or not minigame in ["", "load", "route", "scratch"] or (minigame != "" and (garage or depot)) \
+			or int(minigame != "") + int(ending) + int(guide) > 1 or ((ending or guide) and (garage or depot)):
+		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch --ending --guide (--depot·--fuel은 --gap·--garage와, --minigame·--ending·--guide는 서로·--garage·--depot·--fuel과 같이 못 씀)")
 		quit(1)
 		return
 	if DisplayServer.get_name() == "headless":
@@ -126,6 +145,8 @@ func _run() -> void:
 	var b = m.balance
 	var s = m.state
 	var t = s.truck(0)
+	if ending and route == "town":   # U19 엔딩은 대리점 (순위가 있는 단계) → 시내 노선
+		route = "city"
 	if route != "town":   # U15: 첫 프레임(첫 바퀴)부터 그 노선 (대리점이면 주택가, 장거리 스위치면 장거리 바퀴)
 		s.company_stage = GameState.AGENCY
 	if route == "long":
@@ -186,11 +207,15 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	if mode == "big" or garage or minigame != "":
+	if mode == "big" or garage or minigame != "" or ending or guide:
 		m.screen.set_big_scale(BIG_SCALE)
 		m.screen.enter_full()
 	if minigame != "":
 		where += await _minigame_setup(m)
+	if ending:
+		where += ", %.1f초에 처음 시내 1위 → 1장 엔딩 창, %.1f초에 [계속하기] (1위 순간 값은 꾸민 값)" % [ENDING_AT, ENDING_CLOSE]
+	if guide:
+		where += ", 새 게임 처음 안내 (첫 배달 → [마을로 가기] → 정비소 → [강화], 녹화 중 마우스를 창 위에 두지 말 것)"
 	if garage:   # 정비소 [강화]를 연 채로 녹화 시작 (잡담은 넘기고 판이 튀어나오는 움직임은 끝까지 = ui_walk.skip_talk와 같게)
 		s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))
 		if Enhance.needs_spare(b, t.star):
@@ -206,12 +231,12 @@ func _run() -> void:
 		where += ", 정비소 [강화] 성공 → %s" % ("[뒤로] 운전 화면" if mode == "big" else "[작게] 작은 창")
 	# 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음. 작은 창은 오른쪽 아래에 늘 위라, 그 밑 터미널 등을 누르면
 	# 게임 규칙대로 "작은 창 짧게 누름 = 큰 화면"이 됨 (2026-11-19 첫 rec_small: 프레임 10부터 큰 화면)
-	m.set_process_unhandled_input(false)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키
-	root.gui_disable_input = minigame == ""   # 버튼·아이콘 (--minigame은 진짜 클릭을 넣으려고 켜 둠)
+	m.set_process_unhandled_input(guide)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에 씀)
+	root.gui_disable_input = minigame == "" and not ending and not guide   # 버튼·아이콘 (진짜 클릭을 넣는 녹화는 켜 둠)
 	if m.screen.tray != null:              # 알림 영역 아이콘 클릭·메뉴 (큰 화면·설정)
 		m.screen.tray.queue_free()
 		m.screen.tray = null
-	want = ScreenMode.Mode.FULL if mode == "big" or garage or minigame != "" else ScreenMode.Mode.SMALL
+	want = ScreenMode.Mode.FULL if mode == "big" or garage or minigame != "" or ending or guide else ScreenMode.Mode.SMALL
 	var switched: Array[int] = []   # 그래도 화면 모드가 바뀐 프레임 (입력을 막았으니 게임이 스스로 바꾼 것 → 게임 버그. 되돌리고 계속)
 	await create_timer(SETTLE, true, false, true).timeout
 	print("녹화: %s (창 %s), %s%s, 강화 +%d (×%.1f), %s초, %s초마다 → %s" % [mode, root.size, { "town": "시골", "city": "시내", "long": "고속도로" }[route], where, t.star,
@@ -228,6 +253,10 @@ func _run() -> void:
 		_garage_show(m)   # 녹화와 같이 진짜 시간으로 진행 (기다리지 않음)
 	if minigame != "":
 		_minigame_show(m)
+	if ending:
+		_ending_show(m)
+	if guide:
+		_guide_show(m)
 	while true:
 		var next := t0 + int(shots * every * 1000000.0)
 		if next >= end:
@@ -363,6 +392,56 @@ func _minigame_show(m: Node) -> void:
 			_tap(g.card_buttons[1].get_global_rect().get_center())
 	await process_frame
 	print("미니게임 결과 \"%s\" (%.1f초쯤, 프레임 %d쯤)%s" % [g._result.text, _now_s(), floori(_now_s() / every), "" if g.done else " [주의] 안 끝남"])
+
+
+## --ending: ENDING_AT초에 처음 1위 (계산 쪽이 1위 순간에 하는 것과 같게: 그 순간 값 + 알림. 값은 꾸밈) → 엔딩 창 → ENDING_CLOSE초에 진짜 클릭 [계속하기]
+func _ending_show(m: Node) -> void:
+	var b = m.balance
+	var s = m.state
+	await _wait(ENDING_AT)
+	var top := 0.0
+	for r in Company.rival_sales(b, s):
+		top = maxf(top, r)
+	s.rank_first_done = true
+	s.first_day = s.today_day
+	s.first_sales = top * ENDING_SALES_X
+	s.first_rival = top
+	s.start_day = s.today_day - ENDING_DAYS
+	s.add_event({ "type": "rank_first" })
+	for i in 3:
+		await process_frame
+	print("엔딩 창 %s (%.1f초쯤, 프레임 %d쯤): %s" % ["뜸" if m.ending.visible else "[주의] 안 뜸", _now_s(), floori(_now_s() / every), Company.ending(s, b)])
+	await _wait(ENDING_CLOSE - _now_s())
+	_tap(m.ending.close_button.get_global_rect().get_center())
+	await process_frame
+	print("[계속하기] (%.1f초쯤, 프레임 %d쯤) → 창 %s" % [_now_s(), floori(_now_s() / every), "닫힘" if not m.ending.visible else "[주의] 그대로"])
+
+
+## --guide: 첫 배달을 GUIDE_PARCEL_WAIT초까지 기다림 → GUIDE_STEP초마다 진짜 클릭 [마을로 가기] → 정비소 건물 → 잡담 넘기기 (클릭) → [강화]를 가리킨 채 끝까지
+func _guide_show(m: Node) -> void:
+	var s = m.state
+	print("안내 %s (%.1f초쯤)" % [m.guide.step, _now_s()])
+	while s.parcels_total < 1 and _now_s() < GUIDE_PARCEL_WAIT:
+		await process_frame
+	if s.parcels_total < 1:
+		s.parcels_total = 1
+		print("[참고] 첫 배달이 %.1f초 안에 안 끝나 넘김" % GUIDE_PARCEL_WAIT)
+	await process_frame
+	print("안내 %s (%.1f초쯤, 프레임 %d쯤)" % [m.guide.step, _now_s(), floori(_now_s() / every)])
+	await _wait(GUIDE_STEP)
+	_tap(m.to_village_button.get_global_rect().get_center())
+	await process_frame
+	await process_frame
+	print("마을 → 안내 %s (%.1f초쯤, 프레임 %d쯤)" % [m.guide.step, _now_s(), floori(_now_s() / every)])
+	await _wait(GUIDE_STEP)
+	_tap(m.village.building_rects()["car_center"].get_center())
+	for i in 6:   # 잡담 넘기기 (클릭 한 번에 한 줄)
+		await _wait(0.35)
+		if not m.panel.intro:
+			break
+		_tap(m.canvas_rect.get_center())
+	await process_frame
+	print("정비소 → 안내 %s %s (%.1f초쯤, 프레임 %d쯤)" % [m.guide.step, m.guide.target, _now_s(), floori(_now_s() / every)])
 
 
 ## 진짜 클릭 (누름 + 뗌, 창 좌표)

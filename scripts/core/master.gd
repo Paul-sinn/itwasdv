@@ -44,6 +44,8 @@ static func week_bonus(state: GameState) -> String:
 ##   +10을 이미 넘었는데 안 열렸으면 (v6b 전 저장) 열고 { "type": "master_unlocked" }
 ##   끝에 Visitor.tick (주간 방문: 예고 전화·방문·놓침, state.active_bonus)
 static func tick(state: GameState, b: Balance, now_local: int, rng: RandomNumberGenerator) -> void:
+	if state.start_day < 0:   # v11 C8 엔딩 "걸린 날"의 시작
+		state.start_day = _day(now_local)
 	_roll_today(state, _day(now_local))
 	var week := week_index(now_local)
 	Weekly.roll_week(state, week)

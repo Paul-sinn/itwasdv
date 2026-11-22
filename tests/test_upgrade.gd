@@ -228,7 +228,7 @@ func test_save() -> void:
 	var s := GameState.new_game()
 	s.depot_upgrades = { "zone": 2, "box": 5 }
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
-	check_eq(d["version"], 17.0, "저장 형식 17 (v11 C7)")
+	check_eq(d["version"], float(Save.FORMAT_VERSION), "지금 저장 형식")
 	var r := Save.from_dict(d, b)
 	check_eq(r["status"], Save.Status.OK, "읽힘 (%s)" % r["error"])
 	check_eq(r["state"].depot_upgrades, { "zone": 2, "box": 5 }, "레벨 왕복")

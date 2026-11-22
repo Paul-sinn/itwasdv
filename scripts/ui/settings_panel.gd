@@ -86,6 +86,7 @@ func _ready() -> void:
 	rush_on_button.pressed.connect(func(): rush_picked.emit(true))
 	rush_off_button.pressed.connect(func(): rush_picked.emit(false))
 	_pref_row(other, "SETTINGS_REDUCE_MOTION", "ui/reduce_motion")
+	_pref_row(other, "SETTINGS_GUIDE", "ui/guide")
 
 	var bottom := HBoxContainer.new()
 	_box.add_child(bottom)

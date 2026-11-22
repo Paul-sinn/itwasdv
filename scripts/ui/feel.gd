@@ -466,6 +466,17 @@ const COLOR_MINIGAME_DONE := Color(0.70, 0.90, 0.55)      ## 이미 들른 집
 const COLOR_MINIGAME_ROUTE := Color(1.0, 0.55, 0.30)      ## 지금 길 (급송 색)
 const COLOR_MINIGAME_CARD := Color(0.35, 0.30, 0.45)      ## 복권 뒷면
 
+# --- v11 U19: 1장 엔딩 창, 처음 10분 안내 (크기는 v0 패널 기준·안내는 큰 화면 글자 배수) [초안] ---
+const ENDING_TITLE_SIZE := 28
+const ENDING_BAR_HEIGHT := 14.0
+const GUIDE_FONT_SIZE := 14
+const GUIDE_PAD := 6.0                     ## 안내 글 바탕 안쪽 여백
+const GUIDE_LINE := 2.0                    ## 빛나는 테두리 두께
+const GUIDE_ARROW := Vector2(14, 10)       ## 가리키는 세모 (폭, 높이)
+const GUIDE_GAP := 3.0                     ## 테두리 ↔ 세모 ↔ 글 사이
+const GUIDE_PULSE_SECONDS := 1.2           ## 빛 한 번 깜빡임 (움직임 줄이기면 안 깜빡임)
+const COLOR_GUIDE := Color(1.0, 0.85, 0.30)
+
 # --- v7a: 대리점 창업 줄, 보조 트럭 ---
 const AGENCY_FOUND_ARM_SECONDS := 3.0      ## [창업]을 한 번 누른 뒤 이 시간 안에 또 눌러야 창업 (진짜 시간)
 ## 보조 트럭 짐칸 색 (2호차, 3호차 순. 내 트럭은 COLOR_TRUCK_BOX). 그림은 내 트럭과 같고 색만 다름

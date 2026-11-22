@@ -8,6 +8,7 @@
 ## 화면 없이 돌아가는 계산 코드. (scripts/core 규칙) 굴리기 없음 (오르락내리락은 주 번호로 정해지는 값이라 난수 안 씀).
 ## 배송마다 직원 몫·세금을 떼는 것과 오늘 집계에 더하는 것은 trip.gd (_split), 날짜가 바뀌면 0으로는 master.gd tick.
 ## 회사 단계: GameState.company_stage (0 개인 기사, 1 대리점). 트럭 0 = 내 트럭, 1~ = 보조 트럭.
+## v11 C8 1장 엔딩: 처음 시내 1위 = 1장 끝 (ending). 그 순간 내 매출·넘어선 라이벌·날을 state.first_*에 남김 (check_first)
 extends RefCounted
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -15,6 +16,9 @@ const Contract = preload("res://scripts/core/contract.gd")   # company ↔ contr
 const GameState = preload("res://scripts/core/game_state.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 const Trip = preload("res://scripts/core/trip.gd")
+
+## 지금 만든 장 (1장 = 시내 1위. 지역·전국·세계 최고의 택배회사는 아직 없음: QUESTIONS Q42)
+const CHAPTER := 1
 
 
 ## 라이벌마다 순위표에 보이는 트럭 수 (v9c, rival_sales와 같은 순서. 표시용)
@@ -156,8 +160,32 @@ static func today(state: GameState) -> Dictionary:
 			"profit": state.today_sales - state.today_staff - state.today_tax, "contract": state.today_contract }
 
 
-## 처음 1위가 되면 알림 { "type": "rank_first" } 한 번 (rank_first_done 저장). Trip.advance가 부를 때마다 부름
+## 처음 1위가 되면 알림 { "type": "rank_first" } 한 번 (rank_first_done 저장). Trip.advance가 부를 때마다 부름.
+## v11 C8: 그 순간 날·내 매출·가장 큰 라이벌 매출을 state.first_*에 (엔딩 화면이 나중에 [기록]에서 다시 봐도 같은 값)
 static func check_first(state: GameState, b: Balance) -> void:
 	if not state.rank_first_done and rank(b, state) == 1:
 		state.rank_first_done = true
+		state.first_day = state.today_day
+		state.first_sales = hourly_sales(b, state)
+		state.first_rival = _top_rival(b, state)
 		state.add_event({ "type": "rank_first" })
+
+
+## 1장 엔딩 화면: { "chapter": 1, "done": 처음 시내 1위를 했나, "my_sales": 내 시간당 매출, "top_rival_sales": 가장 큰 라이벌 시간당 매출,
+##   "days": 처음 켠 날부터 지난 날 수 }. done이면 1위가 된 그 순간 값 (그 뒤 라이벌이 다시 앞서도 그대로),
+##   아니면 지금 값 (진행 막대용: 오늘까지 지난 날). 날을 모르면(옛 저장) days 0. 1위 전 옛 저장에서 done인데 그때 값이 없으면 지금 값
+static func ending(state: GameState, b: Balance) -> Dictionary:
+	var snap := state.rank_first_done and state.first_day >= 0
+	var day := state.first_day if snap else state.today_day
+	return { "chapter": CHAPTER, "done": state.rank_first_done,
+			"my_sales": state.first_sales if snap else hourly_sales(b, state),
+			"top_rival_sales": state.first_rival if snap else _top_rival(b, state),
+			"days": maxi(0, day - state.start_day) if state.start_day >= 0 and day >= 0 else 0 }
+
+
+## 순위표에서 가장 큰 라이벌 시간당 매출 (자란 값. 라이벌이 없으면 0)
+static func _top_rival(b: Balance, state: GameState) -> float:
+	var top := 0.0
+	for r in rival_sales(b, state):
+		top = maxf(top, r)
+	return top

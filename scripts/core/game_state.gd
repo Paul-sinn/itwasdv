@@ -31,6 +31,12 @@ var today_tax: int = 0            ## 오늘 세금
 var rank_first_done: bool = false ## 시내 1위 알림을 보냈나 (한 번만)
 var agency_week: int = -1         ## 대리점을 창업한 주 (Master.week_index, v9 라이벌 성장). -1 = 개인 기사 또는 모름 → Master.tick이 그 주로
 
+# --- v11 C8 1장 엔딩 (Company.ending). 전부 저장 ---
+var start_day: int = -1           ## 처음 켠 날 (현지 날짜 번호, Master.tick이 처음 채움. 옛 저장은 다음에 켠 날)
+var first_day: int = -1           ## 처음 시내 1위가 된 날 (today_day. -1 = 아직 또는 모름)
+var first_sales: float = 0.0      ## 그때 내 시간당 매출 (Company.hourly_sales)
+var first_rival: float = 0.0      ## 그때 넘어선 가장 큰 라이벌 시간당 매출
+
 # --- v7b 장거리 노선 (trip.gd). 전부 저장 ---
 var long_laps: int = 0            ## 장거리로 출발한 바퀴 수 (모든 트럭, 켜 둔 동안만. 퀘스트용)
 var long_unlocked: bool = false   ## 장거리 열림 알림을 보냈나 (한 번만)
