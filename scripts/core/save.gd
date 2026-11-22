@@ -32,6 +32,8 @@
 ##   (형식 17) rush_route (이번 급송 지름길 배수, 0 = 안 함), load_ready_at (짐 싣기 다시 할 수 있는 켜 둔 초), load_laps·load_bonus (적재량 버프),
 ##            scratch_day (복권 긁은 방문 날) (v11 C7 미니게임). 숫자가 아니면 깨진 저장. 쿨타임은 지금 켜 둔 초 + 쿨타임까지, 버프 바퀴는 0~laps,
 ##            보너스는 0~단계표 최대 (바퀴 0이면 0), 지름길 배수는 0 또는 1~단계표 최대, 날짜 번호는 정수면 그대로. 형식 16까지는 처음 값
+##   (형식 18) start_day (처음 켠 날), first_day·first_sales·first_rival (처음 시내 1위가 된 날·그때 내 매출·넘어선 라이벌 매출) (v11 C8 1장 엔딩).
+##            숫자가 아니면 깨진 저장. 날짜 번호는 정수면 그대로, 매출은 0 이상. 형식 17까지는 처음 값 (−1·0: 다음 Master.tick이 켠 날을 시작으로)
 ## 모르는 키는 버리고 범위 밖 값은 자른다. 음수 돈·스페어, 빠진 칸, 틀린 모양은 깨진 저장.
 ## 세팅: 모르는 부품·그 부품에 없는 옵션 id는 버리고, 등급·카운터는 범위로 자르고, 줄은 그 등급 줄 수까지 (앞에서부터).
 ## 형식 5 칸: 숫자가 아니면 깨진 저장, 숫자는 범위로 자름 (레벨 1~만렙, 경험치 0~다음 레벨 필요량−1, 창고·야간팀 1~표 끝,
@@ -77,13 +79,13 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 17  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 18  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
                             ## 13: 물류센터 업그레이드 (v8a) / 14: 주간 방문, 명장 요일·특별 NPC 날짜 지움 (v9)
                             ## 15: 노선 스위치 "auto"/"city"/"long" (v9c, 옛 스위치는 "auto") / 16: 주유소 기름값·외상·바퀴 (v11 C4)
-                            ## 17: 미니게임 쿨타임·버프·지름길·복권 (v11 C7)
+                            ## 17: 미니게임 쿨타임·버프·지름길·복권 (v11 C7) / 18: 1장 엔딩 시작 날·1위 순간 (v11 C8)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -105,6 +107,8 @@ const VISITOR_FIELDS := ["premium_spares", "use_premium", "visitor_day", "insure
 const FUEL_FIELDS := ["fuel_due", "fuel_debt", "fuel_laps"]
 ## 형식 17 미니게임 칸 (GameState 변수 이름 그대로, 숫자). 읽기는 _v17_from
 const MINIGAME_FIELDS := ["rush_route", "load_ready_at", "load_laps", "load_bonus", "scratch_day"]
+## 형식 18 엔딩 칸 (GameState 변수 이름 그대로, 숫자). 읽기는 _v18_from
+const ENDING_FIELDS := ["start_day", "first_day", "first_sales", "first_rival"]
 ## 형식 14 주간 방문 칸 (GameState 변수 이름 그대로). 읽기는 _v14_from
 const WEEKLY_VISIT_FIELDS := ["visit_week", "visit_who", "visit_weekday", "visit_status", "visit_cooldown", "visit_cards"]
 ## 형식 12에 더한 트럭 칸 (TruckState 변수 이름 그대로, 글자. 스위치 route는 형식 15부터 "auto"/"city"/"long", 이번 바퀴 lap_route는 ""/"long")
@@ -161,7 +165,7 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 		"junk_triples": s.junk_triples.duplicate(),
 		"achievements_done": s.achievements_done.duplicate(),
 	}
-	for key in MASTER_FIELDS + COMPANY_FIELDS + VISITOR_FIELDS + WEEKLY_VISIT_FIELDS + FUEL_FIELDS + MINIGAME_FIELDS:
+	for key in MASTER_FIELDS + COMPANY_FIELDS + VISITOR_FIELDS + WEEKLY_VISIT_FIELDS + FUEL_FIELDS + MINIGAME_FIELDS + ENDING_FIELDS:
 		var v = s.get(key)
 		d[key] = v.duplicate() if v is Dictionary or v is Array else v
 	for key in PROGRESS_INTS:
@@ -258,6 +262,8 @@ static func from_dict(d, b: Balance) -> Dictionary:
 		why = _v16_from(d, b, s)   # 형식 15까지는 없음 → 0
 	if why == "":
 		why = _v17_from(d, b, s)   # 형식 16까지는 없음 → 처음 값 (stats를 읽은 뒤라 켜 둔 초를 앎)
+	if why == "":
+		why = _v18_from(d, s)   # 형식 17까지는 없음 → 처음 값
 	if why != "":
 		return _broken(why)
 	return _result(Status.OK, s, saved_at)
@@ -478,6 +484,18 @@ static func _v16_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	s.fuel_due = clampi(floori(d.get("fuel_due", 0)), 0, MAX_WHOLE)
 	s.fuel_debt = clampi(floori(d.get("fuel_debt", 0)), 0, s.fuel_due)
 	s.fuel_laps = clampi(floori(d.get("fuel_laps", 0)), 0, b.fuel_every_laps - 1)
+	return ""
+
+
+## 형식 18 엔딩 칸 → s. 없는 칸은 GameState 처음 값. 틀린 모양이면 그 이유 (없으면 "")
+static func _v18_from(d: Dictionary, s: GameState) -> String:
+	for key in ENDING_FIELDS:
+		if not _is_finite_number(d.get(key, s.get(key))):
+			return "%s 가 숫자가 아님: %s" % [key, d.get(key)]
+	s.start_day = floori(d.get("start_day", -1))
+	s.first_day = floori(d.get("first_day", -1))
+	s.first_sales = maxf(0.0, float(d.get("first_sales", 0.0)))
+	s.first_rival = maxf(0.0, float(d.get("first_rival", 0.0)))
 	return ""
 
 

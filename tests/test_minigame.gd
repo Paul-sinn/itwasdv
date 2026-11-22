@@ -365,7 +365,7 @@ func test_save_minigame_fields() -> void:
 	s.rush_route = 1.25
 	s.scratch_day = 20400
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1_700_000_000)))
-	check_eq(d["version"], 17.0, "저장 형식 17")
+	check_eq(d["version"], float(Save.FORMAT_VERSION), "지금 저장 형식")
 	var r := Save.from_dict(d, b)
 	check_eq(r["status"], Save.Status.OK, "읽기 (%s)" % r["error"])
 	var t: GameState = r["state"]
