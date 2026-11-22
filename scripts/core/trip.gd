@@ -15,6 +15,9 @@
 ## v6b 배송 종류 (모든 트럭, 자기 지금 단계로): 배송마다 VIP 몫(+18부터) → 아니면 대형 몫(+15부터) → 아니면 보통.
 ##   대형 = 단가 × 3, VIP = × 5 (special.*.pay_mult). 협상·기름값·정비비·팁은 그 단가 기준. 평균 계산은 몫 그대로
 ## v6b 급송: state.rush_left > 0이면 트럭 0의 배송은 단가 × rush.pay_mult (배송 종류 배수에 곱함). 한 건마다 −1 (벨은 rush.gd)
+##   v11 C7 지름길 찾기를 했으면(state.rush_route ≥ 1) 그 배수도 곱함 (minigame.gd)
+## v11 C7 짐 싣기 버프: state.load_laps > 0이면 내 트럭이 바퀴를 출발할 때 실을 건수를 cargo × (1 + load_bonus)로 굴리고 load_laps −1.
+##   그 바퀴만 집이 늘어남. 평균 계산(시간당 수입·꺼둔 동안)에는 안 넣음 (잠깐 하는 보너스라)
 ## v6b 주간 배송 목표: 배송마다(꺼둔 동안은 합) Weekly.add_parcels
 ## v7-bal 노선 (route_id, balance.json routes): 트럭마다 노선 하나. 지금은 회사 단계로만 (개인 기사 = 동네 "town", 대리점 = 시내 "city", 모든 트럭).
 ##   단가 × price_mult (협상·팁·대형·VIP·급송은 그 단가 기준), 도로 길이 × road_mult,
@@ -139,9 +142,10 @@ static func lap_seconds_left(b: Balance, s: GameState, i: int) -> float:
 
 
 ## 트럭 i의 평균 한 바퀴 싣는 수 = (기본 적재량 + 기본 적재함 업그레이드) × (1 + 적재량 % 합) × 노선 stops_mult. 소수점 그대로 (예: 21.6, 시내 32.4).
+## bonus = 짐 싣기 버프 (_roll_cargo만 넘김, v11 C7)
 ## 실제로 싣는 건수(= 그 바퀴 집 수)는 lap_cargo
-static func cargo(b: Balance, s: GameState, i: int) -> float:
-	var c: float = (b.base_cargo + Upgrade.value(b, s, "box")) * (1.0 + Setting.total(b, s.truck(i), "cargo")) * _route(b, s, i)["stops_mult"]
+static func cargo(b: Balance, s: GameState, i: int, bonus := 0.0) -> float:
+	var c: float = (b.base_cargo + Upgrade.value(b, s, "box")) * (1.0 + Setting.total(b, s.truck(i), "cargo")) * _route(b, s, i)["stops_mult"] * (1.0 + bonus)
 	# 20 × 1.4처럼 딱 떨어져야 할 곱이 27.999…로 나와 정수가 아니게 되지 않게 (실수 찌꺼기만 막음)
 	return float(roundi(c)) if absf(c - roundi(c)) < 1e-9 else c
 
@@ -327,7 +331,7 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 			var mult := _kind_mult(b, kind)
 			var rush := i == 0 and state.rush_left > 0
 			if rush:
-				mult *= b.rush_pay_mult
+				mult *= b.rush_pay_mult * maxf(state.rush_route, 1.0)
 				state.rush_left -= 1
 			if not money_of.has(mult):
 				var pay_g := _pay(b, state, i, mult)
@@ -596,6 +600,10 @@ static func _start_lap(s: GameState, b: Balance, i: int, rng: RandomNumberGenera
 	if t.lap_route == "long":
 		s.long_laps += 1
 	t.lap_cargo = _roll_cargo(b, s, i, rng)
+	if i == 0 and s.load_laps > 0:
+		s.load_laps -= 1
+		if s.load_laps == 0:
+			s.load_bonus = 0.0
 	t.lap_chain = PackedByteArray()
 	var p := _chain_chance(b, s, i)
 	if p > 0.0:
@@ -669,9 +677,9 @@ static func _ability(b: Balance, s: GameState, i: int, id: String) -> float:
 	return Ability.value(b, s, id) if i == 0 else 0.0
 
 
-## 이번 바퀴에 실을 건수: floor(평균) + (소수점 확률로 1). 평균이 정수면 난수를 안 씀
+## 이번 바퀴에 실을 건수: floor(평균) + (소수점 확률로 1). 평균이 정수면 난수를 안 씀. 내 트럭 짐 싣기 버프가 남았으면 평균 × (1 + load_bonus)
 static func _roll_cargo(b: Balance, s: GameState, i: int, rng: RandomNumberGenerator) -> int:
-	var c := cargo(b, s, i)
+	var c := cargo(b, s, i, s.load_bonus if i == 0 and s.load_laps > 0 else 0.0)
 	var n := floori(c)
 	if c > n and Enhance.random01(rng) < c - n:
 		n += 1

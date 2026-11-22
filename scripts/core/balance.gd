@@ -4,7 +4,8 @@
 ## "special"(대형·VIP), "rush"(급송 전화), "weekly"(주간 배송 목표), "master"(주간 방문 열림 단계·명장 보너스),
 ## "company"(회사 단계·세금·대리점·보조 트럭·순위 v7a), "visitors"(주간 방문 쿨타임·뽑힐 무게·명함 v9/v9b, NPC 효과: 보험사·마술사·중고 부품상 v7-bal),
 ## "routes"(노선: 동네·시내 v7-bal C2, 장거리 v7b, 한 곳 상자 수·정차 배수 v9b, 돌발 상황 v9c), "contracts"(기업 계약 v7b),
-## "depot_upgrades"(물류센터 업그레이드 v8a: 없어도 됨 → 기능 꺼짐), "wraps"(랩핑 v8a), "achievements"(업적 v8a).
+## "depot_upgrades"(물류센터 업그레이드 v8a: 없어도 됨 → 기능 꺼짐), "wraps"(랩핑 v8a), "achievements"(업적 v8a),
+## "minigame"(미니게임 v11 C7: 짐 싣기 퍼즐·지름길 찾기·중고 부품 복권).
 ##
 ## 쓰는 법:
 ##   var b := Balance.load_file()
@@ -92,6 +93,21 @@ var rush_max_minutes: float     ## 벨 간격 최대 (분)
 var rush_ring_seconds: float    ## 벨이 울리는 시간 (초). 이 안에 받아야 함
 var rush_parcels: int           ## 받으면 트럭 0의 다음 몇 건
 var rush_pay_mult: float        ## 그 배송 단가 몇 배
+
+# --- minigame (미니게임 v11 C7: minigame.gd. 숫자는 [초안]) ---
+var mini_load_w: int                    ## 짐 싣기 판 가로 칸
+var mini_load_h: int                    ## 짐 싣기 판 세로 칸
+var mini_load_pieces: PackedInt64Array  ## [최소, 최대] 조각 수 (판마다 고르게)
+var mini_load_limit: float              ## 제한 초 (화면이 셈)
+var mini_load_cooldown: float           ## 쿨타임 (켜 둔 초. json은 분)
+var mini_load_laps: int                 ## 적재량 버프가 가는 바퀴 수 (내 트럭)
+var mini_load_tiers: Array              ## [[점수 이상, 적재량 +비율], …] 높은 점수부터. 어디에도 안 닿으면 버프 없음
+var mini_route_w: int                   ## 지름길 격자 가로 칸
+var mini_route_h: int                   ## 지름길 격자 세로 칸
+var mini_route_points: int              ## 들를 집 수
+var mini_route_tiers: Array             ## [[최단의 몇 배 이하, 급송 보상 배수], …] 짧은 쪽부터. 어디에도 안 닿으면 1.0
+var mini_scratch_cards: int             ## 복권 장 수
+var mini_scratch_prizes: Array = []     ## [{ "kind": "money", "minutes": float } 또는 { "kind": "spare", "count": int }, + "chance": float] 확률 합 1
 
 # --- weekly (주간 배송 목표 v6b) ---
 var weekly_target: int          ## 한 주 배송 목표 (모든 트럭, 꺼둔 동안 포함)
@@ -259,6 +275,26 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.rush_ring_seconds = float(rush["ring_seconds"])
 	b.rush_parcels = int(rush["parcels"])
 	b.rush_pay_mult = float(rush["pay_mult"])
+	var mg: Dictionary = d["minigame"]
+	b.mini_load_w = int(mg["load"]["w"])
+	b.mini_load_h = int(mg["load"]["h"])
+	b.mini_load_pieces = PackedInt64Array(mg["load"]["pieces"])
+	b.mini_load_limit = float(mg["load"]["limit_seconds"])
+	b.mini_load_cooldown = float(mg["load"]["cooldown_minutes"]) * 60.0
+	b.mini_load_laps = int(mg["load"]["laps"])
+	b.mini_load_tiers = mg["load"]["tiers"].map(func(t): return [float(t["score"]), float(t["bonus"])])
+	b.mini_route_w = int(mg["route"]["w"])
+	b.mini_route_h = int(mg["route"]["h"])
+	b.mini_route_points = int(mg["route"]["points"])
+	b.mini_route_tiers = mg["route"]["tiers"].map(func(t): return [float(t["within"]), float(t["mult"])])
+	b.mini_scratch_cards = int(mg["scratch"]["cards"])
+	for pz: Dictionary in mg["scratch"]["prizes"]:
+		var prize := { "kind": pz["kind"], "chance": float(pz["chance"]) }
+		if pz["kind"] == "money":
+			prize["minutes"] = float(pz["minutes"])
+		else:
+			prize["count"] = int(pz["count"])
+		b.mini_scratch_prizes.append(prize)
 	var weekly: Dictionary = d["weekly"]
 	b.weekly_target = int(weekly["target_parcels"])
 	b.weekly_xp = int(weekly["xp"])
@@ -358,7 +394,7 @@ static func validate(d: Dictionary) -> PackedStringArray:
 	for pair in [["trip", trip], ["engine", engine], ["offline", offline], ["setting", setting], ["driver", driver], ["depot", depot],
 			["abilities", abilities], ["special", d.get("special")], ["rush", d.get("rush")], ["weekly", d.get("weekly")],
 			["master", d.get("master")], ["company", d.get("company")], ["visitors", d.get("visitors")], ["routes", d.get("routes")],
-			["contracts", d.get("contracts")]]:
+			["contracts", d.get("contracts")], ["minigame", d.get("minigame")]]:
 		if typeof(pair[1]) != TYPE_DICTIONARY:
 			errs.append("\"%s\" 묶음이 없음" % pair[0])
 	if typeof(d.get("quests")) != TYPE_ARRAY or d["quests"].is_empty():
@@ -425,6 +461,7 @@ static func validate(d: Dictionary) -> PackedStringArray:
 	var stages_ok := _validate_company(d["company"], errs)
 	_validate_setting(setting, max_star, d["company"]["stages"] if stages_ok else [], errs)
 	_validate_v6b(d, max_star, errs)
+	_validate_minigame(d["minigame"], errs)
 	_validate_visitors(d["visitors"], max_star, errs)
 	for id in ROUTE_IDS:   # 노선마다 배수 3개, 0보다 큼
 		if typeof(d["routes"].get(id)) != TYPE_DICTIONARY:
@@ -610,6 +647,87 @@ static func _validate_v6b(d: Dictionary, max_star: int, errs: PackedStringArray)
 			"double_step": [func(v): return v >= 0.0 and v <= 1.0, "0~1 사이여야 함"] }
 	for id in MASTER_BONUS_IDS:
 		_check_number(bonuses, "master.bonuses", id, errs, rules[id][1], rules[id][0])
+
+
+## "minigame" 묶음 검사 (v11 C7). 판·격자 크기·제한·바퀴·장 수는 1 이상 정수(제한은 0보다 큼, 쿨타임 0 이상), 조각 수 [최소, 최대] ≤ 판 칸 수,
+## 집 수 ≤ 격자 칸 − 1(출발점)·8 (최단 길이를 전부 따져 봄). 단계표: 짐 싣기 점수 0 초과 1 이하 높은 것부터·보너스 0 이상,
+## 지름길 배 1 이상 낮은 것부터·배수 1 이상 (급송 보상이 줄지 않게). 복권 상: money(분 > 0) / spare(개수 1 이상 정수), 확률 0~1·합 1
+static func _validate_minigame(mg: Dictionary, errs: PackedStringArray) -> void:
+	var whole_pos := func(v): return v >= 1.0 and v == floorf(v)
+	for k in ["load", "route", "scratch"]:
+		if typeof(mg.get(k)) != TYPE_DICTIONARY:
+			errs.append("minigame.%s 가 없거나 { } 묶음이 아님" % k)
+			return
+	var ld: Dictionary = mg["load"]
+	var size_ok := _check_number(ld, "minigame.load", "w", errs, "1 이상의 정수여야 함", whole_pos)
+	size_ok = _check_number(ld, "minigame.load", "h", errs, "1 이상의 정수여야 함", whole_pos) and size_ok
+	if _check_list(ld, "minigame.load", "pieces", 2, "[최소, 최대]", errs, "1 이상의 정수여야 함", whole_pos):
+		if ld["pieces"][1] < ld["pieces"][0]:
+			errs.append("minigame.load.pieces = %s (최대가 최소 이상이어야 함)" % [ld["pieces"]])
+		elif size_ok and ld["pieces"][1] > ld["w"] * ld["h"]:
+			errs.append("minigame.load.pieces = %s (최대가 판 칸 수 %d 이하여야 함)" % [ld["pieces"], ld["w"] * ld["h"]])
+	_check_number(ld, "minigame.load", "limit_seconds", errs, "0보다 커야 함", func(v): return v > 0.0)
+	_check_number(ld, "minigame.load", "cooldown_minutes", errs, "0 이상이어야 함", func(v): return v >= 0.0)
+	_check_number(ld, "minigame.load", "laps", errs, "1 이상의 정수여야 함", whole_pos)
+	_check_tiers(ld, "minigame.load", ["score", "0 초과 1 이하여야 함", func(v): return v > 0.0 and v <= 1.0],
+			["bonus", "0 이상이어야 함", func(v): return v >= 0.0], true, errs)
+	var rt: Dictionary = mg["route"]
+	var grid_ok := _check_number(rt, "minigame.route", "w", errs, "1 이상의 정수여야 함", whole_pos)
+	grid_ok = _check_number(rt, "minigame.route", "h", errs, "1 이상의 정수여야 함", whole_pos) and grid_ok
+	var most := mini(int(rt["w"]) * int(rt["h"]) - 1, 8) if grid_ok else 8
+	_check_number(rt, "minigame.route", "points", errs, "1~%d 정수여야 함 (격자 칸 − 출발점, 8 이하)" % most,
+			func(v): return v >= 1.0 and v <= most and v == floorf(v))
+	_check_tiers(rt, "minigame.route", ["within", "1 이상이어야 함", func(v): return v >= 1.0],
+			["mult", "1 이상이어야 함", func(v): return v >= 1.0], false, errs)
+	var sc: Dictionary = mg["scratch"]
+	_check_number(sc, "minigame.scratch", "cards", errs, "1 이상의 정수여야 함", whole_pos)
+	var prizes = sc.get("prizes")
+	if typeof(prizes) != TYPE_ARRAY or prizes.is_empty():
+		errs.append("minigame.scratch.prizes 가 없거나 비어 있음")
+		return
+	var sum := 0.0
+	var sum_ok := true
+	for k in prizes.size():
+		var where := "minigame.scratch.prizes[%d]" % k
+		if typeof(prizes[k]) != TYPE_DICTIONARY:
+			errs.append("%s 가 { } 묶음이 아님" % where)
+			sum_ok = false
+			continue
+		var pz: Dictionary = prizes[k]
+		if _check_number(pz, where, "chance", errs, "0~1 사이여야 함", func(v): return v >= 0.0 and v <= 1.0):
+			sum += float(pz["chance"])
+		else:
+			sum_ok = false
+		match pz.get("kind"):
+			"money":
+				_check_number(pz, where, "minutes", errs, "0보다 커야 함", func(v): return v > 0.0)
+			"spare":
+				_check_number(pz, where, "count", errs, "1 이상의 정수여야 함", whole_pos)
+			_:
+				errs.append("%s.kind = %s (money / spare 중 하나여야 함. 새 재화 금지)" % [where, pz.get("kind")])
+	if sum_ok and absf(sum - 1.0) > SUM_EPSILON:
+		errs.append("minigame.scratch.prizes 확률 합 = %s (1이어야 함)" % sum)
+
+
+## 단계표 section.tiers = [{ 기준: 숫자, 값: 숫자 }, …] 검사. key·val = [이름, 규칙 글자, 규칙]. falling = 기준이 줄어드는 순서 (아니면 늘어나는 순서. 같으면 틀림)
+static func _check_tiers(section: Dictionary, where: String, key: Array, val: Array, falling: bool, errs: PackedStringArray) -> void:
+	var tiers = section.get("tiers")
+	if typeof(tiers) != TYPE_ARRAY:
+		errs.append("%s.tiers 가 [ ] 목록이 아님" % where)
+		return
+	var last = null
+	for k in tiers.size():
+		var at := "%s.tiers[%d]" % [where, k]
+		if typeof(tiers[k]) != TYPE_DICTIONARY:
+			errs.append("%s 가 { } 묶음이 아님" % at)
+			continue
+		_check_number(tiers[k], at, val[0], errs, val[1], val[2])
+		if not _check_number(tiers[k], at, key[0], errs, key[1], key[2]):
+			continue
+		var v := float(tiers[k][key[0]])
+		if last != null and (v >= last if falling else v <= last):
+			errs.append("%s.%s = %s (앞 칸 %s보다 %s야 함)" % [at, key[0], v, last, "작아" if falling else "커"])
+		last = v
 
 
 ## "visitors" 묶음 검사 (주간 방문 v9, NPC 효과 v7-bal). 쿨타임은 [최소, 최대] 1 이상 정수 (최대 ≥ 최소), 명함 확률(24시간) 0~1,

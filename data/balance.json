@@ -1,5 +1,5 @@
 {
-  "version": "0.26",
+  "version": "0.27",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -48,6 +48,14 @@
     "vip": { "unlock_star": 18, "pay_mult": 5, "share": 0.05 }
   },
   "rush": { "min_minutes": 30, "max_minutes": 60, "ring_seconds": 300, "parcels": 50, "pay_mult": 2 },
+  "minigame": {
+    "load": { "w": 6, "h": 4, "pieces": [5, 7], "limit_seconds": 45, "cooldown_minutes": 20, "laps": 3,
+      "tiers": [ { "score": 1.0, "bonus": 0.2 }, { "score": 0.8, "bonus": 0.1 } ] },
+    "route": { "w": 7, "h": 5, "points": 6, "tiers": [ { "within": 1.0, "mult": 1.5 }, { "within": 1.2, "mult": 1.25 } ] },
+    "scratch": { "cards": 3, "prizes": [
+      { "kind": "money", "minutes": 10, "chance": 0.6 }, { "kind": "money", "minutes": 30, "chance": 0.3 },
+      { "kind": "money", "minutes": 120, "chance": 0.09 }, { "kind": "spare", "count": 1, "chance": 0.01 } ] }
+  },
   "weekly": { "target_parcels": 60000, "xp": 2000, "reward_hours": 6 },
   "master": {
     "unlock_star": 10,
