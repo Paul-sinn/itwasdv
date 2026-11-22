@@ -6,7 +6,7 @@
 ##   --seconds=10, --every=0.2, --speed=<강화 단계 0~30> (기본 0 = ×1.0, 20 = ×3.0. 배수로는 못 줌)
 ## U15 --route=town|city|long (기본 town = 시골): 시험 저장을 그 노선이 열린 상태로 (city = 대리점 창업 → 주택가, long = 대리점 + 장거리 스위치 +
 ##   그 트럭 단계를 장거리 여는 단계(routes.long.unlock_star) 이상으로 → 첫 바퀴부터 고속도로). 옆 화면은 그 노선 조각부터
-## v11 옆 화면 (Feel.DRIVE_VIEW "side"): --village=1|2|3 = 그 노선 그 마을 첫 조각이 화면 왼쪽 끝에서 시작 (그 뒤는 게임 진행대로 달림. 주택가·고속도로는 마을 1개),
+## v11 옆 화면 (Feel.DRIVE_VIEW "side"): --village=1|2|3 = 그 노선 그 마을 첫 조각이 화면 왼쪽 끝에서 시작 (그 뒤는 게임 진행대로 달림. 시내는 1 주택가·2 도시, 고속도로는 1개),
 ##   --gap = 그 마을(없으면 1번) 뒤 사이 구간이 오른쪽 끝에서 들어와 녹화 시간 안에 다 지나가게 — 녹화 동안 진행 대신 일정한 빠르기로 달림
 ##   (side_view.cruise. 사이 구간 2조각 + 화면 한 장 = 땅 1,800칸 ÷ 녹화 초 → 10초면 약 190칸/초 = 1배의 약 6배, 서지 않음)
 ##   --depot (U10) = 마지막 서는 곳 뒤 복귀 길에서 시작해 녹화 40%쯤에 바퀴가 끝나고 물류센터 앞에서 "짐 싣는 중" (땅을 그 물류센터 셔터가 바퀴 끝에 트럭 옆으로 오게 옮김)
@@ -89,7 +89,7 @@ func _initialize() -> void:
 			out_dir = ""
 	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 \
 			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)):
-		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --village=1~그 노선 마을 수 (시골 3, 주택가·고속도로 1) --gap --depot --fuel[=debt] --garage (--depot·--fuel은 --gap·--garage와 같이 못 씀)")
+		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage (--depot·--fuel은 --gap·--garage와 같이 못 씀)")
 		quit(1)
 		return
 	if DisplayServer.get_name() == "headless":
@@ -196,7 +196,7 @@ func _run() -> void:
 	want = ScreenMode.Mode.FULL if mode == "big" or garage else ScreenMode.Mode.SMALL
 	var switched: Array[int] = []   # 그래도 화면 모드가 바뀐 프레임 (입력을 막았으니 게임이 스스로 바꾼 것 → 게임 버그. 되돌리고 계속)
 	await create_timer(SETTLE, true, false, true).timeout
-	print("녹화: %s (창 %s), %s%s, 강화 +%d (×%.1f), %s초, %s초마다 → %s" % [mode, root.size, { "town": "시골", "city": "주택가", "long": "고속도로" }[route], where, t.star,
+	print("녹화: %s (창 %s), %s%s, 강화 +%d (×%.1f), %s초, %s초마다 → %s" % [mode, root.size, { "town": "시골", "city": "시내", "long": "고속도로" }[route], where, t.star,
 			Trip.speed_mult(b, s, 0), seconds, every, out_dir])
 	if Trip.route_id(s, 0) != route:
 		print("[주의] 노선이 %s가 아니라 %s (시험 저장 노선 맞추기 실패)" % [route, Trip.route_id(s, 0)])

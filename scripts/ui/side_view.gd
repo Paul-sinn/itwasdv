@@ -28,6 +28,8 @@
 ##   노선이 바뀌면 이번 바퀴 끝 물류센터 조각 뒤 (지금 화면 밖) 조각부터 새 노선 구간 (segs) — 사이 구간 하나를 거쳐 먼 층·하늘·길이 겹쳐 바뀜 (화면 가운데서 툭 안 바뀜).
 ##   고속도로 (노선 stop > 0): 집 줄 조각은 문이 없고, 서는 곳마다 화면 밖 앞 조각 하나를 서는 곳 조각(<앞글자>_stop_*)으로 바꿔 그 문에만 섬 (_place_stop).
 ##   그림 파일이 없으면 도형 (주택가 = 색색 집, 고속도로 = 가드레일 + 들판, 서는 곳 = 휴게소 건물), 파일이 들어오면 코드 그대로 그림
+## U16 도시 [지시서 v11 U16]: 시내 노선이 시골처럼 동네를 번갈아 지남 (주택가 s1 → 사이 구간 → 도시 d1 → …). 하늘·길도 동네마다 (마을 칸 6·7),
+##   전환 바탕은 그 노선 사이 구간 앞글자 (sgap_mid_to_d1), 물류센터·주유소는 지금 지나는 동네 것 (place_art). 그림이 없으면 높은 건물 도형
 ## 그리기만 한다. 계산은 town.set_drive가 넘긴 값(Trip)만 씀
 extends Node2D
 
@@ -384,25 +386,27 @@ func _place_depot(g: float, x: float, x0: float, stretch: float, gas := false) -
 	var row := _layer("row")
 	var v: float = row[1]
 	var w := _piece_w(row)
-	var rt: String = section(floori(x * v / w))[5]   # U15: 그 자리 노선의 물류센터·주유소 그림 (없으면 시골 것) 자리
-	var dock := dock_x(route_art(rt, "depot"))
-	var at := truck_rect().get_center().x - (pump_x(route_art(rt, "gas")) if gas else dock)   # 조각 왼쪽이 화면 여기 오면 트럭 가운데 = 셔터 가운데 (주유기)
-	var kf := (x * v + at) / w
+	var center := truck_rect().get_center().x
+	var kf := (x * v + center - Feel.BIG_CANVAS.x / 2.0) / w   # 고르기 시작 자리 (셔터가 조각 가운데쯤이라고 봄)
 	var first := floori(kf) - 2 if x0 == -INF else maxi(floori(kf) - 2, ceili((floorf(x0 * v) + Feel.BIG_CANVAS.x) / w))
 	var lo := 1.0 - Feel.SIDE_LEG_FIT * 0.8
 	var hi := minf(1.0 + Feel.SIDE_LEG_FIT * 0.8, stretch)
 	var best := first
 	var best_cost := INF
+	var best_at := 0.0
 	for k in range(first, first + 12):
 		if section(k)[1] or (gas and section(k + 1)[1]):
 			continue
-		var cost := absf(k - kf)   # 화면 상관없이 (켤 때·땅을 옮겼을 때 싣는 자리)
+		# U16: 그 조각에 놓일 물류센터·주유소 그림 (지금 지나는 동네 것)의 셔터·주유기 자리 → 조각 왼쪽이 화면 여기 오면 트럭 가운데 = 셔터 가운데 (주유기)
+		var at := center - (pump_x(_art_at(k, "gas")) if gas else dock_x(_art_at(k, "depot")))
+		var cost := absf(k - (x * v + at) / w)   # 화면 상관없이 (켤 때·땅을 옮겼을 때 싣는 자리)
 		if x0 != -INF:
 			var r := ((k * w - at + 0.5) / v - x0) / maxf(x - x0, 1.0)
 			cost = absf(r - 1.0) if r >= lo and r <= hi else 10.0 + minf(absf(r - lo), absf(r - hi))
 		if cost < best_cost:
 			best = k
 			best_cost = cost
+			best_at = at
 	for list: Dictionary in [depots, gases]:   # U11: 주유 뒤 계획은 셔터 자리(x0)에서지만 화면은 아직 주유기 옆 → 지금 땅과 x0 중 앞 것으로
 		for k: int in list.keys():
 			if (k + 1) * w < floorf(minf(x0, travel) * v):
@@ -412,15 +416,27 @@ func _place_depot(g: float, x: float, x0: float, stretch: float, gas := false) -
 		gases[best] = true
 	_depot_g = g
 	_depot_k = best + (1 if gas else 0)
-	_depot_t = (best * w - at + 0.5) / v
+	_depot_t = (best * w - best_at + 0.5) / v
 	_gas = gas
-	_dock_t = ((best + 1) * w - truck_rect().get_center().x + dock + 0.5) / v if gas else _depot_t
+	_dock_t = ((best + 1) * w - center + dock_x(_art_at(best + 1, "depot")) + 0.5) / v if gas else _depot_t
 
 
 ## U15 노선 r의 물류센터("depot")·주유소("gas") 조각 그림 이름: 그 노선 그림 파일이 있으면 그것, 없으면 시골 것 (SIDE_DEPOT·SIDE_GAS. 그것도 없으면 도형)
 func route_art(r: String, key: String) -> String:
 	var name: String = Feel.SIDE_ROUTE_VILLAGES[r][key]
 	return name if tex(name) != null else (Feel.SIDE_DEPOT if key == "depot" else Feel.SIDE_GAS)
+
+
+## U16 마을 v (노선 r)에 놓는 물류센터·주유소 그림: 그 동네 것 (Feel.SIDE_VILLAGE_ART, 그림 파일이 있을 때), 없으면 노선 것 (route_art)
+func place_art(v: int, r: String, key: String) -> String:
+	var name: String = Feel.SIDE_VILLAGE_ART.get(Feel.SIDE_VILLAGES[v][1], {}).get(key, "")
+	return name if name != "" and tex(name) != null else route_art(r, key)
+
+
+## 집 줄 조각 k 자리에 놓는 물류센터·주유소 그림 (place_art)
+func _art_at(k: int, key: String) -> String:
+	var s := section(k)
+	return place_art(s[0], s[5], key)
 
 
 ## U15 집 줄 조각 그림 종류: "depot"·"gas" (어느 노선 것이든) / "gap" (사이 구간 앞글자) / "stop" (서는 곳 조각) / "open" (서는 곳 조각이 있는 노선의
@@ -430,6 +446,11 @@ static func piece_kind(img: String) -> String:
 		return "depot"
 	if img == Feel.SIDE_GAS:
 		return "gas"
+	for a: Dictionary in Feel.SIDE_VILLAGE_ART.values():   # U16 동네 물류센터·주유소
+		if img == a.get("depot", ""):
+			return "depot"
+		if img == a.get("gas", ""):
+			return "gas"
 	var head := img.get_slice("_", 0)
 	for r: Dictionary in Feel.SIDE_ROUTE_VILLAGES.values():
 		if img == r["depot"]:
@@ -619,10 +640,8 @@ func section(k: int) -> Array:
 ## 집 줄(mid = 바탕) 조각 k: 마을이면 <앞글자>_row_<섞기> (바탕 = 그 마을 바탕), 사이 구간이면 gap_row_<섞기> (바탕 = gap_mid). 섞기는 마을마다·사이 구간끼리 이어서 (바로 이어 같은 조각 없음).
 ## 마을 마지막 조각 바탕: 그 마을에서 나오는 전환 바탕이 있는데 사이 구간이 다음 마을로 들어가는 전환을 쓰면 여기서 나옴 (사이 구간 1조각, 2번 → 바닷가)
 func _row_piece(k: int, mid: bool) -> Array:
-	if not mid and depots.has(k):   # U8 물류센터 (바탕은 그 자리 마을 것 그대로). U15 그 노선 그림, 없으면 시골 것
-		return [route_art(section(k)[5], "depot"), 0]
-	if not mid and gases.has(k):   # U11 주유소 (물류센터 바로 앞)
-		return [route_art(section(k)[5], "gas"), 0]
+	if not mid and (depots.has(k) or gases.has(k)):   # U8 물류센터 (바탕은 그 자리 마을 것 그대로)·U11 주유소 (물류센터 바로 앞). U16 지금 지나는 동네 것
+		return [_art_at(k, "depot" if depots.has(k) else "gas"), 0]
 	var s := section(k)
 	var info: Dictionary = Feel.SIDE_ROUTE_VILLAGES[s[5]]
 	var v: Array = Feel.SIDE_VILLAGES[s[0]]
@@ -655,7 +674,7 @@ func gap_mid(a: int, j: int, nxt: int, r: String) -> String:
 ## 마을 v의 전환 바탕 gap_mid_<to|from>_<전환> (그림이 있거나 도형 색이 있을 때만, 아니면 ""). 2번 마을 것은 Codex가 그리는 중 → 파일이 오면 씀
 func _transition(way: String, v: int) -> String:
 	var t: String = Feel.SIDE_VILLAGES[v][5]
-	var name := "gap_mid_%s_%s" % [way, t]
+	var name := "%s_mid_%s_%s" % [Feel.SIDE_ROUTE_VILLAGES[route_of(v)]["gap"], way, t]   # U16: 그 노선 사이 구간 앞글자 (시골 gap, 시내 sgap)
 	return name if t != "" and (tex(name) != null or Feel.SIDE_SHAPE_COLORS.has(name)) else ""
 
 
@@ -751,14 +770,17 @@ func _draw() -> void:
 		fx_shown.append(["speed_lines"])
 
 
-## 마을 v의 하늘·먼 산·먼 마을·길 그림 (산·먼 마을은 마을 칸, U15 하늘·길은 그 마을 노선 것)
+## 마을 v의 하늘·먼 산·먼 마을·길 그림 (마을 칸. U16: 하늘·길도 마을마다)
 func _fade_img(layer: String, v: int) -> String:
-	if layer == "mountain" or layer == "far":
-		return Feel.SIDE_VILLAGES[v][2 if layer == "mountain" else 3]
-	for r: Dictionary in Feel.SIDE_ROUTE_VILLAGES.values():
-		if r["villages"].has(v):
-			return r[layer]
-	return Feel.SIDE_ROUTE_VILLAGES["town"][layer]
+	return Feel.SIDE_VILLAGES[v][{ "mountain": 2, "far": 3, "sky": 6, "road": 7 }[layer]]
+
+
+## 마을 v가 도는 노선 (Feel.SIDE_ROUTE_VILLAGES, 없으면 "town")
+static func route_of(v: int) -> String:
+	for r: String in Feel.SIDE_ROUTE_VILLAGES:
+		if Feel.SIDE_ROUTE_VILLAGES[r]["villages"].has(v):
+			return r
+	return "town"
 
 
 ## 층 하나: 흐른 칸 = 땅 거리 × 빠르기 (정수로 내림 → 그림이 칸에 맞음). 조각 폭마다 한 장 (layer_piece: 섞기·마을·사이 구간).
@@ -872,6 +894,18 @@ func _shape(name: String, r: Rect2, color: Color, pick: int, img := "", alpha :=
 				return
 			_rect(Rect2(r.position.x, r.end.y - 12.0, r.size.x, 12.0), color)
 			var s := Feel.SIDE_HOUSE_SIZE
+			if Feel.COLOR_SIDE_TOWER_V.has(village):   # U16 도시: 집 자리마다 높은 건물 (높이·색은 자리 + 섞기 번호) + 창 + 문 (doors()와 같은 자리)
+				var towers: Array = Feel.COLOR_SIDE_TOWER_V[village]
+				for i in Feel.SIDE_HOUSES:
+					var x := r.position.x + _house_x(i, pick)
+					var h: float = Feel.SIDE_TOWER_HEIGHTS[(i + pick) % Feel.SIDE_TOWER_HEIGHTS.size()]
+					var tower := Rect2(x, r.end.y - 6.0 - h, s.x, h)
+					_rect(tower, towers[(i + pick) % towers.size()])
+					for wy in range(int(tower.position.y) + 6, int(tower.end.y) - 22, 12):
+						for wx: float in [8.0, 26.0, 44.0]:
+							_rect(Rect2(x + wx, wy, 10.0, 6.0), Feel.COLOR_SIDE_WINDOW)
+					_rect(Rect2(x + s.x / 2.0 - 6.0, tower.end.y - 18.0, 12.0, 18.0), Feel.COLOR_SIDE_FENCE)
+				return
 			var walls: Array = Feel.COLOR_SIDE_HOUSE_V.get(village, Feel.COLOR_SIDE_HOUSE)
 			for i in Feel.SIDE_HOUSES:
 				var x := r.position.x + _house_x(i, pick)
