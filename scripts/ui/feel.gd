@@ -451,6 +451,21 @@ const COLOR_INSURED := Color(0.55, 0.85, 1.0)         ## "퍼져도 단계 유�
 const MASTER_MARK_WIDTH := BUILDING_GLOW_PX * 2.0
 const CALL_DAY_BUTTON_SIZE := 14                      ## 주간 전화 요일 창의 요일 버튼 글자 (v0 패널 크기 기준)
 
+# --- v11 U17: 미니게임 창 (짐 싣기 퍼즐·지름길 찾기·중고 부품 복권, 크기는 v0 패널 기준) [초안] ---
+const MINIGAME_LOAD_SECONDS := 45.0        ## 짐 싣기 제한 시간 (지시서 "45초(화면)")
+const MINIGAME_CELL := 26.0                ## 짐칸·상자 한 칸
+const MINIGAME_ROUTE_CELL := 34.0          ## 지름길 격자 한 칸
+const MINIGAME_GAP := 8.0                  ## 짐칸과 상자 줄 사이, 상자끼리
+const MINIGAME_CARD_SIZE := Vector2(80, 110)   ## 복권 카드
+const COLOR_MINIGAME_SLOT := Color(0.22, 0.24, 0.28)      ## 빈 짐칸
+const COLOR_MINIGAME_LINE := Color(0.40, 0.44, 0.52)      ## 칸 줄·격자
+const COLOR_MINIGAME_PIECES := [Color(0.95, 0.70, 0.35), Color(0.55, 0.80, 0.95), Color(0.70, 0.90, 0.55), Color(0.95, 0.60, 0.65),
+		Color(0.80, 0.70, 0.95), Color(0.95, 0.90, 0.50), Color(0.55, 0.90, 0.85), Color(0.85, 0.75, 0.60)]   ## 상자 조각 번호대로
+const COLOR_MINIGAME_HOUSE := Color(0.95, 0.89, 0.76)     ## 들를 집
+const COLOR_MINIGAME_DONE := Color(0.70, 0.90, 0.55)      ## 이미 들른 집
+const COLOR_MINIGAME_ROUTE := Color(1.0, 0.55, 0.30)      ## 지금 길 (급송 색)
+const COLOR_MINIGAME_CARD := Color(0.35, 0.30, 0.45)      ## 복권 뒷면
+
 # --- v7a: 대리점 창업 줄, 보조 트럭 ---
 const AGENCY_FOUND_ARM_SECONDS := 3.0      ## [창업]을 한 번 누른 뒤 이 시간 안에 또 눌러야 창업 (진짜 시간)
 ## 보조 트럭 짐칸 색 (2호차, 3호차 순. 내 트럭은 COLOR_TRUCK_BOX). 그림은 내 트럭과 같고 색만 다름

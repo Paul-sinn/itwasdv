@@ -83,6 +83,8 @@ const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 const CallDialog = preload("res://scripts/ui/call_dialog.gd")
 const PhoneDialog = preload("res://scripts/ui/phone_dialog.gd")
 const NpcDialog = preload("res://scripts/ui/npc_dialog.gd")
+const MinigameDialog = preload("res://scripts/ui/minigame_dialog.gd")
+const Minigame = preload("res://scripts/core/minigame.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 
@@ -134,11 +136,13 @@ var small_button: Button     ## 큰 화면 [작게] (닫기 → 작은 창)
 var settings_button: Button  ## 큰 화면 [설정] (오른쪽 위, 어느 화면에서나)
 var to_village_button: Button   ## 큰 운전 화면 [마을로 가기]
 var back_button: Button      ## 마을·가게 [뒤로] (가게 → 마을 → 운전)
+var route_button: Button     ## v11 U17 큰 운전 화면 [지름길 찾기] (급송을 받은 뒤 한 번, [마을로 가기] 왼쪽)
 var settings: SettingsPanel  ## [설정]을 누르면 가운데 뜨는 설정 창
 var phone: PhoneDialog       ## v10c U2 전화번호부 창 (전화 아이콘 → 큰 화면 가운데. 예전 튜닝숍 [방문] 칸)
 var phone_alert := false     ## 새 명함을 아직 전화번호부에서 안 봄 (전화 아이콘 "!". 저장 안 함)
 var call_dialog: CallDialog  ## 주간 예고 전화: 요일 고르는 창 (큰 화면 가운데, 전화번호부 창 위)
 var npc_dialog: NpcDialog    ## NPC 대화 창 (편지봉투를 누르면 큰 화면 가운데)
+var minigame: MinigameDialog ## v11 U17 미니게임 창 (짐 싣기·지름길·복권, 큰 화면 가운데)
 ## 편지봉투를 연 방문 (_letter_key). 같은 방문이면 느낌표를 끔. 저장 안 함 (껐다 켜면 그날 느낌표가 한 번 더 뜸)
 var _letter_read := ""
 var rng := RandomNumberGenerator.new()
@@ -256,6 +260,7 @@ func _ready() -> void:
 	panel.driver.reset_pressed.connect(_on_ability_reset)
 	panel.driver.found_pressed.connect(_on_found_pressed)
 	panel.driver.center_upgrade_pressed.connect(_on_center_upgrade_pressed)
+	panel.driver.load_pressed.connect(_open_load)
 	panel.wrap.buy_pressed.connect(_on_wrap_buy_pressed)
 	panel.wrap.wear_pressed.connect(_on_wrap_wear_pressed)
 	panel.office.buy_pressed.connect(_on_helper_buy_pressed)
@@ -266,6 +271,8 @@ func _ready() -> void:
 	settings_button = _top_button("SETTINGS", func(): close_settings() if settings.visible else open_settings())
 	to_village_button = _top_button("DRIVE_TO_VILLAGE", func(): show_view(View.VILLAGE))
 	back_button = _top_button("VIEW_BACK", func(): show_view(View.VILLAGE if view == View.SHOP else View.DRIVE))
+	route_button = _top_button("MINIGAME_ROUTE_OPEN", _open_route)
+	route_button.visible = false
 
 	_debug_label = Town.make_label(Feel.DEBUG_FONT_SIZE, Feel.COLOR_DEBUG)
 	add_child(_debug_label)
@@ -307,7 +314,16 @@ func _ready() -> void:
 	npc_dialog.yes_pressed.connect(_on_npc_yes)
 	npc_dialog.no_pressed.connect(func(): npc_dialog.visible = false)
 	npc_dialog.close_pressed.connect(func(): npc_dialog.visible = false)
+	npc_dialog.scratch_pressed.connect(_open_scratch)
 	town.letter_pressed.connect(_open_letter)
+
+	minigame = MinigameDialog.new()
+	minigame.visible = false
+	add_child(minigame)
+	minigame.load_finished.connect(_on_load_finished)
+	minigame.route_finished.connect(_on_route_finished)
+	minigame.card_picked.connect(_on_card_picked)
+	minigame.close_pressed.connect(func(): minigame.visible = false)
 
 	popup = ReturnPopup.new()
 	popup.visible = false
@@ -390,6 +406,7 @@ func _layout() -> void:
 		call_dialog.visible = false  # 작게 하면 닫힘 (전화 아이콘은 고를 때까지 남음)
 		phone.visible = false
 		npc_dialog.visible = false   # 작게 하면 닫힘 (편지봉투는 그날 동안 남음)
+		minigame.visible = false     # 작게 하면 닫힘 (끝나기 전이면 아무것도 안 줌)
 	_debug_label.visible = full and OS.is_debug_build() and view != View.SHOP   # U7: 가게는 왼쪽 아래 대화창과 겹쳐서 숨김 (치트 키는 그대로)
 	village.set_hint(full and view == View.VILLAGE and not hint_seen)
 
@@ -410,6 +427,9 @@ func _layout() -> void:
 	settings_button.position = small_button.position - Vector2(settings_button.size.x + m * 0.5, 0)
 	back_button.position = canvas_rect.position + Vector2(m * 0.5, m * 0.5)
 	to_village_button.position = canvas_rect.end - to_village_button.size - Vector2(m * 0.5, m * 0.5)
+	route_button.add_theme_font_size_override("font_size", int(roundf(Feel.PANEL_BUTTON_SIZE * _ui_scale)))
+	route_button.reset_size()
+	route_button.position = to_village_button.position - Vector2(route_button.size.x + m * 0.5, 0)
 	var top := small_button.position.y + small_button.size.y + m * 0.25 - canvas_rect.position.y   # 위 버튼 줄 높이
 	var text_k := canvas_scale * Feel.BIG_TEXT_PER_SCALE
 	town.layout(canvas_rect.position, canvas_scale, text_k, VIEW_NAMES[view], top)
@@ -418,6 +438,7 @@ func _layout() -> void:
 	call_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	phone.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	npc_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
+	_fit(minigame)
 	_debug_label.add_theme_font_size_override("font_size", int(roundf(Feel.DEBUG_FONT_SIZE * _ui_scale)))
 	panel.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	panel.layout(canvas_rect.position, canvas_scale, top)   # 가게: 오른쪽 메뉴 판은 위 버튼 줄 아래, 대화창은 왼쪽 아래
@@ -428,13 +449,18 @@ func _layout() -> void:
 ## 설정 창 배수: 다른 창과 같은 배수, 캔버스 높이에 안 들어가면(v10d 묶음 3개, 2배 큰 화면) 들어갈 때까지 조금씩 줄임.
 ## 창 크기 줄은 열 때 버튼이 생겨서 높이가 바뀜 → 열 때도 부름
 func _fit_settings() -> void:
+	_fit(settings)
+
+
+## 창을 다른 창과 같은 배수로, 캔버스 높이에 안 들어가면 들어갈 때까지 조금씩 줄임 (설정 창, v11 U17 미니게임 창: 판마다 높이가 다름)
+func _fit(c: Control) -> void:
 	var k := Feel.GARAGE_SCALE * _ui_scale
-	settings.set_ui_scale(k)
+	c.set_ui_scale(k)
 	for i in 8:   # 0.95씩 8번 = 66%까지
-		if settings.get_combined_minimum_size().y <= canvas_rect.size.y:
+		if c.get_combined_minimum_size().y <= canvas_rect.size.y:
 			return
 		k *= 0.95
-		settings.set_ui_scale(k)
+		c.set_ui_scale(k)
 
 
 ## 가운데에 놓을 창 (설정·요일·NPC·복귀 팝업): 캔버스 가운데
@@ -467,6 +493,9 @@ func _process(delta: float) -> void:
 	town.set_hud(state.money, t.star, state.driver_level)
 	town.set_hourly(int(Company.hourly_net(balance, state)))
 	town.set_fuel_due(state.fuel_due)
+	# v11 U17 짐 싣기 보너스 (약속에 읽는 함수가 없어 상태 값 그대로).
+	# shortcut: 껍데기 상태엔 load_laps 칸이 없어 get + 기본값, v11-core를 합치면 state.load_laps·load_bonus 그대로 읽기로
+	town.set_load_buff(int(state.get("load_laps") if "load_laps" in state else 0), float(state.get("load_bonus") if "load_bonus" in state else 0.0))
 	town.set_point_dot(Ability.points_left(state) > 0)
 	town.set_rush(Rush.is_ringing(state), state.rush_ring / balance.rush_ring_seconds, Rush.parcels_left(state))
 	town.set_quest(_quest_line())
@@ -495,6 +524,9 @@ func _process(delta: float) -> void:
 		_center(call_dialog)
 	if npc_dialog.visible:
 		_center(npc_dialog)
+	route_button.visible = is_full() and view == View.DRIVE and Minigame.route_ready(state) and not minigame.visible
+	if minigame.visible:
+		_center(minigame)
 	if _measuring:
 		_measure_seconds += delta
 	if _debug_label.visible:
@@ -782,6 +814,7 @@ func retranslate() -> void:
 	settings_button.text = tr("SETTINGS")
 	to_village_button.text = tr("DRIVE_TO_VILLAGE")
 	back_button.text = tr("VIEW_BACK")
+	route_button.text = tr("MINIGAME_ROUTE_OPEN")
 	if npc_dialog.visible:
 		npc_dialog.open(balance, _visitor_info())
 	if call_dialog.visible:
@@ -851,7 +884,7 @@ func _on_rush_accept() -> void:
 ##   bonus: 명장 보너스 id }. 한 주에 한 명 (계산 쪽 규칙). 효과 숫자는 대화 창이 balance에서 읽음
 func _visitor_info() -> Dictionary:
 	return { "who": Visitor.today(state), "event": Visitor.insurer_event(state), "insured": Visitor.is_insured(state),
-			"bonus": state.active_bonus }
+			"bonus": state.active_bonus, "scratch": Minigame.scratch_ready(state, balance) }
 
 
 ## NPC 이름 (대화 창과 같은 번역 키)
@@ -896,6 +929,49 @@ func _on_npc_yes() -> void:
 		return
 	_save()
 	npc_dialog.open(balance, _visitor_info())
+
+
+# ---------------- 미니게임 (v11 U17. 안 해도 손해 없음, 끝까지 해야 보너스) ----------------
+
+## 물류센터 [짐 싣기] [시작] → 퍼즐 창 (쿨타임이면 아무 일 없음). 판 씨앗은 화면이 고름 (보너스는 점수로만 정해짐)
+func _open_load() -> void:
+	if Minigame.load_ready(state, balance):
+		minigame.open_load(Minigame.load_puzzle(balance, randi()))
+		_fit(minigame)
+
+
+## 다 놓음·시간 끝·[그만] → 쿨타임 시작 + 적재량 보너스 → 저장
+func _on_load_finished(score: float) -> void:
+	minigame.show_load_result(Minigame.apply_load(state, balance, score))
+	_save()
+
+
+## 운전 화면 [지름길 찾기] (급송을 받은 뒤 한 번)
+func _open_route() -> void:
+	if Minigame.route_ready(state):
+		minigame.open_route(Minigame.route_puzzle(balance, randi()))
+		_fit(minigame)
+
+
+## 집을 다 이음 → 그 급송 보상 배수 → 저장
+func _on_route_finished(order: Array) -> void:
+	minigame.show_route_result(Minigame.apply_route(state, balance, minigame.puzzle, order))
+	_save()
+
+
+## 중고 부품상 대화 [복권 긁기] → 대화 창 닫고 카드 3장 (상은 계산 쪽이 굴림, 고르기 전엔 안 보임)
+func _open_scratch() -> void:
+	if not Minigame.scratch_ready(state, balance):
+		return
+	npc_dialog.visible = false
+	minigame.open_scratch(Minigame.scratch_cards(state, balance, rng))
+	_fit(minigame)
+
+
+## 카드 한 장 → 그 상을 받음 → 저장 → 나머지 2장도 공개
+func _on_card_picked(i: int) -> void:
+	minigame.reveal(i, Minigame.apply_scratch(state, balance, minigame.cards, i))
+	_save()
 
 
 ## 지금 현지 시각 = 현지 시각을 1970-01-01 0시(현지)부터 센 초 (Master가 요일·주를 셈). 확인 스크립트는 now_local_override
@@ -1218,7 +1294,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and is_full():   # Esc = 겹친 창부터 닫고, 없으면 한 단계 뒤로
 		get_viewport().set_input_as_handled()
-		for w: Control in [popup, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
+		for w: Control in [popup, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
 			if w.visible:
 				w.visible = false
 				return

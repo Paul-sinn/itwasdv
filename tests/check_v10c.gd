@@ -61,7 +61,7 @@ const SIZES := { 2: Vector2i(960, 540), 3: Vector2i(1440, 810), 5: Vector2i(2400
 const SHOPS := ["car_center", "tuning", "wrap", "depot", "office"]
 const RICH := 100000000000
 ## 지시서 표: 가게 → 탭 (튜닝숍은 부품 5개 = balance 부품 id)
-const WANT_TABS := { "car_center": ["강화", "상점"], "wrap": [], "depot": ["퀘스트", "주간 목표", "업그레이드", "기사"], "office": ["트럭·직원", "순위", "장부"] }
+const WANT_TABS := { "car_center": ["강화", "상점"], "wrap": [], "depot": ["퀘스트", "주간 목표", "업그레이드", "기사", "짐 싣기"], "office": ["트럭·직원", "순위", "장부"] }
 
 var m: Node
 var checks := 0
@@ -83,7 +83,7 @@ func _run() -> void:
 	m = await _launch()
 
 	await _rects_and_tabs()
-	_report("① 가게 5개: 왼쪽 240·오른쪽 240 (2~5배), 탭 줄 = 지시서 표 (정비소 2·튜닝숍 부품 5·랩핑샵 없음·물류센터 4·사무실 3)")
+	_report("① 가게 5개: 왼쪽 240·오른쪽 240 (2~5배), 탭 줄 = 지시서 표 (정비소 2·튜닝숍 부품 5·랩핑샵 없음·물류센터 5 (v11 U17 [짐 싣기])·사무실 3)")
 	await _flow()
 	_report("② 운전 → 마을 → 가게 5개 → 모든 탭 → [뒤로] → [작게], 그동안 돈이 오름")
 	await _same_results()

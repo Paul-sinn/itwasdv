@@ -11,6 +11,7 @@ const Fmt = preload("res://scripts/ui/fmt.gd")
 signal yes_pressed
 signal no_pressed
 signal close_pressed
+signal scratch_pressed   ## v11 U17 중고 부품상 [복권 긁기]
 
 const NAMES := { "master": "NPC_MASTER", "insurer": "NPC_INSURER", "magician": "NPC_MAGICIAN", "dealer": "NPC_DEALER" }
 const HELLOS := { "master": "NPC_MASTER_HELLO", "insurer": "NPC_INSURER_HELLO", "magician": "NPC_MAGICIAN_HELLO", "dealer": "NPC_DEALER_HELLO" }
@@ -19,6 +20,7 @@ var who := ""   ## 지금 보여 주는 NPC id
 var yes_button: Button
 var no_button: Button
 var close_button: Button
+var scratch_button: Button   ## 중고 부품상이 온 날, 그 방문에 아직 안 긁었으면 (info.scratch)
 
 var _style: StyleBoxFlat
 var _box: VBoxContainer
@@ -59,6 +61,8 @@ func _ready() -> void:
 	yes_button.pressed.connect(yes_pressed.emit)
 	no_button = _button(_row, "")
 	no_button.pressed.connect(no_pressed.emit)
+	scratch_button = _button(_box, "")
+	scratch_button.pressed.connect(scratch_pressed.emit)
 	close_button = _button(_box, "")
 	close_button.pressed.connect(close_pressed.emit)
 	retranslate()
@@ -71,9 +75,10 @@ func retranslate() -> void:
 	yes_button.text = tr("NPC_YES")
 	no_button.text = tr("NPC_NO")
 	close_button.text = tr("SETTINGS_CLOSE")
+	scratch_button.text = tr("MINIGAME_SCRATCH_OPEN")
 
 
-## info = main.gd _visitor_info(): { who, event(보험사 이벤트 id), insured, bonus(명장 보너스 id) }
+## info = main.gd _visitor_info(): { who, event(보험사 이벤트 id), insured, bonus(명장 보너스 id), scratch(복권을 긁을 수 있나) }
 func open(b: Balance, info: Dictionary) -> void:
 	who = info["who"]
 	var face: Color = Feel.NPC_FACE_COLORS[who]
@@ -101,6 +106,7 @@ func open(b: Balance, info: Dictionary) -> void:
 	_status.visible = insured
 	_row.visible = insurer and not insured
 	close_button.visible = not _row.visible
+	scratch_button.visible = who == "dealer" and info.get("scratch", false)
 	visible = true
 	reset_size()
 

@@ -513,6 +513,8 @@ var _notice_make: Array = []   ## U11 [QA]: 줄 선 알림마다 글자를 다�
 var _notice_now = null         ## U11: 지금 떠 있는 알림의 Callable (없으면 null)
 var _fuel_label: Label         ## v11 U11 큰 운전 화면 "기름값 N원 쌓임" (state.fuel_due > 0일 때)
 var _fuel_on := false
+var _buff_label: Label         ## v11 U17 큰 운전 화면 "적재량 +20% · 3바퀴 남음" (짐 싣기 보너스가 남았을 때, 기름값 줄 아래)
+var _buff_on := false
 var _fuel_lap := false         ## U11: 이번 짐 싣기는 주유로 시작 (내 트럭 주유 이벤트, 짐 싣기가 끝나면 끔)
 var _tab_row: HBoxContainer
 var _tab_group := ButtonGroup.new()
@@ -555,6 +557,8 @@ func _ready() -> void:
 	add_child(_speed_label)
 	_fuel_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_FUEL_DUE)
 	add_child(_fuel_label)
+	_buff_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_STAR)
+	add_child(_buff_label)
 	_quest_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_QUEST)
 	add_child(_quest_label)
 	_long_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_LONG)
@@ -654,7 +658,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	_hud.add_theme_constant_override("separation", int(roundf(8.0 * text_scale)))
 	for l in [_star_label, _money_label, _level_label, _rush_left, _rank_label, _speed_label]:
 		_set_font(l, Feel.HUD_FONT_SIZE)
-	for l in [_hourly_label, _quest_label, _long_label, _fuel_label]:
+	for l in [_hourly_label, _quest_label, _long_label, _fuel_label, _buff_label]:
 		_set_font(l, Feel.QUEST_FONT_SIZE)
 	_set_font(_notice, Feel.NOTICE_FONT_SIZE)
 	_set_font(_banner, Feel.SIDE_BANNER_FONT)
@@ -694,6 +698,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 		_speed_label.position = _hourly_label.position + Vector2(0, _hourly_label.get_combined_minimum_size().y)
 		_fuel_label.reset_size()
 		_fuel_label.position = _speed_label.position + Vector2(0, _speed_label.get_combined_minimum_size().y)
+		_place_buff()
 	# 위쪽 가운데 트럭 탭
 	_tab_row.add_theme_constant_override("separation", int(roundf(4.0 * text_scale)))
 	_tab_row.reset_size()
@@ -732,6 +737,7 @@ func _apply_visibility() -> void:
 	_hourly_label.visible = drive
 	_speed_label.visible = small or drive
 	_fuel_label.visible = _fuel_on and drive
+	_buff_label.visible = _buff_on and drive
 	_quest_label.visible = drive
 	_long_label.visible = _long_on and drive
 	_tab_row.visible = drive and trucks.size() > 1
@@ -1055,6 +1061,23 @@ func set_fuel_due(amount: int) -> void:
 	_fuel_label.text = text
 	_fuel_label.reset_size()
 	_apply_visibility()
+	_place_buff()
+
+
+## 짐 싣기 보너스 (main.gd: state.load_laps·load_bonus). laps 0이면 숨김
+func set_load_buff(laps: int, bonus: float) -> void:
+	var text := tr("TOWN_LOAD_BUFF") % [Fmt.percent(bonus), laps]
+	if (laps > 0) == _buff_on and _buff_label.text == text:
+		return
+	_buff_on = laps > 0
+	_buff_label.text = text
+	_buff_label.reset_size()
+	_apply_visibility()
+
+
+## 보너스 줄: 기름값 줄 아래 (기름값 줄이 없으면 그 자리)
+func _place_buff() -> void:
+	_buff_label.position = _fuel_label.position + Vector2(0, _fuel_label.get_combined_minimum_size().y if _fuel_on else 0.0)
 
 
 ## "다음 할 일" 한 줄 (글자는 main.gd가 만듦)

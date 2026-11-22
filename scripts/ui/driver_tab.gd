@@ -33,14 +33,16 @@ const Fmt = preload("res://scripts/ui/fmt.gd")
 const Town = preload("res://scripts/ui/town.gd")
 const RecordTab = preload("res://scripts/ui/record_tab.gd")
 const Upgrade = preload("res://scripts/core/upgrade.gd")
+const Minigame = preload("res://scripts/core/minigame.gd")
 
 signal upgrade_pressed(kind: String)
 signal ability_pressed(id: String)   ## 능력치 [+]
 signal reset_pressed                 ## [초기화]를 두 번째 누름 (첫 번째는 여기서 글만 바꿈)
 signal found_pressed                 ## [창업]을 두 번째 누름 (첫 번째는 여기서 글만 바꿈)
 signal center_upgrade_pressed(id: String)   ## 물류센터 업그레이드 [값] (v8a)
+signal load_pressed                  ## v11 U17 [짐 싣기] 칸 [시작] → main이 퍼즐 창
 
-enum Page { QUEST, WEEKLY, UPGRADE, DRIVER }   ## shop.gd 물류센터 탭 순서와 같음
+enum Page { QUEST, WEEKLY, UPGRADE, DRIVER, LOAD }   ## shop.gd 물류센터 탭 순서와 같음
 
 const KINDS := ["warehouse", "night"]
 ## 종류별 번역 키: 이름("창고 확장 Lv.N"), 값("꺼둔 동안 쌓이는 시간 …")
@@ -67,6 +69,9 @@ var _center_rows: Array[Control] = []   ## 업그레이드 줄들 (Upgrade.enabl
 var add_buttons := {}    ## 능력치 id → [+] (처음 refresh 때 balance 순서로 만듦)
 var reset_button: Button
 var found_button: Button  ## 대리점 [창업] (창업 뒤 숨김)
+var load_button: Button   ## v11 U17 [짐 싣기] 칸 [시작] (쿨타임이면 꺼짐)
+var _load_wait: Label     ## "지금 할 수 있어요" / "약 N분 뒤 가능"
+var _load_desc: Label
 
 var _level: Label
 var _xp_bar: ProgressBar
@@ -140,6 +145,11 @@ func _ready() -> void:
 	_quest_progress = _label(quest_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	# [주간 목표]
 	_weekly = _label(_pages[Page.WEEKLY], Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	# [짐 싣기] (v11 U17): 설명, 남은 시간, [시작]
+	_load_desc = _label(_pages[Page.LOAD], Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	_load_wait = _label(_pages[Page.LOAD], Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	load_button = _button(_pages[Page.LOAD], "")
+	load_button.pressed.connect(load_pressed.emit)
 
 	# [업그레이드] 맨 위: 대리점 창업 줄 (글자 왼쪽, [창업] 오른쪽 끝)
 	var agency_row := HBoxContainer.new()
@@ -191,6 +201,8 @@ func _ready() -> void:
 
 ## 한 번만 넣는 글자 (언어를 바꾸면 main.gd가 다시 부름). 바뀌는 글자는 refresh가 매 프레임
 func retranslate() -> void:
+	_load_desc.text = tr("MINIGAME_LOAD_DESC")
+	load_button.text = tr("MINIGAME_LOAD_START")
 	for id: String in _ability_descs:
 		_ability_descs[id].text = tr("ABILITY_%s_DESC" % id.to_upper())
 	if not _ability_descs.is_empty():
@@ -297,6 +309,10 @@ func refresh(b: Balance, s: GameState) -> void:
 	_weekly.text = tr("DEPOT_WEEKLY_DONE") % Fmt.count(Weekly.progress(s)) if done \
 			else tr("DEPOT_WEEKLY") % [Fmt.count(mini(Weekly.progress(s), target)), Fmt.count(target), Fmt.money(Weekly.reward_money(b, s)), Fmt.count(b.weekly_xp)]
 	_weekly.add_theme_color_override("font_color", Feel.COLOR_STAR if done else Feel.COLOR_TEXT)
+
+	var ready := Minigame.load_ready(s, b)
+	load_button.disabled = not ready
+	_load_wait.text = tr("MINIGAME_LOAD_NOW") if ready else Fmt.wait_text(Minigame.load_wait(s, b))
 
 	for kind: String in KINDS:
 		var lv := Depot.level(s, kind)
