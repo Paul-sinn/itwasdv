@@ -16,6 +16,8 @@ const Wrap = preload("res://scripts/core/wrap.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 
+signal ending_pressed   ## v11 U19 [1장 엔딩 다시 보기] → main이 엔딩 창
+
 ## 통계 줄 순서 (지시서 Stats.get_all 키 순서)와 값 글 번역 키. 없는 키는 RECORD_TIMES ("N번"), 켜 둔 시간은 Fmt.away
 const STAT_KEYS := ["parcels", "money_earned", "seconds_on", "best_star", "tries", "successes", "fails", "destroys",
 		"insured_saves", "setting_rolls", "tips", "master_visits"]
@@ -26,6 +28,7 @@ var cells: Array = []    ## 도감 칸마다 { "option", "grade", "label": Label
 var ach_rights := {}     ## 업적 id → 오른쪽 "달성" / "N / 목표"
 var ach_names := {}      ## 업적 id → 이름
 var ach_notes := {}      ## 업적 id → 설명 (+ 보상)
+var ending_button: Button ## v11 U19 맨 위 [1장 엔딩 다시 보기] (처음 시내 1위가 된 뒤에만 보임)
 
 var _list: VBoxContainer
 var _stats_head: Label
@@ -37,6 +40,12 @@ var _font_sizes := {}    ## 글자 → 배수 곱하기 전 크기
 
 
 func _ready() -> void:
+	ending_button = Button.new()
+	ending_button.focus_mode = Control.FOCUS_NONE
+	ending_button.visible = false
+	ending_button.pressed.connect(ending_pressed.emit)
+	add_child(ending_button)
+	_font_sizes[ending_button] = Feel.PANEL_BUTTON_SIZE
 	_list = VBoxContainer.new()   # 줄 상자 (언어를 바꾸면 이 안을 비움. 이 노드 자식을 바로 지우면 알림을 돌리는 중이라 막힘)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(_list)
@@ -49,6 +58,7 @@ func _ready() -> void:
 ## 언어를 바꾸면 main.gd가 부름: 제목, 그리고 _build가 만든 줄(이름·설명이 한 번만 들어감)을 지워 다음 refresh에서 새 언어로 다시 만듦
 func retranslate() -> void:
 	_stats_head.text = tr("RECORD_STATS")
+	ending_button.text = tr("ENDING_AGAIN")
 	if stat_values.is_empty():
 		return
 	for c in _list.get_children():
@@ -61,7 +71,7 @@ func retranslate() -> void:
 	ach_names.clear()
 	ach_notes.clear()
 	_boxes.resize(1)   # _list만
-	_font_sizes = { _stats_head: _font_sizes[_stats_head] }
+	_font_sizes = { _stats_head: _font_sizes[_stats_head], ending_button: _font_sizes[ending_button] }
 
 
 func set_ui_scale(s: float) -> void:
@@ -79,6 +89,7 @@ func set_ui_scale(s: float) -> void:
 
 ## 지금 상태대로 (보이는 동안 매 프레임)
 func refresh(b: Balance, s: GameState) -> void:
+	ending_button.visible = s.rank_first_done
 	if stat_values.is_empty():
 		_build(b, s)
 	var stats := Stats.get_all(s)

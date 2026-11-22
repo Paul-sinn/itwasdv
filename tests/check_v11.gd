@@ -36,6 +36,7 @@
 ## ⑩ DRIVE_VIEW 기본 "side" (옛 뒤 그림은 숨김), drive_view "back"이면 옛 화면 그대로 (옆 화면 노드 없음, 옛 그림이 보임, 작은 창 글자 자리 그대로)
 ## ⑪ 기존 확인은 run_tests + check_*.gd 따로 (뒤 화면을 보는 check_v10b·check_v10c는 drive_view "back")
 ## U15·U16·U18 ①: 노선별 조각 (함수 _routes·_downtown·_gap_fronts 위 설명)
+## U19 안내 ①~④: 처음 10분 안내 (함수 _guide 위 설명)
 ## 진짜 저장·설정 파일은 건드리지 않는다. 게임 시간은 멈추고 lap_clock만 놓는다 (⑤)
 ##
 ## 실행:
@@ -109,6 +110,7 @@ func _run() -> void:
 	await _downtown()
 	await _gap_fronts()
 	await _close(m)
+	await _guide()
 	await _back()
 
 	Engine.time_scale = 1.0
@@ -1647,6 +1649,98 @@ func _long_stops(side, bad: Array, door_xs := []) -> String:
 
 
 # ---------------- U16 도시 (시내 노선 두 번째 동네) ----------------
+
+## U19 [지시서 v11 U19 "처음 10분 안내"]: 새 게임에서 지금 할 일을 빛나는 테두리 + 세모 + 글 한 줄로 가리킴
+## ① 차례 = 첫 배달(운전 화면 트럭) → [마을로 가기] → 정비소 (마을 건물 → [강화]) → 튜닝숍 (마을 건물 → [돌리기]) → 물류센터 (마을 건물 → [기사] 탭 → 능력치 [+]),
+##    다른 가게에 있으면 [뒤로]를 가리킴, 가게 잡담 중·작은 창에선 숨김, 글은 한 줄, 진짜 클릭이 안내 밑으로 그대로 감
+## ② 다 하면 다시 안 뜸 ③ 설정 [처음 안내] 끄기 → 숨김, 켜기 → 다시 ④ 마을로 가기를 한 것은 설정 파일에 남아 다시 켜도 그대로
+func _guide() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
+	Save.delete_file(TEST_SAVE)
+	Prefs.read_file()
+	var g: Node = await _launch("side")
+	var gd = g.guide
+	var s = g.state
+	var bad := []
+	var seen := []
+	var expect := func(st: String, r: Rect2, what: String) -> void:
+		await _frames(2)
+		seen.append("%s=%s" % [st, what])
+		if gd.step != st or not gd.visible or not gd.target.is_equal_approx(r):
+			bad.append("%s: 단계 %s 보임 %s 자리 %s (기대 %s %s)" % [what, gd.step, gd.visible, gd.target, st, r])
+		elif gd.label.get_line_count() != 1 or gd.label.text != tr("GUIDE_%s" % st.to_upper()):
+			bad.append("%s: 글 '%s' %d줄" % [what, gd.label.text, gd.label.get_line_count()])
+	var hidden := func(what: String) -> void:
+		await _frames(2)
+		if gd.visible:
+			bad.append("%s인데 안내가 보임 (%s)" % [what, gd.step])
+	# ① 작은 창은 숨김 → 큰 운전 화면: 트럭
+	await hidden.call("작은 창")
+	Walk.tap_small(self, g)
+	await _frames(3)
+	var t: Rect2 = g.town._truck_rect()
+	await expect.call("parcel", Rect2(g.town.to_view(t.position), t.size * g.town.zoom), "운전 트럭")
+	s.parcels_total = 1   # 첫 배달 끝 (계산 쪽 값)
+	await expect.call("village", g.to_village_button.get_global_rect(), "[마을로 가기]")
+	Walk.click(self, g.to_village_button.get_global_rect().get_center())   # 안내 위를 누름 → 아래 버튼으로 감
+	await _frames(3)
+	if g.view != g.View.VILLAGE:
+		bad.append("안내 위로 [마을로 가기]를 눌렀는데 화면 %s" % g.view)
+	await expect.call("enhance", g.village.building_rects()["car_center"], "마을 정비소")
+	Walk.click(self, g.village.building_rects()["car_center"].get_center())
+	await _frames(3)
+	await hidden.call("정비소 잡담")
+	await Walk.skip_talk(self, g)
+	await expect.call("enhance", g.panel.engine._enhance_button.get_global_rect(), "정비소 [강화]")
+	s.truck(0).star = 1   # 첫 강화 성공 (계산 쪽 값)
+	await expect.call("setting", g.back_button.get_global_rect(), "정비소에서 [뒤로]")
+	Walk.click(self, g.back_button.get_global_rect().get_center())
+	await _frames(3)
+	await expect.call("setting", g.village.building_rects()["tuning"], "마을 튜닝숍")
+	await Walk.open_building(self, g, "tuning")
+	if g.panel.setting.roll_button.is_visible_in_tree():
+		await expect.call("setting", g.panel.setting.roll_button.get_global_rect(), "튜닝숍 [돌리기]")
+	else:
+		await hidden.call("[돌리기]가 안 보이는 튜닝숍")
+	s.setting_rolls = 1
+	await expect.call("ability", g.back_button.get_global_rect(), "튜닝숍에서 [뒤로]")
+	await Walk.open_building(self, g, "depot")
+	await expect.call("ability", g.panel.tab_buttons["driver"].get_global_rect(), "물류센터 [기사] 탭")
+	Walk.click(self, g.panel.tab_buttons["driver"].get_global_rect().get_center())
+	await _frames(2)
+	var add: Button = g.panel.driver.add_buttons.values()[0]
+	await expect.call("ability", add.get_global_rect(), "능력치 [+]")
+	_report(bad.is_empty(), "U19 안내 ① 차례·자리: %s, 잡담·작은 창 숨김, 글 한 줄, 클릭은 안내 밑으로 %s" % [" → ".join(seen), bad.slice(0, 4)])
+	# ② 다 하면 안 뜸
+	bad = []
+	s.abilities[s.abilities.keys()[0] if not s.abilities.is_empty() else "nego"] = 1
+	await hidden.call("다 한 뒤")
+	_report(bad.is_empty() and g.guide_step() == "", "U19 안내 ② 다 하면 다시 안 뜸 (단계 '%s') %s" % [g.guide_step(), bad])
+	# ③ 설정 끄기·켜기 (진짜 클릭)
+	bad = []
+	s.abilities.clear()
+	await _frames(2)
+	var on_before: bool = gd.visible
+	Walk.click(self, g.settings_button.get_global_rect().get_center())
+	await _frames(2)
+	Walk.click(self, g.settings.pref_buttons["ui/guide"][false].get_global_rect().get_center())
+	Walk.click(self, g.settings.close_button.get_global_rect().get_center())
+	await hidden.call("설정에서 끈 뒤")
+	Walk.click(self, g.settings_button.get_global_rect().get_center())
+	await _frames(2)
+	Walk.click(self, g.settings.pref_buttons["ui/guide"][true].get_global_rect().get_center())
+	Walk.click(self, g.settings.close_button.get_global_rect().get_center())
+	await _frames(2)
+	if not on_before or not gd.visible or gd.step != "ability":
+		bad.append("켜기 전 %s, 다시 켠 뒤 %s %s" % [on_before, gd.visible, gd.step])
+	_report(bad.is_empty(), "U19 안내 ③ 설정 [처음 안내] 끄기 → 숨김, 켜기 → 다시 (진짜 클릭) %s" % [bad])
+	# ④ 다시 켜도 마을로 가기는 한 것으로
+	await _close(g)
+	g = await _launch("side")
+	var kept: bool = g.guide_village and ScreenMode.load_value(g.HINT_SECTION, g.GUIDE_VILLAGE_KEY, false) == true
+	_report(kept, "U19 안내 ④ 마을로 가기를 한 것은 설정 파일에 남음 (다시 켜도 %s)" % g.guide_village)
+	await _close(g)
+
 
 ## U18 ①: 시내·고속도로 사이 구간 앞쪽 = 그 사이 구간 앞쪽 그림(sgap_front_1·hgap_front_1)이 없으면 들어오기 전 동네 앞쪽 그림을 이어서
 ## (s1_front_*·d1_front_*·h1_front_*, 도형 초록 + 울타리 없음, 이웃 조각 그림 다름). 시골은 gap_front_1 그대로, 그림 폴더를 가리면 사이 구간 앞쪽 도형 그대로
