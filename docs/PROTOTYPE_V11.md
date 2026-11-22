@@ -185,3 +185,11 @@
 - 사이 구간 조각은 **1개** (`SIDE_GAP_PIECES`, 사용자 U3 답). 위 "2개"는 옛 글.
 - 주유 이벤트는 `{ "type": "fuel", "kind": "fuel", "paid", "left" }`, 상태는 `fuel_due`·`fuel_debt`·`fuel_laps`. 화면이 쓰는 약속 함수에 `Trip.laps_to_fuel(b, s)` 추가 (이번 바퀴 끝에 주유면 1).
 - "서는 순간 문 = 트럭 옆 ±2칸"은 문이 찾을 범위 안에 있을 때만 (지금 +0 시골에서 12%). 나머지는 집 앞 아무 데나 섬 — 높일지는 화면 다듬기 때.
+
+---
+
+## 도시 (시내 노선의 두 번째 동네) — U16 (화면) [사용자 2026-11-21 "도시까지 일단 구현"]
+
+게임 규칙·숫자를 안 바꾸려고 새 노선을 만들지 않는다: **시내 노선("city")이 시골처럼 동네를 번갈아 지난다 — 주택가 `s1` → 사이 구간(공원 `sgap`) → 도시 `d1` → 사이 구간 → 주택가 …** (새 노선·새 회사 단계로 떼는 것은 사용자 결정이 필요, QUESTIONS Q40).
+- 그림 (같은 폴더·manifest): `d1_sky d1_mountain d1_far d1_mid d1_row_1~5 d1_front_1~2 d1_road`, 전환 바탕 `sgap_mid_to_d1`·`sgap_mid_from_d1`, 물류센터 `d_depot_row`, 주유소 `d_gas_row`.
+- 화면: `SIDE_VILLAGES`에 `d1` (이름 "도시" / "Downtown"), `SIDE_ROUTE_VILLAGES.city.villages`에 추가. 사이 구간 표지판·마을 이름 띄우기·하늘·길 겹쳐 바뀜은 시골과 같은 방식. 물류센터·주유소 조각은 **지금 지나는 동네 것** (도시에 있으면 `d_*`, 없으면 노선 것). 그림 없으면 도형(높은 건물). 녹화 `--route=city --village=2`. check_v11 줄 추가.
