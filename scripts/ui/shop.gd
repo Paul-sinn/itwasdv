@@ -42,9 +42,9 @@ const CUBE_INTRO := ["SHOP_INTRO_SETTING_1", "SHOP_INTRO_SETTING_2", "SHOP_INTRO
 const INTRO_SECTION := "first_run"
 const INTRO_KEY := "cube_intro_seen"
 ## 가게 → 탭 id (순서 = 탭 줄 순서 = 그 내용 파일의 Page 순서). 튜닝숍 탭은 부품 id (balance), 랩핑샵은 탭 없음
-const TABS := { "car_center": ["enhance", "store"], "depot": ["quest", "weekly", "upgrade", "driver"], "office": ["trucks", "rank", "books"] }
+const TABS := { "car_center": ["enhance", "store"], "depot": ["quest", "weekly", "upgrade", "driver", "load"], "office": ["trucks", "rank", "books"] }
 const TAB_NAMES := { "enhance": "SHOP_TAB_ENHANCE", "store": "SHOP_TAB_STORE", "quest": "SHOP_TAB_QUEST", "weekly": "SHOP_TAB_WEEKLY",
-		"upgrade": "SHOP_TAB_UPGRADE", "driver": "SHOP_TAB_DRIVER", "trucks": "SHOP_TAB_TRUCKS", "rank": "SHOP_TAB_RANK", "books": "SHOP_TAB_BOOKS" }
+		"upgrade": "SHOP_TAB_UPGRADE", "driver": "SHOP_TAB_DRIVER", "load": "SHOP_TAB_LOAD", "trucks": "SHOP_TAB_TRUCKS", "rank": "SHOP_TAB_RANK", "books": "SHOP_TAB_BOOKS" }
 const GUEST_SHOPS := Village.GUEST_SHOPS   ## 이벤트 NPC → 그날 서 있는 가게
 const TRUCK_SHOPS := ["car_center", "tuning", "wrap"]   ## 트럭 고르기가 나오는 가게
 
