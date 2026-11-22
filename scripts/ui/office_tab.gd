@@ -84,12 +84,12 @@ func _ready() -> void:
 	buy_button.pressed.connect(func(): buy_pressed.emit())
 	_buy_note = _label(trucks, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 
-	# [순위표]: 잠긴 줄 3개, 제목, 다음 순위까지, 순위 줄들 (refresh에서 만듦)
+	# [순위표]: 다음 순위까지 (v11 U19: 맨 위에 늘 = 라이벌 매출을 넘는 것이 목표), 잠긴 줄 3개, 제목, 순위 줄들 (refresh에서 만듦)
 	var rank: VBoxContainer = _pages[Page.RANK]
+	_rank_next = _label(rank, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	for key: String in LOCKED_SCOPES:
 		locked_rows.append(_label(rank, Feel.OFFICE_ROW_SIZE, Feel.COLOR_LOCKED))
 	_heads.append(_label(rank, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM))
-	_rank_next = _label(rank, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_rank_list = VBoxContainer.new()
 	rank.add_child(_rank_list)
 
@@ -241,7 +241,7 @@ func _refresh_rank(b: Balance, s: GameState) -> void:
 	while rank_rows.size() < rivals.size() + 1:
 		rank_rows.append(_label(_rank_list, Feel.OFFICE_ROW_SIZE, Feel.COLOR_TEXT))
 	var rank := Company.rank(b, s)
-	_rank_next.text = tr("RANK_TOP") if rank == 1 else tr("RANK_NEXT") % Fmt.money(ceili(Company.next_gap(b, s)))
+	_rank_next.text = tr("RANK_TOP") if rank == 1 else tr("RANK_NEXT_FIRST" if rank == 2 else "RANK_NEXT") % Fmt.money(ceili(Company.next_gap(b, s)))
 	_rank_next.add_theme_color_override("font_color", Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_TEXT)
 	var rival := rivals.size() - 1
 	for row in rank_rows.size():

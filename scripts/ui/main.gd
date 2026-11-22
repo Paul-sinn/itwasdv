@@ -85,6 +85,8 @@ const PhoneDialog = preload("res://scripts/ui/phone_dialog.gd")
 const NpcDialog = preload("res://scripts/ui/npc_dialog.gd")
 const MinigameDialog = preload("res://scripts/ui/minigame_dialog.gd")
 const Minigame = preload("res://scripts/core/minigame.gd")
+const EndingDialog = preload("res://scripts/ui/ending_dialog.gd")
+const Guide = preload("res://scripts/ui/guide.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 
@@ -102,6 +104,10 @@ const INCIDENT_KEYS := { "flat": "NOTICE_INCIDENT_FLAT", "drowsy": "NOTICE_INCID
 ## 처음 말풍선을 봤는지 (설정 파일 settings.cfg에. 게임 저장 파일 아님)
 const HINT_SECTION := "first_run"
 const HINT_KEY := "building_hint_seen"
+const GUIDE_VILLAGE_KEY := "guide_village_seen"   ## v11 U19 처음 안내 "마을로 가기"를 했나 (같은 [first_run] 묶음)
+## v11 U19 처음 10분 안내 차례 [지시서]: 첫 배달 → 마을로 가기 → 정비소 첫 강화 → 튜닝숍 첫 세팅 → 물류센터 능력치.
+## 단계 → 끝났나 볼 할 일 종류 (Quest.value_of ≥ 1. 마을은 설정 파일 깃발)
+const GUIDE_STEPS := { "parcel": "parcels", "village": "", "enhance": "star", "setting": "setting_rolls", "ability": "abilities" }
 
 ## 저장 파일 위치. 확인 스크립트는 진짜 저장을 건드리지 않게 add_child 전에 바꾼다.
 var save_path := Save.DEFAULT_PATH
@@ -143,6 +149,10 @@ var phone_alert := false     ## 새 명함을 아직 전화번호부에서 안 �
 var call_dialog: CallDialog  ## 주간 예고 전화: 요일 고르는 창 (큰 화면 가운데, 전화번호부 창 위)
 var npc_dialog: NpcDialog    ## NPC 대화 창 (편지봉투를 누르면 큰 화면 가운데)
 var minigame: MinigameDialog ## v11 U17 미니게임 창 (짐 싣기·지름길·복권, 큰 화면 가운데)
+var ending: EndingDialog     ## v11 U19 1장 엔딩 창 (큰 화면 가운데)
+var guide: Guide             ## v11 U19 처음 10분 안내 (큰 화면 위, 클릭은 그대로 아래로)
+var guide_village := false   ## 처음 안내 "마을로 가기"를 했나 (마을 화면을 한 번 보면 true, 설정 파일)
+var ending_pending := false  ## 처음 1위가 됐는데 아직 엔딩 창을 못 띄움 (작은 창이었음 → 큰 화면을 열 때)
 ## 편지봉투를 연 방문 (_letter_key). 같은 방문이면 느낌표를 끔. 저장 안 함 (껐다 켜면 그날 느낌표가 한 번 더 뜸)
 var _letter_read := ""
 var rng := RandomNumberGenerator.new()
@@ -198,6 +208,7 @@ func _ready() -> void:
 	state = GameState.new_game()
 	var load_notice := _load_save()
 	hint_seen = ScreenMode.load_value(HINT_SECTION, HINT_KEY, false) == true
+	guide_village = ScreenMode.load_value(HINT_SECTION, GUIDE_VILLAGE_KEY, false) == true
 
 	# 창: 작은 세로 창 ↔ 큰 가로 화면 (화면 없는 테스트는 값만)
 	screen = ScreenMode.new()
@@ -261,6 +272,7 @@ func _ready() -> void:
 	panel.driver.found_pressed.connect(_on_found_pressed)
 	panel.driver.center_upgrade_pressed.connect(_on_center_upgrade_pressed)
 	panel.driver.load_pressed.connect(_open_load)
+	panel.driver.record.ending_pressed.connect(_open_ending)
 	panel.wrap.buy_pressed.connect(_on_wrap_buy_pressed)
 	panel.wrap.wear_pressed.connect(_on_wrap_wear_pressed)
 	panel.office.buy_pressed.connect(_on_helper_buy_pressed)
@@ -276,6 +288,9 @@ func _ready() -> void:
 
 	_debug_label = Town.make_label(Feel.DEBUG_FONT_SIZE, Feel.COLOR_DEBUG)
 	add_child(_debug_label)
+
+	guide = Guide.new()   # 가게·마을·운전 화면 위, 창들(설정·대화·미니게임·엔딩) 아래
+	add_child(guide)
 
 	settings = SettingsPanel.new()
 	settings.visible = false
@@ -324,6 +339,11 @@ func _ready() -> void:
 	minigame.route_finished.connect(_on_route_finished)
 	minigame.card_picked.connect(_on_card_picked)
 	minigame.close_pressed.connect(func(): minigame.visible = false)
+
+	ending = EndingDialog.new()
+	ending.visible = false
+	add_child(ending)
+	ending.close_pressed.connect(func(): ending.visible = false)
 
 	popup = ReturnPopup.new()
 	popup.visible = false
@@ -407,6 +427,7 @@ func _layout() -> void:
 		phone.visible = false
 		npc_dialog.visible = false   # 작게 하면 닫힘 (편지봉투는 그날 동안 남음)
 		minigame.visible = false     # 작게 하면 닫힘 (끝나기 전이면 아무것도 안 줌)
+		ending.visible = false       # 작게 하면 닫힘 (물류센터 [기록]에서 다시 볼 수 있음)
 	_debug_label.visible = full and OS.is_debug_build() and view != View.SHOP   # U7: 가게는 왼쪽 아래 대화창과 겹쳐서 숨김 (치트 키는 그대로)
 	village.set_hint(full and view == View.VILLAGE and not hint_seen)
 
@@ -439,6 +460,7 @@ func _layout() -> void:
 	phone.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	npc_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	_fit(minigame)
+	_fit(ending)
 	_debug_label.add_theme_font_size_override("font_size", int(roundf(Feel.DEBUG_FONT_SIZE * _ui_scale)))
 	panel.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	panel.layout(canvas_rect.position, canvas_scale, top)   # 가게: 오른쪽 메뉴 판은 위 버튼 줄 아래, 대화창은 왼쪽 아래
@@ -526,6 +548,11 @@ func _process(delta: float) -> void:
 	route_button.visible = is_full() and view == View.DRIVE and Minigame.route_ready(state) and not minigame.visible
 	if minigame.visible:
 		_center(minigame)
+	if ending_pending and is_full() and not popup.visible:
+		_open_ending()
+	if ending.visible:
+		_center(ending)
+	_show_guide()
 	if _measuring:
 		_measure_seconds += delta
 	if _debug_label.visible:
@@ -732,9 +759,10 @@ func _show_events(events: Array) -> void:
 			"agency_founded":   # 창업 할 일 끝 알림은 다음 Quest.check에서 따로
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_AGENCY") }
-			"rank_first":   # 시내 1위 (계산 쪽이 한 번만 보냄)
+			"rank_first":   # 시내 1위 (계산 쪽이 한 번만 보냄). v11 U19: 1장 엔딩 창 (작은 창이면 큰 화면을 열 때)
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_RANK_FIRST") }
+				ending_pending = true
 			"long_unlocked":   # 대리점 + 어느 트럭이 처음 +10 (계산 쪽이 한 번만 보냄)
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LONG_UNLOCKED") }
@@ -971,6 +999,76 @@ func _open_scratch() -> void:
 func _on_card_picked(i: int) -> void:
 	minigame.reveal(i, Minigame.apply_scratch(state, balance, minigame.cards, i))
 	_save()
+
+
+# ---------------- 1장 엔딩·처음 안내 (v11 U19) ----------------
+
+## 1장 엔딩 값 (Company.ending { chapter, done, my_sales, top_rival_sales, days })
+func ending_info() -> Dictionary:
+	return Company.ending(state, balance)
+
+
+## 엔딩 창 (처음 1위 뒤 큰 화면 / 물류센터 [기록] [1장 엔딩 다시 보기])
+func _open_ending() -> void:
+	ending_pending = false
+	ending.open(ending_info())
+	_fit(ending)
+	if not is_full():
+		screen.enter_full()
+
+
+## 지금 안내 단계 ("" = 다 했거나 설정에서 끔)
+func guide_step() -> String:
+	if not Prefs.get_value("ui/guide"):
+		return ""
+	for st: String in GUIDE_STEPS:
+		var done: bool = guide_village if st == "village" else Quest.value_of(state, { "kind": GUIDE_STEPS[st] }) >= 1
+		if not done:
+			return st
+	return ""
+
+
+## 안내 단계 st를 지금 화면에서 가리킬 컨트롤 (그 화면에 없으면 null): 그 건물로 가는 길 → 그 탭 → 그 버튼
+func guide_control(st: String) -> Control:
+	var shop := { "enhance": "car_center", "setting": "tuning", "ability": "depot" }
+	match view:
+		View.DRIVE:
+			return null if st == "parcel" else to_village_button
+		View.SHOP:
+			if not shop.has(st) or panel.building != shop[st]:
+				return back_button
+			match st:
+				"enhance":
+					return panel.engine._enhance_button if panel.current_tab() == "enhance" else panel.tab_buttons["enhance"]
+				"setting":
+					return panel.setting.roll_button
+				"ability":
+					return panel.driver.add_buttons.values()[0] if panel.current_tab() == "driver" and not panel.driver.add_buttons.is_empty() \
+							else panel.tab_buttons["driver"]
+	return null
+
+
+## 안내 그리기: 큰 화면, 겹친 창이 없고, 가리킬 것이 보일 때만. 첫 배달은 운전 화면의 트럭, 마을이면 그 건물
+func _show_guide() -> void:
+	if view == View.VILLAGE and is_full() and not guide_village:
+		guide_village = true
+		ScreenMode.save_value(HINT_SECTION, GUIDE_VILLAGE_KEY, true)
+	var st := guide_step()
+	var busy := not is_full() or (view == View.SHOP and panel.intro) or [popup, ending, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
+	var r := Rect2()
+	if st != "" and not busy:
+		var shop := { "enhance": "car_center", "setting": "tuning", "ability": "depot" }
+		if st == "parcel" and view == View.DRIVE:
+			var t: Rect2 = town._truck_rect()
+			r = Rect2(town.to_view(t.position), t.size * town.zoom)
+		elif view == View.VILLAGE and shop.has(st):
+			r = village.building_rects().get(shop[st], Rect2())
+		else:
+			var c := guide_control(st)
+			if c != null and c.is_visible_in_tree():
+				r = c.get_global_rect()
+	guide.size = get_viewport_rect().size
+	guide.point(st, r, tr("GUIDE_%s" % st.to_upper()) if st != "" else "", Feel.GARAGE_SCALE * _ui_scale)
 
 
 ## 지금 현지 시각 = 현지 시각을 1970-01-01 0시(현지)부터 센 초 (Master가 요일·주를 셈). 확인 스크립트는 now_local_override
@@ -1293,7 +1391,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and is_full():   # Esc = 겹친 창부터 닫고, 없으면 한 단계 뒤로
 		get_viewport().set_input_as_handled()
-		for w: Control in [popup, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
+		for w: Control in [popup, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
 			if w.visible:
 				w.visible = false
 				return
