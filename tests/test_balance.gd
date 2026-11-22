@@ -38,9 +38,9 @@ func test_real_file_shape() -> void:
 	var d := real_balance_dict()
 	var keys := d.keys()
 	keys.sort()
-	check_eq(keys, ["abilities", "achievements", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "master", "offline", "quests", "routes", "rush", "setting", "special",
-			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements)")
-	check_eq(d["version"], "0.26", "version (v11 C5)")
+	check_eq(keys, ["abilities", "achievements", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "master", "minigame", "offline", "quests", "routes", "rush", "setting", "special",
+			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements, v11 C7: minigame)")
+	check_eq(d["version"], "0.27", "version (v11 C7)")
 	check(not d["engine"].has("cost_hours"), "engine.cost_hours 가 남아 있음")
 	check_eq(d["offline"].keys(), ["ignore_under_seconds"], "offline 묶음에는 ignore_under_seconds만 (cap_hours·rate는 depot 표로)")
 

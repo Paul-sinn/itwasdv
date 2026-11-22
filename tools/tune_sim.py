@@ -84,6 +84,7 @@ special / rush / weekly / master / visitors / routes / contracts / depot_upgrade
                                                              + v7b: 장거리 ÷ 시내 시간당 (단가 배수·세팅별), 터보 장거리 속도 한 줄의 가치
        python -I -X utf8 tools/tune_sim.py --long-mults 4,8,10   v7b 표의 장거리 단가 배수 후보 (기본: json 값 + 6·8·10·12)
        python -I -X utf8 tools/tune_sim.py --no-events      v9 주간 방문을 전부 놓치는 유저 (--no-hold: 방문 날까지 돈을 안 모음, 비교용)
+       python -I -X utf8 tools/tune_sim.py --minigames      v11 C7 미니게임을 매번 다 (가장 잘) 하는 유저 (아래 "미니게임 규칙")
        python -I -X utf8 tools/tune_sim.py --first3h        v8a 첫 3시간(켜 둔 시간) "새로운 것"(퀘스트·업그레이드·업적) 표만
                                                              (1분마다 살펴봄, 최대 300명. 판정 시뮬과 같은 유저 규칙)
        (옵션: --players 1000  --seed 7)
@@ -158,6 +159,12 @@ v4 숫자 비교: 같은 유저를 꺼둔 동안 V4_OFFLINE(8시간 × 50%) 고�
       명장 방문 = 방문일마다 1 (가상 유저는 매일 켬), 잡옵 도감 = 돌린 결과에 나온 (잡옵, 등급) 칸 (고르기 전)
   - v8a 첫 3시간 표 (--first3h): 같은 유저 규칙인데 FIRST_STEP(1분)마다 살펴보고 배송도 1분 구간으로 셈 (때를 1분까지 맞춤).
       새로운 것 = 퀘스트 완료 + 업그레이드 구매 + 업적 달성. 가볍게 유저는 1일째 2.5시간 + 2일째 앞 30분 (그사이 꺼둔 동안 수입)
+  - v11 C7 미니게임 규칙 (--minigames만. 기본 유저는 안 함 = 게임에서 안 해도 손해 없음):
+      짐 싣기: 쿨타임(켜 둔 시간)이 끝나자마자 판을 다 채움 → 내 트럭 다음 minigame.load.laps 바퀴 적재량 + 단계표 최대.
+        평균으로 켜 둔 동안 내 트럭 배송 × (1 + min(laps × 평균 한 바퀴 초 ÷ 쿨타임, 1) × 최대 보너스).
+        버프 바퀴에 집이 늘어 바퀴가 길어지는 것은 안 셈 (조금 후하게 = 판정에 보수적)
+      지름길: 받은 급송마다 최단 → 급송 1건 단가 × rush.pay_mult × 단계표 최대 배수 (받는 비율은 --rush-accept 그대로)
+      복권: 부품상 방문마다 한 장 (상 확률대로 굴림). 돈 = 그때 모든 트럭 시간당 내 돈 × 분 ÷ 60 (번 돈처럼 세팅 몫·강화 몫으로), 스페어 = 보통 스페어
 """
 import argparse
 import bisect
@@ -274,6 +281,13 @@ class Bal:
         self.magician_mult = float(vi["magician"]["up_mult"])
         self.dealer_spares = int(vi["dealer"]["premium_spares"])
         self.premium_drop_to = int(vi["dealer"]["premium_drop_to"])
+        mg = d["minigame"]   # v11 C7 (--minigames 유저만 씀)
+        self.mini_cooldown = float(mg["load"]["cooldown_minutes"]) * 60.0
+        self.mini_laps = int(mg["load"]["laps"])
+        self.mini_bonus = max([float(t["bonus"]) for t in mg["load"]["tiers"]], default=0.0)
+        self.mini_route = max([float(t["mult"]) for t in mg["route"]["tiers"]], default=1.0)
+        self.mini_prizes = [(p["kind"], float(p.get("minutes", 0.0)), int(p.get("count", 0)), float(p["chance"]))
+                            for p in mg["scratch"]["prizes"]]
         self.routes = {k: {kk: (v if isinstance(v, dict) else float(v)) for kk, v in rt.items()} for k, rt in d["routes"].items()}
         # --- v8a 물류센터 업그레이드 (upgrade.gd: 묶음이 없으면 꺼짐), 랩핑, 업적 ---
         self.upgrades = {k: (float(v["per_level"]), [int(x) for x in v["prices"]]) for k, v in d.get("depot_upgrades", {}).items()}
@@ -495,13 +509,14 @@ class Bal:
         return sum(share * (net(self.parcel_pay(tot, ab, km * mult)) + tc * net(self.tip_pay(ab, km * mult, tot)))
                    for km, share in self.kind_shares(star))
 
-    def rush_per_hour(self, star, tot, ab=None, accept=RUSH_ACCEPT, cut=None):
+    def rush_per_hour(self, star, tot, ab=None, accept=RUSH_ACCEPT, cut=None, route=1.0):
         """급송으로 켜 둔 1시간에 더 버는 돈 (평균). 한 주기 = 평균 벨 간격 + 받은 비율 × 급송 건수 ÷ 시간당 배송
-        (급송이 남은 동안 벨 시계가 안 감). 한 주기에 더 버는 돈 = 받은 비율 × 급송 건수 × (급송 1건 − 보통 1건)"""
+        (급송이 남은 동안 벨 시계가 안 감). 한 주기에 더 버는 돈 = 받은 비율 × 급송 건수 × (급송 1건 − 보통 1건).
+        route = 지름길 찾기 배수 (v11 C7, 급송 단가에 rush.pay_mult와 같이 곱함)"""
         if accept <= 0.0:
             return 0.0
         pph = self.parcels_per_hour(star, tot, ab)
-        extra = self.money_per_parcel(star, tot, ab, self.rush_mult, cut) - self.money_per_parcel(star, tot, ab, cut=cut)
+        extra = self.money_per_parcel(star, tot, ab, self.rush_mult * route, cut) - self.money_per_parcel(star, tot, ab, cut=cut)
         cycle = (self.rush_min + self.rush_max) / 2.0 / 60.0 + accept * self.rush_parcels / pph
         return accept * self.rush_parcels * extra / cycle
 
@@ -513,6 +528,12 @@ class Bal:
             drive /= self.ob_mult
         return (self.load * self.unload_left(tot, ab) * (1.0 - self.up["sort"]) + drive
                 + self.stops(tot) * self.stop_seconds(ab, tot)) + self.avg_delay(tot)
+
+    def load_share(self, star, tot, ab=None):
+        """v11 C7 짐 싣기를 쿨타임마다 다 채우는 유저: 켜 둔 동안 내 트럭 배송이 느는 몫 = min(laps × 평균 한 바퀴 ÷ 쿨타임, 1) × 최대 보너스"""
+        if self.mini_cooldown <= 0.0:
+            return self.mini_bonus
+        return min(self.mini_laps * self.avg_lap_seconds(star, tot, ab) / self.mini_cooldown, 1.0) * self.mini_bonus
 
     def avg_lap_seconds(self, star, tot, ab=None):
         p = min(tot.get("overboost", 0.0), 1.0)
@@ -629,7 +650,7 @@ class Player:
     frac = property(lambda s: s.trucks[0].frac, lambda s, v: setattr(s.trucks[0], "frac", v))
 
     def __init__(self, b, hours, rng, setting, v4=False, build=DEFAULT_BUILD, style=DEFAULT_STYLE, accept=RUSH_ACCEPT, save=SAVE_SHARE,
-                 events=True, hold=True, helpers=True):
+                 events=True, hold=True, helpers=True, games=False):
         """v4 = v4 숫자 비교용: 꺼둔 동안 V4_OFFLINE 고정, 창고·야간팀·퀘스트·능력치·v6b(급송·주간·명장)·v7a(창업) 없음.
         helpers=False = 보조 트럭을 안 사는 유저 (v9b --no-helpers)"""
         self.stage = 0
@@ -646,6 +667,9 @@ class Player:
         self.rank1_day = None     # 시내 1위가 된 날
         self.rival_log = {}       # 날 → 그날 라이벌 매출 목록 (v9 성장 + v9b 오르락내리락, Company.rival_sales)
         self.helpers_on = helpers # v9b: False면 보조 트럭을 안 삼
+        self.games = games and not v4   # v11 C7: 미니게임을 매번 다 함 (--minigames)
+        self.scratch_money = 0.0  # 복권으로 받은 돈 합
+        self.scratch_spares = 0
         # v7b: 장거리·기업 계약
         self.long_sent = False    # 장거리 트럭이 켜 둔 동안 달린 적 있음 (퀘스트 long_laps)
         self.contracts = []       # 맺은 계약 금액 (GameState.contracts)
@@ -1117,6 +1141,21 @@ class Player:
         elif who == "dealer":
             self.premium += self.b.dealer_spares
             self.premium_got += self.b.dealer_spares
+            if self.games:   # v11 C7 복권 한 장 (Minigame.scratch_cards 한 장 = 상 확률대로)
+                r = self.rng.random()
+                prize = self.b.mini_prizes[-1]
+                for pz in self.b.mini_prizes:
+                    if r < pz[3]:
+                        prize = pz
+                        break
+                    r -= pz[3]
+                if prize[0] == "money":
+                    money = math.floor(self.hourly_net_all() * prize[1] / 60.0)
+                    self.scratch_money += money
+                    self._income(money)
+                else:
+                    self.spares += prize[2]
+                    self.scratch_spares += prize[2]
 
     def _holding(self, kind):
         """고른 날 전이라 그 NPC에 쓸 돈을 모으는 중인가: 명장(강화) / 마술사(세팅) / 보험사(강화, insure 유저만)"""
@@ -1210,6 +1249,8 @@ class Player:
 
     def _earn(self, hours):
         rate = self.b.parcels_per_hour(self.star, self.tot, self.ab)
+        if self.games:
+            rate *= 1.0 + self.b.load_share(self.star, self.tot, self.ab)
         frac0 = self.frac
         total = frac0 + rate * hours + 1e-9
         n = math.floor(total)
@@ -1228,7 +1269,8 @@ class Player:
             self.parcels_total += k
             self._weekly_add(k)
             self.carry += k * b.drop_chance(None)
-        rush = hours * self.b.rush_per_hour(self.star, self.tot, self.ab, self.accept, (False, self.stage))   # 급송 (평균, 내 트럭만)
+        rush = hours * self.b.rush_per_hour(self.star, self.tot, self.ab, self.accept, (False, self.stage),
+                                            self.b.mini_route if self.games else 1.0)   # 급송 (평균, 내 트럭만)
         self.rush_money += rush
         self._income(rush)
         gross = self.contract_hourly() * hours   # 기업 계약 (Contract.tick: 세금 뗌, 직원 몫 없음)
@@ -1539,9 +1581,9 @@ class Player:
 
 
 def simulate(b, hours, n, seed, setting, v4=False, build=DEFAULT_BUILD, style=DEFAULT_STYLE, accept=RUSH_ACCEPT, save=SAVE_SHARE,
-             events=True, hold=True, helpers=True):
+             events=True, hold=True, helpers=True, games=False):
     master = random.Random(seed)
-    return [Player(b, hours, random.Random(master.random()), setting, v4, build, style, accept, save, events, hold, helpers).run()
+    return [Player(b, hours, random.Random(master.random()), setting, v4, build, style, accept, save, events, hold, helpers, games).run()
             for _ in range(n)]
 
 
@@ -1617,7 +1659,7 @@ def table(b):
 
 
 def report(b, label, hours, players, seed, compare=None, v4=None, build=DEFAULT_BUILD, style=DEFAULT_STYLE, accept=RUSH_ACCEPT,
-           save=SAVE_SHARE, events=True, hold=True, helpers=True):
+           save=SAVE_SHARE, events=True, hold=True, helpers=True, games=False):
     n = len(players)
     lv1 = b.lv1_offline()
     target = TARGETS.get(hours)
@@ -1630,6 +1672,7 @@ def report(b, label, hours, players, seed, compare=None, v4=None, build=DEFAULT_
           + f", 창업 자금 {save * 100:g}%"
           + (", 주간 방문 전부 놓침(--no-events)" if not events else ("" if hold else ", 방문 날까지 안 모음(--no-hold)"))
           + ("" if helpers else ", 보조 트럭 안 삼(--no-helpers)")
+          + (", 미니게임 매번 다 함(--minigames)" if games else "")
           + (f"  — 목표 30일 +{target}" if target else ""))
     print("=" * 100)
     print("    날짜 | 지금 단계 중앙값 [하위 10% ~ 상위 10%] | 최고 도달(참고) | 퍼짐 평균 | 시간당 수입 중앙값 | 쓴 돈 중 세팅 | 스페어 "
@@ -1745,6 +1788,11 @@ def report(b, label, hours, players, seed, compare=None, v4=None, build=DEFAULT_
           f"고급 스페어 받음 {st.mean(p.premium_got for p in players):.2f}·씀 {st.mean(p.premium_used for p in players):.2f}개, "
           f"마술사 날 돌리기 {st.mean(p.magic_rolls for p in players):.1f}번")
     print(f"  ▶ 급송: {SIM_DAYS}일 동안 급송으로 더 번 돈 중앙값 {won(st.median(p.rush_money for p in players))}")
+    if games:
+        print(f"  ▶ 미니게임: 짐 싣기 버프 = 켜 둔 동안 내 트럭 배송 +{b.load_share(0, {}) * 100:.1f}% (+0) / "
+              f"+{b.load_share(18, {}) * 100:.1f}% (+18, 세팅 없음), 지름길 = 급송 단가 ×{b.rush_mult * b.mini_route:g}, "
+              f"{SIM_DAYS}일 복권 돈 중앙값 {won(st.median(p.scratch_money for p in players))}·스페어 평균 "
+              f"{st.mean(p.scratch_spares for p in players):.2f}개")
     report_reputation(b, players)
     if save > 0:
         report_v7a(b, players, save)
@@ -2217,6 +2265,7 @@ def main():
     ap.add_argument("--no-events", action="store_true", help="v9 주간 방문을 전부 놓치는 유저 (전화를 안 받음. 급송·주간 목표는 그대로)")
     ap.add_argument("--no-hold", action="store_true", help="v9 방문 날까지 돈을 모으지 않음 (비교용)")
     ap.add_argument("--no-helpers", action="store_true", help="v9b 보조 트럭을 안 사고 본차만 키우는 유저")
+    ap.add_argument("--minigames", action="store_true", help="v11 C7 미니게임(짐 싣기·지름길·복권)을 매번 다 하는 유저")
     ap.add_argument("--first3h", action="store_true", help="v8a 첫 3시간(켜 둔 시간) 새로운 것 표만 (1분마다 살펴봄, 최대 300명)")
     ap.add_argument("--long-mults", default=None, help="--table v7b 장거리 단가 배수 후보 (쉼표로. 기본: json 값 + 6, 8, 10, 12)")
     a = ap.parse_args()
@@ -2241,7 +2290,7 @@ def main():
     types = PLAYER_TYPES if a.hours is None else [(names.get(a.hours, "직접 정한 시간"), a.hours)]
     for label, hours in types:
         kw = {"build": a.build, "style": a.style, "accept": a.rush_accept, "save": a.save, "events": not a.no_events, "hold": not a.no_hold,
-              "helpers": not a.no_helpers}
+              "helpers": not a.no_helpers, "games": a.minigames}
         if a.first3h:
             report_first3h(b, label, hours, min(a.players, 300), a.seed, kw)
             continue

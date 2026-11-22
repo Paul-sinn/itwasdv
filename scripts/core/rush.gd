@@ -48,6 +48,7 @@ static func accept(state: GameState, b: Balance) -> bool:
 		return false
 	state.rush_ring = 0.0
 	state.rush_left = b.rush_parcels
+	state.rush_route = 0.0   # 이 급송의 지름길 찾기 (minigame.gd)는 아직
 	state.rush_next = -1.0   # 다음 tick에서 굴림
 	return true
 

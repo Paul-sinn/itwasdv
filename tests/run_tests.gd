@@ -52,6 +52,7 @@ const TEST_FILES := [
 	"res://tests/test_depot.gd",
 	"res://tests/test_quest.gd",
 	"res://tests/test_fmt.gd",
+	"res://tests/test_minigame.gd",
 	"res://tests/test_save.gd",
 ]
 

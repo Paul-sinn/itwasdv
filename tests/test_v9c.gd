@@ -342,7 +342,7 @@ func test_save15() -> void:
 	s.truck(0).lap_delay = 60.0
 	s.truck(0).lap_chain = PackedByteArray([0, 1])
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
-	check_eq(d["version"], 16.0, "형식 16 (v11 C4)")
+	check_eq(d["version"], 17.0, "형식 17 (v11 C7)")
 	check(not d["trucks"][0].has("lap_chain") and not d["trucks"][0].has("lap_delay"), "바퀴 굴린 것은 저장 안 함")
 	var r := Save.from_dict(d, b)
 	check_eq(r["status"], Save.Status.OK, "읽힘 (%s)" % r["error"])

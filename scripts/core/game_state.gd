@@ -1,7 +1,7 @@
 ## 게임 상태: 돈, 스페어 엔진, 트럭들, 기사 레벨·창고·야간팀·퀘스트 진행, 화면에 띄울 알림.
 ## 화면 없이 돌아가는 계산 코드. (scripts/core 규칙)
 ## 한 바퀴·배송·꺼둔 동안은 trip.gd, 강화 굴리기는 enhance.gd, 레벨은 driver.gd, 능력치는 ability.gd, 창고·야간팀은 depot.gd,
-## 퀘스트는 quest.gd, 회사(대리점·보조 트럭·세금·순위)는 company.gd, 주간 방문(명장·마술사·보험사·부품상)은 visitor.gd에 있다.
+## 퀘스트는 quest.gd, 회사(대리점·보조 트럭·세금·순위)는 company.gd, 주간 방문(명장·마술사·보험사·부품상)은 visitor.gd, 미니게임은 minigame.gd에 있다.
 extends RefCounted
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -55,6 +55,13 @@ var rush_enabled: bool = true     ## [설정] 급송 요청 전화 켜기/끄기
 var rush_next: float = -1.0       ## 다음 벨까지 남은 초 (-1 = 아직 안 굴림 → 다음 tick에서)
 var rush_ring: float = 0.0        ## 벨이 울리는 남은 초 (0 = 안 울림)
 var rush_left: int = 0            ## 남은 급송 건수 (트럭 0 배송마다 −1)
+var rush_route: float = 0.0       ## 이번 급송의 지름길 찾기 배수 (v11 C7). 0 = 아직 안 함 (Rush.accept가 0으로). 남은 급송 단가에 곱함 (Trip)
+
+# --- v11 C7 미니게임 (minigame.gd). 전부 저장 ---
+var load_ready_at: float = 0.0    ## 짐 싣기 퍼즐을 다시 할 수 있는 켜 둔 시간 (stats.seconds_on 기준 초)
+var load_laps: int = 0            ## 적재량 버프가 남은 바퀴 (내 트럭. Trip._start_lap이 바퀴를 출발할 때 −1)
+var load_bonus: float = 0.0       ## 그 버프의 적재량 +비율 (0.2 = +20%)
+var scratch_day: int = -1         ## 중고 부품 복권을 긁은 방문 날 (visitor_day. 같으면 이 방문은 긁음)
 
 # --- 명장 열림 (master.gd), 주간 방문 (v9 visitor.gd). active_bonus·visitor_today만 저장 안 함 ---
 var active_bonus: String = ""     ## 명장이 와 있는 날 그 방문의 보너스 id, 아니면 "". 저장 안 함 (Visitor.tick이 채움)

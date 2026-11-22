@@ -188,7 +188,7 @@ func test_save_fuel_fields() -> void:
 	s.fuel_debt = 234
 	s.fuel_laps = 2
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1_700_000_000)))
-	check_eq(d["version"], 16.0, "저장 형식 16")
+	check_eq(d["version"], 17.0, "저장 형식 17 (v11 C7)")
 	var r := Save.from_dict(d, b)
 	check_eq(r["status"], Save.Status.OK, "읽기 (%s)" % r["error"])
 	var t: GameState = r["state"]
