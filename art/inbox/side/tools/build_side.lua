@@ -31,6 +31,9 @@ end
 
 local R = {}  -- 이름(결과 파일 이름) → {img, w, h, x, y, layer}
 local order = {}
+-- 고정: 다시 만들지 않고 art/style/side의 지금 파일을 그대로 읽어 씀 (이음새·이웃 끝 색 목표로만). 저장 안 함
+--   d1_front_2: d1_front_1만 Codex가 다시 그림 (변환 5 덧붙임) → 앞쪽 끝 색 맞추기가 둘 평균이면 d1_front_2가 바뀌어서
+local FROZEN = { d1_front_2 = true }
 local function finish(src_name, extra)
   local out_name = L.OUT_NAME[src_name] or src_name
   local o = {
@@ -130,7 +133,12 @@ local fc = pal[near(math.floor(grass[1] + 0.5), math.floor(grass[2] + 0.5), math
 print(string.format("[풀색] 길 아래 가장자리 평균 %s → 앞쪽 빈칸 %s", L.hex(math.floor(grass[1]), math.floor(grass[2]), math.floor(grass[3])), L.hex(fc[1], fc[2], fc[3])))
 for _, n in ipairs(L.LAYERS) do
   if n:match("front") then
-    if n:match("^[hsd]") then
+    if FROZEN[n] then
+      local p = L.load(app.fs.joinPath(L.OUT, n .. ".png"))
+      R[n] = { img = p, w = p.w, h = p.h, x = 0, y = RD.road_bottom, layer = layer_of(n) }
+      order[#order + 1] = n
+      print(string.format("[고정] %-17s %3dx%-3d y=%-3d 지금 파일 그대로", n, p.w, p.h, RD.road_bottom))
+    elseif n:match("^[hsd]") then
       -- 주택가·고속도로·도시 길은 아래 끝이 풀이 아니라 흰 선·연석 → 풀색은 그대로, 빈칸은 그 그림 풀 평균색 (도시는 보도라 바로 위 칸)
       local info = finish(n, { top_to = RD.road_bottom, fill = n:match("^d") and "copy" or nil })
       print(string.format("        빈칸 색 %s", L.hex(info.fill[1], info.fill[2], info.fill[3])))
@@ -258,9 +266,28 @@ end
 --   양 끝을 d1_front_2 안쪽 맨 보도 세로 띠(x 278~288, 주차 미터와 맨홀 사이)로 되풀이 → 도시끼리는 보도로, 주택가와는 보도 ↔ 잔디 경계 (ends walk)
 --   (끝 색은 도시 앞쪽끼리만 맞춤. 주택가 앞쪽 끝 평균에 맞추면 잔디색이 다시 끌려옴)
 local function fix_d1_fronts()
+  -- 다시 그린 d1_front_1 (변환 5 덧붙임)은 위쪽 보도(219~247줄)가 회색으로 나옴, d1_front_2는 살구색 → 보도 칸(밝고 채도 낮은 칸)의 평균을 d1_front_2 같은 줄 평균으로 옮김
+  --   (시골 앞쪽 풀색을 길 아래 풀색으로 옮긴 것과 같은 방법. 물건은 어둡거나 채도가 높아서 안 건드림. 아래 보도 띠·턱은 원래 같음)
+  local PAVE_Y = 247 - 219
+  local function pave(r, g, b) local _, s, v = L.hsv(r, g, b); return v > 0.6 and s < 0.4 end
+  local function mean(img)
+    local R0, G0, B0, n = 0, 0, 0, 0
+    for i = 1, img.w * (PAVE_Y + 1) do
+      if img.a[i] > 0 and pave(img.r[i], img.g[i], img.b[i]) then R0, G0, B0, n = R0 + img.r[i], G0 + img.g[i], B0 + img.b[i], n + 1 end
+    end
+    return { R0 / n, G0 / n, B0 / n }
+  end
+  local want, F1 = mean(R.d1_front_2.img), R.d1_front_1.img
+  local have = mean(F1)
+  local d = { want[1] - have[1], want[2] - have[2], want[3] - have[3] }
+  local function c(v) return math.max(0, math.min(255, math.floor(v + 0.5))) end
+  for i = 1, F1.w * (PAVE_Y + 1) do
+    if F1.a[i] > 0 and pave(F1.r[i], F1.g[i], F1.b[i]) then F1.r[i], F1.g[i], F1.b[i] = c(F1.r[i] + d[1]), c(F1.g[i] + d[2]), c(F1.b[i] + d[3]) end
+  end
+  print(string.format("[도시 앞쪽] d1_front_1 위쪽 보도색 %s → %s (R%+.0f G%+.0f B%+.0f)", L.hex(c(have[1]), c(have[2]), c(have[3])), L.hex(c(want[1]), c(want[2]), c(want[3])), d[1], d[2], d[3]))
   local src = L.crop(R.d1_front_2.img, 0, 0, L.W, R.d1_front_2.h)
-  local SX, SW, K = 278, 11, 17
-  for _, n in ipairs({ "d1_front_1", "d1_front_2" }) do
+  local SX, SW, K = 278, 11, 18   -- 18: 다시 그린 d1_front_1은 번짐 끝 열(x 17·462)에 1칸 줄이 남아서 (d1_front_2는 고정이라 17칸 때 그대로)
+  for _, n in ipairs({ "d1_front_1", "d1_front_2" }) do if not FROZEN[n] then
     local F = R[n].img
     for y = 0, F.h - 1 do
       for k = 0, K - 1 do   -- 왼끝 k열 = 띠 k번째, 오른끝에서 k번째 열 = 띠 뒤에서 k번째 (오른끝 → 왼끝이 띠 끝 → 띠 처음으로 이어짐)
@@ -270,8 +297,8 @@ local function fix_d1_fronts()
         end
       end
     end
-  end
-  print("[도시 앞쪽] 양 끝 17칸 잔디 번짐 = 맨 보도 띠 (d1_front_2 x 278~288)")
+  end end
+  print("[도시 앞쪽] 양 끝 18칸 잔디 번짐 = 맨 보도 띠 (d1_front_2 x 278~288, 고정 조각은 그대로)")
 end
 
 -- 주택가·고속도로 (U15): 집 줄 묶음 = 그 노선 길가 조각 전부 (사이 구간·서는 곳·물류센터·주유소)
@@ -311,9 +338,12 @@ for _, g in ipairs(ROUTES) do
   local rg = g.ref and ROUTES[g.ref]
   L.match_ends(items(g.rows), 8, BASE - keep, rg and items(rg.rows))
   if g.repair then g.repair() end
-  L.match_ends(items(g.fronts), 8)   -- 앞쪽은 묶음끼리만 (도시 보도 끝을 주택가 잔디에 맞추지 않음)
+  -- 앞쪽은 묶음끼리만 (도시 보도 끝을 주택가 잔디에 맞추지 않음). 고정 조각이 있으면 나머지만 그 끝에 맞춤
+  local free, fixed = {}, {}
+  for _, n in ipairs(g.fronts) do if FROZEN[n] then fixed[#fixed + 1] = n else free[#free + 1] = n end end
+  L.match_ends(items(free), 8, nil, #fixed > 0 and items(fixed) or nil)
   for _, n in ipairs(g.rows) do L.save_indexed(R[n].img, route_pal(n), app.fs.joinPath(L.OUT, n .. ".png")) end
-  for _, n in ipairs(g.fronts) do L.save_indexed(R[n].img, route_pal(n), app.fs.joinPath(L.OUT, n .. ".png")) end
+  for _, n in ipairs(free) do L.save_indexed(R[n].img, route_pal(n), app.fs.joinPath(L.OUT, n .. ".png")) end
 end
 -- s1_mountain 자기 되풀이: 오른끝 산비탈이 왼끝보다 6줄 높음 → 오른끝 40칸 윤곽을 깎아 왼끝 높이로 비스듬히 (늘리면 민무늬 혹이 생겨서 깎기만)
 do
