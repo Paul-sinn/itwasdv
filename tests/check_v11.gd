@@ -35,6 +35,7 @@
 ## ⑨ 그림 층 글자 0 (옆 화면 캔버스에 Control 없음, side_view.gd에 글자 그리기 없음, 보이는 글자는 캔버스 밖 원래 해상도 층)
 ## ⑩ DRIVE_VIEW 기본 "side" (옛 뒤 그림은 숨김), drive_view "back"이면 옛 화면 그대로 (옆 화면 노드 없음, 옛 그림이 보임, 작은 창 글자 자리 그대로)
 ## ⑪ 기존 확인은 run_tests + check_*.gd 따로 (뒤 화면을 보는 check_v10b·check_v10c는 drive_view "back")
+## U15·U16·U18 ①: 노선별 조각 (함수 _routes·_downtown·_gap_fronts 위 설명)
 ## 진짜 저장·설정 파일은 건드리지 않는다. 게임 시간은 멈추고 lap_clock만 놓는다 (⑤)
 ##
 ## 실행:
@@ -106,6 +107,7 @@ func _run() -> void:
 	await _cube_gain()
 	await _routes()
 	await _downtown()
+	await _gap_fronts()
 	await _close(m)
 	await _back()
 
@@ -1645,6 +1647,50 @@ func _long_stops(side, bad: Array, door_xs := []) -> String:
 
 
 # ---------------- U16 도시 (시내 노선 두 번째 동네) ----------------
+
+## U18 ①: 시내·고속도로 사이 구간 앞쪽 = 그 사이 구간 앞쪽 그림(sgap_front_1·hgap_front_1)이 없으면 들어오기 전 동네 앞쪽 그림을 이어서
+## (s1_front_*·d1_front_*·h1_front_*, 도형 초록 + 울타리 없음, 이웃 조각 그림 다름). 시골은 gap_front_1 그대로, 그림 폴더를 가리면 사이 구간 앞쪽 도형 그대로
+func _gap_fronts() -> void:
+	var side = m.town.side
+	var keep: int = m.state.company_stage
+	var bad := []
+	var seen := {}
+	for r: String in ["city", "long", "town"]:
+		await _route_state(r, keep)
+		var gap: String = Feel.SIDE_ROUTE_VILLAGES[r]["gap"] + "_front_1"
+		var gap_art := ResourceLoader.exists(Feel.SIDE_DIR + gap + ".png")
+		seen[r] = {}
+		for v in Feel.SIDE_ROUTE_VILLAGES[r]["villages"].size():
+			for d in range(-400, 401, 50):   # 사이 구간 조각이 화면 가운데를 지나는 동안 (앞쪽 조각은 화면 가운데 집 줄 자리로 정함)
+				_put(side, side.travel_at(v, true) + d)
+				await _frames(2)
+				var fr: Array = side.pieces_shown.filter(func(p): return p[0] == "front")
+				for i in fr.size():
+					var img: String = fr[i][2]
+					seen[r][img] = true
+					if not gap_art and img == gap:
+						bad.append("%s 사이 구간 앞쪽이 그림 없는 %s (도형)" % [r, img])
+					if not ResourceLoader.exists(Feel.SIDE_DIR + img + ".png"):
+						bad.append("%s 앞쪽 %s 그림 없음" % [r, img])
+					if i > 0 and img == fr[i - 1][2] and img != gap:
+						bad.append("%s 이웃 앞쪽 조각이 같은 그림 %s" % [r, img])
+	var want := { "city": ["s1_front_", "d1_front_"], "long": ["h1_front_"], "town": ["gap_front_1"] }
+	for r: String in want:
+		for pre: String in want[r]:
+			if not seen[r].keys().any(func(n): return n.begins_with(pre)):
+				bad.append("%s 사이 구간 근처에 %s 없음 (본 것 %s)" % [r, pre, seen[r].keys()])
+	side.use_dir("res://art/style/side_none/")
+	await _route_state("city", keep)
+	_put(side, side.travel_at(0, true))
+	await _frames(2)
+	var shape_fronts: Array = side.pieces_shown.filter(func(p): return p[0] == "front").map(func(p): return p[2])
+	if not shape_fronts.has("sgap_front_1") or not side.drawn.has("shape:front"):
+		bad.append("그림 폴더를 가렸는데 시내 사이 구간 앞쪽 %s (도형 %s)" % [shape_fronts, side.drawn.has("shape:front")])
+	side.use_dir(Feel.SIDE_DIR)
+	await _route_state("town", keep)
+	_report(bad.is_empty(), "U18 ① 사이 구간 앞쪽: sgap·hgap 앞쪽 그림이 없으면 들어오기 전 동네 앞쪽 그림을 이어서 (시내 %s, 고속도로 %s, 도형·같은 그림 이웃 없음), 시골 gap_front_1 그대로, 그림을 가리면 도형 %s" % [
+			seen["city"].keys(), seen["long"].keys(), bad.slice(0, 5)])
+
 
 ## U16 [지시서 v11 U16]: 시내 노선 = 주택가 s1 → 사이 구간 (sgap) → 도시 d1 → 사이 구간 → 주택가 … (조각 순서·이름, 주택가 → 도시 사이 구간 바탕 = sgap_mid_to_d1,
 ## 도시 → 주택가 = sgap_mid_from_d1 — 그림이나 도형 색이 있을 때). 그 사이 구간 가운데: 표지판 = 도시, 하늘·산·먼 마을·길이 반씩 겹쳐 바뀜, 표지판을 지나면 마을 이름 "도시".

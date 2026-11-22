@@ -1064,7 +1064,7 @@ func set_fuel_due(amount: int) -> void:
 	_place_buff()
 
 
-## 짐 싣기 보너스 (main.gd: state.load_laps·load_bonus). laps 0이면 숨김
+## 짐 싣기 보너스 (main.gd: Minigame.load_buff). laps 0이면 숨김
 func set_load_buff(laps: int, bonus: float) -> void:
 	var text := tr("TOWN_LOAD_BUFF") % [Fmt.percent(bonus), laps]
 	if (laps > 0) == _buff_on and _buff_label.text == text:

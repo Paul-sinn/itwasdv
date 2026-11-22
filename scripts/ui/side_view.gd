@@ -686,10 +686,14 @@ func _front_piece(j: int) -> Array:
 	var ground := j * _piece_w(front) / float(front[1])
 	var k := floori((ground * row[1] + Feel.BIG_CANVAS.x / 2.0) / _piece_w(row))
 	var s := section(k)
-	if s[1] or depots.has(k) or gases.has(k):   # 사이 구간·U8 물류센터·U11 주유소 앞은 사이 구간 앞쪽 (그림 페인 확인 그림과 같음). U15 그 노선 것
-		return ["%s_front_1" % Feel.SIDE_ROUTE_VILLAGES[s[5]]["gap"], 0]
 	var pick := piece(shuffle_seed + 31, j, Feel.SIDE_VILLAGE_FRONTS)
-	return ["%s_front_%d" % [Feel.SIDE_VILLAGES[s[0]][1], pick + 1], pick]
+	var village := "%s_front_%d" % [Feel.SIDE_VILLAGES[s[0]][1], pick + 1]   # 사이 구간이면 s[0] = 그 앞 동네
+	if s[1] or depots.has(k) or gases.has(k):   # 사이 구간·U8 물류센터·U11 주유소 앞은 사이 구간 앞쪽 (그림 페인 확인 그림과 같음). U15 그 노선 것
+		var gap := "%s_front_1" % Feel.SIDE_ROUTE_VILLAGES[s[5]]["gap"]
+		# U18: 그 사이 구간 앞쪽 그림이 없으면 (sgap·hgap) 들어오기 전 동네 앞쪽 그림을 이어서 (도형 초록 + 울타리 대신). 그 그림도 없으면 도형 그대로
+		if tex(gap) != null or tex(village) == null:
+			return [gap, 0]
+	return [village, pick]
 
 
 ## 지금 먼 층 겹쳐 바꾸기 [앞 마을, 뒤 마을, 뒤 마을 비율 0~1]: 화면 가운데 집 줄 자리가 사이 구간을 지나는 만큼 (마을 안이면 [그 마을, 그 마을, 0])

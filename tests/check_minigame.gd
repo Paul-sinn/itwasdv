@@ -2,9 +2,9 @@
 ## ① 물류센터 [짐 싣기] 칸: 할 수 있으면 "지금 할 수 있어요" + [짐 싣기 시작] 켜짐
 ## ② 짐 싣기: 판 = Minigame.load_puzzle (짐칸 w×h, 조각들), 45초 막대, [그만]. 조각을 진짜 끌어 놓아 다 채우면 끝,
 ##    결과 글자 = Minigame.apply_load 값 ("다음 N바퀴 적재량 +M%"), 끝나면 쿨타임 (칸에 "약 N분 뒤 가능" = load_wait, 버튼 꺼짐)
-## ③ 운전 화면 왼쪽 위에 적재량 보너스 남은 바퀴
+## ③ 운전 화면 왼쪽 위에 적재량 보너스 남은 바퀴 (= Minigame.load_buff, U18)
 ## ④ 짐 싣기 [그만] (한 조각만) / 시간 끝 → 결과 = 그 놓은 대로의 load_score로 apply_load
-## ⑤ 급송 전화를 받으면 [지름길 찾기] (안 눌러도 급송 건수 그대로). 집을 순서대로 눌러 잇기, "지금 길이 N · 가장 짧은 길이 M" = route_len·route_best,
+## ⑤ 급송 전화를 받으면 [지름길 찾기] (안 눌러도 급송 건수 그대로). 격자 = route_puzzle w×h (U18). 집을 순서대로 눌러 잇기, "지금 길이 N · 가장 짧은 길이 M" = route_len·route_best,
 ##    [되돌리기], 다 이으면 결과 "급송 보상 ×N" = apply_route 값, 그 뒤 버튼 사라짐
 ## ⑥ 중고 부품상 날 대화에 [복권 긁기] → 카드 3장 뒷면 → 한 장 고르면 그 상 + 나머지 2장 공개 (글자 = scratch_cards 상), 상을 받음 (돈·스페어), 그 방문엔 다시 안 나옴
 ## ⑦ 세 화면 모두 안 하고(중간에) 닫으면 상태 그대로 (load_ready·route_ready·scratch_ready 그대로, 돈·스페어 그대로)
@@ -136,7 +136,7 @@ func _load_full() -> void:
 	_check(g.visible and g.mode == "load", "퍼즐 창이 안 뜸")
 	_check(int(p.get("w", 0)) > 0 and not p.get("pieces", []).is_empty(), "판이 비었음 %s" % p)
 	_check(g._bar.visible and is_equal_approx(g._bar.max_value, Feel.MINIGAME_LOAD_SECONDS) and g.stop_button.visible, "45초 막대·[그만]이 없음")
-	var sol := _solve(p)
+	var sol := Walk.solve_load(p)
 	_check(sol.size() == p.get("pieces", []).size(), "판을 다 채우는 답이 없음 %s" % p)
 	var expect := Minigame.apply_load(_copy(), m.balance, 1.0)
 	for i: int in sol:
@@ -158,49 +158,6 @@ func _load_full() -> void:
 	print("    쿨타임: '%s'" % d._load_wait.text)
 
 
-## 판을 딱 채우는 자리 (돌리기 없음): 빈 칸 중 맨 위·왼쪽을 덮는 조각을 차례로 넣어 보기
-func _solve(p: Dictionary) -> Dictionary:
-	var out := {}
-	if p.get("pieces", []).is_empty():
-		return out
-	_fill(p, {}, out)
-	return out
-
-
-func _fill(p: Dictionary, taken: Dictionary, out: Dictionary) -> bool:
-	var empty := Vector2i(-1, -1)
-	for y in int(p["h"]):
-		for x in int(p["w"]):
-			if empty.x < 0 and not taken.has(Vector2i(x, y)):
-				empty = Vector2i(x, y)
-	if empty.x < 0:
-		return out.size() == p["pieces"].size()
-	for i in p["pieces"].size():
-		if out.has(i):
-			continue
-		var cells: Array = p["pieces"][i]
-		var first: Vector2i = cells[0]
-		for c: Vector2i in cells:
-			if c.y < first.y or (c.y == first.y and c.x < first.x):
-				first = c
-		var at := empty - first
-		var ok := true
-		for c: Vector2i in cells:
-			var q := at + c
-			ok = ok and q.x >= 0 and q.y >= 0 and q.x < int(p["w"]) and q.y < int(p["h"]) and not taken.has(q)
-		if not ok:
-			continue
-		for c: Vector2i in cells:
-			taken[at + c] = true
-		out[i] = at
-		if _fill(p, taken, out):
-			return true
-		for c: Vector2i in cells:
-			taken.erase(at + c)
-		out.erase(i)
-	return false
-
-
 # ---------------- ③ ----------------
 
 func _buff_hud() -> void:
@@ -208,8 +165,9 @@ func _buff_hud() -> void:
 	await _frames(2)
 	var town = m.town
 	_check(town._buff_label.is_visible_in_tree(), "운전 화면에 보너스 줄이 없음")
-	var want: String = "적재량 +%s · %d바퀴 남음" % [Fmt.percent(m.state.load_bonus), m.state.load_laps]
-	_check(town._buff_label.text == want and m.state.load_laps > 0, "보너스 줄 '%s' (기대 '%s')" % [town._buff_label.text, want])
+	var buff := Minigame.load_buff(m.state)
+	var want: String = "적재량 +%s · %d바퀴 남음" % [Fmt.percent(buff["bonus"]), buff["laps"]]
+	_check(town._buff_label.text == want and buff["laps"] > 0, "보너스 줄 '%s' (기대 '%s')" % [town._buff_label.text, want])
 	var hud: Rect2 = town._hud.get_global_rect()
 	_check(town._buff_label.global_position.y >= hud.position.y and town._buff_label.global_position.x <= m.canvas_rect.position.x + m.canvas_rect.size.x * 0.25,
 			"보너스 줄이 왼쪽 위가 아님 %s" % town._buff_label.global_position)
@@ -224,7 +182,7 @@ func _load_partial() -> void:
 	await _start_load()
 	var g = m.minigame
 	var p: Dictionary = g.puzzle
-	var sol := _solve(p)
+	var sol := Walk.solve_load(p)
 	var first: int = sol.keys()[0] if not sol.is_empty() else 0
 	if not sol.is_empty():
 		await _drag(g.piece_grab_point(first), g.cell_point(sol[first] + p["pieces"][first][0]))
@@ -282,8 +240,10 @@ func _route() -> void:
 	var p: Dictionary = g.puzzle
 	var points: Array = p.get("points", [])
 	_check(g.visible and g.mode == "route" and not points.is_empty(), "지름길 창이 안 뜸 %s" % p)
+	var cell: float = g._cell()
+	_check(g.board.size.is_equal_approx(Vector2(int(p["w"]), int(p["h"])) * cell), "격자 %s ≠ w·h %d×%d × 칸 %s" % [g.board.size, p["w"], p["h"], cell])
 	_check(g._info.text == _len_text(p, []), "길이 줄 '%s' (기대 '%s')" % [g._info.text, _len_text(p, [])])
-	var best := _best_order(p)
+	var best := Walk.best_route(p)
 	# 엉뚱한 집 둘 → [되돌리기] 두 번 → 가장 짧은 순서대로
 	if points.size() >= 2:
 		_click(g.route_point(best[1]))
@@ -310,30 +270,6 @@ func _route() -> void:
 
 func _len_text(p: Dictionary, order: Array) -> String:
 	return "지금 길이 %d · 가장 짧은 길이 %d" % [Minigame.route_len(p, order), Minigame.route_best(p)]
-
-
-## route_len이 가장 짧은 순서 (집 수가 적어 전부 따져 봄)
-func _best_order(p: Dictionary) -> Array:
-	var best := []
-	var best_len := -1
-	for perm in _perms(range(p.get("points", []).size())):
-		var l := Minigame.route_len(p, perm)
-		if best_len < 0 or l < best_len:
-			best_len = l
-			best = perm
-	return best
-
-
-func _perms(a: Array) -> Array:
-	if a.size() <= 1:
-		return [a]
-	var out := []
-	for i in a.size():
-		var rest := a.duplicate()
-		rest.remove_at(i)
-		for r: Array in _perms(rest):
-			out.append([a[i]] + r)
-	return out
 
 
 # ---------------- ⑥ ----------------
@@ -404,7 +340,7 @@ func _close_keeps() -> void:
 	# 짐 싣기: 한 조각 놓고 [닫기]
 	await _start_load()
 	var g = m.minigame
-	var sol := _solve(g.puzzle)
+	var sol := Walk.solve_load(g.puzzle)
 	if not sol.is_empty():
 		var i: int = sol.keys()[0]
 		await _drag(g.piece_grab_point(i), g.cell_point(sol[i] + g.puzzle["pieces"][i][0]))

@@ -493,9 +493,8 @@ func _process(delta: float) -> void:
 	town.set_hud(state.money, t.star, state.driver_level)
 	town.set_hourly(int(Company.hourly_net(balance, state)))
 	town.set_fuel_due(state.fuel_due)
-	# v11 U17 짐 싣기 보너스 (약속에 읽는 함수가 없어 상태 값 그대로).
-	# shortcut: 껍데기 상태엔 load_laps 칸이 없어 get + 기본값, v11-core를 합치면 state.load_laps·load_bonus 그대로 읽기로
-	town.set_load_buff(int(state.get("load_laps") if "load_laps" in state else 0), float(state.get("load_bonus") if "load_bonus" in state else 0.0))
+	var buff := Minigame.load_buff(state)   # v11 U17 짐 싣기 보너스 남은 바퀴
+	town.set_load_buff(buff["laps"], buff["bonus"])
 	town.set_point_dot(Ability.points_left(state) > 0)
 	town.set_rush(Rush.is_ringing(state), state.rush_ring / balance.rush_ring_seconds, Rush.parcels_left(state))
 	town.set_quest(_quest_line())

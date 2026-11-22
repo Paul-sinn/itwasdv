@@ -4,6 +4,7 @@
 extends RefCounted
 
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const Minigame = preload("res://scripts/core/minigame.gd")
 
 
 ## 마을 건물을 눌러 그 건물 화면으로 ("car_center" / "tuning" / "wrap" / "depot" / "office"). 지금 어느 화면이든. 잡담은 넘김 (U9)
@@ -104,3 +105,70 @@ static func key(tree: SceneTree, code: Key) -> void:
 static func frames(tree: SceneTree, n: int) -> void:
 	for i in n:
 		await tree.process_frame
+
+
+## v11 미니게임 (check_minigame·record_drive): 짐 싣기 판을 딱 채우는 자리 { 조각 번호: 왼쪽 위 칸 } (돌리기 없음).
+## 빈 칸 중 맨 위·왼쪽을 덮는 조각을 차례로 넣어 봄. 못 채우면 {}
+static func solve_load(p: Dictionary) -> Dictionary:
+	var out := {}
+	if p.get("pieces", []).is_empty() or not _fill(p, {}, out):
+		return {}
+	return out
+
+
+static func _fill(p: Dictionary, taken: Dictionary, out: Dictionary) -> bool:
+	var empty := Vector2i(-1, -1)
+	for y in int(p["h"]):
+		for x in int(p["w"]):
+			if empty.x < 0 and not taken.has(Vector2i(x, y)):
+				empty = Vector2i(x, y)
+	if empty.x < 0:
+		return out.size() == p["pieces"].size()
+	for i in p["pieces"].size():
+		if out.has(i):
+			continue
+		var cells: Array = p["pieces"][i]
+		var first: Vector2i = cells[0]
+		for c: Vector2i in cells:
+			if c.y < first.y or (c.y == first.y and c.x < first.x):
+				first = c
+		var at := empty - first
+		var ok := true
+		for c: Vector2i in cells:
+			var q := at + c
+			ok = ok and q.x >= 0 and q.y >= 0 and q.x < int(p["w"]) and q.y < int(p["h"]) and not taken.has(q)
+		if not ok:
+			continue
+		for c: Vector2i in cells:
+			taken[at + c] = true
+		out[i] = at
+		if _fill(p, taken, out):
+			return true
+		for c: Vector2i in cells:
+			taken.erase(at + c)
+		out.erase(i)
+	return false
+
+
+## 지름길: Minigame.route_len이 가장 짧은 집 순서 (집 수가 적어 전부 따져 봄)
+static func best_route(p: Dictionary) -> Array:
+	var best := []
+	var best_len := -1
+	for perm: Array in _perms(range(p.get("points", []).size())):
+		var l := Minigame.route_len(p, perm)
+		if best_len < 0 or l < best_len:
+			best_len = l
+			best = perm
+	return best
+
+
+static func _perms(a: Array) -> Array:
+	if a.size() <= 1:
+		return [a]
+	var out := []
+	for i in a.size():
+		var rest := a.duplicate()
+		rest.remove_at(i)
+		for r: Array in _perms(rest):
+			out.append([a[i]] + r)
+	return out
