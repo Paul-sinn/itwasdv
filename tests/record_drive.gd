@@ -17,13 +17,18 @@
 ##   → big: [뒤로] 마을 → [뒤로] 운전 화면 (배수 글자 한 번 튐) / small: [작게] → 작은 창 (배수 글자 튐. 앞부분은 큰 화면 창 960×540이라 프레임 크기가 바뀜).
 ##   성공은 규칙을 안 바꾸고 씨앗으로: 뜸 동안만 Engine.time_scale 0 (바퀴·손님 굴리기가 m.rng를 안 씀, check_garage와 같은 방법) + 첫 난수가 성공인 씨앗.
 ##   강화 비용·스페어가 모자라면 시험 저장에 채움. 녹화 중 입력을 막아서 버튼은 pressed 신호로 누름. --speed는 최고 단계 아래
+## --minigame=load|route|scratch (v11 U18): 그 미니게임 창을 진짜 클릭으로 열고 (녹화 MINI_START초) → MINI_SOLVE초에 걸쳐 진짜 끌기·클릭으로 풀어 결과 글자까지 (큰 화면).
+##   load = 물류센터 [짐 싣기] 칸을 연 채 시작 → [짐 싣기 시작] → 상자를 하나씩 끌어 짐칸을 다 채움 → "다음 N바퀴 적재량 +M%"
+##   route = 급송을 받은 운전 화면에서 시작 → [지름길 찾기] → 가장 짧은 순서로 집을 하나씩 누름 → "급송 보상 ×N"
+##   scratch = 오늘 중고 부품상이 와 있게 → 편지봉투 → [복권 긁기] → 가운데 카드 → 상 + 나머지 공개
+##   이때만 버튼 입력을 켜 둠 (진짜 클릭을 넣으려고. 키·작은 창 누르기는 그대로 막음) → 녹화 중 마우스를 게임 창 위에 두지 말 것. --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
 ## 옵션이 틀리면 "[멈춤] 옵션"을 찍고 1. 옵션이 맞아도 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1 (화면 없이는 옵션 검사까지만)
 ## 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음 (창을 눌러도 큰 화면이 안 열림). 그래도 화면 모드가 바뀌면 되돌리고 "[주의]" 줄을 찍음 (= 게임 버그)
 ##
 ## 실행 (진짜 게임 창이 seconds초쯤 떴다 꺼짐):
 ##   <GODOT> --path <프로젝트> -s tests/record_drive.gd -- --out=<폴더> [--mode=small] [--seconds=10] [--every=0.2] [--speed=20] [--route=long] [--village=2] [--gap] [--depot]
-##     [--fuel | --fuel=debt] [--garage]
+##     [--fuel | --fuel=debt] [--garage] [--minigame=load|route|scratch]
 extends SceneTree
 
 const Save = preload("res://scripts/core/save.gd")
@@ -34,6 +39,10 @@ const Economy = preload("res://scripts/core/economy.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const Master = preload("res://scripts/core/master.gd")
+const Rush = preload("res://scripts/core/rush.gd")
+const Visitor = preload("res://scripts/core/visitor.gd")
+const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_rec.json"
 const TEST_SETTINGS := "user://test_rec_settings.cfg"
 const BIG_SCALE := 2      ## 큰 화면 창 모드 배수 (960×540)
@@ -43,6 +52,9 @@ const FUEL_DEBT := [10000, 30000]    ## --fuel=debt → "-1만원" / "외상 2�
 const GARAGE_SHOW := 2.0      ## --garage [강화]를 누르기 전 보여 주는 초
 const GARAGE_RESULT := 1.5    ## 성공 뒤 새 단계 글자를 보여 주는 초
 const GARAGE_VILLAGE := 0.5   ## big: [뒤로] 마을에 머무는 초 (그다음 [뒤로] 운전 화면)
+const MINI_START := 0.5       ## --minigame: 녹화 시작 뒤 여는 버튼을 누르는 초
+const MINI_PAUSE := 0.4       ## 창이 뜨고 풀기 시작할 때까지 (복권: 편지봉투 → [복권 긁기] 사이도)
+const MINI_SOLVE := 2.5       ## 푸는 데 쓰는 초 (사용자 지시 2~3초)
 
 var out_dir := ""
 var mode := "big"
@@ -55,6 +67,7 @@ var gap := false   ## v11: 사이 구간을 녹화 시간 안에
 var depot := false   ## U10: 녹화 시간 안에 바퀴 끝 물류센터 짐 싣기
 var fuel := ""       ## U13: "" / "paid" / "debt" (켜면 depot도 켬)
 var garage := false  ## U13: 정비소 [강화] 성공 → 운전 화면 배수 글자
+var minigame := ""   ## U18: "" / "load" / "route" / "scratch"
 var want: ScreenMode.Mode = ScreenMode.Mode.FULL   ## 녹화 중 있어야 할 화면 모드 (--garage small은 [작게] 때 바꿈)
 var _t0 := 0         ## 녹화 시작 (ticks usec)
 
@@ -84,12 +97,15 @@ func _initialize() -> void:
 			route = a.trim_prefix("--route=")
 		elif a == "--garage":
 			garage = true
+		elif a.begins_with("--minigame="):
+			minigame = a.trim_prefix("--minigame=")
 		else:   # 모르는 옵션 (오타) → 아래에서 멈춤
 			print("[멈춤] 모르는 옵션: %s" % a)
 			out_dir = ""
 	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 \
-			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)):
-		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage (--depot·--fuel은 --gap·--garage와 같이 못 씀)")
+			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)) \
+			or not minigame in ["", "load", "route", "scratch"] or (minigame != "" and (garage or depot)):
+		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch (--depot·--fuel은 --gap·--garage와, --minigame은 --garage·--depot·--fuel과 같이 못 씀)")
 		quit(1)
 		return
 	if DisplayServer.get_name() == "headless":
@@ -170,9 +186,11 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	if mode == "big" or garage:
+	if mode == "big" or garage or minigame != "":
 		m.screen.set_big_scale(BIG_SCALE)
 		m.screen.enter_full()
+	if minigame != "":
+		where += await _minigame_setup(m)
 	if garage:   # 정비소 [강화]를 연 채로 녹화 시작 (잡담은 넘기고 판이 튀어나오는 움직임은 끝까지 = ui_walk.skip_talk와 같게)
 		s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))
 		if Enhance.needs_spare(b, t.star):
@@ -189,11 +207,11 @@ func _run() -> void:
 	# 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음. 작은 창은 오른쪽 아래에 늘 위라, 그 밑 터미널 등을 누르면
 	# 게임 규칙대로 "작은 창 짧게 누름 = 큰 화면"이 됨 (2026-11-19 첫 rec_small: 프레임 10부터 큰 화면)
 	m.set_process_unhandled_input(false)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키
-	root.gui_disable_input = true          # 버튼·아이콘
+	root.gui_disable_input = minigame == ""   # 버튼·아이콘 (--minigame은 진짜 클릭을 넣으려고 켜 둠)
 	if m.screen.tray != null:              # 알림 영역 아이콘 클릭·메뉴 (큰 화면·설정)
 		m.screen.tray.queue_free()
 		m.screen.tray = null
-	want = ScreenMode.Mode.FULL if mode == "big" or garage else ScreenMode.Mode.SMALL
+	want = ScreenMode.Mode.FULL if mode == "big" or garage or minigame != "" else ScreenMode.Mode.SMALL
 	var switched: Array[int] = []   # 그래도 화면 모드가 바뀐 프레임 (입력을 막았으니 게임이 스스로 바꾼 것 → 게임 버그. 되돌리고 계속)
 	await create_timer(SETTLE, true, false, true).timeout
 	print("녹화: %s (창 %s), %s%s, 강화 +%d (×%.1f), %s초, %s초마다 → %s" % [mode, root.size, { "town": "시골", "city": "시내", "long": "고속도로" }[route], where, t.star,
@@ -208,6 +226,8 @@ func _run() -> void:
 	var end := t0 + int(seconds * 1000000.0)
 	if garage:
 		_garage_show(m)   # 녹화와 같이 진짜 시간으로 진행 (기다리지 않음)
+	if minigame != "":
+		_minigame_show(m)
 	while true:
 		var next := t0 + int(shots * every * 1000000.0)
 		if next >= end:
@@ -273,6 +293,121 @@ func _garage_show(m: Node) -> void:
 	await process_frame
 	await process_frame
 	print("배수 글자 튐 %d번 (%.1f초쯤, 프레임 %d쯤)" % [m.town.speed_pops - pops0, _now_s(), floori(_now_s() / every)])
+
+
+## --minigame 녹화 전 상태: load = 물류센터 [짐 싣기] 칸을 연 채 (잡담은 넘김, --garage와 같은 길), route = 급송을 받음 (운전 화면 [지름길 찾기]),
+## scratch = 오늘 중고 부품상이 와 있음 (check_minigame과 같은 길: 이번 주 부품상, 오늘 요일을 고름 → 다음 tick에서 방문). 녹화 줄에 붙일 글을 돌려줌
+func _minigame_setup(m: Node) -> String:
+	var b = m.balance
+	var s = m.state
+	match minigame:
+		"load":
+			m.open_building("depot")
+			while m.panel.intro:
+				m.panel.skip_talk()
+			if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+				m.panel._open_tween.custom_step(1.0)
+			m.panel.show_tab("load")
+		"route":
+			s.rush_enabled = true
+			s.rush_left = 0
+			s.rush_ring = b.rush_ring_seconds
+			Rush.accept(s, b)
+		"scratch":
+			s.master_unlocked = true
+			await process_frame
+			await process_frame   # 새 주면 방문 굴리기가 먼저 (그 뒤 덮어씀)
+			var now: int = m.now_local()
+			s.visit_week = Master.week_index(now)
+			s.visit_who = "dealer"
+			s.visit_weekday = -1
+			s.visit_status = ""
+			Visitor.pick_day(s, Visitor.pick_days(s, now)[0], now)
+			for i in 3:
+				await process_frame
+			if Visitor.today(s) != "dealer":
+				print("[주의] 오늘 중고 부품상이 안 옴 (%s)" % Visitor.today(s))
+	if seconds < MINI_START + MINI_PAUSE * 2.0 + MINI_SOLVE + 1.0:
+		print("[주의] --seconds %s초는 짧아서 결과 글자가 안 찍힐 수 있음 (10초 권장)" % seconds)
+	return ", 미니게임 %s (%.1f초에 열고 %.1f초 동안 풂, 녹화 중 마우스를 창 위에 두지 말 것)" % [minigame, MINI_START, MINI_SOLVE]
+
+
+## --minigame: 녹화 MINI_START초에 진짜 클릭으로 창을 열고 → MINI_SOLVE초에 걸쳐 진짜 끌기·클릭으로 풂 → 결과 글자 (녹화 끝까지 그대로). 녹화 루프와 같이 돎
+func _minigame_show(m: Node) -> void:
+	var g = m.minigame
+	await _wait(MINI_START)
+	match minigame:
+		"load": _tap(m.panel.driver.load_button.get_global_rect().get_center())
+		"route": _tap(m.route_button.get_global_rect().get_center())
+		"scratch":
+			_tap(m.town.letter_button.get_global_rect().get_center())
+			await _wait(MINI_PAUSE)
+			_tap(m.npc_dialog.scratch_button.get_global_rect().get_center())
+	await _wait(MINI_PAUSE)
+	if not g.visible or g.mode != minigame:
+		print("[주의] 미니게임 창이 안 열림 (%s, %.1f초쯤)" % [minigame, _now_s()])
+		return
+	print("미니게임 창 열림 (%.1f초쯤, 프레임 %d쯤)" % [_now_s(), floori(_now_s() / every)])
+	match minigame:
+		"load":
+			var sol: Dictionary = Walk.solve_load(g.puzzle)
+			for i: int in sol:
+				await _drag(g.piece_grab_point(i), g.cell_point(sol[i] + g.puzzle["pieces"][i][0]), MINI_SOLVE / sol.size())
+		"route":
+			var best: Array = Walk.best_route(g.puzzle)
+			for i: int in best:
+				await _wait(MINI_SOLVE / best.size())
+				_tap(g.route_point(i))
+		"scratch":
+			await _wait(MINI_SOLVE / 2.0)
+			_tap(g.card_buttons[1].get_global_rect().get_center())
+	await process_frame
+	print("미니게임 결과 \"%s\" (%.1f초쯤, 프레임 %d쯤)%s" % [g._result.text, _now_s(), floori(_now_s() / every), "" if g.done else " [주의] 안 끝남"])
+
+
+## 진짜 클릭 (누름 + 뗌, 창 좌표)
+func _tap(at: Vector2) -> void:
+	for pressed in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = pressed
+		e.position = at
+		e.global_position = at
+		root.push_input(e)
+
+
+## 진짜 끌기: from에서 누름 → secs의 80% 동안 프레임마다 움직임 → to에서 뗌 → 나머지 20% 쉼
+func _drag(from: Vector2, to: Vector2, secs: float) -> void:
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = from
+	down.global_position = from
+	root.push_input(down)
+	var t0 := Time.get_ticks_usec()
+	var move := secs * 0.8
+	while true:
+		await process_frame
+		var f := minf((Time.get_ticks_usec() - t0) / 1000000.0 / move, 1.0)
+		var mv := InputEventMouseMotion.new()
+		mv.button_mask = MOUSE_BUTTON_MASK_LEFT
+		mv.position = from.lerp(to, f)
+		mv.global_position = mv.position
+		root.push_input(mv)
+		if f >= 1.0:
+			break
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = to
+	up.global_position = to
+	root.push_input(up)
+	await _wait(secs * 0.2)
+
+
+## 진짜 초 기다림 (Engine.time_scale과 상관없이)
+func _wait(secs: float) -> void:
+	await create_timer(secs, true, false, true).timeout
 
 
 ## 다음 강화 굴리기(try_enhance의 첫 난수)가 성공이 나오는 씨앗을 m.rng에 (굴리는 확률 = Enhance.chances_for의 성공 몫 그대로)

@@ -235,12 +235,9 @@ static func piece_size(cells: Array) -> Vector2i:
 	return s
 
 
-## 지름길 격자 칸 수 (출발점·집이 다 들어가게)
+## 지름길 격자 칸 수 (Minigame.route_puzzle의 w·h)
 func _route_grid() -> Vector2i:
-	var g := Vector2i.ONE
-	for p: Vector2i in [puzzle.get("start", Vector2i.ZERO)] + puzzle.get("points", []):
-		g = g.max(p + Vector2i.ONE)
-	return g
+	return Vector2i(int(puzzle.get("w", 0)), int(puzzle.get("h", 0)))
 
 
 ## 짐 싣기: 조각마다 짐칸 아래 상자 줄의 제자리 (왼쪽부터, 넘치면 다음 줄). 열 때·배수가 바뀔 때만 (놓아도 다른 조각은 안 움직임)
