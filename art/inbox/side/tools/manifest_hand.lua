@@ -4,7 +4,7 @@
 --   ends   = {왼끝, 오른끝} "wall" | "grass"
 --   자리 후보 = {그림 왼쪽 x, 발(그림 맨 아래 줄) y}. <이름>_behind = true면 집 줄보다 뒤에 그림
 --   board / logo = {x, y, w, h}
-local W, G, RL = { "wall", "wall" }, { "grass", "grass" }, { "rail", "rail" }
+local W, G, RL, WK = { "wall", "wall" }, { "grass", "grass" }, { "rail", "rail" }, { "walk", "walk" }
 return {
   v1_row_1 = { ends = W, doors = { { 87, 106 }, { 153, 85 }, { 388, 82 } },
     cat = { 31, 86 }, laundry = { 236, 100 }, laundry_behind = true, villager = { 300, 110 } },
@@ -43,6 +43,14 @@ return {
   s1_row_3 = { ends = G, doors = { { 64, 88 }, { 149, 88 }, { 245, 88 }, { 310, 88 }, { 405, 88 } } },
   s1_row_4 = { ends = G, doors = { { 70, 91 }, { 157, 91 }, { 234, 91 }, { 326, 91 }, { 412, 91 } } },
   s1_row_5 = { ends = G, doors = { { 68, 89 }, { 139, 89 }, { 239, 89 }, { 304, 89 }, { 412, 89 } } },
+  -- 도시 (U16): 양 끝 = 맨 보도 ("walk", 주택가 사이 구간 잔디와 이어짐). 건물마다 길가 문 (3배 + 10칸 눈금)
+  d1_row_1 = { ends = WK, doors = { { 95, 123 }, { 198, 123 }, { 300, 123 }, { 403, 123 } } },   -- 식당·빵집·꽃집·카페
+  d1_row_2 = { ends = WK, doors = { { 98, 124 }, { 200, 124 }, { 295, 105 }, { 396, 124 } } },   -- 책방·이발소·브라운스톤(계단 위)·약국
+  d1_row_3 = { ends = WK, doors = { { 95, 122 }, { 193, 124 }, { 290, 124 }, { 386, 124 } } },   -- 은행·극장·카페·아파트
+  d1_row_4 = { ends = WK, doors = { { 80, 125 }, { 166, 125 }, { 245, 125 }, { 331, 125 }, { 408, 125 } } },
+  d1_row_5 = { ends = WK, doors = { { 90, 125 }, { 190, 125 }, { 281, 125 }, { 390, 112 } } },   -- 꽃집·식당·약국·아파트(계단 위)
+  d_depot_row = { ends = WK, doors = {}, dock = { 239 } },   -- 열린 셔터 안쪽 x 163~315 가운데
+  d_gas_row = { ends = WK, doors = {}, pump = { 240 } },     -- 주유기 x 198~212 / 269~283 사이 가운데
   sgap_row_1 = { ends = G, doors = {} },
   sgap_row_2 = { ends = G, doors = {} },
   s_depot_row = { ends = G, doors = {}, dock = { 245 } },   -- 열린 셔터 안쪽 x 206~284 가운데
@@ -57,8 +65,8 @@ return {
     spots = "{그림 왼쪽 x, 발 줄 y}: 낱개 그림의 맨 아래 줄을 그 y에. <이름>_behind = true면 집 줄 그림보다 먼저(뒤에) 그림",
     dock = "depot_row의 {x, ...}: 트럭이 설 자리 = 열린 셔터 가운데 x (그 조각 그림 안의 칸). 눈으로 읽음 ±1~2칸",
     pump = "gas_row의 {x, ...}: 트럭이 설 자리 = 두 주유기 사이 가운데 x (그 조각 그림 안의 칸). 눈으로 읽음 ±1~2칸",
-    ends = "{왼끝, 오른끝}: wall = 시골 마을 담, grass = 풀밭·잔디 (시골 사이 구간·주택가), rail = 고속도로 가드레일 (rail ↔ rail은 그대로 이어짐, 담 끝 조각 없음)",
-    routes = "노선별 접두어 (docs/PROTOTYPE_V11.md U15): 시골 v1~3·gap_* (하늘 sky, 길 road), 주택가 s1·sgap_*·s_depot_row·s_gas_row, 고속도로 h1·h_depot_row·h_gas_row. 길 숫자(road)는 세 길 그림이 같음",
+    ends = "{왼끝, 오른끝}: wall = 시골 마을 담, grass = 풀밭·잔디 (시골 사이 구간·주택가), rail = 고속도로 가드레일 (rail ↔ rail은 그대로 이어짐, 담 끝 조각 없음), walk = 도시 맨 보도 (walk ↔ grass = 도시 보도가 공원 잔디와 만남, 담 끝 조각 없음)",
+    routes = "노선별 접두어 (docs/PROTOTYPE_V11.md U15): 시골 v1~3·gap_* (하늘 sky, 길 road), 주택가 s1·sgap_*·s_depot_row·s_gas_row, 도시 d1·d_depot_row·d_gas_row (전환 바탕 sgap_mid_to_d1·sgap_mid_from_d1), 고속도로 h1·h_depot_row·h_gas_row. 길 숫자(road)는 세 길 그림이 같음",
     cap = "담 끝 조각(v1~3_cap)은 마을 ↔ 사이 구간 경계에 가운데를 맞추고 아래 끝을 cap_bottom에 (y = cap_bottom − h)",
     wheels = "wheel_y_* = 차 그림 맨 아래 줄(바퀴 바닥)의 캔버스 y. road_bottom = 길 그림 바로 아래 첫 줄 = 앞쪽 층 y",
   },

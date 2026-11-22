@@ -199,4 +199,20 @@ else
     { truck_at(2, Y.s_depot_row.dock[1]), { "rival_truck", 1300, RD.wheel_y_pass } })
 end
 two_rows({ s_top, s_bot }, "px4_s1.png")
+
+-- px5_d1 (2배, 두 줄): 주택가 → 공원(전환 바탕 sgap_mid_to_d1) → 도시 … → 물류센터·주유소 → 공원(sgap_mid_from_d1) → 주택가
+-- 공원 칸은 주택가 층 + 전환 바탕 (게임은 동네 사이에서 하늘·먼 층·길을 겹쳐 바꿈)
+local function Dv(row, v, f, mid)
+  return { row = row, sky = v .. "_sky", far_bg = v .. "_mountain", far = v .. "_far", mid = mid or (v .. "_mid"), front = v .. "_front_" .. (f or 1), road = v .. "_road" }
+end
+if Y.d1_row_1 then
+  two_rows({
+    draw_strip({ Dv("s1_row_1", "s1", 1), Dv("sgap_row_1", "s1", 2, "sgap_mid_to_d1"), Dv("d1_row_1", "d1", 1), Dv("d1_row_2", "d1", 2), Dv("d1_row_3", "d1", 1) },
+      { truck_at(4, Y.d1_row_2.doors[2][1]), { "bicycle", 2000, RD.wheel_y_pass } }),
+    draw_strip({ Dv("d1_row_4", "d1", 2), Dv("d1_row_5", "d1", 1), Dv("d_depot_row", "d1", 2), Dv("d_gas_row", "d1", 1),
+      Dv("sgap_row_2", "s1", 1, "sgap_mid_from_d1"), Dv("s1_row_2", "s1", 2) },
+      { truck_at(3, Y.d_depot_row.dock[1]), truck_at(4, Y.d_gas_row.pump[1], "rival_truck") }),
+  }, "px5_d1.png")
+  print("[확인 그림] px5_d1 저장")
+end
 print("[확인 그림] px_long_strip / px_joins / px_v1 / px_v2 / px_v3 / px2_strip / px3_gas / px4_h1 / px4_s1 저장 (주택가 바탕 " .. smid .. ")")

@@ -3,7 +3,7 @@
 -- 실행: Aseprite.exe -b --script crop_roads.lua
 local L = dofile(app.fs.joinPath(app.fs.filePath(debug.getinfo(1, "S").source:sub(2)), "side_lib.lua"))
 local TOP, H = 650, 119
-for _, n in ipairs({ "s1_road", "h1_road" }) do
+for _, n in ipairs({ "s1_road", "h1_road", "d1_road" }) do
   local img = Image{ fromFile = app.fs.joinPath(L.SRC, n .. ".png") }
   local out = Image(img.width, H, ColorMode.RGB)
   out:drawImage(img, Point(0, -TOP))

@@ -26,10 +26,14 @@ L.LAYERS = {
   "s1_row_1", "s1_row_2", "s1_row_3", "s1_row_4", "s1_row_5",
   "sgap_row_1", "sgap_row_2", "s_depot_row", "s_gas_row",
   "s1_front_1", "s1_front_2", "s1_road",
+  -- 도시 (d1, 시내 노선 두 번째 동네. U16). 하늘은 s1_sky와 원본이 같아 PixelLab 결과도 같은 것을 씀 (px/pl_d1_sky.png = pl_s1_sky.png)
+  "d1_sky", "d1_mountain", "d1_far", "d1_mid", "sgap_mid_to_d1", "sgap_mid_from_d1",
+  "d1_row_1", "d1_row_2", "d1_row_3", "d1_row_4", "d1_row_5", "d_depot_row", "d_gas_row",
+  "d1_front_1", "d1_front_2", "d1_road",
 }
 L.OUT_NAME = { v1_sky = "sky", v1_road = "road" }
 -- 원본이 src/<이름>.png가 아닌 것 (길: 1672×941 틀에서 길 띠만 자른 것, tools/crop_roads.lua)
-L.SRC_FILE = { h1_road = "px/src_h1_road.png", s1_road = "px/src_s1_road.png" }
+L.SRC_FILE = { h1_road = "px/src_h1_road.png", s1_road = "px/src_s1_road.png", d1_road = "px/src_d1_road.png" }
 
 -- 이 스크립트 폴더 (tools/)와 그 위 폴더들
 L.TOOLS = app.fs.filePath(debug.getinfo(1, "S").source:sub(2))
@@ -421,6 +425,8 @@ function L.finish(o)
       o.fill = o.pal[L.nearest_fn(o.pal)(floor(R / n + 0.5), floor(G / n + 0.5), floor(B / n + 0.5))]
       info.fill = o.fill
     end
+    local copy = o.fill == "copy"   -- 빈칸 = 바로 위 칸 (풀이 아닌 앞쪽: 도시 보도는 맨 아래 줄을 늘림)
+    if copy then info.fill = { 0, 0, 0 } end
     local top = L.rows(p)
     info.moved = o.top_to - top
     local q = L.new(p.w, p.h)
@@ -429,7 +435,14 @@ function L.finish(o)
     for y = math.max(0, o.top_to), p.h - 1 do
       for x = 0, p.w - 1 do
         local i = y * p.w + x + 1
-        if p.a[i] == 0 then p.r[i], p.g[i], p.b[i], p.a[i] = o.fill[1], o.fill[2], o.fill[3], 255 end
+        if p.a[i] == 0 then
+          if copy then
+            local j = i - p.w
+            if y > 0 and p.a[j] > 0 then p.r[i], p.g[i], p.b[i], p.a[i] = p.r[j], p.g[j], p.b[j], 255 end
+          else
+            p.r[i], p.g[i], p.b[i], p.a[i] = o.fill[1], o.fill[2], o.fill[3], 255
+          end
+        end
       end
     end
   end
@@ -498,7 +511,8 @@ end
 -- 양 끝 색 맞추기: 묶음(같은 마을 집 줄, 앞쪽 7장 등)의 모든 끝 4칸 줄별 평균의 평균을 목표로,
 -- 조각마다 양 끝 K칸을 줄마다 목표 쪽으로 옮김 (끝 칸에서 전부, K칸 안쪽으로 갈수록 0). ymax(캔버스 y) 아래 줄은 안 건드림
 -- 무늬(꽃이 잘린 자리 등)는 못 고침. 평균 색·밝기 차만 줄임
-function L.match_ends(group, K, ymax)
+-- ref가 있으면 목표는 ref 묶음의 끝 띠 평균 (ref는 안 바뀜. 커밋된 이웃 묶음에 새 묶음을 맞출 때)
+function L.match_ends(group, K, ymax, ref)
   local band = 4
   local function mean(p, x0, y)
     local R, G, B, k = 0, 0, 0, 0
@@ -509,7 +523,7 @@ function L.match_ends(group, K, ymax)
     if k > 0 then return { R / k, G / k, B / k } end
   end
   local sum = {}
-  for _, it in ipairs(group) do
+  for _, it in ipairs(ref or group) do
     local p = it.img
     for y = 0, p.h - 1 do
       local cy = it.y + y
