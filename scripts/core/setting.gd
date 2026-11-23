@@ -60,7 +60,7 @@ static func up_chance(b: Balance, grade: int, s: GameState) -> float:
 	return p
 
 
-## 천장 (이 횟수째는 무조건 등급업). 최고 등급은 0
+## 천장 (이 횟수째는 무조건 등급업). 0 = 천장 없음 (최고 등급, json 0인 등급 = 순정). 화면은 0이면 천장 글을 안 그림
 static func ceiling(b: Balance, grade: int) -> int:
 	return b.ceiling[grade] if grade < max_grade(b) else 0
 
@@ -150,8 +150,10 @@ static func try_roll(state: GameState, b: Balance, i: int, part: String, rng: Ra
 	var up := false
 	var pity := false
 	if grade < max_grade(b):   # 최고 등급은 등급업 없음 (카운터 안 셈)
-		p["counters"][grade] += 1
-		if p["counters"][grade] >= ceiling(b, grade):
+		var limit := ceiling(b, grade)
+		if limit > 0:   # 천장 없는 등급(0)은 카운터도 안 셈, 확률로만
+			p["counters"][grade] += 1
+		if limit > 0 and p["counters"][grade] >= limit:
 			up = true
 			pity = true
 		elif Enhance.random01(rng) < up_chance(b, grade, state):

@@ -1385,8 +1385,9 @@ class Player:
         self.parts_rolled.add(part)
         up = False
         if g < b.max_grade:
-            p["counters"][g] += 1
-            if p["counters"][g] >= b.ceiling[g]:
+            if b.ceiling[g] > 0:   # Setting.try_roll: 0 = 천장 없음 (카운터 안 셈, 확률로만)
+                p["counters"][g] += 1
+            if b.ceiling[g] > 0 and p["counters"][g] >= b.ceiling[g]:
                 up = True
             elif rng.random() < b.up_chance_now(g, magic):
                 up = True
@@ -2353,8 +2354,8 @@ def table_v7bal(b):
     for g in range(b.max_grade):
         p1, C, cost = b.up_chance[g], b.ceiling[g], b.roll_cost[g]
         p2 = b.up_chance_now(g, True)
-        e1 = sum((1 - p1) ** k for k in range(C))
-        e2 = sum((1 - p2) ** k for k in range(C))
+        e1 = sum((1 - p1) ** k for k in range(C)) if C else 1 / p1   # 천장 없음 = 확률로만 (기대 1/p)
+        e2 = sum((1 - p2) ** k for k in range(C)) if C else 1 / p2
         print(f"  {GRADE_NAMES[g]} → {GRADE_NAMES[g + 1]}: 평소 {e1:.1f}번 {won(e1 * cost)} / 마술사 날만 돌리면 {e2:.1f}번 {won(e2 * cost)} "
               f"({(1 - e2 / e1) * 100:.0f}% 덜 듦)")
     print(f"\n■ v7-bal 급송 ({b.rush_parcels}건 ×{b.rush_mult:g}): 켜 둔 시간당 수입에 더하는 몫 (받는 비율 100% / 50%)")

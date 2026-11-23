@@ -47,7 +47,7 @@ func test_json_matches_spec() -> void:
 	check_eq(b.lines_by_grade, PackedInt64Array([1, 2, 3, 3, 3]), "lines_by_grade")
 	check_eq([b.fuel_cut_cap, b.maint_cut_cap, b.engine_guard_cap], [0.6, 0.6, 0.3], "fuel_cut_cap·maint_cut_cap (v7-bal: 각자 60%), engine_guard_cap")
 	check_eq(b.up_chance, PackedFloat64Array([0.3, 0.08, 0.02, 0.003]), "up_chance")
-	check_eq(b.ceiling, PackedInt64Array([5, 20, 80, 500]), "ceiling")
+	check_eq(b.ceiling, PackedInt64Array([0, 50, 80, 500]), "ceiling (사용자 2026-11-23: 순정 천장 없음, 스트리트 50)")
 	check_eq(b.roll_cost, PackedInt64Array([20000, 80000, 1600000, 6000000, 10000000]), "roll_cost (v6-bal Q7-1)")
 	check_eq(b.overboost_mult, 2.0, "오버부스트 걸린 바퀴 2배 (v6-bal: 초 제한 없음)")
 	var want := {
@@ -86,7 +86,7 @@ func test_small_functions() -> void:
 	check_eq(Setting.up_chance(b, 4, GameState.new()), 0.0, "프로토타입 등급업 확률")
 	check_eq(Setting.ceiling(b, 4), 0, "프로토타입 천장")
 	check_eq(Setting.up_chance(b, 3, GameState.new()), 0.003, "레이싱 등급업 확률")
-	check_eq(Setting.ceiling(b, 0), 5, "순정 천장")
+	check_eq(Setting.ceiling(b, 0), 0, "순정 천장 없음 (0)")
 	check_eq(Setting.roll_cost(b, 4, GameState.new()), 10000000, "프로토타입 돌리기 비용")
 	check_eq(Setting.option_value(b, "speed", 4), 0.2, "프로토타입 이동 속도")
 	check_eq(Setting.option_value(b, "junk_cupholder", 3), 0.0, "잡옵 수치")
@@ -119,13 +119,15 @@ func test_up_rates() -> void:
 
 ## v4 C1 ③: 천장 — 확률 0인 balance에서 정확히 ceiling번째에 등급업 + pity, 카운터 0
 func test_ceiling() -> void:
-	var b0 := _balance_with({ "up_chance": [0, 0, 0, 0] })
+	var b0 := _balance_with({ "up_chance": [0, 0, 0, 0], "ceiling": [5, 50, 80, 500] })   # 확률 0이라 천장 없는 등급은 시험 숫자에서 5로
 	var rng := _rng(1)
 	for grade in 4:
+		var need := Setting.ceiling(b0, grade)
+		if need == 0:
+			continue   # 천장 없는 등급은 아래 따로
 		var s := _game(10)
 		var p := s.truck(0).part("cargo_box")
 		p["grade"] = grade
-		var need := Setting.ceiling(b0, grade)
 		for k in range(1, need):
 			var r := Setting.try_roll(s, b0, 0, "cargo_box", rng)
 			check(r["ok"] and not r["grade_up"], "등급 %d: %d번째에 등급업" % [grade, k])
@@ -136,6 +138,19 @@ func test_ceiling() -> void:
 		check_eq(p["counters"][grade], 0, "등급 %d: 천장 뒤 카운터" % grade)
 		check_eq(p["pending"]["grade"], grade + 1, "등급 %d: 새 상태 등급" % grade)
 		check_eq(p["grade"], grade, "등급 %d: 고르기 전에는 등급 그대로" % grade)
+	# 천장 없음(0, 순정): 확률 0이면 몇 번을 돌려도 안 오르고 카운터도 안 셈. 확률 1이면 바로
+	var d00 := real_balance_dict()   # 일부러 틀린 숫자 (_balance_with는 막히면 실패로 셈)
+	d00["setting"]["up_chance"] = [0, 0.1, 0.1, 0.1]
+	var b00: Balance = Balance.from_dict(d00)
+	check(not b00.is_ok() and _has_error(b00, "setting.ceiling[0] = 0 (천장 없음)인데 up_chance[0]도 0"), "천장 없음 + 확률 0을 못 막음")
+	var bnc := _balance_with({ "up_chance": [0.000001, 0, 0, 0], "ceiling": [0, 50, 80, 500] })
+	var sn := _game(10)
+	var pn := sn.truck(0).part("cargo_box")
+	var ups := 0
+	for k in 300:
+		ups += 1 if Setting.try_roll(sn, bnc, 0, "cargo_box", rng)["grade_up"] else 0
+		Setting.choose(sn, 0, "cargo_box", false)
+	check_eq([ups, pn["counters"][0], Setting.ceiling(bnc, 0)], [0, 0, 0], "천장 없음: 300번 돌려도 천장으로 안 오름, 카운터 0, ceiling 0")
 	# 최고 등급은 카운터를 안 셈
 	var s4 := _game(10)
 	var p4 := s4.truck(0).part("cargo_box")
@@ -162,8 +177,10 @@ func test_average_rolls_to_street() -> void:
 				break
 		total += n
 	var avg := total / float(ROLLS)
-	check_near(avg, 2.7731, 0.05, "순정→스트리트 평균 횟수")
-	note("순정→스트리트: 10만 번 평균 %.4f번 (식 2.7731)" % avg)
+	var p0: float = b.up_chance[0]
+	var want := 1.0 / p0 if b.ceiling[0] == 0 else (1.0 - pow(1.0 - p0, b.ceiling[0])) / p0   # 천장 없음 = 1/p, 천장 C = Σ(1−p)^k (k<C)
+	check_near(avg, want, 0.05, "순정→스트리트 평균 횟수")
+	note("순정→스트리트: 10만 번 평균 %.4f번 (식 %.4f, 천장 %d)" % [avg, want, b.ceiling[0]])
 
 
 ## v4 C1 ⑤: 옵션 뽑기 10만 줄이 option_chances와 1%p 안쪽, 순정·스트리트 ECU에서 engine_guard 0번
@@ -373,7 +390,7 @@ func test_setting_validation() -> void:
 	var st: Dictionary = d["setting"]
 	st["lines_by_grade"] = [1, 2, 3, 3]
 	st["up_chance"][1] = 1.5
-	st["ceiling"][0] = 0
+	st["ceiling"][0] = -1
 	st["roll_cost"] = [20000, 10000, 400000, 2000000, 10000000]
 	st["fuel_cut_cap"] = 1.2
 	st.erase("maint_cut_cap")
@@ -382,7 +399,7 @@ func test_setting_validation() -> void:
 	st["options"]["cargo"]["kind"] = "special"
 	st["parts"]["ecu"]["options"].append("wing")
 	var b2: Balance = Balance.from_dict(d)
-	for part in ["setting.lines_by_grade 길이가 4개", "setting.up_chance[1] = 1.5", "setting.ceiling[0] = 0",
+	for part in ["setting.lines_by_grade 길이가 4개", "setting.up_chance[1] = 1.5", "setting.ceiling[0] = -1",
 			"setting.roll_cost[1] = 10000 (앞 등급", "setting.fuel_cut_cap = 1.2", "setting.maint_cut_cap 이 없음", "setting.overboost_mult = 0.5",
 			"setting.options.speed.values[1] = 0.02 (앞 등급", "setting.options.cargo.kind = special",
 			"setting.parts.ecu.options 에 모르는 옵션: wing"]:

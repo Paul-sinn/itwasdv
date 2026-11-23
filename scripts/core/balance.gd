@@ -177,7 +177,7 @@ var quests: Array = []   ## { "id": String, "kind": String, "target": int, "part
 # --- setting (세팅 돌리기). [등급]은 0 순정 ~ 4 프로토타입 ---
 var lines_by_grade: PackedInt64Array    ## [등급] = 줄 수
 var up_chance: PackedFloat64Array       ## [등급] = 한 등급 오를 확률 (최고 등급 칸은 없음)
-var ceiling: PackedInt64Array           ## [등급] = 천장. 이 횟수째 돌리기는 무조건 등급업 (최고 등급 칸은 없음)
+var ceiling: PackedInt64Array           ## [등급] = 천장. 이 횟수째 돌리기는 무조건 등급업 (최고 등급 칸은 없음). 0 = 천장 없음 (확률로만 오름)
 var roll_cost: PackedInt64Array         ## [등급] = 돌리기 1번 비용 (원)
 var fuel_cut_cap: float                 ## 기름값 절감 합의 상한
 var maint_cut_cap: float                ## 정비비 감소 합의 상한 (기름값과 따로, v7-bal)
@@ -972,8 +972,11 @@ static func _validate_setting(setting: Dictionary, max_star: int, stages: Array,
 			func(v): return v >= 1.0 and v == floorf(v)):
 		_check_not_decreasing(setting["lines_by_grade"], "setting.lines_by_grade", errs)
 	_check_list(setting, "setting", "up_chance", g - 1, per_step, errs, "0~1 사이여야 함", rate)
-	_check_list(setting, "setting", "ceiling", g - 1, per_step, errs, "1 이상의 정수여야 함",
-			func(v): return v >= 1.0 and v == floorf(v))
+	if _check_list(setting, "setting", "ceiling", g - 1, per_step, errs, "0(천장 없음) 이상의 정수여야 함",
+			func(v): return v >= 0.0 and v == floorf(v)) and typeof(setting.get("up_chance")) == TYPE_ARRAY and setting["up_chance"].size() == g - 1:
+		for k in g - 1:   # 천장도 없고 확률도 0이면 그 등급에서 영영 못 오름
+			if float(setting["ceiling"][k]) == 0.0 and _is_number(setting["up_chance"][k]) and float(setting["up_chance"][k]) <= 0.0:
+				errs.append("setting.ceiling[%d] = 0 (천장 없음)인데 up_chance[%d]도 0 → 그 등급에서 못 오름" % [k, k])
 	if _check_list(setting, "setting", "roll_cost", g, per_grade, errs, "0 이상의 정수여야 함", whole):
 		_check_not_decreasing(setting["roll_cost"], "setting.roll_cost", errs)
 	_check_number(setting, "setting", "fuel_cut_cap", errs, "0~1 사이여야 함", rate)

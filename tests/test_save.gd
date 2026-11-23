@@ -67,7 +67,7 @@ func _sample_state() -> GameState:
 	box["pending"] = { "grade": 3, "lines": [{ "option": "cargo", "grade": 3 }, { "option": "cargo", "grade": 2 }, { "option": "fuel_cut", "grade": 3 }] }
 	var ecu := t.part("ecu")
 	ecu["lines"] = [{ "option": "overboost", "grade": 0 }]
-	ecu["counters"] = [4, 0, 0, 0, 0]
+	ecu["counters"] = [0, 4, 0, 0, 0]   # 순정은 천장 없음 → 카운터 0 (스트리트 칸에 4)
 	var t2 := TruckState.new()
 	t2.star = 5
 	t2.lap_clock = 0.1
@@ -374,10 +374,10 @@ func test_settings_clamped() -> void:
 	check(not st.has("wing"), "모르는 부품(wing)을 안 버림")
 	var box: Dictionary = st["cargo_box"]
 	check_eq(box["lines"], [{ "option": "cargo", "grade": 0 }], "모르는 옵션·그 부품에 없는 옵션은 버리고 순정 줄 수 1까지 (앞에서부터), 옛 글자 줄 → 부품 등급 줄")
-	check_eq(box["counters"], [4, 0, 79, 499, 0], "카운터는 0 ~ 천장−1, 길이 5")
+	check_eq(box["counters"], [0, 0, 79, 499, 0], "카운터는 0 ~ 천장−1 (순정은 천장 없음 → 0), 길이 5")
 	check_eq(box["pending"], { "grade": 4, "lines": [{ "option": "speed", "grade": 4 }, { "option": "speed", "grade": 4 }, { "option": "speed", "grade": 2 }] },
 			"pending 등급 7 → 4, 줄 등급 9 → 4 (부품 등급까지), 등급 없는 줄은 버림, 줄 3까지")
-	check_eq([st["ecu"]["grade"], st["ecu"]["counters"], st["ecu"]["pending"]], [0, [2, 0, 0, 0, 0], null], "ECU 등급 −1 → 0, 빠진 pending → null")
+	check_eq([st["ecu"]["grade"], st["ecu"]["counters"], st["ecu"]["pending"]], [0, [0, 0, 0, 0, 0], null], "ECU 등급 −1 → 0, 순정 카운터 2.7 → 0 (천장 없음), 빠진 pending → null")
 	# 모양이 틀리면 깨진 저장
 	var bad_cases := [
 		["boost_lap", "yes"],
