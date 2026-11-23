@@ -1,0 +1,208 @@
+{
+  "version": 19.0,
+  "saved_at_utc": "2026-11-22T12:13:45",
+  "money": "20815077",
+  "spares": 0.0,
+  "spare_drop_carry": 0.052056,
+  "trucks": [
+    {
+      "star": 9.0,
+      "lap_clock": 52.309330299579415,
+      "lap_delivered": 13.0,
+      "boost_lap": false,
+      "lap_cargo": 25.0,
+      "route": "auto",
+      "lap_route": "",
+      "wrap": "",
+      "success_count": 9.0,
+      "fail_count": 0.0,
+      "destroy_count": 0.0,
+      "settings": {
+        "cargo_box": {
+          "grade": 2.0,
+          "lines": [
+            "fuel_cut",
+            "junk_radio",
+            "junk_gloss"
+          ],
+          "counters": [
+            0.0,
+            0.0,
+            5.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        },
+        "ecu": {
+          "grade": 2.0,
+          "lines": [
+            "junk_ride",
+            "junk_cupholder",
+            "speed"
+          ],
+          "counters": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        },
+        "tire": {
+          "grade": 0.0,
+          "lines": [],
+          "counters": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        },
+        "turbo": {
+          "grade": 0.0,
+          "lines": [],
+          "counters": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        },
+        "side_step": {
+          "grade": 0.0,
+          "lines": [],
+          "counters": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        }
+      }
+    }
+  ],
+  "parts_rolled": {
+    "cargo_box": true,
+    "ecu": true
+  },
+  "milestones_done": [],
+  "abilities": {
+    "kind": 30.0,
+    "nego": 5.0
+  },
+  "weekly_week": 2963.0,
+  "weekly_parcels": 19656.0,
+  "weekly_done": false,
+  "rush_enabled": true,
+  "rush_next": 187.29931353591385,
+  "rush_ring": 0.0,
+  "rush_left": 0.0,
+  "long_laps": 0.0,
+  "long_unlocked": false,
+  "contracts": [],
+  "contract_carry": 0.0,
+  "today_contract": 0.0,
+  "depot_upgrades": {
+    "sort": 5.0,
+    "zone": 5.0,
+    "box": 5.0
+  },
+  "wraps": [
+    "rookie"
+  ],
+  "stats": {
+    "money_earned": 48393111.0,
+    "seconds_on": 610.7166666666546,
+    "best_star": 9.0,
+    "tips": 1417.0
+  },
+  "junk_seen": {
+    "junk_cupholder/1": 5.0,
+    "junk_ride/1": 2.0,
+    "junk_scent/1": 1.0,
+    "junk_radio/1": 2.0,
+    "junk_radio/2": 4.0,
+    "junk_gloss/2": 2.0,
+    "junk_cupholder/2": 4.0,
+    "junk_ride/2": 6.0,
+    "junk_gloss/1": 3.0
+  },
+  "junk_triples": [],
+  "achievements_done": [
+    "first_parcel",
+    "parcels_100",
+    "first_ability",
+    "first_roll",
+    "first_junk",
+    "first_upgrade",
+    "tutorial_done",
+    "parcels_10k"
+  ],
+  "chapter_firsts": {
+
+  },
+  "master_unlocked": false,
+  "master_bonus": "",
+  "company_stage": 0.0,
+  "today_day": 20744.0,
+  "today_sales": 22014477.0,
+  "today_staff": 0.0,
+  "today_tax": 0.0,
+  "rank_first_done": false,
+  "chapter_week": -1.0,
+  "premium_spares": 0.0,
+  "use_premium": false,
+  "visitor_day": -1.0,
+  "insurer_event": "",
+  "insured_day": -1.0,
+  "visit_week": -1.0,
+  "visit_who": "",
+  "visit_weekday": -1.0,
+  "visit_status": "",
+  "visit_cooldown": {
+
+  },
+  "visit_cards": [],
+  "fuel_due": 17166.0,
+  "fuel_debt": 0.0,
+  "fuel_laps": 1.0,
+  "rush_route": 0.0,
+  "load_ready_at": 0.0,
+  "load_laps": 0.0,
+  "load_bonus": 0.0,
+  "scratch_day": -1.0,
+  "start_day": 20738.0,
+  "driver_level": 30.0,
+  "driver_xp": 2011.0,
+  "ability_points": 35.0,
+  "reputation": 0.0,
+  "warehouse_level": 3.0,
+  "night_level": 4.0,
+  "quest_index": 26.0,
+  "parcels_total": 19656.0,
+  "setting_rolls": 18.0,
+  "spares_bought": 0.0,
+  "quest_id": "star_10",
+  "debug_off_seconds": 68400,
+  "debug_summary": {
+    "persona": "p2b",
+    "day": 7,
+    "chapter": 1,
+    "chapter_id": "rural",
+    "rank": 0,
+    "star": 9,
+    "trucks": 1,
+    "money": 20815077,
+    "hourly_net": 2596178.895553917,
+    "on_hours": 15.0,
+    "driver_level": 30
+  }
+}

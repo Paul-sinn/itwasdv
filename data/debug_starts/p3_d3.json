@@ -1,0 +1,245 @@
+{
+  "version": 19.0,
+  "saved_at_utc": "2026-11-22T17:18:43",
+  "money": "10481008",
+  "spares": 2.0,
+  "spare_drop_carry": 0.1248,
+  "trucks": [
+    {
+      "star": 16.0,
+      "lap_clock": 35.494093404399365,
+      "lap_delivered": 30.0,
+      "boost_lap": false,
+      "lap_cargo": 50.0,
+      "route": "auto",
+      "lap_route": "",
+      "wrap": "",
+      "success_count": 16.0,
+      "fail_count": 18.0,
+      "destroy_count": 0.0,
+      "settings": {
+        "cargo_box": {
+          "grade": 3.0,
+          "lines": [
+            "junk_scent",
+            "speed",
+            "speed"
+          ],
+          "counters": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        },
+        "ecu": {
+          "grade": 2.0,
+          "lines": [
+            "junk_radio",
+            "junk_radio",
+            "junk_ride"
+          ],
+          "counters": [
+            0.0,
+            0.0,
+            21.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        },
+        "tire": {
+          "grade": 2.0,
+          "lines": [
+            "speed",
+            "junk_cupholder",
+            "junk_scent"
+          ],
+          "counters": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        },
+        "turbo": {
+          "grade": 2.0,
+          "lines": [
+            "junk_ride",
+            "junk_ride",
+            "junk_cupholder"
+          ],
+          "counters": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        },
+        "side_step": {
+          "grade": 2.0,
+          "lines": [
+            "city_fare",
+            "junk_radio",
+            "speed"
+          ],
+          "counters": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        }
+      }
+    }
+  ],
+  "parts_rolled": {
+    "cargo_box": true,
+    "ecu": true,
+    "tire": true,
+    "side_step": true,
+    "turbo": true
+  },
+  "milestones_done": [
+    10.0,
+    15.0
+  ],
+  "abilities": {
+    "kind": 30.0,
+    "nego": 20.0,
+    "unload": 9.0
+  },
+  "weekly_week": 2963.0,
+  "weekly_parcels": 74221.0,
+  "weekly_done": true,
+  "rush_enabled": true,
+  "rush_next": 16.841393429785967,
+  "rush_ring": 0.0,
+  "rush_left": 0.0,
+  "long_laps": 0.0,
+  "long_unlocked": true,
+  "contracts": [
+    796916.0
+  ],
+  "contract_carry": 0.09999999982301232,
+  "today_contract": 2769283.0,
+  "depot_upgrades": {
+    "sort": 5.0,
+    "zone": 5.0,
+    "box": 5.0
+  },
+  "wraps": [
+    "rookie"
+  ],
+  "stats": {
+    "money_earned": 277497120.0,
+    "seconds_on": 2720.833333333532,
+    "best_star": 16.0,
+    "tips": 8638.0
+  },
+  "junk_seen": {
+    "junk_cupholder/0": 1.0,
+    "junk_ride/1": 7.0,
+    "junk_radio/1": 17.0,
+    "junk_gloss/1": 16.0,
+    "junk_radio/2": 21.0,
+    "junk_ride/0": 1.0,
+    "junk_cupholder/1": 18.0,
+    "junk_scent/1": 10.0,
+    "junk_ride/2": 10.0,
+    "junk_scent/2": 12.0,
+    "junk_gloss/2": 18.0,
+    "junk_gloss/0": 2.0,
+    "junk_scent/0": 2.0,
+    "junk_radio/0": 1.0,
+    "junk_cupholder/2": 10.0,
+    "junk_scent/3": 1.0
+  },
+  "junk_triples": [
+    "junk_scent/2"
+  ],
+  "achievements_done": [
+    "first_parcel",
+    "first_ability",
+    "first_roll",
+    "first_junk",
+    "first_upgrade",
+    "parcels_100",
+    "tutorial_done",
+    "parcels_10k",
+    "junk_triple",
+    "found_agency",
+    "junk_book_15",
+    "star_10",
+    "setting_racing",
+    "level_max",
+    "star_15"
+  ],
+  "chapter_firsts": {
+
+  },
+  "master_unlocked": true,
+  "master_bonus": "",
+  "company_stage": 1.0,
+  "today_day": 20740.0,
+  "today_sales": 212618885.0,
+  "today_staff": 0.0,
+  "today_tax": 6383465.0,
+  "rank_first_done": false,
+  "chapter_week": 2963.0,
+  "premium_spares": 0.0,
+  "use_premium": false,
+  "visitor_day": -1.0,
+  "insurer_event": "",
+  "insured_day": -1.0,
+  "visit_week": 2963.0,
+  "visit_who": "master",
+  "visit_weekday": 5.0,
+  "visit_status": "",
+  "visit_cooldown": {
+    "master": 2967.0
+  },
+  "visit_cards": [],
+  "fuel_due": 128914.0,
+  "fuel_debt": 0.0,
+  "fuel_laps": 2.0,
+  "rush_route": 0.0,
+  "load_ready_at": 0.0,
+  "load_laps": 0.0,
+  "load_bonus": 0.0,
+  "scratch_day": -1.0,
+  "start_day": 20738.0,
+  "driver_level": 50.0,
+  "driver_xp": 0.0,
+  "ability_points": 59.0,
+  "reputation": 354098.0,
+  "warehouse_level": 4.0,
+  "night_level": 4.0,
+  "quest_index": 34.0,
+  "parcels_total": 74221.0,
+  "setting_rolls": 106.0,
+  "spares_bought": 1.0,
+  "quest_id": "star_18",
+  "debug_off_seconds": 50400,
+  "debug_summary": {
+    "persona": "p3",
+    "day": 3,
+    "chapter": 2,
+    "chapter_id": "suburb",
+    "rank": 5,
+    "star": 16,
+    "trucks": 1,
+    "money": 10481008,
+    "hourly_net": 16387393.267273664,
+    "on_hours": 30.0,
+    "driver_level": 50
+  }
+}

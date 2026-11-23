@@ -17,6 +17,14 @@
 ##   봉투(NPC 창 열고 닫음, 보험 안 듦, 복권 안 긁음) → 강화(가장 낮은 트럭, 퍼질 수 있는데 스페어가 없으면 스페어부터)
 ##   달리는 중 급송 벨 → 받음. 노선은 자동(기본) 그대로. 미니게임은 안 함
 ##   sim과 다른 점: 방문 날까지 돈을 모으지 않음, 급송을 다 받음(sim 50%), 세팅 고르기는 등급으로만 (값 비교 안 함)
+## v11 C10 페르소나 (--persona=p1|p2a|p2b|p3, 지시서 v11 C10 [초안]): 요일별 켜 둔 시간·살펴보는 때·돈 쓰는 법만 바꿈 (그 밖은 위 유저 그대로, 미니게임 안 함)
+##   p1 대학생: 월·수·금 2시간, 나머지 4시간. 켤 때 + 25분마다 + 끄기 1분 전
+##   p2a 직장인(켜 두고 출근): 매일 20시간 켜 둠, 마지막 1시간(저녁)만 10분마다 살펴봄
+##   p2b 직장인(주말 몰아서): 평일 1시간 (켤 때·끄기 1분 전만, 능력치·전화·봉투만 = 돈은 모음), 주말 5시간 30분마다
+##   p3 게이머: 매일 10시간, 5분마다. 보조 트럭을 지금 살 수 있으면 트럭 값을 모음 (+18부터는 강화를 멈춤)
+##   시작 저장 (--snap=1,3,7,14,21,30): N일을 다 보낸 다음 날 아침 켜기 직전 저장을 data/debug_starts/<페르소나>_d<N>.json으로
+##   (+ "debug_off_seconds" = 그 밤 꺼 둔 초, "debug_summary" = 단계·장·시간당 등 요약. 불러오기는 Save.load_debug_start).
+##   달력은 오늘보다 앞 월요일 9시에서 시작 (저장 날짜가 미래가 되지 않게)
 extends SceneTree
 
 const MAIN_SCENE := "res://scenes/main.tscn"
@@ -42,7 +50,7 @@ const TEST_SAVE := "user://test_qa_full.json"
 const TEST_SETTINGS := "user://test_qa_full_settings.cfg"
 const RUN_FILE := "user://test_qa_full_run.json"   ## --resume용: 멈춘 날까지의 기록
 ## 이어서 할 때 다시 읽는 기록 칸 (이 스크립트 변수 이름 그대로)
-const RUN_KEYS := ["day", "on_total", "money_last", "fund", "set_fund", "stages", "stage_order", "last_new", "gaps", "idle_from",
+const RUN_KEYS := ["day", "on_total", "money_last", "fund", "set_fund", "stages", "stage_order", "last_new", "gaps", "idle_from", "last_off", "last_summary",
 		"blocks", "block_keys", "routes_seen", "villages_seen", "counts", "ms", "now0", "sig_prev"]
 const DAY := 86400
 const SET_SHARE := 0.2        ## 번 돈 중 세팅 몫 (tune_sim SETTING_SHARE)
@@ -54,6 +62,15 @@ const GAP_LIMIT := 600.0      ## "할 일이 비는 구간" 기준 (켜 둔 게�
 const IDLE_LIMIT := 7200.0    ## 살펴봐도 누를 게 없는 상태가 이만큼(켜 둔 게임 초) 이어지면 막힌 곳
 const ABILITY_ORDER := ["kind", "nego", "unload"]   ## tune_sim 돈벌이 빌드
 const SAT := 5
+## v11 C10 페르소나: hours = 요일(월~일)별 켜 둔 시간, step = 살펴보는 간격(게임 초), from = 그날 처음 살펴보는 켜 둔 시간(시),
+## end = 끄기 1분 전에 한 번 더, hold = 그 요일엔 돈을 안 씀 (켤 때·끌 때만 살펴봄), payback = 살 수 있는 보조 트럭이 있으면 +18부터 강화를 멈춤
+const PERSONAS := {
+	"p1": { "hours": [2.0, 4.0, 2.0, 4.0, 2.0, 4.0, 4.0], "step": 1500.0, "end": true },
+	"p2a": { "hours": [20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 20.0], "step": 600.0, "from": 19.0 },
+	"p2b": { "hours": [1.0, 1.0, 1.0, 1.0, 1.0, 5.0, 5.0], "step": 1800.0, "end": true, "hold": [true, true, true, true, true, false, false] },
+	"p3": { "hours": [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0], "step": 300.0, "payback": true },
+}
+const SNAP_DIR := "res://data/debug_starts"
 
 
 ## 오류·경고를 모으는 기록기 (error_watch.gd와 달리 멈추지 않고 끝에 보고)
@@ -80,6 +97,10 @@ var hours := 2.5
 var max_days := 120
 var scale := 1500.0
 var resume := false
+var persona := ""             ## C10 --persona ("" = 가볍게 유저)
+var snaps: Array = []         ## C10 --snap 날 목록 (N일을 보낸 다음 날 아침 저장을 남김)
+var last_off := 0.0           ## 지난밤 꺼 둔 게임 초 (시작 저장의 debug_off_seconds)
+var last_summary := {}        ## 지난밤 끌 때 요약 (시작 저장의 debug_summary)
 var limit_ms := 560000
 var started_ms := 0
 var now0 := 0
@@ -126,11 +147,22 @@ func _run() -> void:
 			"days": max_days = int(kv[1])
 			"scale": scale = float(kv[1])
 			"limit": limit_ms = int(kv[1]) * 1000
+			"persona": persona = kv[1]
+			"snap": snaps = Array(kv[1].split(",")).map(func(x): return int(x))
+	if persona != "" and not PERSONAS.has(persona):
+		print("qa_full: 모르는 페르소나 %s (%s)" % [persona, PERSONAS.keys()])
+		quit(2)
+		return
 	started_ms = Time.get_ticks_msec()
 	TranslationServer.set_locale("ko")
 	(ScreenMode as Object).set("settings_path", TEST_SETTINGS)
 	b = Balance.load_file()
 	now0 = Time.get_unix_time_from_datetime_dict({ "year": 2026, "month": 11, "day": 23, "hour": 9, "minute": 0, "second": 0 })   # 월요일 9시 (현지)
+	if persona != "":   # 시작 저장은 오늘 불러오므로 달력을 오늘보다 앞으로: (max_days + 7)일 전 그 주 월요일 9시
+		var today := Time.get_unix_time_from_datetime_dict(Time.get_datetime_dict_from_system())
+		var start := today - (max_days + 7) * DAY
+		start -= Master.weekday(start) * DAY
+		now0 = start - posmod(start, DAY) + 9 * 3600
 	var before_ms := 0
 	if resume and FileAccess.file_exists(RUN_FILE):
 		var run = str_to_var(FileAccess.get_file_as_string(RUN_FILE))
@@ -143,9 +175,12 @@ func _run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 		Save.delete_file(TEST_SAVE)
 	started_ms -= before_ms   # 진짜 시간 합은 이어서 셈 (limit는 이번 실행만)
-	print("qa_full: 하루 %s시간 켜 둠, 최대 %d일, 배속 %s, 시작 요일 %d (0 = 월)" % [hours, max_days, scale, Master.weekday(now0)])
+	print("qa_full: %s, 최대 %d일, 배속 %s, 시작 요일 %d (0 = 월)%s" % ["페르소나 %s %s" % [persona, PERSONAS[persona]] if persona != "" else "하루 %s시간 켜 둠" % hours,
+			max_days, scale, Master.weekday(now0), ", 시작 저장 %s일 뒤" % [snaps] if not snaps.is_empty() else ""])
 	var run_start := Time.get_ticks_msec()
 	while day < max_days and not done and cut == "":
+		if snaps.has(day) and day > 0:
+			_snapshot()
 		var t := Time.get_ticks_msec()
 		await _launch()
 		ms["launch"] += Time.get_ticks_msec() - t
@@ -159,6 +194,8 @@ func _run() -> void:
 		if Time.get_ticks_msec() - run_start > limit_ms and day < max_days:
 			cut = "진짜 시간 %d초를 넘어 %d일째 밤에 멈춤 (--resume으로 이어서)" % [limit_ms / 1000, day]
 			_save_run()
+	if snaps.has(day) and day > 0 and not done and cut == "":   # 마지막 날 (--days = 마지막 --snap)
+		_snapshot()
 	if not done and cut == "":
 		cut = "최대 %d일 안에 도시 1위를 못 함" % max_days
 	_report()
@@ -190,15 +227,16 @@ func _launch() -> void:
 
 func _play_day() -> void:
 	on_t = 0.0
-	var next_look := 0.0
-	while on_t < hours * 3600.0:
+	var h_end := _hours_today() * 3600.0
+	var next_look := _first_look()
+	while on_t < h_end:
 		pass
 		if on_t >= next_look:
 			Engine.time_scale = 0.0
 			var t := Time.get_ticks_msec()
 			await _look()
 			ms["look"] += Time.get_ticks_msec() - t
-			next_look = on_t + (FIRST_STEP if on_total < FIRST_HOURS * 3600.0 else CHECK_STEP)
+			next_look = _next_look(h_end)
 			if done:
 				return
 		Engine.time_scale = scale
@@ -207,7 +245,7 @@ func _play_day() -> void:
 		var dt: float = m.get_process_delta_time()
 		on_t += dt
 		on_total += dt
-		if Rush.is_ringing(m.state) and m.view == m.View.DRIVE:
+		if Rush.is_ringing(m.state) and m.view == m.View.DRIVE and on_t >= _first_look() and not _holding():   # 페르소나는 보는 동안만 받음
 			Walk.click(self, m.town.rush_button.get_global_rect().get_center())
 			await process_frame
 			if not Rush.is_ringing(m.state):
@@ -220,6 +258,8 @@ func _play_day() -> void:
 ## 꺼 둠: 저장 → main 닫기 → 저장 시각을 (24 − hours)시간 앞으로 (다음에 띄우면 그만큼 꺼둔 동안)
 func _go_off() -> void:
 	Engine.time_scale = 0.0
+	last_off = (24.0 - _hours_today()) * 3600.0
+	last_summary = _summary()
 	m._save()
 	root.remove_child(m)
 	m.queue_free()
@@ -230,7 +270,7 @@ func _go_off() -> void:
 		_block("계산", "저장 파일을 못 읽음 (%d일째 밤)" % (day + 1))
 		cut = "저장 파일이 깨짐"
 		return
-	d["saved_at_utc"] = Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_system()) - int((24.0 - hours) * 3600.0))
+	d["saved_at_utc"] = Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_system()) - int(last_off))
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(d, "  ", false, true))
 	f.close()
@@ -251,6 +291,15 @@ func _look() -> void:
 		_block("계산", "켜 둔 10분 넘게 돈이 안 늘어남 (%d일째 켜 둔 %.1f시간, 번 돈 %d)" % [day + 1, on_t / 3600.0, earned])
 	look_last = on_t
 	var acted := 0
+	if _holding():   # p2b 평일: 돈은 모으고 능력치·전화·봉투만
+		acted += await _abilities()
+		acted += await _visitors()
+		if m.screen.mode == ScreenMode.Mode.FULL:
+			await _clear()
+			await Walk.to_small(self, m)
+		money_last = s.money - s.fuel_due
+		_progress()
+		return
 	acted += await _abilities()
 	acted += await _quest_buy()
 	acted += await _settings()
@@ -278,6 +327,56 @@ func _look() -> void:
 	if Quest.current(b, s).is_empty():
 		_stage("할 일 목록 끝")
 	_progress()
+
+
+## 오늘 켜 두는 시간 (페르소나면 요일별)
+func _hours_today() -> float:
+	return PERSONAS[persona]["hours"][Master.weekday(now0 + day * DAY)] if persona != "" else hours
+
+
+## 오늘 돈을 안 쓰는 날인가 (p2b 평일)
+func _holding() -> bool:
+	return persona != "" and PERSONAS[persona].get("hold", [false, false, false, false, false, false, false])[Master.weekday(now0 + day * DAY)]
+
+
+## 그날 처음 살펴보는 켜 둔 게임 초
+func _first_look() -> float:
+	return PERSONAS[persona].get("from", 0.0) * 3600.0 if persona != "" else 0.0
+
+
+## 방금 살펴본 뒤 다음에 살펴볼 켜 둔 게임 초 (h_end = 그날 끄는 때)
+func _next_look(h_end: float) -> float:
+	if persona == "":
+		return on_t + (FIRST_STEP if on_total < FIRST_HOURS * 3600.0 else CHECK_STEP)
+	var p: Dictionary = PERSONAS[persona]
+	var nxt := INF if _holding() else on_t + float(p["step"])
+	if p.get("end", false) and on_t < h_end - 60.0:
+		nxt = minf(nxt, h_end - 60.0)
+	return nxt
+
+
+## 끌 때 요약 (시작 저장 고르는 화면용): 페르소나·날·장·단계·트럭·돈·시간당 내 돈·켜 둔 시간 합
+func _summary() -> Dictionary:
+	var s: GameState = m.state
+	return { "persona": persona, "day": day + 1, "chapter": Company.chapter(s), "chapter_id": Company.chapter_id(b, s), "rank": Company.rank(b, s),
+			"star": s.truck(0).star, "trucks": s.trucks.size(), "money": s.money, "hourly_net": Company.hourly_net(b, s),
+			"on_hours": snappedf(on_total / 3600.0, 0.01), "driver_level": s.driver_level }
+
+
+## 시작 저장: 지금 시험 저장(지난밤 끈 그대로) + 꺼 둔 초 + 요약 → data/debug_starts/<페르소나>_d<보낸 날>.json
+func _snapshot() -> void:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path(TEST_SAVE)))
+	if typeof(d) != TYPE_DICTIONARY:
+		_block("계산", "시작 저장: 시험 저장을 못 읽음 (%d일 뒤)" % day)
+		return
+	d["debug_off_seconds"] = int(last_off)
+	d["debug_summary"] = last_summary
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SNAP_DIR))
+	var path := "%s/%s_d%d.json" % [SNAP_DIR, persona if persona != "" else "light", day]
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d, "  ", false, true))
+	f.close()
+	print("시작 저장: %s (%s)" % [path, last_summary])
 
 
 ## 강화에 쓸 수 있는 돈 = 돈 − 창업 자금 − 세팅 몫
@@ -511,6 +610,8 @@ func _enhance() -> int:
 				i = k
 		if i < 0:
 			break
+		if PERSONAS.get(persona, {}).get("payback", false) and s.truck(i).star >= 18 and Company.helper_price(b, s) >= 0:
+			break   # p3: 지금 살 수 있는 보조 트럭 값을 모음
 		var why := Enhance.block_reason(s, b, i)
 		if why == Enhance.Block.NO_SPARE:
 			if _budget() < b.spare_price or await _buy_spare() == 0:
