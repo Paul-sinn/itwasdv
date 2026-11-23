@@ -326,6 +326,8 @@ OFFICE_TRUCK_LINE,%s  +%d · 시간당 %s원,%s  +%d · ₩%s/h
 OFFICE_NO_HELPER,아직 보조 트럭이 없어요,No extra trucks yet
 OFFICE_BUY_HELPER,보조 트럭 사기 (%s원),Buy an extra truck (₩%s)
 OFFICE_HELPER_FULL,더 살 수 없어요,You can't buy any more
+HELPER_LOCK_SUBURB,창업하면 열려요,Opens when you found your agency
+HELPER_LOCK_DOWNTOWN,도시에서 열려요,Opens downtown
 RANK_LOCKED,%s 순위표 · 잠김,%s rankings · locked
 RANK_SCOPE_REGIONAL,지역,Regional
 RANK_SCOPE_NATIONAL,전국,National
@@ -345,6 +347,19 @@ RIVAL_6,해오름택배,Sunrise Parcel
 RIVAL_7,별빛로지스,Starlight Logis
 RIVAL_8,바람길물류,Windway Logistics
 RIVAL_9,번개특송,Lightning Courier
+RIVAL_SUBURB_0,골목택배,Alley Parcel
+RIVAL_SUBURB_1,푸른퀵,Blue Quick
+RIVAL_SUBURB_2,한울로지,Hanul Logis
+RIVAL_SUBURB_3,새벽특송,Dawn Express
+RIVAL_SUBURB_4,별빛배송,Starlight Delivery
+RIVAL_DOWNTOWN_0,시티원로지스,City One Logistics
+RIVAL_DOWNTOWN_1,메트로특송,Metro Express
+RIVAL_DOWNTOWN_2,도심익스프레스,Downtown Express
+RIVAL_DOWNTOWN_3,블루라인물류,Blue Line Logistics
+RIVAL_DOWNTOWN_4,스카이택배,Sky Parcel
+RIVAL_DOWNTOWN_5,그랜드특송,Grand Express
+RIVAL_DOWNTOWN_6,타워로지스,Tower Logis
+RIVAL_DOWNTOWN_7,하이라인물류,Highline Logistics
 BOOKS_HEAD,오늘 장부,Today's books
 BOOKS_SALES,매출 %s원,Sales ₩%s
 BOOKS_STAFF,직원 몫 −%s원,Staff share −₩%s
@@ -416,6 +431,16 @@ QUEST_TURBO_FIRST,첫 터보,First turbo
 QUEST_TURBO_FIRST_DESC,터보 세팅 한 번 돌리기,Roll a turbo setup once
 QUEST_CONTRACT_FIRST,첫 기업 계약,First business contract
 QUEST_CONTRACT_FIRST_DESC,회사 평판을 모아 기업 계약 1개 맺기,Build company reputation to sign 1 business contract
+QUEST_SUBURB_RANK3,주택가 3위,#3 in the suburbs
+QUEST_SUBURB_RANK3_DESC,시간당 매출로 주택가 택배사 3곳 앞지르기,Pass 3 suburban couriers in hourly sales
+QUEST_SUBURB_FIRST,주택가 1위,#1 in the suburbs
+QUEST_SUBURB_FIRST_DESC,시간당 매출로 주택가 택배사를 모두 앞지르기,Pass every suburban courier in hourly sales
+QUEST_GO_DOWNTOWN,도시 진출,Move downtown
+QUEST_GO_DOWNTOWN_DESC,사무실 [순위]에서 [도시 진출] 누르기,Press [Move downtown] under [Ranking] at the office
+QUEST_DOWNTOWN_RANK5,도시 5위,#5 downtown
+QUEST_DOWNTOWN_RANK5_DESC,시간당 매출로 도시 택배사 4곳 앞지르기,Pass 4 downtown couriers in hourly sales
+QUEST_DOWNTOWN_FIRST,도시 1위,#1 downtown
+QUEST_DOWNTOWN_FIRST_DESC,시간당 매출로 도시 택배사를 모두 앞지르기,Pass every downtown courier in hourly sales
 WRAP_NOTE,차체 색·무늬만 바뀌어요 (성능은 그대로),Changes only the truck's paint and pattern (no stat bonus)
 WRAP_BUY,%s원,₩%s
 WRAP_WEAR,입히기,Apply

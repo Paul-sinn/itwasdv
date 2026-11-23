@@ -22,8 +22,43 @@ const CHAPTER := 1
 
 
 ## 라이벌마다 순위표에 보이는 트럭 수 (v9c, rival_sales와 같은 순서. 표시용)
-static func rival_trucks(b: Balance) -> Array:
+## v11 C9: state를 넘기면 지금 장의 라이벌 (껍데기: 아직 json 하나)
+static func rival_trucks(b: Balance, state: GameState = null) -> Array:
 	return Array(b.rival_trucks)
+
+
+## v11 C9 장 번호 1~5 (= company_stage + 1): 1 시골 → 2 주택가 → 3 도시 → (업데이트) 4 전국 → 5 해외
+static func chapter(state: GameState) -> int:
+	return state.company_stage + 1
+
+
+## v11 C9 지금 장 id "rural" / "suburb" / "downtown" (json company.chapters[k].id). 껍데기
+static func chapter_id(b: Balance, state: GameState) -> String:
+	return "rural" if state.company_stage == GameState.SOLO else "suburb"
+
+
+## v11 C9 지금 장 라이벌의 번역 키 (rival_sales와 같은 순서, json chapters[k].rival_names). 1장은 빈 목록. 껍데기
+static func rival_names(b: Balance, state: GameState) -> Array:
+	var out := []
+	if state.company_stage >= GameState.AGENCY:
+		for k in b.rivals.size():
+			out.append("RIVAL_%d" % k)
+	return out
+
+
+## v11 C9 [도시 진출]을 누를 수 있나: 지금 장에서 1위를 한 적 있고 다음 장이 json에 있음. 껍데기
+static func can_advance(b: Balance, state: GameState) -> bool:
+	return false
+
+
+## v11 C9 다음 장으로 (돈 안 받음): 장 +1, chapter_week = 이번 주, 알림 { "type": "chapter_advance", "chapter": k }. 못 하면 false. 껍데기
+static func advance(b: Balance, state: GameState) -> bool:
+	return false
+
+
+## v11 C9 보조 트럭 잠김 이유 번역 키 ("" = 안 잠김): "HELPER_LOCK_<그 트럭이 열리는 장 id>", 다 샀으면 "OFFICE_HELPER_FULL". 껍데기
+static func helper_lock(b: Balance, state: GameState) -> String:
+	return ""
 
 
 ## 0 = 개인 기사, 1 = 대리점
@@ -177,7 +212,7 @@ static func check_first(state: GameState, b: Balance) -> void:
 static func ending(state: GameState, b: Balance) -> Dictionary:
 	var snap := state.rank_first_done and state.first_day >= 0
 	var day := state.first_day if snap else state.today_day
-	return { "chapter": CHAPTER, "done": state.rank_first_done,
+	return { "chapter": CHAPTER, "done": state.rank_first_done, "final_chapter": CHAPTER,
 			"my_sales": state.first_sales if snap else hourly_sales(b, state),
 			"top_rival_sales": state.first_rival if snap else _top_rival(b, state),
 			"days": maxi(0, day - state.start_day) if state.start_day >= 0 and day >= 0 else 0 }

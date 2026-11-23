@@ -92,7 +92,8 @@ static func speed_mult_at(b: Balance, s: GameState, i: int, star: int) -> float:
 
 ## 트럭 i의 이번 바퀴 노선 "town" / "city" / "long" (계산·화면 모두 이것). 장거리 바퀴가 아니면 회사 단계로:
 ## 개인 기사 = 동네, 대리점 = 시내 (창업하면 그 바퀴부터 시내: v7-bal 그대로)
-static func route_id(s: GameState, i: int) -> String:
+## v11 C9: b를 넘기면 지금 장의 노선 (chapters[k].route: "town" / "city" 주택가 / "downtown" 도시). 껍데기: 아직 b를 안 씀
+static func route_id(s: GameState, i: int, b: Balance = null) -> String:
 	if s.truck(i).lap_route == "long":
 		return "long"
 	return "city" if s.company_stage >= GameState.AGENCY else "town"
