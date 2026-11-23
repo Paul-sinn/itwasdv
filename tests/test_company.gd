@@ -418,7 +418,7 @@ func test_tire_maint_cut() -> void:
 	for k in 2000:
 		Setting.try_roll(rs, b, 0, "tire", rng)
 		var lines: Array = rs.truck(0).part("tire")["pending"]["lines"]
-		hits += lines.count("maint_cut")
+		hits += lines.filter(func(l): return Setting.line_option(l) == "maint_cut").size()
 		Setting.choose(rs, 0, "tire", false)
 	check(hits > 0, "타이어 2000번 돌려도 정비비 감소 없음")
 	note("타이어 2000번: 정비비 감소 줄 %d개" % hits)
@@ -541,7 +541,7 @@ func test_save() -> void:
 	check_eq([got.company_stage, got.today_day, got.today_sales, got.today_staff, got.today_tax, got.rank_first_done],
 			[1, 20408, 123456, 30000, 3700, true], "회사·오늘 집계·1위")
 	check_eq(got.trucks.map(func(t): return t.star), [18, 5, 0], "트럭 3대")
-	check_eq(got.truck(1).part("tire")["lines"], ["maint_cut"], "2호차 타이어 줄")
+	check_eq(got.truck(1).part("tire")["lines"], [{ "option": "maint_cut", "grade": 0 }], "2호차 타이어 줄 (옛 글자 줄 → 부품 등급 줄)")
 	check_eq(Company.today(got), Company.today(s), "today 같음")
 	# 형식 9 (회사 칸 없음) → 개인 기사·0·날짜 모름
 	var d9 := d.duplicate(true)

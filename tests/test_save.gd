@@ -62,11 +62,11 @@ func _sample_state() -> GameState:
 	t.lap_cargo = 22
 	var box := t.part("cargo_box")
 	box["grade"] = 2
-	box["lines"] = ["speed", "cargo", "junk_ride"]
+	box["lines"] = [{ "option": "speed", "grade": 2 }, { "option": "cargo", "grade": 1 }, { "option": "junk_ride", "grade": 1 }]   # v11 C11 줄 등급
 	box["counters"] = [0, 3, 12, 0, 0]
-	box["pending"] = { "grade": 3, "lines": ["cargo", "cargo", "fuel_cut"] }
+	box["pending"] = { "grade": 3, "lines": [{ "option": "cargo", "grade": 3 }, { "option": "cargo", "grade": 2 }, { "option": "fuel_cut", "grade": 3 }] }
 	var ecu := t.part("ecu")
-	ecu["lines"] = ["overboost"]
+	ecu["lines"] = [{ "option": "overboost", "grade": 0 }]
 	ecu["counters"] = [4, 0, 0, 0, 0]
 	var t2 := TruckState.new()
 	t2.star = 5
@@ -119,7 +119,7 @@ func test_write_then_read_same() -> void:
 	check_eq(t.boost_lap, true, "오버부스트 바퀴")
 	check_eq([t.lap_cargo, got.truck(1).lap_cargo], [22, 0], "지금 바퀴 건수 (트럭 1은 아직 안 굴림)")
 	check_eq(t.settings, s.truck(0).settings, "세팅 (pending 포함)")
-	check_eq(t.part("cargo_box")["pending"], { "grade": 3, "lines": ["cargo", "cargo", "fuel_cut"] }, "고르는 중인 새 상태")
+	check_eq(t.part("cargo_box")["pending"], { "grade": 3, "lines": [{ "option": "cargo", "grade": 3 }, { "option": "cargo", "grade": 2 }, { "option": "fuel_cut", "grade": 3 }] }, "고르는 중인 새 상태")
 	check_eq(t.part("ecu")["pending"], null, "ECU pending 없음")
 	check_eq(got.truck(1).settings, {}, "트럭 1 세팅 없음")
 	check_eq(_progress(got), _progress(s), "형식 5 칸 (레벨·창고·퀘스트 진행)")
@@ -363,7 +363,7 @@ func test_settings_clamped() -> void:
 	d["trucks"][0]["settings"] = {
 		"wing": { "grade": 1, "lines": ["speed"], "counters": [0, 0, 0, 0, 0], "pending": null },
 		"cargo_box": { "grade": 0, "lines": ["nitro", "engine_guard", "cargo", "speed", 5], "counters": [99, -5, 1000, 9999, 7, 5],
-				"pending": { "grade": 7, "lines": ["speed", "speed", "speed", "speed"] } },
+				"pending": { "grade": 7, "lines": [{ "option": "speed", "grade": 9 }, "speed", { "option": "speed", "grade": 2 }, { "option": "speed" }, "speed"] } },
 		"ecu": { "grade": -1, "lines": [], "counters": [2.7] },
 	}
 	var r := Save.from_dict(d, b)
@@ -373,9 +373,10 @@ func test_settings_clamped() -> void:
 	var st: Dictionary = r["state"].truck(0).settings
 	check(not st.has("wing"), "모르는 부품(wing)을 안 버림")
 	var box: Dictionary = st["cargo_box"]
-	check_eq(box["lines"], ["cargo"], "모르는 옵션·그 부품에 없는 옵션은 버리고 순정 줄 수 1까지 (앞에서부터)")
+	check_eq(box["lines"], [{ "option": "cargo", "grade": 0 }], "모르는 옵션·그 부품에 없는 옵션은 버리고 순정 줄 수 1까지 (앞에서부터), 옛 글자 줄 → 부품 등급 줄")
 	check_eq(box["counters"], [4, 0, 79, 499, 0], "카운터는 0 ~ 천장−1, 길이 5")
-	check_eq(box["pending"], { "grade": 4, "lines": ["speed", "speed", "speed"] }, "pending 등급 7 → 4, 줄 3까지")
+	check_eq(box["pending"], { "grade": 4, "lines": [{ "option": "speed", "grade": 4 }, { "option": "speed", "grade": 4 }, { "option": "speed", "grade": 2 }] },
+			"pending 등급 7 → 4, 줄 등급 9 → 4 (부품 등급까지), 등급 없는 줄은 버림, 줄 3까지")
 	check_eq([st["ecu"]["grade"], st["ecu"]["counters"], st["ecu"]["pending"]], [0, [2, 0, 0, 0, 0], null], "ECU 등급 −1 → 0, 빠진 pending → null")
 	# 모양이 틀리면 깨진 저장
 	var bad_cases := [

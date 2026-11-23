@@ -168,7 +168,7 @@ func test_average_rolls_to_street() -> void:
 
 ## v4 C1 ⑤: 옵션 뽑기 10만 줄이 option_chances와 1%p 안쪽, 순정·스트리트 ECU에서 engine_guard 0번
 func test_option_draws() -> void:
-	var b2 := _balance_with({ "up_chance": [0, 0, 0, 0], "ceiling": [1000000000, 1000000000, 1000000000, 1000000000] })
+	var b2 := _balance_with({ "up_chance": [0, 0, 0, 0], "ceiling": [1000000000, 1000000000, 1000000000, 1000000000], "line_keep_chance": 1.0 })   # 줄 등급은 test_line_grades
 	var rng := _rng(99)
 	for part in ["cargo_box", "ecu"]:
 		var chances := Setting.option_chances(b2, part, 2, _game(10))   # 개인 기사: 운임 두 개(v9c 대리점부터) 빠짐
@@ -182,7 +182,8 @@ func test_option_draws() -> void:
 		s.truck(0).part(part)["grade"] = 2
 		while lines < ROLLS:
 			Setting.try_roll(s, b2, 0, part, rng)
-			for op in s.truck(0).part(part)["pending"]["lines"]:
+			for line in s.truck(0).part(part)["pending"]["lines"]:
+				var op := Setting.line_option(line)
 				counts[op] = counts.get(op, 0) + 1
 				lines += 1
 			Setting.choose(s, 0, part, false)
@@ -254,7 +255,11 @@ func test_choose() -> void:
 	Setting.choose(s, 0, "cargo_box", true)   # pending 없음 → 아무 일 없음
 	check_eq([p["grade"], p["lines"]], [2, new_lines], "pending 없이 choose")
 	# 고른 줄이 효과에 들어감 (스포츠 수치로)
-	check_near(Setting.total(b, s.truck(0), "speed"), new_lines.count("speed") * 0.08, 1e-12, "고른 줄의 이동 속도 합")
+	var want := 0.0   # v11 C11: 줄마다 그 줄 등급 값
+	for line in new_lines:
+		if Setting.line_option(line) == "speed":
+			want += Setting.option_value(b, "speed", Setting.line_grade(line, 2))
+	check_near(Setting.total(b, s.truck(0), "speed"), want, 1e-12, "고른 줄의 이동 속도 합 (줄 등급 값)")
 
 
 ## v10c C2: 고르지 않고 10번 다시 돌리기 = 예전 것 고르고 돌리기 10번 (같은 씨앗: 돈·천장 카운터·결과·반환값)
@@ -436,3 +441,43 @@ func test_income_gain_pending() -> void:
 	var after := Setting.income_gain(s, b, 0, "ecu")
 	check(not after.has("new"), "고른 뒤 new 없음")
 	check_near(after["now"], g["new"], 1e-12, "고른 뒤 now = 고르기 전 new")
+
+
+## v11 C11 줄마다 등급: 첫째 줄은 늘 부품 등급, 둘째·셋째 줄은 line_keep_chance(0.15)로 부품 등급 아니면 한 단계 아래 (순정은 그대로).
+## 줄 옵션은 그 줄 등급 확률표에서, Setting.total은 줄 등급 값, 물음표 창용 line_grade_chances, 옛 글자 줄은 부품 등급
+func test_line_grades() -> void:
+	var keep := b.line_keep_chance
+	check_eq(keep, 0.15, "json line_keep_chance 0.15 (사용자 확정)")
+	check_eq([Setting.line_grade_chances(b, 3, 0), Setting.line_grade_chances(b, 3, 1), Setting.line_grade_chances(b, 3, 2), Setting.line_grade_chances(b, 0, 1)],
+			[{ 3: 1.0 }, { 3: keep, 2: 1.0 - keep }, { 3: keep, 2: 1.0 - keep }, { 0: 1.0 }], "물음표 창 확률: 첫째 줄 100%, 둘째·셋째 15% / 85%, 순정 그대로")
+	var b2 := _balance_with({ "up_chance": [0, 0, 0, 0], "ceiling": [1000000000, 1000000000, 1000000000, 1000000000] })
+	var s := _game(20)
+	s.money = 10 ** 15
+	var p := s.truck(0).part("cargo_box")
+	p["grade"] = 3
+	var rng := _rng(7)
+	var same := [0, 0, 0]
+	var bad := 0
+	var n := 20000
+	for k in n:
+		Setting.try_roll(s, b2, 0, "cargo_box", rng)
+		var lines: Array = p["pending"]["lines"]
+		for j in lines.size():
+			var lg := Setting.line_grade(lines[j], -1)
+			same[j] += 1 if lg == 3 else 0
+			if not (lg == 3 or (j > 0 and lg == 2)) or not Setting.option_chances(b2, "cargo_box", lg, s).has(Setting.line_option(lines[j])):
+				bad += 1
+		Setting.choose(s, 0, "cargo_box", false)
+	check_eq([same[0], bad], [n, 0], "첫째 줄은 늘 부품 등급, 줄 등급은 3 또는 2, 옵션은 그 줄 등급 표에서")
+	check_near(same[1] / float(n), keep, 0.01, "둘째 줄 부품 등급 비율")
+	check_near(same[2] / float(n), keep, 0.01, "셋째 줄 부품 등급 비율")
+	var t := s.truck(0)
+	p["lines"] = [{ "option": "speed", "grade": 3 }, { "option": "speed", "grade": 2 }, "speed"]   # 옛 글자 줄 = 부품 등급
+	check_near(Setting.total(b, t, "speed"), Setting.option_value(b, "speed", 3) * 2 + Setting.option_value(b, "speed", 2), 1e-12, "total = 줄 등급 값 합")
+	check_eq([Setting.line_option("speed"), Setting.line_grade("speed", 3), Setting.line_option({ "option": "cargo", "grade": 1 }), Setting.line_grade({ "option": "cargo", "grade": 1 }, 3)],
+			["speed", 3, "cargo", 1], "줄 읽기: 옛 글자 줄은 부품 등급")
+	var s0 := _game(20)
+	s0.money = 10 ** 15
+	Setting.try_roll(s0, b2, 0, "cargo_box", rng)
+	check(s0.truck(0).part("cargo_box")["pending"]["lines"].all(func(l): return Setting.line_grade(l, -1) == 0), "순정은 줄도 순정")
+	note("등급 3 %d번: 둘째 줄 부품 등급 %.3f, 셋째 줄 %.3f" % [n, same[1] / float(n), same[2] / float(n)])
