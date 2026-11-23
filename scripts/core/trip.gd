@@ -19,7 +19,8 @@
 ## v11 C7 짐 싣기 버프: state.load_laps > 0이면 내 트럭이 바퀴를 출발할 때 실을 건수를 cargo × (1 + load_bonus)로 굴리고 load_laps −1.
 ##   그 바퀴만 집이 늘어남. 평균 계산(시간당 수입·꺼둔 동안)에는 안 넣음 (잠깐 하는 보너스라)
 ## v6b 주간 배송 목표: 배송마다(꺼둔 동안은 합) Weekly.add_parcels
-## v7-bal 노선 (route_id, balance.json routes): 트럭마다 노선 하나. 지금은 회사 단계로만 (개인 기사 = 동네 "town", 대리점 = 시내 "city", 모든 트럭).
+## v7-bal 노선 (route_id, balance.json routes): 트럭마다 노선 하나. 장 기본 노선 (v11 C9 chapters[장].route: 시골 "town", 주택가 "city", 도시 "downtown",
+##   모든 트럭) 또는 장거리. 도시 바퀴는 주택가 노선 옵션(city_fare·연속 배송)을 그대로 씀.
 ##   단가 × price_mult (협상·팁·대형·VIP·급송은 그 단가 기준), 도로 길이 × road_mult,
 ##   한 바퀴 싣는 수 = 적재량 × stops_mult (소수는 바퀴마다 확률), 싣는 시간 × stops_mult (집이 는 만큼), 정차는 실은 건수만큼
 ## v7b 장거리: 대리점 + 그 트럭 +10이면 스위치(TruckState.route)로 "long". 바꾸면 다음 바퀴부터 (바퀴 출발 때 lap_route로 옮김).
@@ -87,16 +88,18 @@ static func speed_mult(b: Balance, s: GameState, i: int) -> float:
 
 ## 트럭 i가 단계 star일 때의 평소 속도 배수 (speed_mult에서 오버부스트를 뺀 것. v11 C6 정비소 "속도 ×1.90 → ×2.00")
 static func speed_mult_at(b: Balance, s: GameState, i: int, star: int) -> float:
-	return _speed_at(b, s.truck(i), star, route_id(s, i) == "long") / power(b, 0)
+	return _speed_at(b, s.truck(i), star, route_id(s, i, b) == "long") / power(b, 0)
 
 
-## 트럭 i의 이번 바퀴 노선 "town" / "city" / "long" (계산·화면 모두 이것). 장거리 바퀴가 아니면 회사 단계로:
-## 개인 기사 = 동네, 대리점 = 시내 (창업하면 그 바퀴부터 시내: v7-bal 그대로)
-## v11 C9: b를 넘기면 지금 장의 노선 (chapters[k].route: "town" / "city" 주택가 / "downtown" 도시). 껍데기: 아직 b를 안 씀
+## 트럭 i의 이번 바퀴 노선 "town" / "city" / "downtown" / "long" (계산·화면 모두 이것). 장거리 바퀴가 아니면 지금 장의 노선
+## (v11 C9 chapters[장].route: 1장 "town", 2장 주택가 "city", 3장 도시 "downtown". 창업·도시 진출하면 그 바퀴부터).
+## b를 안 넘기면 옛 화면 호환: 개인 기사 "town", 그 뒤는 "city" (U20에서 b를 넘김)
 static func route_id(s: GameState, i: int, b: Balance = null) -> String:
 	if s.truck(i).lap_route == "long":
 		return "long"
-	return "city" if s.company_stage >= GameState.AGENCY else "town"
+	if b == null:
+		return "city" if s.company_stage >= GameState.AGENCY else "town"
+	return b.chapters[s.company_stage]["route"]
 
 
 ## 트럭 i의 노선 스위치 "auto" / "city" / "long" (v9c. 새 트럭·옛 저장은 "auto". 스위치는 대리점부터)
@@ -444,7 +447,7 @@ static func _speed_at(b: Balance, t: TruckState, star: int, long := false) -> fl
 
 ## 트럭 i의 달리는 초 = 도로(× 노선 road_mult) ÷ 속도. 오버부스트가 걸린 바퀴는 ÷ overboost_mult (바퀴 내내 운전 속도 overboost_mult배)
 static func _drive_at(b: Balance, s: GameState, i: int, star: int, boosted: bool) -> float:
-	var drive: float = b.road_length * _route(b, s, i)["road_mult"] / _speed_at(b, s.truck(i), star, route_id(s, i) == "long")
+	var drive: float = b.road_length * _route(b, s, i)["road_mult"] / _speed_at(b, s.truck(i), star, route_id(s, i, b) == "long")
 	return drive / b.overboost_mult if boosted else drive
 
 
@@ -487,15 +490,16 @@ static func unload_left(b: Balance, s: GameState, i: int) -> float:
 
 
 ## 트럭 i의 배송 단가 = round(unit_price × 노선 price_mult × (1 + 노선 운임) × (1 + 협상) × (1 + 배송 구역))
-## 노선 운임(v9c) = 옵션 "<노선 id>_fare" 줄 합 (city_fare·long_fare. 동네는 그런 옵션이 없어 0)
+## 노선 운임(v9c) = 옵션 "<노선 id>_fare" 줄 합 (city_fare·long_fare. 동네는 그런 옵션이 없어 0, 도시는 주택가 운임 city_fare: v11 C9)
 static func _unit(b: Balance, s: GameState, i: int) -> int:
-	var fare := Setting.total(b, s.truck(i), route_id(s, i) + "_fare")
+	var r := route_id(s, i, b)
+	var fare := Setting.total(b, s.truck(i), ("city" if r == "downtown" else r) + "_fare")
 	return roundi(b.unit_price * _route(b, s, i)["price_mult"] * (1.0 + fare) * (1.0 + _ability(b, s, i, "nego")) * (1.0 + Upgrade.value(b, s, "zone")))
 
 
 ## 트럭 i의 노선 숫자 { price_mult, road_mult, stops_mult, boxes_per_stop, stop_time_mult, incidents }
 static func _route(b: Balance, s: GameState, i: int) -> Dictionary:
-	return b.routes[route_id(s, i)]
+	return b.routes[route_id(s, i, b)]
 
 
 ## 단가 × mult(대형·VIP·급송)인 배송 1건 돈. 기름값·정비비는 그 단가의 %
@@ -628,9 +632,9 @@ static func _start_lap(s: GameState, b: Balance, i: int, rng: RandomNumberGenera
 			events.append({ "type": "incident", "kind": kind, "seconds": incidents[kind]["seconds"] })
 
 
-## 트럭 i의 연속 배송 확률 = min(연속 배송 줄 합, 1). 시내 바퀴만 (동네·장거리 0)
+## 트럭 i의 연속 배송 확률 = min(연속 배송 줄 합, 1). 시내(주택가·도시) 바퀴만 (동네·장거리 0)
 static func _chain_chance(b: Balance, s: GameState, i: int) -> float:
-	return minf(Setting.total(b, s.truck(i), "chain"), 1.0) if route_id(s, i) == "city" else 0.0
+	return minf(Setting.total(b, s.truck(i), "chain"), 1.0) if route_id(s, i, b) in ["city", "downtown"] else 0.0
 
 
 ## 돌발 상황 확률에 곱하는 몫 = 1 − min(휴게소 패스 줄 합, rest_pass_cap)

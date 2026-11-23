@@ -403,9 +403,7 @@ func _ending_show(m: Node) -> void:
 	for r in Company.rival_sales(b, s):
 		top = maxf(top, r)
 	s.rank_first_done = true
-	s.first_day = s.today_day
-	s.first_sales = top * ENDING_SALES_X
-	s.first_rival = top
+	s.chapter_firsts[Company.chapter(s)] = { "day": s.today_day, "sales": top * ENDING_SALES_X, "rival": top }   # v11 C9 장마다 1위 순간
 	s.start_day = s.today_day - ENDING_DAYS
 	s.add_event({ "type": "rank_first" })
 	for i in 3:

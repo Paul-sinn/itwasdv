@@ -82,8 +82,8 @@ func test_json() -> void:
 	check_eq(b.rest_pass_cap, 0.6, "휴게소 패스 줄 합 최대 60%")
 	check_eq(b.routes["long"]["incidents"].keys(), ["flat", "drowsy"], "돌발 상황 순서")
 	check(b.routes["city"]["incidents"].is_empty() and b.routes["town"]["incidents"].is_empty(), "돌발 상황은 장거리만")
-	check_eq(Company.rival_trucks(b), [1, 1, 1, 2, 2, 2, 2, 3, 3, 3], "라이벌 트럭 수 (낮은 순위부터)")
-	check_eq(Company.rival_trucks(b).size(), b.rivals.size(), "라이벌 수와 같음")
+	check_eq(Company.rival_trucks(b), [1, 1, 1, 2, 2], "라이벌 트럭 수 (낮은 순위부터, state 없으면 2장 주택가: v11 C9)")
+	check_eq(Company.rival_trucks(b).size(), b.chapters[1]["rivals"].size(), "라이벌 수와 같음")
 	for c in [
 		[func(d): d["setting"]["options"]["chain"]["route"] = "moon", "setting.options.chain.route = moon"],
 		[func(d): d["setting"]["options"]["city_fare"]["after"] = "boss", "setting.options.city_fare.after = boss"],
@@ -92,9 +92,9 @@ func test_json() -> void:
 		[func(d): d["routes"]["long"]["incidents"]["flat"]["chance"] = 2, "routes.long.incidents.flat.chance = 2"],
 		[func(d): d["routes"]["long"]["incidents"]["drowsy"]["seconds"] = -1, "routes.long.incidents.drowsy.seconds = -1"],
 		[func(d): d["routes"]["long"]["incidents"] = [1], "routes.long.incidents 가 { } 묶음이 아님"],
-		[func(d): d["company"]["rival_trucks"] = [1, 2], "company.rival_trucks 길이"],
-		[func(d): d["company"]["rival_trucks"][0] = 0, "company.rival_trucks[0] = 0"],
-		[func(d): d["company"].erase("rival_trucks"), "company.rival_trucks"],
+		[func(d): d["company"]["chapters"][1]["rival_trucks"] = [1, 2], "company.chapters[1].rival_trucks 길이"],
+		[func(d): d["company"]["chapters"][1]["rival_trucks"][0] = 0, "company.chapters[1].rival_trucks[0] = 0"],
+		[func(d): d["company"]["chapters"][1].erase("rival_trucks"), "company.chapters[1].rival_trucks"],
 	]:
 		var d := real_balance_dict()
 		c[0].call(d)

@@ -40,7 +40,7 @@ static func week_bonus(state: GameState) -> String:
 ## 프레임마다(또는 켤 때) 부름. 켤 때는 Trip.apply_offline보다 먼저 (꺼둔 동안 배송이 새 주에 들어가게).
 ##   날짜가 바뀌면: 오늘 집계(GameState.today_*) 0 (처음이면 지금 집계 그대로 그날로. 켤 때 먼저 불러야 꺼둔 동안 번 것이 켠 날에)
 ##   주가 바뀌면: 주간 목표 0
-##   대리점인데 창업 주를 모르면 (옛 저장·tick 전 창업) 이번 주를 창업 주로 (v9 라이벌 성장, Company.rival_sales)
+##   대리점인데 장 시작 주를 모르면 (옛 저장·tick 전 창업) 이번 주를 그 주로 (v9 라이벌 성장, Company.rival_sales, v11 C9 chapter_week)
 ##   +10을 이미 넘었는데 안 열렸으면 (v6b 전 저장) 열고 { "type": "master_unlocked" }
 ##   끝에 Visitor.tick (주간 방문: 예고 전화·방문·놓침, state.active_bonus)
 static func tick(state: GameState, b: Balance, now_local: int, rng: RandomNumberGenerator) -> void:
@@ -49,8 +49,8 @@ static func tick(state: GameState, b: Balance, now_local: int, rng: RandomNumber
 	_roll_today(state, _day(now_local))
 	var week := week_index(now_local)
 	Weekly.roll_week(state, week)
-	if state.company_stage >= GameState.AGENCY and state.agency_week < 0:
-		state.agency_week = week
+	if state.company_stage >= GameState.AGENCY and state.chapter_week < 0:
+		state.chapter_week = week
 	check_unlock(state, b)
 	Visitor.tick(state, b, now_local, rng)
 

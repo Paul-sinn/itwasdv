@@ -471,6 +471,7 @@ func _agency_with_helpers(b: Balance, s: GameState, n: int) -> void:
 	if Company.stage(s) == 0:
 		s.money += Company.agency_price(b)
 		Company.found(b, s)
+	b.chapters[s.company_stage]["helpers"] = maxi(b.chapters[s.company_stage]["helpers"], n)   # 시험 준비: v11 C9 장별 보조 트럭 수 위로
 	while Company.helper_count(s) < n:
 		s.money += Company.helper_price(b, s)
 		Company.buy_helper(b, s)

@@ -206,11 +206,11 @@ func _wobble_rank(b: Balance) -> void:
 	Company.found(mb, s)
 	await _frames(2)
 	var mine := Company.hourly_sales(mb, s)
-	var mid: int = mb.rivals.size() / 2
+	var mid: int = mb.chapters[1]["rivals"].size() / 2
 	var base := PackedFloat64Array()   # 시험 안에서만: 10%씩 벌어진 라이벌, 가운데가 내 매출 (흔들림 ±2%로는 순서가 안 바뀜)
-	for k in mb.rivals.size():
+	for k in mb.chapters[1]["rivals"].size():
 		base.append(mine * pow(1.1, k - mid))
-	mb.rivals = base
+	mb.chapters[1]["rivals"] = base
 	await Walk.open_building(self, m, "office")
 	var o = m.panel.office
 	await Walk.open_tab(self, m, "office", "rank")
@@ -237,7 +237,7 @@ func _wobble_rank(b: Balance) -> void:
 		var next_text: String = o._rank_next.text
 		await _frames(2)   # 같은 주에 다시 그려도 그대로
 		var again: Array = o.rank_rows.map(func(l): return l.text)
-		if s.weekly_week - s.agency_week != wk or Company.rank(mb, s) != rank or rows != want_rows or next_text != want_next or again != rows:
+		if s.weekly_week - s.chapter_week != wk or Company.rank(mb, s) != rank or rows != want_rows or next_text != want_next or again != rows:
 			bad.append("%d주: 순위 %d (계산 %d), 줄 %s ≠ %s, '%s' ≠ '%s'" % [wk, rank, Company.rank(mb, s), rows, want_rows, next_text, want_next])
 		ranks[rank] = next_text
 	_report(bad.is_empty() and ranks.size() >= 2 and o.is_visible_in_tree(),

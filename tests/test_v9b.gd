@@ -78,7 +78,7 @@ func test_json() -> void:
 		[func(x): x["company"]["rival_wobble"] = [0.02, 0.01], "최대가 최소 이상이어야 함"],
 		[func(x): x["company"]["rival_wobble"] = [0.01], "company.rival_wobble 길이가 1개"],
 		[func(x): x["company"]["rival_wobble"] = [0.01, 1.5], "company.rival_wobble[1] = 1.5"],
-		[func(x): x["company"]["rivals"] = [100.0, 103.0], "company.rivals[1] = 103"],   # 100 × 1.02 > 103 × 0.98: 순서가 바뀔 수 있음
+		[func(x): set_rivals(x, [100.0, 103.0]), "company.chapters[1].rivals[1] = 103"],   # 100 × 1.02 > 103 × 0.98: 순서가 바뀔 수 있음
 	]:
 		var dd := real_balance_dict()
 		c[0].call(dd)
@@ -273,17 +273,17 @@ func test_rival_wobble() -> void:
 	s.money = 10 ** 15
 	Master.tick(s, b, MON_1116 + 60, _rng(9))
 	check(Company.found(b, s), "창업")
-	var w0 := s.agency_week
+	var w0 := s.chapter_week
 	for k in b.rival_growth_weeks:   # 자라는 동안: 흔들림 없음
 		s.weekly_week = w0 + k
 		var left := b.rival_growth_weeks - k
 		var got := Company.rival_sales(b, s)
 		var same := true
-		for i in b.rivals.size():
-			same = same and absf(got[i] - b.rivals[i] / pow(1.0 + b.rival_growth, left)) < 1e-6
+		for i in b.chapters[1]["rivals"].size():
+			same = same and absf(got[i] - b.chapters[1]["rivals"][i] / pow(1.0 + b.rival_growth, left)) < 1e-6
 		check(same, "창업 뒤 %d주: json ÷ (1 + 성장)^%d 그대로 (안 흔들림)" % [k, left])
 	var sums := PackedFloat64Array()
-	sums.resize(b.rivals.size())
+	sums.resize(b.chapters[1]["rivals"].size())
 	var plus := 0
 	var bad_range := 0
 	var bad_order := 0
@@ -293,10 +293,10 @@ func test_rival_wobble() -> void:
 		s.weekly_week = w0 + b.rival_growth_weeks + k
 		var got := Company.rival_sales(b, s)
 		var ratios := []
-		for i in b.rivals.size():
-			var x: float = got[i] / b.rivals[i] - 1.0
+		for i in b.chapters[1]["rivals"].size():
+			var x: float = got[i] / b.chapters[1]["rivals"][i] - 1.0
 			ratios.append(x)
-			sums[i] += got[i] / b.rivals[i]
+			sums[i] += got[i] / b.chapters[1]["rivals"][i]
 			plus += 1 if x > 0.0 else 0
 			if absf(x) < 0.01 - 1e-12 or absf(x) > 0.02 + 1e-12:
 				bad_range += 1
@@ -305,14 +305,14 @@ func test_rival_wobble() -> void:
 		if ratios.all(func(x): return absf(x - ratios[0]) < 1e-12):
 			all_same_weeks += 1
 	check_eq([bad_range, bad_order, all_same_weeks], [0, 0, 0], "다 자란 뒤 5000주: 크기 1~2% 밖, 순서 바뀜, 라이벌이 다 같은 주")
-	check_near(plus / float(weeks * b.rivals.size()), 0.5, 0.02, "오른 비율 약 반")
-	for i in b.rivals.size():
+	check_near(plus / float(weeks * b.chapters[1]["rivals"].size()), 0.5, 0.02, "오른 비율 약 반")
+	for i in b.chapters[1]["rivals"].size():
 		check_near(sums[i] / weeks, 1.0, 0.002, "라이벌 %d 평균 = 다 자란 값 (%.5f)" % [i, sums[i] / weeks])
 	s.weekly_week = w0 + 10
 	var a := Company.rival_sales(b, s)
 	var other := GameState.new_game()
 	other.company_stage = GameState.AGENCY
-	other.agency_week = w0 - 30
+	other.chapter_week = w0 - 30
 	other.weekly_week = w0 + 10
 	check_eq(Company.rival_sales(b, other), a, "같은 주 = 같은 값 (다른 게임·저장 없이)")
 	# 시뮬과 같은 식 (파이썬 tune_sim.rival_wobble(0.01, 0.02, 주, k)로 뽑은 값)
@@ -329,13 +329,12 @@ func test_rank_first_stays() -> void:
 	Company.found(b, s)
 	var mine := Company.hourly_sales(b, s)
 	var bt := _with(func(x):
-		x["company"]["rivals"] = [mine * 0.5, mine]   # 1위 라이벌 = 나와 같음 → 내려간 주엔 1위, 오른 주엔 2위
-		x["company"]["rival_trucks"] = [1, 1]
+		set_rivals(x, [mine * 0.5, mine])   # 1위 라이벌 = 나와 같음 → 내려간 주엔 1위, 오른 주엔 2위
 		x["company"]["rival_growth_weeks"] = 0)
 	var down := -1
 	var up := -1
 	for k in 50:
-		var w := s.agency_week + k
+		var w := s.chapter_week + k
 		if down < 0 and Company._wobble(bt, w, 1) < 0.0:
 			down = w
 		if up < 0 and down >= 0 and w > down and Company._wobble(bt, w, 1) > 0.0:

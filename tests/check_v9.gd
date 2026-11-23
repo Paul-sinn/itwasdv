@@ -571,12 +571,12 @@ func _rivals(b: Balance) -> void:
 		m.now_local_override = now + wk * 7 * DAY   # 꺼둔 주가 아니라 켠 채로 주가 바뀜
 		await _frames(3)
 		var got := Company.rival_sales(mb, s)
-		var ok: bool = got.size() == mb.rivals.size() and s.weekly_week - s.agency_week == wk
+		var ok: bool = got.size() == mb.chapters[1]["rivals"].size() and s.weekly_week - s.chapter_week == wk
 		for k in got.size():   # 기대값은 식으로 따로 셈. 다 자란 뒤(v9b)는 json × (1 ± rival_wobble 사이) (흔들림·순위는 check_v9b ④)
 			if wk < n:
-				ok = ok and is_equal_approx(got[k], mb.rivals[k] / pow(1.1, n - wk))
+				ok = ok and is_equal_approx(got[k], mb.chapters[1]["rivals"][k] / pow(1.1, n - wk))
 			else:
-				var w := absf(got[k] / mb.rivals[k] - 1.0)
+				var w := absf(got[k] / mb.chapters[1]["rivals"][k] - 1.0)
 				ok = ok and w >= mb.rival_wobble[0] - 1e-9 and w <= mb.rival_wobble[1] + 1e-9
 		var rows := _rival_rows_bad(o, got, Company.rival_trucks(mb))
 		if not ok or not rows.is_empty():

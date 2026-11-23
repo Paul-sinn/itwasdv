@@ -23,19 +23,18 @@ var use_premium: bool = false        ## [고급 스페어 쓰기] 켜짐: 퍼질
 var trucks: Array = []               ## TruckState들. 새 게임은 1대. 0 = 내 트럭, 1~ = 보조 트럭 (company.gd)
 
 # --- v7a 회사 (company.gd). 전부 저장 ---
-var company_stage: int = SOLO     ## 0 개인 기사, 1 대리점
+var company_stage: int = SOLO     ## 0 개인 기사, 1 대리점 (= 장 − 1, v11 C9: 2 = 3장 도시)
 var today_day: int = -1           ## 오늘 집계가 어느 날 것인가 (현지 날짜 번호, Master.tick). -1 = 아직 모름 → 첫 tick에서 그날로
 var today_sales: int = 0          ## 오늘 번 돈 (모든 트럭, 직원 몫·세금 떼기 전, 꺼둔 동안 포함)
 var today_staff: int = 0          ## 오늘 직원 몫
 var today_tax: int = 0            ## 오늘 세금
-var rank_first_done: bool = false ## 시내 1위 알림을 보냈나 (한 번만)
-var agency_week: int = -1         ## 대리점을 창업한 주 (Master.week_index, v9 라이벌 성장). -1 = 개인 기사 또는 모름 → Master.tick이 그 주로
+var rank_first_done: bool = false ## 어느 장이든 처음 1위 알림(rank_first)을 보냈나 (한 번만. 업적 "1위")
+var chapter_week: int = -1        ## 지금 장을 시작한 주 (창업·도시 진출, Master.week_index, v9 라이벌 성장·v11 C9). -1 = 개인 기사 또는 모름 → Master.tick이 그 주로
 
-# --- v11 C8 1장 엔딩 (Company.ending). 전부 저장 ---
+# --- v11 C8/C9 장 1위·엔딩 (Company.check_first·ending). 전부 저장 ---
 var start_day: int = -1           ## 처음 켠 날 (현지 날짜 번호, Master.tick이 처음 채움. 옛 저장은 다음에 켠 날)
-var first_day: int = -1           ## 처음 시내 1위가 된 날 (today_day. -1 = 아직 또는 모름)
-var first_sales: float = 0.0      ## 그때 내 시간당 매출 (Company.hourly_sales)
-var first_rival: float = 0.0      ## 그때 넘어선 가장 큰 라이벌 시간당 매출
+## 장(2~) → 그 장에서 처음 1위가 된 순간 { "day": today_day (−1 = 모름), "sales": 내 시간당 매출, "rival": 넘어선 가장 큰 라이벌 시간당 매출 }
+var chapter_firsts: Dictionary = {}
 
 # --- v7b 장거리 노선 (trip.gd). 전부 저장 ---
 var long_laps: int = 0            ## 장거리로 출발한 바퀴 수 (모든 트럭, 켜 둔 동안만. 퀘스트용)

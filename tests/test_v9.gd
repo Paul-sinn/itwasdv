@@ -64,12 +64,12 @@ func _agency(trucks: int = 1) -> GameState:
 ## 지시서 "옮길 숫자" (C2) + C3 시뮬 숫자 (_reports/balance_v9.md)
 func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq(real_balance_dict()["version"], "0.27", "json 0.27 (v11 C7)")
+	check_eq(real_balance_dict()["version"], "0.29", "json 0.29 (v11 C9 숫자 ②)")
 	check_eq(b.weekly_reward_hours, 6.0, "주간 보상 6시간치 (Q27-1)")
 	check_eq(b.setting_options["long_speed"]["values"], PackedFloat64Array([0.04, 0.065, 0.105, 0.17, 0.26]), "터보 장거리 속도 (Q28-2)")
 	check_eq(b.setting_options["unload_speed"]["values"], PackedFloat64Array([0.05, 0.08, 0.12, 0.2, 0.3]), "상하차 속도 5~30% (Q27-3)")
 	check_eq(Upgrade.IDS.map(func(id): return b.depot_upgrades[id]["per_level"]), [0.02, 0.06, 1.0], "물류센터 효과 원래 세기 (Q30-1)")
-	check_eq([b.rival_growth, b.rival_growth_weeks, b.rivals[-1]], [0.0275, 3, 61500000.0], "라이벌 (v9c C2: 다 자란 1위 6,150만, 주 2.75%, 3주 뒤 멈춤)")
+	check_eq([b.rival_growth, b.rival_growth_weeks, b.chapters[2]["rivals"][-1]], [0.0275, 3, 77290000.0], "라이벌 (v11 C9 안 D: 도시 1위 7,729만, 주 2.75%, 3주 뒤 멈춤)")
 	check_eq(Upgrade.IDS.map(func(id): return Array(b.depot_upgrades[id]["prices"])),
 			[[7500, 110000, 160000, 210000, 600000], [1700, 36000, 52000, 68000, 300000], [16000, 150000, 310000, 380000, 700000]],
 			"업그레이드 값 (C3: Lv1 본전 약 20분, Lv5는 열심히 첫 3시간 끝·가볍게 이틀째)")
@@ -151,16 +151,15 @@ func test_rival_growth() -> void:
 	var w0 := Master.week_index(MON_1116)
 	Master.tick(s, b, MON_1116 + 60, _rng(3))
 	check(Company.found(b, s), "창업")
-	check_eq(s.agency_week, w0, "창업 주 = 그 주")
+	check_eq(s.chapter_week, w0, "창업 주 = 그 주")
 	var mine := Company.hourly_sales(b, s)
 	var grow := func(d):
-		d["company"]["rivals"] = [mine * 1.2, mine * 1.3]
-		d["company"]["rival_trucks"] = [1, 1]
+		set_rivals(d, [mine * 1.2, mine * 1.3])
 		d["company"]["rival_growth"] = 0.1
 		d["company"]["rival_growth_weeks"] = 3
 		d["company"]["rival_wobble"] = [0.0, 0.0]   # 다 자란 뒤 오르락내리락(v9b)은 test_v9b.gd
 	var bg := _with(grow)
-	var at := func(k: int, left: int) -> float: return bg.rivals[k] / pow(1.1, left)
+	var at := func(k: int, left: int) -> float: return bg.chapters[1]["rivals"][k] / pow(1.1, left)
 	check_near(Company.rival_sales(bg, s)[1], at.call(1, 3), 1e-6, "창업 주: json ÷ 1.1^3")
 	check_eq(Company.rank(bg, s), 1, "창업 주: 0.90 / 0.98 → 1위")
 	Master.tick(s, bg, MON_1116 + WEEK + 60, _rng(3))
@@ -168,43 +167,43 @@ func test_rival_growth() -> void:
 	check_eq(Company.rank(bg, s), 2, "1주 뒤: 0.99 / 1.07 → 2위")
 	check_near(Company.next_gap(bg, s), at.call(1, 2) - mine, 1e-6, "다음 순위까지 = 자란 라이벌 − 나")
 	Master.tick(s, bg, MON_1116 + 3 * WEEK + 60, _rng(3))   # 사이 주는 안 켬
-	check_eq(Company.rival_sales(bg, s), bg.rivals, "꺼둔 주 포함 3주: json 값에 닿음")
+	check_eq(Company.rival_sales(bg, s), bg.chapters[1]["rivals"], "꺼둔 주 포함 3주: json 값에 닿음")
 	Master.tick(s, bg, MON_1116 + 8 * WEEK + 60, _rng(3))
 	var grown := Company.rival_sales(bg, s)
-	check_eq(grown, bg.rivals, "8주 뒤: json 값에서 멈춤 (더 안 자람)")
+	check_eq(grown, bg.chapters[1]["rivals"], "8주 뒤: json 값에서 멈춤 (더 안 자람)")
 	check_eq([Company.rank(bg, s), grown[0] < grown[1]], [3, true], "3위, 순서 그대로")
 	var late := _agency()
 	late.weekly_week = w0 + 8
-	late.agency_week = w0 + 8
+	late.chapter_week = w0 + 8
 	check_eq(Company.rank(bg, late), 1, "늦게 창업한 유저는 자기 창업 주부터 (같은 주에 1위)")
 	Company.check_first(s, bg)
 	check_eq([s.rank_first_done, _events(s, "rank_first").size()], [false, 0], "3위면 1위 알림 없음")
 	var flat := _with(func(d):
 		d["company"]["rival_growth_weeks"] = 0
 		d["company"]["rival_wobble"] = [0.0, 0.0])
-	check_eq(Company.rival_sales(flat, late), flat.rivals, "rival_growth_weeks 0: json 그대로 (성장 없음)")
+	check_eq(Company.rival_sales(flat, late), flat.chapters[1]["rivals"], "rival_growth_weeks 0: json 그대로 (성장 없음)")
 	Master.tick(s, bg, MON_1116 - 2 * WEEK, _rng(3))   # 시계가 창업 전으로
 	check_near(Company.rival_sales(bg, s)[0], at.call(0, 3), 1e-6, "시계가 창업 주보다 앞: 창업한 주 값")
-	check_near(Company.rival_sales(b, s)[0], b.rivals[0] / pow(1.0 + b.rival_growth, b.rival_growth_weeks), 1e-6, "진짜 json: 창업한 주 값")
+	check_near(Company.rival_sales(b, s)[0], b.chapters[1]["rivals"][0] / pow(1.0 + b.rival_growth, b.rival_growth_weeks), 1e-6, "진짜 json: 창업한 주 값")
 	# 창업 주를 모름: tick 전 창업·옛 저장 → 다음 tick의 주
 	var t := GameState.new_game()
 	t.money = 10 ** 15
 	Company.found(b, t)
-	check_eq(t.agency_week, -1, "tick 전 창업: 모름")
+	check_eq(t.chapter_week, -1, "tick 전 창업: 모름")
 	Master.tick(t, b, MON_1116 + 3 * WEEK, _rng(4))
-	check_eq(t.agency_week, w0 + 3, "다음 tick의 주로")
+	check_eq(t.chapter_week, w0 + 3, "다음 tick의 주로")
 	var solo := GameState.new_game()
 	Master.tick(solo, b, MON_1116, _rng(5))
-	check_eq([solo.agency_week, Company.rival_sales(bg, solo)], [-1, bg.rivals], "개인 기사: 창업 주 없음, 그대로")
+	check_eq([solo.chapter_week, Company.rival_sales(bg, solo)], [-1, PackedFloat64Array()], "개인 기사: 장 시작 주 없음, 라이벌 없음 (v11 C9 1장)")
 	# 저장 (형식 14 안): 왕복, 없으면(옛 저장) −1
 	var r := Save.from_dict(JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000))), b)
-	check_eq(r["state"].agency_week if r["state"] != null else null, w0, "창업 주 저장 왕복")
+	check_eq(r["state"].chapter_week if r["state"] != null else null, w0, "창업 주 저장 왕복")
 	var d := Save.to_dict(s, 1794000000)
-	d.erase("agency_week")
+	d.erase("chapter_week")
 	var old := Save.from_dict(d, b)
-	check_eq(old["state"].agency_week if old["state"] != null else null, -1, "창업 주가 없는 저장: −1 (다음 tick에서 채움)")
+	check_eq(old["state"].chapter_week if old["state"] != null else null, -1, "창업 주가 없는 저장: −1 (다음 tick에서 채움)")
 	var bad := Save.to_dict(s, 1794000000)
-	bad["agency_week"] = "지난주"
+	bad["chapter_week"] = "지난주"
 	check_eq(Save.from_dict(bad, b)["status"], Save.Status.BROKEN, "창업 주가 숫자가 아니면 깨진 저장")
 
 
