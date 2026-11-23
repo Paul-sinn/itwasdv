@@ -1,5 +1,5 @@
 {
-  "version": "0.29",
+  "version": "0.30",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -157,6 +157,7 @@
     "engine_guard_cap": 0.3,
     "overboost_mult": 2,
     "rest_pass_cap": 0.6,
+    "line_keep_chance": 0.15,
     "parts": {
       "cargo_box": {
         "unlock_star": 0,

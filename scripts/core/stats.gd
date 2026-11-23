@@ -58,13 +58,16 @@ static func note_star(state: GameState, star: int) -> void:
 
 ## 세팅 결과 하나 (등급 grade, 줄 lines)를 도감에 (Setting.try_roll)
 static func see_lines(b: Balance, state: GameState, grade: int, lines: Array) -> void:
-	for op in lines:
+	var ops := lines.map(func(l): return l["option"] if l is Dictionary else l)
+	for k in lines.size():
+		var op: String = ops[k]
 		if b.setting_options[op]["kind"] != "junk":
 			continue
-		var key := cell(op, grade)
+		var key := cell(op, lines[k]["grade"] if lines[k] is Dictionary else grade)   # v11 C11: 그 줄 등급 칸
 		state.junk_seen[key] = int(state.junk_seen.get(key, 0)) + 1
-		if lines.count(op) >= TRIPLE_LINES and not state.junk_triples.has(key):
-			state.junk_triples.append(key)
+		var triple := cell(op, grade)   # 세 줄이 같은 잡옵이면 부품 등급 칸
+		if ops.count(op) >= TRIPLE_LINES and not state.junk_triples.has(triple):
+			state.junk_triples.append(triple)
 
 
 ## 잡옵 도감 25칸 (json 옵션 순서의 잡옵 × 등급 0~4): [{ "option": id, "grade": int, "seen": int (0 = 안 본 칸), "triple": bool }]

@@ -21,7 +21,8 @@ var success_count: int = 0
 var fail_count: int = 0
 var destroy_count: int = 0
 
-## 부품 id → { "grade": int, "lines": Array(옵션 id), "counters": Array(등급별 int), "pending": null 또는 { "grade": int, "lines": Array } }
+## 부품 id → { "grade": int, "lines": Array(줄), "counters": Array(등급별 int), "pending": null 또는 { "grade": int, "lines": Array } }
+## 줄 = { "option": 옵션 id, "grade": 줄 등급 } (v11 C11. 옛 모양 옵션 id 글자도 받음 = 부품 등급 줄: Setting.line_option·line_grade)
 var settings: Dictionary = {}
 
 
@@ -35,7 +36,7 @@ func part(part_id: String) -> Dictionary:
 	return settings[part_id]
 
 
-## 지금 쓰는 줄 중 그 옵션인 줄마다 values[그 부품 등급]을 더한 값 (상한 적용 전). Setting.total과 같음.
+## 지금 쓰는 줄 중 그 옵션인 줄마다 values[그 줄 등급]을 더한 값 (상한 적용 전, v11 C11 줄 등급. 글자 줄은 부품 등급). Setting.total과 같음.
 ## enhance.gd가 setting.gd를 불러오면 서로 불러오는 고리가 생겨서 여기에 둔다.
 func option_total(b: Balance, option: String) -> float:
 	if not b.setting_options.has(option):
@@ -44,6 +45,9 @@ func option_total(b: Balance, option: String) -> float:
 	var sum := 0.0
 	for p in settings.values():
 		for line in p["lines"]:
-			if line == option:
+			if line is Dictionary:
+				if line["option"] == option:
+					sum += values[line["grade"]]
+			elif line == option:
 				sum += values[p["grade"]]
 	return sum

@@ -38,6 +38,8 @@
 ##            first_* 세 칸 → chapter_firsts { "장": { day, sales, rival } } (장마다 처음 1위 순간). 형식 18까지 1위였던 저장(rank_first_done)은
 ##            first_* 값을 2장(주택가) 1위로 (옛 대리점 = 2장, 출시 전이라 옛 "시내 1위"를 주택가 1위로 읽음 → [도시 진출]을 누를 수 있음).
 ##            장 번호가 2 ~ 장 수가 아니면 버리고, 묶음·숫자가 아니면 깨진 저장, 매출은 0 이상
+##   (형식 20) v11 C11 세팅 줄 = { "option": 옵션 id, "grade": 줄 등급 } (지금 줄·고르는 중 줄 모두). 형식 19까지의 글자 줄은 부품 등급 줄로 읽음.
+##            줄 등급은 0 ~ 부품 등급으로 자르고, 그 부품에 없는 옵션·모양이 틀린 줄은 버림
 ## 모르는 키는 버리고 범위 밖 값은 자른다. 음수 돈·스페어, 빠진 칸, 틀린 모양은 깨진 저장.
 ## 세팅: 모르는 부품·그 부품에 없는 옵션 id는 버리고, 등급·카운터는 범위로 자르고, 줄은 그 등급 줄 수까지 (앞에서부터).
 ## 형식 5 칸: 숫자가 아니면 깨진 저장, 숫자는 범위로 자름 (레벨 1~만렙, 경험치 0~다음 레벨 필요량−1, 창고·야간팀 1~표 끝,
@@ -83,14 +85,14 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 19  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 20  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
                             ## 13: 물류센터 업그레이드 (v8a) / 14: 주간 방문, 명장 요일·특별 NPC 날짜 지움 (v9)
                             ## 15: 노선 스위치 "auto"/"city"/"long" (v9c, 옛 스위치는 "auto") / 16: 주유소 기름값·외상·바퀴 (v11 C4)
                             ## 17: 미니게임 쿨타임·버프·지름길·복권 (v11 C7) / 18: 1장 엔딩 시작 날·1위 순간 (v11 C8)
-                            ## 19: 장 시작 주·장마다 1위 순간 (v11 C9)
+                            ## 19: 장 시작 주·장마다 1위 순간 (v11 C9) / 20: 세팅 줄마다 등급 { option, grade } (v11 C11)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -757,16 +759,19 @@ static func _settings_from(v, b: Balance):
 	return out
 
 
-## { grade, lines } → 등급은 0~최고로 자르고, 그 부품에 없는 옵션은 버리고, 줄은 그 등급 줄 수까지 (앞에서부터). 틀리면 null
+## { grade, lines } → 등급은 0~최고로 자르고, 그 부품에 없는 옵션은 버리고, 줄은 그 등급 줄 수까지 (앞에서부터). 틀리면 null.
+## 줄은 { option, grade } (형식 20, 줄 등급은 0~부품 등급으로 자름) 또는 옛 글자 (부품 등급 줄)
 static func _grade_lines_from(v, b: Balance, part: String):
 	if typeof(v) != TYPE_DICTIONARY or not _is_finite_number(v.get("grade")) or typeof(v.get("lines")) != TYPE_ARRAY:
 		return null
 	var grade := clampi(floori(v["grade"]), 0, Setting.max_grade(b))
 	var allowed: PackedStringArray = b.setting_parts[part]["options"]
 	var lines := []
-	for op in v["lines"]:
-		if typeof(op) == TYPE_STRING and allowed.has(op):
-			lines.append(op)
+	for line in v["lines"]:
+		if typeof(line) == TYPE_STRING and allowed.has(line):
+			lines.append({ "option": line, "grade": grade })
+		elif typeof(line) == TYPE_DICTIONARY and line.get("option") is String and allowed.has(line["option"]) and _is_finite_number(line.get("grade")):
+			lines.append({ "option": line["option"], "grade": clampi(floori(line["grade"]), 0, grade) })
 	return { "grade": grade, "lines": lines.slice(0, Setting.line_count(b, grade)) }
 
 
