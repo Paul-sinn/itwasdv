@@ -86,6 +86,7 @@ const NpcDialog = preload("res://scripts/ui/npc_dialog.gd")
 const MinigameDialog = preload("res://scripts/ui/minigame_dialog.gd")
 const Minigame = preload("res://scripts/core/minigame.gd")
 const EndingDialog = preload("res://scripts/ui/ending_dialog.gd")
+const PersonaDialog = preload("res://scripts/ui/persona_dialog.gd")
 const Guide = preload("res://scripts/ui/guide.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
@@ -152,6 +153,8 @@ var minigame: MinigameDialog ## v11 U17 미니게임 창 (짐 싣기·지름길�
 var ending: EndingDialog     ## v11 U19 1장 엔딩 창 (큰 화면 가운데)
 var guide: Guide             ## v11 U19 처음 10분 안내 (큰 화면 위, 클릭은 그대로 아래로)
 var guide_village := false   ## 처음 안내 "마을로 가기"를 했나 (마을 화면을 한 번 보면 true, 설정 파일)
+var persona: PersonaDialog   ## v11 U21 디버그 F7 "페르소나로 시작" 창 (큰 화면 가운데)
+var debug_starts_dir := "res://data/debug_starts/"   ## U21 시작 저장 폴더 (확인 스크립트는 시험 폴더로 바꿈)
 var ending_pending := 0      ## 처음 1위가 됐는데 아직 축하·엔딩 창을 못 띄운 장 (0 = 없음. 작은 창이었음 → 큰 화면을 열 때). U20: 2 = 주택가 1위, 3 = 도시 1위
 ## 편지봉투를 연 방문 (_letter_key). 같은 방문이면 느낌표를 끔. 저장 안 함 (껐다 켜면 그날 느낌표가 한 번 더 뜸)
 var _letter_read := ""
@@ -346,6 +349,13 @@ func _ready() -> void:
 	add_child(ending)
 	ending.close_pressed.connect(func(): ending.visible = false)
 
+	persona = PersonaDialog.new()
+	persona.visible = false
+	add_child(persona)
+	persona.picked.connect(_on_persona_picked)
+	persona.back_pressed.connect(_on_persona_back)
+	persona.close_pressed.connect(func(): persona.visible = false)
+
 	popup = ReturnPopup.new()
 	popup.visible = false
 	add_child(popup)
@@ -429,6 +439,7 @@ func _layout() -> void:
 		npc_dialog.visible = false   # 작게 하면 닫힘 (편지봉투는 그날 동안 남음)
 		minigame.visible = false     # 작게 하면 닫힘 (끝나기 전이면 아무것도 안 줌)
 		ending.visible = false       # 작게 하면 닫힘 (물류센터 [기록]에서 다시 볼 수 있음)
+		persona.visible = false
 	_debug_label.visible = full and OS.is_debug_build() and view != View.SHOP   # U7: 가게는 왼쪽 아래 대화창과 겹쳐서 숨김 (치트 키는 그대로)
 	village.set_hint(full and view == View.VILLAGE and not hint_seen)
 
@@ -553,6 +564,8 @@ func _process(delta: float) -> void:
 		_open_ending()
 	if ending.visible:
 		_center(ending)
+	if persona.visible:
+		_center(persona)
 	_show_guide()
 	if _measuring:
 		_measure_seconds += delta
@@ -1062,7 +1075,7 @@ func _show_guide() -> void:
 		guide_village = true
 		ScreenMode.save_value(HINT_SECTION, GUIDE_VILLAGE_KEY, true)
 	var st := guide_step()
-	var busy := not is_full() or (view == View.SHOP and panel.intro) or [popup, ending, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
+	var busy := not is_full() or (view == View.SHOP and panel.intro) or [popup, ending, persona, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
 	var r := Rect2()
 	if st != "" and not busy:
 		var shop := { "enhance": "car_center", "setting": "tuning", "ability": "depot" }
@@ -1408,7 +1421,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and is_full():   # Esc = 겹친 창부터 닫고, 없으면 한 단계 뒤로
 		get_viewport().set_input_as_handled()
-		for w: Control in [popup, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
+		for w: Control in [popup, persona, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
 			if w.visible:
 				w.visible = false
 				return
@@ -1428,6 +1441,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F4: _cheat_star_up()
 		KEY_F5: _cheat_break()
 		KEY_F6: _cheat_spare()
+		KEY_F7: _open_persona()
 		_: return
 	get_viewport().set_input_as_handled()
 
@@ -1446,6 +1460,76 @@ func open_building(id: String) -> void:
 		_layout()
 	else:
 		screen.enter_full()
+
+
+# ---------------- U21 디버그 "페르소나로 시작" (F7) ----------------
+
+## 시작 저장 목록 (debug_starts_dir의 <유저>_d<날>.json, 유저·날 순서). 요약 = 그 저장 상태의 값 (강화 단계·장 id·시간당 Company.hourly_net·가진 돈).
+## 파일 옮김이 없는 Save.from_dict로 읽음 (read_file은 깨진 파일을 옮겨서 res:// 시작 저장을 건드릴 수 있음). 안 읽히는 파일은 뺌
+func persona_entries() -> Array:
+	var out := []
+	var re := RegEx.create_from_string("^(.+)_d([0-9]+)[.]json$")
+	for f: String in DirAccess.get_files_at(debug_starts_dir):
+		var hit := re.search(f)
+		if hit == null:
+			continue
+		var path := debug_starts_dir.path_join(f)
+		var r := Save.from_dict(JSON.parse_string(FileAccess.get_file_as_string(path)), balance)
+		if r["status"] != Save.Status.OK:
+			continue
+		var s: GameState = r["state"]
+		out.append({ "persona": hit.get_string(1), "day": int(hit.get_string(2)), "path": path, "star": s.truck(TRUCK).star,
+				"chapter": Company.chapter_id(balance, s), "hourly": Company.hourly_net(balance, s), "money": s.money })
+	out.sort_custom(func(a, b): return a["persona"] < b["persona"] or (a["persona"] == b["persona"] and a["day"] < b["day"]))
+	return out
+
+
+## 내 저장 백업 (처음 페르소나로 바꿀 때 한 번만 만듦 → 여러 번 바꿔도 진짜 내 저장이 남음)
+func mine_path() -> String:
+	return save_path.get_basename() + "_mine.json"
+
+
+## F7: 창 열기 (작은 창이면 큰 화면으로)
+func _open_persona() -> void:
+	persona.open(persona_entries(), FileAccess.file_exists(mine_path()))
+	_fit(persona)
+	if not is_full():
+		screen.enter_full()
+
+
+## 날 버튼: 지금 저장 → 백업 (없을 때만) → Save.load_debug_start (저장 시각 = 지금 − 그 밤 꺼 둔 시간) → 다시 읽음 → 꺼 둔 동안 번 돈 창
+func _on_persona_picked(path: String) -> void:
+	_save()
+	if not FileAccess.file_exists(mine_path()) and FileAccess.file_exists(save_path):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(save_path), ProjectSettings.globalize_path(mine_path()))
+	if Save.load_debug_start(path, save_path, int(Time.get_unix_time_from_system())):
+		persona.visible = false
+		_reload_save()
+
+
+## [내 저장으로 돌아가기]: 백업을 저장 자리로 되돌리고 백업은 지움 → 다시 읽음 (페르소나로 논 동안은 꺼 둔 시간으로 침)
+func _on_persona_back() -> void:
+	if DirAccess.copy_absolute(ProjectSettings.globalize_path(mine_path()), ProjectSettings.globalize_path(save_path)) == OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(mine_path()))
+		persona.visible = false
+		_reload_save()
+
+
+## 저장 파일을 처음 켤 때처럼 다시 읽음 (상태·꺼 둔 동안 수익·복귀 창). 화면에 남은 이번 실행 값은 지움 (F3 처음부터와 같은 것들)
+func _reload_save() -> void:
+	state = GameState.new_game()
+	var notice := _load_save()
+	earned_total = 0
+	parcels_total = 0
+	spares_found = 0
+	incident_kinds = {}
+	ending_pending = 0
+	ending.visible = false
+	panel.clear_result()
+	panel.setting.clear_result()
+	popup.visible = false
+	_open_return_popup(notice)
+	_save()   # 꺼 둔 동안 수익을 넣었으니 바로 저장 (다시 켜도 두 번 안 받게)
 
 
 ## F1: 돈 + 지금 단계 1시간치

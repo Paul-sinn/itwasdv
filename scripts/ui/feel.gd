@@ -469,6 +469,7 @@ const COLOR_MINIGAME_CARD := Color(0.35, 0.30, 0.45)      ## 복권 뒷면
 # --- v11 U19: 1장 엔딩 창, 처음 10분 안내 (크기는 v0 패널 기준·안내는 큰 화면 글자 배수) [초안] ---
 const ENDING_TITLE_SIZE := 28
 const ENDING_BAR_HEIGHT := 14.0
+const PERSONA_LIST_HEIGHT := 420.0   ## U21 디버그 "페르소나로 시작" 창 날 버튼 목록 높이 (1배, 넘치면 굴림)
 const GUIDE_FONT_SIZE := 14
 const GUIDE_PAD := 6.0                     ## 안내 글 바탕 안쪽 여백
 const GUIDE_LINE := 2.0                    ## 빛나는 테두리 두께

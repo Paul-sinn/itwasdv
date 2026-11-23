@@ -67,7 +67,7 @@ LOAD_OLD_KEPT,"예전 버전 저장 파일은 이번 버전과 맞지 않아 새
 (The old file was kept as %s)"
 CHEAT_BREAK,F5 강제 퍼짐 → +%d (스페어 %d개),F5 forced blow-up → +%d (%d spares)
 CHEAT_SPARE,F6 스페어 엔진 +1 (%d개),F6 spare engine +1 (%d)
-DEBUG_KEYS,[디버그] F1 돈 · F2 %s배속(%s) · F3 처음부터 · F4 단계 +1 · F5 퍼짐 · F6 스페어 +1,[debug] F1 money · F2 ×%s speed (%s) · F3 restart · F4 +1 · F5 blow-up · F6 spare +1
+DEBUG_KEYS,[디버그] F1 돈 · F2 %s배속(%s) · F3 처음부터 · F4 단계 +1 · F5 퍼짐 · F6 스페어 +1 · F7 페르소나로 시작,[debug] F1 money · F2 ×%s speed (%s) · F3 restart · F4 +1 · F5 blow-up · F6 spare +1 · F7 start as a persona
 SETTING_ROLL,돌리기,Roll
 SETTING_ROLLING,돌리는 중…,Rolling…
 SETTING_PART_CARGO_BOX,적재함,Cargo
@@ -679,6 +679,19 @@ OFFICE_ADVANCE_YES,진출하기,Move
 OFFICE_ADVANCE_NO,취소,Cancel
 ROUTE_DOWNTOWN,도시,Downtown
 OFFICE_ROUTE_INCOME_DOWNTOWN,시간당 도시 %s원 · 장거리 %s원,Per hour: downtown ₩%s · long haul ₩%s
+PERSONA_TITLE,페르소나로 시작 (디버그),Start as a persona (debug)
+PERSONA_NONE,시작 저장이 없어요 (data/debug_starts),No start saves (data/debug_starts)
+PERSONA_BACK,내 저장으로 돌아가기,Back to my save
+PERSONA_CLOSE,닫기,Close
+PERSONA_DAY,%d일째 · +%d · %s · 시간당 %s원 · %s원,Day %d · +%d · %s · ₩%s/h · ₩%s
+PERSONA_P1,P1 대학생 (알바 주 3일),P1 Student (part-time 3 days a week)
+PERSONA_P2A,P2a 직장인 (켜 두고 출근),P2a Office worker (leaves it on)
+PERSONA_P2B,P2b 직장인 (주말 몰아서),P2b Office worker (weekends)
+PERSONA_P3,P3 진짜 게이머,P3 Hardcore gamer
+PERSONA_P4,P4 스트리머,P4 Streamer
+CHAPTER_RURAL,시골,Countryside
+CHAPTER_SUBURB,주택가,Suburbs
+CHAPTER_DOWNTOWN,도시,Downtown
 GUIDE_PARCEL,트럭이 첫 배달을 가요. 잠깐 지켜보세요,Your truck is making its first delivery. Watch for a moment
 GUIDE_VILLAGE,[마을로 가기]를 눌러 마을로 가 보세요,Press [To the village] to visit the village
 GUIDE_ENHANCE,정비소에서 엔진을 강화해 보세요,Upgrade your engine at the garage
