@@ -81,7 +81,7 @@ func open(info: Dictionary, chapter := 3) -> void:
 
 func retranslate() -> void:
 	_title.text = tr("ENDING_TITLE_%d" % _chapter)
-	_sub.text = tr("ENDING_SUB_%d" % _chapter)
+	_sub.text = Fmt.keep_words(tr("ENDING_SUB_%d" % _chapter))   # 낱말 중간에서 안 접히게
 	close_button.text = tr("ENDING_CONTINUE")
 	for i in LADDER.size():
 		var done: bool = LADDER[i][1] <= _chapter
@@ -105,7 +105,7 @@ func set_ui_scale(s: float) -> void:
 	_scale = s
 	if _box == null:
 		return
-	custom_minimum_size.x = Feel.SETTINGS_WIDTH * s
+	custom_minimum_size.x = Feel.ENDING_WIDTH * s
 	_style.set_border_width_all(maxi(1, int(roundf(Feel.PANEL_BORDER_DANGER * s))))
 	_style.set_corner_radius_all(int(roundf(Feel.PANEL_RADIUS * s)))
 	_style.set_content_margin_all(Feel.PANEL_PADDING * s)

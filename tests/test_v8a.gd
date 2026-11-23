@@ -249,6 +249,7 @@ func test_junk_book() -> void:
 	for op in d["setting"]["options"]:
 		if op != "junk_cupholder":
 			d["setting"]["options"][op]["weight"] = 0
+	d["setting"]["line_keep_chance"] = 1.0   # 세 줄 다 부품 등급 (줄 등급 칸은 아래 see_lines)
 	var bj: Balance = Balance.from_dict(d)
 	check(bj.is_ok(), "잡옵 하나만 남긴 숫자: %s" % ", ".join(bj.errors))
 	var r := GameState.new_game()
@@ -260,6 +261,10 @@ func test_junk_book() -> void:
 	check_eq([r.junk_seen, r.junk_triples], [{ key: 3 }, [key]], "결과 3줄 junk_cupholder → 본 3, 별 (고르기 전)")
 	Setting.choose(r, 0, "cargo_box", false)
 	check_eq(Stats.junk_book_count(r), 1, "예전 것을 골라도 칸은 그대로")
+	# v11 C11 줄마다 등급: 본 칸 = 그 줄 등급, 세 줄이 같은 잡옵이면 별은 부품 등급 칸
+	var q := GameState.new_game()
+	Stats.see_lines(b, q, 3, [{ "option": "junk_scent", "grade": 3 }, { "option": "junk_scent", "grade": 2 }, { "option": "junk_scent", "grade": 2 }])
+	check_eq([q.junk_seen, q.junk_triples], [{ "junk_scent/3": 1, "junk_scent/2": 2 }, ["junk_scent/3"]], "줄 등급 칸·별은 부품 등급")
 	# 업적: 별 1개 → junk_triple, 15칸 → junk_book_15
 	Achievement.check(r, b)
 	check(Achievement.is_done(r, "junk_triple"), "3줄 업적 안 됨")

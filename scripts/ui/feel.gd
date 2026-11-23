@@ -378,6 +378,15 @@ const SETTING_FLASH_ALPHA := 0.45     ## 등급업 번쩍임 처음 밝기 (등�
 const SETTING_FLASH_DURATION := 0.5
 const SETTING_COLUMN_GAP := 10        ## 고르는 화면 두 칸 사이
 const SETTING_BOX_PAD := 6.0          ## U9 고르는 박스 안 여백
+const SETTING_GRADE_LETTERS := ["D", "C", "B", "A", "S"]   ## v11 U22 등급 아이콘 글자 (순정 D → 프로토타입 S, SETTING_GRADE_COLORS와 같은 순서) [사용자 확정]
+const SETTING_ICON_SIZE := 13.0        ## U22 등급 아이콘 네모 한 변 (v0 패널 기준)
+const SETTING_ICON_GAP := 4.0          ## U22 아이콘과 글자 사이
+const SETTING_ICON_FONT := 10          ## U22 아이콘 안 글자
+const COLOR_SETTING_ICON_TEXT := Color(0.08, 0.08, 0.10)   ## U22 아이콘 글자 (밝은 등급 색 위)
+const SETTING_SPARKLE_SIZE := 16.0     ## U22 세 줄 전부 부품 등급 반짝임 별 크기 (v0 패널 기준) [초안]
+const SETTING_SPARKLE_SECONDS := 0.7   ## 반짝임 커졌다 사라지는 진짜 초 [초안]
+const COLOR_SETTING_SPARKLE := Color(1.0, 0.97, 0.75)
+const SETTING_ODDS_WIDTH := 320.0      ## U22 [?] 확률 창 폭 (v0 패널 기준)
 const COLOR_SETTING_BOX_BG := Color(1, 1, 1, 0.04)   ## U9 고르는 박스 바탕 (테두리는 패널 테두리 색, 마우스를 올리면 COLOR_STAR)
 
 # --- v5: 기사 레벨·다음 할 일·물류센터 ---
@@ -469,6 +478,7 @@ const COLOR_MINIGAME_CARD := Color(0.35, 0.30, 0.45)      ## 복권 뒷면
 # --- v11 U19: 1장 엔딩 창, 처음 10분 안내 (크기는 v0 패널 기준·안내는 큰 화면 글자 배수) [초안] ---
 const ENDING_TITLE_SIZE := 28
 const ENDING_BAR_HEIGHT := 14.0
+const ENDING_WIDTH := 420.0   ## 축하·엔딩 창 폭 (v0 패널 크기 기준, 설정 창 300보다 넓게: 긴 한국어 줄이 덜 접히게)
 const PERSONA_LIST_HEIGHT := 420.0   ## U21 디버그 "페르소나로 시작" 창 날 버튼 목록 높이 (1배, 넘치면 굴림)
 const GUIDE_FONT_SIZE := 14
 const GUIDE_PAD := 6.0                     ## 안내 글 바탕 안쪽 여백

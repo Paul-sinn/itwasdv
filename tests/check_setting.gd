@@ -9,6 +9,9 @@
 ## ⑨ 강화 칸의 퍼짐 확률 = Enhance.chances_for, 시간당 수입 = 세팅 반영 값
 ## ⑩ en에서도 탭이 뜨고 키·한글이 안 보임   ⑪ 잡옵 줄은 수치 없이 이름만, 회색
 ## v6-bal U1 ① ECU 오버부스트 설명에 "10" 없음 (ko·en)   ③ 적재함 한 바퀴 적재량: 21.6 → "21.6", 20 → "20"
+## v11 U22 ① 등급 아이콘: 부품 제목·줄마다·고르는 박스 제목 왼쪽에 등급 색 네모 + D·C·B·A·S (줄 = 그 줄 등급 Setting.line_grade), 글자와 안 겹침
+##         ② [?] → 확률 창: 등급업·천장 = 칸 글자, 줄마다 등급 = Setting.line_grade_chances, 옵션 표 = option_chances, Esc로 닫힘, 캔버스 안
+##         ③ 돌린 결과 세 줄이 전부 부품 등급일 때만 반짝임 한 번 (SettingTab.all_top)
 ## 돌리는 동안 배송이 나면 돈이 바뀌어서, 확인하는 동안 게임 시간을 멈춘다 (뜸은 진짜 시간이라 그대로 지나감).
 ## 진짜 저장·설정 파일은 건드리지 않는다.
 ##
@@ -29,6 +32,7 @@ const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
+const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const TEST_SAVE := "user://test_town_setting.json"
 const TEST_SETTINGS := "user://test_setting_settings.cfg"
 const RICH := 1000000000   ## 돌리기에 넉넉한 돈
@@ -235,6 +239,8 @@ func _run() -> void:
 			and speed.text == "이동 속도 +%s" % Fmt.percent(Setting.option_value(b, "speed", 1)) and speed.get_theme_color("font_color") != Feel.COLOR_SETTING_JUNK,
 			"⑪ 잡옵 줄은 '%s'(회색), 보통 줄은 '%s'" % [junk.text, speed.text])
 
+	await _u22(m, b)
+
 	# 고르는 화면이 가장 길 때(레이싱 3줄 → 프로토타입 3줄, 긴 이름) 여러 창 크기에서 차고가 캔버스 안
 	c2["grade"] = 3
 	c2["lines"] = ["junk_scent", "junk_radio", "fuel_cut"]
@@ -327,9 +333,113 @@ func _shown_ok(st, b: Balance, grade: int, lines: Array) -> bool:
 	if not st._grade.text.contains(st.grade_name(grade)):
 		return false
 	for i in lines.size():
-		if st._lines.get_child(i).text != st.line_text(b, lines[i], grade):
+		if st._lines.get_child(i).text != st.line_text(b, Setting.line_option(lines[i]), Setting.line_grade(lines[i], grade)):
 			return false
 	return true
+
+
+# ---------------- v11 U22 ----------------
+
+func _u22(m: Node, b: Balance) -> void:
+	var st = m.panel.setting
+	var t = m.state.truck(0)
+	var cp: Dictionary = t.part("cargo_box")
+	# ① 아이콘: 지금 줄 (C11 ① 뒤면 줄마다 다른 등급도), 고르는 화면 두 박스
+	cp["grade"] = 3
+	cp["lines"] = [{ "option": "speed", "grade": 3 }, { "option": "fuel_cut", "grade": 2 }, { "option": "junk_radio", "grade": 2 }] if _c11() else ["speed", "fuel_cut", "junk_radio"]
+	cp["pending"] = null
+	await _frames(3)
+	var bad := []
+	_icon_bad(st, st._grade, 3, bad)
+	for i in cp["lines"].size():
+		_icon_bad(st, st._lines.get_child(i), Setting.line_grade(cp["lines"][i], 3), bad)
+	var shown := _icon_letters(st, st._lines)
+	cp["pending"] = { "grade": 4, "lines": [{ "option": "speed", "grade": 4 }, { "option": "cargo", "grade": 3 }, { "option": "junk_scent", "grade": 3 }] if _c11() else ["speed", "cargo", "junk_scent"] }
+	await _frames(3)
+	_icon_bad(st, st._old_grade, 3, bad)
+	_icon_bad(st, st._new_grade, 4, bad)
+	for i in 3:
+		_icon_bad(st, st._new_lines.get_child(i), Setting.line_grade(cp["pending"]["lines"][i], 4), bad)
+	_report(bad.is_empty(), "U22 ① 등급 아이콘 (부품 제목·줄마다·고르는 박스): 지금 줄 %s, 새 것 %s, 글자 왼쪽·안 겹침 %s" % [shown, _icon_letters(st, st._new_lines), bad])
+	_click(st.old_box.get_global_rect().get_center())
+	await _frames(3)
+
+	# ② [?] 확률 창
+	var o = m.odds
+	_click(st.odds_button.get_global_rect().get_center())
+	await _frames(3)
+	var g: int = cp["grade"]
+	var want_lines := []
+	for i in Setting.line_count(b, g):
+		var odds: Dictionary = Setting.line_grade_chances(b, g, i)
+		var ks := odds.keys()
+		ks.sort()
+		ks.reverse()
+		want_lines.append("%d번째 줄: %s" % [i + 1, " · ".join(ks.map(func(k): return "%s %s" % [st.grade_name(k), Fmt.percent(odds[k])]))])
+	var got_lines: Array = o.line_rows.filter(func(l): return l.visible).map(func(l): return l.text)
+	var chances := Setting.option_chances(b, "cargo_box", g, m.state)
+	var want_ops := chances.keys().map(func(op): return "%s %s" % [st.option_name(op), Fmt.percent(chances[op])])
+	var got_ops := []
+	for i in o.option_names.size():
+		if o.option_names[i].visible:
+			got_ops.append("%s %s" % [o.option_names[i].text, o.option_chances[i].text])
+	var odds_ok: bool = o.visible and o.title.text == "적재함 · 레이싱 확률" and o.up_label.text == st._up.text and got_lines == want_lines and got_ops == want_ops and m.canvas_rect.encloses(o.get_global_rect())
+	print("    [?] 창: %s / %s / %s / %s" % [o.title.text, o.up_label.text, got_lines, got_ops])
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	_report(odds_ok and not o.visible and m.view == m.View.SHOP, "U22 ② [?] → 확률 창 (등급업·천장 = 칸 글자, 줄마다 등급 = line_grade_chances %s, 옵션 %d개 = option_chances), 캔버스 안, Esc로 닫힘" % [got_lines, got_ops.size()])
+
+	# ③ 반짝임: 돌릴 때마다 세 줄이 전부 부품 등급이면 한 번 (아니면 없음)
+	m.state.money = RICH
+	m.suspense_scale = 0.1
+	var seen := { true: 0, false: 0 }
+	var spark_bad := []
+	for k in 400:   # C11 ①: 세 줄 전부 부품 등급은 0.15² ≈ 2% → 둘 다 볼 때까지 (seed 고정이라 늘 같은 수)
+		if k >= 12 and seen[true] > 0:
+			break
+		cp["grade"] = 1 if k < 4 else 3   # 1 = 두 줄 (반짝임 없음), 3 = 세 줄
+		cp["pending"] = null
+		m.state.money = RICH
+		await _frames(2)
+		var before: int = st.sparkles_shown
+		_click(st.roll_button.get_global_rect().get_center())
+		await _until_rolled(m)
+		await _frames(2)
+		var pend: Dictionary = cp["pending"]
+		var top := SettingTab.all_top(pend["lines"], pend["grade"])
+		var drawn: bool = st._new_grade.get_children().any(func(c): return c is SettingTab.Sparkle)
+		seen[top] += 1
+		if st.sparkles_shown - before != (1 if top else 0) or (top and not drawn):
+			spark_bad.append("%d번째: 줄 %s 등급 %d → 반짝임 %d번 그림 %s" % [k + 1, pend["lines"], pend["grade"], st.sparkles_shown - before, drawn])
+		_click(st.old_box.get_global_rect().get_center())
+		await _frames(2)
+	_report(spark_bad.is_empty() and seen[true] > 0 and seen[false] > 0, "U22 ③ 세 줄이 전부 부품 등급일 때만 반짝임 (전부 %d번 / 아님 %d번) %s" % [seen[true], seen[false], spark_bad.slice(0, 3)])
+
+
+## C11 ① (줄마다 등급 규칙)이 들어왔나: 둘째 줄에 한 단계 아래 등급이 나옴
+func _c11() -> bool:
+	return Setting.line_grade_chances(Balance.load_file(), 2, 1).size() > 1
+
+
+## 글자 l 안 등급 아이콘이 등급 grade (글자·색)이고 글자 왼쪽에서 글자와 안 겹치나. 문제는 bad에
+func _icon_bad(st, l: Label, grade: int, bad: Array) -> void:
+	var icon: Label = st.icons.get(l)
+	if icon == null or not icon.is_visible_in_tree():
+		bad.append("'%s' 아이콘 없음" % l.text)
+		return
+	var color: Color = (icon.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
+	var margin: float = l.get_theme_stylebox("normal").content_margin_left
+	var r: Rect2 = icon.get_global_rect()
+	if icon.text != Feel.SETTING_GRADE_LETTERS[grade] or color != Feel.SETTING_GRADE_COLORS[grade] or margin < icon.size.x or not l.get_global_rect().grow(1.0).encloses(r) or r.position.x > l.get_global_rect().position.x + 1.0:
+		bad.append("'%s' 아이콘 '%s' (기대 %s) 여백 %.1f 아이콘 %s 글자 %s" % [l.text, icon.text, Feel.SETTING_GRADE_LETTERS[grade], margin, r, l.get_global_rect()])
+
+
+func _icon_letters(st, box: Node) -> Array:
+	var out := []
+	for l in box.get_children():
+		if l.visible:
+			out.append("%s %s" % [st.icons[l].text, l.text])
+	return out
 
 
 func _line_texts(box: Node) -> Array:

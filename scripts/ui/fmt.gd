@@ -14,6 +14,21 @@ static func _t(key: String) -> String:
 ##   en: 999 → "999", 12000 → "12K", 340000000 → "340M", 1200000000000 → "1.2T"
 ## 단위로 나눈 값이 100 미만이면 소수 첫째 자리까지 버림(".0"은 뗌), 100 이상이면 정수. "원"은 붙이지 않음 (번역 글에)
 ## v8b: 설정 숫자 표기가 "만·억"(ko) / "K·M"(en)이면 지금 언어와 상관없이 그 언어의 단위로
+## 한국어 줄바꿈을 낱말 단위로: 띄어쓰기가 아닌 글자 사이마다 WORD JOINER(U+2060, 폭 0)를 넣음.
+## Godot 4.6.3 글자 줄바꿈(ICU)은 한글 글자 사이도 끊어서 "[순/위]"처럼 낱말 중간이 접힘 (keep-all 설정이 없음)
+static func keep_words(t: String) -> String:
+	var out := PackedStringArray()
+	for i in t.length():
+		out.append(t[i])
+		if i + 1 < t.length() and not t[i] in BREAKABLE and not t[i + 1] in BREAKABLE:
+			out.append(WORD_JOINER)
+	return "".join(out)
+
+
+const WORD_JOINER := "\u2060"
+const BREAKABLE := [" ", "\n"]   ## 이 글자 앞뒤는 그대로 끊을 수 있음
+
+
 static func money(v: int) -> String:
 	if v < 0:
 		return "-" + money(-v)

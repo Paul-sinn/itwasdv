@@ -3,7 +3,9 @@
 ## 등급업·옵션 뽑기 굴리기는 이 파일에만 둔다. (오버부스트 굴리기는 trip.gd)
 ##
 ## 돌리기 1번: ① 비용 ② 그 등급 천장 카운터 +1 ③ 등급업 굴림 (카운터가 천장에 닿으면 무조건) ④ 등급업이면 카운터 0
-##            ⑤ 새 등급 줄 수만큼 옵션을 뽑아 pending(새 상태)에 ⑥ choose()로 예전 / 새 상태를 통째로 고름
+##            ⑤ 새 등급 줄 수만큼 줄을 뽑아 pending(새 상태)에 ⑥ choose()로 예전 / 새 상태를 통째로 고름
+## v11 C11 줄마다 등급: 첫째 줄은 늘 부품 등급, 둘째·셋째 줄은 각각 line_keep_chance로 부품 등급, 아니면 한 단계 아래 (순정은 그대로).
+##   줄의 옵션 종류·값은 그 줄 등급으로 (option_chances·option_value). 줄 = { "option", "grade" }
 ## 등급 이름·옵션 이름은 번역 파일에 (여기서는 id만 쓴다).
 extends RefCounted
 
@@ -99,6 +101,27 @@ static func option_chances(b: Balance, part: String, grade: int, s: GameState = 
 	return weights
 
 
+## v11 C11 줄 하나 = { "option": 옵션 id, "grade": 그 줄 등급 } (TruckState.settings[부품]["lines"]·pending["lines"]의 칸).
+## 옛 모양(옵션 id 글자 하나 = 부품 등급 줄)도 받음. 화면은 줄을 직접 읽지 말고 line_option·line_grade로
+static func line_option(line) -> String:
+	return line["option"] if line is Dictionary else String(line)
+
+
+## 줄 등급 (옛 모양 글자 줄이면 부품 등급 part_grade)
+static func line_grade(line, part_grade: int) -> int:
+	return int(line["grade"]) if line is Dictionary else part_grade
+
+
+## v11 C11 부품 등급 grade에서 줄 번호 line_index(0 = 첫째 줄)에 나오는 줄 등급과 확률 { 등급: 확률 } (물음표 창, 굴리기도 이 값).
+## 첫째 줄·순정은 { grade: 1.0 }, 그 밖은 { grade: line_keep_chance, grade − 1: 나머지 }
+static func line_grade_chances(b: Balance, grade: int, line_index: int) -> Dictionary:
+	if line_index == 0 or grade == 0 or b.line_keep_chance >= 1.0:
+		return { grade: 1.0 }
+	if b.line_keep_chance <= 0.0:
+		return { grade - 1: 1.0 }
+	return { grade: b.line_keep_chance, grade - 1: 1.0 - b.line_keep_chance }
+
+
 ## 그 트럭의 지금 쓰는 줄에서 그 옵션 합 (상한 적용 전)
 static func total(b: Balance, t: TruckState, option: String) -> float:
 	return t.option_total(b, option)
@@ -136,10 +159,15 @@ static func try_roll(state: GameState, b: Balance, i: int, part: String, rng: Ra
 		if up:
 			p["counters"][grade] = 0
 	var new_grade := grade + 1 if up else grade
-	var chances := option_chances(b, part, new_grade, state)
 	var lines := []
-	for k in line_count(b, new_grade):
-		lines.append(_draw(chances, rng))
+	for k in line_count(b, new_grade):   # 줄 등급 → 그 등급 옵션 (줄 등급 굴리기는 둘째 줄부터, 순정 아닐 때만 난수를 씀)
+		var lg := new_grade
+		var gc := line_grade_chances(b, new_grade, k)
+		if gc.size() > 1 and Enhance.random01(rng) >= gc[new_grade]:
+			lg = new_grade - 1
+		elif gc.size() == 1:
+			lg = gc.keys()[0]
+		lines.append({ "option": _draw(option_chances(b, part, lg, state), rng), "grade": lg })
 	p["pending"] = { "grade": new_grade, "lines": lines }
 	Stats.see_lines(b, state, new_grade, lines)   # 잡옵 도감 (고르기 전에)
 	state.setting_rolls += 1

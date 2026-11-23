@@ -184,6 +184,7 @@ var maint_cut_cap: float                ## 정비비 감소 합의 상한 (기�
 var engine_guard_cap: float             ## 엔진 보호 합의 상한
 var overboost_mult: float               ## 오버부스트: 걸린 바퀴 내내 운전 속도 몇 배
 var rest_pass_cap: float                ## 휴게소 패스 합의 상한 (v9c: 돌발 상황 확률 × (1 − min(합, 이것)))
+var line_keep_chance: float             ## v11 C11 둘째·셋째 줄이 부품 등급으로 나올 확률 (아니면 한 단계 아래. 첫째 줄은 늘 부품 등급)
 var setting_parts: Dictionary = {}      ## 부품 id → { "unlock_star": int, "unlock_stage": int, "options": PackedStringArray } (json 순서)
                                         ## json "unlock": 회사 단계 id (없으면 처음부터 = 0), "unlock_star" 없으면 0
 var setting_options: Dictionary = {}    ## 옵션 id → { "kind": String, "weight": float, "values": PackedFloat64Array (잡옵은 전부 0),
@@ -370,6 +371,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.engine_guard_cap = float(setting["engine_guard_cap"])
 	b.overboost_mult = float(setting["overboost_mult"])
 	b.rest_pass_cap = float(setting["rest_pass_cap"])
+	b.line_keep_chance = float(setting["line_keep_chance"])
 	for id in setting["options"]:
 		var o: Dictionary = setting["options"][id]
 		var values := PackedFloat64Array()
@@ -979,6 +981,7 @@ static func _validate_setting(setting: Dictionary, max_star: int, stages: Array,
 	_check_number(setting, "setting", "engine_guard_cap", errs, "0~1 사이여야 함", rate)
 	_check_number(setting, "setting", "overboost_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
 	_check_number(setting, "setting", "rest_pass_cap", errs, "0~1 사이여야 함", rate)
+	_check_number(setting, "setting", "line_keep_chance", errs, "0~1 사이여야 함", rate)
 
 	var options = setting.get("options")
 	if typeof(options) != TYPE_DICTIONARY or options.is_empty():

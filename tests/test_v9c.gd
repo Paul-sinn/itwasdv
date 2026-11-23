@@ -138,13 +138,13 @@ func test_fare_after_agency() -> void:
 	var fares := 0
 	for k in 400:
 		Setting.try_roll(solo, b, 0, "cargo_box", rng)
-		fares += solo.truck(0).part("cargo_box")["pending"]["lines"].filter(func(op): return op.ends_with("_fare")).size()
+		fares += solo.truck(0).part("cargo_box")["pending"]["lines"].filter(func(op): return Setting.line_option(op).ends_with("_fare")).size()
 		Setting.choose(solo, 0, "cargo_box", true)
 	check_eq(fares, 0, "개인 기사 400번 돌려 운임 줄")
 	agency.money = 1 << 40
 	for k in 400:
 		Setting.try_roll(agency, b, 0, "cargo_box", rng)
-		fares += agency.truck(0).part("cargo_box")["pending"]["lines"].filter(func(op): return op.ends_with("_fare")).size()
+		fares += agency.truck(0).part("cargo_box")["pending"]["lines"].filter(func(op): return Setting.line_option(op).ends_with("_fare")).size()
 		Setting.choose(agency, 0, "cargo_box", true)
 	check(fares > 0, "대리점 400번 돌려도 운임 줄이 안 뜸")
 	_lines(solo, 0, "cargo_box", 2, ["city_fare"])

@@ -6,6 +6,7 @@
 ## ③ 다른 날로 또 바꿔도 백업은 처음 내 저장 그대로, [내 저장으로 돌아가기] 보임
 ## ④ [내 저장으로 돌아가기] → 내 저장 (돈·단계·장) 으로, 백업 지움
 ## ⑤ Esc로 창부터 닫힘, 2·3·5배에서 창이 캔버스 안
+## ⑥ 진짜 시작 저장 (res://data/debug_starts, C10 qa_full이 만든 것): 파일마다 버튼 하나 (안 읽히는 파일 없음), 유저 이름이 번역됨
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1)
 ##
 ## 실행:
@@ -67,6 +68,8 @@ func _run() -> void:
 	_report("④ [내 저장으로 돌아가기] → 내 저장으로, 백업 지움")
 	await _esc_fit()
 	_report("⑤ Esc로 창부터 닫힘, 2·3·5배에서 캔버스 안")
+	_real_starts()
+	_report("⑥ 진짜 시작 저장 (data/debug_starts) 파일마다 버튼, 유저 이름 번역됨")
 
 	root.remove_child(m)
 	m.free()
@@ -226,6 +229,21 @@ func _esc_fit() -> void:
 		m.persona.visible = false
 	root.size = BIG_SIZE
 	await _frames(2)
+
+
+# ---------------- ⑥ ----------------
+
+func _real_starts() -> void:
+	m.debug_starts_dir = "res://data/debug_starts/"
+	var files := Array(DirAccess.get_files_at(m.debug_starts_dir)).filter(func(f): return f.ends_with(".json"))
+	var entries: Array = m.persona_entries()
+	var names := {}
+	for e: Dictionary in entries:
+		names[tr("PERSONA_" + String(e["persona"]).to_upper())] = true
+	_check(not files.is_empty() and entries.size() == files.size(), "시작 저장 %d개 중 버튼 %d개" % [files.size(), entries.size()])
+	_check(not names.keys().any(func(n): return String(n).begins_with("PERSONA_")), "번역 안 된 유저 이름 %s" % [names.keys()])
+	print("    진짜 시작 저장 %d개: %s" % [entries.size(), entries.map(func(e): return "%s %d일 +%d %s" % [e["persona"], e["day"], e["star"], e["chapter"]])])
+	m.debug_starts_dir = TEST_DIR
 
 
 # ---------------- 도우미 ----------------
