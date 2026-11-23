@@ -574,7 +574,7 @@ func _u23_more(m: Node, b: Balance) -> void:
 		t.stickers = [{ "part": "cargo_box", "kind": "speed3", "perfect": true }, { "part": "cargo_box", "kind": "junk3", "perfect": false }]
 	else:
 		for want: Array in [[speed3, "speed3", true, "SETTING_GRAD_PERFECT"], [junk3, "junk3", false, "SETTING_GRAD_JUNK"]]:
-			cp["pending"] = { "grade": 4, "lines": want[0] }
+			cp["pending"] = _fake_pending(b, t, "cargo_box", 4, want[0])
 			await _frames(3)
 			var shown_before: int = m.graduations_shown.size()
 			_click(st.new_box.get_global_rect().get_center())
@@ -718,3 +718,15 @@ func _check(ok: bool, what: String) -> void:
 	checks += 1
 	if not ok:
 		fails.append(what)
+
+
+## U23 꾸민 고르는 중 결과: 졸업 판정(pending["graduation"], 진짜 돌리기는 try_roll이 넣음)도 Setting.graduation으로 채움 (잠깐 그 줄을 지금 줄로 놓고 판정 → 되돌림)
+func _fake_pending(b, t, part: String, grade: int, lines: Array) -> Dictionary:
+	var p: Dictionary = t.part(part)
+	var keep := [p["grade"], p["lines"]]
+	p["grade"] = grade
+	p["lines"] = lines
+	var g: Dictionary = Setting.graduation(b, t, part)
+	p["grade"] = keep[0]
+	p["lines"] = keep[1]
+	return { "grade": grade, "lines": lines, "graduation": g }

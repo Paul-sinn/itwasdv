@@ -8,7 +8,8 @@
 ## ② 큰 운전 화면 "장거리 배송 중 · N분 N초" (= Trip.lap_seconds_left), 두 대면 "2대 · 가장 빨리 돌아오는 시간", 장거리 바퀴가 없으면 숨김
 ##    + 장거리 "+금액"(전부 그 트럭 것)·팁 합 = 늘어난 돈, 경험치 = routes.long.xp_per_parcel × 배송 (물류센터 경험치 줄), 알림 "장거리 노선이 열렸어요" 한 번
 ## ③ 장거리 줄은 큰 운전 화면에서만 보임: 캔버스 안, 다른 글자·트럭 탭·[마을로 가기]와 안 겹침. 마을·가게·작은 창은 숨김 (값은 계속 바뀜)
-## ④ 튜닝숍 [세팅] 터보: 창업 전·창업 뒤 +10 전 모두 "터보 · 대리점 + 엔진 +10에 열려요", +10 트럭은 켜짐 + "장거리 노선에서만",
+## ④ 튜닝숍 [세팅] 터보: 창업 전·창업 뒤 +10 전 모두 "터보 · 대리점 + 엔진 +10에 열려요", +10 트럭은 켜짐 (v11 U23: 장거리 속도는 지워져
+##    줄 = 전체 운임, "장거리 속도" 설명 줄은 안 나와야 함),
 ##    ko·en 큰 화면 5가지(3배 이상)에서 (창업 전, 3호차 +0, 터보, 터보 고르는 화면) 캔버스 안
 ## ⑤ 사무실 [트럭] 트럭 3대 + 안내 줄 ko·en 큰 화면 5가지에서 캔버스 안   ⑥ en 글자에 한글·키 없음
 ## U2 (기업 계약): ⑦ 평판이 기준에 닿으면 알림 "기업 계약 체결! 시간당 +N원" (계약마다 한 번), [장부] "· 그중 기업 계약 N원" = Company.today contract,
@@ -41,6 +42,7 @@ const FIT_SIZES := [Vector2i(1440, 810), Vector2i(1600, 900), Vector2i(3440, 144
 const LONG_NOTICE := "장거리 노선이 열렸어요"
 const HOUR := 3600
 const TURBO_LOCK := "터보 · 대리점 + 엔진 +10에 열려요"
+const TURBO_OWN := "fare_all"   ## v11 U23 터보 전용 옵션 (C13: 장거리 속도 → 전체 운임)
 const ECU_LOCK := "ECU · 엔진 +5에 열려요"   ## v9 U5: +0 트럭이면 ECU 이유도 잠김 줄 (버튼은 이름만)
 
 var fails := PackedStringArray()
@@ -297,7 +299,7 @@ func _turbo_slot(b: Balance) -> void:
 		s.truck(0).star = 10
 		var tp: Dictionary = s.truck(0).part("turbo")
 		tp["grade"] = 3
-		tp["lines"] = ["long_speed", "long_speed", "junk_cupholder"]
+		tp["lines"] = [TURBO_OWN, TURBO_OWN, "junk_cupholder"]
 		await _frames(2)
 		await Walk.open_setting(self, m)
 		await _frames(2)
@@ -319,10 +321,10 @@ func _turbo_slot(b: Balance) -> void:
 		for l: Label in st._lines.get_children():
 			if l.visible:
 				lines.append(l.text)
-		var open_ok: bool = not turbo.disabled and st.selected == "turbo" and st._effect.is_visible_in_tree() and not st._lock_note.visible
+		var open_ok: bool = not turbo.disabled and st.selected == "turbo" and not st._lock_note.visible and not effect.contains(tr("SETTING_OPT_LONG_SPEED"))
 		if loc == "ko":
-			open_ok = open_ok and helper_text == "터보" and helper_note == ECU_LOCK + "\n" + TURBO_LOCK and effect.contains("장거리 속도: 장거리 노선에서만 빨라져요") \
-					and st._grade.text.begins_with("터보 · ") and lines[0].begins_with("장거리 속도 +")
+			open_ok = open_ok and helper_text == "터보" and helper_note == ECU_LOCK + "\n" + TURBO_LOCK \
+					and st._grade.text.begins_with("터보 · ") and lines[0].begins_with("전체 운임 +")
 			_report(solo_ok and open_ok, "④ 터보: 창업 전 부품 4개, [터보] 꺼짐 + '%s' / 창업 뒤 3호차 +0 버튼 '%s' + '%s' / 내 트럭 +10 [터보] 켜짐 → '%s', 줄 %s, 설명 '%s'" % [
 					note.replace("\n", " / "), helper_text, helper_note, st._grade.text, lines, effect.replace("\n", " / ")])
 		else:
@@ -330,8 +332,8 @@ func _turbo_slot(b: Balance) -> void:
 		for size: Vector2i in FIT_SIZES:
 			root.size = size
 			await _frames(3)
-			_fit(m, bad, "내 트럭 +10 [세팅] 터보", size, st.selected == "turbo" and st._effect.is_visible_in_tree())
-		tp["pending"] = { "grade": 4, "lines": ["long_speed", "junk_cupholder", "long_speed"] }
+			_fit(m, bad, "내 트럭 +10 [세팅] 터보", size, st.selected == "turbo")
+		tp["pending"] = { "grade": 4, "lines": [TURBO_OWN, "junk_cupholder", TURBO_OWN] }
 		for size: Vector2i in FIT_SIZES:
 			root.size = size
 			await _frames(3)

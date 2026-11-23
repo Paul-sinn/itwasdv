@@ -1,6 +1,7 @@
 ## v9c U2 (화면 쪽) 완료 기준 자동 확인. 진짜 게임 화면(main.tscn)에 진짜 클릭·진짜 프레임을 넣어서 본다.
 ## 돈·단계·세팅 줄·보조 트럭을 미리 넣는 것은 준비로만. 숫자는 json을 박지 않고 Balance·계산 함수 값과 비교 (계산 쪽 C2에서 숫자가 바뀌어도 그대로).
-## ① 새 옵션 4개 이름 (ko·en) + 설명 줄: 사이드 스텝 [세팅] "연속 배송: …", 타이어·휠 "휴게소 패스: … (최대 −rest_pass_cap)"
+## ① 새 옵션 4개 이름 (ko·en) + 설명 줄: 사이드 스텝 [세팅] "연속 배송: …"
+##   v11 U23: 장거리 운임·휴게소 패스는 C13에서 지움 → json에 남은 것만 보고, 휴게소 패스 설명 줄은 안 나와야 함. 도시 운임 꼬리표 [도시]
 ## ② 세팅 줄 꼬리표: 노선 옵션 줄 = "[주택가] 연속 배송 +N%" / "[장거리] 장거리 운임 +N%" (Setting.option_route) + 그 노선 색,
 ##    다른 줄은 꼬리표·색 없음. 고르는 화면 두 칸도 같음. en "[City]" / "[Long haul]"
 ## ③ 확률 목록 = Setting.option_chances(b, 부품, 등급, s): 창업 전엔 운임 두 개가 안 보이고, 창업 뒤엔 보임
@@ -38,11 +39,12 @@ const TEST_SETTINGS := "user://test_v9c_settings.cfg"
 const FIT_SIZES := [Vector2i(1440, 810), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1500, 1300), Vector2i(2600, 900)]   ## 큰 화면 3배 이상
 const NEW_OPTIONS := ["long_fare", "city_fare", "chain", "rest_pass"]
 const KO_NAMES := { "long_fare": "장거리 운임", "city_fare": "주택가 운임", "chain": "연속 배송", "rest_pass": "휴게소 패스" }   ## 지시서 이름
-const KO_TAGS := { "long": "[장거리]", "city": "[주택가]" }
-const EN_TAGS := { "long": "[Long haul]", "city": "[City]" }
-## 꼬리표 시험 줄: 사이드 스텝에 노선 옵션 둘 + 보통 옵션 하나, 타이어에 휴게소 패스 + 장거리 운임 + 보통 하나
+const ROUTES := { "long_fare": "long", "city_fare": "city", "chain": "city", "rest_pass": "long" }   ## NEW_OPTIONS 노선 꼬리표 값
+const KO_TAGS := { "city": "[주택가]", "downtown": "[도시]" }   ## U23 장거리 꼬리표는 없어짐
+const EN_TAGS := { "city": "[City]", "downtown": "[Downtown]" }
+## 꼬리표 시험 줄: 사이드 스텝에 노선 옵션 둘 + 보통 옵션 하나, 타이어에 도시 운임 + 주택가 운임 + 보통 하나
 const STEP_LINES := ["chain", "city_fare", "unload_speed"]
-const TIRE_LINES := ["rest_pass", "long_fare", "maint_cut"]
+const TIRE_LINES := ["downtown_fare", "city_fare", "maint_cut"]   ## U23: 휴게소 패스·장거리 운임 대신 도시 운임
 
 var fails := PackedStringArray()
 var checks := 0
@@ -104,11 +106,12 @@ func _setting_lines(b: Balance, en: bool) -> void:
 	var loc := "en" if en else "ko"
 	# 이름: 번역 키가 그대로 안 보이고, ko는 지시서 이름, en은 한글 없음. 노선 꼬리표 값 (json → Setting.option_route)
 	var name_bad := []
-	for op: String in NEW_OPTIONS:
+	var kept := NEW_OPTIONS.filter(func(op): return b.setting_options.has(op))   # U23 C13에서 지운 옵션 빼고
+	for op: String in kept:
 		var n := tr("SETTING_OPT_" + op.to_upper())
 		if n.begins_with("SETTING_") or (not en and n != KO_NAMES[op]) or (en and _hangul.search(n) != null):
 			name_bad.append("%s '%s'" % [op, n])
-	var routes := NEW_OPTIONS.map(func(op): return Setting.option_route(b, op))
+	var routes := kept.map(func(op): return Setting.option_route(b, op))
 	Save.delete_file(TEST_SAVE)
 	var m := await _launch(b)
 	var s: GameState = m.state
@@ -133,13 +136,13 @@ func _setting_lines(b: Balance, en: bool) -> void:
 		_click(st.part_buttons[part].get_global_rect().get_center())
 		await _frames(3)
 		var d: Dictionary = s.truck(0).part(part)
-		line_bad.append_array(_tag_bad(b, st._lines, d["grade"], d["lines"], tags))
+		line_bad.append_array(_tag_bad(b, st, st._lines, d["grade"], d["lines"], tags))
 		notes[part] = st._effect.text if st._effect.is_visible_in_tree() else ""
 		# 고르는 화면 두 칸: 새 줄도 꼬리표 (준비: 고르다 만 세팅)
 		d["pending"] = { "grade": d["grade"], "lines": d["lines"].duplicate() }
 		await _frames(3)
-		line_bad.append_array(_tag_bad(b, st._old_lines, d["grade"], d["lines"], tags))
-		line_bad.append_array(_tag_bad(b, st._new_lines, d["grade"], d["lines"], tags))
+		line_bad.append_array(_tag_bad(b, st, st._old_lines, d["grade"], d["lines"], tags))
+		line_bad.append_array(_tag_bad(b, st, st._new_lines, d["grade"], d["lines"], tags))
 		if en:
 			en_texts.append_array(_texts(st._new_lines))
 			en_texts.append(st._chances.text)
@@ -148,23 +151,24 @@ func _setting_lines(b: Balance, en: bool) -> void:
 		if en:
 			en_texts.append(notes[part])
 	var chain_note: String = tr("SETTING_CHAIN_NOTE")
-	var rest_note: String = tr("SETTING_REST_PASS_NOTE") % Fmt.percent(b.rest_pass_cap)
-	var notes_ok: bool = String(notes["side_step"]).split("\n").has(chain_note) and String(notes["tire"]).split("\n").has(rest_note) \
-			and not String(notes["side_step"]).contains(rest_note) and not String(notes["tire"]).contains(chain_note)
+	var rest_word: String = tr("SETTING_OPT_REST_PASS")   # U23 휴게소 패스 설명 줄은 없어짐
+	var notes_ok: bool = String(notes["side_step"]).split("\n").has(chain_note) and not String(notes["tire"]).contains(chain_note) \
+			and not (String(notes["tire"]) + String(notes["side_step"])).contains(rest_word)
 	if not en:
-		_report(name_bad.is_empty() and notes_ok and routes == ["long", "city", "city", "long"],
-				"① ko 새 옵션 이름 %s, 노선 꼬리표 값 %s, 설명 줄: 사이드 스텝 '%s' / 타이어 '%s' %s" % [
-				NEW_OPTIONS.map(func(op): return tr("SETTING_OPT_" + op.to_upper())), routes, chain_note, rest_note, name_bad])
+		_report(name_bad.is_empty() and notes_ok and routes == kept.map(func(op): return ROUTES[op]),
+				"① ko 새 옵션 이름 %s (C13 뒤 남은 것), 노선 꼬리표 값 %s, 설명 줄: 사이드 스텝 '%s' / 타이어 '%s' (휴게소 패스 설명 없음) %s" % [
+				kept.map(func(op): return tr("SETTING_OPT_" + op.to_upper())), routes, chain_note, notes["tire"], name_bad])
 	else:
-		_report(name_bad.is_empty() and notes_ok, "① en 새 옵션 이름 %s, 설명 줄 '%s' / '%s' %s" % [
-				NEW_OPTIONS.map(func(op): return tr("SETTING_OPT_" + op.to_upper())), chain_note, rest_note, name_bad])
+		_report(name_bad.is_empty() and notes_ok, "① en 새 옵션 이름 %s, 설명 줄 '%s' (휴게소 패스 설명 없음) %s" % [
+				kept.map(func(op): return tr("SETTING_OPT_" + op.to_upper())), chain_note, name_bad])
 	_report(line_bad.is_empty(), "② %s 세팅 줄 꼬리표: %s / %s (노선 옵션 줄만 꼬리표, U23 줄 색, 보통·고르는 화면 두 칸) %s" % [
 			loc, _texts(st._lines), tags.values(), line_bad])
 	await _close(m)
 
 
-## box에 보이는 줄이 lines와 같은 차례로: 노선 옵션이면 "꼬리표 이름 +N%", 아니면 꼬리표 없이. 색은 U23 금색 / 회색 (틀린 것 목록)
-func _tag_bad(b: Balance, box: Node, grade: int, lines: Array, tags: Dictionary) -> Array:
+## box에 보이는 줄이 lines와 같은 차례로: 노선 옵션이면 "꼬리표 이름 +N%", 아니면 꼬리표 없이. 색은 U23 금색 / 회색,
+## 끝에 U23 실제 수익 (line_income이 0이 아니면 " (수익 +N.N%)") (틀린 것 목록)
+func _tag_bad(b: Balance, st: Node, box: Node, grade: int, lines: Array, tags: Dictionary) -> Array:
 	var bad := []
 	if not box.is_visible_in_tree():
 		return ["%s 안 보임" % box.name]
@@ -174,6 +178,9 @@ func _tag_bad(b: Balance, box: Node, grade: int, lines: Array, tags: Dictionary)
 		var plain := "%s +%s" % [tr("SETTING_OPT_" + op.to_upper()), Fmt.percent(Setting.option_value(b, op, grade))]
 		var route := Setting.option_route(b, op)
 		var want := plain if route == "" else "%s %s" % [tags[route], plain]
+		var income := Setting.line_income(b, st._s, st.truck, st.selected, lines[k])
+		if income != 0.0:
+			want += " " + SettingTab.income_text(income)
 		var color := SettingTab.line_color(Setting.line_grade(lines[k], grade), grade)   # U23 줄 색 = 금색 / 회색 (노선은 꼬리표 글자로)
 		if not l.visible or l.text != want or l.get_theme_color("font_color") != color:
 			bad.append("'%s' ≠ '%s' (색 %s)" % [l.text, want, l.get_theme_color("font_color")])
@@ -193,14 +200,15 @@ func _chances(b: Balance) -> void:
 	await _frames(2)
 	_click(st.part_buttons["cargo_box"].get_global_rect().get_center())
 	await _frames(3)
-	var fare_names := [st.option_name("long_fare"), st.option_name("city_fare")]
+	var fares := ["long_fare", "city_fare"].filter(func(op): return b.setting_options.has(op))   # U23 장거리 운임은 C13에서 지움
+	var fare_names := fares.map(func(op): return st.option_name(op))
 	var before: String = st._chances.text
 	var before_ok: bool = _chances_match(st, Setting.option_chances(b, "cargo_box", 0, s)) and not fare_names.any(func(x): return before.contains(x))
 	_agency_with_helpers(b, s, 0)   # 준비: 창업
 	await _frames(3)
 	var after: String = st._chances.text
 	var want := Setting.option_chances(b, "cargo_box", 0, s)
-	var after_ok: bool = _chances_match(st, want) and want.has("long_fare") and want.has("city_fare") and fare_names.all(func(x): return after.contains(x))
+	var after_ok: bool = _chances_match(st, want) and fares.all(func(op): return want.has(op)) and fare_names.all(func(x): return after.contains(x))
 	_report(before_ok and after_ok, "③ 적재함 확률 목록 = option_chances(…, s): 창업 전 운임 없음 '%s' → 창업 뒤 '%s'" % [before, after])
 	await _close(m)
 
@@ -419,7 +427,8 @@ func _fit(b: Balance, en: bool) -> Array:
 				d["pending"] = { "grade": d["grade"], "lines": d["lines"].duplicate() } if choosing else null   # 준비
 				_click(st.part_buttons[part].get_global_rect().get_center())
 				await _frames(3)
-				var shown: bool = st._choose.is_visible_in_tree() if choosing else st._effect.is_visible_in_tree()
+				# U23 타이어는 휴게소 패스가 지워져 설명 줄이 없음 → 설명이 있을 때만 보여야 함
+				var shown: bool = st._choose.is_visible_in_tree() if choosing else (st._lines.is_visible_in_tree() and (st._effect.text == "" or st._effect.is_visible_in_tree()))
 				_fit_one(m, bad, "%s%s" % [part, " 고르는 화면" if choosing else ""], size, shown)
 			d["pending"] = null
 	_click(m.back_button.get_global_rect().get_center())

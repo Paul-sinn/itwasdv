@@ -535,7 +535,7 @@ func _tuning_show(m: Node) -> void:
 	var t = m.state.truck(0)
 	var p: Dictionary = t.part("cargo_box")
 	p["grade"] = 4
-	p["pending"] = { "grade": 4, "lines": TUNING_GRAD_LINES.duplicate(true) }
+	p["pending"] = _fake_pending(m.balance, t, "cargo_box", 4, TUNING_GRAD_LINES.duplicate(true))
 	await _wait(TUNING_GRAD - _now_s())
 	_tap(st.new_box.get_global_rect().get_center())
 	await process_frame
@@ -696,3 +696,15 @@ func _first(m: Node, want: String, from: float) -> float:
 		c += 0.01
 	t.lap_clock = keep
 	return out
+
+
+## U23 꾸민 고르는 중 결과: 졸업 판정(pending["graduation"], 진짜 돌리기는 try_roll이 넣음)도 Setting.graduation으로 채움 (잠깐 그 줄을 지금 줄로 놓고 판정 → 되돌림)
+func _fake_pending(b, t, part: String, grade: int, lines: Array) -> Dictionary:
+	var p: Dictionary = t.part(part)
+	var keep := [p["grade"], p["lines"]]
+	p["grade"] = grade
+	p["lines"] = lines
+	var g: Dictionary = Setting.graduation(b, t, part)
+	p["grade"] = keep[0]
+	p["lines"] = keep[1]
+	return { "grade": grade, "lines": lines, "graduation": g }
