@@ -480,7 +480,7 @@ const COLOR_GUIDE := Color(1.0, 0.85, 0.30)
 # --- v7a: 대리점 창업 줄, 보조 트럭 ---
 const AGENCY_FOUND_ARM_SECONDS := 3.0      ## [창업]을 한 번 누른 뒤 이 시간 안에 또 눌러야 창업 (진짜 시간)
 ## 보조 트럭 짐칸 색 (2호차, 3호차 순. 내 트럭은 COLOR_TRUCK_BOX). 그림은 내 트럭과 같고 색만 다름
-const HELPER_TRUCK_COLORS := [Color(0.45, 0.75, 0.95), Color(0.95, 0.55, 0.45)]
+const HELPER_TRUCK_COLORS := [Color(0.45, 0.75, 0.95), Color(0.95, 0.55, 0.45), Color(0.62, 0.85, 0.45), Color(0.80, 0.60, 0.95)]   ## U20: 보조 트럭 4대까지
 
 # --- v7a U2: 대리점 사무실 (마을 다섯 번째 건물, 창업 뒤에만), 구석 줄 "N위" ---
 const COLOR_OFFICE := Color(0.72, 0.56, 0.22)
@@ -645,7 +645,9 @@ const SIDE_VILLAGE_ART := { "d1": { "depot": "d_depot_row", "gas": "d_gas_row" }
 ## stop = 서는 곳 조각 수 (> 0이면 집 줄 <앞글자>_row_*는 문 없음, 서는 곳마다 <앞글자>_stop_1~stop 조각을 놓아 그 문에만 섬)
 const SIDE_ROUTE_VILLAGES := {
 	"town": { "villages": [0, 1, 2], "rows": 5, "gap": "gap", "gap_rows": 3, "gap_mid": "v1_mid", "depot": "depot_row", "gas": "gas_row", "stop": 0 },
-	"city": { "villages": [3, 5], "rows": 5, "gap": "sgap", "gap_rows": 2, "gap_mid": "s1_mid", "depot": "s_depot_row", "gas": "s_gas_row", "stop": 0 },
+	"city": { "villages": [3], "rows": 5, "gap": "sgap", "gap_rows": 2, "gap_mid": "s1_mid", "depot": "s_depot_row", "gas": "s_gas_row", "stop": 0 },   # U20: 2장 주택가만
+	# U20: 3장 도시만 (사이 구간은 주택가 것을 빌림 → 바탕 sgap_mid_to_d1·from_d1). 도시 사이 구간 그림이 생기면 gap만 바꿈
+	"downtown": { "villages": [5], "rows": 5, "gap": "sgap", "gap_rows": 2, "gap_mid": "d1_mid", "depot": "d_depot_row", "gas": "d_gas_row", "stop": 0 },
 	"long": { "villages": [4], "rows": 4, "gap": "hgap", "gap_rows": 2, "gap_mid": "h1_mid", "depot": "h_depot_row", "gas": "h_gas_row", "stop": 2 },
 }
 const SIDE_STOP_DOOR_X := 240.0     ## U15 서는 곳 조각(휴게소·물류 창고) 그림이 없을 때 (manifest doors가 없을 때) 문 가운데 x

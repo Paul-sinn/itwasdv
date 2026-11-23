@@ -59,9 +59,9 @@ static func flow_mult(mult: float) -> float:
 	return minf(mult, Feel.ROAD_FLOW_CAP)
 
 
-## 맵 묶음 (Trip.route_id. 모르는 노선이면 시골)
+## 맵 묶음 (Trip.route_id. 모르는 노선이면 시골). U20: 도시는 운전 화면 맵이 따로 없어 주택가 것
 static func map(route: String) -> Dictionary:
-	return Feel.ROAD_MAPS.get(route, Feel.ROAD_MAPS["town"])
+	return Feel.ROAD_MAPS.get("city" if route == "downtown" else route, Feel.ROAD_MAPS["town"])
 
 
 ## 길 줄무늬 띠들 [먼 쪽 z, 가까운 쪽 z, 짝수 띠인가], 먼 것부터 (그리는 순서). 띠 하나 = ROAD_SEGMENT 거리, 달리면 다가옴

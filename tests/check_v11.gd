@@ -1477,7 +1477,7 @@ func _routes() -> void:
 	var bad := []
 	# ① 노선마다 조각 이름 + 그림 없으면 도형
 	var shapes := {}
-	for r: String in ["town", "city", "long"]:
+	for r: String in ["town", "city", "long", "downtown"]:   # U20: 주택가·도시는 장마다 따로
 		await _route_state(r, keep[0])
 		shapes[r] = 0
 		if side.segs != [[0, r, -1]] or side.route_now != r:
@@ -1581,7 +1581,7 @@ func _routes() -> void:
 func _route_state(r: String, stage0: int) -> void:
 	var s = m.state
 	var tk = s.truck(0)
-	s.company_stage = stage0 if r == "town" else GameState.AGENCY
+	s.company_stage = stage0 if r == "town" else (GameState.AGENCY + 1 if r == "downtown" else GameState.AGENCY)   # U20: 도시 = 3장
 	tk.star = m.balance.routes["long"]["unlock_star"] if r == "long" else 0
 	tk.route = "long" if r == "long" else "auto"
 	tk.lap_route = "long" if r == "long" else ""
@@ -1749,7 +1749,7 @@ func _gap_fronts() -> void:
 	var keep: int = m.state.company_stage
 	var bad := []
 	var seen := {}
-	for r: String in ["city", "long", "town"]:
+	for r: String in ["city", "downtown", "long", "town"]:
 		await _route_state(r, keep)
 		var gap: String = Feel.SIDE_ROUTE_VILLAGES[r]["gap"] + "_front_1"
 		var gap_art := ResourceLoader.exists(Feel.SIDE_DIR + gap + ".png")
@@ -1768,7 +1768,7 @@ func _gap_fronts() -> void:
 						bad.append("%s 앞쪽 %s 그림 없음" % [r, img])
 					if i > 0 and img == fr[i - 1][2] and img != gap:
 						bad.append("%s 이웃 앞쪽 조각이 같은 그림 %s" % [r, img])
-	var want := { "city": ["s1_front_", "d1_front_"], "long": ["h1_front_"], "town": ["gap_front_1"] }
+	var want := { "city": ["s1_front_"], "downtown": ["d1_front_"], "long": ["h1_front_"], "town": ["gap_front_1"] }
 	for r: String in want:
 		for pre: String in want[r]:
 			if not seen[r].keys().any(func(n): return n.begins_with(pre)):
@@ -1783,12 +1783,12 @@ func _gap_fronts() -> void:
 	side.use_dir(Feel.SIDE_DIR)
 	await _route_state("town", keep)
 	_report(bad.is_empty(), "U18 ① 사이 구간 앞쪽: sgap·hgap 앞쪽 그림이 없으면 들어오기 전 동네 앞쪽 그림을 이어서 (시내 %s, 고속도로 %s, 도형·같은 그림 이웃 없음), 시골 gap_front_1 그대로, 그림을 가리면 도형 %s" % [
-			seen["city"].keys(), seen["long"].keys(), bad.slice(0, 5)])
+			seen["city"].keys() + seen["downtown"].keys(), seen["long"].keys(), bad.slice(0, 5)])
 
 
-## U16 [지시서 v11 U16]: 시내 노선 = 주택가 s1 → 사이 구간 (sgap) → 도시 d1 → 사이 구간 → 주택가 … (조각 순서·이름, 주택가 → 도시 사이 구간 바탕 = sgap_mid_to_d1,
-## 도시 → 주택가 = sgap_mid_from_d1 — 그림이나 도형 색이 있을 때). 그 사이 구간 가운데: 표지판 = 도시, 하늘·산·먼 마을·길이 반씩 겹쳐 바뀜, 표지판을 지나면 마을 이름 "도시".
-## 도시 안: 하늘·길 = d1 것, 그림이 없는 도시 집 줄은 높은 건물 도형 (집 도형보다 높은 벽). 물류센터 = 지금 지나는 동네 것 (주택가 / 도시, 셔터 가운데 = 트럭 가운데 ±2)
+## U16 → U20 [지시서 v11 U20]: 도시 노선 (3장, Trip.route_id "downtown") = 도시 d1 → 사이 구간 (sgap, 주택가 것을 빌림) → 도시 d1 … (조각 순서·이름,
+## 사이 구간 바탕 = sgap_mid_to_d1, 도시 마지막 조각 바탕 = sgap_mid_from_d1 — 그림이나 도형 색이 있을 때). 사이 구간 가운데: 표지판 = 도시, 표지판을 지나면 마을 이름 "도시".
+## 도시 안: 하늘·길 = d1 것, 그림이 없는 도시 집 줄은 높은 건물 도형 (집 도형보다 높은 벽). 물류센터·주유소 = 도시 것 (셔터 가운데 = 트럭 가운데 ±2)
 func _downtown() -> void:
 	var s = m.state
 	var tk = s.truck(0)
@@ -1796,11 +1796,11 @@ func _downtown() -> void:
 	var t = m.town
 	var keep := [s.company_stage, tk.route, tk.lap_route, tk.star]
 	var bad := []
-	await _route_state("city", keep[0])
+	await _route_state("downtown", keep[0])
 	tk.lap_clock = _first("drive") + 0.5
 	var gp := Feel.SIDE_GAP_PIECES
 	var per := Feel.SIDE_VILLAGE_PIECES + gp
-	var vs: Array = Feel.SIDE_ROUTE_VILLAGES["city"]["villages"]
+	var vs: Array = Feel.SIDE_ROUTE_VILLAGES["downtown"]["villages"]
 	var d := vs.find(5)
 	# 조각 순서·이름·바탕
 	side.depots.clear()
@@ -1814,7 +1814,9 @@ func _downtown() -> void:
 		order.append(("사이 " if sec[1] else "") + pre)
 		var want_mid: String = Feel.SIDE_VILLAGES[sec[0]][4]
 		if sec[1]:
-			want_mid = "sgap_mid_to_d1" if sec[4] == 5 else "sgap_mid_from_d1"
+			want_mid = "sgap_mid_to_d1"
+		elif sec[2] == Feel.SIDE_VILLAGE_PIECES - 1:   # 도시에서 나오는 마지막 조각
+			want_mid = "sgap_mid_from_d1"
 		if not row.begins_with("sgap_row_" if sec[1] else pre + "_row_") or mid != want_mid:
 			bad.append("조각 %d %s: 집 줄 %s, 바탕 %s (기대 %s)" % [k, sec, row, mid, want_mid])
 	var want_order := []
@@ -1826,18 +1828,16 @@ func _downtown() -> void:
 				want_order.append("사이 " + Feel.SIDE_VILLAGES[v][1])
 	if order != want_order:
 		bad.append("순서 %s" % [order.slice(0, per * 2)])
-	# 주택가 → 도시 사이 구간 가운데
-	_put(side, side.travel_at(d - 1, true) + (480.0 * gp / 2.0 - 240.0) / 0.8)
+	# 도시 → 도시 사이 구간 가운데 (U20: 같은 동네라 먼 층은 안 바뀜)
+	_put(side, side.travel_at(d, true) + (480.0 * gp / 2.0 - 240.0) / 0.8)
 	await _frames(2)
-	var fades: Array = side.fades_shown.duplicate(true)
 	var center := _piece_at(side, 240.0)
 	var mids: Array = side.pieces_shown.filter(func(pc): return pc[0] == "mid").map(func(pc): return pc[2])
-	if fades.size() != 4 or not fades.all(func(f): return f[1] == side._fade_img(f[0], 3) and f[2] == side._fade_img(f[0], 5) and f[1] != f[2] and absf(f[3] - 0.5) < 0.01) \
-			or center.is_empty() or not center[2].begins_with("sgap_row_") or side.sign_village != 5 or not mids.has("sgap_mid_to_d1"):
-		bad.append("사이 구간 가운데: 겹쳐 바뀜 %s, 가운데 %s, 표지판 %d, 바탕 %s" % [fades, center.slice(2, 3), side.sign_village, mids])
-	var fade_text := ", ".join(fades.map(func(f): return "%s %s→%s %.1f" % f))
+	if center.is_empty() or not center[2].begins_with("sgap_row_") or side.sign_village != 5 or not mids.has("sgap_mid_to_d1"):
+		bad.append("사이 구간 가운데: 가운데 %s, 표지판 %d, 바탕 %s" % [center.slice(2, 3), side.sign_village, mids])
+	var fade_text := "바탕 %s" % [mids]
 	# 표지판을 지나면 마을 이름 "도시"
-	var sign_at: float = side.travel_at(d - 1, true) + (480.0 * gp / 2.0 - side.door_x()) / 0.8
+	var sign_at: float = side.travel_at(d, true) + (480.0 * gp / 2.0 - side.door_x()) / 0.8
 	t.banner_step(Feel.SIDE_BANNER_SECONDS)
 	_put(side, sign_at - 3.0)
 	await _frames(2)
@@ -1871,15 +1871,15 @@ func _downtown() -> void:
 		var pc := _piece_at(side, cx)
 		var want: String = Feel.SIDE_VILLAGE_ART.get(Feel.SIDE_VILLAGES[vs[i]][1], {}).get("depot", "")
 		if want == "" or not ResourceLoader.exists(Feel.SIDE_DIR + want + ".png"):
-			want = side.route_art("city", "depot")
+			want = side.route_art("downtown", "depot")
 		docks.append("%s %s" % [Feel.SIDE_VILLAGES[vs[i]][1], pc.slice(2, 3)])
 		if pc.is_empty() or pc[2] != want or absf(pc[3].position.x + side.dock_x(want) - cx) > 2.0:
 			bad.append("%s 물류센터 %s (기대 %s, 셔터 %.1f / 트럭 %.1f)" % [Feel.SIDE_VILLAGES[vs[i]][1], pc.slice(1, 4), want,
 					(pc[3].position.x + side.dock_x(want)) if not pc.is_empty() else -1.0, cx])
-	var gas_d: String = side.place_art(5, "city", "gas")
-	if gas_d != ("d_gas_row" if ResourceLoader.exists(Feel.SIDE_DIR + "d_gas_row.png") else side.route_art("city", "gas")) or SideView.piece_kind(gas_d) != "gas":
+	var gas_d: String = side.place_art(5, "downtown", "gas")
+	if gas_d != ("d_gas_row" if ResourceLoader.exists(Feel.SIDE_DIR + "d_gas_row.png") else side.route_art("downtown", "gas")) or SideView.piece_kind(gas_d) != "gas":
 		bad.append("도시 주유소 %s" % gas_d)
-	_report(bad.is_empty(), "U16 도시: 시내 노선 조각 %s → … (주택가 → 도시 사이 구간 바탕 sgap_mid_to_d1, 도시 → 주택가 sgap_mid_from_d1), 사이 구간 가운데 표지판 = 도시 · 겹쳐 바뀜 [%s], 지나면 마을 이름 '%s', 도시 안 하늘·길 d1 · 높은 건물 도형 %d개, 물류센터 = 그 동네 것 %s, 도시 주유소 %s %s" % [
+	_report(bad.is_empty(), "U16·U20 도시: 도시 노선 조각 %s → … (사이 구간 바탕 sgap_mid_to_d1, 도시 마지막 조각 sgap_mid_from_d1), 사이 구간 가운데 표지판 = 도시 · [%s], 지나면 마을 이름 '%s', 도시 안 하늘·길 d1 · 높은 건물 도형 %d개, 물류센터 = 그 동네 것 %s, 도시 주유소 %s %s" % [
 			want_order.slice(0, per * 2), fade_text, banner_text, towers.size(), docks, gas_d, bad.slice(0, 4)])
 	s.company_stage = keep[0]
 	tk.route = keep[1]

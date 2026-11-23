@@ -8,6 +8,7 @@
 extends VBoxContainer
 
 const Balance = preload("res://scripts/core/balance.gd")
+const Company = preload("res://scripts/core/company.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Setting = preload("res://scripts/core/setting.gd")
 const Stats = preload("res://scripts/core/stats.gd")
@@ -28,7 +29,7 @@ var cells: Array = []    ## 도감 칸마다 { "option", "grade", "label": Label
 var ach_rights := {}     ## 업적 id → 오른쪽 "달성" / "N / 목표"
 var ach_names := {}      ## 업적 id → 이름
 var ach_notes := {}      ## 업적 id → 설명 (+ 보상)
-var ending_button: Button ## v11 U19 맨 위 [1장 엔딩 다시 보기] (처음 시내 1위가 된 뒤에만 보임)
+var ending_button: Button ## v11 U19 맨 위 [엔딩 다시 보기] (U20: 도시 1위 엔딩 뒤에만 보임)
 
 var _list: VBoxContainer
 var _stats_head: Label
@@ -89,7 +90,7 @@ func set_ui_scale(s: float) -> void:
 
 ## 지금 상태대로 (보이는 동안 매 프레임)
 func refresh(b: Balance, s: GameState) -> void:
-	ending_button.visible = s.rank_first_done
+	ending_button.visible = Company.ending(s, b)["done"]   # U20: 도시 1위 엔딩을 본 뒤 (주택가 1위 축하는 다시 보기 없음)
 	if stat_values.is_empty():
 		_build(b, s)
 	var stats := Stats.get_all(s)

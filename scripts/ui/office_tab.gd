@@ -14,6 +14,10 @@
 ## v9c: 스위치 [자동 / 시내 / 장거리] (눌림 = Trip.route_mode), 더 버는 쪽 버튼에 "· 추천" (Trip.best_route),
 ##      그 아래 "시간당 시내 N원 · 장거리 M원" (Trip.route_income). "다음 바퀴부터"는 Trip.route ≠ route_id일 때 (자동이면 안 뜸).
 ##      [순위표] 라이벌 줄에 "트럭 N대" (Company.rival_trucks, rival_sales와 같은 순서)
+## v11 U20 장 구조: [순위] 제목 = 지금 장 ("주택가 순위"/"도시 순위", Company.chapter_id), 라이벌 이름 = Company.rival_names, 잠긴 줄 = 지금 장 위 (도시·전국·세계),
+##      1장(라이벌 없음)은 안내 한 줄만. 맨 위(어느 칸에서나) [도시 진출] (Company.can_advance) → 누르면 확인 칸 (세금 지금 → 다음 장, 새 라이벌 N곳, 보조 트럭 N대까지 =
+##      balance tax_rates·chapters 그대로) → [진출하기] = advance_pressed → main.gd → Company.advance. 보조 트럭을 더 못 사면 이유 = Company.helper_lock.
+##      3장 노선 스위치 이름은 "도시" (Trip.route_id가 "downtown")
 extends VBoxContainer
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -29,16 +33,23 @@ const Town = preload("res://scripts/ui/town.gd")
 ## 스위치 순서와 이름 번역 키 (auto = 바퀴마다 더 버는 쪽)
 const ROUTES := ["auto", "city", "long"]
 const ROUTE_NAMES := { "auto": "OFFICE_ROUTE_AUTO", "city": "ROUTE_CITY", "long": "ROUTE_LONG" }
+const DOWNTOWN := "downtown"   ## U20 3장 장 id (스위치 "city" 칸 이름이 "도시")
 
 signal buy_pressed   ## [보조 트럭 사기]
 signal route_pressed(i: int, id: String)   ## [자동] / [시내] / [장거리] (i = 트럭 번호, 0 = 내 트럭)
+signal advance_pressed   ## U20 [도시 진출] → 확인 칸 [진출하기]
 
 enum Page { TRUCKS, RANK, BOOKS }   ## shop.gd 사무실 탭 순서와 같음
-## 잠긴 순위표 줄 (위가 큰 무대)
-const LOCKED_SCOPES := ["RANK_SCOPE_GLOBAL", "RANK_SCOPE_NATIONAL", "RANK_SCOPE_REGIONAL"]
+## 잠긴 순위표 줄 (위가 큰 무대): 번역 키, 그 장 번호 (U20: 지금 장보다 위만 보임)
+const LOCKED_SCOPES := [["RANK_SCOPE_GLOBAL", 5], ["RANK_SCOPE_NATIONAL", 4], ["RANK_SCOPE_DOWNTOWN", 3]]
 const HEAD_KEYS := ["RANK_HEAD", "BOOKS_HEAD", "TAX_HEAD"]
 
 var page := Page.TRUCKS
+var advance_button: Button       ## U20 [도시 진출] (맨 위, can_advance일 때만)
+var advance_box: VBoxContainer   ## U20 확인 칸 (advance_button을 누르면)
+var advance_yes: Button          ## [진출하기]
+var advance_no: Button           ## [취소]
+var _advance_info: Label         ## "세금 3% → 5% · 새 라이벌 8곳 · 보조 트럭 4대까지"
 var buy_button: Button
 var truck_lines: Array[Label] = []   ## 보조 트럭 줄 (2호차부터)
 var mine_line: Label                 ## 내 트럭 줄 (맨 위)
@@ -70,6 +81,26 @@ var _blocks: Array[BoxContainer] = []   ## 트럭 칸·스위치 줄 (간격을 
 
 
 func _ready() -> void:
+	# U20 [도시 진출] + 확인 칸 (어느 칸에서나 맨 위)
+	advance_button = _button(self, "")
+	advance_button.add_theme_color_override("font_color", Feel.COLOR_RANK_FIRST)
+	advance_button.pressed.connect(func(): advance_box.visible = not advance_box.visible)
+	advance_box = VBoxContainer.new()
+	advance_box.visible = false
+	add_child(advance_box)
+	_blocks.append(advance_box)
+	_advance_info = _label(advance_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	var yes_no := HBoxContainer.new()
+	advance_box.add_child(yes_no)
+	_blocks.append(yes_no)
+	advance_yes = _button(yes_no, "")
+	advance_no = _button(yes_no, "")
+	for btn: Button in [advance_yes, advance_no]:
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	advance_yes.pressed.connect(func():
+		advance_box.visible = false
+		advance_pressed.emit())
+	advance_no.pressed.connect(func(): advance_box.visible = false)
 	for pg: Page in [Page.TRUCKS, Page.RANK, Page.BOOKS]:
 		var box := VBoxContainer.new()
 		add_child(box)
@@ -87,7 +118,7 @@ func _ready() -> void:
 	# [순위표]: 다음 순위까지 (v11 U19: 맨 위에 늘 = 라이벌 매출을 넘는 것이 목표), 잠긴 줄 3개, 제목, 순위 줄들 (refresh에서 만듦)
 	var rank: VBoxContainer = _pages[Page.RANK]
 	_rank_next = _label(rank, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
-	for key: String in LOCKED_SCOPES:
+	for sc: Array in LOCKED_SCOPES:
 		locked_rows.append(_label(rank, Feel.OFFICE_ROW_SIZE, Feel.COLOR_LOCKED))
 	_heads.append(_label(rank, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM))
 	_rank_list = VBoxContainer.new()
@@ -114,8 +145,11 @@ func _ready() -> void:
 ## 한 번만 넣는 글자 (언어를 바꾸면 main.gd가 다시 부름). 바뀌는 글자는 refresh가 매 프레임
 func retranslate() -> void:
 	_no_helper.text = tr("OFFICE_NO_HELPER")
+	advance_button.text = tr("OFFICE_ADVANCE")
+	advance_yes.text = tr("OFFICE_ADVANCE_YES")
+	advance_no.text = tr("OFFICE_ADVANCE_NO")
 	for i in LOCKED_SCOPES.size():
-		locked_rows[i].text = tr("RANK_LOCKED") % tr(LOCKED_SCOPES[i])
+		locked_rows[i].text = tr("RANK_LOCKED") % tr(LOCKED_SCOPES[i][0])
 	for i in HEAD_KEYS.size():
 		_heads[i].text = tr(HEAD_KEYS[i])
 
@@ -151,6 +185,7 @@ func show_bought(count: int) -> void:
 
 ## 상태에 맞게 글자와 버튼을 고친다 (보이는 동안 매 프레임)
 func refresh(b: Balance, s: GameState) -> void:
+	_refresh_advance(b, s)
 	_refresh_trucks(b, s)
 	_refresh_rank(b, s)
 	_refresh_books(b, s)
@@ -175,8 +210,9 @@ func _refresh_trucks(b: Balance, s: GameState) -> void:
 	if price >= 0:
 		buy_button.text = tr("OFFICE_BUY_HELPER") % Fmt.money(price)
 	buy_button.disabled = not Company.can_buy_helper(b, s)
-	if price < 0:
-		_buy_note.text = tr("OFFICE_HELPER_FULL")
+	if price < 0:   # U20: 잠김 이유 (그 트럭이 열리는 장 / 다 샀음)
+		var lock := Company.helper_lock(b, s)
+		_buy_note.text = tr(lock if lock != "" else "OFFICE_HELPER_FULL")
 	elif s.money < price:
 		_buy_note.text = tr("DEPOT_SHORT") % [Fmt.money(price - s.money), Fmt.wait_text(Economy.seconds_to_afford(price, s.money, Company.hourly_net(b, s)))]
 	_buy_note.visible = price < 0 or s.money < price
@@ -186,18 +222,20 @@ func _refresh_trucks(b: Balance, s: GameState) -> void:
 func _refresh_route(b: Balance, s: GameState, i: int) -> void:
 	var mode := Trip.route_mode(s, i)
 	var best := Trip.best_route(b, s, i)
+	var downtown := Company.chapter_id(b, s) == DOWNTOWN   # U20: 3장은 "city" 칸 = 도시
 	for id: String in ROUTES:
 		var btn: Button = route_buttons[i][id]
-		btn.text = tr("OFFICE_ROUTE_BEST") % tr(ROUTE_NAMES[id]) if id == best else tr(ROUTE_NAMES[id])
+		var name := tr("ROUTE_DOWNTOWN") if downtown and id == "city" else tr(ROUTE_NAMES[id])
+		btn.text = tr("OFFICE_ROUTE_BEST") % name if id == best else name
 		btn.set_pressed_no_signal(id == mode)
-	route_incomes[i].text = tr("OFFICE_ROUTE_INCOME") % [Fmt.money(int(Trip.route_income(b, s, i, "city"))), Fmt.money(int(Trip.route_income(b, s, i, "long")))]
+	route_incomes[i].text = tr("OFFICE_ROUTE_INCOME_DOWNTOWN" if downtown else "OFFICE_ROUTE_INCOME") % [Fmt.money(int(Trip.route_income(b, s, i, "city"))), Fmt.money(int(Trip.route_income(b, s, i, "long")))]
 	var open := Trip.can_long(b, s, i)
 	route_buttons[i]["long"].disabled = not open
 	var note := route_notes[i]
 	var next := Trip.route(s, i)
-	var pending := next != Trip.route_id(s, i)   # 바꿨는데 이번 바퀴는 아직 예전 노선
+	var pending := (next == "long") != (Trip.route_id(s, i, b) == "long")   # 바꿨는데 이번 바퀴는 아직 예전 노선 (U20: 시내 쪽 id는 장마다 달라 장거리인가만 봄)
 	if pending:
-		note.text = tr("OFFICE_ROUTE_NEXT") % tr(ROUTE_NAMES[next])
+		note.text = tr("OFFICE_ROUTE_NEXT") % (tr("ROUTE_DOWNTOWN") if downtown and next == "city" else tr(ROUTE_NAMES[next]))
 	elif not open:
 		note.text = tr("OFFICE_ROUTE_LOCKED") % b.routes["long"].get("unlock_star", 0)
 	note.visible = pending or not open
@@ -234,23 +272,57 @@ func _add_truck_block() -> void:
 	set_ui_scale(_scale)
 
 
+## U20 [도시 진출]: can_advance일 때만. 확인 칸 글 = 세금 지금 장 → 다음 장 (balance tax_rates), 다음 장 라이벌 수·보조 트럭 수 (balance chapters)
+func _refresh_advance(b: Balance, s: GameState) -> void:
+	advance_button.visible = Company.can_advance(b, s)
+	advance_box.visible = advance_box.visible and advance_button.visible
+	if not advance_box.visible:
+		return
+	var st := Company.stage(s)
+	var nxt := _next_chapter(b, s)
+	_advance_info.text = tr("OFFICE_ADVANCE_ASK") % [Fmt.percent(b.tax_rates[st]), Fmt.percent(b.tax_rates[mini(st + 1, b.tax_rates.size() - 1)]),
+			nxt.get("rivals", []).size(), int(nxt.get("helpers", 0))]
+
+
+## 다음 장 json 칸 (balance chapters[지금 장 번호] = 0부터 센 다음 장). 아직 없으면 빈 것
+## shortcut: balance 칸 이름 chapters를 json 이름으로 짐작해 읽음 (약속에 다음 장 값 함수가 없어서). 함수가 생기면 그것으로
+func _next_chapter(b: Balance, s: GameState) -> Dictionary:
+	var chs = b.get("chapters")
+	var k := Company.chapter(s)
+	return chs[k] if chs is Array and k < chs.size() and chs[k] is Dictionary else {}
+
+
 ## 순위 줄: 내 자리 = Company.rank (위에서 rank번째). 나머지는 라이벌을 매출이 큰 순서로 (rival_sales는 오름차순, v9: 창업 뒤 매주 자란 값)
+## U20: 지금 장 라이벌 (이름 Company.rival_names). 1장(rank 0)은 안내 한 줄만
 func _refresh_rank(b: Balance, s: GameState) -> void:
 	var rivals := Company.rival_sales(b, s)
-	var trucks := Company.rival_trucks(b)
+	var trucks := Company.rival_trucks(b, s)
+	var names := Company.rival_names(b, s)
+	var ch := Company.chapter(s)
+	var id := Company.chapter_id(b, s).to_upper()
 	while rank_rows.size() < rivals.size() + 1:
 		rank_rows.append(_label(_rank_list, Feel.OFFICE_ROW_SIZE, Feel.COLOR_TEXT))
+	for i in LOCKED_SCOPES.size():
+		locked_rows[i].visible = ch < LOCKED_SCOPES[i][1]
 	var rank := Company.rank(b, s)
-	_rank_next.text = tr("RANK_TOP") if rank == 1 else tr("RANK_NEXT_FIRST" if rank == 2 else "RANK_NEXT") % Fmt.money(ceili(Company.next_gap(b, s)))
+	_heads[0].text = tr("RANK_HEAD_" + id)
+	_heads[0].visible = rank > 0
+	if rank == 0:
+		_rank_next.text = tr("RANK_RURAL")
+	else:
+		_rank_next.text = tr("RANK_TOP_" + id) if rank == 1 else tr("RANK_NEXT_FIRST" if rank == 2 else "RANK_NEXT") % Fmt.money(ceili(Company.next_gap(b, s)))
 	_rank_next.add_theme_color_override("font_color", Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_TEXT)
 	var rival := rivals.size() - 1
 	for row in rank_rows.size():
 		var l := rank_rows[row]
+		l.visible = rank > 0 and row <= rivals.size()
+		if not l.visible:
+			continue
 		if row == rank - 1:
 			l.text = tr("RANK_ROW") % [row + 1, tr("RANK_ME"), Fmt.money(int(Company.hourly_sales(b, s)))]
 			l.add_theme_color_override("font_color", Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_STAR)
 		else:
-			l.text = tr("RANK_RIVAL_ROW") % [row + 1, tr("RIVAL_%d" % rival), trucks[rival], Fmt.money(int(rivals[rival]))]
+			l.text = tr("RANK_RIVAL_ROW") % [row + 1, tr(names[rival]), trucks[rival], Fmt.money(int(rivals[rival]))]
 			l.add_theme_color_override("font_color", Feel.COLOR_TEXT)
 			rival -= 1
 
