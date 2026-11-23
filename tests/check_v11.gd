@@ -1946,7 +1946,7 @@ func _guest_npc() -> void:
 
 
 ## 튜닝숍 ECU: 지금 줄만 → 줄 아래 % (income_gain now), 고르는 중 (새 것이 더 좋음) → 두 박스 아래 now·new, 새 쪽만 강조, 지금 줄 아래 글자는 숨김,
-## 새 박스를 누름 → 그 값이 지금 줄 아래로, 같은 줄이 다시 나옴 → 강조 없음, 잡옵만 → +0.0%
+## 새 박스를 누름 → 그 값이 지금 줄 아래로, 같은 줄이 다시 나옴 → 강조 없음, 잡옵만 → income_gain 값 (v11 C13: 잡옵도 짝 옵션의 1/4 효과라 0보다 큼)
 func _cube_gain() -> void:
 	var b = m.balance
 	var s = m.state
@@ -1989,12 +1989,13 @@ func _cube_gain() -> void:
 	ecu["lines"] = ["junk_ride"]
 	await _frames(3)
 	shown.append(st._gain.text)
-	if st._gain.text != st.gain_text(0.0):
-		bad.append("잡옵만: '%s'" % st._gain.text)
+	var junk_gain: float = Setting.income_gain(s, b, 0, "ecu")["now"]
+	if st._gain.text != st.gain_text(junk_gain) or junk_gain <= 0.0:
+		bad.append("잡옵만: '%s' (income_gain %s)" % [st._gain.text, junk_gain])
 	ecu["lines"] = []
 	t.star = keep_star
 	await Walk.to_drive(self, m)
-	_report(bad.is_empty(), "⑫ 큐브 시간당 수익 %% (U9, 값 = Setting.income_gain): 지금 줄 아래 → 고르는 화면 두 박스 아래 (새 것이 높으면 새 쪽만 강조) → 새 박스 고르면 그 값 → 같으면 강조 없음 → 잡옵만 +0.0%%: %s %s" % [shown, bad])
+	_report(bad.is_empty(), "⑫ 큐브 시간당 수익 %% (U9, 값 = Setting.income_gain): 지금 줄 아래 → 고르는 화면 두 박스 아래 (새 것이 높으면 새 쪽만 강조) → 새 박스 고르면 그 값 → 같으면 강조 없음 → 잡옵만 = income_gain (C13: 0보다 큼): %s %s" % [shown, bad])
 
 
 # ---------------- 도우미 ----------------
