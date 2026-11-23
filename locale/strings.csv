@@ -702,3 +702,13 @@ GUIDE_ENHANCE,정비소에서 엔진을 강화해 보세요,Upgrade your engine 
 GUIDE_SETTING,튜닝숍에서 세팅을 돌려 보세요,Roll a setting at the tuning shop
 GUIDE_ABILITY,물류센터 [기사]에서 능력치를 찍어 보세요,Spend an ability point under [Driver] at the depot
 RANK_NEXT_FIRST,1위까지 시간당 %s원,₩%s/h more to reach #1
+SETTING_OPT_FARE_ALL,전체 운임,All fares
+SETTING_OPT_DOWNTOWN_FARE,도시 운임,Downtown fare
+SETTING_OPT_RETURN_BOX,반송 택배 확률,Return parcel chance
+SETTING_OPT_LOST_FIND,분실물 발견,Lost-and-found
+SETTING_OPT_TIP_CHANCE,팁 확률,Tip chance
+SETTING_OPT_JACKPOT,잭팟 택배,Jackpot parcel
+SETTING_OPT_FULL_BOOST,풀부스트,Full boost
+SETTING_OPT_TREASURE,보물 사냥꾼,Treasure hunter
+SETTING_OPT_NITRO_FARE,니트로 운임,Nitro fare
+SETTING_OPT_CHAIN_AGAIN,연쇄 배송,Chain reaction

@@ -69,9 +69,19 @@ static func line_count(b: Balance, grade: int) -> int:
 	return b.lines_by_grade[grade]
 
 
-## "common" / "own" / "junk"
+## "common" / "own" / "junk" / "special" (v11 C13)
 static func option_kind(b: Balance, option: String) -> String:
 	return b.setting_options[option]["kind"]
+
+
+## v11 C13 특수 옵션인가 (도파민 담당: 레이싱 이상, 부품 등급 줄에서만, 한 부품에 1줄까지)
+static func is_special(b: Balance, option: String) -> bool:
+	return b.setting_options[option]["kind"] == "special"
+
+
+## v11 C13 잡옵의 짝 옵션 id (잡옵 한 줄 = 짝의 같은 등급 값 × junk_share). 잡옵이 아니면 ""
+static func junk_pair(b: Balance, option: String) -> String:
+	return b.setting_options[option]["pair"]
 
 
 ## 노선 꼬리표 (v9c): "" (노선 없음) / "long" (장거리) / "city" (주택가)
@@ -86,12 +96,15 @@ static func option_value(b: Balance, option: String, grade: int) -> float:
 
 ## 옵션 id → 한 줄에 뽑힐 확률 (합 1). 그 등급 수치가 0인 옵션은 빠짐, 잡옵은 늘 포함. 순서 = json 부품 옵션 순서.
 ## s를 주면 그 회사 단계 전에는 안 뜨는 옵션("after", v9c: 운임 두 개는 대리점부터)도 빠짐. 안 주면(null) 다 넣음
-static func option_chances(b: Balance, part: String, grade: int, s: GameState = null) -> Dictionary:
+## v11 C13 specials = false면 특수 옵션도 빠짐 (부품 등급보다 낮은 줄·이미 특수 줄이 나온 결과)
+static func option_chances(b: Balance, part: String, grade: int, s: GameState = null, specials := true) -> Dictionary:
 	var weights := {}
 	var sum := 0.0
 	for op in b.setting_parts[part]["options"]:
 		var o: Dictionary = b.setting_options[op]
 		if s != null and s.company_stage < o["after"]:
+			continue
+		if not specials and o["kind"] == "special":
 			continue
 		if o["kind"] == "junk" or o["values"][grade] != 0.0:
 			weights[op] = o["weight"]
@@ -231,6 +244,24 @@ static func income_gain(state: GameState, b: Balance, i: int, part: String) -> D
 		p["grade"] = grade
 		p["lines"] = lines
 	return out
+
+
+## v11 C13 졸업 조합 (프로토 등급 부품만, 아니면 kind ""): { "kind": "" / "speed3" (이동 속도 3줄) / "own3" (같은 전용 옵션 3줄) /
+## "special_speed2" (특수 + 이동 속도 2줄) / "build" (setting.builds 조합) / "junk3" (같은 잡옵 3줄, 장난 스티커), "perfect": 세 줄 다 프로토 }.
+## t = TruckState, 지금 쓰는 줄 기준
+static func graduation(_b: Balance, _t: TruckState, _part: String) -> Dictionary:
+	return { "kind": "", "perfect": false }   # 껍데기: 규칙은 C13 ①에서
+
+
+## v11 C13 졸업한 적 있는 부품인가 (외형 업그레이드. 장난 스티커 junk3은 안 셈). 한 번 얻으면 줄을 바꿔도 남음 (TruckState.stickers)
+static func graduated(t: TruckState, part: String) -> bool:
+	return t.stickers.any(func(k): return k["part"] == part and k["kind"] != "junk3")
+
+
+## v11 C13 줄 하나(line = { option, grade })의 실제 시간당 수익 변화 (0.08 = +8%). 기준 = 트럭 i의 이 부품 줄을 다 뺀 시간당 순수익,
+## 그 위에 이 줄 하나만 붙였을 때. 확률로 걸리는 옵션은 기대값. 효과가 없으면 0 (엔진 보호·보관함 옵션 등). 상태는 그대로
+static func line_income(_b: Balance, _state: GameState, _i: int, _part: String, _line) -> float:
+	return 0.0   # 껍데기: 규칙은 C13 ①에서
 
 
 ## 줄 하나 뽑기: option_chances 비율로

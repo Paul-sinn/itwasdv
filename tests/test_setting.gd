@@ -64,6 +64,11 @@ func test_json_matches_spec() -> void:
 		"chain": ["own", b.setting_options["chain"]["weight"], b.setting_options["chain"]["values"]],
 		"rest_pass": ["own", b.setting_options["rest_pass"]["weight"], b.setting_options["rest_pass"]["values"]],
 	}
+	# v11 C13 새 옵션 (값은 [초안] → 시뮬로 맞춤: 종류만 지시서대로)
+	var kinds := { "fare_all": "own", "downtown_fare": "common", "return_box": "own", "lost_find": "own", "tip_chance": "own",
+			"jackpot": "special", "full_boost": "special", "treasure": "special", "nitro_fare": "special", "chain_again": "special" }
+	for id in kinds:
+		want[id] = [kinds[id], b.setting_options[id]["weight"], b.setting_options[id]["values"]]
 	for j in JUNK:
 		want[j] = ["junk", 12.0, [0.0, 0.0, 0.0, 0.0, 0.0]]
 	check_eq(b.setting_options.keys(), want.keys(), "옵션 id")
@@ -396,12 +401,12 @@ func test_setting_validation() -> void:
 	st.erase("maint_cut_cap")
 	st["overboost_mult"] = 0.5
 	st["options"]["speed"]["values"] = [0.03, 0.02, 0.08, 0.13, 0.2]
-	st["options"]["cargo"]["kind"] = "special"
+	st["options"]["cargo"]["kind"] = "legend"
 	st["parts"]["ecu"]["options"].append("wing")
 	var b2: Balance = Balance.from_dict(d)
 	for part in ["setting.lines_by_grade 길이가 4개", "setting.up_chance[1] = 1.5", "setting.ceiling[0] = -1",
 			"setting.roll_cost[1] = 10000 (앞 등급", "setting.fuel_cut_cap = 1.2", "setting.maint_cut_cap 이 없음", "setting.overboost_mult = 0.5",
-			"setting.options.speed.values[1] = 0.02 (앞 등급", "setting.options.cargo.kind = special",
+			"setting.options.speed.values[1] = 0.02 (앞 등급", "setting.options.cargo.kind = legend",
 			"setting.parts.ecu.options 에 모르는 옵션: wing"]:
 		check(_has_error(b2, part), "못 찾음: %s" % part)
 	note("찾은 문제: " + " / ".join(b2.errors))

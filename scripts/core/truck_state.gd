@@ -24,6 +24,8 @@ var destroy_count: int = 0
 ## 부품 id → { "grade": int, "lines": Array(줄), "counters": Array(등급별 int), "pending": null 또는 { "grade": int, "lines": Array } }
 ## 줄 = { "option": 옵션 id, "grade": 줄 등급 } (v11 C11. 옛 모양 옵션 id 글자도 받음 = 부품 등급 줄: Setting.line_option·line_grade)
 var settings: Dictionary = {}
+## v11 C13 졸업 스티커: [{ "part": 부품 id, "kind": Setting.graduation의 kind, "perfect": bool }] (부품·kind마다 하나, perfect는 한 번 true면 남음)
+var stickers: Array = []
 
 
 ## 부품의 세팅 상태. 없으면 처음 상태(순정, 줄 없음, 카운터 전부 0)를 만들어 돌려줌

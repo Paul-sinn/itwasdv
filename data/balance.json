@@ -158,6 +158,15 @@
     "overboost_mult": 2,
     "rest_pass_cap": 0.6,
     "line_keep_chance": 0.15,
+    "junk_share": 0.25,
+    "jackpot_mult": 10,
+    "builds": [
+      { "id": "boost", "lines": { "full_boost": 1, "overboost": 2 } },
+      { "id": "jackpot", "lines": { "jackpot": 1, "cargo": 2 } },
+      { "id": "nitro", "lines": { "nitro_fare": 1, "fare_all": 2 } },
+      { "id": "chain", "lines": { "chain_again": 1, "chain": 2 } },
+      { "id": "treasure", "lines": { "treasure": 1, "lost_find": 2 } }
+    ],
     "parts": {
       "cargo_box": {
         "unlock_star": 0,
@@ -248,11 +257,21 @@
         "weight": 10,
         "values": [0.15, 0.2, 0.35, 0.45, 0.6]
       },
-      "junk_ride": { "kind": "junk", "weight": 12 },
-      "junk_scent": { "kind": "junk", "weight": 12 },
-      "junk_cupholder": { "kind": "junk", "weight": 12 },
-      "junk_radio": { "kind": "junk", "weight": 12 },
-      "junk_gloss": { "kind": "junk", "weight": 12 }
+      "fare_all": { "kind": "own", "weight": 10, "values": [0.04, 0.065, 0.105, 0.17, 0.26] },
+      "downtown_fare": { "kind": "common", "route": "downtown", "after": "regional", "weight": 10, "values": [0.03, 0.05, 0.08, 0.13, 0.2] },
+      "return_box": { "kind": "own", "needs": "boxes", "weight": 10, "values": [0.05, 0.08, 0.12, 0.2, 0.3] },
+      "lost_find": { "kind": "own", "needs": "boxes", "weight": 10, "values": [0.05, 0.08, 0.12, 0.2, 0.3] },
+      "tip_chance": { "kind": "own", "weight": 10, "values": [0.01, 0.015, 0.025, 0.04, 0.06] },
+      "jackpot": { "kind": "special", "weight": 2, "values": [0, 0, 0, 0.01, 0.015] },
+      "full_boost": { "kind": "special", "weight": 2, "values": [0, 0, 0, 1, 1] },
+      "treasure": { "kind": "special", "needs": "boxes", "weight": 2, "values": [0, 0, 0, 1, 1] },
+      "nitro_fare": { "kind": "special", "weight": 2, "values": [0, 0, 0, 1, 1] },
+      "chain_again": { "kind": "special", "weight": 2, "values": [0, 0, 0, 1, 1] },
+      "junk_ride": { "kind": "junk", "weight": 12, "pair": "speed" },
+      "junk_scent": { "kind": "junk", "weight": 12, "pair": "unload_speed" },
+      "junk_cupholder": { "kind": "junk", "weight": 12, "pair": "fuel_cut" },
+      "junk_radio": { "kind": "junk", "weight": 12, "pair": "overboost" },
+      "junk_gloss": { "kind": "junk", "weight": 12, "pair": "maint_cut" }
     }
   },
   "quests": [
