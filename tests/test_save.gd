@@ -606,3 +606,43 @@ func test_tmp_left_over_is_recovered() -> void:
 		check_eq(r["state"].money, 2, ".tmp(가장 최근)를 씀")
 	check(not r["recovered"], ".tmp는 백업 복구가 아님")
 	_clean()
+
+
+## v11 C10 Save.load_debug_start: 시작 저장(보통 저장 + 꺼 둔 초) → 저장 시각 = 지금 − 꺼 둔 초로 바꿔 끼움 (지금 저장은 백업으로), 틀린 파일은 false
+func test_debug_start() -> void:
+	var start := "user://test_debug_start.json"
+	var save := "user://test_debug_start_save.json"
+	Save.delete_file(save)
+	var s := _sample_state()
+	s.money = 4321
+	var d := Save.to_dict(s, 1_700_000_000)
+	d["debug_off_seconds"] = 7200
+	d["debug_summary"] = { "persona": "p1", "day": 3 }
+	var f := FileAccess.open(start, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	Save.write_file(save, GameState.new_game(), 1_700_000_000)   # 지금 저장 (백업으로 가야 함)
+	var now := 1_800_000_000
+	check(Save.load_debug_start(start, save, now), "시작 저장 바꿔 끼우기")
+	var r := Save.read_file(save, b)
+	check_eq([r["status"], r["saved_at"], r["state"].money if r["state"] != null else -1], [Save.Status.OK, now - 7200, 4321], "읽힘, 저장 시각 = 지금 − 꺼 둔 2시간, 돈 그대로")
+	check(FileAccess.file_exists(save + ".bak1"), "지금 저장은 백업으로")
+	var sys_now := int(Time.get_unix_time_from_system())
+	check(Save.load_debug_start(start, save), "지시서 모양 (path, dst): 시각을 안 넘기면 시스템 시계")
+	check(absi(Save.read_file(save, b)["saved_at"] - (sys_now - 7200)) <= 5, "시각을 안 넘기면 지금 − 꺼 둔 2시간")
+	var raw = JSON.parse_string(FileAccess.get_file_as_string(save))
+	check(not raw.has("debug_off_seconds") and not raw.has("debug_summary"), "디버그 칸은 안 남김")
+	check(not Save.load_debug_start("user://없는_파일.json", save, now), "없는 파일 → false")
+	d["debug_off_seconds"] = -5
+	f = FileAccess.open(start, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	check(not Save.load_debug_start(start, save, now), "꺼 둔 초가 음수 → false")
+	d.erase("debug_off_seconds")
+	f = FileAccess.open(start, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	check(not Save.load_debug_start(start, save, now), "꺼 둔 초가 없음 → false")
+	check_eq(Save.read_file(save, b)["state"].money, 4321, "false면 저장 그대로")
+	Save.delete_file(save)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(start))

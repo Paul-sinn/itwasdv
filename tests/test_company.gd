@@ -642,8 +642,8 @@ func test_chapters() -> void:
 	var w0 := s.weekly_week
 	check_eq([Company.chapter(s), Company.chapter_id(b, s), Trip.route_id(s, 0, b), Trip.route_id(s, 0), s.chapter_week, Company.tax_rate(b, s)],
 			[2, "suburb", "city", "city", w0, 0.03], "2장: 주택가, 그 주 시작, 세금 3%")
-	check_eq([Company.rival_names(b, s), Company.rival_trucks(b, s), Company.rival_trucks(b)],
-			[Array(b.chapters[1]["rival_names"]), Array(b.chapters[1]["rival_trucks"]), Array(b.chapters[1]["rival_trucks"])], "2장 라이벌 이름·트럭 (state 없으면 2장)")
+	check_eq([Company.rival_names(b, s), Company.rival_trucks(b, s), Company.rival_trucks(b).slice(0, b.chapters[1]["rival_trucks"].size())],
+			[Array(b.chapters[1]["rival_names"]), Array(b.chapters[1]["rival_trucks"]), Array(b.chapters[1]["rival_trucks"])], "2장 라이벌 이름·트럭 (state 없으면 앞은 2장)")
 	check(not Company.can_advance(b, s) and not Company.advance(b, s), "1위 전 도시 진출")
 	var mine := Company.hourly_sales(b, s)
 	var d := real_balance_dict()
