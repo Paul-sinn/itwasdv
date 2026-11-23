@@ -85,7 +85,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 20  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 21  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -93,6 +93,7 @@ const FORMAT_VERSION := 20  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 15: 노선 스위치 "auto"/"city"/"long" (v9c, 옛 스위치는 "auto") / 16: 주유소 기름값·외상·바퀴 (v11 C4)
                             ## 17: 미니게임 쿨타임·버프·지름길·복권 (v11 C7) / 18: 1장 엔딩 시작 날·1위 순간 (v11 C8)
                             ## 19: 장 시작 주·장마다 1위 순간 (v11 C9) / 20: 세팅 줄마다 등급 { option, grade } (v11 C11)
+                            ## 21: 트럭 졸업 스티커 stickers, 지운 옵션(장거리 운임·휴게소 패스·장거리 속도) 줄 = 그 부품 첫 잡옵 (v11 C13)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -122,6 +123,9 @@ const WEEKLY_VISIT_FIELDS := ["visit_week", "visit_who", "visit_weekday", "visit
 ## 형식 12에 더한 트럭 칸 (TruckState 변수 이름 그대로, 글자. 스위치 route는 형식 15부터 "auto"/"city"/"long", 이번 바퀴 lap_route는 ""/"long")
 const TRUCK_ROUTES := ["route", "lap_route"]
 const ROUTE_MODES := ["auto", "city", "long"]
+## v11 C13에서 지운 세팅 옵션: 옛 저장의 그 줄은 같은 줄 등급의 그 부품 첫 잡옵(json 순서)으로 읽음
+const REMOVED_OPTIONS := ["long_fare", "rest_pass", "long_speed"]
+const STICKER_KINDS := ["speed3", "own3", "special_speed2", "build", "junk3"]   ## Setting.graduation kind ("" 말고)
 const MAX_WHOLE := 1 << 53   # JSON 숫자가 정확한 정수로 왕복하는 한계
 const MAX_MONEY := 999_999_999_999_999_999   ## 돈 글자 18자리까지. 넘으면 이 값으로 자름 (to_int가 넘치면 음수로 돌아감)
 
@@ -143,6 +147,7 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 			"fail_count": t.fail_count,
 			"destroy_count": t.destroy_count,
 			"settings": t.settings.duplicate(true),
+			"stickers": t.stickers.duplicate(true),
 		})
 	var d := {
 		"version": FORMAT_VERSION,
@@ -248,6 +253,10 @@ static func from_dict(d, b: Balance) -> Dictionary:
 		if settings == null:
 			return _broken("trucks[%d].settings 모양이 틀림" % k)
 		t.settings = settings
+		var stickers = _stickers_from(td.get("stickers", []), b)   # 형식 20까지는 없음 → 스티커 없음
+		if stickers == null:
+			return _broken("trucks[%d].stickers 모양이 틀림" % k)
+		t.stickers = stickers
 		s.trucks.append(t)
 
 	var why := _progress_from(d, b, s)
@@ -755,6 +764,7 @@ static func _settings_from(v, b: Balance):
 			pending = _grade_lines_from(pending, b, part)
 			if pending == null:
 				return null
+			pending["graduation"] = Setting.graduation_of(b, pending["grade"], pending["lines"])   # 고르면 스티커 (try_roll과 같게)
 		out[part] = { "grade": now["grade"], "lines": now["lines"], "counters": counters, "pending": pending }
 	return out
 
@@ -766,13 +776,37 @@ static func _grade_lines_from(v, b: Balance, part: String):
 		return null
 	var grade := clampi(floori(v["grade"]), 0, Setting.max_grade(b))
 	var allowed: PackedStringArray = b.setting_parts[part]["options"]
+	var junk := ""   # 지운 옵션 줄을 바꿀 잡옵
+	for op in allowed:
+		if junk == "" and b.setting_options[op]["kind"] == "junk":
+			junk = op
 	var lines := []
 	for line in v["lines"]:
-		if typeof(line) == TYPE_STRING and allowed.has(line):
-			lines.append({ "option": line, "grade": grade })
-		elif typeof(line) == TYPE_DICTIONARY and line.get("option") is String and allowed.has(line["option"]) and _is_finite_number(line.get("grade")):
-			lines.append({ "option": line["option"], "grade": clampi(floori(line["grade"]), 0, grade) })
+		var op = line if typeof(line) == TYPE_STRING else (line.get("option") if typeof(line) == TYPE_DICTIONARY else null)
+		if op is String and REMOVED_OPTIONS.has(op) and junk != "":
+			op = junk
+		if typeof(line) == TYPE_STRING and allowed.has(op):
+			lines.append({ "option": op, "grade": grade })
+		elif typeof(line) == TYPE_DICTIONARY and op is String and allowed.has(op) and _is_finite_number(line.get("grade")):
+			lines.append({ "option": op, "grade": clampi(floori(line["grade"]), 0, grade) })
 	return { "grade": grade, "lines": lines.slice(0, Setting.line_count(b, grade)) }
+
+
+## v11 C13 저장된 스티커 → [{ part, kind, perfect }]. 모르는 부품·kind나 모양이 틀린 칸은 버리고, 같은 부품·kind는 하나로 (perfect는 하나라도 true면).
+## [ ] 목록이 아니면 null
+static func _stickers_from(v, b: Balance):
+	if typeof(v) != TYPE_ARRAY:
+		return null
+	var out := []
+	for k in v:
+		if typeof(k) != TYPE_DICTIONARY or not b.setting_parts.has(k.get("part")) or not STICKER_KINDS.has(k.get("kind")) or typeof(k.get("perfect")) != TYPE_BOOL:
+			continue
+		var same = out.filter(func(x): return x["part"] == k["part"] and x["kind"] == k["kind"])
+		if same.is_empty():
+			out.append({ "part": k["part"], "kind": k["kind"], "perfect": k["perfect"] })
+		elif k["perfect"]:
+			same[0]["perfect"] = true
+	return out
 
 
 ## 돈: 글자("123", 쓸 때 모양)나 숫자(손으로 고친 파일). 0 이상 정수가 아니면 null. MAX_MONEY 넘으면 자름

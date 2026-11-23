@@ -1,5 +1,5 @@
 {
-  "version": "0.31",
+  "version": "0.32",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -156,7 +156,6 @@
     "maint_cut_cap": 0.6,
     "engine_guard_cap": 0.3,
     "overboost_mult": 2,
-    "rest_pass_cap": 0.6,
     "line_keep_chance": 0.15,
     "junk_share": 0.25,
     "jackpot_mult": 10,
@@ -170,24 +169,24 @@
     "parts": {
       "cargo_box": {
         "unlock_star": 0,
-        "options": ["speed", "fuel_cut", "cargo", "long_fare", "city_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
+        "options": ["speed", "fuel_cut", "cargo", "city_fare", "downtown_fare", "return_box", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "jackpot"]
       },
       "ecu": {
         "unlock_star": 5,
-        "options": ["speed", "fuel_cut", "engine_guard", "overboost", "long_fare", "city_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
+        "options": ["speed", "fuel_cut", "engine_guard", "overboost", "city_fare", "downtown_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "full_boost"]
       },
       "tire": {
         "unlock": "agency",
-        "options": ["speed", "fuel_cut", "maint_cut", "rest_pass", "long_fare", "city_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
+        "options": ["speed", "fuel_cut", "maint_cut", "lost_find", "city_fare", "downtown_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "treasure"]
       },
       "turbo": {
         "unlock": "agency",
         "unlock_star": 10,
-        "options": ["speed", "fuel_cut", "long_speed", "long_fare", "city_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
+        "options": ["speed", "fuel_cut", "fare_all", "city_fare", "downtown_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "nitro_fare"]
       },
       "side_step": {
         "unlock": "agency",
-        "options": ["speed", "fuel_cut", "unload_speed", "chain", "long_fare", "city_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]
+        "options": ["speed", "fuel_cut", "unload_speed", "chain", "tip_chance", "city_fare", "downtown_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "chain_again"]
       }
     },
     "options": {
@@ -221,22 +220,10 @@
         "weight": 10,
         "values": [0.18, 0.30, 0.45, 0.55, 0.60]
       },
-      "long_speed": {
-        "kind": "own",
-        "weight": 10,
-        "values": [0.04, 0.065, 0.105, 0.17, 0.26]
-      },
       "unload_speed": {
         "kind": "own",
         "weight": 10,
         "values": [0.05, 0.08, 0.12, 0.2, 0.3]
-      },
-      "long_fare": {
-        "kind": "common",
-        "route": "long",
-        "after": "agency",
-        "weight": 10,
-        "values": [0.03, 0.045, 0.07, 0.11, 0.17]
       },
       "city_fare": {
         "kind": "common",
@@ -251,12 +238,6 @@
         "weight": 10,
         "values": [0.035, 0.055, 0.09, 0.14, 0.22]
       },
-      "rest_pass": {
-        "kind": "own",
-        "route": "long",
-        "weight": 10,
-        "values": [0.15, 0.2, 0.35, 0.45, 0.6]
-      },
       "fare_all": { "kind": "own", "weight": 10, "values": [0.04, 0.065, 0.105, 0.17, 0.26] },
       "downtown_fare": { "kind": "common", "route": "downtown", "after": "regional", "weight": 10, "values": [0.03, 0.05, 0.08, 0.13, 0.2] },
       "return_box": { "kind": "own", "needs": "boxes", "weight": 10, "values": [0.05, 0.08, 0.12, 0.2, 0.3] },
@@ -267,11 +248,11 @@
       "treasure": { "kind": "special", "needs": "boxes", "weight": 2, "values": [0, 0, 0, 1, 1] },
       "nitro_fare": { "kind": "special", "weight": 2, "values": [0, 0, 0, 1, 1] },
       "chain_again": { "kind": "special", "weight": 2, "values": [0, 0, 0, 1, 1] },
-      "junk_ride": { "kind": "junk", "weight": 12, "pair": "speed" },
-      "junk_scent": { "kind": "junk", "weight": 12, "pair": "unload_speed" },
-      "junk_cupholder": { "kind": "junk", "weight": 12, "pair": "fuel_cut" },
-      "junk_radio": { "kind": "junk", "weight": 12, "pair": "overboost" },
-      "junk_gloss": { "kind": "junk", "weight": 12, "pair": "maint_cut" }
+      "junk_ride": { "kind": "junk", "weight": 8, "pair": "speed" },
+      "junk_scent": { "kind": "junk", "weight": 8, "pair": "unload_speed" },
+      "junk_cupholder": { "kind": "junk", "weight": 8, "pair": "fuel_cut" },
+      "junk_radio": { "kind": "junk", "weight": 8, "pair": "overboost" },
+      "junk_gloss": { "kind": "junk", "weight": 8, "pair": "maint_cut" }
     }
   },
   "quests": [

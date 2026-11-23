@@ -54,7 +54,7 @@ func _rng(seed_value: int) -> RandomNumberGenerator:
 	return rng
 
 
-## json: 장거리 숫자, 터보 부품·장거리 속도 옵션, 틀린 숫자는 막힘
+## json: 장거리 숫자, 터보 부품·옵션 (v11 C13: 장거리 속도 지움 → 전체 운임), 틀린 숫자는 막힘
 func test_json_long() -> void:
 	check(real.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(real.errors))
 	var lr: Dictionary = real.routes["long"].duplicate()
@@ -64,16 +64,17 @@ func test_json_long() -> void:
 	check_eq(lr, { "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "xp_per_parcel": 30, "unlock_star": 10 },
 			"장거리 (v9b): 도로 ×5, 건수 ×2 (시내와 같음), 한 곳 상자 5개, 정차 2배, 경험치 30, +10")
 	check_eq([Setting.unlock_stage(b, "turbo"), Setting.unlock_star(b, "turbo")], [GameState.AGENCY, 10], "터보 = 대리점 + +10")
-	check_eq(b.setting_parts["turbo"]["options"], PackedStringArray(["speed", "fuel_cut", "long_speed", "long_fare", "city_fare", "junk_ride",
-			"junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]), "터보 옵션 (v9c: 운임 두 개)")
-	check_eq(b.setting_options["long_speed"]["values"], PackedFloat64Array([0.04, 0.065, 0.105, 0.17, 0.26]), "장거리 속도 4/6.5/10.5/17/26% (v9 Q28-2)")
-	check(Setting.option_chances(b, "turbo", 0).has("long_speed"), "순정 터보에서 장거리 속도가 안 뜸")
+	check_eq(b.setting_parts["turbo"]["options"], PackedStringArray(["speed", "fuel_cut", "fare_all", "city_fare", "downtown_fare", "junk_ride",
+			"junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "nitro_fare"]), "터보 옵션 (v11 C13: 전체 운임·도시 운임·니트로)")
+	check(not b.setting_options.has("long_speed") and not b.setting_options.has("long_fare") and not b.setting_options.has("rest_pass"),
+			"장거리 옵션 3개는 지움 (v11 C13)")
+	check(Setting.option_chances(b, "turbo", 0).has("fare_all"), "순정 터보에서 전체 운임이 안 뜸")
 	for c in [
 		[func(d): d["routes"].erase("long"), "routes.long 가 없거나"],
 		[func(d): d["routes"]["long"]["xp_per_parcel"] = 1.5, "routes.long.xp_per_parcel = 1.5"],
 		[func(d): d["routes"]["long"]["unlock_star"] = 31, "routes.long.unlock_star = 31"],
 		[func(d): d["routes"]["long"]["price_mult"] = 0, "routes.long.price_mult = 0"],
-		[func(d): d["setting"]["options"]["long_speed"]["values"] = [0.05, 0.08, 0.12, 0.2], "setting.options.long_speed.values 길이"],
+		[func(d): d["setting"]["options"]["fare_all"]["values"] = [0.05, 0.08, 0.12, 0.2], "setting.options.fare_all.values 길이"],
 	]:
 		var d := real_balance_dict()
 		c[0].call(d)
@@ -186,22 +187,24 @@ func test_long_hour() -> void:
 
 
 ## 터보 장거리 속도는 장거리 바퀴에서만 이동 속도 %에 더함. 터보 이동 속도(공용)는 어디서나
-func test_turbo_long_only() -> void:
+## v11 C13: 터보 전용 전체 운임 = 어느 노선이든 단가 × (1 + 값) (팁도 그 단가), 속도는 그대로. 장거리도 이동 속도만 (장거리 속도 지움)
+func test_turbo_fare_all() -> void:
 	var s := _game([10], true)
 	var turbo := s.truck(0).part("turbo")
 	turbo["grade"] = 4
-	turbo["lines"] = ["long_speed"]   # 26%
+	turbo["lines"] = ["fare_all"]
+	var f: float = b.setting_options["fare_all"]["values"][4]
 	var plain := _game([10], true)
-	check_near(Trip.lap_seconds(b, s, 0), Trip.lap_seconds(b, plain, 0), 1e-9, "시내: 장거리 속도 효과 없음")
-	check_near(Trip.hourly_income(b, s, 0), Trip.hourly_income(b, plain, 0), 1e-6, "시내 시간당 그대로")
+	check_near(Trip.lap_seconds(b, s, 0), Trip.lap_seconds(b, plain, 0), 1e-9, "시내: 속도 그대로")
+	check_eq(Trip.tip_pay(b, s, 0), roundi(3000 * (1.0 + f)), "시내 단가 3000 × (1 + 전체 운임)")
 	s.truck(0).lap_route = "long"
-	check_near(Trip.lap_seconds(b, s, 0), 20.0 + 60000.0 / (150.0 * 1.26) + 8.0, 1e-9, "장거리: 속도 150 × (1 + 0.26)")
-	check_near(Trip.route_income(b, s, 0, "long"), 40 * 13475 * 3600.0 / (28.0 + 60000.0 / 189.0), 1e-6, "장거리 시간당")
-	turbo["lines"] = ["long_speed", "speed", "long_speed"]   # 장거리 26 + 26, 이동 속도 20 (+ 다른 부품 이동 속도도 더함)
+	plain.truck(0).lap_route = "long"
+	check_near(Trip.lap_seconds(b, s, 0), Trip.lap_seconds(b, plain, 0), 1e-9, "장거리: 속도 그대로")
+	check_eq(Trip.tip_pay(b, s, 0), roundi(2500 * b.routes["long"]["price_mult"] * (1.0 + f)),
+			"장거리 단가 × (1 + 전체 운임)")
+	turbo["lines"] = ["speed", "speed"]
 	s.truck(0).part("ecu")["lines"] = ["speed"]   # 순정 3%
-	check_near(Trip.lap_seconds(b, s, 0), 28.0 + 60000.0 / (150.0 * (1.0 + 0.52 + 0.2 + 0.03)), 1e-9, "장거리: %끼리 더함 (1 + 0.52 + 0.2 + 0.03)")
-	s.truck(0).lap_route = ""
-	check_near(Trip.lap_seconds(b, s, 0), 40.0 + 4800.0 / (150.0 * 1.23), 1e-9, "시내: 이동 속도 20% + 3%만")
+	check_near(Trip.lap_seconds(b, s, 0), Trip.lap_seconds(b, plain, 0) - 60000.0 / 150.0 + 60000.0 / (150.0 * 1.43), 1e-6, "장거리: 이동 속도만 (20 + 20 + 3%)")
 
 
 ## 스위치 옆 비교 표시: route_income은 상태를 안 바꿈. 이번 바퀴 남은 초

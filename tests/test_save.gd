@@ -64,7 +64,8 @@ func _sample_state() -> GameState:
 	box["grade"] = 2
 	box["lines"] = [{ "option": "speed", "grade": 2 }, { "option": "cargo", "grade": 1 }, { "option": "junk_ride", "grade": 1 }]   # v11 C11 줄 등급
 	box["counters"] = [0, 3, 12, 0, 0]
-	box["pending"] = { "grade": 3, "lines": [{ "option": "cargo", "grade": 3 }, { "option": "cargo", "grade": 2 }, { "option": "fuel_cut", "grade": 3 }] }
+	box["pending"] = { "grade": 3, "lines": [{ "option": "cargo", "grade": 3 }, { "option": "cargo", "grade": 2 }, { "option": "fuel_cut", "grade": 3 }],
+			"graduation": { "kind": "", "perfect": false } }   # v11 C13 try_roll이 붙이는 졸업 판정 (불러올 때 다시 계산)
 	var ecu := t.part("ecu")
 	ecu["lines"] = [{ "option": "overboost", "grade": 0 }]
 	ecu["counters"] = [0, 4, 0, 0, 0]   # 순정은 천장 없음 → 카운터 0 (스트리트 칸에 4)
@@ -119,7 +120,8 @@ func test_write_then_read_same() -> void:
 	check_eq(t.boost_lap, true, "오버부스트 바퀴")
 	check_eq([t.lap_cargo, got.truck(1).lap_cargo], [22, 0], "지금 바퀴 건수 (트럭 1은 아직 안 굴림)")
 	check_eq(t.settings, s.truck(0).settings, "세팅 (pending 포함)")
-	check_eq(t.part("cargo_box")["pending"], { "grade": 3, "lines": [{ "option": "cargo", "grade": 3 }, { "option": "cargo", "grade": 2 }, { "option": "fuel_cut", "grade": 3 }] }, "고르는 중인 새 상태")
+	check_eq(t.part("cargo_box")["pending"], { "grade": 3, "lines": [{ "option": "cargo", "grade": 3 }, { "option": "cargo", "grade": 2 }, { "option": "fuel_cut", "grade": 3 }],
+			"graduation": { "kind": "", "perfect": false } }, "고르는 중인 새 상태")
 	check_eq(t.part("ecu")["pending"], null, "ECU pending 없음")
 	check_eq(got.truck(1).settings, {}, "트럭 1 세팅 없음")
 	check_eq(_progress(got), _progress(s), "형식 5 칸 (레벨·창고·퀘스트 진행)")
@@ -143,7 +145,7 @@ func test_format_14_dict() -> void:
 	var tk: Array = d["trucks"][0].keys()
 	tk.sort()
 	check_eq(tk, ["boost_lap", "destroy_count", "fail_count", "lap_cargo", "lap_clock", "lap_delivered", "lap_route", "route", "settings", "star",
-			"success_count", "wrap"], "트럭 칸")
+			"stickers", "success_count", "wrap"], "트럭 칸")
 
 
 ## v9 C3: 저장에 지금 퀘스트 id → 퀘스트 순서가 바뀐 json으로 읽어도 그 퀘스트부터 (번호가 안 밀림).
@@ -375,7 +377,8 @@ func test_settings_clamped() -> void:
 	var box: Dictionary = st["cargo_box"]
 	check_eq(box["lines"], [{ "option": "cargo", "grade": 0 }], "모르는 옵션·그 부품에 없는 옵션은 버리고 순정 줄 수 1까지 (앞에서부터), 옛 글자 줄 → 부품 등급 줄")
 	check_eq(box["counters"], [0, 0, 79, 499, 0], "카운터는 0 ~ 천장−1 (순정은 천장 없음 → 0), 길이 5")
-	check_eq(box["pending"], { "grade": 4, "lines": [{ "option": "speed", "grade": 4 }, { "option": "speed", "grade": 4 }, { "option": "speed", "grade": 2 }] },
+	check_eq(box["pending"], { "grade": 4, "lines": [{ "option": "speed", "grade": 4 }, { "option": "speed", "grade": 4 }, { "option": "speed", "grade": 2 }],
+			"graduation": { "kind": "speed3", "perfect": false } },
 			"pending 등급 7 → 4, 줄 등급 9 → 4 (부품 등급까지), 등급 없는 줄은 버림, 줄 3까지")
 	check_eq([st["ecu"]["grade"], st["ecu"]["counters"], st["ecu"]["pending"]], [0, [0, 0, 0, 0, 0], null], "ECU 등급 −1 → 0, 순정 카운터 2.7 → 0 (천장 없음), 빠진 pending → null")
 	# 모양이 틀리면 깨진 저장

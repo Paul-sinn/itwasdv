@@ -184,14 +184,15 @@ var fuel_cut_cap: float                 ## 기름값 절감 합의 상한
 var maint_cut_cap: float                ## 정비비 감소 합의 상한 (기름값과 따로, v7-bal)
 var engine_guard_cap: float             ## 엔진 보호 합의 상한
 var overboost_mult: float               ## 오버부스트: 걸린 바퀴 내내 운전 속도 몇 배
-var rest_pass_cap: float                ## 휴게소 패스 합의 상한 (v9c: 돌발 상황 확률 × (1 − min(합, 이것)))
+## shortcut: v11 C13에서 휴게소 패스를 지웠지만 화면 setting_tab.gd가 아직 이 이름을 읽어서 0으로 남김. U23이 화면에서 지우면 같이 지움
+var rest_pass_cap: float = 0.0
 var line_keep_chance: float             ## v11 C11 둘째·셋째 줄이 부품 등급으로 나올 확률 (아니면 한 단계 아래. 첫째 줄은 늘 부품 등급)
 var junk_share: float                   ## v11 C13 잡옵 한 줄 = 짝 옵션("pair") 같은 등급 값 × 이것
 var jackpot_mult: float                 ## v11 C13 특수 "잭팟 택배"가 터진 배송 1건의 운임 배수
 var setting_builds: Array = []          ## v11 C13 졸업 "build" 조합: [{ "id": String, "lines": { 옵션 id: 줄 수 } }] (합 = 3줄)
 var setting_parts: Dictionary = {}      ## 부품 id → { "unlock_star": int, "unlock_stage": int, "options": PackedStringArray } (json 순서)
                                         ## json "unlock": 회사 단계 id (없으면 처음부터 = 0), "unlock_star" 없으면 0
-var setting_options: Dictionary = {}    ## 옵션 id → { "kind": String, "weight": float, "values": PackedFloat64Array (잡옵은 전부 0),
+var setting_options: Dictionary = {}    ## 옵션 id → { "kind": String, "weight": float, "values": PackedFloat64Array (잡옵 = 짝 값 × junk_share, v11 C13),
                                         ##   "route": "" / "long" / "city" (v9c 노선 꼬리표, 없으면 ""), "after": 회사 단계 번호 (v9c json "after":
                                         ##   단계 id. 그 단계 전에는 굴려도 안 뜸, 없으면 0),
                                         ##   "pair": 잡옵의 짝 옵션 id (v11 C13, 잡옵 말고는 ""), "needs": "" / "boxes" (v11 C13, 그 시스템 전엔 안 뜸) }
@@ -375,7 +376,6 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.maint_cut_cap = float(setting["maint_cut_cap"])
 	b.engine_guard_cap = float(setting["engine_guard_cap"])
 	b.overboost_mult = float(setting["overboost_mult"])
-	b.rest_pass_cap = float(setting["rest_pass_cap"])
 	b.line_keep_chance = float(setting["line_keep_chance"])
 	b.junk_share = float(setting["junk_share"])
 	b.jackpot_mult = float(setting["jackpot_mult"])
@@ -389,6 +389,13 @@ static func from_dict(d: Dictionary) -> RefCounted:
 			values = PackedFloat64Array(o["values"])
 		b.setting_options[id] = { "kind": o["kind"], "weight": float(o["weight"]), "values": values, "route": o.get("route", ""),
 				"after": maxi(0, b.company_stages.find(o.get("after", "solo"))), "pair": o.get("pair", ""), "needs": o.get("needs", "") }
+	for id in b.setting_options:   # v11 C13 잡옵 값 = 짝 옵션 같은 등급 값 × junk_share (Setting.total이 짝 옵션 합에 더함)
+		var o: Dictionary = b.setting_options[id]
+		if o["kind"] == "junk":
+			var values := PackedFloat64Array()
+			for v in b.setting_options[o["pair"]]["values"]:
+				values.append(v * b.junk_share)
+			o["values"] = values
 	for id in setting["parts"]:
 		var pt: Dictionary = setting["parts"][id]
 		b.setting_parts[id] = { "unlock_star": int(pt.get("unlock_star", 0)), "unlock_stage": b.company_stages.find(pt.get("unlock", "solo")),
@@ -992,7 +999,6 @@ static func _validate_setting(setting: Dictionary, max_star: int, stages: Array,
 	_check_number(setting, "setting", "maint_cut_cap", errs, "0~1 사이여야 함", rate)
 	_check_number(setting, "setting", "engine_guard_cap", errs, "0~1 사이여야 함", rate)
 	_check_number(setting, "setting", "overboost_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
-	_check_number(setting, "setting", "rest_pass_cap", errs, "0~1 사이여야 함", rate)
 	_check_number(setting, "setting", "line_keep_chance", errs, "0~1 사이여야 함", rate)
 	_check_number(setting, "setting", "junk_share", errs, "0~1 사이여야 함", rate)
 	_check_number(setting, "setting", "jackpot_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)

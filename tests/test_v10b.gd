@@ -56,13 +56,16 @@ func test_speed_mult_table() -> void:
 		m60, Trip.speed_mult(b, s, 0)])
 
 
-## 장거리 속도는 장거리 바퀴만, 능력치는 속도에 안 닿음
+## 노선이 달라도 배수는 이동 속도만 (v11 C13 장거리 속도 지움), 풀부스트면 오버부스트 바퀴 3배, 능력치는 속도에 안 닿음
 func test_speed_mult_route_and_ability() -> void:
 	var s := _game(10, true, "long")
-	_lines(s, "turbo", 4, ["long_speed", "long_speed", "long_speed"])   # 26% × 3
-	check_near(Trip.speed_mult(b, s, 0), 1.5, 1e-9, "시내 바퀴: 장거리 속도 안 들어감 (+10 = 1.5배)")
+	_lines(s, "turbo", 4, ["speed", "fare_all", "fare_all"])   # 이동 속도 20%
+	check_near(Trip.speed_mult(b, s, 0), 1.5 * 1.2, 1e-9, "시내 바퀴: +10 = 1.5배 × 1.2")
 	s.truck(0).lap_route = "long"
-	check_near(Trip.speed_mult(b, s, 0), 1.5 * 1.78, 1e-9, "장거리 바퀴: × (1 + 78%)")
+	check_near(Trip.speed_mult(b, s, 0), 1.5 * 1.2, 1e-9, "장거리 바퀴도 같음")
+	_lines(s, "ecu", 4, ["full_boost"])
+	s.truck(0).boost_lap = true
+	check_near(Trip.speed_mult(b, s, 0), 1.5 * 1.2 * (b.overboost_mult + b.setting_options["full_boost"]["values"][4]), 1e-9, "풀부스트 오버부스트 바퀴")
 	var a := _game(30)
 	for id in Ability.ids(b):
 		a.abilities[id] = Ability.max_points(b, id)
