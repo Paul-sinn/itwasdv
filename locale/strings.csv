@@ -102,6 +102,25 @@ SETTING_SHORT,%s원 모자람 · %s,₩%s short · %s
 SETTING_OLD,지금 쓰는 것,Current
 SETTING_NEW,새로 나온 것,New
 SETTING_INCOME_GAIN,시간당 수익 %s,Hourly income %s
+SETTING_LINE_INCOME,(수익 %s),(income %s)
+SETTING_TAG_DOWNTOWN,[도시],[Downtown]
+SETTING_ODDS_JUNK,잡옵은 짝 옵션의 쬐끔짜리 효과: %s,Junk options give a tiny bit of their pair: %s
+SETTING_ODDS_SPECIAL,특수 옵션 (레이싱부터): 부품 등급 줄에서만 · 한 부품에 1줄까지,Special options (Racing and up): top-grade lines only · 1 per part
+SETTING_ODDS_LATER_1,대리점을 차리면 뜸: %s,Appears once you open an agency: %s
+SETTING_ODDS_LATER_2,도시에 가면 뜸: %s,Appears once you reach Downtown: %s
+SETTING_SPECIAL_DESC_JACKPOT,잭팟 택배: 가끔 배달 한 건이 대박 운임,Jackpot parcel: now and then one delivery pays big
+SETTING_SPECIAL_DESC_FULL_BOOST,풀부스트: 오버부스트가 더 세짐,Full boost: overboost gets stronger
+SETTING_SPECIAL_DESC_TREASURE,보물 사냥꾼: 길에서 줍는 상자가 늘어남 (황금 상자 빼고),Treasure hunter: more boxes found on the road (not gold ones)
+SETTING_SPECIAL_DESC_NITRO_FARE,니트로 운임: 오버부스트 바퀴는 배달 운임이 늘어남,Nitro fare: deliveries pay more on overboost laps
+SETTING_SPECIAL_DESC_CHAIN_AGAIN,연쇄 배송: 연속 배송이 터지면 다음 집도 다시 판정,Chain reaction: a chain delivery rolls again for the next house
+SETTING_GRAD,졸업! %s · %s 스티커를 트럭에 붙였어요,Graduated! %s · %s sticker added to your truck
+SETTING_GRAD_PERFECT,완벽한 졸업! %s · %s 반짝이 스티커를 붙였어요,Perfect graduation! %s · %s shiny sticker added
+SETTING_GRAD_JUNK,%s · %s 장난 스티커를 붙였어요,%s · %s joke sticker added to your truck
+SETTING_GRAD_SPEED3,이동 속도 3줄,Speed x3
+SETTING_GRAD_OWN3,전용 옵션 3줄,Signature option x3
+SETTING_GRAD_SPECIAL_SPEED2,특수 + 이동 속도 2줄,Special + Speed x2
+SETTING_GRAD_BUILD,빌드 완성,Build complete
+SETTING_GRAD_JUNK3,잡옵 3줄,Junk x3
 SETTING_GRADE_UP,등급업!,Grade up!
 SETTING_NO_LINES,줄 없음 (처음),No lines yet
 SETTING_RESULT_UP,등급업! %s → %s,Grade up! %s → %s

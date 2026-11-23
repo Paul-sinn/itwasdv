@@ -394,7 +394,11 @@ const SETTING_REVEAL_PAUSE := 0.45     ## 셋째 줄 전에 더 뜸
 const COLOR_SETTING_LINE_TOP := Color(1.00, 0.84, 0.35)   ## U23 부품 등급과 같은 줄 (금색)
 const COLOR_SETTING_LINE_LOW := Color(0.62, 0.64, 0.68)   ## U23 한 단계 아래 줄 (회색)
 const COLOR_SETTING_SPECIAL_FLASH := Color(1, 1, 1, 0.7)  ## U23 특수 옵션이 뜬 순간 가게 화면 번쩍 (처음 밝기)
+const COLOR_SETTING_SPECIAL := Color(0.86, 0.60, 1.00)   ## U23 [?] 확률 창 특수 옵션 행
 const SETTING_SPECIAL_FLASH_SECONDS := 0.6
+const COLOR_SETTING_GRAD_FLASH := Color(1.00, 0.82, 0.25, 0.6)   ## U23 졸업 축하 번쩍 (금색)
+const COLOR_SETTING_GRAD_BORDER := Color(1.00, 0.82, 0.25)      ## U23 졸업한 부품 탭 버튼 테두리 (외형 업그레이드 자리, 그림은 나중)
+const SETTING_GRAD_BORDER := 2.0                                ## 그 테두리 두께 (v0 패널 기준)
 
 # --- v5: 기사 레벨·다음 할 일·물류센터 ---
 const QUEST_FONT_SIZE := 10              ## 큰 운전 화면 "다음 할 일" 줄 글자
