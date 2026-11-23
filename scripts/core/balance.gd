@@ -19,7 +19,8 @@ const SUM_EPSILON := 1e-9
 
 ## 세팅 등급 수 (순정·스트리트·스포츠·레이싱·프로토타입). 이름은 번역 파일에 5개라 고정. 줄 수·확률 목록 길이를 이걸로 검사
 const SETTING_GRADES := 5
-const OPTION_KINDS := ["common", "own", "junk"]
+const OPTION_KINDS := ["common", "own", "junk", "special"]   ## v11 C13 special = 특수 옵션 (레이싱 이상, 부품 등급 줄에서만, 한 부품 1줄)
+const OPTION_NEEDS := ["boxes"]   ## v11 C13 옵션 "needs": 이 시스템이 생기기 전에는 뽑기에서 빠짐 (boxes = 택배 보관함, 아직 없음)
 const QUEST_KINDS := ["parcels", "star", "setting_rolls", "setting_grade", "part_rolled", "spares_bought", "warehouse", "night", "level",
 		"agency", "helpers", "long_laps", "contracts", "abilities", "upgrades", "junk_book", "chapter", "rank"]
 ## 회사 단계 앞 두 개 (코드가 번호로 씀: GameState.company_stage 0 = 개인 기사, 1 = 대리점). 그 뒤 단계는 세율표 공개용
@@ -185,11 +186,15 @@ var engine_guard_cap: float             ## 엔진 보호 합의 상한
 var overboost_mult: float               ## 오버부스트: 걸린 바퀴 내내 운전 속도 몇 배
 var rest_pass_cap: float                ## 휴게소 패스 합의 상한 (v9c: 돌발 상황 확률 × (1 − min(합, 이것)))
 var line_keep_chance: float             ## v11 C11 둘째·셋째 줄이 부품 등급으로 나올 확률 (아니면 한 단계 아래. 첫째 줄은 늘 부품 등급)
+var junk_share: float                   ## v11 C13 잡옵 한 줄 = 짝 옵션("pair") 같은 등급 값 × 이것
+var jackpot_mult: float                 ## v11 C13 특수 "잭팟 택배"가 터진 배송 1건의 운임 배수
+var setting_builds: Array = []          ## v11 C13 졸업 "build" 조합: [{ "id": String, "lines": { 옵션 id: 줄 수 } }] (합 = 3줄)
 var setting_parts: Dictionary = {}      ## 부품 id → { "unlock_star": int, "unlock_stage": int, "options": PackedStringArray } (json 순서)
                                         ## json "unlock": 회사 단계 id (없으면 처음부터 = 0), "unlock_star" 없으면 0
 var setting_options: Dictionary = {}    ## 옵션 id → { "kind": String, "weight": float, "values": PackedFloat64Array (잡옵은 전부 0),
                                         ##   "route": "" / "long" / "city" (v9c 노선 꼬리표, 없으면 ""), "after": 회사 단계 번호 (v9c json "after":
-                                        ##   단계 id. 그 단계 전에는 굴려도 안 뜸, 없으면 0) }
+                                        ##   단계 id. 그 단계 전에는 굴려도 안 뜸, 없으면 0),
+                                        ##   "pair": 잡옵의 짝 옵션 id (v11 C13, 잡옵 말고는 ""), "needs": "" / "boxes" (v11 C13, 그 시스템 전엔 안 뜸) }
 
 
 func is_ok() -> bool:
@@ -372,6 +377,10 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.overboost_mult = float(setting["overboost_mult"])
 	b.rest_pass_cap = float(setting["rest_pass_cap"])
 	b.line_keep_chance = float(setting["line_keep_chance"])
+	b.junk_share = float(setting["junk_share"])
+	b.jackpot_mult = float(setting["jackpot_mult"])
+	for bd in setting["builds"]:
+		b.setting_builds.append({ "id": bd["id"], "lines": bd["lines"].duplicate() })
 	for id in setting["options"]:
 		var o: Dictionary = setting["options"][id]
 		var values := PackedFloat64Array()
@@ -379,7 +388,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 		if o["kind"] != "junk":
 			values = PackedFloat64Array(o["values"])
 		b.setting_options[id] = { "kind": o["kind"], "weight": float(o["weight"]), "values": values, "route": o.get("route", ""),
-				"after": maxi(0, b.company_stages.find(o.get("after", "solo"))) }
+				"after": maxi(0, b.company_stages.find(o.get("after", "solo"))), "pair": o.get("pair", ""), "needs": o.get("needs", "") }
 	for id in setting["parts"]:
 		var pt: Dictionary = setting["parts"][id]
 		b.setting_parts[id] = { "unlock_star": int(pt.get("unlock_star", 0)), "unlock_stage": b.company_stages.find(pt.get("unlock", "solo")),
@@ -985,6 +994,8 @@ static func _validate_setting(setting: Dictionary, max_star: int, stages: Array,
 	_check_number(setting, "setting", "overboost_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
 	_check_number(setting, "setting", "rest_pass_cap", errs, "0~1 사이여야 함", rate)
 	_check_number(setting, "setting", "line_keep_chance", errs, "0~1 사이여야 함", rate)
+	_check_number(setting, "setting", "junk_share", errs, "0~1 사이여야 함", rate)
+	_check_number(setting, "setting", "jackpot_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
 
 	var options = setting.get("options")
 	if typeof(options) != TYPE_DICTIONARY or options.is_empty():
@@ -1008,11 +1019,39 @@ static func _validate_setting(setting: Dictionary, max_star: int, stages: Array,
 			errs.append("%s.route = %s (%s 중 하나여야 함)" % [where, o["route"], "/".join(ROUTE_IDS)])
 		if o.has("after") and not stages.has(o["after"]):   # v9c 이 회사 단계부터 뜸
 			errs.append("%s.after = %s (company.stages 중 하나여야 함)" % [where, o["after"]])
+		if o.has("needs") and not OPTION_NEEDS.has(o["needs"]):   # v11 C13
+			errs.append("%s.needs = %s (%s 중 하나여야 함)" % [where, o["needs"], "/".join(OPTION_NEEDS)])
 		if o["kind"] != "junk":
 			if _check_list(o, where, "values", g, per_grade, errs, "0 이상이어야 함", func(v): return v >= 0.0):
 				_check_not_decreasing(o["values"], where + ".values", errs)
 			else:
 				options_ok = false
+	for id in options:   # v11 C13 잡옵 짝 = 잡옵·특수가 아닌 옵션
+		var o = options[id]
+		if typeof(o) == TYPE_DICTIONARY and o.get("kind") == "junk":
+			var pair = o.get("pair")
+			if not (pair is String and options.has(pair) and typeof(options[pair]) == TYPE_DICTIONARY and options[pair].get("kind") in ["common", "own"]):
+				errs.append("setting.options.%s.pair = %s (잡옵·특수가 아닌 옵션 id여야 함)" % [id, pair])
+	var builds = setting.get("builds")   # v11 C13 졸업 조합: 줄 수 합 = 최고 등급 줄 수
+	if typeof(builds) != TYPE_ARRAY:
+		errs.append("setting.builds 가 없거나 [ ] 목록이 아님")
+	else:
+		var top_lines = setting["lines_by_grade"][-1] if typeof(setting.get("lines_by_grade")) == TYPE_ARRAY and not setting["lines_by_grade"].is_empty() else 0
+		for k in builds.size():
+			var bd = builds[k]
+			var where := "setting.builds[%d]" % k
+			if typeof(bd) != TYPE_DICTIONARY or not (bd.get("id") is String) or typeof(bd.get("lines")) != TYPE_DICTIONARY:
+				errs.append("%s 가 { \"id\": 글자, \"lines\": { 옵션: 줄 수 } } 모양이 아님" % where)
+				continue
+			var sum := 0.0
+			for op in bd["lines"]:
+				var n = bd["lines"][op]
+				if not options.has(op) or not _is_number(n) or float(n) < 1.0 or float(n) != floorf(float(n)):
+					errs.append("%s.lines.%s = %s (있는 옵션, 1 이상 정수여야 함)" % [where, op, n])
+				else:
+					sum += float(n)
+			if _is_number(top_lines) and sum != float(top_lines):
+				errs.append("%s 줄 수 합 %s (최고 등급 줄 수 %s와 같아야 함)" % [where, sum, top_lines])
 
 	var parts = setting.get("parts")
 	if typeof(parts) != TYPE_DICTIONARY or parts.is_empty():
