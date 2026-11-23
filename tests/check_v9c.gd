@@ -292,11 +292,12 @@ func _rank(b: Balance, en: bool) -> void:
 	await Walk.open_tab(self, m, "office", "rank")
 	await _frames(2)
 	var sales := Company.rival_sales(b, s)
-	var trucks := Company.rival_trucks(b)
+	var trucks := Company.rival_trucks(b, s)
+	var names := Company.rival_names(b, s)   # U20: 지금 장 라이벌 이름
 	var rows: Array = o.rank_rows.map(func(l): return l.text)
 	var bad := []
 	for k in sales.size():
-		var want := tr("RANK_RIVAL_ROW") % [0, tr("RIVAL_%d" % k), trucks[k], Fmt.money(int(sales[k]))]
+		var want := tr("RANK_RIVAL_ROW") % [0, tr(names[k]), trucks[k], Fmt.money(int(sales[k]))]
 		want = want.substr(want.find(" ") + 1)   # 순위 번호 뒤부터
 		if not rows.any(func(x): return String(x).ends_with(want)):
 			bad.append(want)

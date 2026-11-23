@@ -578,7 +578,7 @@ func _rivals(b: Balance) -> void:
 			else:
 				var w := absf(got[k] / mb.chapters[1]["rivals"][k] - 1.0)
 				ok = ok and w >= mb.rival_wobble[0] - 1e-9 and w <= mb.rival_wobble[1] + 1e-9
-		var rows := _rival_rows_bad(o, got, Company.rival_trucks(mb))
+		var rows := _rival_rows_bad(o, got, Company.rival_trucks(mb, s), Company.rival_names(mb, s))
 		if not ok or not rows.is_empty():
 			bad.append("%d주 뒤 %s %s" % [wk, got, rows])
 		tops.append(Fmt.money(int(got[-1])))
@@ -589,11 +589,11 @@ func _rivals(b: Balance) -> void:
 
 
 ## 순위표 줄에 라이벌마다 "이름 · 트럭 N대 · 시간당 금액원"이 있나 (없는 것 목록. v9c 트럭 수 = Company.rival_trucks)
-func _rival_rows_bad(o: Node, sales, trucks: Array) -> Array:
+func _rival_rows_bad(o: Node, sales, trucks: Array, names: Array) -> Array:   # U20 names = Company.rival_names
 	var rows: Array = o.rank_rows.map(func(l): return l.text)
 	var bad := []
 	for k in sales.size():
-		var want := "%s · 트럭 %d대 · 시간당 %s원" % [tr("RIVAL_%d" % k), trucks[k], Fmt.money(int(sales[k]))]
+		var want := "%s · 트럭 %d대 · 시간당 %s원" % [tr(names[k]), trucks[k], Fmt.money(int(sales[k]))]
 		if not rows.any(func(x): return String(x).ends_with(want)):
 			bad.append(want)
 	return bad

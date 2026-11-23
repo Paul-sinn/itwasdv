@@ -231,9 +231,9 @@ func _wobble_rank(b: Balance) -> void:
 			if got[k] > mine:
 				rank += 1
 				gap = minf(gap, got[k] - mine)
-		var want_rows := _rank_rows(got, mine, rank, Company.rival_trucks(mb))
+		var want_rows := _rank_rows(got, mine, rank, Company.rival_trucks(mb, s), Company.rival_names(mb, s))
 		var rows: Array = o.rank_rows.map(func(l): return l.text)
-		var want_next := tr("RANK_TOP") if rank == 1 else tr("RANK_NEXT") % Fmt.money(ceili(gap))
+		var want_next := tr("RANK_TOP_SUBURB") if rank == 1 else tr("RANK_NEXT") % Fmt.money(ceili(gap))
 		var next_text: String = o._rank_next.text
 		await _frames(2)   # 같은 주에 다시 그려도 그대로
 		var again: Array = o.rank_rows.map(func(l): return l.text)
@@ -247,10 +247,10 @@ func _wobble_rank(b: Balance) -> void:
 
 
 ## 순위표에 있어야 할 줄 (위에서부터): 라이벌은 매출 큰 순서 + "트럭 N대" (v9c, trucks = Company.rival_trucks), 내 줄은 rank번째
-func _rank_rows(got: PackedFloat64Array, mine: float, rank: int, trucks: Array) -> Array:
+func _rank_rows(got: PackedFloat64Array, mine: float, rank: int, trucks: Array, names: Array) -> Array:   # U20 names = Company.rival_names
 	var order := range(got.size())
 	order.sort_custom(func(x, y): return got[x] > got[y])
-	var rows := order.map(func(k): return [tr("RIVAL_%d" % k), trucks[k], Fmt.money(int(got[k]))])
+	var rows := order.map(func(k): return [tr(names[k]), trucks[k], Fmt.money(int(got[k]))])
 	rows.insert(rank - 1, [tr("RANK_ME"), Fmt.money(int(mine))])
 	var out := []
 	for row in rows.size():
