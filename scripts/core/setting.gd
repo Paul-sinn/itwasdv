@@ -99,6 +99,22 @@ static func option_chances(b: Balance, part: String, grade: int, s: GameState = 
 	return weights
 
 
+## v11 C11 줄 하나 = { "option": 옵션 id, "grade": 그 줄 등급 } (TruckState.settings[부품]["lines"]·pending["lines"]의 칸).
+## 옛 모양(옵션 id 글자 하나 = 부품 등급 줄)도 받음. 화면은 줄을 직접 읽지 말고 line_option·line_grade로
+static func line_option(line) -> String:
+	return line["option"] if line is Dictionary else String(line)
+
+
+## 줄 등급 (옛 모양 글자 줄이면 부품 등급 part_grade)
+static func line_grade(line, part_grade: int) -> int:
+	return int(line["grade"]) if line is Dictionary else part_grade
+
+
+## v11 C11 부품 등급 grade에서 줄 번호 line_index(0 = 첫째 줄)에 나오는 줄 등급과 확률 { 등급: 확률 } (물음표 창). 껍데기: 전부 부품 등급
+static func line_grade_chances(b: Balance, grade: int, line_index: int) -> Dictionary:
+	return { grade: 1.0 }
+
+
 ## 그 트럭의 지금 쓰는 줄에서 그 옵션 합 (상한 적용 전)
 static func total(b: Balance, t: TruckState, option: String) -> float:
 	return t.option_total(b, option)
