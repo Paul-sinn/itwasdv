@@ -321,7 +321,7 @@ func _turbo_slot(b: Balance) -> void:
 		for l: Label in st._lines.get_children():
 			if l.visible:
 				lines.append(l.text)
-		var open_ok: bool = not turbo.disabled and st.selected == "turbo" and not st._lock_note.visible and not effect.contains(tr("SETTING_OPT_LONG_SPEED"))
+		var open_ok: bool = not turbo.disabled and st.selected == "turbo" and not st._lock_note.visible and not effect.contains("장거리") and not effect.contains("Long-haul")
 		if loc == "ko":
 			open_ok = open_ok and helper_text == "터보" and helper_note == ECU_LOCK + "\n" + TURBO_LOCK \
 					and st._grade.text.begins_with("터보 · ") and lines[0].begins_with("전체 운임 +")

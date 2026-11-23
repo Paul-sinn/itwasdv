@@ -245,10 +245,11 @@ func _run() -> void:
 	var speed: Label = st._lines.get_child(0)
 	var junk: Label = st._lines.get_child(1)
 	var junk_top: Label = st._lines.get_child(2)
-	_report(junk.text == tr("SETTING_OPT_JUNK_CUPHOLDER") and junk.get_theme_color("font_color") == Feel.COLOR_SETTING_LINE_LOW
-			and junk_top.get_theme_color("font_color") == Feel.COLOR_SETTING_LINE_TOP
-			and speed.text == "이동 속도 +%s" % Fmt.percent(Setting.option_value(b, "speed", 1)) and speed.get_theme_color("font_color") == Feel.COLOR_SETTING_LINE_TOP,
-			"⑪ U23 줄 색: 부품 등급 줄 '%s'·'%s' 금색, 아래 줄 '%s' 회색 (잡옵은 이름만)" % [speed.text, junk_top.text, junk.text])
+	_report(junk.text.begins_with(tr("SETTING_OPT_JUNK_CUPHOLDER")) and junk.text == _want_line(st, b, c2["lines"][1], 1) and junk.get_theme_color("font_color") == Feel.COLOR_SETTING_LINE_LOW
+			and junk_top.get_theme_color("font_color") == Feel.COLOR_SETTING_LINE_TOP and junk_top.text == _want_line(st, b, c2["lines"][2], 1)
+			and speed.text.begins_with("이동 속도 +%s" % Fmt.percent(Setting.option_value(b, "speed", 1))) and speed.text == _want_line(st, b, c2["lines"][0], 1)
+			and speed.get_theme_color("font_color") == Feel.COLOR_SETTING_LINE_TOP,
+			"⑪ U23 줄 색: 부품 등급 줄 '%s'·'%s' 금색, 아래 줄 '%s' 회색 (잡옵은 이름만 + 실제 수익)" % [speed.text, junk_top.text, junk.text])
 
 	await _u22(m, b)
 	await _u23_reveal(m)
@@ -346,9 +347,16 @@ func _shown_ok(st, b: Balance, grade: int, lines: Array) -> bool:
 	if not st._grade.text.contains(st.grade_name(grade)):
 		return false
 	for i in lines.size():
-		if st._lines.get_child(i).text != st.line_text(b, Setting.line_option(lines[i]), Setting.line_grade(lines[i], grade)):
+		if st._lines.get_child(i).text != _want_line(st, b, lines[i], grade):
 			return false
 	return true
+
+
+## 줄 하나가 보여야 할 글자: 이름·값 (line_text) + U23 실제 수익 (line_income이 0이 아니면 " (수익 +N.N%)"). 지금 [세팅] 칸 트럭·부품 기준
+func _want_line(st, b: Balance, line, grade: int) -> String:
+	var text: String = st.line_text(b, Setting.line_option(line), Setting.line_grade(line, grade))
+	var v := Setting.line_income(b, st._s, st.truck, st.selected, line)
+	return text if v == 0.0 else text + " " + SettingTab.income_text(v)
 
 
 # ---------------- v11 U22 ----------------

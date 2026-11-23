@@ -151,9 +151,9 @@ func _setting_lines(b: Balance, en: bool) -> void:
 		if en:
 			en_texts.append(notes[part])
 	var chain_note: String = tr("SETTING_CHAIN_NOTE")
-	var rest_word: String = tr("SETTING_OPT_REST_PASS")   # U23 휴게소 패스 설명 줄은 없어짐
+	var all_notes := String(notes["tire"]) + String(notes["side_step"])   # U23 휴게소 패스 설명 줄은 없어짐 (번역 키도 지움)
 	var notes_ok: bool = String(notes["side_step"]).split("\n").has(chain_note) and not String(notes["tire"]).contains(chain_note) \
-			and not (String(notes["tire"]) + String(notes["side_step"])).contains(rest_word)
+			and not all_notes.contains("휴게소") and not all_notes.contains("Rest-stop")
 	if not en:
 		_report(name_bad.is_empty() and notes_ok and routes == kept.map(func(op): return ROUTES[op]),
 				"① ko 새 옵션 이름 %s (C13 뒤 남은 것), 노선 꼬리표 값 %s, 설명 줄: 사이드 스텝 '%s' / 타이어 '%s' (휴게소 패스 설명 없음) %s" % [
