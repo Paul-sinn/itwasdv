@@ -205,7 +205,7 @@ func _advance() -> void:
 	var nxt: Dictionary = b.chapters[2] if b.get("chapters") is Array and b.chapters.size() > 2 else {}
 	var want := "도시로 갈까요? 세금 %s → %s · 새 라이벌 %d곳 · 보조 트럭 %d대까지 · 돈은 안 들어요" % [Fmt.percent(b.tax_rates[1]), Fmt.percent(b.tax_rates[2]),
 			nxt.get("rivals", []).size(), int(nxt.get("helpers", 0))]
-	_check(o.advance_box.is_visible_in_tree() and o._advance_info.text == want and not nxt.is_empty(), "확인 칸 %s '%s'\n        (기대 '%s')" % [o.advance_box.visible, o._advance_info.text, want])
+	_check(o.advance_box.is_visible_in_tree() and o._advance_info.text.replace(Fmt.WORD_JOINER, "") == want and not nxt.is_empty(), "확인 칸 %s '%s'\n        (기대 '%s')" % [o.advance_box.visible, o._advance_info.text, want])
 	print("    확인 칸: %s" % o._advance_info.text)
 	_click(o.advance_no.get_global_rect().get_center())
 	await _frames(2)

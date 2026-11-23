@@ -280,8 +280,8 @@ func _refresh_advance(b: Balance, s: GameState) -> void:
 		return
 	var st := Company.stage(s)
 	var nxt := _next_chapter(b, s)
-	_advance_info.text = tr("OFFICE_ADVANCE_ASK") % [Fmt.percent(b.tax_rates[st]), Fmt.percent(b.tax_rates[mini(st + 1, b.tax_rates.size() - 1)]),
-			nxt.get("rivals", []).size(), int(nxt.get("helpers", 0))]
+	_advance_info.text = Fmt.keep_words(tr("OFFICE_ADVANCE_ASK") % [Fmt.percent(b.tax_rates[st]), Fmt.percent(b.tax_rates[mini(st + 1, b.tax_rates.size() - 1)]),
+			nxt.get("rivals", []).size(), int(nxt.get("helpers", 0))])   # 낱말 중간에서 안 접히게
 
 
 ## 다음 장 json 칸 (balance chapters[지금 장 번호] = 0부터 센 다음 장). 아직 없으면 빈 것

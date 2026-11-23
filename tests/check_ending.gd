@@ -94,10 +94,16 @@ func _first_place(k: int) -> void:
 ## 주택가 1위 작은 축하: 제목, 막대·날 없음, 사다리 (시골·주택가 완료)
 func _suburb_shows() -> void:
 	var e = m.ending
-	_check(e.visible and e._title.text == "주택가 1위!" and e._sub.text.contains("[도시 진출]"), "축하 창 %s '%s' / '%s'" % [e.visible, e._title.text, e._sub.text])
+	_check(e.visible and e._title.text == "주택가 1위!" and e._sub.text.replace(Fmt.WORD_JOINER, "").contains("[도시 진출]"), "축하 창 %s '%s' / '%s'" % [e.visible, e._title.text, e._sub.text])
 	var want_steps := ["세계 최고의 택배회사 · 잠김", "전국 · 잠김", "도시 1위 · 잠김", "주택가 1위 · 완료", "시골 · 완료"]
 	_check(e.steps.map(func(l): return l.text) == want_steps, "사다리 %s" % [e.steps.map(func(l): return l.text)])
 	_check(not e.bars[0].is_visible_in_tree() and not e.days_label.is_visible_in_tree(), "작은 축하인데 막대·날 줄이 보임")
+	var mid := _mid_word_breaks(e._sub)
+	_check(mid.is_empty(), "설명 줄이 낱말 중간에서 접힘 %s" % [mid])
+	var f: Font = e._sub.get_theme_font("font")
+	var fs: int = e._sub.get_theme_font_size("font_size")
+	var w := [f.get_string_size(e._sub.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, f.get_string_size(e._sub.text.replace(Fmt.WORD_JOINER, ""), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x]
+	_check(e._sub.text.contains(Fmt.WORD_JOINER) and is_equal_approx(w[0], w[1]), "낱말 잇기 글자가 폭을 차지함 (글꼴에 없어 네모로 그려질 수 있음) %s" % [w])
 	_check(m.canvas_rect.encloses(e.get_global_rect()), "축하 창 %s가 캔버스 밖" % e.get_global_rect())
 
 
@@ -117,6 +123,21 @@ func _ending_shows() -> void:
 	else:
 		_check(not e.bars[0].is_visible_in_tree() and not e.days_label.is_visible_in_tree(), "ending이 없는데 막대·날 줄이 보임")
 	_check(m.canvas_rect.encloses(e.get_global_rect()), "엔딩 창 %s가 캔버스 밖" % e.get_global_rect())
+
+
+## U20 흠 고침: 라벨 글이 낱말 중간에서 접히나 (그 라벨 폭·글꼴로 줄 끊는 자리를 구해, 마지막 줄 말고 줄 끝 앞뒤가 둘 다 띄어쓰기가 아니면 낱말 중간). 접힌 자리 목록
+func _mid_word_breaks(l: Label) -> Array:
+	var ts := TextServerManager.get_primary_interface()
+	var rid := ts.create_shaped_text()
+	ts.shaped_text_add_string(rid, l.text, l.get_theme_font("font").get_rids(), l.get_theme_font_size("font_size"), {}, "")
+	var br := ts.shaped_text_get_line_breaks(rid, l.size.x, 0, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND)
+	ts.free_rid(rid)
+	var bad := []
+	for i in range(1, br.size() - 2, 2):
+		var end: int = br[i]
+		if l.text[end - 1] != " " and l.text[end] != " ":
+			bad.append(l.text.substr(maxi(0, end - 3), 6).replace(Fmt.WORD_JOINER, ""))
+	return bad
 
 
 # ---------------- ① ----------------
