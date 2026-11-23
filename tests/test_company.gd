@@ -78,8 +78,8 @@ func test_json_matches_spec() -> void:
 			"라이벌 트럭 수")
 	check_eq(b.routes["downtown"]["price_mult"], 1.5, "도시 노선 단가 ×1.5 (주택가 ×1.2)")
 	check_eq([Setting.unlock_star(b, "tire"), Setting.unlock_stage(b, "tire"), Setting.unlock_stage(b, "ecu")], [0, 1, 0], "타이어 = 대리점에 열림")
-	check_eq(b.setting_parts["tire"]["options"], PackedStringArray(["speed", "fuel_cut", "maint_cut", "rest_pass", "long_fare", "city_fare",
-			"junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss"]), "타이어 옵션 (v9c: 휴게소 패스·운임 두 개)")
+	check_eq(b.setting_parts["tire"]["options"], PackedStringArray(["speed", "fuel_cut", "maint_cut", "lost_find", "city_fare", "downtown_fare",
+			"junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "treasure"]), "타이어 옵션 (v11 C13: 분실물 발견·도시 운임·보물 사냥꾼)")
 	check_eq([b.setting_options["maint_cut"]["kind"], b.setting_options["maint_cut"]["weight"], b.setting_options["maint_cut"]["values"]],
 			["own", 10.0, PackedFloat64Array([0.18, 0.30, 0.45, 0.55, 0.60])], "정비비 감소 (v7-bal C4 시뮬)")
 	var tail := []

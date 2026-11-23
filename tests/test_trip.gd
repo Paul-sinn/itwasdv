@@ -310,7 +310,7 @@ func test_offline_spare_carry() -> void:
 	check_eq(s1.spares, 10, "스페어 합")
 
 
-## 부품에 등급·줄을 바로 넣는다 (세팅 효과 확인용)
+## 부품에 등급·줄을 바로 넣는다 (세팅 효과 확인용). 효과 없는 칸은 engine_guard (v11 C13 잡옵에 짝 효과가 생겨서. 엔진 보호는 돈·속도에 안 닿음)
 func _put(t: TruckState, part: String, grade: int, lines: Array) -> void:
 	var p := t.part(part)
 	p["grade"] = grade
@@ -320,7 +320,7 @@ func _put(t: TruckState, part: String, grade: int, lines: Array) -> void:
 ## v4 C1 ⑨: 이동 속도 줄 → 속도·한 바퀴 초 (부품 둘의 줄을 다 더함)
 func test_setting_speed() -> void:
 	var t := _game(10).truck(0)   # 출력 150
-	_put(t, "cargo_box", 2, ["speed", "junk_cupholder", "cargo"])   # 스포츠 이동 속도 8%
+	_put(t, "cargo_box", 2, ["speed", "engine_guard", "cargo"])   # 스포츠 이동 속도 8%
 	check_near(Trip.speed(b, t), 150.0 * 1.08, 1e-9, "속도 = 150 × 1.08")
 	_put(t, "ecu", 1, ["speed", "speed"])                           # + 스트리트 5% × 2
 	check_near(Trip.speed(b, t), 150.0 * (1.0 + 0.08 + 0.05 + 0.05), 1e-9, "속도 = 150 × 1.18 (두 부품 합)")
@@ -337,7 +337,7 @@ func test_setting_cargo() -> void:
 	_put(t, "cargo_box", 0, ["cargo"])
 	check_eq(Trip.cargo(b, _st(t), 0), 21.0, "적재량 5% 한 줄 → 21")
 	check_eq(Trip.lap_income(b, _st(t), 0), 21 * 1875, "한 바퀴 수입 = 21건")
-	_put(t, "cargo_box", 1, ["cargo", "junk_radio"])
+	_put(t, "cargo_box", 1, ["cargo", "engine_guard"])
 	check_near(Trip.cargo(b, _st(t), 0), 21.6, 1e-12, "8% 한 줄 → 21.6 (소수점 그대로)")
 	check_eq(typeof(Trip.cargo(b, _st(t), 0)), TYPE_FLOAT, "평균 적재량은 소수")
 	_put(t, "cargo_box", 3, ["cargo", "cargo"])
@@ -351,7 +351,7 @@ func test_setting_cargo() -> void:
 func test_cargo_fraction_rolls() -> void:
 	var s := _game(0)
 	var t := s.truck(0)
-	_put(t, "cargo_box", 1, ["cargo", "junk_radio"])   # 8% → 21.6
+	_put(t, "cargo_box", 1, ["cargo", "engine_guard"])   # 8% → 21.6
 	var rng := _rng(21)
 	Trip.advance(s, b, 0, 0.001, rng)   # 첫 바퀴 건수를 굴림
 	var laps := 10000
@@ -397,7 +397,7 @@ func test_cargo_whole_is_exact() -> void:
 func test_average_uses_fraction() -> void:
 	var s := _game(10)   # 출력 150 → 도로 80초
 	var t := s.truck(0)
-	_put(t, "cargo_box", 1, ["cargo", "junk_radio"])   # 21.6
+	_put(t, "cargo_box", 1, ["cargo", "engine_guard"])   # 21.6
 	var avg_lap := 10.0 + 80.0 + 21.6 * 0.5
 	check_near(Trip.avg_lap_seconds(b, _st(t), 0), avg_lap, 1e-9, "평균 한 바퀴 = 싣기 + 도로 + 21.6집 정차")
 	check_near(Trip.hourly_income(b, _st(t), 0), 21.6 * (1875 + TIP_AVG) * 3600.0 / avg_lap, 1e-6, "시간당 = 21.6 × (1875 + 팁 평균 50) × 3600 ÷ 평균 한 바퀴")
@@ -405,7 +405,7 @@ func test_average_uses_fraction() -> void:
 	check_eq(r["money"], floori(21.6 * (1875 + TIP_AVG) * 3600.0 / avg_lap * 3.0 * 0.5), "꺼둔 3시간 돈 = 소수점 평균")
 	check_eq(r["parcels"], floori(21.6 * 3600.0 / avg_lap * 3.0 * 0.5), "꺼둔 3시간 배송 = 소수점 평균")
 	var s2 := _game(10)
-	_put(s2.truck(0), "cargo_box", 1, ["cargo", "junk_radio"])
+	_put(s2.truck(0), "cargo_box", 1, ["cargo", "engine_guard"])
 	Trip.advance(s2, b, 0, 50 * 3600.0, _rng(8))
 	var hourly := Trip.hourly_income(b, s2, 0)
 	var gap := absf(s2.money / 50.0 - hourly) / hourly
@@ -429,12 +429,12 @@ func test_setting_fuel_cut() -> void:
 ## v6-bal B1 ⑦: 기름값 절감 프로토타입 1줄(60%) = 상한, 2줄(120%)이어도 60%
 func test_fuel_cut_prototype_is_cap() -> void:
 	var t := _game(0).truck(0)
-	_put(t, "cargo_box", 4, ["fuel_cut", "junk_ride", "junk_gloss"])   # 프로토타입 60% 한 줄
+	_put(t, "cargo_box", 4, ["fuel_cut", "engine_guard", "engine_guard"])   # 프로토타입 60% 한 줄
 	check_near(Setting.total(b, t, "fuel_cut"), 0.6, 1e-12, "1줄 = 60%")
 	check_near(Setting.total(b, t, "fuel_cut"), b.fuel_cut_cap, 1e-12, "1줄 = 상한 fuel_cut_cap")
 	var one := Trip.parcel_pay(b, _st(t), 0)
 	check_eq(one, 2500 - 200 - 125, "1줄: 500 × 0.4 = 200")
-	_put(t, "cargo_box", 4, ["fuel_cut", "fuel_cut", "junk_gloss"])
+	_put(t, "cargo_box", 4, ["fuel_cut", "fuel_cut", "engine_guard"])
 	check_near(Setting.total(b, t, "fuel_cut"), 1.2, 1e-12, "2줄 합 (상한 전) 120%")
 	check_eq(Trip.parcel_pay(b, _st(t), 0), one, "2줄이어도 60% (1줄과 같은 돈)")
 	_put(t, "ecu", 4, ["fuel_cut", "fuel_cut", "fuel_cut"])
@@ -445,12 +445,12 @@ func test_fuel_cut_prototype_is_cap() -> void:
 ## v7-bal: 기름값 절감·정비비 감소 상한은 각자 60% (합쳐서 자르지 않음). 정비비 = 2500 × 5% = 125
 func test_fuel_maint_caps_separate() -> void:
 	var t := _game(0).truck(0)
-	_put(t, "cargo_box", 4, ["fuel_cut", "fuel_cut", "junk_gloss"])   # 120% → 60%
+	_put(t, "cargo_box", 4, ["fuel_cut", "fuel_cut", "engine_guard"])   # 120% → 60%
 	check_eq(Trip.parcel_pay(b, _st(t), 0), 2500 - 200 - 125, "기름값만 120% → 60%: 500 × 0.4 = 200")
-	_put(t, "tire", 4, ["maint_cut", "maint_cut", "junk_gloss"])      # 정비비 감소 합 120% → 60%
+	_put(t, "tire", 4, ["maint_cut", "maint_cut", "engine_guard"])      # 정비비 감소 합 120% → 60%
 	check_near(Setting.total(b, t, "maint_cut"), b.setting_options["maint_cut"]["values"][4] * 2.0, 1e-12, "정비비 감소 합 (상한 전)")
 	check_eq(Trip.parcel_pay(b, _st(t), 0), 2500 - 200 - 50, "둘 다 60%: 기름값 200, 정비비 125 × 0.4 = 50 (합쳐서 자르면 기름값 350·정비비 88)")
-	_put(t, "cargo_box", 2, ["fuel_cut", "junk_ride"])                # 기름값 30% (상한 안쪽)
+	_put(t, "cargo_box", 2, ["fuel_cut", "engine_guard"])                # 기름값 30% (상한 안쪽)
 	check_eq(Trip.parcel_pay(b, _st(t), 0), 2500 - 350 - 50, "기름값 30% + 정비비 60%: 350 + 50 (합 90%여도 각자)")
 	check_eq([b.fuel_cut_cap, b.maint_cut_cap], [0.6, 0.6], "상한 각자 60%")
 

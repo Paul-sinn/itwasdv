@@ -103,7 +103,7 @@ func test_special_pay() -> void:
 		if c[1] == 4:   # 적재함 프로토타입 기름값 절감 45% × 2줄 → 상한 60%: 단가의 20% × 0.4
 			var box := s.truck(0).part("cargo_box")
 			box["grade"] = 4
-			box["lines"] = ["fuel_cut", "fuel_cut", "junk_gloss"]
+			box["lines"] = ["fuel_cut", "fuel_cut", "engine_guard"]
 		var want: Dictionary = c[2]
 		var rng := _rng(5)
 		var seen := {}

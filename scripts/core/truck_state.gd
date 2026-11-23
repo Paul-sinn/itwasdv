@@ -39,17 +39,14 @@ func part(part_id: String) -> Dictionary:
 
 
 ## 지금 쓰는 줄 중 그 옵션인 줄마다 values[그 줄 등급]을 더한 값 (상한 적용 전, v11 C11 줄 등급. 글자 줄은 부품 등급). Setting.total과 같음.
+## v11 C13 잡옵 줄은 짝 옵션(pair) 합에 그 잡옵 값(= 짝 값 × junk_share)을 더함. 모르는 옵션 줄은 0
 ## enhance.gd가 setting.gd를 불러오면 서로 불러오는 고리가 생겨서 여기에 둔다.
 func option_total(b: Balance, option: String) -> float:
-	if not b.setting_options.has(option):
-		return 0.0
-	var values: PackedFloat64Array = b.setting_options[option]["values"]
 	var sum := 0.0
 	for p in settings.values():
 		for line in p["lines"]:
-			if line is Dictionary:
-				if line["option"] == option:
-					sum += values[line["grade"]]
-			elif line == option:
-				sum += values[p["grade"]]
+			var op: String = line["option"] if line is Dictionary else line
+			var o = b.setting_options.get(op)
+			if o != null and (op == option or o["pair"] == option):
+				sum += o["values"][line["grade"] if line is Dictionary else p["grade"]]
 	return sum

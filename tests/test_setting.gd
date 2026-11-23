@@ -57,20 +57,24 @@ func test_json_matches_spec() -> void:
 		"engine_guard": ["own", 10.0, [0.0, 0.0, 0.04, 0.06, 0.10]],
 		"overboost": ["own", 10.0, [0.03, 0.06, 0.09, 0.15, 0.24]],
 		"maint_cut": ["own", 10.0, [0.18, 0.30, 0.45, 0.55, 0.60]],   # v7-bal C4 시뮬 (순정 15 → 18%)
-		"long_speed": ["own", 10.0, [0.04, 0.065, 0.105, 0.17, 0.26]],   # v7b 터보, v9 Q28-2 (스냅샷 5번)
 		"unload_speed": ["own", 10.0, [0.05, 0.08, 0.12, 0.20, 0.30]],   # v9 사이드 스텝 (스냅샷 5번)
-		"long_fare": ["common", b.setting_options["long_fare"]["weight"], b.setting_options["long_fare"]["values"]],   # v9c 노선 옵션 (C2 시뮬 값, test_v9c.gd)
 		"city_fare": ["common", b.setting_options["city_fare"]["weight"], b.setting_options["city_fare"]["values"]],
 		"chain": ["own", b.setting_options["chain"]["weight"], b.setting_options["chain"]["values"]],
-		"rest_pass": ["own", b.setting_options["rest_pass"]["weight"], b.setting_options["rest_pass"]["values"]],
 	}
 	# v11 C13 새 옵션 (값은 [초안] → 시뮬로 맞춤: 종류만 지시서대로)
 	var kinds := { "fare_all": "own", "downtown_fare": "common", "return_box": "own", "lost_find": "own", "tip_chance": "own",
 			"jackpot": "special", "full_boost": "special", "treasure": "special", "nitro_fare": "special", "chain_again": "special" }
 	for id in kinds:
 		want[id] = [kinds[id], b.setting_options[id]["weight"], b.setting_options[id]["values"]]
+	# v11 C13 잡옵: 가중치 8, 값 = 짝 옵션 같은 등급 값 × junk_share 0.25
+	var pairs := { "junk_ride": "speed", "junk_scent": "unload_speed", "junk_cupholder": "fuel_cut", "junk_radio": "overboost", "junk_gloss": "maint_cut" }
+	check_eq(b.junk_share, 0.25, "junk_share")
 	for j in JUNK:
-		want[j] = ["junk", 12.0, [0.0, 0.0, 0.0, 0.0, 0.0]]
+		var v := PackedFloat64Array()
+		for x in b.setting_options[pairs[j]]["values"]:
+			v.append(x * 0.25)
+		want[j] = ["junk", 8.0, v]
+		check_eq(Setting.junk_pair(b, j), pairs[j], "%s 짝" % j)
 	check_eq(b.setting_options.keys(), want.keys(), "옵션 id")
 	for id in want:
 		var o: Dictionary = b.setting_options[id]
@@ -79,9 +83,10 @@ func test_json_matches_spec() -> void:
 		note("%s: %s, 가중치 %s, 수치 %s" % [id, o["kind"], o["weight"], o["values"]])
 	check_eq(Setting.part_ids(b), ["cargo_box", "ecu", "tire", "turbo", "side_step"], "부품 (json 순서)")
 	check_eq([Setting.unlock_star(b, "cargo_box"), Setting.unlock_star(b, "ecu")], [0, 5], "열리는 단계")
-	check_eq(b.setting_parts["cargo_box"]["options"], PackedStringArray(["speed", "fuel_cut", "cargo", "long_fare", "city_fare"] + JUNK), "적재함 옵션")
-	check_eq(b.setting_parts["ecu"]["options"], PackedStringArray(["speed", "fuel_cut", "engine_guard", "overboost", "long_fare", "city_fare"] + JUNK),
-			"ECU 옵션")
+	check_eq(b.setting_parts["cargo_box"]["options"], PackedStringArray(["speed", "fuel_cut", "cargo", "city_fare", "downtown_fare", "return_box"] + JUNK + ["jackpot"]),
+			"적재함 옵션 (v11 C13)")
+	check_eq(b.setting_parts["ecu"]["options"], PackedStringArray(["speed", "fuel_cut", "engine_guard", "overboost", "city_fare", "downtown_fare"] + JUNK + ["full_boost"]),
+			"ECU 옵션 (v11 C13)")
 	note("줄 수 %s / 등급업 %s / 천장 %s / 돌리기 비용 %s" % [b.lines_by_grade, b.up_chance, b.ceiling, b.roll_cost])
 
 
@@ -94,7 +99,7 @@ func test_small_functions() -> void:
 	check_eq(Setting.ceiling(b, 0), 0, "순정 천장 없음 (0)")
 	check_eq(Setting.roll_cost(b, 4, GameState.new()), 10000000, "프로토타입 돌리기 비용")
 	check_eq(Setting.option_value(b, "speed", 4), 0.2, "프로토타입 이동 속도")
-	check_eq(Setting.option_value(b, "junk_cupholder", 3), 0.0, "잡옵 수치")
+	check_eq(Setting.option_value(b, "junk_cupholder", 3), 0.3 * 0.25, "잡옵 수치 = 짝(기름값 절감 레이싱 30%) × 1/4 (v11 C13)")
 	var t := TruckState.new()
 	var p := t.part("cargo_box")
 	check_eq([p["grade"], p["lines"], p["counters"], p["pending"]], [0, [], [0, 0, 0, 0, 0], null], "처음 상태")
@@ -230,9 +235,9 @@ func test_option_draws() -> void:
 			Setting.choose(s, 0, "ecu", false)
 		check_eq(guard, 0, "ECU 등급 %d에서 엔진 보호가 뽑힘" % grade)
 	check(Setting.option_chances(b2, "ecu", 2).has("engine_guard"), "ECU 스포츠부터는 엔진 보호가 뽑혀야 함")
-	# 가중치 비율 (개인 기사: 운임 두 개는 v9c 대리점부터): 적재함 순정 = 이동 속도 10, 기름값 10, 적재량 10, 잡옵 12 × 5 → 합 90
-	check_near(Setting.option_chances(b, "cargo_box", 0, _game(10))["speed"], 10.0 / 90.0, 1e-12, "적재함 이동 속도 확률")
-	check_near(Setting.option_chances(b, "cargo_box", 0, _game(10))["junk_gloss"], 12.0 / 90.0, 1e-12, "적재함 잡옵 하나 확률")
+	# 가중치 비율 (개인 기사: 주택가 운임은 대리점부터, 반송 택배는 보관함 전이라 빠짐): 적재함 순정 = 이동 속도 10, 기름값 10, 적재량 10, 잡옵 8 × 5 → 합 70
+	check_near(Setting.option_chances(b, "cargo_box", 0, _game(10))["speed"], 10.0 / 70.0, 1e-12, "적재함 이동 속도 확률")
+	check_near(Setting.option_chances(b, "cargo_box", 0, _game(10))["junk_gloss"], 8.0 / 70.0, 1e-12, "적재함 잡옵 하나 확률")
 
 
 ## v4 C1 ⑥: 줄 수 1/2/3/3/3 (새 상태 줄 수도)
@@ -384,9 +389,9 @@ func test_total() -> void:
 	t.part("ecu")["grade"] = 0
 	t.part("ecu")["lines"] = ["speed"]
 	t.part("ecu")["pending"] = { "grade": 1, "lines": ["speed", "speed"] }
-	check_near(Setting.total(b, t, "speed"), 0.08 + 0.08 + 0.03, 1e-12, "이동 속도 합 (pending 빼고)")
+	check_near(Setting.total(b, t, "speed"), 0.08 + 0.08 + 0.03 + 0.08 * 0.25, 1e-12, "이동 속도 합 (pending 빼고, 승차감 = 짝 이동 속도 스포츠 8% × 1/4)")
 	check_eq(Setting.total(b, t, "cargo"), 0.0, "없는 옵션 0")
-	check_eq(Setting.total(b, t, "junk_ride"), 0.0, "잡옵 수치 0")
+	check_near(Setting.total(b, t, "junk_ride"), 0.02, 1e-12, "잡옵 자기 이름 합 = 그 잡옵 값 (짝 합에도 들어감)")
 
 
 ## balance setting 검사: 길이, 범위, 등급이 오를수록 줄지 않음, 모르는 옵션, 뽑을 옵션 없음
@@ -427,12 +432,14 @@ func _has_error(bb: Balance, part: String) -> bool:
 	return false
 
 
-## v11 C3 ①: 옵션 없음 = 0, 고르는 중이 아니면 "new" 없음 / 잡옵만 = 0
+## v11 C3 ①: 옵션 없음 = 0, 고르는 중이 아니면 "new" 없음 / 효과 없는 줄(엔진 보호)만 = 0 / v11 C13 잡옵은 짝 효과만큼 (0보다 큼)
 func test_income_gain_none_and_junk() -> void:
 	var s := _game(0)
 	check_eq(Setting.income_gain(s, b, 0, "cargo_box"), { "now": 0.0 }, "옵션 없음 → now 0, new 없음")
+	s.truck(0).part("cargo_box")["lines"] = ["engine_guard", "engine_guard"]
+	check_eq(Setting.income_gain(s, b, 0, "cargo_box"), { "now": 0.0 }, "돈에 안 닿는 줄만 → 0")
 	s.truck(0).part("cargo_box")["lines"] = ["junk_ride", "junk_radio"]
-	check_eq(Setting.income_gain(s, b, 0, "cargo_box"), { "now": 0.0 }, "잡옵만 → 0")
+	check(Setting.income_gain(s, b, 0, "cargo_box")["now"] > 0.0, "잡옵 (승차감·라디오) → 짝 효과만큼 올라야 함")
 
 
 ## v11 C3 ②: 속도·적재량 한 줄 (+0, 동네, 등급 0) = 손으로 계산한 값.

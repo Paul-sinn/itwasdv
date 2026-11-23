@@ -6,6 +6,8 @@
 ##            ⑤ 새 등급 줄 수만큼 줄을 뽑아 pending(새 상태)에 ⑥ choose()로 예전 / 새 상태를 통째로 고름
 ## v11 C11 줄마다 등급: 첫째 줄은 늘 부품 등급, 둘째·셋째 줄은 각각 line_keep_chance로 부품 등급, 아니면 한 단계 아래 (순정은 그대로).
 ##   줄의 옵션 종류·값은 그 줄 등급으로 (option_chances·option_value). 줄 = { "option", "grade" }
+## v11 C13 특수 옵션(kind "special", 값이 0이 아닌 등급 = 레이싱 이상)은 부품 등급 줄에서만, 한 결과에 1줄까지.
+##   잡옵 한 줄 = 짝 옵션 같은 등급 값 × junk_share (Setting.total이 짝 옵션에 더함). 졸업(graduation)은 고를 때(choose) 스티커로 남김
 ## 등급 이름·옵션 이름은 번역 파일에 (여기서는 id만 쓴다).
 extends RefCounted
 
@@ -106,6 +108,8 @@ static func option_chances(b: Balance, part: String, grade: int, s: GameState = 
 			continue
 		if not specials and o["kind"] == "special":
 			continue
+		if o["needs"] != "":   # shortcut: "needs" 시스템(택배 보관함)이 아직 없어 늘 뺌. 보관함이 생기면 그 단계·저장 칸으로 바꿈
+			continue
 		if o["kind"] == "junk" or o["values"][grade] != 0.0:
 			weights[op] = o["weight"]
 			sum += o["weight"]
@@ -154,6 +158,7 @@ static func block_reason(state: GameState, b: Balance, i: int, part: String) -> 
 
 ## 돌리기 1번. 못 돌리면 { "ok": false }.
 ## 돌렸으면 { "ok": true, "grade_up": bool, "pity": bool(천장으로 오름) } 이고 part의 "pending"에 새 상태가 들어감
+## pending = { "grade", "lines", "graduation": graduation_of 결과 (v11 C13, 화면은 새 결과 축하에 써도 됨. 고르면 choose가 스티커로 남김) }
 static func try_roll(state: GameState, b: Balance, i: int, part: String, rng: RandomNumberGenerator) -> Dictionary:
 	if block_reason(state, b, i, part) != Block.NONE:
 		return { "ok": false }
@@ -182,8 +187,9 @@ static func try_roll(state: GameState, b: Balance, i: int, part: String, rng: Ra
 			lg = new_grade - 1
 		elif gc.size() == 1:
 			lg = gc.keys()[0]
-		lines.append({ "option": _draw(option_chances(b, part, lg, state), rng), "grade": lg })
-	p["pending"] = { "grade": new_grade, "lines": lines }
+		var specials := lg == new_grade and not lines.any(func(l): return is_special(b, l["option"]))
+		lines.append({ "option": _draw(option_chances(b, part, lg, state, specials), rng), "grade": lg })
+	p["pending"] = { "grade": new_grade, "lines": lines, "graduation": graduation_of(b, new_grade, lines) }   # choose는 b가 없어서 미리 판정
 	Stats.see_lines(b, state, new_grade, lines)   # 잡옵 도감 (고르기 전에)
 	state.setting_rolls += 1
 	state.parts_rolled[part] = true
@@ -223,7 +229,25 @@ static func choose(state: GameState, i: int, part: String, take_new: bool) -> vo
 	if take_new:
 		p["grade"] = pending["grade"]
 		p["lines"] = pending["lines"]
+		_note_graduation(state, i, part, pending.get("graduation", {}))
 	p["pending"] = null
+
+
+## v11 C13 고른 새 줄이 졸업 조합(try_roll이 pending["graduation"]에 판정해 둠)이면 스티커로 남기고 알림
+## { "type": "graduation", "truck", "part", "kind", "perfect" } (새 스티커이거나 반짝이로 오를 때만). 같은 부품·kind는 한 장
+static func _note_graduation(state: GameState, i: int, part: String, grad: Dictionary) -> void:
+	if grad.get("kind", "") == "":
+		return
+	var t := state.truck(i)
+	for k in t.stickers:
+		if k["part"] == part and k["kind"] == grad["kind"]:
+			if k["perfect"] or not grad["perfect"]:
+				return
+			k["perfect"] = true
+			state.add_event({ "type": "graduation", "truck": i, "part": part, "kind": grad["kind"], "perfect": true })
+			return
+	t.stickers.append({ "part": part, "kind": grad["kind"], "perfect": grad["perfect"] })
+	state.add_event({ "type": "graduation", "truck": i, "part": part, "kind": grad["kind"], "perfect": grad["perfect"] })
 
 
 ## v11 C3: 트럭 i의 이 부품 옵션이 시간당 순수익(Trip.hourly_net)을 몇 % 올리나 (0.032 = +3.2%).
@@ -249,8 +273,31 @@ static func income_gain(state: GameState, b: Balance, i: int, part: String) -> D
 ## v11 C13 졸업 조합 (프로토 등급 부품만, 아니면 kind ""): { "kind": "" / "speed3" (이동 속도 3줄) / "own3" (같은 전용 옵션 3줄) /
 ## "special_speed2" (특수 + 이동 속도 2줄) / "build" (setting.builds 조합) / "junk3" (같은 잡옵 3줄, 장난 스티커), "perfect": 세 줄 다 프로토 }.
 ## t = TruckState, 지금 쓰는 줄 기준
-static func graduation(_b: Balance, _t: TruckState, _part: String) -> Dictionary:
-	return { "kind": "", "perfect": false }   # 껍데기: 규칙은 C13 ①에서
+static func graduation(b: Balance, t: TruckState, part: String) -> Dictionary:
+	var p := t.part(part)
+	return graduation_of(b, p["grade"], p["lines"])
+
+
+## graduation을 등급·줄로 (고르는 중인 새 결과 pending["grade"]·["lines"]에도 씀). 순서대로 먼저 맞는 것
+static func graduation_of(b: Balance, grade: int, lines: Array) -> Dictionary:
+	var top := max_grade(b)
+	if grade < top or lines.size() < line_count(b, top):
+		return { "kind": "", "perfect": false }
+	var ops := lines.map(line_option)
+	var first: String = ops[0]
+	var same := ops.count(first) == ops.size()
+	var kind := ""
+	if ops.count("speed") == ops.size():
+		kind = "speed3"
+	elif same and option_kind(b, first) == "own":
+		kind = "own3"
+	elif ops.count("speed") == ops.size() - 1 and ops.any(func(op): return is_special(b, op)):
+		kind = "special_speed2"
+	elif b.setting_builds.any(func(bd): return bd["lines"].keys().all(func(op): return ops.count(op) == int(bd["lines"][op]))):
+		kind = "build"
+	elif same and option_kind(b, first) == "junk":
+		kind = "junk3"
+	return { "kind": kind, "perfect": lines.all(func(l): return line_grade(l, grade) == top) }
 
 
 ## v11 C13 졸업한 적 있는 부품인가 (외형 업그레이드. 장난 스티커 junk3은 안 셈). 한 번 얻으면 줄을 바꿔도 남음 (TruckState.stickers)
@@ -260,8 +307,24 @@ static func graduated(t: TruckState, part: String) -> bool:
 
 ## v11 C13 줄 하나(line = { option, grade })의 실제 시간당 수익 변화 (0.08 = +8%). 기준 = 트럭 i의 이 부품 줄을 다 뺀 시간당 순수익,
 ## 그 위에 이 줄 하나만 붙였을 때. 확률로 걸리는 옵션은 기대값. 효과가 없으면 0 (엔진 보호·보관함 옵션 등). 상태는 그대로
-static func line_income(_b: Balance, _state: GameState, _i: int, _part: String, _line) -> float:
-	return 0.0   # 껍데기: 규칙은 C13 ①에서
+## 같은 결과(지금 줄 또는 고르는 중인 새 줄)에 이 줄이 있으면 그 결과의 다른 줄은 그대로 두고 잼 (풀부스트처럼 다른 줄과 맞물리는 옵션).
+## 어느 결과에도 없으면 이 줄 하나만
+static func line_income(b: Balance, state: GameState, i: int, part: String, line) -> float:
+	var p := state.truck(i).part(part)
+	var lines: Array = p["lines"]
+	var rest := []
+	for set in [lines, p["pending"]["lines"] if p["pending"] != null else []]:
+		var k: int = set.find(line)
+		if k >= 0:
+			rest = set.duplicate()
+			rest.remove_at(k)
+			break
+	p["lines"] = rest
+	var base := Trip.hourly_net(b, state, i)
+	p["lines"] = rest + [line]
+	var gain := Trip.hourly_net(b, state, i) / base - 1.0
+	p["lines"] = lines
+	return gain
 
 
 ## 줄 하나 뽑기: option_chances 비율로
