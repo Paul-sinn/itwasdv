@@ -34,6 +34,10 @@
 ##            보너스는 0~단계표 최대 (바퀴 0이면 0), 지름길 배수는 0 또는 1~단계표 최대, 날짜 번호는 정수면 그대로. 형식 16까지는 처음 값
 ##   (형식 18) start_day (처음 켠 날), first_day·first_sales·first_rival (처음 시내 1위가 된 날·그때 내 매출·넘어선 라이벌 매출) (v11 C8 1장 엔딩).
 ##            숫자가 아니면 깨진 저장. 날짜 번호는 정수면 그대로, 매출은 0 이상. 형식 17까지는 처음 값 (−1·0: 다음 Master.tick이 켠 날을 시작으로)
+##   (형식 19) v11 C9 장: agency_week → chapter_week (지금 장을 시작한 주. 형식 18까지는 agency_week를 읽음), company_stage는 json 장 수까지,
+##            first_* 세 칸 → chapter_firsts { "장": { day, sales, rival } } (장마다 처음 1위 순간). 형식 18까지 1위였던 저장(rank_first_done)은
+##            first_* 값을 2장(주택가) 1위로 (옛 대리점 = 2장, 출시 전이라 옛 "시내 1위"를 주택가 1위로 읽음 → [도시 진출]을 누를 수 있음).
+##            장 번호가 2 ~ 장 수가 아니면 버리고, 묶음·숫자가 아니면 깨진 저장, 매출은 0 이상
 ## 모르는 키는 버리고 범위 밖 값은 자른다. 음수 돈·스페어, 빠진 칸, 틀린 모양은 깨진 저장.
 ## 세팅: 모르는 부품·그 부품에 없는 옵션 id는 버리고, 등급·카운터는 범위로 자르고, 줄은 그 등급 줄 수까지 (앞에서부터).
 ## 형식 5 칸: 숫자가 아니면 깨진 저장, 숫자는 범위로 자름 (레벨 1~만렙, 경험치 0~다음 레벨 필요량−1, 창고·야간팀 1~표 끝,
@@ -42,7 +46,7 @@
 ## 형식 8 칸: 숫자·참거짓이 아니면 깨진 저장. 주간 진행 0 이상, 급송 남은 건수 0~rush.parcels, 벨 남은 초 0~ring_seconds,
 ##   다음 벨까지 −1(안 굴림)~max_minutes분으로 자름. 주 번호는 정수면 그대로 (시계 조작 허용).
 ## 형식 9 칸: 참거짓·글자가 아니면 깨진 저장. 모르는 보너스 id는 "".
-## 형식 10 칸: 숫자·참거짓이 아니면 깨진 저장. 회사 단계 0~1(대리점), 오늘 집계 0 이상으로 자름. 날짜 번호·창업 주(형식 14)는 정수면 그대로.
+## 형식 10 칸: 숫자·참거짓이 아니면 깨진 저장. 회사 단계 0~json 장 수 − 1 (v11 C9), 오늘 집계 0 이상으로 자름. 날짜 번호·창업 주(형식 14)는 정수면 그대로.
 ##   트럭은 1 + company.helper_prices 길이(3대)까지 (넘으면 뒤를 버림).
 ## 형식 11 칸: 숫자·참거짓·글자가 아니면 깨진 저장. 고급 스페어 0 이상, 모르는 보험사 이벤트는 "". 날짜 번호는 정수면 그대로 (시계 조작 허용).
 ## 형식 12 칸: 글자·숫자·참거짓이 아니면 깨진 저장. 이번 바퀴 노선은 "long" 말고는 "" (기본), 장거리를 못 가는 트럭(대리점 전·+10 아래)은
@@ -79,13 +83,14 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 18  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 19  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
                             ## 13: 물류센터 업그레이드 (v8a) / 14: 주간 방문, 명장 요일·특별 NPC 날짜 지움 (v9)
                             ## 15: 노선 스위치 "auto"/"city"/"long" (v9c, 옛 스위치는 "auto") / 16: 주유소 기름값·외상·바퀴 (v11 C4)
                             ## 17: 미니게임 쿨타임·버프·지름길·복권 (v11 C7) / 18: 1장 엔딩 시작 날·1위 순간 (v11 C8)
+                            ## 19: 장 시작 주·장마다 1위 순간 (v11 C9)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -100,15 +105,16 @@ const PROGRESS_INTS := ["driver_level", "driver_xp", "ability_points", "reputati
 ## 형식 9에 더한 명장 칸 중 남은 것 (GameState 변수 이름 그대로). 읽기는 _v9_from
 const MASTER_FIELDS := ["master_unlocked", "master_bonus"]
 ## 형식 10에 더한 회사 칸 (GameState 변수 이름 그대로). 읽기는 _v10_from
-const COMPANY_FIELDS := ["company_stage", "today_day", "today_sales", "today_staff", "today_tax", "rank_first_done", "agency_week"]
+const COMPANY_FIELDS := ["company_stage", "today_day", "today_sales", "today_staff", "today_tax", "rank_first_done", "chapter_week"]
 ## 형식 11에 더한 칸 중 남은 것 (GameState 변수 이름 그대로). 읽기는 _v11_from
 const VISITOR_FIELDS := ["premium_spares", "use_premium", "visitor_day", "insurer_event", "insured_day"]
 ## 형식 16 주유소 칸 (GameState 변수 이름 그대로, 정수). 읽기는 _v16_from
 const FUEL_FIELDS := ["fuel_due", "fuel_debt", "fuel_laps"]
 ## 형식 17 미니게임 칸 (GameState 변수 이름 그대로, 숫자). 읽기는 _v17_from
 const MINIGAME_FIELDS := ["rush_route", "load_ready_at", "load_laps", "load_bonus", "scratch_day"]
-## 형식 18 엔딩 칸 (GameState 변수 이름 그대로, 숫자). 읽기는 _v18_from
-const ENDING_FIELDS := ["start_day", "first_day", "first_sales", "first_rival"]
+## 형식 18 엔딩 칸 (GameState 변수 이름 그대로, 숫자). 읽기는 _v18_from. 장마다 1위 순간(chapter_firsts, 형식 19)은 따로
+const ENDING_FIELDS := ["start_day"]
+const FIRST_KEYS := ["day", "sales", "rival"]   ## chapter_firsts 한 장의 칸
 ## 형식 14 주간 방문 칸 (GameState 변수 이름 그대로). 읽기는 _v14_from
 const WEEKLY_VISIT_FIELDS := ["visit_week", "visit_who", "visit_weekday", "visit_status", "visit_cooldown", "visit_cards"]
 ## 형식 12에 더한 트럭 칸 (TruckState 변수 이름 그대로, 글자. 스위치 route는 형식 15부터 "auto"/"city"/"long", 이번 바퀴 lap_route는 ""/"long")
@@ -164,6 +170,7 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 		"junk_seen": s.junk_seen.duplicate(),
 		"junk_triples": s.junk_triples.duplicate(),
 		"achievements_done": s.achievements_done.duplicate(),
+		"chapter_firsts": _firsts_to_dict(s),
 	}
 	for key in MASTER_FIELDS + COMPANY_FIELDS + VISITOR_FIELDS + WEEKLY_VISIT_FIELDS + FUEL_FIELDS + MINIGAME_FIELDS + ENDING_FIELDS:
 		var v = s.get(key)
@@ -263,7 +270,7 @@ static func from_dict(d, b: Balance) -> Dictionary:
 	if why == "":
 		why = _v17_from(d, b, s)   # 형식 16까지는 없음 → 처음 값 (stats를 읽은 뒤라 켜 둔 초를 앎)
 	if why == "":
-		why = _v18_from(d, s)   # 형식 17까지는 없음 → 처음 값
+		why = _v18_from(d, b, s)   # 형식 17까지는 없음 → 처음 값. 형식 19 장마다 1위 순간도
 	if why != "":
 		return _broken(why)
 	return _result(Status.OK, s, saved_at)
@@ -462,7 +469,7 @@ static func _v9_from(d: Dictionary, b: Balance, s: GameState) -> String:
 ## 형식 10 회사 칸 → s. 없는 칸은 GameState 처음 값. 틀린 모양이면 그 이유 (없으면 ""). 트럭이 너무 많으면 뒤를 버림
 static func _v10_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	for key in COMPANY_FIELDS:
-		var v = d.get(key, s.get(key))
+		var v = d.get(key, d.get("agency_week", s.chapter_week) if key == "chapter_week" else s.get(key))   # 형식 18까지는 agency_week
 		if key == "rank_first_done":
 			if typeof(v) != TYPE_BOOL:
 				return "%s 가 true/false가 아님: %s" % [key, v]
@@ -470,8 +477,8 @@ static func _v10_from(d: Dictionary, b: Balance, s: GameState) -> String:
 			continue
 		if not _is_finite_number(v):
 			return "%s 가 숫자가 아님: %s" % [key, v]
-		s.set(key, floori(v) if key == "today_day" or key == "agency_week" else clampi(floori(v), 0, MAX_WHOLE))
-	s.company_stage = mini(s.company_stage, GameState.AGENCY)
+		s.set(key, floori(v) if key == "today_day" or key == "chapter_week" else clampi(floori(v), 0, MAX_WHOLE))
+	s.company_stage = mini(s.company_stage, b.chapters.size() - 1)
 	s.trucks = s.trucks.slice(0, 1 + b.helper_prices.size())
 	return ""
 
@@ -487,16 +494,36 @@ static func _v16_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	return ""
 
 
-## 형식 18 엔딩 칸 → s. 없는 칸은 GameState 처음 값. 틀린 모양이면 그 이유 (없으면 "")
-static func _v18_from(d: Dictionary, s: GameState) -> String:
-	for key in ENDING_FIELDS:
-		if not _is_finite_number(d.get(key, s.get(key))):
-			return "%s 가 숫자가 아님: %s" % [key, d.get(key)]
+## 형식 18 엔딩 칸 + 형식 19 장마다 1위 순간 → s. 없는 칸은 GameState 처음 값. 틀린 모양이면 그 이유 (없으면 "").
+## chapter_firsts가 없는 옛 저장(형식 18까지)이 1위였으면(rank_first_done, _v10_from이 먼저 읽음) first_* 칸을 2장 1위로
+static func _v18_from(d: Dictionary, b: Balance, s: GameState) -> String:
+	if not _is_finite_number(d.get("start_day", -1)):
+		return "start_day 가 숫자가 아님: %s" % [d.get("start_day")]
 	s.start_day = floori(d.get("start_day", -1))
-	s.first_day = floori(d.get("first_day", -1))
-	s.first_sales = maxf(0.0, float(d.get("first_sales", 0.0)))
-	s.first_rival = maxf(0.0, float(d.get("first_rival", 0.0)))
+	var firsts = d.get("chapter_firsts")
+	if firsts == null:
+		if s.rank_first_done:
+			firsts = { str(GameState.AGENCY + 1): { "day": d.get("first_day", -1), "sales": d.get("first_sales", 0.0), "rival": d.get("first_rival", 0.0) } }
+		else:
+			firsts = {}
+	if typeof(firsts) != TYPE_DICTIONARY:
+		return "chapter_firsts 모양이 틀림: %s" % [firsts]
+	for key in firsts:
+		var v = firsts[key]
+		if typeof(v) != TYPE_DICTIONARY or not FIRST_KEYS.all(func(k): return _is_finite_number(v.get(k))):
+			return "chapter_firsts.%s 모양이 틀림: %s" % [key, v]
+		var k := int(key) if String(key).is_valid_int() else -1
+		if k >= GameState.AGENCY + 1 and k <= b.chapters.size():   # 모르는 장은 버림
+			s.chapter_firsts[k] = { "day": floori(v["day"]), "sales": maxf(0.0, float(v["sales"])), "rival": maxf(0.0, float(v["rival"])) }
 	return ""
+
+
+## 장마다 1위 순간 → 저장 묶음 (JSON 키는 글자: "2", "3")
+static func _firsts_to_dict(s: GameState) -> Dictionary:
+	var out := {}
+	for k in s.chapter_firsts:
+		out[str(k)] = s.chapter_firsts[k].duplicate()
+	return out
 
 
 ## 형식 17 미니게임 칸 → s. 없는 칸은 GameState 처음 값. 틀린 모양이면 그 이유 (없으면 "")

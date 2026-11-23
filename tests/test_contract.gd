@@ -50,7 +50,7 @@ func test_json_contracts() -> void:
 		[func(d): d["contracts"]["reputation"] = [150000, 4.5, 900000], "contracts.reputation[1] = 4.5"],
 		[func(d): d["contracts"]["sales_share"] = [0.05, 0.07], "contracts.sales_share 길이"],
 		[func(d): d["contracts"]["sales_share"] = [0.05, 1.5, 0.1], "contracts.sales_share[1] = 1.5"],
-		[func(d): d["quests"].back()["target"] = 4, "quests[%d].target = 4" % (b.quests.size() - 1)],
+		[func(d): d["quests"][Quest.index_of(b, "contract_first")]["target"] = 4, "quests[%d].target = 4" % Quest.index_of(b, "contract_first")],
 	]:
 		var d := real_balance_dict()
 		c[0].call(d)
@@ -170,8 +170,8 @@ func test_today_rolls() -> void:
 
 ## 퀘스트 3개 (목록 끝): 장거리 처음 보내기 → 터보 처음 돌리기 → 기업 계약 1개
 func test_quests() -> void:
-	var n := Quest.count(b)
-	var tail := b.quests.slice(n - 3)
+	var n := Quest.index_of(b, "contract_first") + 1   # v11 C9: 그 뒤는 장 할 일 (test_company test_chapters)
+	var tail := b.quests.slice(n - 3, n)
 	check_eq(tail.map(func(q): return [q["id"], q["kind"], q["target"], q["part"], q["xp"], q["money"]]), [
 		["long_first", "long_laps", 1, "", 800, 3000000],
 		["turbo_first", "part_rolled", 1, "turbo", 600, 2000000],
@@ -188,7 +188,7 @@ func test_quests() -> void:
 	check(not Quest.check(s, b), "계약 없는데 끝남")
 	s.contracts = [1]
 	check(Quest.check(s, b), "계약 1개 → 끝")
-	check(Quest.current(b, s).is_empty(), "다 끝남")
+	check_eq(Quest.current(b, s).get("id"), "suburb_rank3", "다음은 v11 C9 장 할 일")
 
 
 ## 저장 형식 12: 계약 칸 왕복, 형식 11은 처음 값, 범위 밖은 자름, 틀린 모양은 깨진 저장

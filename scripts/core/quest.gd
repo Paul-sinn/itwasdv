@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Balance = preload("res://scripts/core/balance.gd")
+const Company = preload("res://scripts/core/company.gd")   # v11 C9 "rank" (quest ↔ trip ↔ company 고리)
 const Driver = preload("res://scripts/core/driver.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Stats = preload("res://scripts/core/stats.gd")
@@ -34,14 +35,14 @@ static func progress(b: Balance, state: GameState) -> Array:
 	var q := current(b, state)
 	if q.is_empty():
 		return [0, 0]
-	return [value_of(state, q), q["target"]]
+	return [value_of(state, q, b), q["target"]]
 
 
 ## 지금 차례 퀘스트가 찼으면 보상(돈 + 경험치)을 주고 다음으로 (한 번에 하나). 끝냈으면 true
 ## 끝에 지금 차례 id를 state.quest_id에 적음 (저장이 순서 대신 id로 차례를 찾게: save.gd)
 static func check(state: GameState, b: Balance) -> bool:
 	var q := current(b, state)
-	var done: bool = not q.is_empty() and value_of(state, q) >= q["target"]
+	var done: bool = not q.is_empty() and value_of(state, q, b) >= q["target"]
 	if done:
 		state.quest_index += 1
 		state.money += q["money"]
@@ -57,8 +58,8 @@ static func note_id(state: GameState, b: Balance) -> void:
 	state.quest_id_at = state.quest_index
 
 
-## 퀘스트 종류별 지금 값 (업적도 같은 kind는 이것으로: achievement.gd)
-static func value_of(state: GameState, q: Dictionary) -> int:
+## 퀘스트 종류별 지금 값 (업적도 같은 kind는 이것으로: achievement.gd). "rank"는 b가 있어야 함 (없으면 0)
+static func value_of(state: GameState, q: Dictionary, b: Balance = null) -> int:
 	match q["kind"]:
 		"parcels":
 			return state.parcels_total
@@ -99,4 +100,22 @@ static func value_of(state: GameState, q: Dictionary) -> int:
 			return state.depot_upgrades.values().reduce(func(a, x): return a + x, 0)
 		"junk_book":   # 잡옵 도감에 채운 칸 수 (v9. 세팅 결과에 처음 뜬 잡옵 = 1)
 			return Stats.junk_book_count(state)
+		"chapter":   # 지금 장 (v11 C9: 도시 진출 = 3)
+			return state.company_stage + 1
+		"rank":   # 장 part(id)에서 앞지른 라이벌 수 (v11 C9). 지나간 장·1위를 한 적 있는 장은 전부, 아직 안 온 장은 0
+			return _beaten(b, state, q["part"])
 	return 0   # balance.gd가 모르는 kind를 막으므로 여기 안 옴
+
+
+## 장 id에서 앞지른 라이벌 수 = 라이벌 수 + 1 − 지금 순위 (지금 그 장일 때). 지나간 장이거나 그 장 1위를 한 적 있으면 라이벌 수, 아직 안 온 장·모르는 id면 0
+static func _beaten(b: Balance, state: GameState, id: String) -> int:
+	if b == null:
+		return 0
+	for k in b.chapters.size():
+		if b.chapters[k]["id"] != id:
+			continue
+		var n: int = b.chapters[k]["rivals"].size()
+		if state.company_stage > k or state.chapter_firsts.has(k + 1):
+			return n
+		return n + 1 - Company.rank(b, state) if state.company_stage == k else 0
+	return 0

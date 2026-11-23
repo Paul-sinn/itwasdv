@@ -430,6 +430,7 @@ func _agency_with_helpers(b: Balance, s: GameState, n: int) -> void:
 	if Company.stage(s) == 0:
 		s.money += Company.agency_price(b)
 		Company.found(b, s)
+	b.chapters[s.company_stage]["helpers"] = maxi(b.chapters[s.company_stage]["helpers"], n)   # 시험 준비: v11 C9 장별 보조 트럭 수 위로
 	while Company.helper_count(s) < n:
 		s.money += Company.helper_price(b, s)
 		Company.buy_helper(b, s)
@@ -597,6 +598,8 @@ func _u2(b: Balance) -> void:
 	# ② [트럭] 칸: 모자라면 꺼짐 + 모자란 금액 → 사기 → 돈 −값·트럭 +1·저장·운전 장면 트럭 → 다 사면 "더 살 수 없어요"
 	await Walk.open_building(self, m, Village.OFFICE)
 	await Walk.open_tab(self, m, "office", "trucks")
+	for x: Balance in [b, m.balance]:   # 시험 준비: 2장에서 2대까지 (v11 C9 장별 제한 전 흐름 그대로)
+		x.chapters[1]["helpers"] = 2
 	var price1 := Company.helper_price(b, m.state)
 	m.state.money = price1 - 1
 	await _frames(2)
@@ -637,7 +640,7 @@ func _u2(b: Balance) -> void:
 	var rank_ok: bool = locked == ["세계 순위표 · 잠김", "전국 순위표 · 잠김", "지역 순위표 · 잠김"] and o.locked_rows[0].is_visible_in_tree()
 	for target in ["start", "middle"]:
 		if target == "middle":   # 준비: 시작과 다른 중간 순위가 되는 단계 (라이벌 숫자에 따라 +0 세 대가 이미 중간일 수도 있어서)
-			_set_stars_for_rank(b, m.state, func(r): return r > 2 and r < b.rivals.size() and r != ranks_seen[0][0])
+			_set_stars_for_rank(b, m.state, func(r): return r > 2 and r < b.chapters[1]["rivals"].size() and r != ranks_seen[0][0])
 		await _frames(2)
 		var rank := Company.rank(b, m.state)
 		var row := _row_with(o.rank_rows, "우리 대리점")
@@ -645,13 +648,13 @@ func _u2(b: Balance) -> void:
 		for l: Label in o.rank_rows:
 			amounts.append(l.text)
 		ranks_seen.append([rank, row + 1, o._rank_next.text])
-		rank_ok = rank_ok and o.rank_rows.size() == b.rivals.size() + 1 and row == rank - 1 \
+		rank_ok = rank_ok and o.rank_rows.size() == b.chapters[1]["rivals"].size() + 1 and row == rank - 1 \
 				and o.rank_rows[row].get_theme_color("font_color") == Feel.COLOR_STAR \
 				and o.rank_rows[row].text == "%d. 우리 대리점 · 시간당 %s원" % [rank, Fmt.money(int(Company.hourly_sales(b, m.state)))] \
 				and o._rank_next.text == "다음 순위까지 시간당 %s원" % Fmt.money(ceili(Company.next_gap(b, m.state))) \
 				and _rivals_in_order(o.rank_rows, Company.rival_sales(b, m.state), Company.rival_trucks(b), row)
 	_report(rank_ok and ranks_seen[0][0] != ranks_seen[1][0],
-			"U2 ③ [순위표]: 잠긴 줄 %s, 내 줄 위치·Company.rank·다음 순위까지 %s, 라이벌 %d곳은 매출 큰 순서 (이름 balance 순서·금액 Company.rival_sales)" % [locked, ranks_seen, b.rivals.size()])
+			"U2 ③ [순위표]: 잠긴 줄 %s, 내 줄 위치·Company.rank·다음 순위까지 %s, 라이벌 %d곳은 매출 큰 순서 (이름 balance 순서·금액 Company.rival_sales)" % [locked, ranks_seen, b.chapters[1]["rivals"].size()])
 
 	# ④ [장부]: 게임 시간을 돌린 뒤 숫자 = Company.today, 세율표 5줄·지금 단계(대리점) 강조
 	Engine.time_scale = Feel.CHEAT_TIME_SCALE
@@ -795,7 +798,7 @@ func _check_fits_u2(m: Node, b: Balance) -> Array:
 		for pg in [o.Page.TRUCKS, o.Page.RANK, o.Page.BOOKS]:
 			await Walk.open_tab(self, m, "office", ["trucks", "rank", "books"][pg])
 			await _frames(3)
-			var shown: bool = o._buy_note.is_visible_in_tree() if pg == o.Page.TRUCKS else (o.rank_rows.size() == b.rivals.size() + 1 \
+			var shown: bool = o._buy_note.is_visible_in_tree() if pg == o.Page.TRUCKS else (o.rank_rows.size() == b.chapters[1]["rivals"].size() + 1 \
 					and o.rank_rows[-1].is_visible_in_tree() and o.locked_rows[0].is_visible_in_tree() if pg == o.Page.RANK \
 					else o.tax_rows.size() == 5 and o.tax_rows[-1].is_visible_in_tree())
 			_fit(m, bad, "사무실 %s" % ["트럭", "순위표", "장부"][pg], size, shown)

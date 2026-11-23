@@ -1,4 +1,6 @@
-## v11 C8 끝까지 가 보기: 진짜 main.tscn을 새 게임부터, 가볍게 하는 유저처럼 진짜 클릭으로 시내 1위(1장 끝)까지 빨리 감기.
+## v11 C8 끝까지 가 보기: 진짜 main.tscn을 새 게임부터, 가볍게 하는 유저처럼 진짜 클릭으로 도시 1위(출시 엔딩)까지 빨리 감기.
+## v11 C9 장: 창업 → 주택가 1위 → [도시 진출] (순위 화면 버튼, 확인 창 포함. 버튼이 없으면 Company.advance로 넘기고 막힌 곳에 적음) → 도시 1위.
+##   1위 축하·엔딩 창이 뜨면 [계속하기]를 누름
 ## 확인 스크립트가 아니라 측정 도구 (보고는 _reports/qa_full.md). 진짜 저장·설정 파일은 안 건드림 (user://test_qa_full*).
 ##
 ## 실행 (--fixed-fps 60: 한 프레임 = 진짜 1/60초 × 배속):
@@ -158,7 +160,7 @@ func _run() -> void:
 			cut = "진짜 시간 %d초를 넘어 %d일째 밤에 멈춤 (--resume으로 이어서)" % [limit_ms / 1000, day]
 			_save_run()
 	if not done and cut == "":
-		cut = "최대 %d일 안에 시내 1위를 못 함" % max_days
+		cut = "최대 %d일 안에 도시 1위를 못 함" % max_days
 	_report()
 	Engine.time_scale = 1.0
 	quit(0 if done and watch.errors.is_empty() else 1)
@@ -254,6 +256,7 @@ func _look() -> void:
 	acted += await _settings()
 	acted += await _depot()
 	acted += await _found()
+	acted += await _advance()
 	acted += await _helpers()
 	acted += await _visitors()
 	acted += await _enhance()
@@ -410,6 +413,35 @@ func _found() -> int:
 		return 0
 	fund = 0.0
 	return 1
+
+
+## [도시 진출] (v11 C9): 사무실 [순위]에서 "진출" 버튼을 누르고, 확인 창이 뜨면 그 버튼도 (3번까지).
+## 버튼이 없거나 눌러도 안 넘어가면(화면 U20 전) Company.advance로 넘기고 막힌 곳(화면)에 적음
+func _advance() -> int:
+	var s: GameState = m.state
+	if not Company.can_advance(b, s):
+		return 0
+	var before := s.company_stage
+	await _open_tab("office", "rank")
+	for k in 3:
+		var btn := _find_button(m, "진출")
+		if btn == null or s.company_stage != before:
+			break
+		Walk.click(self, btn.get_global_rect().get_center())
+		await Walk.frames(self, 2)
+	if s.company_stage == before:
+		_block("화면", "[도시 진출] 버튼을 못 찾거나 눌러도 안 넘어가 계산 함수(Company.advance)로 넘김")
+		Company.advance(b, s)
+	return 1
+
+
+## root 아래 보이고 켜진 버튼 중 글자에 text가 든 첫 버튼 (없으면 null)
+func _find_button(root: Node, text: String) -> Button:
+	for n in root.find_children("*", "Button", true, false):
+		var btn := n as Button
+		if btn.is_visible_in_tree() and not btn.disabled and btn.text.contains(text):
+			return btn
+	return null
 
 
 func _helpers() -> int:
@@ -581,6 +613,12 @@ func _clear() -> void:
 	for k in 6:
 		if not m.is_full():
 			return
+		if m.ending.visible:   # 1위 축하·엔딩 창: [계속하기]
+			var go := _find_button(m.ending, "")
+			if go != null:
+				Walk.click(self, go.get_global_rect().get_center())
+				await Walk.frames(self, 1)
+				continue
 		var open := false
 		for w: Control in [m.popup, m.minigame, m.npc_dialog, m.call_dialog, m.phone, m.settings]:
 			open = open or w.visible
@@ -665,12 +703,17 @@ func _progress() -> void:
 		if top >= star:
 			_stage("엔진 +%d" % star)
 	if s.company_stage >= GameState.AGENCY:
-		_stage("창업 (대리점)")
+		_stage("창업 (2장 주택가)")
+		var where := "주택가" if Company.chapter(s) == 2 else "도시"
 		var r := Company.rank(b, s)
 		for want in [5, 3, 2]:
 			if r <= want:
-				_stage("시내 %d위 안" % want)
-	for k in range(1, 3):
+				_stage("%s %d위 안" % [where, want])
+	if s.chapter_firsts.has(2):
+		_stage("주택가 1위 (2장 끝)")
+	if Company.chapter(s) >= 3:
+		_stage("도시 진출 (3장)")
+	for k in range(1, s.trucks.size()):
 		if s.trucks.size() > k:
 			_stage("보조 트럭 %d대" % k)
 	if s.long_unlocked:
@@ -681,8 +724,8 @@ func _progress() -> void:
 		_stage("기업 계약 1")
 	if m.town.side != null and not routes_seen.has(m.town.side.route_now):
 		routes_seen[m.town.side.route_now] = day + 1
-	if s.rank_first_done:
-		_stage("시내 1위 (1장 끝)")
+	if Company.ending(s, b)["done"]:
+		_stage("도시 1위 (출시 엔딩)")
 		done = true
 
 
@@ -718,7 +761,7 @@ func _report() -> void:
 	print("\n==== qa_full 결과 ====")
 	if cut.contains("--resume"):
 		day -= 1   # 멈춘 밤 = 지난 날
-	print("끝: %s (%d일째, 켜 둔 시간 합 %.1f시간, 진짜 %.0f초, main 띄움 %d번)" % ["시내 1위" if done else cut, day + 1, on_total / 3600.0,
+	print("끝: %s (%d일째, 켜 둔 시간 합 %.1f시간, 진짜 %.0f초, main 띄움 %d번)" % ["도시 1위 (출시 엔딩)" if done else cut, day + 1, on_total / 3600.0,
 			(Time.get_ticks_msec() - started_ms) / 1000.0, counts["launches"]])
 	if s != null:
 		var e := Company.ending(s, b)

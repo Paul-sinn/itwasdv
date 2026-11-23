@@ -21,7 +21,7 @@ const SUM_EPSILON := 1e-9
 const SETTING_GRADES := 5
 const OPTION_KINDS := ["common", "own", "junk"]
 const QUEST_KINDS := ["parcels", "star", "setting_rolls", "setting_grade", "part_rolled", "spares_bought", "warehouse", "night", "level",
-		"agency", "helpers", "long_laps", "contracts", "abilities", "upgrades", "junk_book"]
+		"agency", "helpers", "long_laps", "contracts", "abilities", "upgrades", "junk_book", "chapter", "rank"]
 ## 회사 단계 앞 두 개 (코드가 번호로 씀: GameState.company_stage 0 = 개인 기사, 1 = 대리점). 그 뒤 단계는 세율표 공개용
 const STAGES_START := ["solo", "agency"]
 ## 기사 능력치 id (v5b). trip.gd가 이 id로 효과를 읽어서 json에 다 있어야 하고, 모르는 id는 막는다 (효과 없이 포인트만 먹지 않게)
@@ -30,8 +30,8 @@ const ABILITY_IDS := ["unload", "kind", "nego", "knowhow", "mech"]
 const SPECIAL_IDS := ["large", "vip"]
 ## 명장 보너스 (v7-bal에서 3개로). enhance.gd가 이 id로 효과를 읽어서 다 있어야 하고, 모르는 id는 막는다
 const MASTER_BONUS_IDS := ["destroy_cut", "success_mult", "double_step"]
-## 노선 id (v7-bal C2, v7b "long"). trip.gd가 이 id로 읽어서 json에 다 있어야 함
-const ROUTE_IDS := ["town", "city", "long"]
+## 노선 id (v7-bal C2, v7b "long", v11 C9 "downtown" = 3장 도시). trip.gd가 이 id로 읽어서 json에 다 있어야 함
+const ROUTE_IDS := ["town", "city", "downtown", "long"]
 ## 주간 방문 NPC id (visitor.gd IDS와 같음, v9b 뽑힐 무게). visitor.gd가 balance.gd를 불러서 여기서는 거꾸로 못 부름
 const VISITOR_IDS := ["master", "magician", "insurer", "dealer"]
 ## 물류센터 업그레이드 id (v8a, upgrade.gd IDS와 같음). trip.gd가 이 id로 읽어서 묶음이 있으면 다 있어야 함
@@ -156,11 +156,13 @@ var agency_price: int                     ## 대리점 창업 가격
 var staff_share: float                    ## 보조 트럭이 번 돈에서 떼는 직원 몫 비율
 var helper_prices: PackedInt64Array       ## [이미 산 보조 트럭 수] = 다음 보조 트럭 값 (길이 = 살 수 있는 보조 트럭 수)
 var city_xp_per_parcel: int               ## 대리점(시내) 뒤 내 트럭 배송 1건 경험치
-var rivals: PackedFloat64Array            ## 순위표 라이벌 시간당 매출 (오름차순). 다 자란 값 (v9 C4)
-var rival_growth: float                   ## 창업한 주부터 라이벌 매출이 매주 × (1 + 이것) (복리, v9 Company.rival_sales)
-var rival_growth_weeks: int               ## 창업 뒤 이 주 수만큼 자라고 rivals 값에서 멈춤 (창업한 주 = rivals ÷ (1 + rival_growth)^이것, v9 C4)
+## v11 C9 장 (Company.chapter): [k] = k+1장 = 회사 단계 k. { "id": String, "stage": int (= k), "route": 그 장 기본 노선 id,
+##   "helpers": 그 장까지 살 수 있는 보조 트럭 수 (helper_prices 길이까지), "rivals": PackedFloat64Array 순위표 라이벌 시간당 매출 (오름차순, 다 자란 값, 1장은 빈 목록),
+##   "rival_trucks": PackedInt64Array 라이벌마다 보이는 트럭 수 (표시용), "rival_names": PackedStringArray 라이벌 이름 번역 키 }
+var chapters: Array = []
+var rival_growth: float                   ## 장을 시작한 주부터 라이벌 매출이 매주 × (1 + 이것) (복리, v9 Company.rival_sales)
+var rival_growth_weeks: int               ## 장 시작 뒤 이 주 수만큼 자라고 rivals 값에서 멈춤 (시작한 주 = rivals ÷ (1 + rival_growth)^이것, v9 C4)
 var rival_wobble: PackedFloat64Array      ## [최소, 최대]: 다 자란 뒤 매주 라이벌마다 ± 이 사이 (v9b. 평균은 다 자란 값 그대로, Company.rival_sales)
-var rival_trucks: PackedInt64Array        ## [라이벌] = 순위표에 보이는 트럭 수 (v9c, rivals와 같은 순서·길이. 표시용, 계산엔 안 씀)
 
 # --- depot (창고 확장·야간 배송팀). [레벨-1] ---
 var warehouse_hours: PackedFloat64Array   ## 꺼둔 동안 쌓이는 최대 시간
@@ -341,11 +343,14 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.staff_share = float(company["staff_share"])
 	b.helper_prices = PackedInt64Array(company["helper_prices"])
 	b.city_xp_per_parcel = int(company["city_xp_per_parcel"])
-	b.rivals = PackedFloat64Array(company["rivals"])
+	for k in company["chapters"].size():
+		var ch: Dictionary = company["chapters"][k]
+		b.chapters.append({ "id": ch["id"], "stage": k, "route": ch["route"], "helpers": int(ch["helpers"]),
+				"rivals": PackedFloat64Array(ch.get("rivals", [])), "rival_trucks": PackedInt64Array(ch.get("rival_trucks", [])),
+				"rival_names": PackedStringArray(ch.get("rival_names", [])) })
 	b.rival_growth = float(company["rival_growth"])
 	b.rival_growth_weeks = int(company["rival_growth_weeks"])
 	b.rival_wobble = PackedFloat64Array(company["rival_wobble"])
-	b.rival_trucks = PackedInt64Array(company["rival_trucks"])
 	var depot: Dictionary = d["depot"]
 	b.warehouse_hours = PackedFloat64Array(depot["warehouse_hours"])
 	b.warehouse_prices = PackedInt64Array(depot["warehouse_prices"])
@@ -789,27 +794,65 @@ static func _validate_company(c: Dictionary, errs: PackedStringArray) -> bool:
 	elif _check_list(c, "company", "helper_prices", helpers.size(), "", errs, "0 이상의 정수여야 함", whole):
 		_check_not_decreasing(helpers, "company.helper_prices", errs)
 	_check_number(c, "company", "city_xp_per_parcel", errs, "0 이상의 정수여야 함", whole)
-	var rivals = c.get("rivals")
-	var rivals_ok := false
-	if typeof(rivals) != TYPE_ARRAY or rivals.is_empty():
-		errs.append("company.rivals 가 없거나 빈 목록")
-	elif _check_list(c, "company", "rivals", rivals.size(), "", errs, "0보다 커야 함", func(v): return v > 0.0):
-		_check_not_decreasing(rivals, "company.rivals", errs)
-		rivals_ok = true
-	if rivals_ok:   # 순위표 트럭 수 (v9c): 라이벌마다 1 이상 정수
-		_check_list(c, "company", "rival_trucks", rivals.size(), "company.rivals %d개와 같아야 함" % rivals.size(), errs, "1 이상의 정수여야 함",
-				func(v): return v >= 1.0 and v == floorf(v))
 	_check_number(c, "company", "rival_growth", errs, "0 이상 1 미만이어야 함", func(v): return v >= 0.0 and v < 1.0)
 	_check_number(c, "company", "rival_growth_weeks", errs, "0 이상의 정수여야 함", whole)
+	var wobble := -1.0   # 라이벌 간격 검사용 (틀린 값이면 −1 = 안 봄)
 	if _check_list(c, "company", "rival_wobble", 2, "[최소, 최대]", errs, "0 이상 1 미만이어야 함", func(v): return v >= 0.0 and v < 1.0):
-		var top := float(c["rival_wobble"][1])
-		if top < float(c["rival_wobble"][0]):
+		wobble = float(c["rival_wobble"][1])
+		if wobble < float(c["rival_wobble"][0]):
 			errs.append("company.rival_wobble = %s (최대가 최소 이상이어야 함)" % [c["rival_wobble"]])
-		elif rivals_ok:   # 오르락내리락해도 순서가 안 바뀌게 (순위표·next_gap이 오름차순을 씀)
-			for k in range(1, rivals.size()):
-				if float(rivals[k]) * (1.0 - top) < float(rivals[k - 1]) * (1.0 + top):
-					errs.append("company.rivals[%d] = %s 가 앞 라이벌 %s와 너무 가까움 (오르락내리락 ±%s에 순서가 바뀜)" % [k, rivals[k], rivals[k - 1], top])
+			wobble = -1.0
+	_validate_chapters(c, stages if stages_ok else [], wobble, errs)
 	return stages_ok
+
+
+## company.chapters 검사 (v11 C9): 장 k = 회사 단계 k (stage = stages[k]), 2개(개인 기사·대리점) ~ 단계 수, id 겹침 없음,
+## route = 장거리 말고 노선 id, helpers 0 이상 정수·줄지 않음, 1장은 라이벌 없음, 2장~는 라이벌 1곳 이상 (0보다 큼, 오르락내리락 ±wobble에도
+## 순서가 안 바뀌는 간격), rival_trucks(1 이상 정수)·rival_names(빈 글자 아님)는 라이벌 수와 같은 길이
+static func _validate_chapters(c: Dictionary, stages: Array, wobble: float, errs: PackedStringArray) -> void:
+	var whole := func(v): return v >= 0.0 and v == floorf(v)
+	var chapters = c.get("chapters")
+	if typeof(chapters) != TYPE_ARRAY or chapters.size() < STAGES_START.size() or (not stages.is_empty() and chapters.size() > stages.size()):
+		errs.append("company.chapters 가 [ ] 목록이 아니거나 %d개 ~ company.stages 수가 아님" % STAGES_START.size())
+		return
+	var ids := {}
+	var helpers_before := 0
+	for k in chapters.size():
+		var ch = chapters[k]
+		var where := "company.chapters[%d]" % k
+		if typeof(ch) != TYPE_DICTIONARY:
+			errs.append("%s 가 { } 묶음이 아님" % where)
+			continue
+		var id = ch.get("id")
+		if typeof(id) != TYPE_STRING or id == "" or ids.has(id):
+			errs.append("%s.id = %s (빈 글자가 아니고 겹치지 않는 글자여야 함)" % [where, id])
+		ids[id] = true
+		if not stages.is_empty() and ch.get("stage") != stages[k]:
+			errs.append("%s.stage = %s (company.stages[%d] = %s 여야 함: 장 k = 회사 단계 k)" % [where, ch.get("stage"), k, stages[k]])
+		var route = ch.get("route")
+		if not (route is String and ROUTE_IDS.has(route) and route != "long"):
+			errs.append("%s.route = %s (long 말고 %s 중 하나여야 함)" % [where, route, "/".join(ROUTE_IDS)])
+		if _check_number(ch, where, "helpers", errs, "0 이상의 정수여야 함", whole):
+			if int(ch["helpers"]) < helpers_before:
+				errs.append("%s.helpers = %s (앞 장 %d보다 줄면 안 됨)" % [where, ch["helpers"], helpers_before])
+			helpers_before = int(ch["helpers"])
+		var rivals = ch.get("rivals", [])
+		if typeof(rivals) != TYPE_ARRAY or (k == 0) != rivals.is_empty():
+			errs.append("%s.rivals = %s (1장은 빈 목록, 그 뒤 장은 라이벌 1곳 이상)" % [where, rivals])
+			continue
+		if rivals.is_empty() or not _check_list(ch, where, "rivals", rivals.size(), "", errs, "0보다 커야 함", func(v): return v > 0.0):
+			continue
+		_check_not_decreasing(rivals, where + ".rivals", errs)
+		var n: int = rivals.size()
+		_check_list(ch, where, "rival_trucks", n, "%s.rivals %d개와 같아야 함" % [where, n], errs, "1 이상의 정수여야 함",
+				func(v): return v >= 1.0 and v == floorf(v))
+		var names = ch.get("rival_names")
+		if typeof(names) != TYPE_ARRAY or names.size() != n or not names.all(func(x): return x is String and x != ""):
+			errs.append("%s.rival_names = %s (번역 키 글자 %d개여야 함)" % [where, names, n])
+		if wobble >= 0.0:   # 오르락내리락해도 순서가 안 바뀌게 (순위표·next_gap이 오름차순을 씀)
+			for r in range(1, n):
+				if float(rivals[r]) * (1.0 - wobble) < float(rivals[r - 1]) * (1.0 + wobble):
+					errs.append("%s.rivals[%d] = %s 가 앞 라이벌 %s와 너무 가까움 (오르락내리락 ±%s에 순서가 바뀜)" % [where, r, rivals[r], rivals[r - 1], wobble])
 
 
 ## "abilities" 묶음 검사 (기사 능력치 v5b): ABILITY_IDS가 다 있고 그 밖은 없음, per_point ≥ 0, max_points 0 이상 정수.
@@ -869,6 +912,8 @@ static func _validate_quests(list: Array, max_star: int, max_level: int, setting
 		"night": nights.size() if typeof(nights) == TYPE_ARRAY else 0,
 		"agency": 1,
 		"helpers": company["helper_prices"].size() if typeof(company.get("helper_prices")) == TYPE_ARRAY else 0,
+		"chapter": company["chapters"].size() if typeof(company.get("chapters")) == TYPE_ARRAY else 0,
+		"rank": 0,   # 장마다 다름 (아래 part)
 		"long_laps": -1,
 		"contracts": contract_count,
 		"abilities": -1, "junk_book": -1,
@@ -892,13 +937,26 @@ static func _validate_quests(list: Array, max_star: int, max_level: int, setting
 		if not QUEST_KINDS.has(kind):
 			errs.append("%s.kind = %s (%s 중 하나여야 함)" % [where, kind, "/".join(QUEST_KINDS)])
 			continue
-		var top: int = reach[kind]
+		var top: int = reach[kind] if kind != "rank" else _chapter_rivals(company, q.get("part"))
+		if kind == "rank" and top == 0:
+			errs.append("%s.part = %s (라이벌이 있는 company.chapters id여야 함)" % [where, q.get("part")])
 		_check_number(q, where, "target", errs, "1 이상%s의 정수여야 함" % ("" if top < 0 else " %d 이하" % top),
 				func(v): return v >= 1.0 and (top < 0 or v <= top) and v == floorf(v))
 		_check_number(q, where, "xp", errs, "0 이상의 정수여야 함", whole)
 		_check_number(q, where, "money", errs, "0 이상의 정수여야 함", whole)
 		if kind == "part_rolled" and not (typeof(parts) == TYPE_DICTIONARY and parts.has(q.get("part"))):
 			errs.append("%s.part = %s (setting.parts 에 있는 부품이어야 함)" % [where, q.get("part")])
+
+
+## 장 id의 라이벌 수 (v11 C9 "rank" 퀘스트 target 상한). 모르는 id·틀린 모양이면 0
+static func _chapter_rivals(company: Dictionary, id) -> int:
+	var chapters = company.get("chapters")
+	if typeof(chapters) != TYPE_ARRAY:
+		return 0
+	for ch in chapters:
+		if typeof(ch) == TYPE_DICTIONARY and ch.get("id") == id and typeof(ch.get("rivals")) == TYPE_ARRAY:
+			return ch["rivals"].size()
+	return 0
 
 
 ## "setting" 묶음 검사 (세팅 돌리기 v4)

@@ -134,7 +134,7 @@ func test_format_14_dict() -> void:
 	check_eq(d["version"], Save.FORMAT_VERSION, "저장 형식")
 	var keys := d.keys()
 	keys.sort()
-	check_eq(keys, ["abilities", "ability_points", "achievements_done", "agency_week", "company_stage", "contract_carry", "contracts", "depot_upgrades", "driver_level", "driver_xp", "first_day", "first_rival", "first_sales", "fuel_debt", "fuel_due", "fuel_laps", "insured_day", "insurer_event", "junk_seen", "junk_triples", "load_bonus", "load_laps", "load_ready_at", "long_laps", "long_unlocked", "master_bonus",
+	check_eq(keys, ["abilities", "ability_points", "achievements_done", "chapter_firsts", "chapter_week", "company_stage", "contract_carry", "contracts", "depot_upgrades", "driver_level", "driver_xp", "fuel_debt", "fuel_due", "fuel_laps", "insured_day", "insurer_event", "junk_seen", "junk_triples", "load_bonus", "load_laps", "load_ready_at", "long_laps", "long_unlocked", "master_bonus",
 			"master_unlocked", "milestones_done", "money", "night_level", "parcels_total", "parts_rolled", "premium_spares", "quest_id", "quest_index",
 			"rank_first_done", "reputation", "rush_enabled", "rush_left", "rush_next", "rush_ring", "rush_route", "saved_at_utc", "scratch_day", "setting_rolls",
 			"spare_drop_carry", "spares", "spares_bought", "start_day", "stats", "today_contract", "today_day", "today_sales", "today_staff", "today_tax", "trucks", "use_premium", "version",

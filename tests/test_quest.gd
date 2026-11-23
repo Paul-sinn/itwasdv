@@ -18,16 +18,16 @@ const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_ability", "f
 		"parcels_200", "star_3", "setting_street", "parcels_600", "parcels_800", "parcels_1200", "parcels_1400", "star_5", "ecu_first",
 		"parcels_1700", "parcels_2000", "parcels_3500", "parcels_3750", "warehouse_2", "level_5", "star_8", "setting_sport", "night_2", "star_10", "level_10", "warehouse_3",
 		"star_12", "star_15", "level_20", "setting_racing", "first_spare", "star_18", "found_agency", "first_helper", "tire_first",
-		"long_first", "turbo_first", "contract_first"]
+		"long_first", "turbo_first", "contract_first", "suburb_rank3", "suburb_first", "go_downtown", "downtown_rank5", "downtown_first"]
 
 
 func _quest_ids(events: Array) -> Array:
 	return events.filter(func(ev): return ev["type"] == "quest_done").map(func(ev): return ev["id"])
 
 
-## v5 C1 ⑨: 목록 22개 (v7a +3, v7b +3, v9 +4 +9 = 41), 처음 차례·진행, 조건이 안 찼으면 아무 일 없음
+## v5 C1 ⑨: 목록 22개 (v7a +3, v7b +3, v9 +4 +9 = 41, v11 C9 장 +5 = 46), 처음 차례·진행, 조건이 안 찼으면 아무 일 없음
 func test_list_and_first() -> void:
-	check_eq(Quest.count(b), 41, "퀘스트 수")
+	check_eq(Quest.count(b), 46, "퀘스트 수")
 	var ids := []
 	for q in b.quests:
 		ids.append(q["id"])
@@ -66,6 +66,8 @@ func test_all_in_order_one_per_check() -> void:
 	s.long_laps = 1
 	s.parts_rolled["turbo"] = true
 	s.contracts = [1]
+	s.company_stage = 2   # v11 C9: 도시 진출, 주택가·도시 1위를 한 적 있음
+	s.chapter_firsts = { 2: { "day": -1, "sales": 0.0, "rival": 0.0 }, 3: { "day": -1, "sales": 0.0, "rival": 0.0 } }
 	var money := 0
 	var xp := 0
 	for k in IDS.size():

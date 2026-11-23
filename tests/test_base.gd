@@ -31,6 +31,17 @@ func real_balance_dict() -> Dictionary:
 	return JSON.parse_string(f.get_as_text())
 
 
+## v11 C9: 시험 json d의 장 k(기본 [1] = 2장 주택가) 라이벌을 rivals로 (트럭 1대씩, 이름 키 RIVAL_<번호>)
+func set_rivals(d: Dictionary, rivals: Array, k := 1) -> void:
+	var ch: Dictionary = d["company"]["chapters"][k]
+	ch["rivals"] = rivals
+	ch["rival_trucks"] = rivals.map(func(_r): return 1)
+	ch["rival_names"] = range(rivals.size()).map(func(i): return "RIVAL_%d" % i)
+	for q in d["quests"]:   # 그 장 "rank" 할 일은 라이벌 수까지 (넘으면 검사가 막음)
+		if q["kind"] == "rank" and q.get("part") == ch["id"]:
+			q["target"] = mini(q["target"], rivals.size())
+
+
 ## v11 C4 주유소: 예전 식의 내 돈 = 돈 − 아직 안 낸 기름값 (켜 둔 동안 배송 돈에 기름값이 들어 있다가 주유 때 빠지므로)
 func net_money(s) -> int:
 	return s.money - s.fuel_due
