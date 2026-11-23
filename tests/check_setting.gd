@@ -394,9 +394,12 @@ func _u22(m: Node, b: Balance) -> void:
 	m.suspense_scale = 0.1
 	var seen := { true: 0, false: 0 }
 	var spark_bad := []
-	for k in 12:
+	for k in 400:   # C11 ①: 세 줄 전부 부품 등급은 0.15² ≈ 2% → 둘 다 볼 때까지 (seed 고정이라 늘 같은 수)
+		if k >= 12 and seen[true] > 0:
+			break
 		cp["grade"] = 1 if k < 4 else 3   # 1 = 두 줄 (반짝임 없음), 3 = 세 줄
 		cp["pending"] = null
+		m.state.money = RICH
 		await _frames(2)
 		var before: int = st.sparkles_shown
 		_click(st.roll_button.get_global_rect().get_center())
