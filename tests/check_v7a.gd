@@ -745,10 +745,11 @@ func _u2(b: Balance) -> void:
 			await _frames(2)
 			texts.append(o._rank_next.text)
 		await _close(m)
+	var top_en := String(TranslationServer.translate("RIVAL_%d" % (b.chapters[1]["rivals"].size() - 1)))   # 1위 라이벌 이름 (v11 C9: 2장 라이벌 수, 아직 en)
 	TranslationServer.set_locale("ko")
 	var bad := texts.filter(func(x): return _untranslated(String(x)) or String(x).contains("RIVAL_") or String(x).contains("STAGE_") \
 			or String(x).contains("OFFICE_") or String(x).contains("RANK_") or String(x).contains("BOOKS_") or String(x).contains("TAX_"))
-	_report(bad.is_empty() and texts.has("Office") and texts.any(func(x): return String(x).contains("Lightning Courier")) and texts.size() > 30,
+	_report(bad.is_empty() and texts.has("Office") and texts.any(func(x): return String(x).contains(top_en)) and texts.size() > 30,
 			"U2 ⑦ en 사무실 세 칸·건물·구석 줄·1위 알림 글자 %d개에 한글·키 없음 %s" % [texts.size(), bad])
 	print("    en: %s" % [texts])
 	_report(fit["ko"].is_empty() and fit["en"].is_empty(),
