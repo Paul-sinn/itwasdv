@@ -87,6 +87,8 @@ const MinigameDialog = preload("res://scripts/ui/minigame_dialog.gd")
 const Minigame = preload("res://scripts/core/minigame.gd")
 const EndingDialog = preload("res://scripts/ui/ending_dialog.gd")
 const PersonaDialog = preload("res://scripts/ui/persona_dialog.gd")
+const OddsDialog = preload("res://scripts/ui/odds_dialog.gd")
+const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const Guide = preload("res://scripts/ui/guide.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
@@ -154,6 +156,7 @@ var ending: EndingDialog     ## v11 U19 1장 엔딩 창 (큰 화면 가운데)
 var guide: Guide             ## v11 U19 처음 10분 안내 (큰 화면 위, 클릭은 그대로 아래로)
 var guide_village := false   ## 처음 안내 "마을로 가기"를 했나 (마을 화면을 한 번 보면 true, 설정 파일)
 var persona: PersonaDialog   ## v11 U21 디버그 F7 "페르소나로 시작" 창 (큰 화면 가운데)
+var odds: OddsDialog         ## v11 U22 세팅 [?] 확률 창 (큰 화면 가운데)
 var debug_starts_dir := "res://data/debug_starts/"   ## U21 시작 저장 폴더 (확인 스크립트는 시험 폴더로 바꿈)
 var ending_pending := 0      ## 처음 1위가 됐는데 아직 축하·엔딩 창을 못 띄운 장 (0 = 없음. 작은 창이었음 → 큰 화면을 열 때). U20: 2 = 주택가 1위, 3 = 도시 1위
 ## 편지봉투를 연 방문 (_letter_key). 같은 방문이면 느낌표를 끔. 저장 안 함 (껐다 켜면 그날 느낌표가 한 번 더 뜸)
@@ -349,6 +352,12 @@ func _ready() -> void:
 	add_child(ending)
 	ending.close_pressed.connect(func(): ending.visible = false)
 
+	odds = OddsDialog.new()
+	odds.visible = false
+	add_child(odds)
+	odds.close_pressed.connect(func(): odds.visible = false)
+	panel.setting.odds_pressed.connect(_open_odds)
+
 	persona = PersonaDialog.new()
 	persona.visible = false
 	add_child(persona)
@@ -440,6 +449,7 @@ func _layout() -> void:
 		minigame.visible = false     # 작게 하면 닫힘 (끝나기 전이면 아무것도 안 줌)
 		ending.visible = false       # 작게 하면 닫힘 (물류센터 [기록]에서 다시 볼 수 있음)
 		persona.visible = false
+		odds.visible = false
 	_debug_label.visible = full and OS.is_debug_build() and view != View.SHOP   # U7: 가게는 왼쪽 아래 대화창과 겹쳐서 숨김 (치트 키는 그대로)
 	village.set_hint(full and view == View.VILLAGE and not hint_seen)
 
@@ -566,6 +576,8 @@ func _process(delta: float) -> void:
 		_center(ending)
 	if persona.visible:
 		_center(persona)
+	if odds.visible:
+		_center(odds)
 	_show_guide()
 	if _measuring:
 		_measure_seconds += delta
@@ -1075,7 +1087,7 @@ func _show_guide() -> void:
 		guide_village = true
 		ScreenMode.save_value(HINT_SECTION, GUIDE_VILLAGE_KEY, true)
 	var st := guide_step()
-	var busy := not is_full() or (view == View.SHOP and panel.intro) or [popup, ending, persona, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
+	var busy := not is_full() or (view == View.SHOP and panel.intro) or [popup, ending, persona, odds, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
 	var r := Rect2()
 	if st != "" and not busy:
 		var shop := { "enhance": "car_center", "setting": "tuning", "ability": "depot" }
@@ -1251,6 +1263,10 @@ func _on_roll_pressed(part: String) -> void:
 		Quest.check(state, balance)
 		_save()   # 돌린 직후 저장 (고르기 전에 꺼도 다음에 고름)
 	panel.refresh(balance, state)
+	if r["ok"]:   # U22 세 줄이 전부 부품 등급이면 반짝임 (새 박스가 자리 잡은 뒤)
+		var pend: Dictionary = state.truck(i).part(part)["pending"]
+		if SettingTab.all_top(pend["lines"], pend["grade"]):
+			panel.setting.sparkle()
 	rolling = false
 
 
@@ -1421,7 +1437,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and is_full():   # Esc = 겹친 창부터 닫고, 없으면 한 단계 뒤로
 		get_viewport().set_input_as_handled()
-		for w: Control in [popup, persona, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
+		for w: Control in [popup, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
 			if w.visible:
 				w.visible = false
 				return
@@ -1460,6 +1476,12 @@ func open_building(id: String) -> void:
 		_layout()
 	else:
 		screen.enter_full()
+
+
+## U22 튜닝숍 [?] → 그 트럭·부품 확률 창
+func _open_odds(part: String) -> void:
+	odds.open(balance, state, panel.setting.truck, part)
+	_fit(odds)
 
 
 # ---------------- U21 디버그 "페르소나로 시작" (F7) ----------------

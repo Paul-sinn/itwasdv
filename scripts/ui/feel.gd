@@ -383,6 +383,9 @@ const SETTING_ICON_SIZE := 13.0        ## U22 등급 아이콘 네모 한 변 (v
 const SETTING_ICON_GAP := 4.0          ## U22 아이콘과 글자 사이
 const SETTING_ICON_FONT := 10          ## U22 아이콘 안 글자
 const COLOR_SETTING_ICON_TEXT := Color(0.08, 0.08, 0.10)   ## U22 아이콘 글자 (밝은 등급 색 위)
+const SETTING_SPARKLE_SIZE := 16.0     ## U22 세 줄 전부 부품 등급 반짝임 별 크기 (v0 패널 기준) [초안]
+const SETTING_SPARKLE_SECONDS := 0.7   ## 반짝임 커졌다 사라지는 진짜 초 [초안]
+const COLOR_SETTING_SPARKLE := Color(1.0, 0.97, 0.75)
 const SETTING_ODDS_WIDTH := 320.0      ## U22 [?] 확률 창 폭 (v0 패널 기준)
 const COLOR_SETTING_BOX_BG := Color(1, 1, 1, 0.04)   ## U9 고르는 박스 바탕 (테두리는 패널 테두리 색, 마우스를 올리면 COLOR_STAR)
 

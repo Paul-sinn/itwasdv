@@ -28,6 +28,7 @@ const Trip = preload("res://scripts/core/trip.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
 const Town = preload("res://scripts/ui/town.gd")
 
 ## 노선 꼬리표 (Setting.option_route → 번역 키)
@@ -44,6 +45,7 @@ var selected := ""          ## 고른 부품 id (처음 refresh 때 첫 부품)
 var part_buttons := {}      ## 부품 id → Button (가게 탭 줄. shop.gd가 넣음)
 var roll_button: Button
 var odds_button: Button     ## U22 [돌리기] 옆 [?]
+var sparkles_shown := 0     ## U22 반짝임을 띄운 수 (확인용)
 var icons := {}             ## U22 글자 → 그 안 왼쪽 등급 아이콘 (Label: 등급 색 바탕 + D~S). 안 보이면 등급 없음 ("줄 없음")
 var old_box: PanelContainer ## 고르는 화면 왼쪽 박스 (지금 쓰는 것). 누르면 예전 것으로
 var new_box: PanelContainer ## 오른쪽 박스 (새로 나온 것). 누르면 새 것으로
@@ -328,6 +330,40 @@ static func up_text(b: Balance, s: GameState, grade: int, counter: int) -> Strin
 	if Visitor.today(s) == "magician":   # 마술사 날 (위 확률에 이미 곱해져 있음)
 		up += " " + TranslationServer.translate("SETTING_MAGICIAN") % Fmt.num(b.magician_up_mult)
 	return up + " · " + TranslationServer.translate("SETTING_CEILING") % [counter, Setting.ceiling(b, grade)]
+
+
+## U22 반짝임 조건: 줄이 셋이고 전부 부품 등급 (줄 등급 = Setting.line_grade)
+static func all_top(lines: Array, grade: int) -> bool:
+	return lines.size() >= 3 and lines.all(func(l): return Setting.line_grade(l, grade) == grade)
+
+
+## U22 반짝임 한 번: 새로 나온 박스 등급 글자 오른쪽에 도형 별 (커졌다 사라짐). 움직임 줄이기면 그리지 않음
+func sparkle() -> void:
+	sparkles_shown += 1
+	if Prefs.get_value("ui/reduce_motion"):
+		return
+	var star := Sparkle.new()
+	var sz := Feel.SETTING_SPARKLE_SIZE * _scale
+	star.size = Vector2(sz, sz)
+	star.pivot_offset = star.size / 2.0
+	star.position = Vector2(_new_grade.size.x, (_new_grade.size.y - sz) / 2.0)
+	star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_new_grade.add_child(star)
+	star.scale = Vector2.ONE * 0.3
+	var tw := star.create_tween().set_ignore_time_scale(true).set_parallel(true)
+	tw.tween_property(star, "scale", Vector2.ONE * 1.2, Feel.SETTING_SPARKLE_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(star, "modulate:a", 0.0, Feel.SETTING_SPARKLE_SECONDS).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(star.queue_free)
+
+
+## 반짝임 별 (네 갈래 도형)
+class Sparkle extends Control:
+	func _draw() -> void:
+		var c := size / 2.0
+		var r := size.x / 2.0
+		var k := r * 0.25
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(k, -k), c + Vector2(r, 0), c + Vector2(k, k),
+				c + Vector2(0, r), c + Vector2(-k, k), c + Vector2(-r, 0), c + Vector2(-k, -k)]), Feel.COLOR_SETTING_SPARKLE)
 
 
 ## v11 U9 "시간당 수익 +3.2%" (gain = Setting.income_gain 값, 0.032 = +3.2%). U12 정비소 [강화]도 같은 글자 (static)
