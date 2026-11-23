@@ -1263,11 +1263,17 @@ func _on_roll_pressed(part: String) -> void:
 		Quest.check(state, balance)
 		_save()   # 돌린 직후 저장 (고르기 전에 꺼도 다음에 고름)
 	panel.refresh(balance, state)
-	if r["ok"]:   # U22 세 줄이 전부 부품 등급이면 반짝임 (새 박스가 자리 잡은 뒤)
+	if r["ok"]:   # U23 새 박스 줄을 하나씩 → U22 세 줄이 전부 부품 등급이면 반짝임 (다 나온 뒤)
 		var pend: Dictionary = state.truck(i).part(part)["pending"]
+		await panel.setting.reveal_lines(pend["lines"].size(), suspense_scale, _on_line_revealed.bind(pend))
 		if SettingTab.all_top(pend["lines"], pend["grade"]):
 			panel.setting.sparkle()
 	rolling = false
+
+
+## U23 새 줄 하나가 보인 순간
+func _on_line_revealed(_i: int, _pend: Dictionary) -> void:
+	pass
 
 
 ## 예전 것 / 새 것 고르기 → 저장

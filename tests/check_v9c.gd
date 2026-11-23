@@ -27,6 +27,7 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Setting = preload("res://scripts/core/setting.gd")
+const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
@@ -157,23 +158,23 @@ func _setting_lines(b: Balance, en: bool) -> void:
 	else:
 		_report(name_bad.is_empty() and notes_ok, "① en 새 옵션 이름 %s, 설명 줄 '%s' / '%s' %s" % [
 				NEW_OPTIONS.map(func(op): return tr("SETTING_OPT_" + op.to_upper())), chain_note, rest_note, name_bad])
-	_report(line_bad.is_empty(), "② %s 세팅 줄 꼬리표: %s / %s (노선 옵션 줄만 꼬리표 + 노선 색, 보통·고르는 화면 두 칸) %s" % [
+	_report(line_bad.is_empty(), "② %s 세팅 줄 꼬리표: %s / %s (노선 옵션 줄만 꼬리표, U23 줄 색, 보통·고르는 화면 두 칸) %s" % [
 			loc, _texts(st._lines), tags.values(), line_bad])
 	await _close(m)
 
 
-## box에 보이는 줄이 lines와 같은 차례로: 노선 옵션이면 "꼬리표 이름 +N%" + ROUTE_COLORS, 아니면 꼬리표 없이 + 보통 색 (틀린 것 목록)
+## box에 보이는 줄이 lines와 같은 차례로: 노선 옵션이면 "꼬리표 이름 +N%", 아니면 꼬리표 없이. 색은 U23 금색 / 회색 (틀린 것 목록)
 func _tag_bad(b: Balance, box: Node, grade: int, lines: Array, tags: Dictionary) -> Array:
 	var bad := []
 	if not box.is_visible_in_tree():
 		return ["%s 안 보임" % box.name]
 	for k in lines.size():
-		var op: String = lines[k]
+		var op := Setting.line_option(lines[k])
 		var l: Label = box.get_child(k)
 		var plain := "%s +%s" % [tr("SETTING_OPT_" + op.to_upper()), Fmt.percent(Setting.option_value(b, op, grade))]
 		var route := Setting.option_route(b, op)
 		var want := plain if route == "" else "%s %s" % [tags[route], plain]
-		var color: Color = Feel.ROUTE_COLORS[route] if route != "" else Feel.COLOR_TEXT
+		var color := SettingTab.line_color(Setting.line_grade(lines[k], grade), grade)   # U23 줄 색 = 금색 / 회색 (노선은 꼬리표 글자로)
 		if not l.visible or l.text != want or l.get_theme_color("font_color") != color:
 			bad.append("'%s' ≠ '%s' (색 %s)" % [l.text, want, l.get_theme_color("font_color")])
 	return bad

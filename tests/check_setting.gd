@@ -33,6 +33,7 @@ const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
 const TEST_SAVE := "user://test_town_setting.json"
 const TEST_SETTINGS := "user://test_setting_settings.cfg"
 const RICH := 1000000000   ## 돌리기에 넉넉한 돈
@@ -183,6 +184,10 @@ func _run() -> void:
 	var ceil_ok := true
 	var steps := 0
 	var upgraded := false
+	# 순정은 천장이 없음 (setting.ceiling 0 = 확률로만) → 스트리트에서 천장 3번 앞부터
+	cp["grade"] = 1
+	cp["counters"][1] = Setting.ceiling(b, 1) - 3
+	await _frames(2)
 	for i in Setting.ceiling(b, cp["grade"]) + 2:
 		var g: int = cp["grade"]
 		var n: int = cp["counters"][g]
@@ -203,14 +208,15 @@ func _run() -> void:
 		_click(st.old_box.get_global_rect().get_center())
 		await _frames(3)
 	# 천장 도달: ECU 순정 카운터를 천장 바로 앞으로 두고 돌리면 무조건 등급업 + "천장 도달" 알림
-	t.part("ecu")["counters"][0] = Setting.ceiling(b, 0) - 1
+	t.part("ecu")["grade"] = 1   # 순정은 천장 없음
+	t.part("ecu")["counters"][1] = Setting.ceiling(b, 1) - 1
 	_click(ecu_btn.get_global_rect().get_center())
 	await _frames(3)
 	_click(st.roll_button.get_global_rect().get_center())
 	await _until_rolled(m)
 	await _frames(3)
 	var pity_text: String = st.result_text()
-	_report(ceil_ok and steps >= 2 and upgraded and pity_text == tr("SETTING_RESULT_PITY") % [st.grade_name(0), st.grade_name(1)],
+	_report(ceil_ok and steps >= 2 and upgraded and pity_text == tr("SETTING_RESULT_PITY") % [st.grade_name(1), st.grade_name(2)],
 			"④ 천장 숫자가 돌릴 때마다 +1 (%d번 확인, 2번 이상이어야 함), 등급업 뒤 새 등급 기준으로, 천장 도달 알림 '%s'" % [steps, pity_text])
 
 	# ⑦ 고르는 화면(ECU)에서 껐다 켜도 다시 뜸
@@ -226,20 +232,23 @@ func _run() -> void:
 	_click(st.new_box.get_global_rect().get_center())
 	await _frames(3)
 
-	# ⑪ 잡옵 줄: 수치 없이 이름만, 회색
+	# ⑪ 잡옵 줄: 수치 없이 이름만. U23 줄 색 = 부품 등급 줄 금색 / 아래 줄 회색 (잡옵이어도 같은 규칙)
 	var c2: Dictionary = t.part("cargo_box")
 	c2["grade"] = 1
-	c2["lines"] = ["junk_cupholder", "speed"]
+	c2["lines"] = [{ "option": "speed", "grade": 1 }, { "option": "junk_cupholder", "grade": 0 }, { "option": "junk_cupholder", "grade": 1 }]
 	c2["pending"] = null
 	_click(st.part_buttons["cargo_box"].get_global_rect().get_center())
 	await _frames(3)
-	var junk: Label = st._lines.get_child(0)
-	var speed: Label = st._lines.get_child(1)
-	_report(junk.text == tr("SETTING_OPT_JUNK_CUPHOLDER") and junk.get_theme_color("font_color") == Feel.COLOR_SETTING_JUNK
-			and speed.text == "이동 속도 +%s" % Fmt.percent(Setting.option_value(b, "speed", 1)) and speed.get_theme_color("font_color") != Feel.COLOR_SETTING_JUNK,
-			"⑪ 잡옵 줄은 '%s'(회색), 보통 줄은 '%s'" % [junk.text, speed.text])
+	var speed: Label = st._lines.get_child(0)
+	var junk: Label = st._lines.get_child(1)
+	var junk_top: Label = st._lines.get_child(2)
+	_report(junk.text == tr("SETTING_OPT_JUNK_CUPHOLDER") and junk.get_theme_color("font_color") == Feel.COLOR_SETTING_LINE_LOW
+			and junk_top.get_theme_color("font_color") == Feel.COLOR_SETTING_LINE_TOP
+			and speed.text == "이동 속도 +%s" % Fmt.percent(Setting.option_value(b, "speed", 1)) and speed.get_theme_color("font_color") == Feel.COLOR_SETTING_LINE_TOP,
+			"⑪ U23 줄 색: 부품 등급 줄 '%s'·'%s' 금색, 아래 줄 '%s' 회색 (잡옵은 이름만)" % [speed.text, junk_top.text, junk.text])
 
 	await _u22(m, b)
+	await _u23_reveal(m)
 
 	# 고르는 화면이 가장 길 때(레이싱 3줄 → 프로토타입 3줄, 긴 이름) 여러 창 크기에서 차고가 캔버스 안
 	c2["grade"] = 3
@@ -414,6 +423,56 @@ func _u22(m: Node, b: Balance) -> void:
 		_click(st.old_box.get_global_rect().get_center())
 		await _frames(2)
 	_report(spark_bad.is_empty() and seen[true] > 0 and seen[false] > 0, "U22 ③ 세 줄이 전부 부품 등급일 때만 반짝임 (전부 %d번 / 아님 %d번) %s" % [seen[true], seen[false], spark_bad.slice(0, 3)])
+
+
+## U23 ① 줄 하나씩 공개: 돌린 직후 새 박스 줄이 0 → 1 → 2 → 3줄, 셋째 줄 전 사이가 더 김, 공개 중엔 [돌리기]·박스 안 눌림.
+## 움직임 줄이기면 한 번에. 진짜 클릭
+func _u23_reveal(m: Node) -> void:
+	var st = m.panel.setting
+	var cp: Dictionary = m.state.truck(0).part("cargo_box")
+	var keep = Prefs.get_value("ui/reduce_motion")
+	var gaps := {}
+	var bad := []
+	for reduce: bool in [false, true]:
+		Prefs.set_value("ui/reduce_motion", reduce)
+		cp["grade"] = 3
+		cp["pending"] = null
+		m.state.money = RICH
+		m.suspense_scale = 1.0
+		await _frames(2)
+		_click(st.roll_button.get_global_rect().get_center())
+		var counts := []   # 프레임마다 새 박스에 보이는(투명 아닌) 줄 수
+		var clicked := false
+		while m.rolling:
+			await _frames(1)
+			if cp["pending"] == null:
+				continue
+			var n: int = st._new_lines.get_children().filter(func(l): return l.visible and l.modulate.a > 0.5).size()
+			if counts.is_empty() or counts[-1] != n:
+				counts.append(n)
+			if st.is_revealing() and not clicked:   # 공개 중 [돌리기]·새 박스 누르기 → 아무 일 없음
+				clicked = true
+				if not st.roll_button.disabled:
+					bad.append("공개 중 [돌리기] 켜짐")
+				_click(st.new_box.get_global_rect().get_center())
+				await _frames(2)
+				if cp["pending"] == null:
+					bad.append("공개 중 박스가 눌림")
+		await _frames(1)   # 마지막 줄이 나온 프레임에 rolling이 끝나서 한 번 더
+		var last: int = st._new_lines.get_children().filter(func(l): return l.visible and l.modulate.a > 0.5).size()
+		if counts.is_empty() or counts[-1] != last:
+			counts.append(last)
+		var t: Array = st.revealed
+		gaps[reduce] = [t[1] - t[0], t[2] - t[1]] if t.size() == 3 else []
+		if not reduce and (counts != [0, 1, 2, 3] or gaps[reduce].is_empty() or gaps[reduce][1] <= gaps[reduce][0] or not clicked):
+			bad.append("공개 줄 수 %s, 사이 ms %s" % [counts, gaps[reduce]])
+		if reduce and (counts.is_empty() or counts[0] != 3):
+			bad.append("움직임 줄이기: 줄 수 %s" % [counts])
+		_click(st.old_box.get_global_rect().get_center())
+		await _frames(2)
+	Prefs.set_value("ui/reduce_motion", keep)
+	m.suspense_scale = 0.1
+	_report(bad.is_empty(), "U23 ① 줄 하나씩 공개: 새 박스 0→1→2→3줄, 둘째·셋째 줄 전 사이 %s ms (셋째 전이 더 김), 공개 중 [돌리기]·박스 안 눌림, 움직임 줄이기면 한 번에 %s" % [gaps.get(false), bad])
 
 
 ## C11 ① (줄마다 등급 규칙)이 들어왔나: 둘째 줄에 한 단계 아래 등급이 나옴

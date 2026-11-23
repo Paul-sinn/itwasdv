@@ -71,6 +71,9 @@ var _old_gain: Label        ## 고르는 화면 왼쪽 박스 아래 (now)
 var _new_gain: Label        ## 오른쪽 박스 아래 (new). 더 높은 쪽 = COLOR_SETTING_GAIN_BETTER, 같으면 둘 다 보통 색
 var _result := ""          ## 결과 한마디 (가게 대화창에 뜬 글)
 var _busy := false          ## 돌리기 뜸 중
+var _reveal := -1           ## U23 새 박스에 보이는 줄 수 (돌린 직후 0부터 하나씩. −1 = 다 보임)
+var _reveal_key := []       ## 공개 중인 [트럭, 부품] (공개 중에 다른 부품을 골라도 그 부품 박스는 그대로)
+var revealed: Array[int] = []   ## 확인용: 줄이 나온 진짜 시각 (ms, 줄 순서)
 var _choose_locked := false ## 뜸·강화 중엔 박스를 눌러도 아무 일 없음
 var _scale := 1.0
 var _font_sizes := {}       ## 글자 → 배수 곱하기 전 크기
@@ -196,6 +199,31 @@ func end_suspense() -> void:
 	roll_button.text = tr("SETTING_ROLL")
 
 
+## U23 돌린 직후 새 박스 줄을 하나씩 (n줄, 셋째 줄 전엔 더 뜸). 움직임 줄이기면 바로 다. on_line(i)는 i번째 줄이 보인 순간 (특수 번쩍 등)
+## 공개 중엔 [돌리기]·박스가 안 눌림. k = main.suspense_scale (확인이 빨리 돌림)
+func reveal_lines(n: int, k: float, on_line: Callable) -> void:
+	_reveal_key = [truck, selected]
+	_reveal = 0
+	revealed.clear()
+	roll_button.disabled = true
+	if not Prefs.get_value("ui/reduce_motion"):   # main이 방금 refresh로 다 보였으니 이번 프레임부터 숨김 (줄이기면 그대로 다)
+		for l: Label in _new_lines.get_children():
+			l.modulate.a = 0.0
+		_new_gain.visible = false
+	for i in n:
+		if not Prefs.get_value("ui/reduce_motion"):
+			var wait := Feel.SETTING_REVEAL_STEP + (Feel.SETTING_REVEAL_PAUSE if i == 2 else 0.0)
+			await get_tree().create_timer(wait * k, true, false, true).timeout   # 진짜 시간
+		_reveal = i + 1
+		revealed.append(Time.get_ticks_msec())
+		on_line.call(i)
+	_reveal = -1
+
+
+func is_revealing() -> bool:
+	return _reveal >= 0
+
+
 ## 돌린 결과 한 줄. 등급업이면 등급 색 + 새 등급 글자가 커졌다 돌아옴, 천장으로 올랐으면 그것도 알림
 func show_roll_result(_part: String, before: int, after: int, pity: bool) -> void:
 	if after > before:
@@ -286,7 +314,7 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	if block == Setting.Block.NO_MONEY:
 		_wait.text = tr("SETTING_SHORT") % [Fmt.money(cost - s.money), Fmt.wait_text(Economy.seconds_to_afford(cost, s.money, Company.hourly_net(b, s)))]
 	_wait.visible = block == Setting.Block.NO_MONEY
-	roll_button.disabled = block != Setting.Block.NONE or locked or _busy
+	roll_button.disabled = block != Setting.Block.NONE or locked or _busy or is_revealing()
 
 	# 고르는 화면: 예전 상태가 "줄 없음"(처음)이어도 같은 모양
 	var pending = p["pending"]
@@ -296,7 +324,8 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	_lines.visible = pending == null
 	_chances.visible = pending == null   # 고르는 동안은 자리를 아낌
 	_effect.visible = pending == null and _effect.text != ""
-	_choose_locked = locked or _busy
+	_choose_locked = locked or _busy or is_revealing()
+	var hidden := _reveal if is_revealing() and _reveal_key == [truck, selected] else -1   # U23 새 박스에 아직 안 나온 줄 (−1 = 다 보임)
 	# v11 U9 옵션이 시간당 수익을 얼마나 올리나 (계산 = Setting.income_gain, 그 부품 옵션이 하나도 없을 때 대비). 고르는 중이면 두 박스 아래, 높은 쪽 강조
 	var gain := Setting.income_gain(s, b, truck, selected)
 	_gain.text = gain_text(gain["now"])
@@ -309,6 +338,7 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		_new_gain.text = gain_text(new)
 		_old_gain.add_theme_color_override("font_color", Feel.COLOR_SETTING_GAIN_BETTER if diff < 0 else Feel.COLOR_TEXT)
 		_new_gain.add_theme_color_override("font_color", Feel.COLOR_SETTING_GAIN_BETTER if diff > 0 else Feel.COLOR_TEXT)
+		_new_gain.visible = hidden < 0   # 줄이 다 나온 뒤에
 	if pending != null:
 		var new_grade: int = pending["grade"]
 		_old_grade.text = grade_name(grade)
@@ -319,7 +349,7 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		_new_grade.text = grade_name(new_grade)
 		_new_grade.add_theme_color_override("font_color", Feel.SETTING_GRADE_COLORS[new_grade])
 		_set_icon(_new_grade, new_grade)
-		_show_lines(_new_lines, b, new_grade, pending["lines"])
+		_show_lines(_new_lines, b, new_grade, pending["lines"], hidden)
 
 
 ## "등급업 확률 8% · 천장 3/20" (마술사 날이면 배수 글도). 최고 등급이면 "최고 등급". counter = 그 부품 그 등급 천장 카운터 (U22 확률 창도 같은 글)
@@ -372,7 +402,8 @@ static func gain_text(gain: float) -> String:
 
 
 ## 줄 글자들을 box에 (모자라면 글자를 더 만들고, 남으면 숨김). 줄이 없으면 "줄 없음". U22: 줄마다 왼쪽에 그 줄 등급 아이콘
-func _show_lines(box: VBoxContainer, b: Balance, grade: int, lines: Array) -> void:
+## U23: 부품 등급 줄은 금색, 아래 줄은 회색. shown ≥ 0이면 앞 shown줄만 보임 (나머지는 자리만 두고 투명 = 박스 크기가 안 출렁임)
+func _show_lines(box: VBoxContainer, b: Balance, grade: int, lines: Array, shown := -1) -> void:
 	var n := maxi(lines.size(), 1)
 	while box.get_child_count() < n:
 		_add_icon(_label(box, Feel.SETTING_LINE_SIZE, Feel.COLOR_TEXT))
@@ -384,14 +415,20 @@ func _show_lines(box: VBoxContainer, b: Balance, grade: int, lines: Array) -> vo
 		if lines.is_empty():
 			l.text = tr("SETTING_NO_LINES")
 			l.add_theme_color_override("font_color", Feel.COLOR_DIM)
+			l.modulate.a = 1.0
 			_set_icon(l, -1)
 			continue
 		var op := Setting.line_option(lines[i])
 		var g := Setting.line_grade(lines[i], grade)   # U22 줄 등급 (C11)
 		l.text = line_text(b, op, g)
 		_set_icon(l, g)
-		var junk := Setting.option_kind(b, op) == "junk"
-		l.add_theme_color_override("font_color", Feel.COLOR_SETTING_JUNK if junk else Feel.ROUTE_COLORS.get(Setting.option_route(b, op), Feel.COLOR_TEXT))
+		l.add_theme_color_override("font_color", line_color(g, grade))
+		l.modulate.a = 1.0 if shown < 0 or i < shown else 0.0
+
+
+## U23 줄 글자 색: 부품 등급과 같은 줄 = 금색, 아래 = 회색 (잡옵·노선 옵션도 같은 규칙. 노선은 꼬리표 글자로 보임)
+static func line_color(line_grade: int, part_grade: int) -> Color:
+	return Feel.COLOR_SETTING_LINE_TOP if line_grade >= part_grade else Feel.COLOR_SETTING_LINE_LOW
 
 
 func _px(base: float) -> int:
