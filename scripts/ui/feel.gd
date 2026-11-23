@@ -378,6 +378,12 @@ const SETTING_FLASH_ALPHA := 0.45     ## 등급업 번쩍임 처음 밝기 (등�
 const SETTING_FLASH_DURATION := 0.5
 const SETTING_COLUMN_GAP := 10        ## 고르는 화면 두 칸 사이
 const SETTING_BOX_PAD := 6.0          ## U9 고르는 박스 안 여백
+const SETTING_GRADE_LETTERS := ["D", "C", "B", "A", "S"]   ## v11 U22 등급 아이콘 글자 (순정 D → 프로토타입 S, SETTING_GRADE_COLORS와 같은 순서) [사용자 확정]
+const SETTING_ICON_SIZE := 13.0        ## U22 등급 아이콘 네모 한 변 (v0 패널 기준)
+const SETTING_ICON_GAP := 4.0          ## U22 아이콘과 글자 사이
+const SETTING_ICON_FONT := 10          ## U22 아이콘 안 글자
+const COLOR_SETTING_ICON_TEXT := Color(0.08, 0.08, 0.10)   ## U22 아이콘 글자 (밝은 등급 색 위)
+const SETTING_ODDS_WIDTH := 320.0      ## U22 [?] 확률 창 폭 (v0 패널 기준)
 const COLOR_SETTING_BOX_BG := Color(1, 1, 1, 0.04)   ## U9 고르는 박스 바탕 (테두리는 패널 테두리 색, 마우스를 올리면 COLOR_STAR)
 
 # --- v5: 기사 레벨·다음 할 일·물류센터 ---

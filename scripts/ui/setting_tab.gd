@@ -15,6 +15,8 @@
 ## v9c: 노선 옵션 4개(장거리·주택가 운임, 연속 배송, 휴게소 패스). 줄 앞 꼬리표 [장거리] / [주택가] (Setting.option_route) + 그 노선 색,
 ##      확률 목록은 Setting.option_chances(…, s) (창업 전엔 운임 두 개가 안 뜸). 설명 줄은 연속 배송·휴게소 패스만
 ##      (운임은 "[장거리] 장거리 운임 +4%"로 뜻이 보이고, 줄을 더하면 사이드 스텝 칸이 3배 큰 화면에서 [설정]과 겹쳐서)
+## v11 U22: 옵션 줄마다·부품 제목·고르는 박스 제목 왼쪽에 등급 아이콘 (등급 색 네모 + D·C·B·A·S, Feel.SETTING_GRADE_LETTERS). 아이콘은 그 글자 안 왼쪽에 붙임
+##      (글자 왼쪽 여백 = 아이콘 폭, 글자 text는 그대로). 줄 등급 = Setting.line_grade (C11: 줄 = { option, grade }). [돌리기] 옆 [?] → odds_pressed → main.gd 확률 창
 extends VBoxContainer
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -34,12 +36,15 @@ const ROUTE_TAGS := { "long": "SETTING_TAG_LONG", "city": "SETTING_TAG_CITY" }
 signal roll_pressed(part: String)
 signal choose_pressed(part: String, take_new: bool)
 signal result_shown(text: String, color: Color)   ## 결과 한마디 → 가게 대화창 ("" = 지움)
+signal odds_pressed(part: String)   ## U22 [?] → 확률 창
 
 var truck := 0   ## 고른 트럭 번호 (shop.gd 트럭 고르기가 넣음. 0 = 내 트럭)
 
 var selected := ""          ## 고른 부품 id (처음 refresh 때 첫 부품)
 var part_buttons := {}      ## 부품 id → Button (가게 탭 줄. shop.gd가 넣음)
 var roll_button: Button
+var odds_button: Button     ## U22 [돌리기] 옆 [?]
+var icons := {}             ## U22 글자 → 그 안 왼쪽 등급 아이콘 (Label: 등급 색 바탕 + D~S). 안 보이면 등급 없음 ("줄 없음")
 var old_box: PanelContainer ## 고르는 화면 왼쪽 박스 (지금 쓰는 것). 누르면 예전 것으로
 var new_box: PanelContainer ## 오른쪽 박스 (새로 나온 것). 누르면 새 것으로
 
@@ -74,6 +79,7 @@ func _ready() -> void:
 	_grade = _label(self, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
 	_grade.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 글자 폭만큼만 (커질 때 기준점이 글자에 맞게)
 	_grade.autowrap_mode = TextServer.AUTOWRAP_OFF   # 글자 폭만큼이라 줄바꿈하면 한 글자씩 꺾임
+	_add_icon(_grade)
 	_lines = _box(self)
 	_gain = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
 	_effect = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
@@ -87,6 +93,8 @@ func _ready() -> void:
 	roll_button = _button(_roll_row, "")
 	roll_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	roll_button.pressed.connect(func(): roll_pressed.emit(selected))
+	odds_button = _button(_roll_row, "?")
+	odds_button.pressed.connect(func(): odds_pressed.emit(selected))
 	_wait = _label(self, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
 
 	# 고르는 화면: 왼쪽 박스 = 지금 쓰는 것, 오른쪽 박스 = 새로 나온 것
@@ -102,6 +110,8 @@ func _ready() -> void:
 	_new_grade = _label(new_col, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_new_grade.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 등급업 때 커졌다 돌아올 기준점
 	_new_grade.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_add_icon(_old_grade)
+	_add_icon(_new_grade)
 	_old_lines = _box(old_col)
 	_new_lines = _box(new_col)
 	_old_gain = _label(old_col, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
@@ -133,6 +143,8 @@ func set_ui_scale(s: float) -> void:
 		st.set_corner_radius_all(_px(Feel.PANEL_RADIUS))
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", _px(_font_sizes[c]))
+	for l: Label in icons:
+		_fit_icon(l)
 
 
 func is_busy() -> bool:
@@ -242,14 +254,9 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	var grade: int = p["grade"]
 	_grade.text = "%s · %s" % [part_name(selected), grade_name(grade)]
 	_grade.add_theme_color_override("font_color", Feel.SETTING_GRADE_COLORS[grade])
+	_set_icon(_grade, grade)
 	_show_lines(_lines, b, grade, p["lines"])
-	if grade < Setting.max_grade(b):
-		var up := tr("SETTING_UP_CHANCE") % Fmt.percent(Setting.up_chance(b, grade, s))
-		if Visitor.today(s) == "magician":   # 마술사 날 (위 확률에 이미 곱해져 있음)
-			up += " " + tr("SETTING_MAGICIAN") % Fmt.num(b.magician_up_mult)
-		_up.text = up + " · " + tr("SETTING_CEILING") % [p["counters"][grade], Setting.ceiling(b, grade)]
-	else:
-		_up.text = tr("SETTING_MAX_GRADE")
+	_up.text = up_text(b, s, grade, p["counters"][grade] if grade < Setting.max_grade(b) else 0)
 	var parts := PackedStringArray()
 	var chances := Setting.option_chances(b, selected, grade, s)
 	for op: String in chances:
@@ -304,11 +311,23 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		var new_grade: int = pending["grade"]
 		_old_grade.text = grade_name(grade)
 		_old_grade.add_theme_color_override("font_color", Feel.SETTING_GRADE_COLORS[grade])
+		_set_icon(_old_grade, grade)
 		_show_lines(_old_lines, b, grade, p["lines"])
 		_new_title.text = tr("SETTING_NEW") + ("  " + tr("SETTING_GRADE_UP") if new_grade > grade else "")
 		_new_grade.text = grade_name(new_grade)
 		_new_grade.add_theme_color_override("font_color", Feel.SETTING_GRADE_COLORS[new_grade])
+		_set_icon(_new_grade, new_grade)
 		_show_lines(_new_lines, b, new_grade, pending["lines"])
+
+
+## "등급업 확률 8% · 천장 3/20" (마술사 날이면 배수 글도). 최고 등급이면 "최고 등급". counter = 그 부품 그 등급 천장 카운터 (U22 확률 창도 같은 글)
+static func up_text(b: Balance, s: GameState, grade: int, counter: int) -> String:
+	if grade >= Setting.max_grade(b):
+		return TranslationServer.translate("SETTING_MAX_GRADE")
+	var up := TranslationServer.translate("SETTING_UP_CHANCE") % Fmt.percent(Setting.up_chance(b, grade, s))
+	if Visitor.today(s) == "magician":   # 마술사 날 (위 확률에 이미 곱해져 있음)
+		up += " " + TranslationServer.translate("SETTING_MAGICIAN") % Fmt.num(b.magician_up_mult)
+	return up + " · " + TranslationServer.translate("SETTING_CEILING") % [counter, Setting.ceiling(b, grade)]
 
 
 ## v11 U9 "시간당 수익 +3.2%" (gain = Setting.income_gain 값, 0.032 = +3.2%). U12 정비소 [강화]도 같은 글자 (static)
@@ -316,11 +335,11 @@ static func gain_text(gain: float) -> String:
 	return TranslationServer.translate("SETTING_INCOME_GAIN") % ("%s%.1f%%" % ["+" if gain >= 0.0 else "", gain * 100.0])
 
 
-## 줄 글자들을 box에 (모자라면 글자를 더 만들고, 남으면 숨김). 줄이 없으면 "줄 없음"
+## 줄 글자들을 box에 (모자라면 글자를 더 만들고, 남으면 숨김). 줄이 없으면 "줄 없음". U22: 줄마다 왼쪽에 그 줄 등급 아이콘
 func _show_lines(box: VBoxContainer, b: Balance, grade: int, lines: Array) -> void:
 	var n := maxi(lines.size(), 1)
 	while box.get_child_count() < n:
-		_label(box, Feel.SETTING_LINE_SIZE, Feel.COLOR_TEXT)
+		_add_icon(_label(box, Feel.SETTING_LINE_SIZE, Feel.COLOR_TEXT))
 	for i in box.get_child_count():
 		var l: Label = box.get_child(i)
 		l.visible = i < n
@@ -329,15 +348,55 @@ func _show_lines(box: VBoxContainer, b: Balance, grade: int, lines: Array) -> vo
 		if lines.is_empty():
 			l.text = tr("SETTING_NO_LINES")
 			l.add_theme_color_override("font_color", Feel.COLOR_DIM)
+			_set_icon(l, -1)
 			continue
-		var op: String = lines[i]
-		l.text = line_text(b, op, grade)
+		var op := Setting.line_option(lines[i])
+		var g := Setting.line_grade(lines[i], grade)   # U22 줄 등급 (C11)
+		l.text = line_text(b, op, g)
+		_set_icon(l, g)
 		var junk := Setting.option_kind(b, op) == "junk"
 		l.add_theme_color_override("font_color", Feel.COLOR_SETTING_JUNK if junk else Feel.ROUTE_COLORS.get(Setting.option_route(b, op), Feel.COLOR_TEXT))
 
 
 func _px(base: float) -> int:
 	return maxi(1, int(roundf(base * _scale)))
+
+
+## U22 글자 l 안 왼쪽에 등급 아이콘을 붙임 (l 왼쪽 여백 = 아이콘 + 틈. l.text는 그대로라 글자 확인은 예전 그대로)
+func _add_icon(l: Label) -> Label:
+	var icon := Label.new()
+	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.add_theme_stylebox_override("normal", StyleBoxFlat.new())
+	icon.add_theme_color_override("font_color", Feel.COLOR_SETTING_ICON_TEXT)
+	l.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	l.add_child(icon)
+	icons[l] = icon
+	_fit_icon(l)
+	return l
+
+
+## 아이콘 크기·자리 (배수에 맞춰, 첫 줄 높이 가운데)
+func _fit_icon(l: Label) -> void:
+	var icon: Label = icons[l]
+	var sz := Feel.SETTING_ICON_SIZE * _scale
+	icon.add_theme_font_size_override("font_size", _px(Feel.SETTING_ICON_FONT))
+	icon.custom_minimum_size = Vector2(sz, sz)
+	icon.size = Vector2(sz, sz)
+	icon.position = Vector2(0.0, maxf(0.0, (l.get_line_height(0) - sz) / 2.0))
+	(l.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = sz + Feel.SETTING_ICON_GAP * _scale
+
+
+## 아이콘을 등급 grade로 (−1 = 숨김: "줄 없음")
+func _set_icon(l: Label, grade: int) -> void:
+	var icon: Label = icons[l]
+	icon.visible = grade >= 0
+	if grade < 0:
+		return
+	icon.text = Feel.SETTING_GRADE_LETTERS[grade]
+	(icon.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Feel.SETTING_GRADE_COLORS[grade]
+	icon.position.y = maxf(0.0, (l.get_line_height(0) - icon.size.y) / 2.0)
 
 
 ## 고르는 박스 하나 (테두리 네모 + 안에 세로 줄). 안의 글자는 마우스를 안 받아서 박스 어디를 눌러도 됨
