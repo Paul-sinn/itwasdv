@@ -1,5 +1,5 @@
 {
-  "version": "0.33",
+  "version": "0.34",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -10,7 +10,8 @@
     "maint_rate": 0.05,
     "tip_base_chance": 0.02,
     "tip_rate": 1.0,
-    "fuel_every_laps": 3
+    "fuel_every_laps": 3,
+    "unload_zero_at": 0.8
   },
   "engine": {
     "max_star": 30,
@@ -186,7 +187,8 @@
       },
       "side_step": {
         "unlock": "agency",
-        "options": ["speed", "fuel_cut", "unload_speed", "chain", "tip_chance", "city_fare", "downtown_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "chain_again"]
+        "options": ["speed", "fuel_cut", "unload_speed", "chain", "tip_chance", "city_fare", "downtown_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "chain_again"],
+        "weights": { "unload_speed": 10 }
       }
     },
     "options": {

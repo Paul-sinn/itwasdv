@@ -56,6 +56,7 @@ var maint_rate: float           ## 정비비 = 단가의 몇 %
 var tip_base_chance: float      ## 배송 1건마다 팁이 나올 기본 확률 (친절 포인트가 더해짐)
 var tip_rate: float             ## 팁 = (협상이 적용된) 단가 × tip_rate. 기름값·정비비 안 뗌
 var fuel_every_laps: int       ## 주유: 내 트럭이 이 바퀴 수를 끝낼 때마다 쌓인 기름값(GameState.fuel_due)을 한꺼번에 냄 (v11 C4)
+var unload_zero_at: float      ## v11 C14 상하차 줄임 합(능력치 + 큐브 + 잡옵)이 이 이상이면 싣기·정차 0초 (Trip.unload_zero)
 
 # --- engine ---
 var max_star: int               ## 최대 강화 단계
@@ -190,7 +191,8 @@ var line_keep_chance: float             ## v11 C11 둘째·셋째 줄이 부품 
 var junk_share: float                   ## v11 C13 잡옵 한 줄 = 짝 옵션("pair") 같은 등급 값 × 이것
 var jackpot_mult: float                 ## v11 C13 특수 "잭팟 택배"가 터진 배송 1건의 운임 배수
 var setting_builds: Array = []          ## v11 C13 졸업 "build" 조합: [{ "id": String, "lines": { 옵션 id: 줄 수 } }] (합 = 3줄)
-var setting_parts: Dictionary = {}      ## 부품 id → { "unlock_star": int, "unlock_stage": int, "options": PackedStringArray } (json 순서)
+var setting_parts: Dictionary = {}      ## 부품 id → { "unlock_star": int, "unlock_stage": int, "options": PackedStringArray (json 순서),
+                                        ##   "weights": { 옵션 id: 그 부품에서 쓰는 가중치 } (v11 C14 json "weights", 없는 옵션은 옵션 weight) }
                                         ## json "unlock": 회사 단계 id (없으면 처음부터 = 0), "unlock_star" 없으면 0
 var setting_options: Dictionary = {}    ## 옵션 id → { "kind": String, "weight": float, "values": PackedFloat64Array (잡옵 = 짝 값 × junk_share, v11 C13),
                                         ##   "route": "" / "long" / "city" (v9c 노선 꼬리표, 없으면 ""), "after": 회사 단계 번호 (v9c json "after":
@@ -252,6 +254,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.tip_base_chance = float(trip["tip_base_chance"])
 	b.tip_rate = float(trip["tip_rate"])
 	b.fuel_every_laps = int(trip["fuel_every_laps"])
+	b.unload_zero_at = float(trip["unload_zero_at"])
 	b.max_star = int(engine["max_star"])
 	b.base_power = int(engine["base_power"])
 	b.power_gain = PackedInt64Array(engine["power_gain"])
@@ -399,7 +402,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	for id in setting["parts"]:
 		var pt: Dictionary = setting["parts"][id]
 		b.setting_parts[id] = { "unlock_star": int(pt.get("unlock_star", 0)), "unlock_stage": b.company_stages.find(pt.get("unlock", "solo")),
-				"options": PackedStringArray(pt["options"]) }
+				"options": PackedStringArray(pt["options"]), "weights": pt.get("weights", {}).duplicate() }
 	return b
 
 
@@ -449,6 +452,7 @@ static func validate(d: Dictionary) -> PackedStringArray:
 	var tip_ok := _check_number(trip, "trip", "tip_base_chance", errs, "0~1 사이여야 함", rate)
 	_check_number(trip, "trip", "tip_rate", errs, "0 이상이어야 함", func(v): return v >= 0.0)
 	_check_number(trip, "trip", "fuel_every_laps", errs, "1 이상의 정수여야 함", whole_pos)
+	_check_number(trip, "trip", "unload_zero_at", errs, "0보다 크고 1 이하여야 함", func(v): return v > 0.0 and v <= 1.0)
 	_validate_abilities(abilities, float(trip["tip_base_chance"]) if tip_ok else 0.0, errs)
 
 	# --- offline ---
@@ -1083,6 +1087,16 @@ static func _validate_setting(setting: Dictionary, max_star: int, stages: Array,
 			if typeof(op) != TYPE_STRING or not options.has(op):
 				errs.append("%s.options 에 모르는 옵션: %s" % [where, op])
 				known = false
+		var own_w = pt.get("weights", {})   # v11 C14 그 부품에서만 쓰는 가중치 (그 부품 옵션만, 0 이상)
+		if typeof(own_w) != TYPE_DICTIONARY:
+			errs.append("%s.weights 가 { 옵션: 가중치 } 묶음이 아님" % where)
+			own_w = {}
+		for op in own_w:
+			if not list.has(op):
+				errs.append("%s.weights.%s 는 이 부품 옵션이 아님" % [where, op])
+				known = false
+			elif not _check_number(own_w, where + ".weights", op, errs, "0 이상이어야 함", func(v): return v >= 0.0):
+				known = false
 		if not (known and options_ok):
 			continue
 		# 등급마다 뽑을 옵션이 하나는 있어야 함 (수치 0인 옵션은 그 등급에서 안 뽑힘, 잡옵은 늘 포함)
@@ -1091,7 +1105,7 @@ static func _validate_setting(setting: Dictionary, max_star: int, stages: Array,
 			for op in list:
 				var o: Dictionary = options[op]
 				if o["kind"] == "junk" or float(o["values"][grade]) != 0.0:
-					weight += float(o["weight"])
+					weight += float(own_w.get(op, o["weight"]))
 			if weight <= 0.0:
 				errs.append("%s: 등급 %d에서 뽑을 수 있는 옵션이 없음 (가중치 합 0)" % [where, grade])
 
