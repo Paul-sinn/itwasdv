@@ -501,6 +501,16 @@ static func _stop(b: Balance, s: GameState, i: int) -> float:
 	return b.stop_seconds * _route(b, s, i)["stop_time_mult"] * unload_left(b, s, i)
 
 
+## v11 C14 화면용: 트럭 i의 상하차 줄임 합계 0~1 (껍데기: 지금 규칙의 1 − 남는 몫. 규칙은 C14 ①에서 더하기로)
+static func unload_cut(b: Balance, s: GameState, i: int) -> float:
+	return clampf(1.0 - unload_left(b, s, i), 0.0, 1.0)
+
+
+## v11 C14 화면용: 트럭 i의 싣기·정차가 0초인가 (줄임 합 ≥ trip.unload_zero_at)
+static func unload_zero(b: Balance, s: GameState, i: int) -> bool:
+	return unload_left(b, s, i) <= 0.0
+
+
 ## 트럭 i의 싣는 시간·정차 시간이 남는 몫 (v9) = (1 − 능력치 상하차) × (1 − 큐브 상하차 속도 합).
 ## 큐브(사이드 스텝 unload_speed) 줄끼리는 더하고 상한 없음, 능력치와는 곱함 (능력치 30% + 큐브 90% → 0.07). 0 아래로는 안 감
 static func unload_left(b: Balance, s: GameState, i: int) -> float:

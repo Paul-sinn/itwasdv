@@ -97,11 +97,13 @@ static func option_value(b: Balance, option: String, grade: int) -> float:
 
 
 ## 옵션 id → 한 줄에 뽑힐 확률 (합 1). 그 등급 수치가 0인 옵션은 빠짐, 잡옵은 늘 포함. 순서 = json 부품 옵션 순서.
+## 가중치 = 부품 "weights"에 있으면 그 값, 없으면 옵션 weight (v11 C14)
 ## s를 주면 그 회사 단계 전에는 안 뜨는 옵션("after", v9c: 운임 두 개는 대리점부터)도 빠짐. 안 주면(null) 다 넣음
 ## v11 C13 specials = false면 특수 옵션도 빠짐 (부품 등급보다 낮은 줄·이미 특수 줄이 나온 결과)
 static func option_chances(b: Balance, part: String, grade: int, s: GameState = null, specials := true) -> Dictionary:
 	var weights := {}
 	var sum := 0.0
+	var own: Dictionary = b.setting_parts[part]["weights"]   # v11 C14 그 부품만의 가중치 (사이드 스텝 상하차 20)
 	for op in b.setting_parts[part]["options"]:
 		var o: Dictionary = b.setting_options[op]
 		if s != null and s.company_stage < o["after"]:
@@ -111,8 +113,8 @@ static func option_chances(b: Balance, part: String, grade: int, s: GameState = 
 		if o["needs"] != "":   # shortcut: "needs" 시스템(택배 보관함)이 아직 없어 늘 뺌. 보관함이 생기면 그 단계·저장 칸으로 바꿈
 			continue
 		if o["kind"] == "junk" or o["values"][grade] != 0.0:
-			weights[op] = o["weight"]
-			sum += o["weight"]
+			weights[op] = float(own.get(op, o["weight"]))
+			sum += weights[op]
 	for op in weights:
 		weights[op] = weights[op] / sum
 	return weights
