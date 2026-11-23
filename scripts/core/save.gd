@@ -278,11 +278,32 @@ static func from_dict(d, b: Balance) -> Dictionary:
 
 ## 파일에 쓴다. 임시 파일에 다 쓴 다음, 지금 파일을 백업으로 돌리고 바꿔 끼운다 (쓰다가 꺼져도 안 깨지게).
 static func write_file(path: String, s: GameState, saved_at_unix: int) -> Error:
+	return _write_text(path, JSON.stringify(to_dict(s, saved_at_unix), "  ", false, true))
+
+
+## v11 C10 디버그 "페르소나로 시작": 시작 저장 파일(data/debug_starts/*.json = 보통 저장 + "debug_off_seconds" 그 밤 꺼 둔 초
+## + "debug_summary" 고르는 화면용 요약)을 save_path 저장으로 바꿔 끼운다. 저장 시각 = now_unix − 꺼 둔 초 → 불러오면 그만큼 꺼 둔 동안 수익부터.
+## 지금 저장은 write_file처럼 백업(bak1~3)으로 돌린다. now_unix = 세계 표준시 유닉스 초 (화면이 시계를 읽어 넘김).
+## 파일이 없거나 { } 묶음이 아니거나 꺼 둔 초가 0 이상 숫자가 아니면 아무것도 안 하고 false. 저장 내용 검사는 다음 read_file이 함
+static func load_debug_start(path: String, save_path: String, now_unix: int) -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(d) != TYPE_DICTIONARY or not _is_finite_number(d.get("debug_off_seconds")) or d["debug_off_seconds"] < 0:
+		return false
+	d["saved_at_utc"] = Time.get_datetime_string_from_unix_time(now_unix - int(d["debug_off_seconds"]))
+	d.erase("debug_off_seconds")
+	d.erase("debug_summary")
+	return _write_text(save_path, JSON.stringify(d, "  ", false, true)) == OK
+
+
+## 글자를 path에 안전하게: 임시 파일에 다 쓴 다음, 지금 파일을 백업으로 돌리고 바꿔 끼운다 (write_file·load_debug_start)
+static func _write_text(path: String, text: String) -> Error:
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return FileAccess.get_open_error()
-	var written := f.store_string(JSON.stringify(to_dict(s, saved_at_unix), "  ", false, true))
+	var written := f.store_string(text)
 	f.close()
 	if not written:
 		DirAccess.remove_absolute(tmp)   # 덜 쓴 파일로 본 파일·백업을 밀어내지 않음
