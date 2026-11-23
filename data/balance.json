@@ -1,5 +1,5 @@
 {
-  "version": "0.28",
+  "version": "0.29",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -129,9 +129,9 @@
   "company": {
     "stages": ["solo", "agency", "regional", "national", "global"],
     "tax_rates": [0.0, 0.03, 0.05, 0.07, 0.10],
-    "agency_price": 300000000,
+    "agency_price": 20000000,
     "staff_share": 0.3,
-    "helper_prices": [350000000, 600000000],
+    "helper_prices": [350000000, 600000000, 900000000, 1300000000],
     "city_xp_per_parcel": 15,
     "chapters": [
       { "id": "rural", "stage": "solo", "route": "town", "helpers": 0, "rivals": [] },
