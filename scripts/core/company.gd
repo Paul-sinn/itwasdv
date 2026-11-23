@@ -26,9 +26,16 @@ static func _chapter(b: Balance, state: GameState) -> Dictionary:
 
 
 ## 라이벌마다 순위표에 보이는 트럭 수 (v9c, rival_sales와 같은 순서. 표시용).
-## v11 C9: state를 넘기면 지금 장 라이벌. 안 넘기면 2장(주택가) 라이벌 (옛 화면 호환: U20에서 state를 넘김)
+## v11 C9: state를 넘기면 지금 장 라이벌. 안 넘기면 2장(주택가) 값 + 모자란 칸은 마지막 장 값 (옛 화면 호환)
 static func rival_trucks(b: Balance, state: GameState = null) -> Array:
-	return Array((b.chapters[GameState.AGENCY] if state == null else _chapter(b, state))["rival_trucks"])
+	if state != null:
+		return Array(_chapter(b, state)["rival_trucks"])
+	# shortcut: 옛 화면(U20 전)은 장을 안 넘겨 3장(라이벌 8곳)에서 칸이 모자라 순위표가 깨짐 → 가장 긴 장 길이까지 채움. U20이 state를 넘기면 지움
+	var out := Array(b.chapters[GameState.AGENCY]["rival_trucks"])
+	var last: PackedInt64Array = b.chapters[-1]["rival_trucks"]
+	for k in range(out.size(), last.size()):
+		out.append(last[k])
+	return out
 
 
 ## v11 C9 장 번호 1~5 (= company_stage + 1): 1 시골 → 2 주택가 → 3 도시 → (업데이트) 4 전국 → 5 해외
