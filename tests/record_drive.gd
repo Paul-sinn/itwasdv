@@ -26,14 +26,19 @@
 ##   큰 화면 1장 엔딩 창 → ENDING_CLOSE초에 진짜 클릭 [계속하기]. 시험 상태라 1위 순간 값은 꾸민 값 (내 매출 = 1위 라이벌 × ENDING_SALES_X, 걸린 날 ENDING_DAYS일)
 ## --guide (v11 U19): 새 게임 큰 운전 화면 → 처음 안내 (첫 배달 트럭 → [마을로 가기] → 마을 정비소 → [강화]). 첫 배달은 GUIDE_PARCEL_WAIT초까지 기다리고
 ##   안 끝나면 넘김 (줄에 찍음), 그 뒤 진짜 클릭으로 [마을로 가기] → 정비소 건물 → 잡담 넘기기. 이때는 버튼·마을 클릭 입력을 켜 둠 (마우스를 창 위에 두지 말 것)
-## --minigame·--ending·--guide는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
+## --tuning (v11 U22): 튜닝숍 적재함 (레이싱, 줄마다 다른 등급 → 등급 아이콘 A·B·B)을 연 채 시작 → TUNING_ROLL초에 진짜 클릭 [돌리기] → 고르는 화면
+##   (지금 쓰는 것·새로 나온 것 박스와 줄마다 등급 아이콘, 세 줄 전부 부품 등급이면 반짝임) → TUNING_ODDS초에 진짜 클릭 [?] → 확률 창 → TUNING_CLOSE초에 [닫기].
+##   돌리기 돈은 시험 저장에 채움. 이때만 버튼 입력을 켜 둠 (마우스를 창 위에 두지 말 것)
+## --persona (v11 U21): 큰 운전 화면에서 PERSONA_OPEN초에 진짜 F7 키 → "페르소나로 시작" 창 (data/debug_starts 목록) → PERSONA_PICK초에 진짜 클릭
+##   (p1 7일째, 없으면 첫 버튼) → 그 저장으로 바뀌고 꺼 둔 동안 번 돈 창. 시험 저장·백업(test_rec_mine.json)은 끝나면 지움. 이때만 키·버튼 입력을 켜 둠
+## --minigame·--ending·--guide·--tuning·--persona는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
 ## 옵션이 틀리면 "[멈춤] 옵션"을 찍고 1. 옵션이 맞아도 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1 (화면 없이는 옵션 검사까지만)
 ## 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음 (창을 눌러도 큰 화면이 안 열림). 그래도 화면 모드가 바뀌면 되돌리고 "[주의]" 줄을 찍음 (= 게임 버그)
 ##
 ## 실행 (진짜 게임 창이 seconds초쯤 떴다 꺼짐):
 ##   <GODOT> --path <프로젝트> -s tests/record_drive.gd -- --out=<폴더> [--mode=small] [--seconds=10] [--every=0.2] [--speed=20] [--route=long] [--village=2] [--gap] [--depot]
-##     [--fuel | --fuel=debt] [--garage] [--minigame=load|route|scratch] [--ending] [--guide]
+##     [--fuel | --fuel=debt] [--garage] [--minigame=load|route|scratch] [--ending] [--guide] [--tuning] [--persona]
 extends SceneTree
 
 const Save = preload("res://scripts/core/save.gd")
@@ -49,6 +54,7 @@ const Rush = preload("res://scripts/core/rush.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 const Walk = preload("res://tests/ui_walk.gd")
 const Company = preload("res://scripts/core/company.gd")
+const Setting = preload("res://scripts/core/setting.gd")
 const TEST_SAVE := "user://test_rec.json"
 const TEST_SETTINGS := "user://test_rec_settings.cfg"
 const BIG_SCALE := 2      ## 큰 화면 창 모드 배수 (960×540)
@@ -67,6 +73,13 @@ const ENDING_SALES_X := 1.04  ## 꾸민 1위 순간 내 매출 = 1위 라이벌 
 const ENDING_DAYS := 63       ## 꾸민 걸린 날
 const GUIDE_PARCEL_WAIT := 3.5   ## --guide: 첫 배달을 기다리는 가장 긴 초
 const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그다음 진짜 클릭)
+const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
+const TUNING_ODDS := 4.5         ## [?]를 누르는 초
+const TUNING_CLOSE := 8.5        ## 확률 창 [닫기]를 누르는 초
+const TUNING_LINES := [["speed", 3], ["fuel_cut", 2], ["junk_radio", 2]]   ## 시작 줄 [옵션, 줄 등급] (적재함 레이싱 = 3)
+const PERSONA_OPEN := 1.0        ## --persona: F7을 누르는 초
+const PERSONA_PICK := 5.0        ## 날 버튼을 누르는 초
+const PERSONA_FILE := "p1_d7.json"   ## 누를 시작 저장 (없으면 첫 버튼)
 
 var out_dir := ""
 var mode := "big"
@@ -82,6 +95,8 @@ var garage := false  ## U13: 정비소 [강화] 성공 → 운전 화면 배수 
 var minigame := ""   ## U18: "" / "load" / "route" / "scratch"
 var ending := false  ## U19: 1장 엔딩 창이 뜨는 장면
 var guide := false   ## U19: 새 게임 처음 안내
+var tuning := false  ## U22: 튜닝숍 돌리기 → 고르는 화면 → [?] 확률 창
+var persona := false ## U21: F7 페르소나로 시작 창
 var want: ScreenMode.Mode = ScreenMode.Mode.FULL   ## 녹화 중 있어야 할 화면 모드 (--garage small은 [작게] 때 바꿈)
 var _t0 := 0         ## 녹화 시작 (ticks usec)
 
@@ -117,14 +132,18 @@ func _initialize() -> void:
 			ending = true
 		elif a == "--guide":
 			guide = true
+		elif a == "--tuning":
+			tuning = true
+		elif a == "--persona":
+			persona = true
 		else:   # 모르는 옵션 (오타) → 아래에서 멈춤
 			print("[멈춤] 모르는 옵션: %s" % a)
 			out_dir = ""
 	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 \
 			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)) \
 			or not minigame in ["", "load", "route", "scratch"] or (minigame != "" and (garage or depot)) \
-			or int(minigame != "") + int(ending) + int(guide) > 1 or ((ending or guide) and (garage or depot)):
-		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch --ending --guide (--depot·--fuel은 --gap·--garage와, --minigame·--ending·--guide는 서로·--garage·--depot·--fuel과 같이 못 씀)")
+			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) > 1 or ((ending or guide or tuning or persona) and (garage or depot)):
+		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch --ending --guide --tuning --persona (--depot·--fuel은 --gap·--garage와, --minigame·--ending·--guide·--tuning·--persona는 서로·--garage·--depot·--fuel과 같이 못 씀)")
 		quit(1)
 		return
 	if DisplayServer.get_name() == "headless":
@@ -207,13 +226,18 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	if mode == "big" or garage or minigame != "" or ending or guide:
+	var scene := garage or minigame != "" or ending or guide or tuning or persona   # 큰 화면에서만 보이는 장면
+	if mode == "big" or scene:
 		m.screen.set_big_scale(BIG_SCALE)
 		m.screen.enter_full()
 	if minigame != "":
 		where += await _minigame_setup(m)
 	if ending:
 		where += ", %.1f초에 처음 시내 1위 → 1장 엔딩 창, %.1f초에 [계속하기] (1위 순간 값은 꾸민 값)" % [ENDING_AT, ENDING_CLOSE]
+	if tuning:
+		where += _tuning_setup(m)
+	if persona:
+		where += ", %.1f초에 F7 → 페르소나로 시작 창, %.1f초에 %s 버튼 → 꺼 둔 동안 창 (녹화 중 마우스를 창 위에 두지 말 것)" % [PERSONA_OPEN, PERSONA_PICK, PERSONA_FILE]
 	if guide:
 		where += ", 새 게임 처음 안내 (첫 배달 → [마을로 가기] → 정비소 → [강화], 녹화 중 마우스를 창 위에 두지 말 것)"
 	if garage:   # 정비소 [강화]를 연 채로 녹화 시작 (잡담은 넘기고 판이 튀어나오는 움직임은 끝까지 = ui_walk.skip_talk와 같게)
@@ -231,12 +255,12 @@ func _run() -> void:
 		where += ", 정비소 [강화] 성공 → %s" % ("[뒤로] 운전 화면" if mode == "big" else "[작게] 작은 창")
 	# 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음. 작은 창은 오른쪽 아래에 늘 위라, 그 밑 터미널 등을 누르면
 	# 게임 규칙대로 "작은 창 짧게 누름 = 큰 화면"이 됨 (2026-11-19 첫 rec_small: 프레임 10부터 큰 화면)
-	m.set_process_unhandled_input(guide)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에 씀)
-	root.gui_disable_input = minigame == "" and not ending and not guide   # 버튼·아이콘 (진짜 클릭을 넣는 녹화는 켜 둠)
+	m.set_process_unhandled_input(guide or persona)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에 씀)
+	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona   # 버튼·아이콘 (진짜 클릭을 넣는 녹화는 켜 둠)
 	if m.screen.tray != null:              # 알림 영역 아이콘 클릭·메뉴 (큰 화면·설정)
 		m.screen.tray.queue_free()
 		m.screen.tray = null
-	want = ScreenMode.Mode.FULL if mode == "big" or garage or minigame != "" or ending or guide else ScreenMode.Mode.SMALL
+	want = ScreenMode.Mode.FULL if mode == "big" or scene else ScreenMode.Mode.SMALL
 	var switched: Array[int] = []   # 그래도 화면 모드가 바뀐 프레임 (입력을 막았으니 게임이 스스로 바꾼 것 → 게임 버그. 되돌리고 계속)
 	await create_timer(SETTLE, true, false, true).timeout
 	print("녹화: %s (창 %s), %s%s, 강화 +%d (×%.1f), %s초, %s초마다 → %s" % [mode, root.size, { "town": "시골", "city": "시내", "long": "고속도로" }[route], where, t.star,
@@ -257,6 +281,10 @@ func _run() -> void:
 		_ending_show(m)
 	if guide:
 		_guide_show(m)
+	if tuning:
+		_tuning_show(m)
+	if persona:
+		_persona_show(m)
 	while true:
 		var next := t0 + int(shots * every * 1000000.0)
 		if next >= end:
@@ -292,6 +320,7 @@ func _finish(m: Node, code: int) -> void:
 	root.remove_child(m)
 	m.free()
 	Save.delete_file(TEST_SAVE)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE.get_basename() + "_mine.json"))   # --persona 내 저장 백업
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	quit(code)
 
@@ -440,6 +469,89 @@ func _guide_show(m: Node) -> void:
 		_tap(m.canvas_rect.get_center())
 	await process_frame
 	print("정비소 → 안내 %s %s (%.1f초쯤, 프레임 %d쯤)" % [m.guide.step, m.guide.target, _now_s(), floori(_now_s() / every)])
+
+
+## --tuning 녹화 전 상태: 튜닝숍 적재함 레이싱, 줄 TUNING_LINES (줄마다 등급), 돌리기 돈. 잡담은 넘기고 판이 튀어나오는 움직임은 끝까지 (--garage와 같은 길)
+func _tuning_setup(m: Node) -> String:
+	var b = m.balance
+	var s = m.state
+	var p: Dictionary = s.truck(0).part("cargo_box")
+	p["grade"] = 3
+	p["lines"] = TUNING_LINES.map(func(l): return { "option": l[0], "grade": l[1] })
+	p["pending"] = null
+	s.money = maxi(s.money, Setting.roll_cost(b, 3, s) * 2)
+	m.open_building("tuning")
+	while m.panel.intro:
+		m.panel.skip_talk()
+	if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+		m.panel._open_tween.custom_step(1.0)
+	m.panel.show_tab("cargo_box")
+	if seconds < TUNING_CLOSE + 1.0:
+		print("[주의] --seconds %s초는 짧아서 확률 창 닫기까지 안 찍힐 수 있음 (10초 권장)" % seconds)
+	return ", 튜닝숍 적재함 레이싱 (%.1f초 [돌리기] → 고르는 화면, %.1f초 [?] 확률 창, %.1f초 [닫기], 녹화 중 마우스를 창 위에 두지 말 것)" % [TUNING_ROLL, TUNING_ODDS, TUNING_CLOSE]
+
+
+## --tuning: TUNING_ROLL초 진짜 클릭 [돌리기] → 뜸 → 고르는 화면 (아이콘 글자 찍음) → TUNING_ODDS초 [?] → TUNING_CLOSE초 [닫기]. 녹화 루프와 같이 돎
+func _tuning_show(m: Node) -> void:
+	var st = m.panel.setting
+	await _wait(TUNING_ROLL)
+	_tap(st.roll_button.get_global_rect().get_center())
+	await process_frame
+	while m.rolling:
+		await process_frame
+	await process_frame
+	var pend = m.state.truck(0).part("cargo_box")["pending"]
+	print("돌림 (%.1f초쯤, 프레임 %d쯤): 고르는 화면 %s, 지금 %s %s / 새 것 %s %s, 반짝임 %d번" % [_now_s(), floori(_now_s() / every),
+			"뜸" if st._choose.visible else "[주의] 안 뜸", st.icons[st._old_grade].text, _icon_texts(st, st._old_lines), st.icons[st._new_grade].text,
+			_icon_texts(st, st._new_lines), st.sparkles_shown])
+	if pend == null:
+		print("[주의] 돌린 결과가 없음 (돈·잠김?)")
+	await _wait(TUNING_ODDS - _now_s())
+	_tap(st.odds_button.get_global_rect().get_center())
+	await process_frame
+	await process_frame
+	print("확률 창 %s (%.1f초쯤, 프레임 %d쯤): %s / %s / %s" % ["뜸" if m.odds.visible else "[주의] 안 뜸", _now_s(), floori(_now_s() / every), m.odds.title.text,
+			m.odds.up_label.text, m.odds.line_rows.filter(func(l): return l.visible).map(func(l): return l.text)])
+	await _wait(TUNING_CLOSE - _now_s())
+	_tap(m.odds.close_button.get_global_rect().get_center())
+	await process_frame
+	print("[닫기] (%.1f초쯤, 프레임 %d쯤) → 창 %s" % [_now_s(), floori(_now_s() / every), "닫힘" if not m.odds.visible else "[주의] 그대로"])
+
+
+## 줄 상자 box의 보이는 줄마다 등급 아이콘 글자
+func _icon_texts(st, box: Node) -> Array:
+	return box.get_children().filter(func(l): return l.visible).map(func(l): return st.icons[l].text)
+
+
+## --persona: PERSONA_OPEN초 진짜 F7 키 → 창 → PERSONA_PICK초 진짜 클릭 (PERSONA_FILE, 없으면 첫 버튼) → 꺼 둔 동안 창. 녹화 루프와 같이 돎
+func _persona_show(m: Node) -> void:
+	await _wait(PERSONA_OPEN)
+	for pressed in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = KEY_F7
+		e.pressed = pressed
+		root.push_input(e)
+	await process_frame
+	await process_frame
+	var p = m.persona
+	print("F7 (%.1f초쯤, 프레임 %d쯤): 창 %s, 버튼 %d개" % [_now_s(), floori(_now_s() / every), "뜸" if p.visible else "[주의] 안 뜸", p.day_buttons.size()])
+	if p.day_buttons.is_empty():
+		print("[주의] 시작 저장이 없음 (data/debug_starts)")
+		return
+	var k := 0
+	for i in p._entries.size():
+		if String(p._entries[i]["path"]).get_file() == PERSONA_FILE:
+			k = i
+	await _wait(PERSONA_PICK - _now_s())
+	var btn: Button = p.day_buttons[k]
+	p._scroll.ensure_control_visible(btn)
+	await process_frame
+	var label: String = btn.text
+	_tap(btn.get_global_rect().get_center())
+	await process_frame
+	await process_frame
+	print("%s '%s' (%.1f초쯤, 프레임 %d쯤) → 꺼 둔 동안 창 %s '%s'" % [String(p._entries[k]["path"]).get_file(), label, _now_s(), floori(_now_s() / every),
+			"뜸" if m.popup.visible else "[주의] 안 뜸", m.popup._main_label.text])
 
 
 ## 진짜 클릭 (누름 + 뗌, 창 좌표)

@@ -954,8 +954,8 @@ func _box_text(st, old: bool) -> Array:
 ## 박스에 보여야 할 글자 (pending { grade, lines })
 func _expect_text(st, b, pend: Dictionary) -> Array:
 	var out := [st.grade_name(pend["grade"])]
-	for op: String in pend["lines"]:
-		out.append(st.line_text(b, op, pend["grade"]))
+	for line in pend["lines"]:   # v11 C11: 줄 = { option, grade }
+		out.append(st.line_text(b, Setting.line_option(line), Setting.line_grade(line, pend["grade"])))
 	if pend["lines"].is_empty():
 		out.append(tr("SETTING_NO_LINES"))
 	return out
