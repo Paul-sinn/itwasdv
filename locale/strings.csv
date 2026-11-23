@@ -417,7 +417,6 @@ OFFICE_ROUTE_LOCKED,장거리는 엔진 +%d부터,Long haul opens at engine +%d
 TOWN_LONG_ONE,장거리 배송 중 · %d분 %d초,Long haul · back in %dm %ds
 TOWN_LONG_MANY,장거리 배송 중 %d대 · %d분 %d초,Long haul ×%d · first back in %dm %ds
 SETTING_PART_TURBO,터보,Turbo
-SETTING_OPT_LONG_SPEED,장거리 속도,Long-haul speed
 SETTING_LOCKED_AGENCY_STAR,%s · 대리점 + 엔진 +%d에 열려요,%s · opens with an agency + engine +%d
 SETTING_LONG_SPEED_NOTE,장거리 속도: 장거리 노선에서만 빨라져요,Long-haul speed: only works on the long-haul route
 SETTING_PART_SIDE_STEP,사이드 스텝,Side step
@@ -565,10 +564,8 @@ SETTINGS_SMALL_ON_TOP,항상 위,Always on top
 SETTINGS_WINDOW_SIZE,창 크기,Window size
 SETTINGS_SCALE,%d배,%dx
 SETTINGS_REDUCE_MOTION,움직임 줄이기,Reduce motion
-SETTING_OPT_LONG_FARE,장거리 운임,Long-haul fare
 SETTING_OPT_CITY_FARE,주택가 운임,City fare
 SETTING_OPT_CHAIN,연속 배송,Chain delivery
-SETTING_OPT_REST_PASS,휴게소 패스,Rest-stop pass
 SETTING_TAG_LONG,[장거리],[Long haul]
 SETTING_TAG_CITY,[주택가],[City]
 SETTING_CHAIN_NOTE,연속 배송: 확률로 옆집 것까지 한 번에 (주택가),Chain delivery: next door's parcel too (city)
