@@ -29,6 +29,9 @@
 ## --tuning (v11 U22): 튜닝숍 적재함 (레이싱, 줄마다 다른 등급 → 등급 아이콘 A·B·B)을 연 채 시작 → TUNING_ROLL초에 진짜 클릭 [돌리기] → 고르는 화면
 ##   (지금 쓰는 것·새로 나온 것 박스와 줄마다 등급 아이콘, 세 줄 전부 부품 등급이면 반짝임) → TUNING_ODDS초에 진짜 클릭 [?] → 확률 창 → TUNING_CLOSE초에 [닫기].
 ##   돌리기 돈은 시험 저장에 채움. 이때만 버튼 입력을 켜 둠 (마우스를 창 위에 두지 말 것)
+##   U23: [돌리기]는 특수 옵션 줄이 나오는 씨앗을 골라 굴림 (특수가 아직 안 뜨면 그대로) → 줄 하나씩 공개 (금색·회색, 셋째 줄 전 뜸) + 특수 줄에서 번쩍 →
+##   [?] 창 설명 (잡옵 짝·특수·나중에 뜨는 옵션) → TUNING_GRAD초에 꾸민 결과 (프로토 이동 속도 3줄)를 진짜 클릭으로 골라 졸업 축하 + 탭 금 테두리
+##   (graduation이 아직 빈 값이면 스티커 기록을 직접 넣음) → TUNING_DRIVE초에 [뒤로] 두 번 → 운전 화면 짐칸 옆 스티커. 14초 권장
 ## --persona (v11 U21): 큰 운전 화면에서 PERSONA_OPEN초에 진짜 F7 키 → "페르소나로 시작" 창 (data/debug_starts 목록) → PERSONA_PICK초에 진짜 클릭
 ##   (p1 7일째, 없으면 첫 버튼) → 그 저장으로 바뀌고 꺼 둔 동안 번 돈 창. 시험 저장·백업(test_rec_mine.json)은 끝나면 지움. 이때만 키·버튼 입력을 켜 둠
 ## --minigame·--ending·--guide·--tuning·--persona는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
@@ -74,8 +77,11 @@ const ENDING_DAYS := 63       ## 꾸민 걸린 날
 const GUIDE_PARCEL_WAIT := 3.5   ## --guide: 첫 배달을 기다리는 가장 긴 초
 const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그다음 진짜 클릭)
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
-const TUNING_ODDS := 4.5         ## [?]를 누르는 초
-const TUNING_CLOSE := 8.5        ## 확률 창 [닫기]를 누르는 초
+const TUNING_ODDS := 4.0         ## [?]를 누르는 초
+const TUNING_CLOSE := 7.0        ## 확률 창 [닫기]를 누르는 초
+const TUNING_GRAD := 8.0         ## U23 꾸민 졸업 결과 새 박스를 누르는 초
+const TUNING_DRIVE := 10.5       ## U23 [뒤로] 두 번 → 운전 화면 (짐칸 스티커)
+const TUNING_GRAD_LINES := [{ "option": "speed", "grade": 4 }, { "option": "speed", "grade": 4 }, { "option": "speed", "grade": 4 }]   ## 꾸민 졸업 줄 (다 프로토 = 반짝이)
 const TUNING_LINES := [["speed", 3], ["fuel_cut", 2], ["junk_radio", 2]]   ## 시작 줄 [옵션, 줄 등급] (적재함 레이싱 = 3)
 const PERSONA_OPEN := 1.0        ## --persona: F7을 누르는 초
 const PERSONA_PICK := 5.0        ## 날 버튼을 누르는 초
@@ -486,36 +492,96 @@ func _tuning_setup(m: Node) -> String:
 	if m.panel._open_tween != null and m.panel._open_tween.is_valid():
 		m.panel._open_tween.custom_step(1.0)
 	m.panel.show_tab("cargo_box")
-	if seconds < TUNING_CLOSE + 1.0:
-		print("[주의] --seconds %s초는 짧아서 확률 창 닫기까지 안 찍힐 수 있음 (10초 권장)" % seconds)
-	return ", 튜닝숍 적재함 레이싱 (%.1f초 [돌리기] → 고르는 화면, %.1f초 [?] 확률 창, %.1f초 [닫기], 녹화 중 마우스를 창 위에 두지 말 것)" % [TUNING_ROLL, TUNING_ODDS, TUNING_CLOSE]
+	if seconds < TUNING_DRIVE + 2.0:
+		print("[주의] --seconds %s초는 짧아서 운전 화면 스티커까지 안 찍힐 수 있음 (14초 권장)" % seconds)
+	return ", 튜닝숍 적재함 레이싱 (%.1f초 [돌리기] → 줄 하나씩 → 고르는 화면, %.1f초 [?] 확률 창, %.1f초 [닫기], %.1f초 꾸민 졸업 결과 고르기, %.1f초 운전 화면 스티커, 녹화 중 마우스를 창 위에 두지 말 것)" % [
+			TUNING_ROLL, TUNING_ODDS, TUNING_CLOSE, TUNING_GRAD, TUNING_DRIVE]
 
 
 ## --tuning: TUNING_ROLL초 진짜 클릭 [돌리기] → 뜸 → 고르는 화면 (아이콘 글자 찍음) → TUNING_ODDS초 [?] → TUNING_CLOSE초 [닫기]. 녹화 루프와 같이 돎
 func _tuning_show(m: Node) -> void:
 	var st = m.panel.setting
 	await _wait(TUNING_ROLL)
+	Engine.time_scale = 0.0   # 뜸 동안 진행 멈춤 → m.rng를 돌리기만 씀 (--garage와 같은 길)
+	await process_frame
+	if not _seed_special(m):
+		print("[주의] 특수 옵션 줄이 나오는 씨앗을 못 찾음 (특수가 아직 안 뜸?) → 그대로 굴림")
 	_tap(st.roll_button.get_global_rect().get_center())
 	await process_frame
 	while m.rolling:
 		await process_frame
+	Engine.time_scale = 1.0
 	await process_frame
 	var pend = m.state.truck(0).part("cargo_box")["pending"]
-	print("돌림 (%.1f초쯤, 프레임 %d쯤): 고르는 화면 %s, 지금 %s %s / 새 것 %s %s, 반짝임 %d번" % [_now_s(), floori(_now_s() / every),
+	print("돌림 (%.1f초쯤, 프레임 %d쯤): 고르는 화면 %s, 지금 %s %s / 새 것 %s %s, 줄 공개 ms %s, 특수 번쩍 %d번, 반짝임 %d번" % [_now_s(), floori(_now_s() / every),
 			"뜸" if st._choose.visible else "[주의] 안 뜸", st.icons[st._old_grade].text, _icon_texts(st, st._old_lines), st.icons[st._new_grade].text,
-			_icon_texts(st, st._new_lines), st.sparkles_shown])
+			_icon_texts(st, st._new_lines), st.revealed.map(func(x): return x - st.revealed[0]) if not st.revealed.is_empty() else [], m.specials_flashed, st.sparkles_shown])
+	print("    새 줄: %s" % [_line_texts(st._new_lines)])
 	if pend == null:
 		print("[주의] 돌린 결과가 없음 (돈·잠김?)")
 	await _wait(TUNING_ODDS - _now_s())
 	_tap(st.odds_button.get_global_rect().get_center())
 	await process_frame
 	await process_frame
-	print("확률 창 %s (%.1f초쯤, 프레임 %d쯤): %s / %s / %s" % ["뜸" if m.odds.visible else "[주의] 안 뜸", _now_s(), floori(_now_s() / every), m.odds.title.text,
-			m.odds.up_label.text, m.odds.line_rows.filter(func(l): return l.visible).map(func(l): return l.text)])
+	print("확률 창 %s (%.1f초쯤, 프레임 %d쯤): %s / %s / %s / 설명 %s" % ["뜸" if m.odds.visible else "[주의] 안 뜸", _now_s(), floori(_now_s() / every), m.odds.title.text,
+			m.odds.up_label.text, m.odds.line_rows.filter(func(l): return l.visible).map(func(l): return l.text), m.odds.notes.text.replace("
+", " / ")])
 	await _wait(TUNING_CLOSE - _now_s())
 	_tap(m.odds.close_button.get_global_rect().get_center())
 	await process_frame
 	print("[닫기] (%.1f초쯤, 프레임 %d쯤) → 창 %s" % [_now_s(), floori(_now_s() / every), "닫힘" if not m.odds.visible else "[주의] 그대로"])
+	# U23 졸업: 꾸민 결과 (프로토 이동 속도 3줄) → 진짜 클릭으로 새 것 고르기 → 축하 + 탭 금 테두리
+	await _wait(TUNING_GRAD - 0.6 - _now_s())
+	var t = m.state.truck(0)
+	var p: Dictionary = t.part("cargo_box")
+	p["grade"] = 4
+	p["pending"] = _fake_pending(m.balance, t, "cargo_box", 4, TUNING_GRAD_LINES.duplicate(true))
+	await _wait(TUNING_GRAD - _now_s())
+	_tap(st.new_box.get_global_rect().get_center())
+	await process_frame
+	await process_frame
+	if t.stickers.is_empty():   # graduation이 아직 껍데기 (C13 ① 전) → 그리기만 보이게 기록을 직접
+		t.stickers = [{ "part": "cargo_box", "kind": "speed3", "perfect": true }, { "part": "cargo_box", "kind": "junk3", "perfect": false }]
+		print("[주의] 졸업 기록이 안 생김 (Setting.graduation 껍데기?) → 스티커 기록을 직접 넣음")
+	print("졸업 (%.1f초쯤, 프레임 %d쯤): 한마디 '%s', 축하 %s, 탭 테두리 %s, 스티커 %s" % [_now_s(), floori(_now_s() / every), st.result_text(), m.graduations_shown,
+			st._grad_frame(st.part_buttons["cargo_box"]).visible, t.stickers])
+	await _wait(TUNING_DRIVE - _now_s())
+	m.back_button.pressed.emit()   # 가게 → 마을
+	await _wait(0.4)
+	m.back_button.pressed.emit()   # 마을 → 운전 화면
+	await process_frame
+	await process_frame
+	var side = m.town.side
+	print("운전 화면 (%.1f초쯤, 프레임 %d쯤): 짐칸 스티커 %s" % [_now_s(), floori(_now_s() / every), side.stickers_shown if side != null else "[주의] 옆 화면 아님"])
+
+
+## U23 다음 세팅 돌리기(try_reroll)에 특수 옵션 줄이 나오는 씨앗을 m.rng에 (상태를 저장 묶음으로 복사해 미리 굴려 봄. 진짜 상태는 안 바뀜)
+func _seed_special(m: Node) -> bool:
+	var b = m.balance
+	var copy = Save.from_dict(Save.to_dict(m.state, 0), b).get("state")
+	if copy == null:
+		return false
+	var p0: Dictionary = m.state.truck(0).part("cargo_box")
+	var probe := RandomNumberGenerator.new()
+	for k in 20000:
+		var p: Dictionary = copy.truck(0).part("cargo_box")
+		p["grade"] = p0["grade"]
+		p["lines"] = p0["lines"].duplicate(true)
+		p["counters"] = p0["counters"].duplicate()
+		p["pending"] = null
+		copy.money = m.state.money
+		probe.seed = k
+		if not Setting.try_reroll(copy, b, 0, "cargo_box", probe)["ok"]:
+			return false
+		if p["pending"]["lines"].any(func(l): return Setting.is_special(b, Setting.line_option(l))):
+			m.rng.seed = k
+			return true
+	return false
+
+
+## 줄 상자 box의 보이는 줄 글자
+func _line_texts(box: Node) -> Array:
+	return box.get_children().filter(func(l): return l.visible).map(func(l): return l.text)
 
 
 ## 줄 상자 box의 보이는 줄마다 등급 아이콘 글자
@@ -630,3 +696,15 @@ func _first(m: Node, want: String, from: float) -> float:
 		c += 0.01
 	t.lap_clock = keep
 	return out
+
+
+## U23 꾸민 고르는 중 결과: 졸업 판정(pending["graduation"], 진짜 돌리기는 try_roll이 넣음)도 Setting.graduation으로 채움 (잠깐 그 줄을 지금 줄로 놓고 판정 → 되돌림)
+func _fake_pending(b, t, part: String, grade: int, lines: Array) -> Dictionary:
+	var p: Dictionary = t.part(part)
+	var keep := [p["grade"], p["lines"]]
+	p["grade"] = grade
+	p["lines"] = lines
+	var g: Dictionary = Setting.graduation(b, t, part)
+	p["grade"] = keep[0]
+	p["lines"] = keep[1]
+	return { "grade": grade, "lines": lines, "graduation": g }

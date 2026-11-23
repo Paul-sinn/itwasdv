@@ -33,9 +33,13 @@ const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
 const TEST_SAVE := "user://test_town_setting.json"
 const TEST_SETTINGS := "user://test_setting_settings.cfg"
 const RICH := 1000000000   ## 돌리기에 넉넉한 돈
+## 캔버스 안 확인용 가장 긴 줄 (U23: 노선 꼬리표 + 값 + 실제 수익, 긴 잡옵 이름)
+const LONG_LINES_OLD := [{ "option": "city_fare", "grade": 3 }, { "option": "junk_scent", "grade": 2 }, { "option": "maint_cut", "grade": 2 }]
+const LONG_LINES_NEW := [{ "option": "city_fare", "grade": 4 }, { "option": "fuel_cut", "grade": 3 }, { "option": "junk_radio", "grade": 3 }]
 ## 돌리기 결과를 고정 (④가 운에 달리지 않게: 이 seed면 등급업 전에 천장 +1을 2번 넘게 봄)
 const SEED := 20261113
 
@@ -183,6 +187,10 @@ func _run() -> void:
 	var ceil_ok := true
 	var steps := 0
 	var upgraded := false
+	# 순정은 천장이 없음 (setting.ceiling 0 = 확률로만) → 스트리트에서 천장 3번 앞부터
+	cp["grade"] = 1
+	cp["counters"][1] = Setting.ceiling(b, 1) - 3
+	await _frames(2)
 	for i in Setting.ceiling(b, cp["grade"]) + 2:
 		var g: int = cp["grade"]
 		var n: int = cp["counters"][g]
@@ -203,14 +211,15 @@ func _run() -> void:
 		_click(st.old_box.get_global_rect().get_center())
 		await _frames(3)
 	# 천장 도달: ECU 순정 카운터를 천장 바로 앞으로 두고 돌리면 무조건 등급업 + "천장 도달" 알림
-	t.part("ecu")["counters"][0] = Setting.ceiling(b, 0) - 1
+	t.part("ecu")["grade"] = 1   # 순정은 천장 없음
+	t.part("ecu")["counters"][1] = Setting.ceiling(b, 1) - 1
 	_click(ecu_btn.get_global_rect().get_center())
 	await _frames(3)
 	_click(st.roll_button.get_global_rect().get_center())
 	await _until_rolled(m)
 	await _frames(3)
 	var pity_text: String = st.result_text()
-	_report(ceil_ok and steps >= 2 and upgraded and pity_text == tr("SETTING_RESULT_PITY") % [st.grade_name(0), st.grade_name(1)],
+	_report(ceil_ok and steps >= 2 and upgraded and pity_text == tr("SETTING_RESULT_PITY") % [st.grade_name(1), st.grade_name(2)],
 			"④ 천장 숫자가 돌릴 때마다 +1 (%d번 확인, 2번 이상이어야 함), 등급업 뒤 새 등급 기준으로, 천장 도달 알림 '%s'" % [steps, pity_text])
 
 	# ⑦ 고르는 화면(ECU)에서 껐다 켜도 다시 뜸
@@ -226,25 +235,30 @@ func _run() -> void:
 	_click(st.new_box.get_global_rect().get_center())
 	await _frames(3)
 
-	# ⑪ 잡옵 줄: 수치 없이 이름만, 회색
+	# ⑪ 잡옵 줄: 수치 없이 이름만. U23 줄 색 = 부품 등급 줄 금색 / 아래 줄 회색 (잡옵이어도 같은 규칙)
 	var c2: Dictionary = t.part("cargo_box")
 	c2["grade"] = 1
-	c2["lines"] = ["junk_cupholder", "speed"]
+	c2["lines"] = [{ "option": "speed", "grade": 1 }, { "option": "junk_cupholder", "grade": 0 }, { "option": "junk_cupholder", "grade": 1 }]
 	c2["pending"] = null
 	_click(st.part_buttons["cargo_box"].get_global_rect().get_center())
 	await _frames(3)
-	var junk: Label = st._lines.get_child(0)
-	var speed: Label = st._lines.get_child(1)
-	_report(junk.text == tr("SETTING_OPT_JUNK_CUPHOLDER") and junk.get_theme_color("font_color") == Feel.COLOR_SETTING_JUNK
-			and speed.text == "이동 속도 +%s" % Fmt.percent(Setting.option_value(b, "speed", 1)) and speed.get_theme_color("font_color") != Feel.COLOR_SETTING_JUNK,
-			"⑪ 잡옵 줄은 '%s'(회색), 보통 줄은 '%s'" % [junk.text, speed.text])
+	var speed: Label = st._lines.get_child(0)
+	var junk: Label = st._lines.get_child(1)
+	var junk_top: Label = st._lines.get_child(2)
+	_report(junk.text.begins_with(tr("SETTING_OPT_JUNK_CUPHOLDER")) and junk.text == _want_line(st, b, c2["lines"][1], 1) and junk.get_theme_color("font_color") == Feel.COLOR_SETTING_LINE_LOW
+			and junk_top.get_theme_color("font_color") == Feel.COLOR_SETTING_LINE_TOP and junk_top.text == _want_line(st, b, c2["lines"][2], 1)
+			and speed.text.begins_with("이동 속도 +%s" % Fmt.percent(Setting.option_value(b, "speed", 1))) and speed.text == _want_line(st, b, c2["lines"][0], 1)
+			and speed.get_theme_color("font_color") == Feel.COLOR_SETTING_LINE_TOP,
+			"⑪ U23 줄 색: 부품 등급 줄 '%s'·'%s' 금색, 아래 줄 '%s' 회색 (잡옵은 이름만 + 실제 수익)" % [speed.text, junk_top.text, junk.text])
 
 	await _u22(m, b)
+	await _u23_reveal(m)
+	await _u23_more(m, b)
 
 	# 고르는 화면이 가장 길 때(레이싱 3줄 → 프로토타입 3줄, 긴 이름) 여러 창 크기에서 차고가 캔버스 안
 	c2["grade"] = 3
-	c2["lines"] = ["junk_scent", "junk_radio", "fuel_cut"]
-	c2["pending"] = { "grade": 4, "lines": ["junk_scent", "junk_radio", "junk_scent"] }
+	c2["lines"] = LONG_LINES_OLD
+	c2["pending"] = { "grade": 4, "lines": LONG_LINES_NEW }   # U23 가장 긴 줄 = 꼬리표 + 값 + (수익 +N.N%)
 	await _check_fits(m, "ko 고르는 화면")
 
 	# ⑨ 강화 칸: 퍼짐 확률 = chances_for (엔진 보호 3줄), 시간당 수입 = 세팅 반영
@@ -298,8 +312,8 @@ func _run() -> void:
 	await _frames(2)
 	var c3: Dictionary = m.state.truck(0).part("cargo_box")
 	c3["grade"] = 3
-	c3["lines"] = ["junk_scent", "junk_radio", "fuel_cut"]
-	c3["pending"] = { "grade": 4, "lines": ["junk_scent", "junk_radio", "junk_scent"] }
+	c3["lines"] = LONG_LINES_OLD
+	c3["pending"] = { "grade": 4, "lines": LONG_LINES_NEW }
 	await _check_fits(m, "en 고르는 화면")
 	await _close(m)
 
@@ -333,9 +347,16 @@ func _shown_ok(st, b: Balance, grade: int, lines: Array) -> bool:
 	if not st._grade.text.contains(st.grade_name(grade)):
 		return false
 	for i in lines.size():
-		if st._lines.get_child(i).text != st.line_text(b, Setting.line_option(lines[i]), Setting.line_grade(lines[i], grade)):
+		if st._lines.get_child(i).text != _want_line(st, b, lines[i], grade):
 			return false
 	return true
+
+
+## 줄 하나가 보여야 할 글자: 이름·값 (line_text) + U23 실제 수익 (line_income이 0이 아니면 " (수익 +N.N%)"). 지금 [세팅] 칸 트럭·부품 기준
+func _want_line(st, b: Balance, line, grade: int) -> String:
+	var text: String = st.line_text(b, Setting.line_option(line), Setting.line_grade(line, grade))
+	var v := Setting.line_income(b, st._s, st.truck, st.selected, line)
+	return text if v == 0.0 else text + " " + SettingTab.income_text(v)
 
 
 # ---------------- v11 U22 ----------------
@@ -414,6 +435,182 @@ func _u22(m: Node, b: Balance) -> void:
 		_click(st.old_box.get_global_rect().get_center())
 		await _frames(2)
 	_report(spark_bad.is_empty() and seen[true] > 0 and seen[false] > 0, "U22 ③ 세 줄이 전부 부품 등급일 때만 반짝임 (전부 %d번 / 아님 %d번) %s" % [seen[true], seen[false], spark_bad.slice(0, 3)])
+
+
+## U23 ① 줄 하나씩 공개: 돌린 직후 새 박스 줄이 0 → 1 → 2 → 3줄, 셋째 줄 전 사이가 더 김, 공개 중엔 [돌리기]·박스 안 눌림.
+## 움직임 줄이기면 한 번에. 진짜 클릭
+func _u23_reveal(m: Node) -> void:
+	var st = m.panel.setting
+	var cp: Dictionary = m.state.truck(0).part("cargo_box")
+	var keep = Prefs.get_value("ui/reduce_motion")
+	var gaps := {}
+	var bad := []
+	for reduce: bool in [false, true]:
+		Prefs.set_value("ui/reduce_motion", reduce)
+		cp["grade"] = 3
+		cp["pending"] = null
+		m.state.money = RICH
+		m.suspense_scale = 1.0
+		await _frames(2)
+		_click(st.roll_button.get_global_rect().get_center())
+		var counts := []   # 프레임마다 새 박스에 보이는(투명 아닌) 줄 수
+		var clicked := false
+		while m.rolling:
+			await _frames(1)
+			if cp["pending"] == null:
+				continue
+			var n: int = st._new_lines.get_children().filter(func(l): return l.visible and l.modulate.a > 0.5).size()
+			if counts.is_empty() or counts[-1] != n:
+				counts.append(n)
+			if st.is_revealing() and not clicked:   # 공개 중 [돌리기]·새 박스 누르기 → 아무 일 없음
+				clicked = true
+				if not st.roll_button.disabled:
+					bad.append("공개 중 [돌리기] 켜짐")
+				_click(st.new_box.get_global_rect().get_center())
+				await _frames(2)
+				if cp["pending"] == null:
+					bad.append("공개 중 박스가 눌림")
+		await _frames(1)   # 마지막 줄이 나온 프레임에 rolling이 끝나서 한 번 더
+		var last: int = st._new_lines.get_children().filter(func(l): return l.visible and l.modulate.a > 0.5).size()
+		if counts.is_empty() or counts[-1] != last:
+			counts.append(last)
+		var t: Array = st.revealed
+		gaps[reduce] = [t[1] - t[0], t[2] - t[1]] if t.size() == 3 else []
+		if not reduce and (counts != [0, 1, 2, 3] or gaps[reduce].is_empty() or gaps[reduce][1] <= gaps[reduce][0] or not clicked):
+			bad.append("공개 줄 수 %s, 사이 ms %s" % [counts, gaps[reduce]])
+		if reduce and (counts.is_empty() or counts[0] != 3):
+			bad.append("움직임 줄이기: 줄 수 %s" % [counts])
+		_click(st.old_box.get_global_rect().get_center())
+		await _frames(2)
+	Prefs.set_value("ui/reduce_motion", keep)
+	m.suspense_scale = 0.1
+	_report(bad.is_empty(), "U23 ① 줄 하나씩 공개: 새 박스 0→1→2→3줄, 둘째·셋째 줄 전 사이 %s ms (셋째 전이 더 김), 공개 중 [돌리기]·박스 안 눌림, 움직임 줄이기면 한 번에 %s" % [gaps.get(false), bad])
+
+
+## U23 ② 특수 옵션 번쩍 ④ 줄 옆 실제 수익 ⑤ [?] 창 설명 ③ 졸업 축하·탭 테두리·트럭 스티커 (진짜 클릭. 끝나면 다시 [세팅] 칸)
+## 규칙이 아직 껍데기면(C13 ① 전: 특수가 안 뜸 / graduation이 빈 값) 그 줄은 [보류]로 찍고 넘어감
+func _u23_more(m: Node, b: Balance) -> void:
+	var st = m.panel.setting
+	var t = m.state.truck(0)
+	var cp: Dictionary = t.part("cargo_box")
+	var keep = Prefs.get_value("ui/reduce_motion")
+	Prefs.set_value("ui/reduce_motion", false)
+	m.suspense_scale = 0.1
+
+	# ② 레이싱 적재함을 돌려서 특수 줄이 나온 결과·안 나온 결과를 둘 다 볼 때까지: 번쩍 수 = 특수 줄 수, 번쩍 판이 켜짐
+	if not Setting.option_chances(b, "cargo_box", 3, m.state).keys().any(func(op): return Setting.is_special(b, op)):
+		print("[보류] U23 ② 특수 옵션 번쩍: 적재함 레이싱에 특수 옵션이 아직 안 뜸 (C13 ① 전)")
+	else:
+		var seen := { true: 0, false: 0 }
+		var flash_bad := []
+		for k in 1000:
+			if seen[true] > 0 and seen[false] > 0:
+				break
+			cp["grade"] = 3
+			cp["pending"] = null
+			m.state.money = RICH
+			await _frames(2)
+			var before: int = m.specials_flashed
+			_click(st.roll_button.get_global_rect().get_center())
+			await _until_rolled(m)
+			var lit: bool = m.panel._flash.color.a > 0.0
+			await _frames(2)
+			var n: int = cp["pending"]["lines"].filter(func(l): return Setting.is_special(b, Setting.line_option(l))).size()
+			seen[n > 0] += 1
+			if m.specials_flashed - before != n or (n > 0 and not lit):
+				flash_bad.append("%d번째: 줄 %s → 번쩍 %d번, 판 %s" % [k + 1, cp["pending"]["lines"], m.specials_flashed - before, lit])
+			_click(st.old_box.get_global_rect().get_center())
+			await _frames(2)
+		_report(flash_bad.is_empty() and seen[true] > 0 and seen[false] > 0,
+				"U23 ② 특수 옵션 줄이 나오면 가게 화면 번쩍 (특수 나옴 %d번 / 안 나옴 %d번) %s" % [seen[true], seen[false], flash_bad.slice(0, 3)])
+
+	# ④ 줄 옆 실제 수익: 줄마다 Setting.line_income이 0이 아니면 "(수익 +N.N%)"를 붙임 (지금 줄·고르는 두 박스)
+	cp["grade"] = 3
+	cp["lines"] = [{ "option": "fuel_cut", "grade": 3 }, { "option": "speed", "grade": 2 }, { "option": "junk_ride", "grade": 2 }]
+	cp["pending"] = null
+	await _frames(3)
+	var inc_bad := []
+	var with_income := 0
+	for i in cp["lines"].size():
+		var v := Setting.line_income(b, m.state, 0, "cargo_box", cp["lines"][i])
+		var want: String = st.line_text(b, Setting.line_option(cp["lines"][i]), Setting.line_grade(cp["lines"][i], 3)) + ("" if v == 0.0 else " " + SettingTab.income_text(v))
+		with_income += 1 if v != 0.0 else 0
+		if st._lines.get_child(i).text != want:
+			inc_bad.append("'%s' ≠ '%s'" % [st._lines.get_child(i).text, want])
+	if with_income == 0:
+		print("[보류] U23 ④ 줄 옆 실제 수익: line_income이 아직 다 0 (C13 ① 전). 글자는 0이면 안 붙는 것만 봄 %s" % [inc_bad])
+	_report(inc_bad.is_empty(), "U23 ④ 줄 옆 실제 수익 = line_income (0이 아닌 줄 %d개): %s %s" % [with_income, _line_texts(st._lines), inc_bad])
+
+	# ⑤ [?] 창 설명: 잡옵 짝 줄 (이 부품 잡옵 전부), 특수가 뜨면 특수 규칙 줄, 지금 단계에서 안 뜨는 옵션이 있으면 "…뜸" 줄
+	var keep_stage: int = m.state.company_stage
+	m.state.company_stage = 0
+	_click(st.odds_button.get_global_rect().get_center())
+	await _frames(3)
+	var o = m.odds
+	var chances := Setting.option_chances(b, "cargo_box", 3, m.state)
+	var note_bad := []
+	for op: String in chances:
+		if Setting.option_kind(b, op) == "junk" and not o.notes.text.contains("%s → %s" % [st.option_name(op), st.option_name(Setting.junk_pair(b, op))]):
+			note_bad.append("잡옵 %s 짝 없음" % op)
+	var has_special: bool = chances.keys().any(func(op): return Setting.is_special(b, op))
+	if has_special != o.notes.text.contains(tr("SETTING_ODDS_SPECIAL")):
+		note_bad.append("특수 규칙 줄 %s" % has_special)
+	var later: Array = Setting.option_chances(b, "cargo_box", 3).keys().filter(func(op): return not chances.has(op))
+	for op: String in later:
+		if not o.notes.text.contains(st.option_name(op)):
+			note_bad.append("나중에 뜨는 %s 없음" % op)
+	print("    [?] 창 설명: %s" % o.notes.text.replace("\n", " / "))
+	_report(o.notes.visible and note_bad.is_empty() and not o.notes.text.contains("SETTING_"),
+			"U23 ⑤ [?] 창 설명: 잡옵 짝·특수 규칙(%s)·나중에 뜨는 옵션 %s %s" % [has_special, later, note_bad])
+	_key(KEY_ESCAPE)
+	await _frames(2)
+
+	# ③ 졸업: 프로토 적재함 새 줄 = 이동 속도 3줄 (다 프로토) → 고르면 축하 (반짝이) + 탭 테두리, 잡옵 3줄 → 장난 스티커. 운전 화면 짐칸 옆 스티커
+	var speed3 := [{ "option": "speed", "grade": 4 }, { "option": "speed", "grade": 4 }, { "option": "speed", "grade": 4 }]
+	var junk3 := [{ "option": "junk_cupholder", "grade": 4 }, { "option": "junk_cupholder", "grade": 3 }, { "option": "junk_cupholder", "grade": 3 }]
+	var keep_lines: Array = cp["lines"]
+	cp["grade"] = 4
+	cp["lines"] = speed3
+	var rules_in: bool = Setting.graduation(b, t, "cargo_box")["kind"] == "speed3"
+	cp["lines"] = keep_lines
+	t.stickers = []
+	var frame: Panel = st._grad_frame(st.part_buttons["cargo_box"])
+	var grad_bad := []
+	var before_frame: bool = frame.visible
+	if not rules_in:   # 축하는 못 봄. 스티커 그리기·탭 테두리는 기록(TruckState.stickers)을 직접 넣어서 봄
+		print("[보류] U23 ③ 졸업 축하: Setting.graduation이 아직 빈 값 (C13 ① 전). 스티커·테두리는 기록을 직접 넣어 확인")
+		t.stickers = [{ "part": "cargo_box", "kind": "speed3", "perfect": true }, { "part": "cargo_box", "kind": "junk3", "perfect": false }]
+	else:
+		for want: Array in [[speed3, "speed3", true, "SETTING_GRAD_PERFECT"], [junk3, "junk3", false, "SETTING_GRAD_JUNK"]]:
+			cp["pending"] = _fake_pending(b, t, "cargo_box", 4, want[0])
+			await _frames(3)
+			var shown_before: int = m.graduations_shown.size()
+			_click(st.new_box.get_global_rect().get_center())
+			await _frames(3)
+			var got: Array = m.graduations_shown.slice(shown_before)
+			var text: String = tr(want[3]) % [st.part_name("cargo_box"), tr("SETTING_GRAD_" + String(want[1]).to_upper())]
+			if got.size() != 1 or got[0]["kind"] != want[1] or got[0]["perfect"] != want[2] or st.result_text() != text:
+				grad_bad.append("%s → 축하 %s, 한마디 '%s'" % [want[1], got, st.result_text()])
+	await _frames(2)
+	var ecu_frame: Panel = st._grad_frame(st.part_buttons["ecu"])
+	if before_frame or not frame.visible or ecu_frame.visible:
+		grad_bad.append("탭 테두리: 전 %s → 뒤 %s, ECU %s" % [before_frame, frame.visible, ecu_frame.visible])
+	# 운전 화면 짐칸 옆 (옆 화면일 때만)
+	var side = m.town.side
+	if side != null:
+		await Walk.to_drive(self, m)   # 가게 → 마을
+		_key(KEY_ESCAPE)   # 마을 → 운전
+		await _frames(3)
+		var drawn: Array = side.stickers_shown.map(func(x): return [x[0], x[1]])
+		if m.view != m.View.DRIVE or drawn != [["speed3", true], ["junk3", false]] or not side.stickers_shown.all(func(x): return side.truck_drawn.encloses(x[2])):
+			grad_bad.append("트럭 스티커 %s (트럭 %s, 화면 %s)" % [side.stickers_shown, side.truck_drawn, m.view])
+		print("    트럭 스티커: %s / 트럭 %s" % [side.stickers_shown, side.truck_drawn])
+		await Walk.open_setting(self, m)
+		await _frames(3)
+	_report(grad_bad.is_empty(), "U23 ③ 졸업%s: 적재함 탭 금 테두리 (ECU는 없음), 운전 화면 짐칸 옆 스티커 (반짝이·장난) %s" % [
+			" (이동 속도 3줄 다 프로토 → 반짝이 축하, 잡옵 3줄 → 장난 축하)" if rules_in else "", grad_bad])
+	m.state.company_stage = keep_stage
+	Prefs.set_value("ui/reduce_motion", keep)
 
 
 ## C11 ① (줄마다 등급 규칙)이 들어왔나: 둘째 줄에 한 단계 아래 등급이 나옴
@@ -529,3 +726,15 @@ func _check(ok: bool, what: String) -> void:
 	checks += 1
 	if not ok:
 		fails.append(what)
+
+
+## U23 꾸민 고르는 중 결과: 졸업 판정(pending["graduation"], 진짜 돌리기는 try_roll이 넣음)도 Setting.graduation으로 채움 (잠깐 그 줄을 지금 줄로 놓고 판정 → 되돌림)
+func _fake_pending(b, t, part: String, grade: int, lines: Array) -> Dictionary:
+	var p: Dictionary = t.part(part)
+	var keep := [p["grade"], p["lines"]]
+	p["grade"] = grade
+	p["lines"] = lines
+	var g: Dictionary = Setting.graduation(b, t, part)
+	p["grade"] = keep[0]
+	p["lines"] = keep[1]
+	return { "grade": grade, "lines": lines, "graduation": g }

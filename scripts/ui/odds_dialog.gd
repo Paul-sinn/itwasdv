@@ -1,6 +1,8 @@
 ## v11 U22 세팅 [?] 확률 창 (튜닝숍 [돌리기] 옆 [?] → 큰 화면 가운데):
 ##   제목 "적재함 · 스트리트 확률" / 등급업 확률 · 천장 (SettingTab.up_text = 칸에 보이는 것과 같은 글) /
 ##   줄마다 등급 (Setting.line_grade_chances: "첫째 줄: 스트리트 100%") / 한 줄에 나오는 옵션과 확률 (Setting.option_chances, 두 칸 표) / [닫기]
+## U23: 표 아래 설명 줄 (notes): 잡옵 = 짝 옵션의 쬐끔짜리 효과 (Setting.junk_pair), 특수 옵션 규칙·효과 (Setting.is_special, 특수 행은 특수 색),
+##   나중에 뜨는 옵션 (지금 단계에선 option_chances에 없고 단계 없이 부르면 있는 것: 대리점·도시)
 ## 숫자는 전부 계산 함수에서 읽음 (여기서 셈 안 함). 버튼은 신호만
 extends PanelContainer
 
@@ -18,6 +20,7 @@ var up_label: Label
 var line_rows: Array[Label] = []      ## 줄마다 등급 (줄 순서)
 var option_names: Array[Label] = []   ## 옵션 표 왼쪽 (option_chances 순서)
 var option_chances: Array[Label] = [] ## 옵션 표 오른쪽 "12%"
+var notes: Label                      ## U23 표 아래 설명 (잡옵·특수·나중에 뜨는 옵션, 줄마다 하나)
 var close_button: Button
 
 var _style: StyleBoxFlat
@@ -46,6 +49,7 @@ func _ready() -> void:
 	_grid = GridContainer.new()
 	_grid.columns = 2
 	_box.add_child(_grid)
+	notes = _label(_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	close_button = Button.new()
 	close_button.focus_mode = Control.FOCUS_NONE
 	_font_sizes[close_button] = Feel.PANEL_BUTTON_SIZE
@@ -77,13 +81,41 @@ func open(b: Balance, s: GameState, truck: int, part: String) -> void:
 		option_chances[i].visible = shown
 		if not shown:
 			continue
-		var junk := Setting.option_kind(b, ops[i]) == "junk"
+		var kind := Setting.option_kind(b, ops[i])
 		option_names[i].text = tr("SETTING_OPT_" + String(ops[i]).to_upper())
 		option_chances[i].text = Fmt.percent(chances[ops[i]])
 		for l: Label in [option_names[i], option_chances[i]]:
-			l.add_theme_color_override("font_color", Feel.COLOR_SETTING_JUNK if junk else Feel.COLOR_TEXT)
+			l.add_theme_color_override("font_color", Feel.COLOR_SETTING_JUNK if kind == "junk" else (Feel.COLOR_SETTING_SPECIAL if kind == "special" else Feel.COLOR_TEXT))
+	notes.text = "
+".join(_notes(b, s, part, grade, chances))
+	notes.visible = notes.text != ""
 	set_ui_scale(_scale)
 	visible = true
+
+
+## U23 설명 줄들: 잡옵 짝, 특수 규칙 + 효과 한 줄씩, 나중에 뜨는 옵션 (단계마다)
+func _notes(b: Balance, s: GameState, part: String, grade: int, chances: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	var pairs := PackedStringArray()
+	var specials := PackedStringArray()
+	for op: String in chances:
+		if Setting.option_kind(b, op) == "junk":
+			pairs.append("%s → %s" % [tr("SETTING_OPT_" + op.to_upper()), tr("SETTING_OPT_" + Setting.junk_pair(b, op).to_upper())])
+		elif Setting.is_special(b, op):
+			specials.append(tr("SETTING_SPECIAL_DESC_" + op.to_upper()))
+	if not pairs.is_empty():
+		out.append(tr("SETTING_ODDS_JUNK") % ", ".join(pairs))
+	if not specials.is_empty():
+		out.append(tr("SETTING_ODDS_SPECIAL"))
+		out.append_array(specials)
+	var later := {}   # 회사 단계 → 그때 뜨는 옵션 이름들 (단계 없이 부르면 있고 지금은 없는 것)
+	for op: String in Setting.option_chances(b, part, grade):
+		var after: int = b.setting_options[op]["after"]
+		if not chances.has(op) and after > s.company_stage:
+			later[after] = later.get(after, PackedStringArray()) + PackedStringArray([tr("SETTING_OPT_" + op.to_upper())])
+	for after: int in later:
+		out.append(tr("SETTING_ODDS_LATER_%d" % after) % ", ".join(later[after]))
+	return out
 
 
 ## 줄마다 등급 확률 (부품 등급 grade): "첫째 줄: 스트리트 100%" / "둘째 줄: 스트리트 15% · 순정 85%"

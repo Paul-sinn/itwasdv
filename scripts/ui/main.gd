@@ -157,6 +157,8 @@ var guide: Guide             ## v11 U19 처음 10분 안내 (큰 화면 위, 클
 var guide_village := false   ## 처음 안내 "마을로 가기"를 했나 (마을 화면을 한 번 보면 true, 설정 파일)
 var persona: PersonaDialog   ## v11 U21 디버그 F7 "페르소나로 시작" 창 (큰 화면 가운데)
 var odds: OddsDialog         ## v11 U22 세팅 [?] 확률 창 (큰 화면 가운데)
+var specials_flashed := 0    ## v11 U23 특수 옵션 줄이 나와 번쩍인 수 (확인용)
+var graduations_shown: Array = []   ## v11 U23 축하를 띄운 졸업 스티커 (확인용)
 var debug_starts_dir := "res://data/debug_starts/"   ## U21 시작 저장 폴더 (확인 스크립트는 시험 폴더로 바꿈)
 var ending_pending := 0      ## 처음 1위가 됐는데 아직 축하·엔딩 창을 못 띄운 장 (0 = 없음. 작은 창이었음 → 큰 화면을 열 때). U20: 2 = 주택가 1위, 3 = 도시 1위
 ## 편지봉투를 연 방문 (_letter_key). 같은 방문이면 느낌표를 끔. 저장 안 함 (껐다 켜면 그날 느낌표가 한 번 더 뜸)
@@ -532,6 +534,8 @@ func _process(delta: float) -> void:
 			Trip.unload_left(balance, state, v), vt.boost_lap, incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
 			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_chain, vt.lap_clock, vt.lap_delay,
 			v == TRUCK and Trip.laps_to_fuel(balance, state) == 1)   # v11 U11: 이번 바퀴 끝에 주유 → 옆 화면 물류센터 앞 주유소
+	if town.side:   # v11 U23 보이는 트럭 짐칸 옆 졸업 스티커 (TruckState.stickers 차례)
+		town.side.stickers = vt.stickers.map(func(k): return [k["kind"], k["perfect"]])
 	_show_long()
 	_show_events(state.take_events())
 	town.set_hud(state.money, t.star, state.driver_level)
@@ -1263,11 +1267,33 @@ func _on_roll_pressed(part: String) -> void:
 		Quest.check(state, balance)
 		_save()   # 돌린 직후 저장 (고르기 전에 꺼도 다음에 고름)
 	panel.refresh(balance, state)
-	if r["ok"]:   # U22 세 줄이 전부 부품 등급이면 반짝임 (새 박스가 자리 잡은 뒤)
+	if r["ok"]:   # U23 새 박스 줄을 하나씩 → U22 세 줄이 전부 부품 등급이면 반짝임 (다 나온 뒤)
 		var pend: Dictionary = state.truck(i).part(part)["pending"]
+		await panel.setting.reveal_lines(pend["lines"].size(), suspense_scale, _on_line_revealed.bind(pend))
 		if SettingTab.all_top(pend["lines"], pend["grade"]):
 			panel.setting.sparkle()
 	rolling = false
+
+
+## U23 새 줄 하나가 보인 순간: 특수 옵션이면 가게 화면 번쩍 + 소리 자리
+func _on_line_revealed(i: int, pend: Dictionary) -> void:
+	if not Setting.is_special(balance, Setting.line_option(pend["lines"][i])):
+		return
+	specials_flashed += 1
+	panel.flash(Feel.COLOR_SETTING_SPECIAL_FLASH, Feel.SETTING_SPECIAL_FLASH_SECONDS)
+	# 소리 자리: 특수 옵션 뜸 (소리는 음원이 생기면 여기서)
+
+
+## U23 졸업: 고른 뒤 트럭 i의 스티커가 새로 생겼거나 perfect가 됐으면 축하 (가게 대화창 한마디 + 금색 번쩍). before = 고르기 전 stickers 복사
+func _celebrate_graduation(i: int, part: String, before: Array) -> void:
+	for k: Dictionary in state.truck(i).stickers:
+		if k["part"] != part or before.has(k):
+			continue
+		graduations_shown.append(k.duplicate())
+		var key := "SETTING_GRAD_JUNK" if k["kind"] == "junk3" else ("SETTING_GRAD_PERFECT" if k["perfect"] else "SETTING_GRAD")
+		panel.setting.show_graduation(tr(key) % [panel.setting.part_name(part), tr("SETTING_GRAD_" + String(k["kind"]).to_upper())])
+		panel.flash(Feel.COLOR_SETTING_GRAD_FLASH, Feel.SETTING_SPECIAL_FLASH_SECONDS)
+		return
 
 
 ## 예전 것 / 새 것 고르기 → 저장
@@ -1275,8 +1301,10 @@ func _on_choose_pressed(part: String, take_new: bool) -> void:
 	var i := panel.truck
 	if rolling or state.truck(i).part(part)["pending"] == null:
 		return
+	var stickers_before: Array = state.truck(i).stickers.duplicate(true)
 	Setting.choose(state, i, part, take_new)
 	panel.setting.show_choice(take_new)
+	_celebrate_graduation(i, part, stickers_before)   # U23 (졸업 기록은 Setting이 고를 때 남김)
 	Quest.check(state, balance)   # 새 것을 고르면 등급이 바뀜 (세팅 등급 할 일)
 	_save()   # 고른 직후 저장
 	panel.refresh(balance, state)

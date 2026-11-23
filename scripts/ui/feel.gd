@@ -388,6 +388,17 @@ const SETTING_SPARKLE_SECONDS := 0.7   ## 반짝임 커졌다 사라지는 진�
 const COLOR_SETTING_SPARKLE := Color(1.0, 0.97, 0.75)
 const SETTING_ODDS_WIDTH := 320.0      ## U22 [?] 확률 창 폭 (v0 패널 기준)
 const COLOR_SETTING_BOX_BG := Color(1, 1, 1, 0.04)   ## U9 고르는 박스 바탕 (테두리는 패널 테두리 색, 마우스를 올리면 COLOR_STAR)
+## v11 U23 줄 하나씩 공개 (돌린 직후 새 박스. 움직임 줄이기면 바로 다). 초는 진짜 시간 × main.suspense_scale [초안]
+const SETTING_REVEAL_STEP := 0.25      ## 줄 하나 나오는 사이
+const SETTING_REVEAL_PAUSE := 0.45     ## 셋째 줄 전에 더 뜸
+const COLOR_SETTING_LINE_TOP := Color(1.00, 0.84, 0.35)   ## U23 부품 등급과 같은 줄 (금색)
+const COLOR_SETTING_LINE_LOW := Color(0.62, 0.64, 0.68)   ## U23 한 단계 아래 줄 (회색)
+const COLOR_SETTING_SPECIAL_FLASH := Color(1, 1, 1, 0.7)  ## U23 특수 옵션이 뜬 순간 가게 화면 번쩍 (처음 밝기)
+const COLOR_SETTING_SPECIAL := Color(0.86, 0.60, 1.00)   ## U23 [?] 확률 창 특수 옵션 행
+const SETTING_SPECIAL_FLASH_SECONDS := 0.6
+const COLOR_SETTING_GRAD_FLASH := Color(1.00, 0.82, 0.25, 0.6)   ## U23 졸업 축하 번쩍 (금색)
+const COLOR_SETTING_GRAD_BORDER := Color(1.00, 0.82, 0.25)      ## U23 졸업한 부품 탭 버튼 테두리 (외형 업그레이드 자리, 그림은 나중)
+const SETTING_GRAD_BORDER := 2.0                                ## 그 테두리 두께 (v0 패널 기준)
 
 # --- v5: 기사 레벨·다음 할 일·물류센터 ---
 const QUEST_FONT_SIZE := 10              ## 큰 운전 화면 "다음 할 일" 줄 글자
@@ -728,6 +739,16 @@ const COMPANY_COLORS := { -1: Color(0.95, 0.60, 0.20), 0: Color(0.40, 0.62, 0.36
 const COLOR_COMPANY_OTHER := Color(0.55, 0.55, 0.60)
 ## 로고 자리 (도형 트럭·포스터 그림이 없을 때, 그림 안 [x, y, w, h]. 그림은 manifest <그림>.logo). 로고는 이 안 가운데에 정수배 (안 들어가면 1/2, 1/3…), 늘 nearest
 const SIDE_SHAPE_TRUCK_LOGO := Rect2(6, 4, 30, 24)   ## 도형 트럭 짐칸 (그림은 manifest singles truck.logo·rival_truck.logo)
+## v11 U23 졸업 스티커 (트럭 짐칸 옆 로고 자리 양 옆, 캔버스 칸). 그림은 아트 때 [초안]
+const SIDE_STICKER_SIZE := 5.0
+const SIDE_STICKER_GAP := 2.0
+const COLOR_STICKER_EDGE := Color(0.12, 0.12, 0.14)   ## 스티커 테두리 (perfect가 아니면)
+const COLOR_STICKER_GOLD := Color(1.00, 0.82, 0.25)   ## perfect (세 줄 다 프로토) 테두리
+const STICKER_TWINKLE_SECONDS := 0.8                   ## perfect 반짝이 점 깜빡임 한 번 (진짜 초)
+const STICKER_COLORS := {   ## Setting.graduation 종류 → 스티커 안 색
+	"speed3": Color(0.35, 0.75, 1.00), "own3": Color(0.45, 0.90, 0.50), "special_speed2": Color(0.80, 0.50, 1.00),
+	"build": Color(1.00, 0.60, 0.25), "junk3": Color(1.00, 0.62, 0.80),
+}
 ## 2번 마을 게시판 (manifest v2_row_4 "board"가 없을 때 = 그림 없는 도형 조각, 조각 안 x·캔버스 y [x, y, w, h])
 const SIDE_BOARD := { "v2_row_4": Rect2(258, 128, 32, 32) }
 const SIDE_POSTER_SHAPES := { "poster_small": Vector2(14, 12), "poster_big": Vector2(20, 18) }   ## 포스터 그림이 없을 때 (원본 × 0.2871)

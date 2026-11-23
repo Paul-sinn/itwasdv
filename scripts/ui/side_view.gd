@@ -104,6 +104,8 @@ var sign_board := Rect2()      ## 화면 속 표지판 초록 판 (캔버스, �
 var sign_village := -1         ## 그 표지판이 알리는 다음 마을 (SIDE_VILLAGES 번호)
 var posters_shown: Array = []  ## 게시판 포스터 [회사, 그림 이름, Rect2], 그린 순서 (뒤가 위) (확인)
 var logos_shown: Array = []    ## 로고 [회사, Rect2, 그림 경로 또는 "color"] (확인)
+var stickers: Array = []       ## U23 졸업 스티커 (보이는 트럭 TruckState.stickers 차례, main이 넣음) [졸업 종류, perfect]
+var stickers_shown: Array = [] ## 이번 그림의 스티커 [종류, perfect, Rect2] (확인)
 var passers_shown: Array = []  ## 이번 그림의 지나가는 차 [그림 이름, Rect2, 바퀴 바닥 y, 뒤집음] (확인 ⑦)
 var _ours := 0.0         ## 우리 트럭 진짜 배수 (달릴 때만, 섰으면 0) → 지나가는 차 상대 빠르기
 var _rng := RandomNumberGenerator.new()   ## 지나가는 차 (연출용 난수, 게임 난수 아님)
@@ -741,6 +743,7 @@ func _draw() -> void:
 	caps_shown.clear()
 	posters_shown.clear()
 	logos_shown.clear()
+	stickers_shown.clear()
 	passers_shown.clear()
 	var fade := fade_now()
 	for layer: Array in Feel.SIDE_LAYERS:
@@ -1008,7 +1011,28 @@ func _draw_truck(r: Rect2, tint := Color.WHITE) -> void:
 		drawn["shape:truck"] = true
 	if tint == Color.WHITE:   # 화물칸 옆면에 우리 회사 로고
 		truck_drawn = r
-		_draw_logo(-1, _logo_spot(Feel.SIDE_TRUCK, r, false))
+		var spot := _logo_spot(Feel.SIDE_TRUCK, r, false)
+		_draw_logo(-1, spot)
+		_draw_stickers(spot)
+
+
+## U23 졸업 스티커: 로고 자리 양 옆 빈 칸에 작은 네모, 얻은 차례로 오른쪽 세로 줄 3칸 → 왼쪽 3칸. 그림은 나중 (아트 때)
+## 종류마다 색, junk3 = 장난 스티커 (분홍 + 눈 두 점), perfect = 금 테두리 + 반짝이 점 (움직임 줄이기면 안 깜빡임)
+## shortcut: 7번째부터는 안 그림 (트럭 하나 부품 5개라 드묾), 그림이 들어올 때 자리 다시
+func _draw_stickers(spot: Rect2) -> void:
+	var sz := Feel.SIDE_STICKER_SIZE
+	for slot in mini(stickers.size(), 6):
+		var s: Array = stickers[slot]
+		var x := spot.end.x - sz - 1.0 if slot < 3 else spot.position.x + 1.0
+		var r := Rect2(x, spot.position.y + 1.0 + (slot % 3) * (sz + Feel.SIDE_STICKER_GAP), sz, sz)
+		_rect(r, Feel.COLOR_STICKER_GOLD if s[1] else Feel.COLOR_STICKER_EDGE)
+		_rect(r.grow(-1.0), Feel.STICKER_COLORS.get(s[0], Feel.COLOR_STICKER_EDGE))
+		if s[0] == "junk3":   # 장난 스티커: 웃는 눈
+			_rect(Rect2(r.position + Vector2(1, 1), Vector2.ONE), Feel.COLOR_STICKER_EDGE)
+			_rect(Rect2(r.position + Vector2(sz - 2.0, 1), Vector2.ONE), Feel.COLOR_STICKER_EDGE)
+		if s[1] and (Prefs.get_value("ui/reduce_motion") or fmod(_t, Feel.STICKER_TWINKLE_SECONDS) < Feel.STICKER_TWINKLE_SECONDS / 2.0):
+			_rect(Rect2(r.end - Vector2(1, sz), Vector2.ONE), Feel.COLOR_SETTING_SPARKLE)   # 오른쪽 위 반짝이 점
+		stickers_shown.append([s[0], s[1], r])
 
 
 ## 옆모습 도형 트럭 (Truck.body_shapes + 바퀴 둘, r 안. flip = 왼쪽을 봄)
