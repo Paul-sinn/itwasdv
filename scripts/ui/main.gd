@@ -152,7 +152,7 @@ var minigame: MinigameDialog ## v11 U17 미니게임 창 (짐 싣기·지름길�
 var ending: EndingDialog     ## v11 U19 1장 엔딩 창 (큰 화면 가운데)
 var guide: Guide             ## v11 U19 처음 10분 안내 (큰 화면 위, 클릭은 그대로 아래로)
 var guide_village := false   ## 처음 안내 "마을로 가기"를 했나 (마을 화면을 한 번 보면 true, 설정 파일)
-var ending_pending := false  ## 처음 1위가 됐는데 아직 엔딩 창을 못 띄움 (작은 창이었음 → 큰 화면을 열 때)
+var ending_pending := 0      ## 처음 1위가 됐는데 아직 축하·엔딩 창을 못 띄운 장 (0 = 없음. 작은 창이었음 → 큰 화면을 열 때). U20: 2 = 주택가 1위, 3 = 도시 1위
 ## 편지봉투를 연 방문 (_letter_key). 같은 방문이면 느낌표를 끔. 저장 안 함 (껐다 켜면 그날 느낌표가 한 번 더 뜸)
 var _letter_read := ""
 var rng := RandomNumberGenerator.new()
@@ -277,6 +277,7 @@ func _ready() -> void:
 	panel.wrap.wear_pressed.connect(_on_wrap_wear_pressed)
 	panel.office.buy_pressed.connect(_on_helper_buy_pressed)
 	panel.office.route_pressed.connect(_on_route_pressed)
+	panel.office.advance_pressed.connect(_on_advance_pressed)
 	_open_pending_setting()
 
 	small_button = _top_button("SMALL_ESC", func(): screen.enter_small())
@@ -506,7 +507,7 @@ func _process(delta: float) -> void:
 	# U6: 다음에 설 곳이 다가오게 구간 진행·서는 곳 수·이번 바퀴 연속 배송 곳 (돌발 종류는 이번 바퀴에 걸렸을 때만: lap_delay > 0)
 	var v := town.view_truck
 	var vt := state.truck(v)
-	town.set_drive(Trip.route_id(state, v), Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
+	town.set_drive(Trip.route_id(state, v, balance), Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
 			Trip.unload_left(balance, state, v), vt.boost_lap, incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
 			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_chain, vt.lap_clock, vt.lap_delay,
 			v == TRUCK and Trip.laps_to_fuel(balance, state) == 1)   # v11 U11: 이번 바퀴 끝에 주유 → 옆 화면 물류센터 앞 주유소
@@ -548,7 +549,7 @@ func _process(delta: float) -> void:
 	route_button.visible = is_full() and view == View.DRIVE and Minigame.route_ready(state) and not minigame.visible
 	if minigame.visible:
 		_center(minigame)
-	if ending_pending and is_full() and not popup.visible:
+	if ending_pending > 0 and is_full() and not popup.visible:
 		_open_ending()
 	if ending.visible:
 		_center(ending)
@@ -562,7 +563,7 @@ func _process(delta: float) -> void:
 ## 트럭 i를 delta초 진행 (Trip.advance) → 배송 이벤트("+금액" = 내 돈으로 들어온 금액)를 운전 장면 그 트럭 위에 (보이는 트럭만 글자)
 func _advance_truck(i: int, delta: float) -> void:
 	var events := Trip.advance(state, balance, i, delta, rng)
-	if Trip.route_id(state, i) == "long":   # 장거리: 서는 곳마다 "+돈" 하나 (v9b: 한 곳 상자 5개 = 5건 몫)
+	if Trip.route_id(state, i, balance) == "long":   # 장거리: 서는 곳마다 "+돈" 하나 (v9b: 한 곳 상자 5개 = 5건 몫)
 		events = merge_stops(events)
 	var sprite: Truck = town.trucks[i]
 	sprite.boosting = state.truck(i).boost_lap
@@ -640,7 +641,7 @@ func _show_long() -> void:
 	var away := 0
 	var soonest := INF
 	for i in state.trucks.size():
-		if Trip.route_id(state, i) == "long" and Trip.lap_progress(balance, state, i) > 0.0:
+		if Trip.route_id(state, i, balance) == "long" and Trip.lap_progress(balance, state, i) > 0.0:
 			away += 1
 			soonest = minf(soonest, Trip.lap_seconds_left(balance, state, i))
 	town.set_long(away, soonest)
@@ -759,10 +760,16 @@ func _show_events(events: Array) -> void:
 			"agency_founded":   # 창업 할 일 끝 알림은 다음 Quest.check에서 따로
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_AGENCY") }
-			"rank_first":   # 시내 1위 (계산 쪽이 한 번만 보냄). v11 U19: 1장 엔딩 창 (작은 창이면 큰 화면을 열 때)
+			"rank_first", "chapter_first":   # 지금 장에서 처음 1위 (계산 쪽이 장마다 한 번). U20: 2장 = 주택가 1위 작은 축하, 3장 = 엔딩 창 (작은 창이면 큰 화면을 열 때).
+				# 옛 이름 rank_first (C9 ① 전)도 같이: 장 번호가 없으면 지금 장. 같은 장이 두 번 오면 한 번만
+				var k := clampi(e.get("chapter", Company.chapter(state)), 2, 3)
+				if ending_pending != k:
+					_notify(cur)
+					cur = { "head": func(): return tr("NOTICE_CHAPTER_FIRST_%d" % k) }
+					ending_pending = k
+			"chapter_advance":   # [도시 진출]을 누름 → 축하 알림 (새 라이벌 수 = 그 장 라이벌)
 				_notify(cur)
-				cur = { "head": func(): return tr("NOTICE_RANK_FIRST") }
-				ending_pending = true
+				cur = { "head": func(): return tr("NOTICE_CHAPTER_ADVANCE") % Company.rival_names(balance, state).size() }
 			"long_unlocked":   # 대리점 + 어느 트럭이 처음 +10 (계산 쪽이 한 번만 보냄)
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LONG_UNLOCKED") }
@@ -1003,15 +1010,16 @@ func _on_card_picked(i: int) -> void:
 
 # ---------------- 1장 엔딩·처음 안내 (v11 U19) ----------------
 
-## 1장 엔딩 값 (Company.ending { chapter, done, my_sales, top_rival_sales, days })
+## 엔딩 값 (Company.ending { chapter, done, my_sales, top_rival_sales, days, final_chapter })
 func ending_info() -> Dictionary:
 	return Company.ending(state, balance)
 
 
-## 엔딩 창 (처음 1위 뒤 큰 화면 / 물류센터 [기록] [1장 엔딩 다시 보기])
-func _open_ending() -> void:
-	ending_pending = false
-	ending.open(ending_info())
+## 축하·엔딩 창 (처음 1위 뒤 큰 화면 / 물류센터 [기록] [엔딩 다시 보기]). U20: k = 2면 주택가 1위 작은 축하 (막대 없음), 아니면 엔딩 (Company.ending)
+func _open_ending(k := 0) -> void:
+	k = k if k > 0 else ending_pending
+	ending_pending = 0
+	ending.open({} if k == 2 else ending_info(), 2 if k == 2 else 3)
 	_fit(ending)
 	if not is_full():
 		screen.enter_full()
@@ -1298,6 +1306,15 @@ func _on_helper_buy_pressed() -> void:
 	if Company.buy_helper(balance, state):
 		panel.office.refresh(balance, state)   # 새 줄을 만든 뒤 커지게
 		panel.office.show_bought(Company.helper_count(state))
+		panel.picture.bounce()
+		Quest.check(state, balance)
+		_save()
+	panel.refresh(balance, state)
+
+
+## U20 사무실 [도시 진출] → 확인 칸 [진출하기] → Company.advance (못 하면 그대로) → 다음 할 일 바로 확인 → 저장. 축하는 chapter_advance 알림
+func _on_advance_pressed() -> void:
+	if Company.advance(balance, state):
 		panel.picture.bounce()
 		Quest.check(state, balance)
 		_save()

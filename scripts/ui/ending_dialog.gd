@@ -2,6 +2,8 @@
 ##   "시내 1위 대리점!" / 한 줄 설명 / 우리 시간당 매출 vs 넘어선 라이벌 매출 막대 2개 / "N일 걸렸어요" /
 ##   사다리 (아래부터 시내 완료 → 지역 → 전국 → 세계 최고의 택배회사, 위 셋 잠김) / [계속하기]
 ## 값은 Company.ending { chapter, done, my_sales, top_rival_sales, days } 그대로 (main.gd가 줌). 빈 묶음이면 막대·날 줄은 숨김
+## U20 장 구조: open(info, 3) = "도시 1위!" 엔딩, open({}, 2) = "주택가 1위!" 작은 축하 (도시 진출 안내, 막대 없음).
+##   사다리 (위에서) 세계 최고의 택배회사 → 전국 → 도시 1위 → 주택가 1위 → 시골: 그 장까지 완료, 위는 잠김
 extends PanelContainer
 
 const Feel = preload("res://scripts/ui/feel.gd")
@@ -9,8 +11,8 @@ const Fmt = preload("res://scripts/ui/fmt.gd")
 
 signal close_pressed
 
-## 사다리 칸 (위에서 아래 순서): 번역 키, 끝냈나 (1장 = 시내만)
-const LADDER := [["ENDING_STEP_WORLD", false], ["RANK_SCOPE_NATIONAL", false], ["RANK_SCOPE_REGIONAL", false], ["ENDING_STEP_CITY", true]]
+## 사다리 칸 (위에서 아래 순서): 번역 키, 그 칸을 끝낸 장 (U20: 1 시골 → 2 주택가 1위 → 3 도시 1위 → 4 전국 → 5 세계)
+const LADDER := [["ENDING_STEP_WORLD", 5], ["RANK_SCOPE_NATIONAL", 4], ["ENDING_STEP_DOWNTOWN", 3], ["ENDING_STEP_SUBURB", 2], ["ENDING_STEP_RURAL", 1]]
 
 var close_button: Button
 var bars: Array[ProgressBar] = []   ## [우리, 라이벌]
@@ -23,6 +25,7 @@ var _box: VBoxContainer
 var _title: Label
 var _sub: Label
 var _info := {}
+var _chapter := 3   ## 끝낸 장 (2 = 주택가 1위 축하, 3 = 도시 1위 엔딩)
 var _font_sizes := {}
 var _scale := 1.0
 
@@ -54,7 +57,7 @@ func _ready() -> void:
 	days_label = _label(Feel.PANEL_TEXT_SIZE, Feel.COLOR_STAR)
 	days_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for st: Array in LADDER:
-		var l := _label(Feel.PANEL_TEXT_SIZE, Feel.COLOR_STAR if st[1] else Feel.COLOR_LOCKED)
+		var l := _label(Feel.PANEL_TEXT_SIZE, Feel.COLOR_LOCKED)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		steps.append(l)
 	close_button = Button.new()
@@ -67,20 +70,24 @@ func _ready() -> void:
 
 
 ## info = Company.ending (빈 묶음이면 막대·날 줄 없이)
-func open(info: Dictionary) -> void:
+## chapter = 끝낸 장 (2 = 주택가 1위 작은 축하: 막대·날 없음, 3 = 도시 1위 엔딩)
+func open(info: Dictionary, chapter := 3) -> void:
 	_info = info
+	_chapter = clampi(chapter, 2, 3)
 	retranslate()
 	visible = true
 	reset_size()
 
 
 func retranslate() -> void:
-	_title.text = tr("ENDING_TITLE_1")
-	_sub.text = tr("ENDING_SUB_1")
+	_title.text = tr("ENDING_TITLE_%d" % _chapter)
+	_sub.text = tr("ENDING_SUB_%d" % _chapter)
 	close_button.text = tr("ENDING_CONTINUE")
 	for i in LADDER.size():
-		steps[i].text = tr("ENDING_STEP_DONE" if LADDER[i][1] else "ENDING_STEP_LOCKED") % tr(LADDER[i][0])
-	var has := _info.has("my_sales")
+		var done: bool = LADDER[i][1] <= _chapter
+		steps[i].text = tr("ENDING_STEP_DONE" if done else "ENDING_STEP_LOCKED") % tr(LADDER[i][0])
+		steps[i].add_theme_color_override("font_color", Feel.COLOR_STAR if done else Feel.COLOR_LOCKED)
+	var has := _info.has("my_sales") and _chapter == 3
 	if has:
 		var mine := float(_info["my_sales"])
 		var rival := float(_info.get("top_rival_sales", 0.0))

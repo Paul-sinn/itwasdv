@@ -1,10 +1,11 @@
-## v11 U19 1장 엔딩 완료 기준 (docs/PROTOTYPE_V11.md "뼈대 닫기 > U19"). 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣는다.
-## 처음 1위는 계산 쪽이 보내는 알림 { "type": "rank_first" } (Company.check_first와 같은 것)을 시험 상태에 넣어 만든다 (진짜 1위까지는 qa_full).
-## ① 큰 화면에서 처음 1위 → 바로 엔딩 창: "시내 1위 대리점!", 막대 2개·"N일 걸렸어요" = Company.ending 값,
-##    사다리 4칸 (위에서 세계 최고의 택배회사·전국·지역 잠김, 시내 1위 완료), [계속하기]로 닫힘, 1위 알림도 뜸
-## ② 작은 창에서 처음 1위 → 창 없이 알림만, 큰 화면을 열면 그때 엔딩 창
-## ③ 물류센터 [기사] [1장 엔딩 다시 보기]: 1위 전엔 없음, 뒤엔 있음 → 누르면 같은 창
-## ④ 사무실 [순위] 맨 위 줄 = 다음 순위까지 (Company.next_gap, 2위면 "1위까지"), 1위면 "1위!"
+## v11 U19 엔딩 완료 기준 (docs/PROTOTYPE_V11.md "뼈대 닫기 > U19", U20 "장 구조"로 고침). 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣는다.
+## 처음 1위는 계산 쪽이 보내는 알림 { "type": "chapter_first", "chapter": k } (Company.check_first와 같은 것)을 시험 상태에 넣어 만든다
+## (진짜 1위·[도시 진출]·다시 보기까지는 check_chapter).
+## ① 큰 화면에서 주택가 1위(2장) → 작은 축하 "주택가 1위!" (막대·날 없음, 사다리 시골·주택가 완료) + 알림, [계속하기]로 닫힘.
+##    도시 1위(3장) → 엔딩 창 "도시 1위!", 막대 2개·"N일 걸렸어요" = Company.ending 값, 사다리 5칸 (세계 최고의 택배회사·전국 잠김, 도시·주택가·시골 완료) + 알림
+## ② 작은 창에서 도시 1위 → 창 없이 알림만, 큰 화면을 열면 그때 엔딩 창
+## ③ 물류센터 [기사] [엔딩 다시 보기]: 도시 1위 전엔 없음 (뒤엔 있음·누르면 같은 창은 check_chapter ⑤)
+## ④ 사무실 [순위] 맨 위 줄 = 다음 순위까지 (Company.next_gap, 2위면 "1위까지"), 1위면 그 장 "주택가 1위!"
 ## ⑤ Esc: 엔딩 창부터 닫음 (화면 그대로), 2·3·5배에서 창이 캔버스 안
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
@@ -47,13 +48,13 @@ func _run() -> void:
 	m = await _launch()
 
 	await _big_first()
-	_report("① 큰 화면에서 처음 1위 → 바로 엔딩 창 (제목·막대·날 = Company.ending, 사다리 4칸), [계속하기]로 닫힘, 1위 알림")
+	_report("① 큰 화면: 주택가 1위 → 작은 축하 (막대 없음, 사다리 5칸) / 도시 1위 → 엔딩 창 (제목·막대·날 = Company.ending, 사다리 5칸), [계속하기]로 닫힘, 알림")
 	await _small_first()
-	_report("② 작은 창에서 처음 1위 → 알림만, 큰 화면을 열면 엔딩 창")
+	_report("② 작은 창에서 도시 1위 → 알림만, 큰 화면을 열면 엔딩 창")
 	await _record_again()
-	_report("③ 물류센터 [기사] [1장 엔딩 다시 보기]: 1위 전엔 없음·뒤엔 있음, 누르면 같은 창")
+	_report("③ 물류센터 [기사] [엔딩 다시 보기]: 도시 1위 전엔 없음")
 	await _rank_line()
-	_report("④ 사무실 [순위] 맨 위 줄 = 다음 순위까지 (next_gap, 2위면 '1위까지'), 1위면 '1위!'")
+	_report("④ 사무실 [순위] 맨 위 줄 = 다음 순위까지 (next_gap, 2위면 '1위까지'), 1위면 '주택가 1위!'")
 	await _esc_fit()
 	_report("⑤ Esc로 엔딩 창부터 닫힘 (화면 그대로), 2·3·5배에서 캔버스 안")
 
@@ -83,19 +84,29 @@ func _fresh_agency() -> void:
 	await _frames(2)
 
 
-## 계산 쪽이 처음 1위에 보내는 알림 (Company.check_first와 같은 모양)
-func _first_place() -> void:
-	m.state.rank_first_done = true
-	m.state.add_event({ "type": "rank_first" })
+## 계산 쪽이 장 k에서 처음 1위에 보내는 알림 (Company.check_first와 같은 모양). 3장이면 그 장으로 옮겨 둠
+func _first_place(k: int) -> void:
+	m.state.company_stage = k - 1
+	m.state.add_event({ "type": "chapter_first", "chapter": k })
 	await _frames(3)
+
+
+## 주택가 1위 작은 축하: 제목, 막대·날 없음, 사다리 (시골·주택가 완료)
+func _suburb_shows() -> void:
+	var e = m.ending
+	_check(e.visible and e._title.text == "주택가 1위!" and e._sub.text.contains("[도시 진출]"), "축하 창 %s '%s' / '%s'" % [e.visible, e._title.text, e._sub.text])
+	var want_steps := ["세계 최고의 택배회사 · 잠김", "전국 · 잠김", "도시 1위 · 잠김", "주택가 1위 · 완료", "시골 · 완료"]
+	_check(e.steps.map(func(l): return l.text) == want_steps, "사다리 %s" % [e.steps.map(func(l): return l.text)])
+	_check(not e.bars[0].is_visible_in_tree() and not e.days_label.is_visible_in_tree(), "작은 축하인데 막대·날 줄이 보임")
+	_check(m.canvas_rect.encloses(e.get_global_rect()), "축하 창 %s가 캔버스 밖" % e.get_global_rect())
 
 
 ## 엔딩 창 내용이 Company.ending 값과 같은가
 func _ending_shows() -> void:
 	var e = m.ending
 	var info: Dictionary = m.ending_info()
-	_check(e.visible and e._title.text == "시내 1위 대리점!", "엔딩 창 %s '%s'" % [e.visible, e._title.text])
-	var want_steps := ["세계 최고의 택배회사 · 잠김", "전국 · 잠김", "지역 · 잠김", "시내 1위 · 완료"]
+	_check(e.visible and e._title.text == "도시 1위!", "엔딩 창 %s '%s'" % [e.visible, e._title.text])
+	var want_steps := ["세계 최고의 택배회사 · 잠김", "전국 · 잠김", "도시 1위 · 완료", "주택가 1위 · 완료", "시골 · 완료"]
 	_check(e.steps.map(func(l): return l.text) == want_steps, "사다리 %s" % [e.steps.map(func(l): return l.text)])
 	_check(info.has("my_sales"), "Company.ending에 my_sales가 없음 %s" % info)
 	if info.has("my_sales"):
@@ -114,10 +125,17 @@ func _big_first() -> void:
 	await _fresh_agency()
 	await Walk.to_drive(self, m)
 	_check(m.is_full() and not m.ending.visible, "시작: 큰 화면이 아니거나 엔딩 창이 벌써 뜸")
-	await _first_place()
+	await _first_place(2)
+	await _suburb_shows()
+	print("    축하 창: %s / %s" % [m.ending._title.text, m.ending._sub.text])
+	_click(m.ending.close_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(not m.ending.visible and m.view == m.View.DRIVE, "[계속하기] 뒤 창 %s 화면 %s" % [m.ending.visible, m.view])
+	await _first_place(3)
 	await _ending_shows()
 	var notes: Array = Array(m.town.notices_shown) + m.town._notice_queue
-	_check(notes.any(func(t): return String(t).contains("1위 대리점이 됐어요")), "1위 알림이 없음 %s" % [notes])
+	_check(notes.any(func(t): return String(t).contains("주택가 1위! 사무실에서")) and notes.any(func(t): return String(t).contains("도시 1위! 도시의 모든")),
+			"1위 알림이 없음 %s" % [notes])
 	print("    엔딩 창: %s / %s / %s" % [m.ending._title.text, m.ending._sub.text, m.ending.days_label.text if m.ending.days_label.visible else "(날 줄 없음)"])
 	_click(m.ending.close_button.get_global_rect().get_center())
 	await _frames(2)
@@ -129,7 +147,7 @@ func _big_first() -> void:
 func _small_first() -> void:
 	await _fresh_agency()
 	await Walk.to_small(self, m)
-	await _first_place()
+	await _first_place(3)
 	_check(not m.is_full() and not m.ending.visible and m.ending_pending, "작은 창: 큰 화면 %s, 창 %s, 미뤄 둠 %s" % [m.is_full(), m.ending.visible, m.ending_pending])
 	Walk.tap_small(self, m)
 	await _frames(4)
@@ -146,28 +164,7 @@ func _record_again() -> void:
 	await _fresh_agency()
 	await Walk.open_tab(self, m, "depot", "driver")
 	var btn: Button = m.panel.driver.record.ending_button
-	_check(not btn.is_visible_in_tree(), "1위 전인데 [1장 엔딩 다시 보기]가 보임")
-	await _first_place()
-	_click(m.ending.close_button.get_global_rect().get_center())   # 큰 화면이라 바로 뜬 창은 닫고
-	await _frames(2)
-	_check(btn.is_visible_in_tree() and btn.text == "1장 엔딩 다시 보기", "1위 뒤 [1장 엔딩 다시 보기] %s '%s'" % [btn.is_visible_in_tree(), btn.text])
-	var sc: ScrollContainer = _scroll_of(btn)
-	if sc != null:
-		sc.ensure_control_visible(btn)
-		await _frames(2)
-	_click(btn.get_global_rect().get_center())
-	await _frames(2)
-	await _ending_shows()
-	_check(m.view == m.View.SHOP, "다시 보기 뒤 화면 %s" % m.view)
-	_click(m.ending.close_button.get_global_rect().get_center())
-	await _frames(2)
-
-
-func _scroll_of(c: Node) -> ScrollContainer:
-	var p := c.get_parent()
-	while p != null and not p is ScrollContainer:
-		p = p.get_parent()
-	return p
+	_check(not Company.ending(m.state, m.balance)["done"] and not btn.is_visible_in_tree(), "도시 1위 전인데 [엔딩 다시 보기]가 보임")
 
 
 # ---------------- ④ ----------------
@@ -182,7 +179,7 @@ func _rank_line() -> void:
 	var s = m.state
 	var rank := Company.rank(b, s)
 	var gap := Fmt.money(ceili(Company.next_gap(b, s)))
-	var want := "1위! 다음 업데이트에서 지역 진출" if rank == 1 else ("1위까지 시간당 %s원" % gap if rank == 2 else "다음 순위까지 시간당 %s원" % gap)
+	var want := "주택가 1위! [도시 진출]로 도시에 갈 수 있어요" if rank == 1 else ("1위까지 시간당 %s원" % gap if rank == 2 else "다음 순위까지 시간당 %s원" % gap)
 	_check(o._rank_next.text == want, "[순위] 맨 위 '%s' (기대 '%s', %d위)" % [o._rank_next.text, want, rank])
 	print("    %d위: '%s'" % [rank, o._rank_next.text])
 

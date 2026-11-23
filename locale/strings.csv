@@ -307,6 +307,7 @@ AGENCY_ROW,대리점 창업 %s원,Open an agency: ₩%s
 AGENCY_FOUND,창업,Found
 AGENCY_CONFIRM,한 번 더 누르면 창업,Press again to found
 AGENCY_DONE,대리점 (주택가),Agency (Residential)
+AGENCY_DONE_DOWNTOWN,대리점 (도시),Agency (Downtown)
 NOTICE_AGENCY,대리점을 차렸어요! 보조 트럭·타이어·휠이 열렸어요,You opened an agency! Extra trucks and tires & wheels are unlocked
 TRUCK_TAB_MINE,내 트럭,My truck
 TRUCK_TAB_HELPER,%d호차,Truck %d
@@ -654,7 +655,30 @@ ENDING_STEP_WORLD,세계 최고의 택배회사,World's best delivery company
 ENDING_STEP_DONE,%s · 완료,%s · done
 ENDING_STEP_LOCKED,%s · 잠김,%s · locked
 ENDING_CONTINUE,계속하기,Continue
-ENDING_AGAIN,1장 엔딩 다시 보기,View chapter 1 ending
+ENDING_AGAIN,엔딩 다시 보기,View the ending again
+ENDING_TITLE_2,주택가 1위!,#1 in the suburbs!
+ENDING_SUB_2,주택가 택배사를 모두 넘었어요 · 사무실 [순위]에서 [도시 진출]을 누르면 도시로,"You passed every suburban courier · press [Move downtown] at the office to go downtown"
+ENDING_TITLE_3,도시 1위!,#1 downtown!
+ENDING_SUB_3,시골 트럭 한 대로 시작해 도시의 모든 택배사를 넘었어요,"From one country truck, you passed every courier downtown"
+ENDING_STEP_RURAL,시골,Countryside
+ENDING_STEP_SUBURB,주택가 1위,Suburbs #1
+ENDING_STEP_DOWNTOWN,도시 1위,Downtown #1
+NOTICE_CHAPTER_FIRST_2,주택가 1위! 사무실에서 [도시 진출]을 누를 수 있어요,#1 in the suburbs! Press [Move downtown] at the office
+NOTICE_CHAPTER_FIRST_3,도시 1위! 도시의 모든 택배사를 넘었어요,#1 downtown! You passed every courier in the city
+NOTICE_CHAPTER_ADVANCE,도시 진출! 이제 도시 택배사 %d곳과 겨뤄요,Moved downtown! Now you compete with %d downtown couriers
+RANK_SCOPE_DOWNTOWN,도시,Downtown
+RANK_HEAD_RURAL,시골,Countryside
+RANK_HEAD_SUBURB,주택가 순위 (시간당 매출),Suburb rankings (sales per hour)
+RANK_HEAD_DOWNTOWN,도시 순위 (시간당 매출),Downtown rankings (sales per hour)
+RANK_RURAL,창업하면 주택가 택배사들과 겨뤄요,Found your agency to compete with suburban couriers
+RANK_TOP_SUBURB,주택가 1위! [도시 진출]로 도시에 갈 수 있어요,#1 in the suburbs! Use [Move downtown] to go downtown
+RANK_TOP_DOWNTOWN,도시 1위! 전국 진출은 다음 업데이트에서,#1 downtown! Going national comes in a future update
+OFFICE_ADVANCE,도시 진출,Move downtown
+OFFICE_ADVANCE_ASK,도시로 갈까요? 세금 %s → %s · 새 라이벌 %d곳 · 보조 트럭 %d대까지 · 돈은 안 들어요,"Move downtown? Tax %s → %s · %d new rivals · up to %d helper trucks · free"
+OFFICE_ADVANCE_YES,진출하기,Move
+OFFICE_ADVANCE_NO,취소,Cancel
+ROUTE_DOWNTOWN,도시,Downtown
+OFFICE_ROUTE_INCOME_DOWNTOWN,시간당 도시 %s원 · 장거리 %s원,Per hour: downtown ₩%s · long haul ₩%s
 GUIDE_PARCEL,트럭이 첫 배달을 가요. 잠깐 지켜보세요,Your truck is making its first delivery. Watch for a moment
 GUIDE_VILLAGE,[마을로 가기]를 눌러 마을로 가 보세요,Press [To the village] to visit the village
 GUIDE_ENHANCE,정비소에서 엔진을 강화해 보세요,Upgrade your engine at the garage

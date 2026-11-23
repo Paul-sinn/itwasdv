@@ -379,7 +379,7 @@ func _center_value(id: String, v: float) -> String:
 func _refresh_agency(b: Balance, s: GameState) -> void:
 	var founded := Company.stage(s) >= GameState.AGENCY
 	var price := Company.agency_price(b)
-	_agency.text = tr("AGENCY_DONE") if founded else tr("AGENCY_ROW") % Fmt.money(price)
+	_agency.text = tr("AGENCY_DONE_DOWNTOWN" if Company.chapter_id(b, s) == "downtown" else "AGENCY_DONE") if founded else tr("AGENCY_ROW") % Fmt.money(price)   # U20: 3장이면 "(도시)"
 	if not founded and s.money < price:
 		_agency.text += " · " + tr("AGENCY_SHORT") % Fmt.money(price - s.money)
 	found_button.visible = not founded
