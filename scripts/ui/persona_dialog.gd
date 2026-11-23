@@ -53,6 +53,7 @@ func _ready() -> void:
 func open(entries: Array, has_backup: bool) -> void:
 	_entries = entries
 	for c in _list.get_children():
+		_font_sizes.erase(c)
 		c.queue_free()
 	day_buttons.clear()
 	var last := ""
@@ -100,8 +101,7 @@ func set_ui_scale(s: float) -> void:
 	_box.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP * s)))
 	_list.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s * 0.5)))
 	for c: Control in _font_sizes:
-		if is_instance_valid(c):
-			c.add_theme_font_size_override("font_size", maxi(1, int(roundf(_font_sizes[c] * s))))
+		c.add_theme_font_size_override("font_size", maxi(1, int(roundf(_font_sizes[c] * s))))
 	reset_size()
 
 

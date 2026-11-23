@@ -171,8 +171,8 @@ func _pick() -> void:
 	_check(s.truck(0).star == 5 and Company.chapter(s) == 1 and s.money >= 123456, "그 저장으로: 단계 %d 장 %d 돈 %d" % [s.truck(0).star, Company.chapter(s), s.money])
 	var away: float = m.offline_report.get("away_seconds", -1.0)
 	_check(absf(away - 10800.0) < 30.0, "꺼 둔 시간 %.0f초 (기대 10800)" % away)
-	_check(m.popup.visible and not p.visible, "꺼 둔 동안 창 %s, 페르소나 창 %s" % [m.popup.visible, p.visible])
-	print("    p1 3일째: 돈 %s원, 꺼 둔 %.0f초, 창 '%s'" % [Fmt.money(s.money), away, m.popup._title.text if "_title" in m.popup else ""])
+	_check(m.popup.visible and m.popup._main_label.text != "" and not p.visible, "꺼 둔 동안 창 %s '%s', 페르소나 창 %s" % [m.popup.visible, m.popup._main_label.text, p.visible])
+	print("    p1 3일째: 돈 %s원, 꺼 둔 %.0f초, 창 '%s'" % [Fmt.money(s.money), away, m.popup._main_label.text])
 	_click_popup_away()
 	await _frames(2)
 
