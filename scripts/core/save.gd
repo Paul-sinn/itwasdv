@@ -282,10 +282,12 @@ static func write_file(path: String, s: GameState, saved_at_unix: int) -> Error:
 
 
 ## v11 C10 디버그 "페르소나로 시작": 시작 저장 파일(data/debug_starts/*.json = 보통 저장 + "debug_off_seconds" 그 밤 꺼 둔 초
-## + "debug_summary" 고르는 화면용 요약)을 save_path 저장으로 바꿔 끼운다. 저장 시각 = now_unix − 꺼 둔 초 → 불러오면 그만큼 꺼 둔 동안 수익부터.
-## 지금 저장은 write_file처럼 백업(bak1~3)으로 돌린다. now_unix = 세계 표준시 유닉스 초 (화면이 시계를 읽어 넘김).
+## + "debug_summary" 고르는 화면용 요약)을 dst 저장으로 바꿔 끼운다. 저장 시각 = 지금 − 꺼 둔 초 → 불러오면 그만큼 꺼 둔 동안 수익부터.
+## 지금 저장은 write_file처럼 백업(bak1~3)으로 돌린다. now_unix = 세계 표준시 유닉스 초 (−1 = 시스템 시계. 테스트는 값을 넘김).
 ## 파일이 없거나 { } 묶음이 아니거나 꺼 둔 초가 0 이상 숫자가 아니면 아무것도 안 하고 false. 저장 내용 검사는 다음 read_file이 함
-static func load_debug_start(path: String, save_path: String, now_unix: int) -> bool:
+static func load_debug_start(path: String, dst: String = DEFAULT_PATH, now_unix: int = -1) -> bool:
+	if now_unix < 0:
+		now_unix = int(Time.get_unix_time_from_system())   # 디버그 전용: 화면이 시각을 안 넘겨도 되게 (지시서 약속 모양)
 	if not FileAccess.file_exists(path):
 		return false
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -294,7 +296,7 @@ static func load_debug_start(path: String, save_path: String, now_unix: int) -> 
 	d["saved_at_utc"] = Time.get_datetime_string_from_unix_time(now_unix - int(d["debug_off_seconds"]))
 	d.erase("debug_off_seconds")
 	d.erase("debug_summary")
-	return _write_text(save_path, JSON.stringify(d, "  ", false, true)) == OK
+	return _write_text(dst, JSON.stringify(d, "  ", false, true)) == OK
 
 
 ## 글자를 path에 안전하게: 임시 파일에 다 쓴 다음, 지금 파일을 백업으로 돌리고 바꿔 끼운다 (write_file·load_debug_start)
