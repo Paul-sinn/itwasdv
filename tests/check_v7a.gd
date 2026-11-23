@@ -12,7 +12,7 @@
 ## ⑦ 창 크기: 큰 화면 3배 이상 5가지에서 물류센터 [창고·할 일](창업 전·뒤), 튜닝숍 트럭 탭 + [엔진 강화](가장 길 때)·[세팅](고르는 화면)이
 ##    캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침 / 작은 창 1배·2배: 트럭 3대 중 내 트럭만 그려지고, "+금액" 10개(트럭 섞임) 중 내 트럭 것만 창 안에 뜸
 ## U2 (사무실): ① 창업 전 사무실 건물 없음, 뒤에는 마을·큰 화면 건물 줄에 있고 클릭하면 사무실 화면, 큰 화면 5가지에서 다른 건물·아이콘·말풍선·구석 줄과 안 겹침
-##    ② [트럭] 사기 → 돈 −값·트럭 +1·저장, 다 사면 "더 살 수 없어요"   ③ [순위표] 내 줄 = Company.rank, "다음 순위까지" = next_gap, 잠긴 줄 3개
+##    ② [트럭] 사기 → 돈 −값·트럭 +1·저장, 다 사면 잠김 이유 (U20 Company.helper_lock)   ③ [순위표] 내 줄 = Company.rank, "다음 순위까지" = next_gap, 잠긴 줄 3개
 ##    ④ [장부] 숫자 = Company.today, 세율표 5줄·지금 단계 강조   ⑤ 구석 줄 "N위" (큰 운전 화면, 작은 창은 숨김)   ⑥ 1위 알림 한 번   ⑦ en, 창 크기
 ## U3: "N원 모자람 · 약 N분 뒤" = Economy.seconds_to_afford(값, 돈, Company.hourly_net) (대리점 트럭 3대: 강화·세팅·창고·카센터)
 ## 현지 시각은 main.now_local_override로 고정 (2026-11-18 수요일 낮 12시). 진짜 저장·설정 파일은 건드리지 않는다.
@@ -626,7 +626,7 @@ func _u2(b: Balance) -> void:
 	await _frames(3)
 	saved = _saved_state(b)
 	var full_ok: bool = m.state.trucks.size() == 3 and m.state.money == 0 and saved != null and saved.trucks.size() == 3 and town.trucks.size() == 3 \
-			and not o.buy_button.visible and o._buy_note.is_visible_in_tree() and o._buy_note.text == "더 살 수 없어요" \
+			and not o.buy_button.visible and o._buy_note.is_visible_in_tree() and o._buy_note.text == tr(Company.helper_lock(b, m.state)) \
 			and o.truck_lines[1].text.begins_with("3호차  +0")
 	_report(short_ok and buy1_ok and full_ok,
 			"U2 ② [트럭]: '%s', 모자라면 [%s] 꺼짐 + '%s' / 사기 → 돈 −%s원·트럭 2대·저장·운전 장면 트럭 2대, '%s' / 한 대 더 (−%s원) → 3대, 버튼 없어지고 '%s'" % [
@@ -637,7 +637,7 @@ func _u2(b: Balance) -> void:
 	await _frames(2)
 	var locked: Array = o.locked_rows.map(func(l): return l.text)
 	var ranks_seen := []
-	var rank_ok: bool = locked == ["세계 순위표 · 잠김", "전국 순위표 · 잠김", "지역 순위표 · 잠김"] and o.locked_rows[0].is_visible_in_tree()
+	var rank_ok: bool = locked == ["세계 순위표 · 잠김", "전국 순위표 · 잠김", "도시 순위표 · 잠김"] and o.locked_rows[0].is_visible_in_tree()
 	for target in ["start", "middle"]:
 		if target == "middle":   # 준비: 시작과 다른 중간 순위가 되는 단계 (라이벌 숫자에 따라 +0 세 대가 이미 중간일 수도 있어서)
 			_set_stars_for_rank(b, m.state, func(r): return r > 2 and r < b.chapters[1]["rivals"].size() and r != ranks_seen[0][0])
@@ -652,7 +652,7 @@ func _u2(b: Balance) -> void:
 				and o.rank_rows[row].get_theme_color("font_color") == Feel.COLOR_STAR \
 				and o.rank_rows[row].text == "%d. 우리 대리점 · 시간당 %s원" % [rank, Fmt.money(int(Company.hourly_sales(b, m.state)))] \
 				and o._rank_next.text == "다음 순위까지 시간당 %s원" % Fmt.money(ceili(Company.next_gap(b, m.state))) \
-				and _rivals_in_order(o.rank_rows, Company.rival_sales(b, m.state), Company.rival_trucks(b), row)
+				and _rivals_in_order(o.rank_rows, Company.rival_sales(b, m.state), Company.rival_trucks(b, m.state), row, Company.rival_names(b, m.state))
 	_report(rank_ok and ranks_seen[0][0] != ranks_seen[1][0],
 			"U2 ③ [순위표]: 잠긴 줄 %s, 내 줄 위치·Company.rank·다음 순위까지 %s, 라이벌 %d곳은 매출 큰 순서 (이름 balance 순서·금액 Company.rival_sales)" % [locked, ranks_seen, b.chapters[1]["rivals"].size()])
 
@@ -686,7 +686,7 @@ func _u2(b: Balance) -> void:
 			"U2 ⑤ 구석 줄 '%s' = Company.rank %d, 큰 운전 화면 캔버스 안 %s / 작은 창은 숨김" % [town._rank_label.text, Company.rank(b, m.state), rl])
 
 	# ⑥ 1위: 매출이 라이벌을 다 넘으면(준비: 트럭 3대 전부 최대) 알림 한 번, 순위표 맨 위 내 줄 1위 색, 껐다 켜도 다시 안 뜸
-	var first_text := "1위 대리점이 됐어요! 다음 업데이트에서 지역 진출"
+	var first_text := "주택가 1위! 사무실에서 [도시 진출]을 누를 수 있어요"   # U20: 2장 1위
 	_max_out(b, m.state)
 	await _frames(3)
 	Engine.time_scale = 1.0
@@ -697,7 +697,7 @@ func _u2(b: Balance) -> void:
 	await Walk.open_tab(self, m, "office", "rank")
 	await _frames(2)
 	var top_ok: bool = _row_with(o.rank_rows, "우리 대리점") == 0 and o.rank_rows[0].get_theme_color("font_color") == Feel.COLOR_RANK_FIRST \
-			and o._rank_next.text == "1위! 다음 업데이트에서 지역 진출" and town._rank_label.text == "1위"
+			and o._rank_next.text == "주택가 1위! [도시 진출]로 도시에 갈 수 있어요" and town._rank_label.text == "1위"
 	var top_next: String = o._rank_next.text
 	var top_hud: String = town._rank_label.text
 	m.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)   # 창을 닫을 때처럼 (main이 저장)
@@ -748,7 +748,7 @@ func _u2(b: Balance) -> void:
 	TranslationServer.set_locale("ko")
 	var bad := texts.filter(func(x): return _untranslated(String(x)) or String(x).contains("RIVAL_") or String(x).contains("STAGE_") \
 			or String(x).contains("OFFICE_") or String(x).contains("RANK_") or String(x).contains("BOOKS_") or String(x).contains("TAX_"))
-	_report(bad.is_empty() and texts.has("Office") and texts.any(func(x): return String(x).contains("Lightning Courier")) and texts.size() > 30,
+	_report(bad.is_empty() and texts.has("Office") and texts.any(func(x): return String(x).contains("Starlight Delivery")) and texts.size() > 30,
 			"U2 ⑦ en 사무실 세 칸·건물·구석 줄·1위 알림 글자 %d개에 한글·키 없음 %s" % [texts.size(), bad])
 	print("    en: %s" % [texts])
 	_report(fit["ko"].is_empty() and fit["en"].is_empty(),
@@ -864,12 +864,12 @@ func _row_with(rows: Array, text: String) -> int:
 
 
 ## 내 줄을 뺀 순위 줄이 라이벌 이름·매출을 큰 순서로 보여 주나 (balance rivals는 오름차순)
-func _rivals_in_order(rows: Array, sales: PackedFloat64Array, trucks: Array, mine: int) -> bool:   # sales = Company.rival_sales (v9: 창업 뒤 자라는 값), trucks = Company.rival_trucks (v9c)
+func _rivals_in_order(rows: Array, sales: PackedFloat64Array, trucks: Array, mine: int, names: Array) -> bool:   # U20 names = Company.rival_names   # sales = Company.rival_sales (v9: 창업 뒤 자라는 값), trucks = Company.rival_trucks (v9c)
 	var rival := sales.size() - 1
 	for row in rows.size():
 		if row == mine:
 			continue
-		if rows[row].text != "%d. %s · 트럭 %d대 · 시간당 %s원" % [row + 1, tr("RIVAL_%d" % rival), trucks[rival], Fmt.money(int(sales[rival]))]:
+		if rows[row].text != "%d. %s · 트럭 %d대 · 시간당 %s원" % [row + 1, tr(names[rival]), trucks[rival], Fmt.money(int(sales[rival]))]:
 			return false
 		rival -= 1
 	return rival == -1
