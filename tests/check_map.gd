@@ -1,7 +1,8 @@
 ## v11 U28 지도 완료 기준 (docs/PROTOTYPE_V11.md "지도 > U28"). 진짜 게임 화면(main.tscn)에 진짜 클릭 (지도 칸 씰도 진짜 마우스 누름·움직임).
 ## 창업·1위·장거리 의뢰는 준비로만. 지도 값은 main이 부르는 계산 자리 (C19 껍데기 전에는 scripts/ui/map_temp.gd 임시 값) 그대로 비교
 ## ① [지도] 버튼: 큰 화면 운전·마을에만 (가게·작은 창 없음), [설정] 왼쪽·캔버스 안·위 버튼과 안 겹침
-## ② [지도] → 지도 창: 제목·지도 칸 (480 × 배수, 그림이 없으면 도형)·씰 4개 (시골·주택가·도시·구름), 처음만 말풍선 (설정 파일), [닫기]·Esc, 2·3·5배 캔버스 안
+## ② [지도] → 지도 창: 제목·지도 칸 (480 × 배수, 그림이 없으면 도형)·씰 4개 (시골·주택가·도시·구름, 서로 안 겹침), 처음만 말풍선 (설정 파일), [닫기]·Esc, 2·3·5배 캔버스 안.
+##    그림이 있으면 1:1 (world_map 480×270 = 지도 칸, 씰 32×32 = 반지름 × 2, seal_here 16×16)
 ## ③ 새 게임: 시골 열림·보는 동네 (트럭), 주택가 자물쇠 → 누르면 "주택가: 대리점 창업 (N원 / M원)" + 돈 막대, [여기로 가기] 없음,
 ##    도시 자물쇠 → "도시: 주택가 1위가 되면 열려요", 구름 → "다음 지역은 준비 중이에요", 씰에 마우스만 올려도 같은 줄
 ## ④ 창업 (주택가 열림) → 보는 동네 자동으로 주택가 → 시골 [여기로 가기] → 보는 동네 시골·창 닫힘·운전 화면, 운전 장면 노선 town (보기만: 시간당 수입 글·순위 그대로),
@@ -117,6 +118,16 @@ func _dialog() -> void:
 			"지도 창 %s '%s' 말풍선 %s '%s' 칸 %s 줄 '%s'" % [d.visible, d._title.text, d.hint.visible, d.hint.text, d.map.size, d.info.text])
 	for id: String in Feel.MAP_SEALS:
 		_check(d.map.get_global_rect().has_point(d.seal_global(id)), "씰 %s가 지도 칸 밖" % id)
+		for other: String in Feel.MAP_SEALS:
+			if other != id and Feel.MAP_SEALS[id].distance_to(Feel.MAP_SEALS[other]) <= Feel.MAP_SEAL_RADIUS * 2.0:
+				_check(false, "씰 %s·%s가 겹침" % [id, other])
+	var art: Texture2D = d._art(Feel.MAP_ART)
+	var seal: Texture2D = d._art(Feel.MAP_SEAL_DIR + "seal_rural.png")
+	var here: Texture2D = d._art(Feel.MAP_SEAL_DIR + "seal_here.png")
+	_check((art == null or Vector2(art.get_size()) == Feel.MAP_CANVAS) and (seal == null or Vector2(seal.get_size()) == Vector2.ONE * Feel.MAP_SEAL_RADIUS * 2.0)
+			and (here == null or Vector2(here.get_size()) == Feel.MAP_HERE_SIZE),
+			"그림이 1:1이 아님: 지도 %s 씰 %s 트럭 %s" % [art.get_size() if art else null, seal.get_size() if seal else null, here.get_size() if here else null])
+	print("    그림: 지도 %s, 씰 %s, 트럭 %s (없으면 도형)" % [art != null, seal != null, here != null])
 	for k: int in SIZES:
 		root.size = SIZES[k]
 		await _frames(3)

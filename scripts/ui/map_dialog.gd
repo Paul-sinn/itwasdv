@@ -204,14 +204,15 @@ func _draw_map() -> void:
 					map.draw_circle(c + o, 6.0, Feel.COLOR_MAP_CLOUD)
 		if e.get("viewing", false):   # 보는 동네: 씰 위 트럭
 			var here := _art(Feel.MAP_SEAL_DIR + "seal_here.png")
-			var hr := Rect2(c + Vector2(-12, -r - 18), Vector2(24, 16))
+			var hs := Feel.MAP_HERE_SIZE
+			var hr := Rect2(c + Vector2(-hs.x / 2.0, -r - hs.y + Feel.MAP_HERE_LIFT), hs)
 			if here != null:
 				map.draw_texture_rect(here, hr, false)
 			else:
-				map.draw_rect(Rect2(hr.position + Vector2(0, 2), Vector2(16, 10)), Color(0.95, 0.95, 0.95))
-				map.draw_rect(Rect2(hr.position + Vector2(16, 5), Vector2(8, 7)), Color(0.90, 0.35, 0.25))
-				for wx: float in [4.0, 19.0]:
-					map.draw_circle(hr.position + Vector2(wx, 13), 2.5, Color(0.15, 0.15, 0.18))
+				map.draw_rect(Rect2(hr.position + Vector2(0, 3), Vector2(11, 8)), Color(0.95, 0.95, 0.95))
+				map.draw_rect(Rect2(hr.position + Vector2(11, 5), Vector2(5, 6)), Color(0.90, 0.35, 0.25))
+				for wx: float in [3.0, 12.0]:
+					map.draw_circle(hr.position + Vector2(wx, 12), 2.0, Color(0.15, 0.15, 0.18))
 
 
 ## 도형 지도: 시골(왼쪽 아래)·주택가(가운데)·도시(오른쪽 위) 땅, 이어지는 길, 왼쪽 바다, 오른쪽 위 구름
