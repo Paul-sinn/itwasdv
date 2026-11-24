@@ -1,26 +1,39 @@
 {
-  "version": 19.0,
-  "saved_at_utc": "2026-11-22T08:13:22",
-  "money": "7292785",
+  "version": 21.0,
+  "saved_at_utc": "2026-11-23T03:33:08",
+  "money": "1403308",
   "spares": 0.0,
-  "spare_drop_carry": 0.012336,
+  "spare_drop_carry": 0.0,
   "trucks": [
     {
-      "star": 0.0,
-      "lap_clock": 85.01666666666665,
-      "lap_delivered": 12.0,
+      "star": 2.0,
+      "lap_clock": 13.986892096291456,
+      "lap_delivered": 1.0,
       "boost_lap": false,
-      "lap_cargo": 20.0,
+      "lap_cargo": 22.0,
       "route": "auto",
       "lap_route": "",
       "wrap": "",
-      "success_count": 0.0,
+      "success_count": 2.0,
       "fail_count": 0.0,
       "destroy_count": 0.0,
       "settings": {
         "cargo_box": {
-          "grade": 0.0,
-          "lines": [],
+          "grade": 2.0,
+          "lines": [
+            {
+              "option": "junk_ride",
+              "grade": 2.0
+            },
+            {
+              "option": "junk_scent",
+              "grade": 1.0
+            },
+            {
+              "option": "fuel_cut",
+              "grade": 1.0
+            }
+          ],
           "counters": [
             0.0,
             0.0,
@@ -78,21 +91,22 @@
           ],
           "pending": null
         }
-      }
+      },
+      "stickers": []
     }
   ],
   "parts_rolled": {
-
+    "cargo_box": true
   },
   "milestones_done": [],
   "abilities": {
-    "kind": 14.0
+    "kind": 12.0
   },
   "weekly_week": 2963.0,
-  "weekly_parcels": 3588.0,
+  "weekly_parcels": 1113.0,
   "weekly_done": false,
   "rush_enabled": true,
-  "rush_next": 151.32276914355634,
+  "rush_next": 2287.069169944152,
   "rush_ring": 0.0,
   "rush_left": 0.0,
   "long_laps": 0.0,
@@ -101,23 +115,35 @@
   "contract_carry": 0.0,
   "today_contract": 0.0,
   "depot_upgrades": {
-
+    "sort": 4.0,
+    "zone": 4.0,
+    "box": 2.0
   },
   "wraps": [],
   "stats": {
-    "money_earned": 7246785.0,
-    "seconds_on": 82.11666666666639,
-    "best_star": 0.0,
-    "tips": 68.0
+    "seconds_on": 79.78333333333315,
+    "money_earned": 2507878.0,
+    "tips": 53.0,
+    "best_star": 2.0
   },
   "junk_seen": {
-
+    "junk_scent/0": 1.0,
+    "junk_ride/0": 2.0,
+    "junk_cupholder/0": 1.0,
+    "junk_scent/1": 3.0,
+    "junk_cupholder/1": 1.0,
+    "junk_gloss/0": 1.0,
+    "junk_radio/1": 1.0,
+    "junk_ride/2": 1.0
   },
   "junk_triples": [],
   "achievements_done": [
     "first_parcel",
     "parcels_100",
-    "first_ability"
+    "first_ability",
+    "first_roll",
+    "first_junk",
+    "first_upgrade"
   ],
   "chapter_firsts": {
 
@@ -125,8 +151,8 @@
   "master_unlocked": false,
   "master_bonus": "",
   "company_stage": 0.0,
-  "today_day": 20740.0,
-  "today_sales": 3176785.0,
+  "today_day": 20738.0,
+  "today_sales": 2507878.0,
   "today_staff": 0.0,
   "today_tax": 0.0,
   "rank_first_done": false,
@@ -144,38 +170,38 @@
 
   },
   "visit_cards": [],
-  "fuel_due": 16000.0,
+  "fuel_due": 23630.0,
   "fuel_debt": 0.0,
-  "fuel_laps": 1.0,
+  "fuel_laps": 2.0,
   "rush_route": 0.0,
   "load_ready_at": 0.0,
   "load_laps": 0.0,
   "load_bonus": 0.0,
   "scratch_day": -1.0,
   "start_day": 20738.0,
-  "driver_level": 13.0,
-  "driver_xp": 305.0,
-  "ability_points": 14.0,
+  "driver_level": 12.0,
+  "driver_xp": 240.0,
+  "ability_points": 13.0,
   "reputation": 0.0,
   "warehouse_level": 1.0,
   "night_level": 1.0,
-  "quest_index": 2.0,
-  "parcels_total": 3588.0,
-  "setting_rolls": 0.0,
+  "quest_index": 9.0,
+  "parcels_total": 1113.0,
+  "setting_rolls": 8.0,
   "spares_bought": 0.0,
-  "quest_id": "first_enhance",
-  "debug_off_seconds": 82800,
+  "quest_id": "star_3",
+  "debug_off_seconds": 79200,
   "debug_summary": {
-    "persona": "p2b",
-    "day": 3,
+    "persona": "a",
+    "day": 1,
     "chapter": 1,
     "chapter_id": "rural",
     "rank": 0,
-    "star": 0,
+    "star": 2,
     "trucks": 1,
-    "money": 7292785,
-    "hourly_net": 1080000.0,
-    "on_hours": 3.0,
-    "driver_level": 13
+    "money": 1403308,
+    "hourly_net": 1458982.1636766875,
+    "on_hours": 2.0,
+    "driver_level": 12
   }
 }

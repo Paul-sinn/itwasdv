@@ -17,11 +17,16 @@
 ##   봉투(NPC 창 열고 닫음, 보험 안 듦, 복권 안 긁음) → 강화(가장 낮은 트럭, 퍼질 수 있는데 스페어가 없으면 스페어부터)
 ##   달리는 중 급송 벨 → 받음. 노선은 자동(기본) 그대로. 미니게임은 안 함
 ##   sim과 다른 점: 방문 날까지 돈을 모으지 않음, 급송을 다 받음(sim 50%), 세팅 고르기는 등급으로만 (값 비교 안 함)
-## v11 C10 페르소나 (--persona=p1|p2a|p2b|p3, 지시서 v11 C10 [초안]): 요일별 켜 둔 시간·살펴보는 때·돈 쓰는 법만 바꿈 (그 밖은 위 유저 그대로, 미니게임 안 함)
-##   p1 대학생: 월·수·금 2시간, 나머지 4시간. 켤 때 + 25분마다 + 끄기 1분 전
-##   p2a 직장인(켜 두고 출근): 매일 20시간 켜 둠, 마지막 1시간(저녁)만 10분마다 살펴봄
-##   p2b 직장인(주말 몰아서): 평일 1시간 (켤 때·끄기 1분 전만, 능력치·전화·봉투만 = 돈은 모음), 주말 5시간 30분마다
-##   p3 게이머: 매일 10시간, 5분마다. 보조 트럭을 지금 살 수 있으면 트럭 값을 모음 (+18부터는 강화를 멈춤)
+## v11 C14 페르소나 v2 (--persona=a|b|c|d|e, 지시서 v11 C14 "페르소나 v2" = tools/tune_sim.py PERSONAS와 같은 규칙, 미니게임은 안 함):
+##   a 퇴근 후 직장인: 평일 2시간·주말 4.5시간 × 식는 열기 (1주 1.0, 2~3주 0.8, 그 뒤 0.65), 평일마다 30%·주말 30%로 하루 안 켬,
+##     켤 때 + 40분마다 + 끄기 1분 전. 창업 뒤 켜 둔 15시간부터 상하차 80% 규칙을 앎
+##   b 대학생: 월·수·금 1.5시간, 화·목 3.5시간, 주말 5시간 × 식는 열기, 주 1일 안 켬, 25분마다. 창업하자마자 상하차 규칙을 앎
+##   c 종일 켜 두는 재택: 평일 9시간·주말 3시간 × 식는 열기, 주말 하루 안 켬, 90분마다 + 끄기 20분 전 + 1분 전.
+##     싼 것부터 (강화를 보조 트럭·창고보다 먼저), 큐브는 끄기 20분 전부터 하루 5번까지, 3장(도시)에서 상하차 규칙을 앎
+##   d 효율 게이머: 1주차 8시간 → 그 뒤 5시간, 매일, 7.5분마다. 처음부터 상하차 규칙, +18부터 보조 트럭 값을 모음
+##   e 찍먹: 1일째 1.5시간, 2일째 안 켬, 3일째 1시간, 그 뒤 이틀에 한 번 1시간 (주 3일), 10분마다. 강화 먼저, 큐브는 할 일이 시킬 때만
+##   상하차 규칙을 알면: 능력치를 상하차 → 협상 → 친절, 사이드 스텝 상하차 2줄을 다른 부품보다 먼저 (트럭마다), 상하차 줄이 늘면 새 것
+##   안 켜는 날 (1일째는 늘 켬): 게임을 안 띄우고 저장 시각만 하루 더 앞으로 (= 꺼 둔 시간이 이어짐, 창고 시간까지만 범)
 ##   시작 저장 (--snap=1,3,7,14,21,30): N일을 다 보낸 다음 날 아침 켜기 직전 저장을 data/debug_starts/<페르소나>_d<N>.json으로
 ##   (+ "debug_off_seconds" = 그 밤 꺼 둔 초, "debug_summary" = 단계·장·시간당 등 요약. 불러오기는 Save.load_debug_start).
 ##   달력은 오늘보다 앞 월요일 9시에서 시작 (저장 날짜가 미래가 되지 않게)
@@ -43,6 +48,7 @@ const Setting = preload("res://scripts/core/setting.gd")
 const Upgrade = preload("res://scripts/core/upgrade.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
 
@@ -62,14 +68,22 @@ const GAP_LIMIT := 600.0      ## "할 일이 비는 구간" 기준 (켜 둔 게�
 const IDLE_LIMIT := 7200.0    ## 살펴봐도 누를 게 없는 상태가 이만큼(켜 둔 게임 초) 이어지면 막힌 곳
 const ABILITY_ORDER := ["kind", "nego", "unload"]   ## tune_sim 돈벌이 빌드
 const SAT := 5
-## v11 C10 페르소나: hours = 요일(월~일)별 켜 둔 시간, step = 살펴보는 간격(게임 초), from = 그날 처음 살펴보는 켜 둔 시간(시),
-## end = 끄기 1분 전에 한 번 더, hold = 그 요일엔 돈을 안 씀 (켤 때·끌 때만 살펴봄), payback = 살 수 있는 보조 트럭이 있으면 +18부터 강화를 멈춤
+## v11 C14 페르소나 v2: week = 요일(월~일)별 켜 둔 시간 (× 식는 열기 COOL), skip = 안 켜는 날 뽑기, step = 살펴보는 간격(게임 초),
+## end = 끄기 1분 전에 한 번 더, evening = 끄기 이 초 전에 한 번 더, knows = 상하차 규칙을 아는 때 (["start"] / ["found", 창업 뒤 켜 둔 시간] /
+## ["stage", 회사 단계]), cheap = 강화를 먼저, cube_evening = 큐브는 저녁에만 하루 이 번까지, guided = 큐브는 할 일이 시킬 때만,
+## payback = 살 수 있는 보조 트럭이 있으면 +18부터 강화를 멈춤. d·e의 켜 둔 시간은 _hours_today
 const PERSONAS := {
-	"p1": { "hours": [2.0, 4.0, 2.0, 4.0, 2.0, 4.0, 4.0], "step": 1500.0, "end": true },
-	"p2a": { "hours": [20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 20.0], "step": 600.0, "from": 19.0 },
-	"p2b": { "hours": [1.0, 1.0, 1.0, 1.0, 1.0, 5.0, 5.0], "step": 1800.0, "end": true, "hold": [true, true, true, true, true, false, false] },
-	"p3": { "hours": [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0], "step": 300.0, "payback": true },
+	"a": { "week": [2.0, 2.0, 2.0, 2.0, 2.0, 4.5, 4.5], "skip": "a", "step": 2400.0, "end": true, "knows": ["found", 15.0] },
+	"b": { "week": [1.5, 3.5, 1.5, 3.5, 1.5, 5.0, 5.0], "skip": "b", "step": 1500.0, "knows": ["found", 0.0] },
+	"c": { "week": [9.0, 9.0, 9.0, 9.0, 9.0, 3.0, 3.0], "skip": "c", "step": 5400.0, "evening": 1200.0, "end": true, "knows": ["stage", 2],
+			"cheap": true, "cube_evening": 5 },
+	"d": { "step": 450.0, "knows": ["start"], "payback": true },
+	"e": { "step": 600.0, "guided": true, "cheap": true },   # 안내 = 할 일(첫 강화 등) 먼저
 }
+const COOL := [[7, 1.0], [21, 0.8], [1000000, 0.65]]   ## 식는 열기: 이 날까지 × 값 (tune_sim COOL)
+const KNOW_ORDER := ["unload", "nego", "kind"]          ## 상하차 규칙을 안 뒤 능력치 (tune_sim 스피드 빌드)
+const GUIDED_KINDS := ["setting_rolls", "setting_grade", "part_rolled"]
+const FOUND_STAGE := "창업 (2장 주택가)"
 const SNAP_DIR := "res://data/debug_starts"
 
 
@@ -97,7 +111,8 @@ var hours := 2.5
 var max_days := 120
 var scale := 1500.0
 var resume := false
-var persona := ""             ## C10 --persona ("" = 가볍게 유저)
+var persona := ""             ## C14 --persona ("" = 가볍게 유저)
+var cube_today := 0           ## C14 c: 오늘 돌린 큐브 수
 var snaps: Array = []         ## C10 --snap 날 목록 (N일을 보낸 다음 날 아침 저장을 남김)
 var last_off := 0.0           ## 지난밤 꺼 둔 게임 초 (시작 저장의 debug_off_seconds)
 var last_summary := {}        ## 지난밤 끌 때 요약 (시작 저장의 debug_summary)
@@ -175,12 +190,17 @@ func _run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 		Save.delete_file(TEST_SAVE)
 	started_ms -= before_ms   # 진짜 시간 합은 이어서 셈 (limit는 이번 실행만)
+	Prefs.set_value("ui/reduce_motion", true)   # v11 U23 큐브 줄 공개가 바로 (살펴볼 때 게임 시간을 멈춰서 연출 타이머가 안 끝남). 시험 설정 파일에만 씀
 	print("qa_full: %s, 최대 %d일, 배속 %s, 시작 요일 %d (0 = 월)%s" % ["페르소나 %s %s" % [persona, PERSONAS[persona]] if persona != "" else "하루 %s시간 켜 둠" % hours,
 			max_days, scale, Master.weekday(now0), ", 시작 저장 %s일 뒤" % [snaps] if not snaps.is_empty() else ""])
 	var run_start := Time.get_ticks_msec()
 	while day < max_days and not done and cut == "":
 		if snaps.has(day) and day > 0:
 			_snapshot()
+		if day > 0 and _hours_today() <= 0.0:   # v11 C14 안 켜는 날: 게임을 안 띄우고 꺼 둔 시간만 하루 늘림
+			_shift_off(DAY)
+			day += 1
+			continue
 		var t := Time.get_ticks_msec()
 		await _launch()
 		ms["launch"] += Time.get_ticks_msec() - t
@@ -227,8 +247,9 @@ func _launch() -> void:
 
 func _play_day() -> void:
 	on_t = 0.0
+	cube_today = 0
 	var h_end := _hours_today() * 3600.0
-	var next_look := _first_look()
+	var next_look := 0.0
 	while on_t < h_end:
 		pass
 		if on_t >= next_look:
@@ -245,7 +266,7 @@ func _play_day() -> void:
 		var dt: float = m.get_process_delta_time()
 		on_t += dt
 		on_total += dt
-		if Rush.is_ringing(m.state) and m.view == m.View.DRIVE and on_t >= _first_look() and not _holding():   # 페르소나는 보는 동안만 받음
+		if Rush.is_ringing(m.state) and m.view == m.View.DRIVE:
 			Walk.click(self, m.town.rush_button.get_global_rect().get_center())
 			await process_frame
 			if not Rush.is_ringing(m.state):
@@ -276,6 +297,21 @@ func _go_off() -> void:
 	f.close()
 
 
+## 안 켜는 날: 저장 시각을 sec만큼 더 앞으로 (지난밤부터 이어서 꺼 둠)
+func _shift_off(sec: int) -> void:
+	last_off += sec
+	var path := ProjectSettings.globalize_path(TEST_SAVE)
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(d) != TYPE_DICTIONARY:
+		_block("계산", "저장 파일을 못 읽음 (%d일째 안 켜는 날)" % (day + 1))
+		cut = "저장 파일이 깨짐"
+		return
+	d["saved_at_utc"] = Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_system()) - int(last_off))
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d, "  ", false, true))
+	f.close()
+
+
 # ---------------- 살펴보기 ----------------
 
 func _look() -> void:
@@ -291,24 +327,24 @@ func _look() -> void:
 		_block("계산", "켜 둔 10분 넘게 돈이 안 늘어남 (%d일째 켜 둔 %.1f시간, 번 돈 %d)" % [day + 1, on_t / 3600.0, earned])
 	look_last = on_t
 	var acted := 0
-	if _holding():   # p2b 평일: 돈은 모으고 능력치·전화·봉투만
-		acted += await _abilities()
-		acted += await _visitors()
-		if m.screen.mode == ScreenMode.Mode.FULL:
-			await _clear()
-			await Walk.to_small(self, m)
-		money_last = s.money - s.fuel_due
-		_progress()
-		return
 	acted += await _abilities()
 	acted += await _quest_buy()
-	acted += await _settings()
-	acted += await _depot()
-	acted += await _found()
-	acted += await _advance()
-	acted += await _helpers()
-	acted += await _visitors()
-	acted += await _enhance()
+	if PERSONAS.get(persona, {}).get("cheap", false):   # c: 싼 것부터 (강화 한 번 값이 보조 트럭·창고보다 쌈)
+		acted += await _found()
+		acted += await _advance()
+		acted += await _enhance()
+		acted += await _helpers()
+		acted += await _settings()
+		acted += await _depot()
+		acted += await _visitors()
+	else:
+		acted += await _settings()
+		acted += await _depot()
+		acted += await _found()
+		acted += await _advance()
+		acted += await _helpers()
+		acted += await _visitors()
+		acted += await _enhance()
 	if m.screen.mode == ScreenMode.Mode.FULL:
 		await _clear()
 		await Walk.to_small(self, m)
@@ -329,19 +365,60 @@ func _look() -> void:
 	_progress()
 
 
-## 오늘 켜 두는 시간 (페르소나면 요일별)
+## 오늘 켜 두는 시간 (페르소나면 요일별 × 식는 열기, 안 켜는 날 0)
 func _hours_today() -> float:
-	return PERSONAS[persona]["hours"][Master.weekday(now0 + day * DAY)] if persona != "" else hours
+	if persona == "":
+		return hours
+	var d := day + 1
+	if persona == "d":
+		return 8.0 if d <= 7 else 5.0
+	if persona == "e":
+		return { 1: 1.5, 2: 0.0, 3: 1.0 }.get(d, 1.0 if posmod(d - 4, 7) in [0, 2, 4] else 0.0)
+	if _skip_today():
+		return 0.0
+	var cool := 0.65
+	for c: Array in COOL:
+		if d <= c[0]:
+			cool = c[1]
+			break
+	return float(PERSONAS[persona]["week"][Master.weekday(now0 + day * DAY)]) * cool
 
 
-## 오늘 돈을 안 쓰는 날인가 (p2b 평일)
-func _holding() -> bool:
-	return persona != "" and PERSONAS[persona].get("hold", [false, false, false, false, false, false, false])[Master.weekday(now0 + day * DAY)]
+## 오늘 안 켜는 날인가 (주마다 페르소나·주 번호로 고정한 난수라 --resume해도 같음. 1일째는 늘 켬)
+func _skip_today() -> bool:
+	var kind: String = PERSONAS[persona].get("skip", "")
+	if kind == "" or day == 0:
+		return false
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([persona, day / 7])
+	var off := {}
+	match kind:
+		"a":
+			for k in 5:
+				if r.randf() < 0.3:
+					off[k] = true
+			if r.randf() < 0.3:
+				off[5 + r.randi_range(0, 1)] = true
+		"b":
+			off[r.randi_range(0, 6)] = true
+		"c":
+			off[5 + r.randi_range(0, 1)] = true
+	return off.has(Master.weekday(now0 + day * DAY))
 
 
-## 그날 처음 살펴보는 켜 둔 게임 초
-func _first_look() -> float:
-	return PERSONAS[persona].get("from", 0.0) * 3600.0 if persona != "" else 0.0
+## 상하차 80% 규칙을 아는가 (knows)
+func _knows() -> bool:
+	var k: Array = PERSONAS.get(persona, {}).get("knows", [])
+	if k.is_empty():
+		return false
+	match k[0]:
+		"start":
+			return true
+		"found":
+			return stages.has(FOUND_STAGE) and on_total / 3600.0 >= float(stages[FOUND_STAGE][1]) + float(k[1])
+		"stage":
+			return m.state.company_stage >= int(k[1])
+	return false
 
 
 ## 방금 살펴본 뒤 다음에 살펴볼 켜 둔 게임 초 (h_end = 그날 끄는 때)
@@ -349,7 +426,9 @@ func _next_look(h_end: float) -> float:
 	if persona == "":
 		return on_t + (FIRST_STEP if on_total < FIRST_HOURS * 3600.0 else CHECK_STEP)
 	var p: Dictionary = PERSONAS[persona]
-	var nxt := INF if _holding() else on_t + float(p["step"])
+	var nxt := on_t + float(p["step"])
+	if p.has("evening") and on_t < h_end - float(p["evening"]):
+		nxt = minf(nxt, h_end - float(p["evening"]))
 	if p.get("end", false) and on_t < h_end - 60.0:
 		nxt = minf(nxt, h_end - 60.0)
 	return nxt
@@ -389,7 +468,7 @@ func _abilities() -> int:
 	var n := 0
 	while Ability.points_left(s) > 0 and n < 60:
 		var pick := ""
-		for id: String in ABILITY_ORDER + Ability.ids(b):
+		for id: String in (KNOW_ORDER if _knows() else ABILITY_ORDER) + Ability.ids(b):
 			if pick == "" and Ability.can_add(b, s, id):
 				pick = id
 		if pick == "":
@@ -430,7 +509,14 @@ func _quest_buy() -> int:
 func _settings() -> int:
 	var s: GameState = m.state
 	var n := 0
+	var pc: Dictionary = PERSONAS.get(persona, {})
+	if pc.has("cube_evening") and on_t < _hours_today() * 3600.0 - float(pc["evening"]) - 1.0:
+		return 0   # c: 큐브는 저녁에만
 	while n < 40:
+		if pc.has("cube_evening") and cube_today >= int(pc["cube_evening"]):
+			break
+		if pc.get("guided", false) and not GUIDED_KINDS.has(Quest.current(b, s).get("kind", "")):
+			break   # e: 할 일이 시킬 때만
 		var best: Array = []   # [등급, 트럭, 부품]
 		for i in s.trucks.size():
 			for part: String in b.setting_parts:
@@ -445,6 +531,13 @@ func _settings() -> int:
 					continue
 				if best.is_empty() or p["grade"] < best[0]:
 					best = [p["grade"], i, part]
+		if _knows():   # 상하차 규칙을 앎: 사이드 스텝 상하차 2줄을 먼저 (트럭마다, 내 트럭부터)
+			for i in s.trucks.size():
+				var side: Dictionary = s.truck(i).part("side_step")
+				if Setting.unlocked(b, s, i, "side_step") and side["pending"] == null \
+						and _unload_lines(side["lines"]) < mini(2, b.lines_by_grade[side["grade"]]):
+					best = [side["grade"], i, "side_step"]
+					break
 		if best.is_empty():
 			break
 		var cost := Setting.roll_cost(b, best[0], s)
@@ -466,7 +559,10 @@ func _settings() -> int:
 			_block("화면", "[돌리기]를 눌러도 안 돌아감 (%s)" % best[2])
 			break
 		set_fund -= cost
-		Walk.click(self, (st.new_box if pend["grade"] > best[0] else st.old_box).get_global_rect().get_center())
+		cube_today += 1
+		var take_new: bool = pend["grade"] > best[0] or (_knows() and best[2] == "side_step"
+				and _unload_lines(pend["lines"]) > _unload_lines(s.truck(best[1]).part("side_step")["lines"]))
+		Walk.click(self, (st.new_box if take_new else st.old_box).get_global_rect().get_center())
 		await Walk.frames(self, 2)
 		if s.truck(best[1]).part(best[2])["pending"] != null:
 			_block("화면", "예전 것 / 새 것 칸을 눌러도 안 골라짐 (%s)" % best[2])
@@ -475,6 +571,11 @@ func _settings() -> int:
 		_stage("첫 세팅 돌리기")
 	counts["rolls"] += n
 	return n
+
+
+## 줄 목록에서 상하차 속도 줄 수
+func _unload_lines(lines: Array) -> int:
+	return lines.filter(func(l): return Setting.line_option(l) == "unload_speed").size()
 
 
 func _depot() -> int:
@@ -611,7 +712,7 @@ func _enhance() -> int:
 		if i < 0:
 			break
 		if PERSONAS.get(persona, {}).get("payback", false) and s.truck(i).star >= 18 and Company.helper_price(b, s) >= 0:
-			break   # p3: 지금 살 수 있는 보조 트럭 값을 모음
+			break   # d: 지금 살 수 있는 보조 트럭 값을 모음
 		var why := Enhance.block_reason(s, b, i)
 		if why == Enhance.Block.NO_SPARE:
 			if _budget() < b.spare_price or await _buy_spare() == 0:
