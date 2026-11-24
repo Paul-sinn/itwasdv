@@ -64,7 +64,10 @@ for _, n in ipairs(L.LAYERS) do
 end
 
 -- 길 재기 (길 그림 안 줄 번호 → 캔버스 y = ROAD_Y + 줄)
+-- dark = 아스팔트로 볼 칸의 (채도 아래, 명도 아래) 기준. 해안 밝은 아스팔트는 명도 0.6, 설산 젖은 파란 아스팔트는 채도 0.6
+local DARK = { c1_road = { 0.35, 0.6 }, n1_road = { 0.75, 0.62 } }   -- 설산: 물웅덩이 반사(밝은 파랑)가 아래 차선에 많음
 local function measure_road(name)
+  local smax, vmax = table.unpack(DARK[name] or { 0.35, 0.5 })
   local road = R[name].img
   local asph = {}
   for y = 0, road.h - 1 do
@@ -72,7 +75,7 @@ local function measure_road(name)
     for x = 0, road.w - 1 do
       local i = y * road.w + x + 1
       local _, s, v = L.hsv(road.r[i], road.g[i], road.b[i])
-      if s < 0.35 and v < 0.5 then dark = dark + 1 end
+      if s < smax and v < vmax then dark = dark + 1 end
       if v > 0.8 and s < 0.35 then bright = bright + 1 end
     end
     asph[y] = { dark = dark / road.w, bright = bright / road.w }
@@ -80,7 +83,7 @@ local function measure_road(name)
   -- 점선 줄 = 어두운 칸도 25% 넘는 줄(점선 사이 아스팔트) 중 가장 밝은 줄 (꽉 찬 흰 선·연석 줄은 어두운 칸이 없어 빠짐)
   local dash, best = nil, -1
   for y = 0, road.h - 1 do
-    if asph[y].dark > 0.25 and asph[y].bright < 0.95 and asph[y].bright > best then best, dash = asph[y].bright, y end
+    if y > 4 and asph[y].dark > 0.25 and asph[y].bright < 0.95 and asph[y].bright > best then best, dash = asph[y].bright, y end   -- 위 연석 0~4줄은 빼고 (해안 연석 점무늬)
   end
   -- 아스팔트 = 점선 줄에서 위아래로 어두운 줄(60% 넘음, 점선 바로 옆 줄은 25%)이 이어지는 데까지 (연석·가장자리 흰 선에서 멈춤)
   local function asphaltish(y) return asph[y].dark > 0.6 or (math.abs(y - dash) <= 1 and asph[y].dark > 0.25) end
@@ -117,6 +120,22 @@ end
 rows_up(R.s1_road.img, 0, 3)
 rows_up(R.h1_road.img, 30, 32)
 rows_up(R.d1_road.img, 0, 3)   -- d1_road: 위 연석 4줄(185~188) → 3줄, 아스팔트가 188부터
+-- 장거리 지역 길 3장: 아스팔트가 길 그림 안 2줄부터·점선이 12~13줄 (시골은 3줄·15~16줄) → 줄을 옮겨 적음 ({새 줄 = 옛 줄}, 옛 그림에서 읽음)
+--   위 연석 1줄을 한 줄 더 (아스팔트 3줄부터), 점선 12~13줄 → 15~16줄 (빈 자리는 바로 위 아스팔트 10~11줄), 해안·사막은 아스팔트 아래 끝 밝은 줄 29 → 아스팔트 (28줄)
+local function remap_rows(img, map)
+  local old = L.crop(img, 0, 0, img.w, img.h)
+  for dst, src in pairs(map) do
+    for x = 0, img.w - 1 do
+      local i, j = dst * img.w + x + 1, src * img.w + x + 1
+      img.r[i], img.g[i], img.b[i], img.a[i] = old.r[j], old.g[j], old.b[j], old.a[j]
+    end
+  end
+end
+for _, n in ipairs({ "c1_road", "x1_road", "n1_road" }) do
+  local map = { [2] = 1, [12] = 10, [13] = 11, [15] = 12, [16] = 13 }
+  if n ~= "n1_road" then map[29] = 28 end   -- 해안·사막: 아스팔트 아래 끝 밝은 줄 29 → 아스팔트
+  remap_rows(R[n].img, map)
+end
 local ROADS = { "s1_road", "h1_road", "d1_road", "c1_road", "x1_road", "n1_road" }
 for _, n in ipairs(ROADS) do L.save_indexed(R[n].img, route_pal(n), app.fs.joinPath(L.OUT, n .. ".png")) end
 -- 주택가·고속도로 길: 길 숫자가 시골과 같아야 함 (manifest road 하나를 같이 씀)
@@ -323,13 +342,31 @@ local ROUTES = {
     joins = { "sgap_row_1", "sgap_row_2" },
     mids = { { "s1_mid", "sgap_mid_to_d1" }, { "sgap_mid_to_d1", "d1_mid" }, { "d1_mid", "sgap_mid_from_d1" }, { "sgap_mid_from_d1", "s1_mid" } } },
 }
--- 장거리 지역 (변환 11): 고속도로와 같은 짜임 (길 바로 뒤 이어지는 울타리 + 서는 곳 2, 물류센터·주유소 없음)
+-- 해안 집 줄 6장: 원본부터 양 끝에 담 기둥이 하나 더 있음 (오른끝 474~479 + 왼끝 0~1 = 이으면 8칸 기둥, 2열 틈, 3~13열 기둥
+--   → 이음매마다 기둥 둘이 붙음. 여섯 장 다 같은 자리). 오른끝 473~479열 = 바로 안쪽 담 판 456~462열, 왼끝 0~2열 = 14~16열
+--   (열 통째로. 아래 3줄은 뒤에서 c1_row_1 띠로 덮음)
+local function fix_c1_posts()
+  for _, n in ipairs({ "c1_row_1", "c1_row_2", "c1_row_3", "c1_row_4", "c1_stop_1", "c1_stop_2" }) do
+    local F = R[n].img
+    local src = L.crop(F, 0, 0, F.w, F.h)
+    for _, c in ipairs({ { 473, 456, 7 }, { 0, 14, 3 } }) do
+      for k = 0, c[3] - 1 do
+        for y = 0, F.h - 1 do
+          local i, j = y * F.w + c[1] + k + 1, y * F.w + c[2] + k + 1
+          F.r[i], F.g[i], F.b[i], F.a[i] = src.r[j], src.g[j], src.b[j], src.a[j]
+        end
+      end
+    end
+  end
+  print("[해안 집 줄] 양 끝 덧기둥 지움 (오른끝 473~479 = 456~462, 왼끝 0~2 = 14~16)")
+end
+-- 장거리 지역 (변환 11): 고속도로와 같은 짜임 (길 바로 뒤 이어지는 울타리 + 서는 곳 2, 물류센터·주유소 없음). prep = 끝 색 맞추기 전에 고침
 for _, r in ipairs({ { "c1", "해안" }, { "x1", "사막" }, { "n1", "설산" } }) do
   local p = r[1]
   ROUTES[#ROUTES + 1] = { name = r[2],
     rows = { p .. "_row_1", p .. "_row_2", p .. "_row_3", p .. "_row_4", p .. "_stop_1", p .. "_stop_2" },
     fronts = { p .. "_front_1", p .. "_front_2" }, self = { p .. "_sky", p .. "_mountain", p .. "_far", p .. "_mid", p .. "_road" },
-    bottom = { ref = p .. "_row_1", n = 3 } }
+    bottom = { ref = p .. "_row_1", n = 3 }, prep = (p == "c1") and fix_c1_posts or nil }
 end
 for _, g in ipairs(ROUTES) do
   local ends = {}
@@ -341,6 +378,7 @@ for _, g in ipairs(ROUTES) do
     if r.y + r.h < BASE then error(n .. " 아래 끝이 보도보다 위") end
   end
   print(string.format("[%s 집 줄 위~아래] %s → 아래 끝 %d", g.name, table.concat(ends, ", "), BASE - 1))
+  if g.prep then g.prep() end
   local keep = 0
   if g.bottom then
     local rr = R[g.bottom.ref]
@@ -366,6 +404,38 @@ do
   local fixed = L.match_heights({ { img = R.s1_mountain.img, y = R.s1_mountain.y, name = "s1_mountain" } }, 40, 8, "low")
   print("[끝 높이] " .. table.concat(fixed, ", "))
   L.save_indexed(R.s1_mountain.img, route_pal("s1_mountain"), app.fs.joinPath(L.OUT, "s1_mountain.png"))
+end
+-- 장거리 지역 자기 되풀이 (원본이 안 이어짐): 높은 끝 윤곽을 K칸에 걸쳐 낮은 끝 높이로 깎음 (s1_mountain과 같은 방법)
+--   c1_mountain: 왼끝 숲 언덕이 x 0에서 세로로 잘림, 오른끝은 바다 → 언덕이 바다로 내려가는 비탈로 (35줄, 120칸)
+--   x1_mountain 8줄·n1_mountain 13줄·c1_far 3줄
+for _, w in ipairs({ { "c1_mountain", 120, 40 }, { "x1_mountain", 48, 10 }, { "n1_mountain", 64, 16 }, { "c1_far", 24, 4 } }) do
+  local fixed = L.match_heights({ { img = R[w[1]].img, y = R[w[1]].y, name = w[1] } }, w[2], w[3], "low")
+  print("[끝 높이] " .. table.concat(fixed, ", "))
+  L.save_indexed(R[w[1]].img, route_pal(w[1]), app.fs.joinPath(L.OUT, w[1] .. ".png"))
+end
+-- 장거리 지역 하늘 자기 되풀이 색: 사막은 이음매에서 분홍 구름 띠가 잘리고 회청색 덩어리가 보여 24칸, 해안·설산은 옅은 세로줄이라 8칸 (줄마다 끝 색을 양 끝 평균으로)
+-- 사막 하늘: 원본이 이음매(오른끝·왼끝 20칸, 15~55줄)를 흐리게 문질러 이었고 PixelLab이 그걸 회보라 네모로 줌 → 그 자리 채도 낮은 칸을 그 줄 하늘 파랑으로 (구름이 거기서 끝남)
+do
+  local p = R.x1_sky.img
+  for y = 15, 55 do
+    local cnt, best, bk = {}, 0, nil
+    for x = 0, p.w - 1 do
+      local i = y * p.w + x + 1
+      local _, s = L.hsv(p.r[i], p.g[i], p.b[i])
+      if s > 0.5 then local k = p.r[i] * 65536 + p.g[i] * 256 + p.b[i]; cnt[k] = (cnt[k] or 0) + 1; if cnt[k] > best then best, bk = cnt[k], k end end
+    end
+    if bk then
+      for _, x in ipairs((function() local t = {}; for xx = p.w - 25, p.w - 1 do t[#t + 1] = xx end; for xx = 0, 20 do t[#t + 1] = xx end; return t end)()) do
+        local i = y * p.w + x + 1
+        local _, s, v = L.hsv(p.r[i], p.g[i], p.b[i])
+        if s < 0.22 and v > 0.55 then p.r[i], p.g[i], p.b[i] = bk >> 16, (bk >> 8) & 255, bk & 255 end
+      end
+    end
+  end
+end
+for _, w in ipairs({ { "x1_sky", 24 }, { "c1_sky", 8 }, { "n1_sky", 8 } }) do
+  L.match_ends({ { img = R[w[1]].img, y = R[w[1]].y } }, w[2])
+  L.save_indexed(R[w[1]].img, route_pal(w[1]), app.fs.joinPath(L.OUT, w[1] .. ".png"))
 end
 
 -- 이음새 검사

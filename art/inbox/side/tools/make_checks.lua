@@ -159,13 +159,13 @@ local p3 = draw_strip({ G(2, "v1_mountain", "v1_far", "v1_mid"), gas, depot, G(1
 L.save(L.zoom(p3, 2), app.fs.joinPath(L.SIDE, "px3_gas.png"))
 
 -- px4_h1 / px4_s1 (2배, 두 줄): 노선마다 자기 하늘·먼 층·바탕·길·앞쪽. 트럭은 서는 곳 문 / 주유소 pump / 물류센터 dock 자리
-local function two_rows(rows, name)
+local function two_rows(rows, name, dir)
   local W4 = 0
   for _, r in ipairs(rows) do W4 = math.max(W4, r.w) end
   local out = L.new(W4, L.H * #rows + 8 * (#rows - 1))
   L.fill(out, 0, 0, out.w, out.h, 40, 40, 40)
   for i, r in ipairs(rows) do L.blit(out, r, 0, (i - 1) * (L.H + 8)) end
-  L.save(L.zoom(out, 2), app.fs.joinPath(L.SIDE, name))
+  L.save(L.zoom(out, 2), app.fs.joinPath(dir or L.SIDE, name))
 end
 local function truck_at(k, cx, kind) return { kind or "truck", (k - 1) * L.W + cx - math.floor(img(kind or "truck").w / 2), RD.wheel_y_own } end
 local H = function(row, f)
@@ -216,3 +216,19 @@ if Y.d1_row_1 then
   print("[확인 그림] px5_d1 저장")
 end
 print("[확인 그림] px_long_strip / px_joins / px_v1 / px_v2 / px_v3 / px2_strip / px3_gas / px4_h1 / px4_s1 저장 (주택가 바탕 " .. smid .. ")")
+
+-- 장거리 지역 (변환 11): 바깥 _reports/pixel11_<접두어>.png (2배, 두 줄). 집 줄 6장이 다 이어지게
+-- 위 = row_1 → row_2 → stop_1, 아래 = row_3 → stop_2 → row_4. 우리 트럭은 서는 곳 문 자리, 라이벌 트럭은 위 차선
+local REP = app.fs.joinPath(app.fs.filePath(app.fs.filePath(L.ART)), "_reports")
+for _, p in ipairs({ "c1", "x1", "n1" }) do
+  if Y[p .. "_stop_1"] then
+    local function R(row, f) return Dv(p .. "_" .. row, p, f) end
+    two_rows({
+      draw_strip({ R("row_1", 1), R("row_2", 2), R("stop_1", 1) },
+        { truck_at(3, Y[p .. "_stop_1"].doors[1][1]), { "rival_truck", 300, RD.wheel_y_pass } }),
+      draw_strip({ R("row_3", 2), R("stop_2", 1), R("row_4", 2) },
+        { truck_at(2, Y[p .. "_stop_2"].doors[1][1]), { "rival_truck", 1100, RD.wheel_y_pass } }),
+    }, "pixel11_" .. p .. ".png", REP)
+    print("[확인 그림] _reports/pixel11_" .. p .. ".png 저장")
+  end
+end

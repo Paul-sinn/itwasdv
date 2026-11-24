@@ -1,0 +1,54 @@
+﻿Batch 11
+48 PNGs: 3 goal pictures, 39 layers, 3 stack checks, 3 join checks.
+Built-in ImageGen generated the goal pictures and layer artwork using the highway and regional goal references.
+Layers use 1672x941 frames with an opaque sky and real alpha outside the other layers.
+Road occupies y=650..768. Foreground starts at y=769. Join checks are six frames wide.
+
+target_side_coast.png
+target_side_desert.png
+target_side_snow.png
+c1_sky.png
+c1_mountain.png
+c1_far.png
+c1_mid.png
+c1_row_1.png
+c1_row_2.png
+c1_stop_1.png
+c1_row_3.png
+c1_stop_2.png
+c1_row_4.png
+c1_front_1.png
+c1_front_2.png
+c1_road.png
+_stack_c1.png
+_join_c1.png
+x1_sky.png
+x1_mountain.png
+x1_far.png
+x1_mid.png
+x1_row_1.png
+x1_row_2.png
+x1_stop_1.png
+x1_row_3.png
+x1_stop_2.png
+x1_row_4.png
+x1_front_1.png
+x1_front_2.png
+x1_road.png
+_stack_x1.png
+_join_x1.png
+n1_sky.png
+n1_mountain.png
+n1_far.png
+n1_mid.png
+n1_row_1.png
+n1_row_2.png
+n1_stop_1.png
+n1_row_3.png
+n1_stop_2.png
+n1_row_4.png
+n1_front_1.png
+n1_front_2.png
+n1_road.png
+_stack_n1.png
+_join_n1.png

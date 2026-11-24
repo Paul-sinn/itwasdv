@@ -1,0 +1,13 @@
+﻿Batch 12
+World map and check image are 1672x941. Six seal sprites are 512x512 with real alpha.
+The check shows rural unlocked with the delivery truck pin, suburb and downtown locked, and the cloud-covered district unknown.
+Built-in ImageGen used the three side-view goal pictures as style references for the bird's-eye map and the saved map as the style reference for each wax seal.
+
+target_world_map.png
+seal_rural.png
+seal_suburb.png
+seal_downtown.png
+seal_locked.png
+seal_unknown.png
+seal_here.png
+_map_check.png
