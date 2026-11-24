@@ -110,8 +110,6 @@ static func option_chances(b: Balance, part: String, grade: int, s: GameState = 
 			continue
 		if not specials and o["kind"] == "special":
 			continue
-		if o["needs"] != "":   # shortcut: "needs" 시스템(택배 보관함)이 아직 없어 늘 뺌. 보관함이 생기면 그 단계·저장 칸으로 바꿈
-			continue
 		if o["kind"] == "junk" or o["values"][grade] != 0.0:
 			weights[op] = float(own.get(op, o["weight"]))
 			sum += weights[op]
@@ -153,7 +151,7 @@ static func block_reason(state: GameState, b: Balance, i: int, part: String) -> 
 	var p := state.truck(i).part(part)
 	if p["pending"] != null:
 		return Block.PENDING
-	if state.money < roll_cost(b, p["grade"], state):
+	if state.money < roll_cost(b, p["grade"], state) and state.box_tickets <= 0:   # v11 C18 큐브 무료권이 있으면 돈 없어도 됨
 		return Block.NO_MONEY
 	return Block.NONE
 
@@ -166,7 +164,10 @@ static func try_roll(state: GameState, b: Balance, i: int, part: String, rng: Ra
 		return { "ok": false }
 	var p := state.truck(i).part(part)
 	var grade: int = p["grade"]
-	state.money -= roll_cost(b, grade, state)
+	if state.box_tickets > 0:   # v11 C18 큐브 무료권 먼저 (등급과 상관없이 1장)
+		state.box_tickets -= 1
+	else:
+		state.money -= roll_cost(b, grade, state)
 	var up := false
 	var pity := false
 	if grade < max_grade(b):   # 최고 등급은 등급업 없음 (카운터 안 셈)
