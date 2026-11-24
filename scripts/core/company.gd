@@ -19,6 +19,9 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 
+## v11 C19 지도 씰 동네 id (json company.chapters 앞 3개 id와 같은 순서. 그 밖은 화면의 "?" 한 곳)
+const MAP_IDS := ["rural", "suburb", "downtown"]
+
 
 ## 지금 장 묶음 (json chapters[company_stage]): { id, stage, route, helpers, rivals, rival_trucks, rival_names }
 static func _chapter(b: Balance, state: GameState) -> Dictionary:
@@ -242,6 +245,23 @@ static func ending(state: GameState, b: Balance) -> Dictionary:
 			"my_sales": snap["sales"] if done else hourly_sales(b, state),
 			"top_rival_sales": snap["rival"] if done else _top_rival(b, state),
 			"days": maxi(0, day - state.start_day) if state.start_day >= 0 and day >= 0 else 0 }
+
+
+## v11 C19 지도 씰 목록 (MAP_IDS 순서): [ { "id", "unlocked": 열었나 (그 장까지 왔나), "current": 돈 버는 동네, "viewing": 보는 동네 (그림),
+##   "need": 안 연 곳의 여는 조건 { "kind": "agency" (have 내 돈, target 창업 값) | "rank1" (have 지금 주택가 순위·대리점 전 0, target 1) }, 연 곳은 {} } ]
+static func map_list(state: GameState, b: Balance) -> Array:
+	return []
+
+
+## v11 C19 보는 동네를 id로 (그림만 바뀜: 돈·순위·퀘스트는 가장 앞선 동네 그대로). 안 연 곳·모르는 id면 false (그대로)
+static func set_view_map(state: GameState, id: String) -> bool:
+	return false
+
+
+## v11 C19 보는 동네 id (배경·마을 그림을 고를 때). 고른 적 없거나 새 동네를 열면 돈 버는 동네.
+## 장거리 의뢰 중 그림은 화면이 LongJob.job_id를 먼저 봄
+static func view_map(state: GameState) -> String:
+	return MAP_IDS[mini(state.company_stage, MAP_IDS.size() - 1)]
 
 
 ## 순위표에서 가장 큰 라이벌 시간당 매출 (자란 값. 라이벌이 없으면 0)

@@ -60,6 +60,10 @@ var box_lost_book: Array = []     ## 가진 분실물 id
 var box_auto: bool = false        ## 자동 열기
 var box_first: int = 0            ## 새 게임 첫 갈색: 0 아직 / 1 들어옴 (안 열음) / 2 열음
 
+# --- v11 C19 지도 (company.gd map_list·view_map). 전부 저장 ---
+var view_map: String = ""         ## 보는 동네 id (그림만, Company.MAP_IDS). "" = 돈 버는 동네를 따라감
+var map_opened: bool = false      ## 지도를 연 적 있나 (Quest.note_map_open, 할 일 map_open)
+
 # --- v7b 기업 계약 (contract.gd). 전부 저장 ---
 var contracts: Array = []         ## 맺은 계약마다 시간당 금액 (int, 맺을 때 정해져 그대로). 길이 = 계약 수
 var contract_carry: float = 0.0   ## 켜 둔 동안 계약 수입의 소수 나머지 (0 이상 1 미만)

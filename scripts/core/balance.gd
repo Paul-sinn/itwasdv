@@ -22,7 +22,7 @@ const SETTING_GRADES := 5
 const OPTION_KINDS := ["common", "own", "junk", "special"]   ## v11 C13 special = 특수 옵션 (레이싱 이상, 부품 등급 줄에서만, 한 부품 1줄)
 const OPTION_NEEDS := ["boxes"]   ## v11 C13 옵션 "needs": 붙는 시스템 (boxes = 택배 보관함). v11 C18부터 뽑기에 들어감 (효과는 box.gd)
 const QUEST_KINDS := ["parcels", "star", "setting_rolls", "setting_grade", "part_rolled", "spares_bought", "warehouse", "night", "level",
-		"agency", "helpers", "long_jobs", "contracts", "abilities", "upgrades", "junk_book", "chapter", "rank"]
+		"agency", "helpers", "long_jobs", "contracts", "abilities", "upgrades", "junk_book", "chapter", "rank", "map_open"]
 ## 회사 단계 앞 두 개 (코드가 번호로 씀: GameState.company_stage 0 = 개인 기사, 1 = 대리점). 그 뒤 단계는 세율표 공개용
 const STAGES_START := ["solo", "agency"]
 ## 기사 능력치 id (v5b). trip.gd가 이 id로 효과를 읽어서 json에 다 있어야 하고, 모르는 id는 막는다 (효과 없이 포인트만 먹지 않게)
@@ -1013,6 +1013,7 @@ static func _validate_quests(list: Array, max_star: int, max_level: int, setting
 		"contracts": contract_count,
 		"abilities": -1, "junk_book": -1,
 		"upgrades": -1 if has_upgrades else 0,
+		"map_open": 1,
 	}
 	var seen := {}
 	for i in list.size():
