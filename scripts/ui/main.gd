@@ -1024,12 +1024,11 @@ func _on_rush_accept() -> void:
 ## U25 장거리 의뢰 전화 창, 남은 벨 시간은 매 프레임 _refresh_ask. 작은 창이면 큰 화면으로.
 ## U26 울리는 의뢰 (LongJob.offer): 제목 = 지역 이름, 작은 그림 = 그 지역 옆 화면 한 장면 (SideView.thumb), "3시간 · 수익 ×2 · 예상 보너스 +N원 · 게임을 끄면 실패"
 func _open_long_call() -> void:
-	var o: Dictionary = LongJob.offer(state, balance)   # C17 껍데기는 { } → 지금 규칙 값 (long_hours·long_income_mult, 고속도로)
+	var o: Dictionary = LongJob.offer(state, balance)   # 울리는 동안은 늘 있음 (C17 ①)
 	var id := String(o.get("id", ""))
 	var pic: Array = town.side.thumb(Feel.SIDE_LONG_JOBS.get(id, "long")) if town.side else []
 	ask.open("call", tr("LONG_CALL_TITLE") % Fmt.job_name(id),
-			tr("LONG_CALL_TEXT") % [Fmt.away(float(o.get("hours", balance.long_hours)) * 3600.0), Fmt.num(o.get("mult", balance.long_income_mult)),
-				Fmt.money(int(o.get("est_bonus", 0)))],
+			tr("LONG_CALL_TEXT") % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)), Fmt.money(int(o.get("est_bonus", 0)))],
 			tr("LONG_ACCEPT"), tr("LONG_DECLINE"), Feel.COLOR_LONG, pic)
 	_show_ask()
 

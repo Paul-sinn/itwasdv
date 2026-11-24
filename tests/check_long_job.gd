@@ -16,7 +16,7 @@
 ## ⑦ ko·en 묻는 창 두 가지(전화·경고)가 2·3·5배에서 캔버스 안, en 글자에 한글·키 없음
 ## ⑧ (맨 끝) 의뢰 중 메뉴 [끝내기] → [계속] → LongJob.fail → 저장 (저장 파일에 의뢰 없음) → 끔
 ## v11 U26 지역: ② 창 제목 "장거리 의뢰: 해안도로" (LongJob.offer id → Fmt.job_name) / "2시간 · 수익 ×1.75 · 예상 보너스 +N원 · 게임을 끄면 실패" (offer 값,
-##   C17 껍데기면 offer가 비어 지금 규칙 값·고속도로) + 작은 그림 (옆 화면 그 지역 한 장면). ③ 의뢰 줄 "해안도로 의뢰 … 남음 · 보너스 +N원"·사무실 "장거리 의뢰: 해안도로 진행 중 · …",
+##   offer 키가 다 있고 id가 Feel.SIDE_LONG_JOBS에 있는지도) + 작은 그림 (옆 화면 그 지역 한 장면). ③ 의뢰 줄 "해안도로 의뢰 … 남음 · 보너스 +N원"·사무실 "장거리 의뢰: 해안도로 진행 중 · …",
 ##   옆 화면 노선 키 = Feel.SIDE_LONG_JOBS[job_id].
 ## ⑨ 지역 4곳 (balance long_jobs): 이름 (고속도로·해안도로·사막·설산 고개), 작은 그림, 장거리 바퀴 옆 화면이 그 지역 조각 (<앞글자>_row·stop).
 ##   그 지역 그림 파일이 없으면 고속도로 그림을 빌려 Feel.SIDE_BORROW 색 (있으면 그 그림 그대로 흰색)
@@ -172,9 +172,10 @@ func _call() -> void:
 	_click(town.rush_button.get_global_rect().get_center())
 	await _frames(2)
 	var a = m.ask
-	var o: Dictionary = LongJob.offer(s, b)   # U26 (C17 껍데기는 { } → 지금 규칙 값·고속도로)
+	var o: Dictionary = LongJob.offer(s, b)   # U26 울리는 의뢰 (C17 ①)
 	var title := "장거리 의뢰: %s" % Fmt.job_name(String(o.get("id", "")))
-	var text := "%s · 수익 ×%s · 예상 보너스 +%s원 · 게임을 끄면 실패" % [Fmt.away(float(o.get("hours", b.long_hours)) * 3600.0), Fmt.num(o.get("mult", b.long_income_mult)),
+	_check(o.has("id") and o.has("hours") and o.has("mult") and o.has("est_bonus") and Feel.SIDE_LONG_JOBS.has(o["id"]), "울리는 의뢰 offer %s" % [o])
+	var text := "%s · 수익 ×%s · 예상 보너스 +%s원 · 게임을 끄면 실패" % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)),
 			Fmt.money(int(o.get("est_bonus", 0)))]
 	var note := "%s 안에 받아야 해요" % Fmt.duration(LongJob.ring_left(s, b))
 	_check(a.visible and a.reason == "call" and a._title.text == title and a._text.text == text and a._note.text == note and a._note.visible
@@ -182,8 +183,6 @@ func _call() -> void:
 			"전화 창 %s '%s' / '%s' / '%s' [%s] [%s]\n        (기대 '%s' / '%s' / '%s')" % [a.visible, a._title.text, a._text.text, a._note.text, a.yes_button.text, a.no_button.text, title, text, note])
 	_check(town.side == null or (a._pic.is_visible_in_tree() and a.pic_parts.size() >= 5 and a._pic.size.x > 0.0), "작은 그림 %s 층 %d" % [a._pic.visible, a.pic_parts.size()])
 	print("    전화 창: '%s' / '%s' / '%s' (offer %s, 그림 %d층)" % [a._title.text, a._text.text, a._note.text, o, a.pic_parts.size()])
-	if o.is_empty():
-		print("[보류] U26 ② 전화 의뢰 지역·예상 보너스 (LongJob.offer) — C17 껍데기라 { } (지금 규칙 값·고속도로로 보임). C17 ① 뒤 다시")
 	# [거절]
 	Save.delete_file(TEST_SAVE)
 	_click(a.no_button.get_global_rect().get_center())
@@ -357,8 +356,9 @@ func _done() -> void:
 	# 진짜 프레임으로 달림 (한 바퀴 약 3초): 이번 바퀴가 끝나고 장거리 바퀴에서 배송해 배수 몫이 쌓이고 의뢰 시간이 흐를 때까지
 	Engine.time_scale = Trip.lap_seconds(b, s, 0) / 3.0
 	var t0 := Time.get_ticks_msec()
-	var hours: float = b.long_hours * 3600.0
-	while not (Trip.route_id(s, 0, b) == "long" and LongJob.bonus_so_far(s) > 0 and LongJob.left_seconds(s, b) < hours - 60.0) 			and Time.get_ticks_msec() - t0 < 20000:
+	var start_left: float = LongJob.left_seconds(s, b)
+	while not (Trip.route_id(s, 0, b) == "long" and LongJob.bonus_so_far(s) > 0 and LongJob.left_seconds(s, b) < start_left - 60.0) \
+			and Time.get_ticks_msec() - t0 < 20000:
 		await process_frame
 	Engine.time_scale = 0.0
 	await _frames(2)

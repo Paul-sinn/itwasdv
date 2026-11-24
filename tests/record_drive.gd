@@ -9,7 +9,7 @@
 ##   v11 U25: long = 장거리 의뢰를 받은 상태 (전화가 울릴 때까지 켜 둔 시간을 돌리고 LongJob.accept → 이번 바퀴를 끝내 첫 프레임부터 고속도로,
 ##   왼쪽 위 "장거리 의뢰 … 남음" 줄). 준비 동안 쌓인 알림(전화 옴 등)은 버림 (녹화 첫 장면을 가림)
 ##   U26 --job=highway|coast|desert|snow (--route=long만): 그 지역 의뢰가 울릴 때까지 거절하고 다시 (LongJob.offer id) → 받음 → 옆 화면이 그 지역 맵.
-##   C17 껍데기면 offer가 비어 지역을 못 고름 → [주의] 줄
+##   그 지역 의뢰가 200번 안에 안 오면 [주의] 줄
 ## v11 옆 화면 (Feel.DRIVE_VIEW "side"): --village=1|2|3 = 그 노선 그 마을 첫 조각이 화면 왼쪽 끝에서 시작 (그 뒤는 게임 진행대로 달림. 시내는 1 주택가·2 도시, 고속도로는 1개),
 ##   --gap = 그 마을(없으면 1번) 뒤 사이 구간이 오른쪽 끝에서 들어와 녹화 시간 안에 다 지나가게 — 녹화 동안 진행 대신 일정한 빠르기로 달림
 ##   (side_view.cruise. 사이 구간 2조각 + 화면 한 장 = 땅 1,800칸 ÷ 녹화 초 → 10초면 약 190칸/초 = 1배의 약 6배, 서지 않음)
@@ -308,7 +308,7 @@ func _run() -> void:
 	if Trip.route_id(s, 0) != route:
 		print("[주의] 노선이 %s가 아니라 %s (시험 저장 노선 맞추기 실패)" % [route, Trip.route_id(s, 0)])
 	elif job != "" and LongJob.job_id(s) != job:
-		print("[주의] 의뢰 지역이 %s가 아니라 '%s' (--job 맞추기 실패, C17 껍데기?)" % [job, LongJob.job_id(s)])
+		print("[주의] 의뢰 지역이 %s가 아니라 '%s' (--job 맞추기 실패)" % [job, LongJob.job_id(s)])
 	var stops: Array[int] = []
 	var shots := 0
 	var drawn0 := Engine.get_frames_drawn()
