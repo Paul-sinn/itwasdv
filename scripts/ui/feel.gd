@@ -767,3 +767,16 @@ const COLOR_SIDE_HOUSE := [Color(0.95, 0.89, 0.76), Color(0.93, 0.82, 0.66), Col
 const COLOR_SIDE_ROOF := Color(0.86, 0.42, 0.22)
 const COLOR_SIDE_FENCE := Color(0.52, 0.34, 0.20)
 const SIDE_FENCE_EVERY := 40.0          ## 도형 앞쪽: 울타리 기둥 간격 (480을 나눠 떨어지게)
+
+# --- v11 U27 택배 보관함 (도형 먼저. 숫자는 [초안]) ---
+const BOX_KINDS := ["brown", "blue", "gold"]   ## 보관함 상자 줄 차례 (Box.count 키). 분실물은 따로 (lost)
+const BOX_ROW_SIZE := Vector2(52, 40)          ## 상자 줄 그림 하나 (1배, 창 배수만큼)
+const BOX_STAGE_SIZE := Vector2(96, 76)        ## 여는 상자 그림 (가운데 큰 것)
+const BOX_SHAKE_SECONDS := 0.45                ## 여는 연출 ①: 흔들림 (움직임 줄이기면 0)
+const BOX_SHAKE_PX := 3.0                      ##   흔들림 폭 (그림 칸)
+const BOX_SHAKE_HZ := 14.0                     ##   흔들림 빠르기
+const BOX_LID_SECONDS := 0.3                   ## ②: 뚜껑이 열림
+const BOX_ITEM_SECONDS := 0.15                 ## ③: 내용 줄이 하나씩 나오는 간격
+const COLOR_BOX := { "brown": Color(0.72, 0.52, 0.32), "blue": Color(0.78, 0.62, 0.42), "gold": Color(0.95, 0.76, 0.22), "lost": Color(0.70, 0.66, 0.78) }   ## 상자 몸
+const COLOR_BOX_TAPE := { "brown": Color(0.86, 0.74, 0.52), "blue": Color(0.25, 0.52, 0.95), "gold": Color(1.0, 0.95, 0.70), "lost": Color(0.92, 0.92, 0.95) }   ## 테이프 띠
+const COLOR_BOX_EMPTY := Color(0.36, 0.36, 0.40)   ## 그 종류가 0개면 상자 그림을 이 색으로 (흐리게)

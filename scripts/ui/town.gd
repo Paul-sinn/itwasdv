@@ -29,6 +29,7 @@ const SideView = preload("res://scripts/ui/side_view.gd")
 signal rush_accept_pressed   ## 급송 전화 아이콘
 signal letter_pressed        ## 편지봉투 아이콘
 signal call_pressed          ## 전화 아이콘 (급송 벨이 없을 때): 전화번호부 (+ 주간 예고 전화면 요일 창). v10c U2
+signal box_pressed           ## v11 U27 택배 보관함 아이콘
 
 ## 대형·VIP "+금액" 앞 글자 번역 키와 색 (배송 이벤트의 kind. "normal"은 글자 없음)
 const PAY_KEYS := { "large": "TOWN_PAY_LARGE", "vip": "TOWN_PAY_VIP" }
@@ -473,6 +474,8 @@ var fuel_shown: Array[String] = []   ## v11 U11: 지금까지 띄운 주유 글�
 var point_dot: Panel         ## 레벨 옆 점: 찍을 능력치 포인트가 남음 (set_point_dot)
 var rush_button: TownIcon     ## 전화 아이콘: 급송 벨(+ 남은 시간 막대, 누르면 받음) / 주간 예고 전화 (set_call) / 전화번호부 (v10c U2: 큰 화면엔 늘, 새 명함이면 "!" set_book)
 var letter_button: TownIcon   ## 편지봉투 + 느낌표 (NPC가 온 날. set_letter)
+var box_button: TownIcon      ## v11 U27 택배 보관함 (상자 수 + 황금·파랑 색 점. set_box). 큰 화면은 늘, 작은 창은 상자가 있을 때만. 늘면 커졌다 돌아옴
+var box_pops := 0             ## U27 상자가 늘어 아이콘이 커졌다 돌아온 수 (확인용)
 var truck_tabs: Array[Button] = []   ## 큰 운전 화면 위쪽 트럭 탭 ("내 트럭", "2호차" …)
 var notices_shown: Array[String] = []   ## 지금까지 띄운 알림 글자, 띄운 순서대로 (확인용)
 var speed_pops := 0           ## v11 U12: 강화 성공 뒤 운전 화면에서 배수 글자가 튀어 오른 수 (확인용)
@@ -604,6 +607,9 @@ func _ready() -> void:
 	letter_button = TownIcon.new("letter")
 	letter_button.pressed.connect(func(): letter_pressed.emit())
 	add_child(letter_button)
+	box_button = TownIcon.new("box")
+	box_button.pressed.connect(func(): box_pressed.emit())
+	add_child(box_button)
 	retranslate()
 	layout(Vector2.ZERO, 1, 1.0, "small", 0.0)
 
@@ -744,6 +750,7 @@ func _apply_visibility() -> void:
 	var icons := small or drive or view == "village"
 	letter_button.visible = _letter and icons
 	rush_button.visible = (_ringing or _calling or _book_alert or not small) and icons   # 큰 화면은 늘 (전화번호부)
+	box_button.visible = (box_button.count > 0 or not small) and icons   # U27 큰 화면은 늘 (보관함 창)
 	_notice.visible = _busy() and not small   # 작은 창은 글자를 줄임 (알림은 차례대로 지나감)
 
 
@@ -970,6 +977,16 @@ func set_book(alert: bool) -> void:
 	_show_icons()
 
 
+## U27 택배 보관함: n = 상자 수 (Box.count 합), dot = 황금이 있으면 황금 색·파랑이 있으면 파랑 색·없으면 투명 (main.gd). 늘면 아이콘이 커졌다 돌아옴 (작은 창에서도)
+func set_box(n: int, dot: Color) -> void:
+	var grew := n > box_button.count
+	box_button.set_box(n, dot)
+	_show_icons()
+	if grew and box_button.visible:
+		box_pops += 1
+		pop(box_button)
+
+
 ## 편지봉투: on = NPC가 와 있음, alert = 느낌표 (아직 안 열어 봄). 언제 켜나는 main.gd
 func set_letter(on: bool, alert: bool) -> void:
 	letter_button.set_alert(alert)
@@ -978,17 +995,17 @@ func set_letter(on: bool, alert: bool) -> void:
 
 
 func _show_icons() -> void:
-	var before := [letter_button.visible, rush_button.visible]
+	var before := [letter_button.visible, rush_button.visible, box_button.visible]
 	_apply_visibility()
-	if before != [letter_button.visible, rush_button.visible]:
+	if before != [letter_button.visible, rush_button.visible, box_button.visible]:
 		_place_icons()
 
 
-## 오른쪽 위 아이콘: 캔버스 오른쪽 끝부터 편지봉투 → 전화 (보이는 것만, 크기는 글자 배수). 큰 화면은 위 버튼 줄 아래. 알림은 그 왼쪽에
+## 오른쪽 위 아이콘: 캔버스 오른쪽 끝부터 편지봉투 → 전화 → U27 보관함 (보이는 것만, 크기는 글자 배수). 큰 화면은 위 버튼 줄 아래. 알림은 그 왼쪽에
 func _place_icons() -> void:
 	var right_top := _icons_right_top()
 	var x := right_top.x
-	for icon: TownIcon in [letter_button, rush_button]:
+	for icon: TownIcon in [letter_button, rush_button, box_button]:
 		icon.size = Feel.TOWN_ICON_SIZE * text_scale
 		if icon.visible:
 			x -= icon.size.x
@@ -1007,7 +1024,7 @@ func _icons_right_top() -> Vector2:
 ## 아이콘 줄의 왼쪽 끝 (아이콘과 띄울 간격 포함. 보이는 아이콘이 없으면 아이콘 줄 오른쪽 끝)
 func _icons_left() -> float:
 	var x := _icons_right_top().x
-	for icon: TownIcon in [letter_button, rush_button]:
+	for icon: TownIcon in [letter_button, rush_button, box_button]:
 		if icon.visible:
 			x = minf(x, icon.position.x - Feel.TOWN_ICON_GAP * text_scale)
 	return x
