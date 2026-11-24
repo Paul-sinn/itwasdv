@@ -91,6 +91,10 @@ func _start() -> void:
 	# 급송 전화(v6b)는 이 확인과 상관없음 (받는 사람이 없음). 켜 두면 벨 간격 굴리기가 같은 rng를 써서
 	# 오버부스트·팁 굴림 순서가 seed마다 달라짐 → 꺼서 이 확인의 굴림을 v6b 전과 같게
 	_main.state.rush_enabled = false
+	# v11 C18 택배 보관함도 배송마다 같은 rng로 상자·분실물을 굴림 → 시험 안에서만 확률 0 (0이면 난수를 안 씀, 굴림 순서를 C18 전과 같게)
+	for k in _main.balance.box_kinds:
+		_main.balance.box_kinds[k]["per_hour"] = 0.0
+	_main.balance.box_lost["per_hour"] = 0.0
 	if c.get("overboost", false):
 		var ecu: Dictionary = _main.state.truck(0).part("ecu")
 		ecu["grade"] = 4
