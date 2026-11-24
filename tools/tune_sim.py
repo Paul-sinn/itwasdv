@@ -61,8 +61,8 @@ scripts/core/trip.gd, economy.gd, enhance.gd, setting.gd, driver.gd, ability.gd,
     복구 보험 날 가입 안 하고 퍼지면 +17. 고급 스페어(켜 둠)는 퍼질 때 먼저 써서 +17. "스페어 1개 필요"는 보통 + 고급
   노선 (Trip._route, v7-bal C2): 창업 뒤 모든 트럭이 시내. 단가 = round(unit_price × price_mult × (1 + 협상)), 도로 × road_mult,
     한 바퀴 싣는 수 = 적재량 × stops_mult, 싣는 시간 × stops_mult. 시뮬은 노선마다 Bal 사본(Bal.routed)을 써서 같은 식을 그대로 씀
-  장거리 (v7b, Trip.route_id): 트럭마다 Bal 사본 (Player.bt). 장거리 사본은 속도 = 출력 × (1 + 이동 속도 + 장거리 속도) (Trip._speed_at),
-    내 트럭 배송 경험치 = routes.long.xp_per_parcel. 꺼둔 동안도 트럭마다 그 노선 숫자로 (Trip.apply_offline: 스위치 노선)
+  장거리 (v11 C15): 노선 스위치가 없어짐 → 트럭은 늘 지금 장 노선 (Player._can_long = False). 장거리는 가끔 오는 의뢰 (long_job.gd):
+    의뢰 중 내 트럭 시간당 = 주 노선 그대로 + 배수 몫 (번 돈 × (income_mult − 1))을 쌓았다 끝나면 받음. 페르소나만 모델 (PersonaPlayer._long_job)
   물류센터 업그레이드 (upgrade.gd, Trip._unit·_load·cargo): 단가 = round(단가 × 노선 × (1 + 협상) × (1 + 구역)),
     싣는 시간 × (1 − 분류), 기본 적재량 + 적재함 (적재량 %·노선 집 수 배수는 그 위에). Bal.up을 유저의 노선 사본 셋에 (Player._apply_ups)
   기업 계약 (contract.gd): 대리점 + 평판 ≥ 다음 기준이면 체결, 금액 = floor(그 순간 순위 매출 × sales_share[k]), 시간당 = 금액 합 × (1 + 협상).
@@ -283,6 +283,10 @@ class Bal:
         self.special = {k: (int(sp[k]["unlock_star"]), float(sp[k]["pay_mult"]), float(sp[k]["share"])) for k in ("large", "vip")}
         ru = d["rush"]
         self.rush_min, self.rush_max = float(ru["min_minutes"]), float(ru["max_minutes"])
+        lj = d["long_job"]   # v11 C15 장거리 의뢰 (페르소나만 씀: PersonaPlayer._long_job)
+        self.long_every = (float(lj["every_hours"][0]), float(lj["every_hours"][1]))
+        self.long_hours = float(lj["hours"])
+        self.long_mult = float(lj["income_mult"])
         self.rush_parcels, self.rush_mult = int(ru["parcels"]), float(ru["pay_mult"])
         wk = d["weekly"]
         self.weekly_target, self.weekly_xp, self.weekly_hours = int(wk["target_parcels"]), int(wk["xp"]), float(wk["reward_hours"])
@@ -732,7 +736,8 @@ class Player:
         self.scratch_money = 0.0  # 복권으로 받은 돈 합
         self.scratch_spares = 0
         # v7b: 장거리·기업 계약
-        self.long_sent = False    # 장거리 트럭이 켜 둔 동안 달린 적 있음 (퀘스트 long_laps)
+        self.long_sent = False    # 장거리 트럭이 켜 둔 동안 달린 적 있음 (v11 C15부터 늘 False: 노선 스위치 없음)
+        self.lj_done = 0          # v11 C15 끝낸 장거리 의뢰 수 (퀘스트 long_jobs. 페르소나만 늘어남)
         self.contracts = []       # 맺은 계약 금액 (GameState.contracts)
         self.contract_days = []   # 맺은 때 (날)
         self.contract_gross = 0.0 # 계약으로 번 돈 합 (세금 떼기 전)
@@ -860,21 +865,31 @@ class Player:
         """Company.check_first + [도시 진출] (v11 C9): 지금 장 1위(가장 큰 라이벌 이상)면 그 장 처음 1위를 적고, 다음 장이 있으면
         바로 넘어감 (가상 유저는 버튼을 바로 누름). 마지막 장 1위 = 출시 엔딩 (rank1_day). 살펴볼 때·켜 둔 구간 끝마다"""
         ch = self.stage + 1
-        if self.stage < 1 or ch in self.ch_first:
+        if self.stage < 1 or (ch in self.ch_first and ch >= len(self.b0.chapters)):
             return
-        day = int(self.t_day) + 1
-        if self.sales() >= max(self.rival_vals(day)):
+        if ch not in self.ch_first:
+            day = int(self.t_day) + 1
+            if self.sales() < max(self.rival_vals(day)):
+                return
             self.ch_first[ch] = (self.on_hours, self.t_day)
             if ch >= len(self.b0.chapters):
                 self.rank1_day = day
                 self.off_share_end = self.off_earned / max(self.all_earned, 1.0)
-            else:
-                self.stage += 1
-                self.chapter_day = self.t_day
+                return
+        if self._may_advance():   # v11 C15: 장거리 의뢰 중이면 [도시 진출]을 끝난 뒤로 (1위 순간은 그대로 적음)
+            self.stage += 1
+            self.chapter_day = self.t_day
+
+    def _may_advance(self):
+        """장을 넘길 수 있나 (LongJob.blocks_advance). 판정 유저는 의뢰가 없어 늘 True"""
+        return True
+
+    def _shift_end(self):
+        """그날 켜 둔 시간이 끝나 게임을 끔 (PersonaPlayer: 장거리 의뢰 실패)"""
 
     def _can_long(self, t):
-        """Trip.can_long: 대리점 + 그 트럭 지금 단계 ≥ unlock_star"""
-        return self.stage >= 1 and t.star >= self.b0.long_unlock
+        """v11 C15: 노선 스위치가 없어져 장거리를 고르는 트럭은 없음 (장거리 의뢰는 PersonaPlayer._long_job, 시간당은 주 노선과 같음)"""
+        return False
 
     def _pick_routes(self):
         """v7b 노선 규칙: 장거리를 갈 수 있는 트럭은 시간당 번 돈이 큰 쪽 (Trip.route_income 비교), 못 가면 기본"""
@@ -1281,8 +1296,8 @@ class Player:
             return 1 if self.stage >= 1 else 0
         if k == "helpers":
             return len(self.trucks) - 1
-        if k == "long_laps":
-            return 1 if self.long_sent else 0
+        if k == "long_jobs":   # v11 C15 끝낸 장거리 의뢰 수
+            return self.lj_done
         if k == "contracts":
             return len(self.contracts)
         if k == "abilities":   # v9: 찍은 능력치 포인트 합
@@ -1657,6 +1672,8 @@ class Player:
                 self._earn(nh - h)
                 self._chapter_check()
                 h = nh
+            if H > 0:
+                self._shift_end()
             self.daily_log[day] = self.daily_all()
             if self.finished():
                 break
@@ -2185,7 +2202,7 @@ def report_v7b(b, players):
             print(f"    {d}일째: " + ", ".join(
                 f"{'내 트럭' if k == 0 else f'{k + 1}호차'} {sum(1 for r in rows if len(r['routes']) > k and r['routes'][k] == 'long') / max(1, sum(1 for r in rows if len(r['routes']) > k)) * 100:.0f}%"
                 for k in range(cols)))
-    print(f"    장거리 첫 바퀴 퀘스트: {SIM_DAYS}일 안 {sum(1 for p in players if p.long_sent) / n * 100:.0f}%")
+    print(f"    (v11 C15: 노선 스위치가 없어져 늘 0%. 장거리 의뢰는 --persona 표)")
     # v9b S3: 실제로 고른 노선별 트럭의 세팅 (모든 트럭). 속도·터보가 장거리에, 상하차가 시내에 몰리면 갈림
     for d in (60, 90):
         rows = [(r["routes"][k], r["truck_tots"][k], r["truck_stars"][k]) for p in players for r in [p.snaps[d]] if r["stage"] >= 1
@@ -2367,6 +2384,9 @@ def main():
     ap.add_argument("--first3h", action="store_true", help="v8a 첫 3시간(켜 둔 시간) 새로운 것 표만 (1분마다 살펴봄, 최대 300명)")
     ap.add_argument("--persona", default=None, help="v11 C14 페르소나 표만 (쉼표로: a,b,c,d,e 또는 all). 하나씩 돌림 (D는 100명까지)")
     ap.add_argument("--after-end", action="store_true", help="페르소나를 출시 엔딩 뒤에도 90일까지 (0초 닿는 때)")
+    ap.add_argument("--long-job", choices=["on", "off", "smart", "pause"], default="on",
+                    help="v11 C15 페르소나 장거리 의뢰: on 받는 확률대로 / off 없음 (비교) / smart 남은 켜 둔 시간이 모자라면 안 받음 / "
+                         "pause 끄면 실패 대신 다음에 이어서 (제안 비교)")
     a = ap.parse_args()
     if a.hours is not None and not 0 < a.hours <= 24:
         ap.error("--hours 는 0보다 크고 24 이하")
@@ -2375,6 +2395,8 @@ def main():
     if not 0.0 <= a.save < 1.0:
         ap.error("--save 는 0 이상 1 미만")
     b = Bal(BALANCE_PATH)
+    global LONG_MODE
+    LONG_MODE = a.long_job
     if a.table:
         table(b)
         table_v7a(b)
@@ -2416,18 +2438,24 @@ def main():
 # cheap = 볼 때마다 싼 것부터 (강화를 보조 트럭·창고·업그레이드보다 먼저), cube_evening = 큐브는 저녁에만 하루 이 번까지,
 # guided = 큐브는 할 일이 시킬 때만, payback = +18부터 강화를 멈추고 보조 트럭 값을 모음, hold = 방문 NPC 날까지 돈을 모음 (기본 True),
 # days = 이 날까지만 (E 첫 주). 큐브 고르기는 모두 "화면의 시간당 수익이 같거나 높으면 새 것" (판정 유저 규칙)
+# long_accept = 장거리 의뢰 전화를 받는 확률 (v11 C15 지시서 A 60% · B 70% · C 30% · D 100% · E 50%). 받은 뒤 그날 끄면 실패
+# LONG_MODE: "on" (기본) / "off" (의뢰 없음 = C14 비교) / "smart" (오늘 남은 켜 둔 시간이 의뢰 시간 이상일 때만 받음) /
+#   "pause" (제안 비교: 끄면 실패 대신 다음에 켜면 이어서). --long-job
+LONG_MODE = "on"
 COOL = [(7, 1.0), (21, 0.8), (10 ** 9, 0.65)]
 PERSONAS = {
     "a": {"name": "A 퇴근 후 직장인 (판정 기준)", "week": [2, 2, 2, 2, 2, 4.5, 4.5], "cool": True, "skip": "a",
-          "step": 40 / 60, "end": True, "games": 1 / 3, "knows": ("found", 15.0)},
+          "step": 40 / 60, "end": True, "games": 1 / 3, "knows": ("found", 15.0), "long_accept": 0.6},
     "b": {"name": "B 대학생", "week": [1.5, 3.5, 1.5, 3.5, 1.5, 5, 5], "cool": True, "skip": "b",
-          "step": 25 / 60, "games": 0.5, "knows": ("found", 0.0)},
+          "step": 25 / 60, "games": 0.5, "knows": ("found", 0.0), "long_accept": 0.7},
     "c": {"name": "C 종일 켜 두는 재택", "week": [9, 9, 9, 9, 9, 3, 3], "cool": True, "skip": "c",
-          "step": 1.5, "evening": 20 / 60, "end": True, "games": 0.0, "knows": ("stage", 2), "cheap": True, "cube_evening": 5, "hold": False},
+          "step": 1.5, "evening": 20 / 60, "end": True, "games": 0.0, "knows": ("stage", 2), "cheap": True, "cube_evening": 5, "hold": False,
+          "long_accept": 0.3},
     "d": {"name": "D 효율 게이머", "hours": lambda day: 8.0 if day <= 7 else 5.0,
-          "step": 7.5 / 60, "games": 1.0, "knows": ("start",), "payback": True},
+          "step": 7.5 / 60, "games": 1.0, "knows": ("start",), "payback": True, "long_accept": 1.0},
     "e": {"name": "E 찍먹", "hours": lambda day: {1: 1.5, 2: 0.0, 3: 1.0}.get(day, 1.0 if (day - 4) % 7 in (0, 2, 4) else 0.0),
-          "step": 10 / 60, "games": 0.0, "knows": None, "guided": True, "cheap": True, "hold": False, "days": 7},   # 안내 = 할 일(첫 강화 등) 먼저
+          "step": 10 / 60, "games": 0.0, "knows": None, "guided": True, "cheap": True, "hold": False, "days": 7,   # 안내 = 할 일(첫 강화 등) 먼저
+          "long_accept": 0.5},
 }
 JUDGE_PERSONA = {name: j[2:] for name, j in zip(("창업", "주택가 1위", "도시 1위"), CHAPTER_JUDGE)}   # A 판정 (켜 둔 시간 중앙값)
 FIRST_MARKS = ["첫 강화 성공 (+1)", "첫 세팅 돌리기", "첫 퍼짐", "+5", "+10", "창업 (= 주택가 진입)"]
@@ -2454,6 +2482,13 @@ class PersonaPlayer(Player):
         self.cube_today = 0
         self.h_now = 0.0
         self.hold = self._cfg("hold", True) and self.hold
+        self.lj_rng = random.Random(hash(self.rng.getstate()[1][:4]))   # 의뢰 굴리기는 따로 (다른 굴림이 안 밀리게: off와 같은 유저)
+        self.lj_next = None   # 다음 전화까지 켜 둔 시간 (None = 안 굴림)
+        self.lj_left = 0.0    # 의뢰 남은 켜 둔 시간
+        self.lj_bonus = 0.0   # 쌓인 배수 몫 (번 돈)
+        self.lj_calls = self.lj_acc = self.lj_failed = 0
+        self.lj_paid = self.lj_lost = 0.0
+        self.day_on = 0.0     # 오늘 지난 켜 둔 시간
         self.one_wallet = self._cfg("cube_evening") is not None or self._cfg("guided", False)
         if self.one_wallet:   # 큐브를 가끔만 돌리는 유저: 세팅 몫을 따로 안 떼고 한 지갑 (안 그러면 쓰지 않는 세팅 몫이 쌓여 놂)
             self.share = 0.0
@@ -2480,6 +2515,7 @@ class PersonaPlayer(Player):
             if self._cfg("cool"):
                 H *= next(f for last, f in COOL if day <= last)
         self.H = H
+        self.day_on = 0.0
         self.games = self.rng.random() < self._cfg("games", 0.0)
         self.cube_today = 0
         return H
@@ -2497,9 +2533,6 @@ class PersonaPlayer(Player):
         if self._cfg("end") and h < H - 1.0 / 60.0 - 1e-9:
             nh = min(nh, H - 1.0 / 60.0)
         return nh
-
-    def _can_long(self, t):
-        return False   # v11 C13: 페르소나는 장거리를 안 고름 (장거리는 가끔 오는 의뢰로 바뀔 예정)
 
     def _learn(self):
         """상하차 80% 규칙을 알게 되는 때: 그 뒤 새 능력치 포인트는 상하차 → 협상 → 친절"""
@@ -2538,8 +2571,57 @@ class PersonaPlayer(Player):
 
     def _earn(self, hours):
         super()._earn(hours)
+        self._long_job(hours)
+        self.day_on += hours
         self._learn()
         self._watch()
+
+    def _long_job(self, hours):
+        """v11 C15 장거리 의뢰 (long_job.gd 평균): 대리점 + 내 트럭 unlock_star부터 켜 둔 every_hours 사이 고르게 전화 → long_accept 확률로 받음
+        (LONG_MODE "smart"면 오늘 남은 켜 둔 시간이 의뢰 시간 이상일 때만) → 켜 둔 long_job.hours 동안 내 트럭 시간당 번 돈 × (mult − 1)을 쌓아
+        끝나면 세금 떼고 받음 (_shift_end: 그날 끄면 실패 = 쌓인 몫을 버림). 뺀 것 (짧아서): 울리는 10분, 급송 중 시계 멈춤, 바퀴 끝까지 기다림"""
+        b0, t0 = self.b0, self.trucks[0]
+        left = hours
+        while left > 1e-12:
+            if self.lj_left > 0.0:
+                used = min(left, self.lj_left)
+                self.lj_bonus += self.bt(t0).hourly(t0.star, t0.tot, self.ab) * used * (b0.long_mult - 1.0)
+                self.lj_left -= used
+                left -= used
+                if self.lj_left <= 1e-12:
+                    self.lj_left = 0.0
+                    self._income(self.lj_bonus * (1.0 - b0.tax_rates[self.stage]))
+                    self.lj_paid += self.lj_bonus
+                    self.lj_bonus = 0.0
+                    self.lj_done += 1
+                    self.lj_next = None
+                continue
+            if LONG_MODE == "off" or self.stage < 1 or t0.star < b0.long_unlock:
+                return
+            if self.lj_next is None:
+                self.lj_next = self.lj_rng.uniform(*b0.long_every)
+            used = min(left, self.lj_next)
+            self.lj_next -= used
+            left -= used
+            if self.lj_next > 1e-12:
+                continue
+            self.lj_calls += 1
+            self.lj_next = None
+            room = self.H - (self.day_on + hours - left)
+            if self.lj_rng.random() < self._cfg("long_accept", 0.0) and (LONG_MODE != "smart" or room >= b0.long_hours - 1e-9):
+                self.lj_acc += 1
+                self.lj_left = b0.long_hours
+                self.lj_bonus = 0.0
+
+    def _shift_end(self):
+        if self.lj_left > 0.0 and LONG_MODE != "pause":   # 의뢰 중에 끔 → 실패 (LongJob.fail "quit"). "pause" = 제안 비교: 다음에 켜면 이어서
+            self.lj_failed += 1
+            self.lj_lost += self.lj_bonus
+            self.lj_left = 0.0
+            self.lj_bonus = 0.0
+
+    def _may_advance(self):
+        return self.lj_left <= 0.0
 
     def _watch(self):
         m, d = self.on_hours * 60.0, self.t_day
@@ -2643,7 +2725,17 @@ def persona_rows(ps):
     offs = [p.off_share_end if p.off_share_end is not None else p.off_earned / max(p.all_earned, 1.0) for p in ps]
     out["off"] = st.median(offs)
     out["on"] = st.median(p.on_hours / max(p.t_day, 1e-9) for p in ps)   # 하루 평균 켜 둔 시간 (안 켜는 날 포함)
+    out["long"] = long_row(ps)
     return out
+
+
+def long_row(ps):
+    """v11 C15 장거리 의뢰 (끝날 때까지 = 도시 1위 또는 마지막 날): 1인 평균 전화·받음·완료·실패, 실패 몫 (받은 것 중), 받은 배수 몫 ÷ 번 돈, 잃은 몫 ÷ 번 돈"""
+    n = len(ps)
+    acc = sum(p.lj_acc for p in ps)
+    return (sum(p.lj_calls for p in ps) / n, acc / n, sum(p.lj_done for p in ps) / n, sum(p.lj_failed for p in ps) / n,
+            sum(p.lj_failed for p in ps) / max(acc, 1), st.median(p.lj_paid / max(p.all_earned, 1.0) for p in ps),
+            st.median(p.lj_lost / max(p.all_earned, 1.0) for p in ps))
 
 
 def report_persona(b, key, n, seed, after_end=False):
@@ -2661,6 +2753,7 @@ def report_persona(b, key, n, seed, after_end=False):
         print(f"    1주 뒤: 켜 둔 {st.median(p.on_hours for p in ps):.1f}시간, 내 트럭 +{st.median(p.star for p in ps):g} "
               f"[{pct([p.star for p in ps], 0.1):g} ~ {pct([p.star for p in ps], 0.9):g}], 창업 {sum(1 for p in ps if p.stage >= 1) / n * 100:.0f}%, "
               f"돌리기 {st.median(p.rolls for p in ps):g}번, 시간당 내 돈 {won(st.median(p.hourly_net_all() for p in ps))}")
+        print_long(cfg, long_row(ps))
         return None
     r = persona_rows(ps)
     fh = lambda x: "못 감" if x == math.inf else f"{x:.1f}h"
@@ -2677,7 +2770,14 @@ def report_persona(b, key, n, seed, after_end=False):
           f"(엔딩 전에 닿은 {zb * 100:.0f}%) | 엔진 몫 (엔딩 때, 모든 트럭 +0이면 잃는 몫) {r['engine'] * 100:.0f}%")
     print(f"  가장 긴 살 게 없는 구간 중앙값: 2장 {r['wait'][0]:.0f}분 · 3장 {r['wait'][1]:.0f}분 | 꺼 둔 동안 번 돈 몫 {r['off'] * 100:.0f}% | "
           f"하루 평균 켜 둔 {r['on']:.2f}시간")
+    print_long(cfg, r["long"])
     return r
+
+
+def print_long(cfg, row):
+    calls, acc, done, failed, fail_share, paid, lost = row
+    print(f"  장거리 의뢰 ({LONG_MODE}, 받는 확률 {cfg.get('long_accept', 0.0) * 100:.0f}%): 1인 평균 전화 {calls:.1f} · 받음 {acc:.1f} · 완료 {done:.1f} · "
+          f"실패 {failed:.1f} (받은 것 중 {fail_share * 100:.0f}%) | 받은 배수 몫 = 번 돈의 {paid * 100:.1f}%, 실패로 잃은 몫 {lost * 100:.1f}% (중앙값)")
 
 
 def report_personas(b, keys, n, seed, after_end=False):
