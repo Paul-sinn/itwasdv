@@ -20,7 +20,7 @@ const Wrap = preload("res://scripts/core/wrap.gd")
 
 const WEEK := 7 * 86400
 const MON_1116 := 1794787200   ## 2026-11-16 월요일 0시 (현지)
-const V9_QUESTS := ["first_ability", "first_junk", "parcels_100", "first_upgrade"]
+const V9_QUESTS := ["first_ability", "junk_5", "upgrade_3"]   # v11 C20: first_junk·parcels_100·first_upgrade는 junk_5·upgrade_3로
 const V9_ACHIEVEMENTS := ["parcels_100", "first_roll", "first_junk", "first_ability", "first_upgrade", "tutorial_done"]
 
 var b: Balance = Balance.load_file()
@@ -64,7 +64,7 @@ func _agency(trucks: int = 1) -> GameState:
 ## 지시서 "옮길 숫자" (C2) + C3 시뮬 숫자 (_reports/balance_v9.md)
 func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq(real_balance_dict()["version"], "0.38", "json 0.38 (v11 C15 장거리 의뢰)")
+	check_eq(real_balance_dict()["version"], "0.41", "json 0.41 (v11 C20 처음 2시간 할 일)")
 	check_eq(b.weekly_reward_hours, 6.0, "주간 보상 6시간치 (Q27-1)")
 	check_eq(b.setting_options["unload_speed"]["values"], PackedFloat64Array([0.05, 0.08, 0.12, 0.2, 0.3]), "상하차 속도 5~30% (Q27-3)")
 	check_eq(Upgrade.IDS.map(func(id): return b.depot_upgrades[id]["per_level"]), [0.02, 0.06, 1.0], "물류센터 효과 원래 세기 (Q30-1)")
@@ -274,11 +274,11 @@ func test_rookie_wrap() -> void:
 func test_first_hours_quests() -> void:
 	for id in V9_QUESTS:
 		var at := Quest.index_of(b, id)
-		check(at >= 0 and at < Quest.index_of(b, "ecu_first"), "%s: 초반(ECU 첫 돌리기 전)에 있음 (%d)" % [id, at])
+		check(at >= 0 and at < Quest.index_of(b, "parcels_600"), "%s: 초반(앞 2시간)에 있음 (%d)" % [id, at])
 	var by_id := {}
 	for q in b.quests:
 		by_id[q["id"]] = [q["kind"], q["target"]]
-	check_eq(V9_QUESTS.map(func(id): return by_id[id]), [["abilities", 1], ["junk_book", 1], ["parcels", 100], ["upgrades", 1]], "kind·목표")
+	check_eq(V9_QUESTS.map(func(id): return by_id[id]), [["abilities", 1], ["junk_book", 5], ["upgrades_bought", 3]], "kind·목표")
 	var s := GameState.new_game()
 	s.money = 10 ** 9
 	check_eq([Quest.value_of(s, { "kind": "abilities" }), Quest.value_of(s, { "kind": "upgrades" }), Quest.value_of(s, { "kind": "junk_book" })],
@@ -333,10 +333,10 @@ func test_first_hours_achievements() -> void:
 
 ## 숫자 검사: 업그레이드 퀘스트는 묶음이 있어야, quest_done은 있는 퀘스트, rival_growth 0~1 미만, rival_growth_weeks 0 이상 정수
 func test_validation() -> void:
-	var up_q: int = real_balance_dict()["quests"].map(func(q): return q["id"]).find("first_upgrade")
+	var up_q: int = real_balance_dict()["quests"].map(func(q): return q["id"]).find("upgrade_3")
 	var tut_a: int = real_balance_dict()["achievements"].map(func(a): return a["id"]).find("tutorial_done")
 	var cases := [
-		[func(d): d.erase("depot_upgrades"), "quests[%d].target = 1" % up_q],   # 1 이상 0 이하 (못 끝내는 퀘스트)
+		[func(d): d.erase("depot_upgrades"), "quests[%d].target = 3" % up_q],   # 1 이상 0 이하 (못 끝내는 퀘스트)
 		[func(d): d["achievements"][tut_a]["quest"] = "nope", "achievements[%d].quest = nope" % tut_a],
 		[func(d): d["achievements"][tut_a].erase("quest"), "achievements[%d].quest = <null>" % tut_a],
 		[func(d): d["quests"].append({ "id": "x", "kind": "dance", "target": 1, "xp": 0, "money": 0 }), "kind = dance"],

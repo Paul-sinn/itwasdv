@@ -36,6 +36,7 @@ const RecordTab = preload("res://scripts/ui/record_tab.gd")
 const Upgrade = preload("res://scripts/core/upgrade.gd")
 const Minigame = preload("res://scripts/core/minigame.gd")
 const UnloadBar = preload("res://scripts/ui/unload_bar.gd")
+const BoxTab = preload("res://scripts/ui/box_tab.gd")
 
 signal upgrade_pressed(kind: String)
 signal ability_pressed(id: String)   ## 능력치 [+]
@@ -44,7 +45,7 @@ signal found_pressed                 ## [창업]을 두 번째 누름 (첫 번�
 signal center_upgrade_pressed(id: String)   ## 물류센터 업그레이드 [값] (v8a)
 signal load_pressed                  ## v11 U17 [짐 싣기] 칸 [시작] → main이 퍼즐 창
 
-enum Page { QUEST, WEEKLY, UPGRADE, DRIVER, LOAD }   ## shop.gd 물류센터 탭 순서와 같음
+enum Page { QUEST, WEEKLY, UPGRADE, DRIVER, LOAD, BOX }   ## shop.gd 물류센터 탭 순서와 같음 (U27 BOX = 택배 보관함 칸, box_tab.gd)
 
 const KINDS := ["warehouse", "night"]
 ## 종류별 번역 키: 이름("창고 확장 Lv.N"), 값("꺼둔 동안 쌓이는 시간 …")
@@ -74,6 +75,7 @@ var found_button: Button  ## 대리점 [창업] (창업 뒤 숨김)
 var load_button: Button   ## v11 U17 [짐 싣기] 칸 [시작] (쿨타임이면 꺼짐)
 var _load_wait: Label     ## "지금 할 수 있어요" / "약 N분 뒤 가능"
 var _load_desc: Label
+var box: BoxTab           ## U27 [보관함] 탭 칸 (main.gd가 show_state·신호)
 var unload: UnloadBar     ## U24 능력치 상하차 줄 아래 합계 줄 + 막대 (처음 refresh 때 능력치 줄과 같이 만듦)
 
 var _level: Label
@@ -149,6 +151,8 @@ func _ready() -> void:
 	# [주간 목표]
 	_weekly = _label(_pages[Page.WEEKLY], Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	# [짐 싣기] (v11 U17): 설명, 남은 시간, [시작]
+	box = BoxTab.new()   # U27 택배 보관함 (보관함 창과 같은 칸. 값·신호는 main.gd)
+	_pages[Page.BOX].add_child(box)
 	_load_desc = _label(_pages[Page.LOAD], Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_load_wait = _label(_pages[Page.LOAD], Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	load_button = _button(_pages[Page.LOAD], "")
@@ -220,6 +224,8 @@ func set_ui_scale(s: float) -> void:
 	for box: BoxContainer in [self, _ability_box] + _pages:
 		box.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
 	record.set_ui_scale(s)
+	if box != null:
+		box.set_ui_scale(s)
 	if unload != null:
 		unload.set_ui_scale(s)
 	_xp_bar.custom_minimum_size.y = Feel.XP_BAR_HEIGHT * s

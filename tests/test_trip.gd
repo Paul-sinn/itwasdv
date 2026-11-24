@@ -29,7 +29,7 @@ func _pinned_balance() -> Balance:
 
 
 func _pinned_dict() -> Dictionary:
-	var d := real_balance_dict()
+	var d := no_box(real_balance_dict())   # v11 C18 상자 돈이 안 섞이게
 	d["setting"]["options"]["cargo"]["values"] = [0.05, 0.08, 0.12, 0.2, 0.3]
 	d["setting"]["options"]["fuel_cut"]["values"] = [0.1, 0.2, 0.3, 0.45, 0.6]
 	d["weekly"]["reward_hours"] = 0

@@ -1,4 +1,4 @@
-## v11 C13 큐브(세팅) 새로: 장거리 옵션 3개 지움, 잡옵 = 짝 옵션 1/4, 터보 전체 운임, 새 일반 옵션 (보관함 옵션은 아직 안 뜸),
+## v11 C13 큐브(세팅) 새로: 장거리 옵션 3개 지움, 잡옵 = 짝 옵션 1/4, 터보 전체 운임, 새 일반 옵션 (보관함 옵션은 v11 C18부터 뜸),
 ## 특수 옵션 (레이싱 이상, 부품 등급 줄에서만, 한 결과 1줄), 졸업 조합·스티커, 줄 하나의 실제 수익, 저장 형식 21
 extends "res://tests/test_base.gd"
 
@@ -42,7 +42,7 @@ func _l(op: String, g: int) -> Dictionary:
 	return { "option": op, "grade": g }
 
 
-## json: 지운 옵션 없음, 잡옵 가중치 8·짝, 특수 = 부품마다 하나·가중치 2·레이싱부터, 보관함 옵션은 뽑기에서 빠짐
+## json: 지운 옵션 없음, 잡옵 가중치 8·짝, 특수 = 부품마다 하나·가중치 2·레이싱부터, 보관함 옵션은 v11 C18부터 뽑기에 들어감 (반송 택배 = 적재함, 분실물·보물 = 타이어)
 func test_json_c13() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
 	for gone in ["long_fare", "rest_pass", "long_speed"]:
@@ -64,12 +64,13 @@ func test_json_c13() -> void:
 	for part in Setting.part_ids(b):
 		for g in 5:
 			var c := Setting.option_chances(b, part, g, s)
-			check(not c.has("return_box") and not c.has("lost_find") and not c.has("treasure"), "%s 등급 %d: 보관함 옵션이 뜸" % [part, g])
-			check_eq(c.keys().any(func(op): return Setting.is_special(b, op)), g >= 3 and part != "tire", "%s 등급 %d 특수 옵션" % [part, g])
+			check_eq([c.has("return_box"), c.has("lost_find"), c.has("treasure")], [part == "cargo_box", part == "tire", part == "tire" and g >= 3],
+					"%s 등급 %d: 보관함 옵션 (v11 C18)" % [part, g])
+			check_eq(c.keys().any(func(op): return Setting.is_special(b, op)), g >= 3, "%s 등급 %d 특수 옵션" % [part, g])
 			check(not Setting.option_chances(b, part, g, s, false).keys().any(func(op): return Setting.is_special(b, op)), "specials = false 인데 특수가 뜸")
-	# 적재함 프로토 3장: 이동 속도·기름값·적재량·주택가·도시 운임 각 10 + 잡옵 8 × 5 + 잭팟 2 = 92
-	check_near(Setting.option_chances(b, "cargo_box", 4, s)["jackpot"], 2.0 / 92.0, 1e-12, "잭팟 확률 2/92")
-	check_near(Setting.option_chances(b, "cargo_box", 4, s)["speed"], 10.0 / 92.0, 1e-12, "이동 속도 10/92")
+	# 적재함 프로토 3장: 이동 속도·기름값·적재량·주택가·도시 운임·반송 택배 각 10 + 잡옵 8 × 5 + 잭팟 2 = 102
+	check_near(Setting.option_chances(b, "cargo_box", 4, s)["jackpot"], 2.0 / 102.0, 1e-12, "잭팟 확률 2/102")
+	check_near(Setting.option_chances(b, "cargo_box", 4, s)["speed"], 10.0 / 102.0, 1e-12, "이동 속도 10/102")
 
 
 ## 잡옵 한 줄 = 짝 옵션 같은 등급 값 × 1/4, 짝 합에 더하고 상한도 짝과 합쳐서
@@ -88,7 +89,7 @@ func test_junk_pair_total() -> void:
 		check_near(Setting.total(b, t, pair), b.setting_options[pair]["values"][4] * 0.25, 1e-12, "%s → %s 1/4" % [junk, pair])
 
 
-## 굴리기: 특수는 부품 등급 줄에서만, 한 결과에 1줄까지, 스포츠 이하에서는 없음. 확률 = 1 − (1 − q)(1 − 0.15q)², q = 2/92
+## 굴리기: 특수는 부품 등급 줄에서만, 한 결과에 1줄까지, 스포츠 이하에서는 없음. 확률 = 1 − (1 − q)(1 − 0.15q)², q = 2/102 (v11 C18 반송 택배 10이 더 들어감)
 func test_special_rolls() -> void:
 	var d := real_balance_dict()
 	d["setting"]["up_chance"] = [0, 0, 0, 0]
@@ -104,12 +105,12 @@ func test_special_rolls() -> void:
 		Setting.try_roll(s, b2, 0, "cargo_box", rng)
 		var lines: Array = s.truck(0).part("cargo_box")["pending"]["lines"]
 		var sp := lines.filter(func(l): return Setting.is_special(b2, l["option"]))
-		if sp.size() > 1 or sp.any(func(l): return l["grade"] != 4) or lines.any(func(l): return l["option"] == "return_box"):
+		if sp.size() > 1 or sp.any(func(l): return l["grade"] != 4):
 			bad += 1
 		with += 1 if sp.size() == 1 else 0
 		Setting.choose(s, 0, "cargo_box", false)
-	check_eq(bad, 0, "특수 2줄·한 단계 아래 줄의 특수·보관함 옵션")
-	var q := 2.0 / 92.0
+	check_eq(bad, 0, "특수 2줄·한 단계 아래 줄의 특수")
+	var q := 2.0 / 102.0
 	var want := 1.0 - (1.0 - q) * pow(1.0 - 0.15 * q, 2)
 	check_near(with / float(n), want, 0.005, "프로토 결과에 특수 %.2f%% (식 %.2f%%)" % [with * 100.0 / n, want * 100.0])
 	note("적재함 프로토 2만 번: 특수 줄이 뜬 결과 %.2f%% (식 %.2f%% = 평균 %.0f번에 한 번)" % [with * 100.0 / n, want * 100.0, 1.0 / want])

@@ -55,12 +55,23 @@
 ##      창 닫기·메뉴 [끝내기]·사무실 [도시 진출]이면 "의뢰가 실패합니다…" [계속] [취소].
 ##      끄기 [계속] = LongJob.fail("quit") → 저장 → 끔, [도시 진출] [계속] = 확인 칸 → [진출하기]에서 LongJob.fail("leave") → Company.advance.
 ##      사무실 노선 스위치(Trip.set_route)는 지움
+## v11 U27 택배 보관함 (Box): 운전 화면·마을 보관함 아이콘 (상자 수 + 황금·파랑 색 점, 늘면 커졌다 돌아옴) → 보관함 창 (box_dialog.gd) = 물류센터 [보관함] 탭과 같은 칸 (box_tab.gd):
+##      상자 그림 → Box.open → 흔들림·뚜껑·내용 줄, [한 번에 다 열기] = Box.open_all, [자동 열기] = Box.set_auto_open (→ 저장).
+##      분실물 [분실물 보기] → 묻는 창 [돌려주기] = Box.lost_return / [가지기] = lost_keep → 알림. 새 상자·분실물 알림 (box / lost_found),
+##      켤 때 꺼 둔 동안 상자 (Box.apply_offline, Trip.apply_offline 뒤) → 돌아왔을 때 요약 한 줄
+## v11 U28 지도: 위 버튼 줄 [지도] (큰 화면 운전·마을, [설정] 왼쪽) → 지도 창 (map_dialog.gd, Company.map_list) + Quest.note_map_open → 저장, 처음이면 말풍선 (설정 파일).
+##      연 동네 [여기로 가기] → Company.set_view_map → 저장 → 창 닫고 운전 화면. 운전 장면 노선 = 보는 동네 (Company.view_map → Feel.MAP_VIEW_ROUTES, 보기만.
+##      장거리 의뢰 바퀴는 의뢰 지역이 먼저). 돈·순위 글은 그대로
+## v11 U29 할 일 글 (box_first·map_open·upgrade_3·minigame_first·box_5·roll_10·junk_5·small_10), 작은 창인 동안 진짜 초를 Quest.note_small
+## v11 U26 의뢰마다 지역 (LongJob.offer·job_id): 전화 창 = 지역 이름·작은 그림(town.side.thumb)·시간·배수·예상 보너스, 의뢰 줄·사무실 줄에 지역 이름 (Fmt.job_name),
+##      옆 화면 장거리 바퀴 = 그 지역 맵 (town.long_map ← Feel.SIDE_LONG_JOBS)
 extends Control
 
 const Ability = preload("res://scripts/core/ability.gd")
 const Balance = preload("res://scripts/core/balance.gd")
 const Company = preload("res://scripts/core/company.gd")
 const Contract = preload("res://scripts/core/contract.gd")
+const Box = preload("res://scripts/core/box.gd")
 const LongJob = preload("res://scripts/core/long_job.gd")
 const Depot = preload("res://scripts/core/depot.gd")
 const Driver = preload("res://scripts/core/driver.gd")
@@ -96,6 +107,9 @@ const EndingDialog = preload("res://scripts/ui/ending_dialog.gd")
 const PersonaDialog = preload("res://scripts/ui/persona_dialog.gd")
 const OddsDialog = preload("res://scripts/ui/odds_dialog.gd")
 const AskDialog = preload("res://scripts/ui/ask_dialog.gd")
+const BoxDialog = preload("res://scripts/ui/box_dialog.gd")
+const BoxTab = preload("res://scripts/ui/box_tab.gd")
+const MapDialog = preload("res://scripts/ui/map_dialog.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const Guide = preload("res://scripts/ui/guide.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
@@ -115,6 +129,7 @@ const INCIDENT_KEYS := { "flat": "NOTICE_INCIDENT_FLAT", "drowsy": "NOTICE_INCID
 ## 처음 말풍선을 봤는지 (설정 파일 settings.cfg에. 게임 저장 파일 아님)
 const HINT_SECTION := "first_run"
 const HINT_KEY := "building_hint_seen"
+const MAP_HINT_KEY := "map_hint_seen"   ## v11 U28 지도 처음 말풍선을 봤나 (같은 [first_run] 묶음)
 const GUIDE_VILLAGE_KEY := "guide_village_seen"   ## v11 U19 처음 안내 "마을로 가기"를 했나 (같은 [first_run] 묶음)
 ## v11 U19 처음 10분 안내 차례 [지시서]: 첫 배달 → 마을로 가기 → 정비소 첫 강화 → 튜닝숍 첫 세팅 → 물류센터 능력치.
 ## 단계 → 끝났나 볼 할 일 종류 (Quest.value_of ≥ 1. 마을은 설정 파일 깃발)
@@ -165,7 +180,10 @@ var guide: Guide             ## v11 U19 처음 10분 안내 (큰 화면 위, 클
 var guide_village := false   ## 처음 안내 "마을로 가기"를 했나 (마을 화면을 한 번 보면 true, 설정 파일)
 var persona: PersonaDialog   ## v11 U21 디버그 F7 "페르소나로 시작" 창 (큰 화면 가운데)
 var odds: OddsDialog         ## v11 U22 세팅 [?] 확률 창 (큰 화면 가운데)
-var ask: AskDialog           ## v11 U25 장거리 의뢰 전화 / 의뢰 실패 경고 창 (큰 화면 가운데, 맨 위)
+var ask: AskDialog           ## v11 U25 장거리 의뢰 전화 / 의뢰 실패 경고 창 (큰 화면 가운데, 맨 위). U27 분실물 [돌려주기] [가지기]도
+var box_dialog: BoxDialog    ## v11 U27 택배 보관함 창 (보관함 아이콘 → 큰 화면 가운데)
+var map_dialog: MapDialog    ## v11 U28 지도 창 ([지도] → 큰 화면 가운데)
+var map_button: Button       ## v11 U28 위 버튼 줄 [지도] (큰 화면 운전·마을)
 var specials_flashed := 0    ## v11 U23 특수 옵션 줄이 나와 번쩍인 수 (확인용)
 var graduations_shown: Array = []   ## v11 U23 축하를 띄운 졸업 스티커 (확인용)
 var debug_starts_dir := "res://data/debug_starts/"   ## U21 시작 저장 폴더 (확인 스크립트는 시험 폴더로 바꿈)
@@ -302,6 +320,7 @@ func _ready() -> void:
 	to_village_button = _top_button("DRIVE_TO_VILLAGE", func(): show_view(View.VILLAGE))
 	back_button = _top_button("VIEW_BACK", func(): show_view(View.VILLAGE if view == View.SHOP else View.DRIVE))
 	route_button = _top_button("MINIGAME_ROUTE_OPEN", _open_route)
+	map_button = _top_button("MAP_BUTTON", _open_map)
 	route_button.visible = false
 
 	_debug_label = Town.make_label(Feel.DEBUG_FONT_SIZE, Feel.COLOR_DEBUG)
@@ -375,6 +394,23 @@ func _ready() -> void:
 	persona.picked.connect(_on_persona_picked)
 	persona.back_pressed.connect(_on_persona_back)
 	persona.close_pressed.connect(func(): persona.visible = false)
+
+	map_dialog = MapDialog.new()
+	map_dialog.visible = false
+	add_child(map_dialog)
+	map_dialog.go_pressed.connect(_on_map_go)
+	map_dialog.close_pressed.connect(func(): map_dialog.visible = false)
+
+	box_dialog = BoxDialog.new()
+	box_dialog.visible = false
+	add_child(box_dialog)
+	box_dialog.close_pressed.connect(func(): box_dialog.visible = false)
+	town.box_pressed.connect(_open_box)
+	for bt: BoxTab in [box_dialog.tab, panel.driver.box]:   # 보관함 창과 물류센터 [보관함] 탭이 같은 칸
+		bt.open_pressed.connect(_on_box_open.bind(bt))
+		bt.open_all_pressed.connect(_on_box_open_all.bind(bt))
+		bt.auto_toggled.connect(_on_box_auto)
+		bt.lost_pressed.connect(_open_lost)
 
 	popup = ReturnPopup.new()
 	popup.visible = false
@@ -457,6 +493,7 @@ func _layout() -> void:
 	small_button.visible = full
 	settings_button.visible = full
 	to_village_button.visible = full and view == View.DRIVE
+	map_button.visible = full and view != View.SHOP   # U28 운전·마을 (작은 창 없음)
 	back_button.visible = full and view != View.DRIVE
 	if not full:
 		settings.visible = false
@@ -468,6 +505,8 @@ func _layout() -> void:
 		persona.visible = false
 		odds.visible = false
 		ask.visible = false          # 작게 하면 닫힘 (전화는 벨이 끝날 때까지 아이콘에 남음, 끄기 경고는 [취소]와 같음)
+		box_dialog.visible = false   # 작게 하면 닫힘 (상자는 보관함에 그대로)
+		map_dialog.visible = false
 	_debug_label.visible = full and OS.is_debug_build() and view != View.SHOP   # U7: 가게는 왼쪽 아래 대화창과 겹쳐서 숨김 (치트 키는 그대로)
 	village.set_hint(full and view == View.VILLAGE and not hint_seen)
 
@@ -481,11 +520,12 @@ func _layout() -> void:
 	var by_size := minf(canvas_rect.size.y / Feel.FULL_REF_SIZE.y, canvas_rect.size.x / Feel.FULL_REF_SIZE.x)
 	_ui_scale = clampf(by_size, Feel.FULL_UI_SCALE_MIN, Feel.FULL_UI_SCALE_MAX)
 	var m := Feel.FULL_MARGIN * _ui_scale
-	for b in [small_button, settings_button, to_village_button, back_button]:
+	for b in [small_button, settings_button, to_village_button, back_button, map_button]:
 		b.add_theme_font_size_override("font_size", int(roundf(Feel.PANEL_BUTTON_SIZE * _ui_scale)))
 		b.reset_size()
 	small_button.position = Vector2(canvas_rect.end.x - m * 0.5 - small_button.size.x, canvas_rect.position.y + m * 0.5)
 	settings_button.position = small_button.position - Vector2(settings_button.size.x + m * 0.5, 0)
+	map_button.position = settings_button.position - Vector2(map_button.size.x + m * 0.5, 0)   # U28 [설정] 왼쪽
 	back_button.position = canvas_rect.position + Vector2(m * 0.5, m * 0.5)
 	to_village_button.position = canvas_rect.end - to_village_button.size - Vector2(m * 0.5, m * 0.5)
 	route_button.add_theme_font_size_override("font_size", int(roundf(Feel.PANEL_BUTTON_SIZE * _ui_scale)))
@@ -500,6 +540,8 @@ func _layout() -> void:
 	phone.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	npc_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	ask.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
+	box_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
+	map_dialog.set_ui_scale(_ui_scale)   # 지도 칸 = 480 × 배수
 	_fit(minigame)
 	_fit(ending)
 	_debug_label.add_theme_font_size_override("font_size", int(roundf(Feel.DEBUG_FONT_SIZE * _ui_scale)))
@@ -538,8 +580,12 @@ func _process(delta: float) -> void:
 	Master.tick(state, balance, now, rng)
 	Rush.tick(state, balance, delta, rng)
 	LongJob.tick(state, balance, delta, rng)   # 알림은 state에도 들어감 (돌려준 목록은 안 씀: 두 번 뜸)
+	if LongJob.active(state):   # U26 옆 화면 지역 맵 (set_drive보다 먼저. 끝난 뒤에도 그 장거리 바퀴 끝까지 그대로)
+		town.long_map = Feel.SIDE_LONG_JOBS.get(LongJob.job_id(state), "long")
 	Contract.tick(state, balance, delta)
 	Stats.tick(state, delta / Engine.time_scale if Engine.time_scale > 0.0 else delta)   # 켜 둔 시간은 진짜 초 (F2 배속과 상관없이)
+	if not is_full():   # U29 할 일 "작은 창으로 10분": 작은 창인 진짜 초
+		Quest.note_small(state, delta / Engine.time_scale if Engine.time_scale > 0.0 else delta)
 	Achievement.check(state, balance)
 	town.set_truck_count(state.trucks.size())
 	for i in state.trucks.size():
@@ -548,7 +594,10 @@ func _process(delta: float) -> void:
 	# U6: 다음에 설 곳이 다가오게 구간 진행·서는 곳 수·이번 바퀴 연속 배송 곳 (돌발 종류는 이번 바퀴에 걸렸을 때만: lap_delay > 0)
 	var v := town.view_truck
 	var vt := state.truck(v)
-	town.set_drive(Trip.route_id(state, v, balance), Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
+	var route := Trip.route_id(state, v, balance)
+	if route != "long":   # U28 보기만: 보는 동네 그림 (장거리 바퀴는 의뢰 지역이 먼저)
+		route = Feel.MAP_VIEW_ROUTES.get(Company.view_map(state), route)
+	town.set_drive(route, Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
 			Trip.unload_left(balance, state, v), vt.boost_lap, incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
 			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_chain, vt.lap_clock, vt.lap_delay,
 			v == TRUCK and Trip.laps_to_fuel(balance, state) == 1)   # v11 U11: 이번 바퀴 끝에 주유 → 옆 화면 물류센터 앞 주유소
@@ -556,7 +605,7 @@ func _process(delta: float) -> void:
 		town.side.stickers = vt.stickers.map(func(k): return [k["kind"], k["perfect"]])
 	_show_events(state.take_events())
 	screen.hold_quit(LongJob.active(state))
-	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state))
+	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state), Fmt.job_name(LongJob.job_id(state)))
 	town.set_hud(state.money, t.star, state.driver_level)
 	town.set_hourly(int(Company.hourly_net(balance, state)))
 	town.set_fuel_due(state.fuel_due)
@@ -567,6 +616,12 @@ func _process(delta: float) -> void:
 	town.set_rush(Rush.is_ringing(state) or long_ring, LongJob.ring_left(state, balance) / balance.long_ring_seconds if long_ring
 			else state.rush_ring / balance.rush_ring_seconds, Rush.parcels_left(state))
 	town.set_quest(_quest_line())
+	var boxes := Box.count(state)   # U27 보관함 아이콘: 수 + 황금(먼저)·파랑 색 점
+	town.set_box(boxes.values().reduce(func(a, c): return a + c, 0),
+			Feel.COLOR_BOX["gold"] if boxes.get("gold", 0) > 0 else (Feel.COLOR_BOX_TAPE["blue"] if boxes.get("blue", 0) > 0 else Color.TRANSPARENT))
+	for bt: BoxTab in [box_dialog.tab, panel.driver.box]:
+		if bt.is_visible_in_tree():
+			bt.show_state(boxes, Box.tickets(state), Box.auto_open(state), Box.lost_pending(state))
 	village.set_guest(Visitor.today(state))   # 명장 → 정비소, 마술사 → 튜닝숍 테두리 (가게 안 도형은 shop.refresh)
 	var can_pick := not Visitor.pick_days(state, now).is_empty()
 	town.set_call(can_pick)
@@ -603,6 +658,11 @@ func _process(delta: float) -> void:
 		_center(persona)
 	if odds.visible:
 		_center(odds)
+	if box_dialog.visible:
+		_center(box_dialog)
+	if map_dialog.visible:
+		map_dialog.refresh(Company.map_list(state, balance))
+		_center(map_dialog)
 	if ask.visible:
 		_refresh_ask()
 	_show_guide()
@@ -702,6 +762,7 @@ func _load_save() -> String:
 			Master.tick(state, balance, now_local(), rng)   # 주가 바뀐 뒤 켰으면 꺼둔 동안 배송이 새 주에 들어가게 (먼저)
 			offline_report = Trip.apply_offline(state, balance, away)
 			offline_report["away_seconds"] = away
+			offline_report["boxes"] = Box.apply_offline(state, balance, away, rng)   # U27 꺼 둔 동안 들어온 상자 (Trip 뒤)
 			if r["recovered"]:
 				push_warning("저장 파일이 깨져서 백업에서 살림: " + r["error"])
 				return tr("LOAD_RECOVERED") % broken_name
@@ -750,6 +811,10 @@ func _offline_lines() -> PackedStringArray:
 		note += "\n" + tr("RETURN_XP") % offline_report["xp"]
 	if offline_report.get("contract", 0) > 0:   # 기업 계약 번 돈 (세금 떼기 전. 세금은 아래 줄에 같이)
 		note += "\n" + tr("RETURN_CONTRACT") % Fmt.money(offline_report["contract"])
+	var got: Dictionary = offline_report.get("boxes", {})   # U27 꺼 둔 동안 들어온 상자 (없으면 줄 없음)
+	var box_n: int = got.get("brown", 0) + got.get("blue", 0) + got.get("gold", 0)
+	if box_n > 0:
+		note += "\n" + tr("RETURN_BOX") % [box_n, got.get("gold", 0), got.get("blue", 0)]
 	if Company.stage(state) >= GameState.AGENCY:   # 대리점이면 뗀 것 (위 큰 글자 돈 = 떼고 난 내 돈)
 		note += "\n" + tr("RETURN_STAFF_TAX") % [Fmt.money(offline_report["staff"]), Fmt.money(offline_report["tax"])]
 	note += "\n" + rule
@@ -822,6 +887,12 @@ func _show_events(events: Array) -> void:
 				cur = { "head": func(): return tr("NOTICE_LONG_DONE") % Fmt.money(e.get("pay", e["bonus"])) }   # 받은 돈 (세금 뗀 배수 몫)
 			"long_failed":   # 돈이 걸린 일이라 알림 끄기여도 띄움
 				town.notify(func(): return tr("NOTICE_LONG_FAILED") % Fmt.money(e.get("lost", 0)), true)
+			"box":   # U27 새 상자 (아이콘은 set_box가 커졌다 돌아옴, 작은 창에서도). 꺼 둔 동안이면 count, 자동 열기면 items (연 내용)
+				_notify(cur)
+				cur = { "head": _box_notice.bind(e) }
+			"lost_found":   # U27 분실물 (보관함 창 [분실물 보기])
+				_notify(cur)
+				cur = { "head": func(): return tr("NOTICE_LOST") }
 			"long_unlocked":   # 대리점 + 어느 트럭이 처음 +10 (계산 쪽이 한 번만 보냄)
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LONG_UNLOCKED") }
@@ -904,12 +975,15 @@ func retranslate() -> void:
 	to_village_button.text = tr("DRIVE_TO_VILLAGE")
 	back_button.text = tr("VIEW_BACK")
 	route_button.text = tr("MINIGAME_ROUTE_OPEN")
+	map_button.text = tr("MAP_BUTTON")
 	if npc_dialog.visible:
 		npc_dialog.open(balance, _visitor_info())
 	if call_dialog.visible:
 		call_dialog.open(call_dialog.who, Visitor.pick_days(state, now_local()))
 	if ask.visible and ask.reason == "call":
 		_open_long_call()
+	elif ask.visible and ask.reason == "lost":
+		_open_lost()
 	elif ask.visible:
 		_ask_fail(ask.reason)
 
@@ -975,10 +1049,15 @@ func _on_rush_accept() -> void:
 		_open_long_call()
 
 
-## U25 장거리 의뢰 전화 창: 시간·배수는 balance (long_hours·long_income_mult), 남은 벨 시간은 매 프레임 _refresh_ask. 작은 창이면 큰 화면으로
+## U25 장거리 의뢰 전화 창, 남은 벨 시간은 매 프레임 _refresh_ask. 작은 창이면 큰 화면으로.
+## U26 울리는 의뢰 (LongJob.offer): 제목 = 지역 이름, 작은 그림 = 그 지역 옆 화면 한 장면 (SideView.thumb), "3시간 · 수익 ×2 · 예상 보너스 +N원 · 게임을 끄면 실패"
 func _open_long_call() -> void:
-	ask.open("call", tr("LONG_CALL_TITLE"), tr("LONG_CALL_TEXT") % [Fmt.away(balance.long_hours * 3600.0), Fmt.num(balance.long_income_mult)],
-			tr("LONG_ACCEPT"), tr("LONG_DECLINE"), Feel.COLOR_LONG)
+	var o: Dictionary = LongJob.offer(state, balance)   # 울리는 동안은 늘 있음 (C17 ①)
+	var id := String(o.get("id", ""))
+	var pic: Array = town.side.thumb(Feel.SIDE_LONG_JOBS.get(id, "long")) if town.side else []
+	ask.open("call", tr("LONG_CALL_TITLE") % Fmt.job_name(id),
+			tr("LONG_CALL_TEXT") % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)), Fmt.money(int(o.get("est_bonus", 0)))],
+			tr("LONG_ACCEPT"), tr("LONG_DECLINE"), Feel.COLOR_LONG, pic)
 	_show_ask()
 
 
@@ -999,6 +1078,8 @@ func _refresh_ask() -> void:
 	if ask.reason == "call":
 		ask.visible = LongJob.ringing(state)
 		ask.set_note(tr("LONG_CALL_LEFT") % Fmt.duration(LongJob.ring_left(state, balance)))
+	elif ask.reason == "lost":   # U27 분실물이 남아 있는 동안
+		ask.visible = Box.lost_pending(state)
 	else:
 		ask.visible = LongJob.active(state)
 	if ask.visible:
@@ -1018,6 +1099,11 @@ func _on_ask_yes() -> void:
 			get_tree().quit()
 		"leave":
 			panel.office.advance_box.visible = true
+		"lost":   # U27 [돌려주기] → 돈 + 경험치 알림 → 저장
+			var r: Dictionary = Box.lost_return(state, balance)
+			if not r.is_empty():
+				town.notify(func(): return tr("LOST_RETURNED") % [Fmt.money(int(r["money"])), Fmt.count(int(r["xp"]))])
+				_save()
 
 
 ## [거절] / [취소]: 전화면 LongJob.decline → 저장 (경고는 닫기만)
@@ -1026,6 +1112,122 @@ func _on_ask_no() -> void:
 	if ask.reason == "call" and LongJob.ringing(state):
 		LongJob.decline(state)
 		_save()
+	elif ask.reason == "lost":   # U27 [가지기] → 도감 알림 → 저장
+		var r: Dictionary = Box.lost_keep(state, balance)
+		if not r.is_empty():
+			var key := "LOST_KEPT_NEW" if r.get("new", false) else "LOST_KEPT"
+			town.notify(func(): return tr(key) % tr("LOST_ITEM_" + String(r["id"]).to_upper()))
+			_save()
+
+
+# ---------------- U28 지도 ----------------
+
+## [지도] → 지도 창 (Company.map_list) + 할 일 "지도 열어 보기" (Quest.note_map_open) → 저장. 처음이면 말풍선 (설정 파일에 봤다고)
+func _open_map() -> void:
+	map_dialog.open(Company.map_list(state, balance))
+	var first: bool = ScreenMode.load_value(HINT_SECTION, MAP_HINT_KEY, false) != true
+	map_dialog.show_hint(first)
+	if first:
+		ScreenMode.save_value(HINT_SECTION, MAP_HINT_KEY, true)
+	Quest.note_map_open(state)
+	_save()
+	_center(map_dialog)
+
+
+## 연 동네 [여기로 가기] → Company.set_view_map (보기만) → 저장 → 창 닫고 운전 화면
+func _on_map_go(id: String) -> void:
+	if not Company.set_view_map(state, id):
+		return
+	_save()
+	map_dialog.visible = false
+	show_view(View.DRIVE)
+
+
+# ---------------- U27 택배 보관함 ----------------
+
+## 보관함 아이콘 → 큰 화면 가운데 보관함 창 (작은 창이면 큰 화면으로)
+func _open_box() -> void:
+	box_dialog.visible = true
+	box_dialog.tab.show_state(Box.count(state), Box.tickets(state), Box.auto_open(state), Box.lost_pending(state))
+	_center(box_dialog)
+	if not is_full():
+		screen.enter_full()
+
+
+## 상자 그림 → Box.open (그 종류 가장 오래된 것) → 그 칸에 여는 연출 + 내용 줄 → 저장
+func _on_box_open(kind: String, bt: BoxTab) -> void:
+	var r := Box.open(state, balance, kind, rng)
+	if r.is_empty():
+		return
+	bt.show_opened(kind, box_lines(r["items"]))
+	_save()
+
+
+## [한 번에 다 열기] → Box.open_all → "상자 N개를 열었어요" + 합친 내용 줄 (가장 좋은 상자 그림으로 연출) → 저장
+func _on_box_open_all(bt: BoxTab) -> void:
+	var rs: Array = Box.open_all(state, balance, rng)
+	if rs.is_empty():
+		return
+	var items := []
+	var best := 0
+	for r: Dictionary in rs:
+		items.append_array(r["items"])
+		best = maxi(best, Feel.BOX_KINDS.find(String(r.get("kind", "brown"))))
+	bt.show_opened(Feel.BOX_KINDS[best], [tr("BOX_OPENED_ALL") % rs.size()] + box_lines(items, true))
+	_save()
+
+
+## 새 상자 알림 글 (box 알림): 자동 열기로 열렸으면 "보관함 자동 열기: +1.2만원 · …", 아니면 "황금 상자가 들어왔어요!" (꺼 둔 동안 여러 개면 " ×3")
+func _box_notice(e: Dictionary) -> String:
+	var opened: Array = e.get("items", [])
+	if not opened.is_empty():
+		return tr("NOTICE_BOX_OPENED") % " · ".join(box_lines(opened))
+	var n := int(e.get("count", 1))
+	return tr("NOTICE_BOX_" + String(e["kind"]).to_upper()) + (" " + tr("BOX_COUNT") % n if n > 1 else "")
+
+
+## [자동 열기] 켜기·끄기 → Box.set_auto_open → 저장
+func _on_box_auto(on: bool) -> void:
+	Box.set_auto_open(state, on)
+	_save()
+
+
+## [분실물 보기] → 묻는 창 [돌려주기] [가지기] (분실물이 없으면 안 뜸)
+func _open_lost() -> void:
+	if not Box.lost_pending(state):
+		return
+	ask.open("lost", tr("LOST_TITLE"), tr("LOST_TEXT"), tr("LOST_RETURN"), tr("LOST_KEEP"), Feel.COLOR_BOX["lost"])
+	_show_ask()
+
+
+## 상자 내용 → 화면 줄 ("+1.2만원", "돌리기 무료권 2장", "스페어 엔진 1개", "도감: 고무 오리", "랩핑: …", "명장 호출권 1장").
+## merge = 같은 종류를 합침 (다 열기: 돈·무료권·스페어·호출권은 합계 한 줄, 도감·랩핑은 이름마다)
+func box_lines(items: Array, merge := false) -> Array:
+	var sums := {}
+	var out := []
+	for it: Dictionary in items:
+		var type := String(it["type"])
+		var n := int(it.get("amount", 0))
+		if merge and type in ["money", "ticket", "spare", "master_call"]:
+			sums[type] = sums.get(type, 0) + n
+			continue
+		out.append(_box_line(type, n, String(it.get("id", ""))))
+	var head := []
+	for type: String in ["money", "ticket", "spare", "master_call"]:
+		if sums.has(type):
+			head.append(_box_line(type, sums[type], ""))
+	return head + out
+
+
+func _box_line(type: String, n: int, id: String) -> String:
+	match type:
+		"money": return tr("BOX_ITEM_MONEY") % Fmt.money(n)
+		"ticket": return tr("BOX_ITEM_TICKET") % n
+		"spare": return tr("BOX_ITEM_SPARE") % n
+		"junk": return tr("BOX_ITEM_JUNK") % tr("BOX_JUNK_" + id.to_upper())
+		"wrap": return tr("BOX_ITEM_WRAP") % tr("WRAP_" + id.to_upper())
+		"master_call": return tr("BOX_ITEM_MASTER") % n
+	return type
 
 
 ## 오늘 와 있는 NPC: { who: "master" / "insurer" / "magician" / "dealer" / "", event: 보험사 이벤트 id, insured: 오늘 가입했나,
@@ -1176,7 +1378,7 @@ func _show_guide() -> void:
 		guide_village = true
 		ScreenMode.save_value(HINT_SECTION, GUIDE_VILLAGE_KEY, true)
 	var st := guide_step()
-	var busy := not is_full() or (view == View.SHOP and panel.intro) or [ask, popup, ending, persona, odds, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
+	var busy := not is_full() or (view == View.SHOP and panel.intro) or [ask, popup, map_dialog, box_dialog, ending, persona, odds, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
 	var r := Rect2()
 	if st != "" and not busy:
 		var shop := { "enhance": "car_center", "setting": "tuning", "ability": "depot" }
@@ -1545,7 +1747,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and is_full():   # Esc = 겹친 창부터 닫고, 없으면 한 단계 뒤로
 		get_viewport().set_input_as_handled()
-		for w: Control in [ask, popup, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
+		for w: Control in [ask, popup, map_dialog, box_dialog, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
 			if w.visible:
 				w.visible = false
 				return

@@ -29,6 +29,7 @@ const SideView = preload("res://scripts/ui/side_view.gd")
 signal rush_accept_pressed   ## 급송 전화 아이콘
 signal letter_pressed        ## 편지봉투 아이콘
 signal call_pressed          ## 전화 아이콘 (급송 벨이 없을 때): 전화번호부 (+ 주간 예고 전화면 요일 창). v10c U2
+signal box_pressed           ## v11 U27 택배 보관함 아이콘
 
 ## 대형·VIP "+금액" 앞 글자 번역 키와 색 (배송 이벤트의 kind. "normal"은 글자 없음)
 const PAY_KEYS := { "large": "TOWN_PAY_LARGE", "vip": "TOWN_PAY_VIP" }
@@ -460,6 +461,7 @@ var side_show: SideShow       ## side_stage 그림을 운전 캔버스에 붙이
 var truck: Truck              ## 내 트럭 (= trucks[0])
 var trucks: Array[Truck] = []   ## 계산 쪽 트럭 번호 순 (1~ = 보조 트럭). 운전 장면에는 view_truck 하나만 보임
 var view_truck := 0           ## 운전 장면에 보이는 트럭 (작은 창은 늘 0, 큰 화면은 위쪽 트럭 탭)
+var long_map := "long"        ## U26 장거리 바퀴 옆 화면 노선 키 (main.gd: 의뢰 중이면 LongJob.job_id → Feel.SIDE_LONG_JOBS. 끝나도 그 바퀴 끝까지 그대로)
 var view := "small"           ## "small" / "drive" / "village" / "shop" (main.gd가 layout으로)
 var origin := Vector2.ZERO    ## 캔버스 (0,0)이 화면 어디에 오나
 var zoom := 1                 ## 캔버스 정수배
@@ -473,6 +475,8 @@ var fuel_shown: Array[String] = []   ## v11 U11: 지금까지 띄운 주유 글�
 var point_dot: Panel         ## 레벨 옆 점: 찍을 능력치 포인트가 남음 (set_point_dot)
 var rush_button: TownIcon     ## 전화 아이콘: 급송 벨(+ 남은 시간 막대, 누르면 받음) / 주간 예고 전화 (set_call) / 전화번호부 (v10c U2: 큰 화면엔 늘, 새 명함이면 "!" set_book)
 var letter_button: TownIcon   ## 편지봉투 + 느낌표 (NPC가 온 날. set_letter)
+var box_button: TownIcon      ## v11 U27 택배 보관함 (상자 수 + 황금·파랑 색 점. set_box). 큰 화면은 늘, 작은 창은 상자가 있을 때만. 늘면 커졌다 돌아옴
+var box_pops := 0             ## U27 상자가 늘어 아이콘이 커졌다 돌아온 수 (확인용)
 var truck_tabs: Array[Button] = []   ## 큰 운전 화면 위쪽 트럭 탭 ("내 트럭", "2호차" …)
 var notices_shown: Array[String] = []   ## 지금까지 띄운 알림 글자, 띄운 순서대로 (확인용)
 var speed_pops := 0           ## v11 U12: 강화 성공 뒤 운전 화면에서 배수 글자가 튀어 오른 수 (확인용)
@@ -504,7 +508,7 @@ var _sign_label: Label    ## v11 U3 사이 구간 초록 표지판 위 다음 �
 var _banner: Label        ## v11 U4 표지판이 트럭을 지난 뒤 위쪽 가운데 다음 마을 이름 (글자 층, 작은 창에서도)
 var _banner_left := 0.0   ## 그 글자가 떠 있을 남은 진짜 초
 var _quest_label: Label   ## "다음 할 일: 배송 20건 3/20"
-var _long_label: Label    ## U25 "장거리 의뢰 1:02:05 남음 · 보너스 +N원" (의뢰 중일 때. set_long_job. 왼쪽 위 보너스 줄 아래)
+var _long_label: Label    ## U25 "해안도로 의뢰 1:02:05 남음 · 보너스 +N원" (의뢰 중일 때. set_long_job. 왼쪽 위 보너스 줄 아래. U26 지역 이름)
 var _rush_left: Label     ## "급송 N건 남음" (받은 급송이 남아 있을 때)
 var _rank_label: Label    ## "N위" (창업 뒤)
 var _notice: Label        ## 지금 떠 있는 알림 (하나만)
@@ -604,6 +608,9 @@ func _ready() -> void:
 	letter_button = TownIcon.new("letter")
 	letter_button.pressed.connect(func(): letter_pressed.emit())
 	add_child(letter_button)
+	box_button = TownIcon.new("box")
+	box_button.pressed.connect(func(): box_pressed.emit())
+	add_child(box_button)
 	retranslate()
 	layout(Vector2.ZERO, 1, 1.0, "small", 0.0)
 
@@ -744,6 +751,7 @@ func _apply_visibility() -> void:
 	var icons := small or drive or view == "village"
 	letter_button.visible = _letter and icons
 	rush_button.visible = (_ringing or _calling or _book_alert or not small) and icons   # 큰 화면은 늘 (전화번호부)
+	box_button.visible = (box_button.count > 0 or not small) and icons   # U27 큰 화면은 늘 (보관함 창)
 	_notice.visible = _busy() and not small   # 작은 창은 글자를 줄임 (알림은 차례대로 지나감)
 
 
@@ -798,7 +806,7 @@ func set_drive(route: String, mult: float, phase: String, unload_left: float, bo
 	picture.truck_ground = t.ground_rect()   # U14: set_state가 서는 곳을 이 바퀴 바닥 깊이에 놓아서 먼저
 	picture.set_state(route, mult, phase, Road.delivery_stage(unload_left), incident, progress, places, chain)
 	if side:   # v11 옆 화면도 같은 진행도·하는 일로 (U2 배달 문·배달 모습·돌발·연속 배송. 트럭 도형이면 보이는 트럭의 짐칸 색·랩핑)
-		side.set_state(route, mult, progress, places, phase, picture.delivery, incident, chain, clock, fuel)
+		side.set_state(long_map if route == "long" else route, mult, progress, places, phase, picture.delivery, incident, chain, clock, fuel)   # U26 지역 맵
 		side.box_color = t.box_color
 		side.wrap = t.wrap
 	for i in trucks.size():
@@ -970,6 +978,16 @@ func set_book(alert: bool) -> void:
 	_show_icons()
 
 
+## U27 택배 보관함: n = 상자 수 (Box.count 합), dot = 황금이 있으면 황금 색·파랑이 있으면 파랑 색·없으면 투명 (main.gd). 늘면 아이콘이 커졌다 돌아옴 (작은 창에서도)
+func set_box(n: int, dot: Color) -> void:
+	var grew := n > box_button.count
+	box_button.set_box(n, dot)
+	_show_icons()
+	if grew and box_button.visible:
+		box_pops += 1
+		pop(box_button)
+
+
 ## 편지봉투: on = NPC가 와 있음, alert = 느낌표 (아직 안 열어 봄). 언제 켜나는 main.gd
 func set_letter(on: bool, alert: bool) -> void:
 	letter_button.set_alert(alert)
@@ -978,17 +996,17 @@ func set_letter(on: bool, alert: bool) -> void:
 
 
 func _show_icons() -> void:
-	var before := [letter_button.visible, rush_button.visible]
+	var before := [letter_button.visible, rush_button.visible, box_button.visible]
 	_apply_visibility()
-	if before != [letter_button.visible, rush_button.visible]:
+	if before != [letter_button.visible, rush_button.visible, box_button.visible]:
 		_place_icons()
 
 
-## 오른쪽 위 아이콘: 캔버스 오른쪽 끝부터 편지봉투 → 전화 (보이는 것만, 크기는 글자 배수). 큰 화면은 위 버튼 줄 아래. 알림은 그 왼쪽에
+## 오른쪽 위 아이콘: 캔버스 오른쪽 끝부터 편지봉투 → 전화 → U27 보관함 (보이는 것만, 크기는 글자 배수). 큰 화면은 위 버튼 줄 아래. 알림은 그 왼쪽에
 func _place_icons() -> void:
 	var right_top := _icons_right_top()
 	var x := right_top.x
-	for icon: TownIcon in [letter_button, rush_button]:
+	for icon: TownIcon in [letter_button, rush_button, box_button]:
 		icon.size = Feel.TOWN_ICON_SIZE * text_scale
 		if icon.visible:
 			x -= icon.size.x
@@ -1007,7 +1025,7 @@ func _icons_right_top() -> Vector2:
 ## 아이콘 줄의 왼쪽 끝 (아이콘과 띄울 간격 포함. 보이는 아이콘이 없으면 아이콘 줄 오른쪽 끝)
 func _icons_left() -> float:
 	var x := _icons_right_top().x
-	for icon: TownIcon in [letter_button, rush_button]:
+	for icon: TownIcon in [letter_button, rush_button, box_button]:
 		if icon.visible:
 			x = minf(x, icon.position.x - Feel.TOWN_ICON_GAP * text_scale)
 	return x
@@ -1032,9 +1050,9 @@ func set_hourly(amount: int) -> void:
 
 
 ## "장거리 배송 중 · N분 N초": count = 나가 있는 장거리 트럭 수 (0 = 숨김), seconds = 가장 빨리 돌아오는 트럭의 남은 초
-## U25 장거리 의뢰 줄: on = 의뢰 중, left = 남은 켜 둔 초, bonus = 지금까지 쌓인 배수 몫 (main.gd: LongJob 값)
-func set_long_job(on: bool, left: float, bonus: int) -> void:
-	var text := tr("TOWN_LONG_JOB") % [Fmt.duration(left), Fmt.money(bonus)]
+## U25 장거리 의뢰 줄: on = 의뢰 중, left = 남은 켜 둔 초, bonus = 지금까지 쌓인 배수 몫 (main.gd: LongJob 값), U26 place = 지역 이름 (Fmt.job_name)
+func set_long_job(on: bool, left: float, bonus: int, place := "") -> void:
+	var text := tr("TOWN_LONG_JOB") % [place, Fmt.duration(left), Fmt.money(bonus)]
 	if on == _long_on and _long_label.text == text:
 		return
 	_long_on = on

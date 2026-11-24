@@ -1,7 +1,7 @@
 ## v9b 화면 완료 기준 자동 확인 (U1 퀘스트 대사 / U2 장거리 서는 곳·순위표 흔들림).
-## ① "배송 N건" 할 일 11개(parcels_20 ~ parcels_3750, first_parcel 빼고)에 물류센터 팀장 의뢰 대사가 ko·en에 있음:
-##    번역됨, "팀장: " / "Manager: "로 시작, en에 한글 없음, 대사 속 숫자 = 할 일 목표 하나뿐, 11개가 서로 다름
-## ② 작은 창 → 마을 → 물류센터 건물 클릭 → [창고·할 일] (진짜 클릭) → 큰 화면 5가지(3배 이상) × ko·en × 11개:
+## ① "배송 N건" 할 일 9개(parcels_20 ~ parcels_3750, first_parcel 빼고. v11 C20에서 parcels_100·200을 뺌)에 물류센터 팀장 의뢰 대사가 ko·en에 있음:
+##    번역됨, "팀장: " / "Manager: "로 시작, en에 한글 없음, 대사 속 숫자 = 할 일 목표 하나뿐, 9개가 서로 다름
+## ② 작은 창 → 마을 → 물류센터 건물 클릭 → [창고·할 일] (진짜 클릭) → 큰 화면 5가지(3배 이상) × ko·en × 9개:
 ##    짧은 이름은 그대로 ("배송 N건"), 설명 줄 = 대사, 캔버스 안·스크롤 칸 안, 두 줄 이하
 ## ③ (U2) 장거리 바퀴 (진짜 프레임): "+돈" 수 = Trip.stops (한 곳 상자 boxes_per_stop개 = "+돈" 하나), 전부 내 트럭 것,
 ##    배송 건수 = 실은 건수, "+돈"·팁 합 = 늘어난 돈. 시내는 Trip.stops = 실은 건수. main.merge_stops 자체 확인 (만든 이벤트로)
@@ -73,7 +73,7 @@ func _run() -> void:
 	quit(0 if fails.is_empty() else 1)
 
 
-## ① 번역 파일의 대사 11개 (ko·en)
+## ① 번역 파일의 대사 9개 (ko·en)
 func _lines(quests: Array) -> void:
 	for locale: String in ["ko", "en"]:
 		TranslationServer.set_locale(locale)
@@ -86,7 +86,7 @@ func _lines(quests: Array) -> void:
 					or (locale == "en" and _hangul.search(text) != null):
 				bad.append("%s '%s'" % [q["id"], text])
 			print("    %s %s: %s" % [locale, q["id"], text])
-		_report(quests.size() == 11 and bad.is_empty() and seen.size() == quests.size(),
+		_report(quests.size() == 9 and bad.is_empty() and seen.size() == quests.size(),
 				"① %s 배송 할 일 %d개 대사: '%s'로 시작, 숫자 = 목표, 서로 다름 %d개, 번역됨·en에 한글 없음 %s" % [
 				locale, quests.size(), PREFIX[locale].strip_edges(), seen.size(), bad])
 	TranslationServer.set_locale("ko")

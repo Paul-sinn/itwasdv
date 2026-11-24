@@ -20,7 +20,6 @@ extends SceneTree
 
 const ErrorWatch = preload("res://tests/error_watch.gd")   ## 실행 중 스크립트 오류가 나면 실패로 끝냄
 const MAIN_SCENE := "res://scenes/main.tscn"
-const Ability = preload("res://scripts/core/ability.gd")
 const Balance = preload("res://scripts/core/balance.gd")
 const Depot = preload("res://scripts/core/depot.gd")
 const Driver = preload("res://scripts/core/driver.gd")
@@ -109,8 +108,9 @@ func _run() -> void:
 	var want3 := "할 일 끝! 창고 확장  +%s원 · 경험치 +%d\nLv.4! 포인트 +1" % [Fmt.money(wq["money"]), wq["xp"]]
 	var shown3 := await _until(func(): return town.notices_shown.has(want3), 6.0)
 	await _frames(2)
+	var next3 := Fmt.quest_name(b.quests[_qi(b, "warehouse_2") + 1]["id"])   # 다음 할 일 (v11 C20에서 순서가 바뀌어 json 순서대로)
 	_report(money_ok and shown3 and town._notice.visible and town._notice.text == want3
-			and d._quest_name.text == "기사 Lv.5" and town._quest_label.text.begins_with("다음 할 일: 기사 Lv.5"),
+			and d._quest_name.text == next3 and town._quest_label.text.begins_with("다음 할 일: " + next3),
 			"③ 창고 확장 [올리기] → 돈 %s원 (가격 −%s, 보상 +%s), 알림 '%s', 다음 할 일 '%s' / 운전 화면 줄 '%s'" % [
 			Fmt.money(m.state.money), Fmt.money(w_price), Fmt.money(wq["money"]), town._notice.text.replace("\n", " / "),
 			d._quest_name.text, town._quest_label.text])
@@ -299,8 +299,7 @@ func _check_queue(b: Balance) -> void:
 	s.parcels_total = 25
 	s.truck(0).star = 3
 	s.setting_rolls = 1
-	s.ability_points = 1   # v9: 네 번째 할 일 "첫 능력치"도 찬 상태로 (앞 5개 = 첫 배송·20건·첫 강화·첫 능력치·첫 세팅)
-	s.abilities[Ability.ids(b)[0]] = 1
+	s.boxes_opened = 1   # v11 C20: 다섯 번째 할 일 "첫 상자 열기"도 찬 상태로 (앞 5개 = 첫 배송·20건·첫 강화·첫 세팅·첫 상자)
 	Save.delete_file(TEST_SAVE)
 	Save.write_file(TEST_SAVE, s, ceili(Time.get_unix_time_from_system()))
 	var m := await _launch(false)

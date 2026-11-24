@@ -15,6 +15,11 @@
 ##    "장거리 의뢰 완료! 보너스 +N원" (N = long_done pay = 세금 뗀 받은 돈 = 늘어난 돈), 의뢰 줄 숨김·끄기 붙잡음 풀림
 ## ⑦ ko·en 묻는 창 두 가지(전화·경고)가 2·3·5배에서 캔버스 안, en 글자에 한글·키 없음
 ## ⑧ (맨 끝) 의뢰 중 메뉴 [끝내기] → [계속] → LongJob.fail → 저장 (저장 파일에 의뢰 없음) → 끔
+## v11 U26 지역: ② 창 제목 "장거리 의뢰: 해안도로" (LongJob.offer id → Fmt.job_name) / "2시간 · 수익 ×1.75 · 예상 보너스 +N원 · 게임을 끄면 실패" (offer 값,
+##   offer 키가 다 있고 id가 Feel.SIDE_LONG_JOBS에 있는지도) + 작은 그림 (옆 화면 그 지역 한 장면). ③ 의뢰 줄 "해안도로 의뢰 … 남음 · 보너스 +N원"·사무실 "장거리 의뢰: 해안도로 진행 중 · …",
+##   옆 화면 노선 키 = Feel.SIDE_LONG_JOBS[job_id].
+## ⑨ 지역 4곳 (balance long_jobs): 이름 (고속도로·해안도로·사막·설산 고개), 작은 그림, 장거리 바퀴 옆 화면이 그 지역 조각 (<앞글자>_row·stop).
+##   그 지역 그림 파일이 없으면 고속도로 그림을 빌려 Feel.SIDE_BORROW 색 (있으면 그 그림 그대로 흰색)
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -81,6 +86,8 @@ func _run() -> void:
 	_check(bad.is_empty() and en_texts.size() >= 8, "en 글자 %d개 중 한글·키 %s" % [en_texts.size(), bad])
 	print("    en: %s" % [en_texts])
 	_report("⑦ ko·en 묻는 창 (전화·경고) 2·3·5배에서 캔버스 안, en 글자에 한글·키 없음")
+	await _regions()
+	_report("⑨ U26 지역 4곳: 이름·작은 그림·장거리 바퀴 옆 화면이 그 지역 조각 (그림이 없으면 고속도로 그림 + 지역 색)")
 	# ⑧ 맨 끝 (기다림 없이): [계속]이 진짜 quit()를 부름 → 이 스크립트의 quit()가 나중이라 이 종료 코드가 남음 (check_v10a ④와 같은 길)
 	_check(await Walk.take_long(self, m), "의뢰를 못 받음")
 	Save.delete_file(TEST_SAVE)
@@ -165,12 +172,17 @@ func _call() -> void:
 	_click(town.rush_button.get_global_rect().get_center())
 	await _frames(2)
 	var a = m.ask
-	var text := "장거리 의뢰가 들어왔어요. 약 %s · 수익 %s배 · 게임을 끄면 실패" % [Fmt.away(b.long_hours * 3600.0), Fmt.num(b.long_income_mult)]
+	var o: Dictionary = LongJob.offer(s, b)   # U26 울리는 의뢰 (C17 ①)
+	var title := "장거리 의뢰: %s" % Fmt.job_name(String(o.get("id", "")))
+	_check(o.has("id") and o.has("hours") and o.has("mult") and o.has("est_bonus") and Feel.SIDE_LONG_JOBS.has(o["id"]), "울리는 의뢰 offer %s" % [o])
+	var text := "%s · 수익 ×%s · 예상 보너스 +%s원 · 게임을 끄면 실패" % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)),
+			Fmt.money(int(o.get("est_bonus", 0)))]
 	var note := "%s 안에 받아야 해요" % Fmt.duration(LongJob.ring_left(s, b))
-	_check(a.visible and a.reason == "call" and a._title.text == "장거리 의뢰 전화" and a._text.text == text and a._note.text == note and a._note.visible
+	_check(a.visible and a.reason == "call" and a._title.text == title and a._text.text == text and a._note.text == note and a._note.visible
 			and a.yes_button.text == "받기" and a.no_button.text == "거절" and m.canvas_rect.encloses(a.get_global_rect()),
-			"전화 창 %s '%s' / '%s' / '%s' [%s] [%s]\n        (기대 '%s' / '%s')" % [a.visible, a._title.text, a._text.text, a._note.text, a.yes_button.text, a.no_button.text, text, note])
-	print("    전화 창: '%s' / '%s'" % [a._text.text, a._note.text])
+			"전화 창 %s '%s' / '%s' / '%s' [%s] [%s]\n        (기대 '%s' / '%s' / '%s')" % [a.visible, a._title.text, a._text.text, a._note.text, a.yes_button.text, a.no_button.text, title, text, note])
+	_check(town.side == null or (a._pic.is_visible_in_tree() and a.pic_parts.size() >= 5 and a._pic.size.x > 0.0), "작은 그림 %s 층 %d" % [a._pic.visible, a.pic_parts.size()])
+	print("    전화 창: '%s' / '%s' / '%s' (offer %s, 그림 %d층)" % [a._title.text, a._text.text, a._note.text, o, a.pic_parts.size()])
 	# [거절]
 	Save.delete_file(TEST_SAVE)
 	_click(a.no_button.get_global_rect().get_center())
@@ -208,7 +220,8 @@ func _accept() -> void:
 	_check(m.screen.quit_held, "의뢰 중인데 끄기를 안 붙잡음")
 	await _frames(2)
 	var line: Label = town._long_label
-	var want := "장거리 의뢰 %s 남음 · 보너스 +%s원" % [Fmt.duration(LongJob.left_seconds(s, b)), Fmt.money(LongJob.bonus_so_far(s))]
+	var place := Fmt.job_name(LongJob.job_id(s))   # U26 지역 이름
+	var want := "%s 의뢰 %s 남음 · 보너스 +%s원" % [place, Fmt.duration(LongJob.left_seconds(s, b)), Fmt.money(LongJob.bonus_so_far(s))]
 	var lr := line.get_global_rect()
 	_check(line.is_visible_in_tree() and line.text == want and m.canvas_rect.encloses(lr), "의뢰 줄 '%s' (기대 '%s') %s" % [line.text, want, lr])
 	for x in [["왼쪽 위 줄", town._hud], ["시간당", town._hourly_label], ["배수", town._speed_label], ["기름값", town._fuel_label],
@@ -222,14 +235,15 @@ func _accept() -> void:
 	await _frames(3)
 	_check(Trip.route_id(s, 0, b) == "long" and town.picture.route == "long", "다음 바퀴 노선 '%s', 운전 화면 맵 '%s'" % [Trip.route_id(s, 0, b), town.picture.route])
 	if town.side:
-		_check(town.side.route_now == "long", "옆 화면 노선 '%s'" % town.side.route_now)
+		var key: String = Feel.SIDE_LONG_JOBS.get(LongJob.job_id(s), "long")   # U26 지역 맵
+		_check(town.side.route_now == key, "옆 화면 노선 '%s' (기대 '%s', 의뢰 '%s')" % [town.side.route_now, key, LongJob.job_id(s)])
 	# 마을·가게·작은 창은 숨김
 	await Walk.to_village(self, m)
 	_check(not line.is_visible_in_tree(), "마을에 의뢰 줄이 보임")
 	await Walk.open_tab(self, m, "office", "trucks")
 	var o = m.panel.office
 	_check(not line.is_visible_in_tree(), "가게에 의뢰 줄이 보임")
-	var office_want := "장거리 의뢰: 진행 중 · %s 남음" % Fmt.duration(LongJob.left_seconds(s, b))
+	var office_want := "장거리 의뢰: %s 진행 중 · %s 남음" % [place, Fmt.duration(LongJob.left_seconds(s, b))]
 	_check(o.long_line.text == office_want, "사무실 '%s' (기대 '%s')" % [o.long_line.text, office_want])
 	await Walk.to_small(self, m)
 	_check(not line.is_visible_in_tree(), "작은 창에 의뢰 줄이 보임")
@@ -342,13 +356,14 @@ func _done() -> void:
 	# 진짜 프레임으로 달림 (한 바퀴 약 3초): 이번 바퀴가 끝나고 장거리 바퀴에서 배송해 배수 몫이 쌓이고 의뢰 시간이 흐를 때까지
 	Engine.time_scale = Trip.lap_seconds(b, s, 0) / 3.0
 	var t0 := Time.get_ticks_msec()
-	var hours: float = b.long_hours * 3600.0
-	while not (Trip.route_id(s, 0, b) == "long" and LongJob.bonus_so_far(s) > 0 and LongJob.left_seconds(s, b) < hours - 60.0) 			and Time.get_ticks_msec() - t0 < 20000:
+	var start_left: float = LongJob.left_seconds(s, b)
+	while not (Trip.route_id(s, 0, b) == "long" and LongJob.bonus_so_far(s) > 0 and LongJob.left_seconds(s, b) < start_left - 60.0) \
+			and Time.get_ticks_msec() - t0 < 20000:
 		await process_frame
 	Engine.time_scale = 0.0
 	await _frames(2)
 	var bonus: int = LongJob.bonus_so_far(s)
-	var line_want := "장거리 의뢰 %s 남음 · 보너스 +%s원" % [Fmt.duration(LongJob.left_seconds(s, b)), Fmt.money(bonus)]
+	var line_want := "%s 의뢰 %s 남음 · 보너스 +%s원" % [Fmt.job_name(LongJob.job_id(s)), Fmt.duration(LongJob.left_seconds(s, b)), Fmt.money(bonus)]
 	_check(bonus > 0 and Trip.route_id(s, 0, b) == "long" and town._long_label.is_visible_in_tree() and town._long_label.text == line_want,
 			"달린 뒤 보너스 %d 노선 '%s', 줄 보임 %s (화면 %s, 창 %s) '%s' (기대 '%s')" % [bonus, Trip.route_id(s, 0, b), town._long_label.is_visible_in_tree(),
 			town.view, [m.ending.visible, m.ask.visible, m.popup.visible], town._long_label.text, line_want])
@@ -400,6 +415,45 @@ func _fit(en: bool) -> void:
 	await _frames(2)
 	if en:   # 이 언어로 뜬 알림만 (완료 알림)
 		en_texts.append_array((m.town.notices_shown + m.town._notice_queue).slice(log0))
+
+
+# ---------------- ⑨ U26 지역 ----------------
+
+## 지역마다: 이름, 작은 그림 (thumb), 의뢰가 끝난 뒤 그 지역 맵 키로 장거리 바퀴 (준비: town.long_map·lap_route) → 옆 화면 조각·색
+func _regions() -> void:
+	var b = m.balance
+	var s = m.state
+	var town = m.town
+	var side = town.side
+	var names := []
+	await _drive()
+	for j: Dictionary in b.long_jobs:
+		var id: String = j["id"]
+		names.append(Fmt.job_name(id))
+		var key: String = Feel.SIDE_LONG_JOBS.get(id, "")
+		_check(key != "", "지역 '%s'가 Feel.SIDE_LONG_JOBS에 없음" % id)
+		if side == null or key == "":
+			continue
+		var head: String = Feel.SIDE_VILLAGES[Feel.SIDE_ROUTE_VILLAGES[key]["villages"][0]][1]
+		var own := ResourceLoader.exists(Feel.SIDE_DIR + head + "_row_1.png")
+		var want_tint: Color = Feel.SIDE_BORROW[head][1] if Feel.SIDE_BORROW.has(head) and not own else Color.WHITE
+		var thumb: Array = side.thumb(key)
+		_check(thumb.size() >= 5 and thumb.all(func(p): return p[2] == want_tint), "%s 작은 그림 %d층, 색 %s (기대 %s)" % [id, thumb.size(), thumb.map(func(p): return p[2]).slice(0, 2), want_tint])
+		town.long_map = key   # 준비: 그 지역 의뢰의 장거리 바퀴 (의뢰는 끝난 상태라 main이 안 바꿈)
+		s.truck(0).lap_route = "long"
+		side.cut()
+		await _frames(3)
+		var rows: Array = side.pieces_shown.filter(func(pc): return pc[0] == "row").map(func(pc): return String(pc[2]))
+		var mine: Array = rows.filter(func(n): return n.begins_with(head + "_"))
+		_check(side.route_now == key and not mine.is_empty() and side.tint_of(mine[0]) == want_tint,
+				"%s 옆 화면 노선 '%s' 조각 %s (그 지역 것 %s), 색 %s (기대 %s)" % [id, side.route_now, rows, mine, side.tint_of(mine[0]) if not mine.is_empty() else null, want_tint])
+	_check(names == ["고속도로", "해안도로", "사막", "설산 고개"], "지역 이름 %s" % [names])
+	print("    지역: %s" % [names])
+	s.truck(0).lap_route = ""
+	town.long_map = "long"
+	if side:
+		side.cut()
+	await _frames(2)
 
 
 # ---------------- 도우미 ----------------

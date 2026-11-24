@@ -1547,6 +1547,7 @@ func _routes() -> void:
 	# 주택가 → 고속도로: 장거리 의뢰를 받으면 다음 바퀴부터 → 바퀴 끝 물류센터에 닿는 프레임에 바뀜 (준비: 전화가 울릴 때까지 켜 둔 시간 → 받기)
 	tk.star = maxi(tk.star, b.routes["long"]["unlock_star"])
 	var took: bool = Walk.ring_long(m) and LongJob.accept(s, b)
+	var key: String = Feel.SIDE_LONG_JOBS.get(LongJob.job_id(s), "long")   # U26 받은 의뢰 지역 맵 (C17 ①: 전화마다 무게로)
 	tk.lap_clock = 0.0
 	_put(side, side.travel_at(0))
 	await _frames(2)
@@ -1561,9 +1562,9 @@ func _routes() -> void:
 	var dock := _piece_at(side, side.truck_rect().get_center().x)
 	off = floorf(side.travel * 0.8)
 	var shown_routes: Array = side.pieces_shown.filter(func(pc): return pc[0] == "row").map(func(pc): return side.section(pc[1])[5])
-	var end_line := "장거리 의뢰 %s (바퀴 끝): 물류센터 조각 %s 앞에서 고속도로 구간 시작 %d, 화면 속 집 줄 노선 %s" % [took, dock.slice(1, 3), seg[0], shown_routes]
-	if not took or not on_city or Trip.route_id(s, 0) != "long" or seg[1] != "long" or dock.is_empty() or SideView.piece_kind(dock[2]) != "depot" or seg[0] <= dock[1] \
-			or seg[0] * w < off + w - 1.0 or shown_routes.has("long") or side.route_now != "long":
+	var end_line := "장거리 의뢰 %s (바퀴 끝): 물류센터 조각 %s 앞에서 %s 구간 시작 %d, 화면 속 집 줄 노선 %s (의뢰 '%s')" % [took, dock.slice(1, 3), key, seg[0], shown_routes, LongJob.job_id(s)]
+	if not took or not on_city or Trip.route_id(s, 0) != "long" or seg[1] != key or dock.is_empty() or SideView.piece_kind(dock[2]) != "depot" or seg[0] <= dock[1] \
+			or seg[0] * w < off + w - 1.0 or shown_routes.has(key) or side.route_now != key:
 		bad.append("%s, 구간 %s, 바뀌기 전 주택가 %s" % [end_line, side.segs, on_city])
 	_report(bad.is_empty(), "U15 ④ 노선은 물류센터에서만 갈아탐 (화면 속 조각은 그대로, 새 노선은 사이 구간부터 하늘·먼 마을·길이 겹쳐 바뀜): %s / %s %s" % [mid_line, end_line, bad.slice(0, 4)])
 	# 되돌림
@@ -1571,6 +1572,7 @@ func _routes() -> void:
 	if LongJob.active(s) and not keep[1]:   # 준비로 받은 의뢰를 끝냄 (실패 알림은 버림)
 		LongJob.fail(s, m.balance, "leave")
 		s.take_events()
+	m.town.long_map = "long"   # U26 준비로 받은 의뢰 지역 맵을 되돌림 (의뢰가 끝나도 main은 안 바꿈)
 	tk.lap_route = keep[2]
 	tk.star = keep[3]
 	tk.lap_cargo = 0
@@ -1887,6 +1889,7 @@ func _downtown() -> void:
 	if LongJob.active(s) and not keep[1]:   # 준비로 받은 의뢰를 끝냄 (실패 알림은 버림)
 		LongJob.fail(s, m.balance, "leave")
 		s.take_events()
+	m.town.long_map = "long"   # U26 준비로 받은 의뢰 지역 맵을 되돌림 (의뢰가 끝나도 main은 안 바꿈)
 	tk.lap_route = keep[2]
 	tk.star = keep[3]
 	tk.lap_cargo = 0

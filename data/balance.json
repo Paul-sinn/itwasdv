@@ -1,5 +1,5 @@
 {
-  "version": "0.38",
+  "version": "0.41",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -22,7 +22,7 @@
     "broken_drop_to": 15,
     "cost": [95000, 142000, 214000, 321000, 481000, 721000, 1080000, 1620000, 2430000, 3650000, 3830000, 4020000, 4220000, 6160000, 9240000, 13900000, 20800000, 31200000, 140000000, 175000000, 219000000, 273000000, 342000000, 427000000, 534000000, 668000000, 834000000, 1040000000, 1300000000, 1630000000],
     "spare_price": 5000000,
-    "spare_drop_chance": 0.000006
+    "spare_drop_chance": 0
   },
   "offline": {
     "ignore_under_seconds": 180
@@ -49,7 +49,35 @@
     "vip": { "unlock_star": 18, "pay_mult": 5, "share": 0.05 }
   },
   "rush": { "min_minutes": 30, "max_minutes": 60, "ring_seconds": 300, "parcels": 50, "pay_mult": 2 },
-  "long_job": { "every_hours": [6, 10], "ring_minutes": 10, "hours": 4, "income_mult": 2 },
+  "long_job": { "every_hours": [6, 10], "ring_minutes": 10, "hours": 4, "income_mult": 2,
+    "jobs": [
+      { "id": "highway", "hours": 1, "mult": 1.5, "weight": 4 },
+      { "id": "coast", "hours": 2, "mult": 1.75, "weight": 3 },
+      { "id": "desert", "hours": 3, "mult": 2.0, "weight": 2 },
+      { "id": "snow", "hours": 4, "mult": 2.5, "weight": 1 }
+    ] },
+  "box": { "cap": 200,
+    "first": { "parcels": 30, "tickets": 1, "minutes": 2 },
+    "kinds": {
+      "brown": { "per_hour": 6, "items": [
+        { "type": "money", "minutes": [1, 3], "weight": 5 },
+        { "type": "junk", "minutes": [1, 3], "weight": 4 },
+        { "type": "ticket", "amount": [1, 1], "weight": 1 } ] },
+      "blue": { "per_hour": 0.1, "items": [
+        { "type": "spare", "amount": [1, 1], "weight": 15 },
+        { "type": "ticket", "amount": [2, 3], "weight": 60 },
+        { "type": "wrap", "minutes": [30, 60], "weight": 25 } ] },
+      "gold": { "per_hour": 0.08, "items": [
+        { "type": "money", "minutes": [60, 120], "weight": 50 },
+        { "type": "ticket", "amount": [10, 10], "weight": 35 },
+        { "type": "wrap", "minutes": [60, 120], "weight": 10 },
+        { "type": "master_call", "amount": [1, 1], "weight": 5 } ] }
+    },
+    "lost": { "per_hour": 0.03, "return_minutes": 60, "return_xp": 500,
+      "items": ["wallet", "teddy", "umbrella", "watch", "letter", "photo", "ring", "keys"] },
+    "junk": ["rubber_duck", "old_map", "snow_globe", "toy_truck", "postcard", "cassette", "lucky_cat", "stamp", "keychain", "mug", "sticker", "marble"],
+    "wraps": []
+  },
   "minigame": {
     "load": { "w": 6, "h": 4, "pieces": [5, 7], "limit_seconds": 45, "cooldown_minutes": 20, "laps": 3,
       "tiers": [ { "score": 1.0, "bonus": 0.2 }, { "score": 0.8, "bonus": 0.1 } ] },
@@ -262,29 +290,33 @@
     { "id": "first_parcel", "kind": "parcels", "target": 1, "xp": 200, "money": 10000 },
     { "id": "parcels_20", "kind": "parcels", "target": 20, "xp": 200, "money": 20000 },
     { "id": "first_enhance", "kind": "star", "target": 1, "xp": 200, "money": 30000 },
-    { "id": "first_ability", "kind": "abilities", "target": 1, "xp": 200, "money": 30000 },
     { "id": "first_setting", "kind": "setting_rolls", "target": 1, "xp": 200, "money": 40000 },
-    { "id": "first_junk", "kind": "junk_book", "target": 1, "xp": 200, "money": 40000 },
-    { "id": "parcels_100", "kind": "parcels", "target": 100, "xp": 200, "money": 50000 },
-    { "id": "first_upgrade", "kind": "upgrades", "target": 1, "xp": 200, "money": 50000 },
-    { "id": "parcels_200", "kind": "parcels", "target": 200, "xp": 200, "money": 50000 },
+    { "id": "box_first", "kind": "boxes_opened", "target": 1, "xp": 200, "money": 40000 },
+    { "id": "map_open", "kind": "map_open", "target": 1, "xp": 200, "money": 40000 },
+    { "id": "first_ability", "kind": "abilities", "target": 1, "xp": 200, "money": 30000 },
+    { "id": "upgrade_3", "kind": "upgrades_bought", "target": 3, "xp": 200, "money": 50000 },
+    { "id": "minigame_first", "kind": "minigames", "target": 1, "xp": 200, "money": 50000 },
     { "id": "star_3", "kind": "star", "target": 3, "xp": 200, "money": 50000 },
     { "id": "setting_street", "kind": "setting_grade", "target": 1, "xp": 300, "money": 100000 },
+    { "id": "box_5", "kind": "boxes_opened", "target": 5, "xp": 300, "money": 100000 },
+    { "id": "roll_10", "kind": "rolls", "target": 10, "xp": 300, "money": 100000 },
+    { "id": "level_5", "kind": "level", "target": 5, "xp": 300, "money": 200000 },
+    { "id": "night_2", "kind": "night", "target": 2, "xp": 400, "money": 400000 },
+    { "id": "star_5", "kind": "star", "target": 5, "xp": 300, "money": 150000 },
+    { "id": "ecu_first", "kind": "part_rolled", "target": 1, "part": "ecu", "xp": 300, "money": 150000 },
+    { "id": "junk_5", "kind": "junk_book", "target": 5, "xp": 300, "money": 150000 },
+    { "id": "small_10", "kind": "small_minutes", "target": 10, "xp": 300, "money": 150000 },
     { "id": "parcels_600", "kind": "parcels", "target": 600, "xp": 200, "money": 50000 },
     { "id": "parcels_800", "kind": "parcels", "target": 800, "xp": 200, "money": 50000 },
     { "id": "parcels_1200", "kind": "parcels", "target": 1200, "xp": 200, "money": 50000 },
     { "id": "parcels_1400", "kind": "parcels", "target": 1400, "xp": 200, "money": 50000 },
-    { "id": "star_5", "kind": "star", "target": 5, "xp": 300, "money": 150000 },
-    { "id": "ecu_first", "kind": "part_rolled", "target": 1, "part": "ecu", "xp": 300, "money": 150000 },
     { "id": "parcels_1700", "kind": "parcels", "target": 1700, "xp": 200, "money": 50000 },
     { "id": "parcels_2000", "kind": "parcels", "target": 2000, "xp": 200, "money": 50000 },
     { "id": "parcels_3500", "kind": "parcels", "target": 3500, "xp": 200, "money": 50000 },
     { "id": "parcels_3750", "kind": "parcels", "target": 3750, "xp": 200, "money": 50000 },
     { "id": "warehouse_2", "kind": "warehouse", "target": 2, "xp": 300, "money": 200000 },
-    { "id": "level_5", "kind": "level", "target": 5, "xp": 300, "money": 200000 },
     { "id": "star_8", "kind": "star", "target": 8, "xp": 400, "money": 300000 },
     { "id": "setting_sport", "kind": "setting_grade", "target": 2, "xp": 400, "money": 400000 },
-    { "id": "night_2", "kind": "night", "target": 2, "xp": 400, "money": 400000 },
     { "id": "star_10", "kind": "star", "target": 10, "xp": 500, "money": 600000 },
     { "id": "level_10", "kind": "level", "target": 10, "xp": 500, "money": 600000 },
     { "id": "warehouse_3", "kind": "warehouse", "target": 3, "xp": 500, "money": 800000 },

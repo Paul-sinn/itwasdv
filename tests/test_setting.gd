@@ -235,9 +235,9 @@ func test_option_draws() -> void:
 			Setting.choose(s, 0, "ecu", false)
 		check_eq(guard, 0, "ECU 등급 %d에서 엔진 보호가 뽑힘" % grade)
 	check(Setting.option_chances(b2, "ecu", 2).has("engine_guard"), "ECU 스포츠부터는 엔진 보호가 뽑혀야 함")
-	# 가중치 비율 (개인 기사: 주택가 운임은 대리점부터, 반송 택배는 보관함 전이라 빠짐): 적재함 순정 = 이동 속도 10, 기름값 10, 적재량 10, 잡옵 8 × 5 → 합 70
-	check_near(Setting.option_chances(b, "cargo_box", 0, _game(10))["speed"], 10.0 / 70.0, 1e-12, "적재함 이동 속도 확률")
-	check_near(Setting.option_chances(b, "cargo_box", 0, _game(10))["junk_gloss"], 8.0 / 70.0, 1e-12, "적재함 잡옵 하나 확률")
+	# 가중치 비율 (개인 기사: 주택가 운임은 대리점부터, 반송 택배는 v11 C18부터 들어감): 적재함 순정 = 이동 속도·기름값·적재량·반송 택배 10, 잡옵 8 × 5 → 합 80
+	check_near(Setting.option_chances(b, "cargo_box", 0, _game(10))["speed"], 10.0 / 80.0, 1e-12, "적재함 이동 속도 확률")
+	check_near(Setting.option_chances(b, "cargo_box", 0, _game(10))["junk_gloss"], 8.0 / 80.0, 1e-12, "적재함 잡옵 하나 확률")
 
 
 ## v4 C1 ⑥: 줄 수 1/2/3/3/3 (새 상태 줄 수도)

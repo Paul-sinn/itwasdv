@@ -1,4 +1,5 @@
 ## 장거리 의뢰 (v11 C15, 지시서 "장거리 = 가끔 오는 의뢰"): 장거리는 늘 고르는 노선이 아니라 가끔 오는 전화.
+## v11 C17: 전화마다 의뢰가 랜덤 (long_job.jobs에서 무게로 하나: 지역 id·켜 둔 시간·배수). 받으면 그 의뢰의 시간·배수 (state.long_job·long_mult)
 ## 대리점 + 내 트럭 엔진 routes.long.unlock_star 이상부터, 켜 둔 시간 long_job.every_hours [최소, 최대] 사이 고르게 한 번 전화 →
 ## ring_minutes 안에 [받기] / [거절] (안 받으면 사라짐, 벌 없음). 급송이 울리거나 남아 있는 동안은 다음 전화 시계가 안 감.
 ## 받으면 내 트럭이 다음 바퀴부터 장거리 (Trip._next_lap_route), 켜 둔 long_job.hours 동안. 그동안 내 트럭 배송은 주 노선 시간당 수익(×1)을
@@ -20,7 +21,7 @@ static func unlocked(b: Balance, state: GameState) -> bool:
 
 
 ## 켜 둔 dt초만큼 진행. 알림 목록: { "type": "long_call" } 전화 옴, { "type": "long_call_missed" } 안 받고 끝,
-## { "type": "long_done", "bonus": int (배수 몫 번 돈), "pay": int (세금 뗀 내 돈) } 끝남 (그 돈은 이미 더함).
+## { "type": "long_done", "bonus": int (배수 몫 번 돈), "pay": int (세금 뗀 내 돈), "id": 의뢰 id } 끝남 (그 돈은 이미 더함). v11 C17 long_call에 "id"
 ## 같은 알림을 state에도 넣음 (화면은 take_events로 받음. 돌려준 목록은 시뮬·테스트용). dt가 길어도 그사이 일을 차례로 처리
 static func tick(state: GameState, b: Balance, dt: float, rng: RandomNumberGenerator) -> Array:
 	var out := []
@@ -43,6 +44,7 @@ static func tick(state: GameState, b: Balance, dt: float, rng: RandomNumberGener
 			left -= used
 			if state.long_ring <= 0.0:
 				state.long_ring = 0.0
+				state.long_offer = ""
 				state.long_next = _interval(b, rng)
 				out.append({ "type": "long_call_missed" })
 		elif state.rush_ring > 0.0 or state.rush_left > 0:
@@ -53,7 +55,8 @@ static func tick(state: GameState, b: Balance, dt: float, rng: RandomNumberGener
 			left -= used
 			if state.long_next <= 0.0:
 				state.long_ring = b.long_ring_seconds
-				out.append({ "type": "long_call" })
+				state.long_offer = _pick(b, rng)["id"]
+				out.append({ "type": "long_call", "id": state.long_offer })
 	for e: Dictionary in out:
 		state.add_event(e)
 	return out
@@ -69,12 +72,16 @@ static func ring_left(state: GameState, b: Balance) -> float:
 	return state.long_ring
 
 
-## 받기: 울리는 중이면 의뢰 시작 (내 트럭 다음 바퀴부터 장거리, long_job.hours 켜 둔 시간) → true. 아니면 false
+## 받기: 울리는 중이면 지금 울리는 의뢰를 시작 (내 트럭 다음 바퀴부터 장거리, 그 의뢰의 켜 둔 시간·배수, v11 C17) → true. 아니면 false
 static func accept(state: GameState, b: Balance) -> bool:
 	if not ringing(state):
 		return false
+	var j := _job(b, state.long_offer)
 	state.long_ring = 0.0
-	state.long_left = b.long_hours * 3600.0
+	state.long_offer = ""
+	state.long_left = j["hours"] * 3600.0
+	state.long_job = j["id"]
+	state.long_mult = j["mult"]
 	state.long_bonus = 0
 	return true
 
@@ -83,7 +90,23 @@ static func accept(state: GameState, b: Balance) -> bool:
 static func decline(state: GameState) -> void:
 	if ringing(state):
 		state.long_ring = 0.0
+		state.long_offer = ""
 		state.long_next = -1.0
+
+
+## v11 C17 울리는 전화의 의뢰 { "id", "hours", "mult", "est_bonus" } (est_bonus = 지금 시간당으로 끝까지 가면 받을 배수 몫 어림, 번 돈).
+## 안 울리면 { }. 껍데기 (C17 껍데기 커밋): 규칙은 C17 ①에서
+static func offer(state: GameState, b: Balance) -> Dictionary:
+	if not ringing(state):
+		return {}
+	var j := _job(b, state.long_offer)
+	return { "id": j["id"], "hours": j["hours"], "mult": j["mult"],
+			"est_bonus": roundi(Trip.hourly_income(b, state, 0) * j["hours"] * (j["mult"] - 1.0)) }
+
+
+## v11 C17 진행 중인 의뢰 id (long_job.jobs의 id = 옆 화면 맵). 진행 중이 아니면 "". 껍데기
+static func job_id(state: GameState) -> String:
+	return state.long_job if active(state) else ""
 
 
 ## 의뢰 진행 중인가
@@ -107,8 +130,9 @@ static func bonus_so_far(state: GameState) -> int:
 static func fail(state: GameState, b: Balance, reason: String) -> Dictionary:
 	if not active(state):
 		return {}
-	var e := { "type": "long_failed", "reason": reason, "lost": state.long_bonus }
+	var e := { "type": "long_failed", "reason": reason, "lost": state.long_bonus, "id": state.long_job }
 	state.long_left = 0.0
+	state.long_job = ""
 	state.long_bonus = 0
 	state.long_next = -1.0
 	state.add_event(e)
@@ -125,11 +149,34 @@ static func _finish(state: GameState, b: Balance, rng: RandomNumberGenerator) ->
 	var bonus := state.long_bonus
 	var parts := Trip._split(b, state, 0, bonus)
 	Trip._earn(state, bonus, parts)
+	var id := state.long_job
 	state.long_left = 0.0
+	state.long_job = ""
 	state.long_bonus = 0
 	state.long_jobs += 1
 	state.long_next = _interval(b, rng)
-	return { "type": "long_done", "bonus": bonus, "pay": parts[2] }
+	return { "type": "long_done", "bonus": bonus, "pay": parts[2], "id": id }
+
+
+## 의뢰 목록에서 무게로 하나 (v11 C17)
+static func _pick(b: Balance, rng: RandomNumberGenerator) -> Dictionary:
+	var total := 0.0
+	for j: Dictionary in b.long_jobs:
+		total += j["weight"]
+	var r := Enhance.random01(rng) * total
+	for j: Dictionary in b.long_jobs:
+		r -= j["weight"]
+		if r < 0.0:
+			return j
+	return b.long_jobs.back()
+
+
+## id의 의뢰 (모르는 id면 목록 첫 것: 옛 저장·json이 바뀐 경우)
+static func _job(b: Balance, id: String) -> Dictionary:
+	for j: Dictionary in b.long_jobs:
+		if j["id"] == id:
+			return j
+	return b.long_jobs[0]
 
 
 ## 다음 전화까지 켜 둔 초 = every_hours [최소, 최대] 사이 고르게

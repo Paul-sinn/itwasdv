@@ -1,0 +1,264 @@
+## 택배 보관함 (v11 C18, 지시서 "택배 보관함"): 배달하다가 상자가 들어와 보관함에 쌓이고, 열면 돈·큐브 무료권·스페어·잡동사니·랩핑·명장 호출권.
+## 상자 3종 (갈색 반송 / 파란 테이프 희귀 / 황금) + 분실물 (돌려주기 / 가지기). 숫자는 전부 json box [초안].
+## 오는 빈도 = box.kinds.*.per_hour: 배송 1시간에 오는 평균 수. 켜 둔 동안은 내 트럭 배송 1건마다 그 확률 (per_hour × 배송 1건 시간),
+##   꺼 둔 동안은 (꺼 둔 시간, 창고 시간까지) × 야간 배송팀 비율 시간만큼 (apply_offline). 큐브 줄(모든 트럭 합): 갈색 × (1 + return_box),
+##   분실물 × (1 + lost_find), 특수 treasure가 있으면 길에서 줍는 것 (갈색·파랑·분실물) × 2 (황금 제외)
+## 새 게임 첫 상자: 내 트럭 배송 box.first.parcels건에 갈색 1개 (그 전엔 다른 상자 없음). 열면 무료권 + 돈 (정해진 내용)
+## 상자 하나에 내용 하나 (종류마다 무게표). 돈 = 회사 시간당 내 돈 (Company.hourly_net) × 분. 잡동사니는 이미 있으면, 랩핑은 줄 것이 없으면 그 분만큼 돈.
+## 한도 box.cap: 차면 가장 오래된 갈색을 돈으로 (갈색 돈 무게표의 분). 분실물은 하나씩 (기다리는 동안은 안 주움).
+## 화면 없이 돌아가는 계산 코드 (scripts/core 규칙). 상자 굴리기(오기·내용)는 이 파일에만. 세팅 돌리기는 무료권을 먼저 씀 (Setting.try_roll)
+extends RefCounted
+
+const Balance = preload("res://scripts/core/balance.gd")
+const Company = preload("res://scripts/core/company.gd")
+const Depot = preload("res://scripts/core/depot.gd")
+const Driver = preload("res://scripts/core/driver.gd")
+const Enhance = preload("res://scripts/core/enhance.gd")
+const GameState = preload("res://scripts/core/game_state.gd")
+const Setting = preload("res://scripts/core/setting.gd")
+const Trip = preload("res://scripts/core/trip.gd")
+
+const KINDS := ["brown", "blue", "gold"]
+
+
+## 종류별 쌓인 상자 수 { "brown": int, "blue": int, "gold": int }
+static func count(state: GameState) -> Dictionary:
+	var c := { "brown": 0, "blue": 0, "gold": 0 }
+	for k: String in state.boxes:
+		c[k] += 1
+	return c
+
+
+## 트럭 i 배송 1건마다 (Trip이 부름. 내 트럭만, 보조 트럭은 그냥 돌아감 = 빈도는 회사 하나 기준): 첫 상자 → 아니면 종류마다 확률로 상자, 분실물.
+## 알림 { "type": "box", "kind" } (자동 열기면 "items"도) / { "type": "lost_found", "id" } (state).
+## chances = parcel_chances 결과 (Trip이 진행 한 번에 한 번 계산해 넘김. 비었으면 여기서 계산). 확률 0이면 난수를 안 씀
+static func tick_parcel(state: GameState, b: Balance, i: int, rng: RandomNumberGenerator, chances: Array = []) -> void:
+	if i != 0:
+		return
+	if state.box_first == 0:
+		if state.parcels_total >= b.box_first["parcels"]:
+			state.box_first = 1
+			_add(state, b, "brown", rng, 1)
+		return
+	var p := chances if not chances.is_empty() else parcel_chances(b, state)
+	for k in KINDS.size():
+		if p[k] > 0.0 and Enhance.random01(rng) < p[k]:
+			_add(state, b, KINDS[k], rng, 1)
+	if p[3] > 0.0 and state.box_lost == "" and Enhance.random01(rng) < p[3]:
+		_find_lost(state, b, rng)
+
+
+## 내 트럭 배송 1건마다 [갈색, 파랑, 황금, 분실물]이 올 확률 = per_hour × 빈도 배수 × 배송 1건 시간 (평균 한 바퀴 ÷ 적재량)
+static func parcel_chances(b: Balance, state: GameState) -> Array:
+	var per := Trip.avg_lap_seconds(b, state, 0) / maxf(Trip.cargo(b, state, 0), 1e-9) / 3600.0
+	var out := []
+	for k: String in KINDS:
+		out.append(b.box_kinds[k]["per_hour"] * _mult(b, state, k) * per)
+	out.append(b.box_lost["per_hour"] * _mult(b, state, "lost") * per)
+	return out
+
+
+## 꺼 둔 seconds초 동안 들어온 상자·분실물: 배송 시간 = min(꺼 둔 시간, 창고 시간) × 야간팀 비율 (Trip.apply_offline과 같은 시간),
+## 종류마다 평균 수의 정수 + 소수는 확률로. 3분 미만·첫 상자 전이면 아무것도 안 옴. 화면이 Trip.apply_offline 뒤에 부름.
+## 알림은 종류마다 하나 { "type": "box", "kind", "count" } (자동 열기면 "items"). 돌려줌 { "brown": n, "blue": n, "gold": n, "lost": 0/1 }
+static func apply_offline(state: GameState, b: Balance, seconds: float, rng: RandomNumberGenerator) -> Dictionary:
+	var out := { "brown": 0, "blue": 0, "gold": 0, "lost": 0 }
+	if seconds < b.offline_ignore_under_seconds or state.box_first == 0:
+		return out
+	var hours := minf(seconds / 3600.0, Depot.cap_hours(b, state)) * Depot.rate(b, state)
+	for k: String in KINDS:
+		var n := _whole(b.box_kinds[k]["per_hour"] * _mult(b, state, k) * hours, rng)
+		if n > 0:
+			out[k] = n
+			_add(state, b, k, rng, n)
+	if state.box_lost == "" and _whole(b.box_lost["per_hour"] * _mult(b, state, "lost") * hours, rng) > 0:
+		out["lost"] = 1
+		_find_lost(state, b, rng)
+	return out
+
+
+## kind 상자 하나 열기 (가장 오래된 것). 내용을 상태에 넣고 { "kind", "items": [ { "type": "money"|"ticket"|"spare"|"junk"|"wrap"|"master_call",
+## "amount": int, "id": String } ] }. 잡동사니가 이미 있거나 줄 랩핑이 없으면 "money" (id = 그 잡동사니, 랩핑은 ""). 그 종류가 없으면 { }
+static func open(state: GameState, b: Balance, kind: String, rng: RandomNumberGenerator) -> Dictionary:
+	var at := state.boxes.find(kind)
+	if at < 0:
+		return {}
+	state.boxes.remove_at(at)
+	state.boxes_opened += 1   # v11 C20 할 일 boxes_opened
+	if kind == "brown" and state.box_first == 1:   # 새 게임 첫 상자 (정해진 내용)
+		state.box_first = 2
+		var f: Dictionary = b.box_first
+		return { "kind": kind, "items": [_give(state, "ticket", f["tickets"], ""), _give(state, "money", _money(b, state, [f["minutes"], f["minutes"]], rng), "")] }
+	return { "kind": kind, "items": [_roll_item(state, b, _pick(b.box_kinds[kind]["items"], rng), rng)] }
+
+
+## 쌓인 상자를 다 열기 (들어온 순서). open 결과 목록
+static func open_all(state: GameState, b: Balance, rng: RandomNumberGenerator) -> Array:
+	var out := []
+	while not state.boxes.is_empty():
+		out.append(open(state, b, state.boxes[0], rng))
+	return out
+
+
+## 자동 열기 설정 (켜면 들어오는 대로 열림. 켤 때 쌓인 것은 그대로: 화면이 open_all)
+static func auto_open(state: GameState) -> bool:
+	return state.box_auto
+
+
+static func set_auto_open(state: GameState, on: bool) -> void:
+	state.box_auto = on
+
+
+## 주운 분실물이 기다리는 중인가 ([돌려주기] / [가지기])
+static func lost_pending(state: GameState) -> bool:
+	return state.box_lost != ""
+
+
+## 분실물 돌려주기: 돈 (시간당 × return_minutes) + 경험치. { "id", "money", "xp" }. 없으면 { }
+static func lost_return(state: GameState, b: Balance) -> Dictionary:
+	if not lost_pending(state):
+		return {}
+	var id := state.box_lost
+	var money := roundi(Company.hourly_net(b, state) * b.box_lost["return_minutes"] / 60.0)
+	state.money += money
+	Driver.add_xp(state, b, b.box_lost["return_xp"])
+	state.box_lost = ""
+	return { "id": id, "money": money, "xp": b.box_lost["return_xp"] }
+
+
+## 분실물 가지기: 분실물 도감에. { "id", "new": 처음 가진 것인가 }. 없으면 { }
+static func lost_keep(state: GameState, b: Balance) -> Dictionary:
+	if not lost_pending(state):
+		return {}
+	var id := state.box_lost
+	var fresh := not state.box_lost_book.has(id)
+	if fresh:
+		state.box_lost_book.append(id)
+	state.box_lost = ""
+	return { "id": id, "new": fresh }
+
+
+## 큐브 무료권 수 (세팅 돌리기 1번 = 1장, 등급과 상관없이)
+static func tickets(state: GameState) -> int:
+	return state.box_tickets
+
+
+## 오는 빈도 배수 (모든 트럭 큐브 줄 합): 갈색 × (1 + return_box), 분실물 × (1 + lost_find), treasure 줄이 있으면 황금 말고 × 2
+static func _mult(b: Balance, state: GameState, kind: String) -> float:
+	var sum := func(op: String) -> float:
+		var v := 0.0
+		for t in state.trucks:
+			v += Setting.total(b, t, op)
+		return v
+	var m := 1.0
+	if kind == "brown":
+		m += sum.call("return_box")
+	elif kind == "lost":
+		m += sum.call("lost_find")
+	if kind != "gold" and sum.call("treasure") >= 1.0:
+		m *= 2.0
+	return m
+
+
+## kind 상자 n개를 넣음. 자동 열기면 바로 열고, 아니면 한도가 차면 가장 오래된 갈색부터 돈으로. 알림 하나 (n > 1이면 "count")
+static func _add(state: GameState, b: Balance, kind: String, rng: RandomNumberGenerator, n: int) -> void:
+	var e := { "type": "box", "kind": kind }
+	if n > 1:
+		e["count"] = n
+	var items := []
+	for j in n:
+		state.boxes.append(kind)
+		if state.box_auto:
+			items.append_array(open(state, b, kind, rng)["items"])
+		else:
+			while state.boxes.size() > b.box_cap:
+				_overflow(state, b, rng)
+	if state.box_auto:
+		e["items"] = items
+	state.add_event(e)
+
+
+## 한도 넘침: 가장 오래된 갈색을 돈으로 (갈색 돈 무게표의 분. 첫 상자였으면 그것도 끝). 갈색이 없으면 가장 오래된 상자를 엶
+static func _overflow(state: GameState, b: Balance, rng: RandomNumberGenerator) -> void:
+	var at := state.boxes.find("brown")
+	if at < 0:
+		open(state, b, state.boxes[0], rng)
+		return
+	state.boxes.remove_at(at)
+	if state.box_first == 1:
+		state.box_first = 2
+	var minutes := [0.0, 0.0]
+	for it: Dictionary in b.box_kinds["brown"]["items"]:
+		if it["type"] == "money":
+			minutes = it["minutes"]
+			break
+	state.money += _money(b, state, minutes, rng)
+
+
+## 분실물 하나 주움 (json box.lost.items 중 고르게). 알림 { "type": "lost_found", "id" }
+static func _find_lost(state: GameState, b: Balance, rng: RandomNumberGenerator) -> void:
+	var items: PackedStringArray = b.box_lost["items"]
+	state.box_lost = items[mini(floori(Enhance.random01(rng) * items.size()), items.size() - 1)]
+	state.add_event({ "type": "lost_found", "id": state.box_lost })
+
+
+## 무게표에서 내용 하나
+static func _pick(items: Array, rng: RandomNumberGenerator) -> Dictionary:
+	var total := 0.0
+	for it: Dictionary in items:
+		total += it["weight"]
+	var r := Enhance.random01(rng) * total
+	for it: Dictionary in items:
+		r -= it["weight"]
+		if r < 0.0:
+			return it
+	return items.back()
+
+
+## 고른 내용을 상태에 넣고 { "type", "amount", "id" }
+static func _roll_item(state: GameState, b: Balance, it: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	match it["type"]:
+		"money":
+			return _give(state, "money", _money(b, state, it["minutes"], rng), "")
+		"junk":
+			var id: String = b.box_junk[mini(floori(Enhance.random01(rng) * b.box_junk.size()), b.box_junk.size() - 1)]
+			if state.box_book.has(id):
+				return _give(state, "money", _money(b, state, it["minutes"], rng), id)
+			state.box_book.append(id)
+			return { "type": "junk", "amount": 1, "id": id }
+		"wrap":
+			var free := Array(b.box_wraps).filter(func(w): return not state.wraps.has(w))
+			if free.is_empty():
+				return _give(state, "money", _money(b, state, it["minutes"], rng), "")
+			var w: String = free[mini(floori(Enhance.random01(rng) * free.size()), free.size() - 1)]
+			state.wraps.append(w)
+			return { "type": "wrap", "amount": 1, "id": w }
+	var lo: int = it["amount"][0]
+	var hi: int = it["amount"][1]
+	return _give(state, it["type"], lo + mini(floori(Enhance.random01(rng) * (hi - lo + 1)), hi - lo) if hi > lo else lo, "")
+
+
+## 돈·무료권·스페어·호출권을 상태에 더하고 내용 한 줄
+static func _give(state: GameState, type: String, amount: int, id: String) -> Dictionary:
+	match type:
+		"money":
+			state.money += amount
+		"ticket":
+			state.box_tickets += amount
+		"spare":
+			state.spares += amount
+		"master_call":
+			state.box_calls += amount
+	return { "type": type, "amount": amount, "id": id }
+
+
+## 돈 = 회사 시간당 내 돈 × [최소, 최대] 분 사이 고르게 ÷ 60 (같으면 난수를 안 씀)
+static func _money(b: Balance, state: GameState, minutes: Array, rng: RandomNumberGenerator) -> int:
+	var m: float = minutes[0] if minutes[1] <= minutes[0] else minutes[0] + Enhance.random01(rng) * (minutes[1] - minutes[0])
+	return roundi(Company.hourly_net(b, state) * m / 60.0)
+
+
+## 평균 x개 → 정수 + 소수는 확률로 1
+static func _whole(x: float, rng: RandomNumberGenerator) -> int:
+	var n := floori(x)
+	return n + (1 if x > n and Enhance.random01(rng) < x - n else 0)

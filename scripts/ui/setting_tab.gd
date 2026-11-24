@@ -24,6 +24,7 @@
 ##      처음 열면 한 번 안내 한마디 (settings.cfg [first_run]). 옵션 줄은 한 줄에 (길면 글자를 줄임: _fit_line)
 extends VBoxContainer
 
+const Box = preload("res://scripts/core/box.gd")
 const Balance = preload("res://scripts/core/balance.gd")
 const Company = preload("res://scripts/core/company.gd")
 const Economy = preload("res://scripts/core/economy.gd")
@@ -334,7 +335,7 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 			_show(tr("SETTING_UNLOAD_GUIDE") % Fmt.percent(b.unload_zero_at), Feel.COLOR_TEXT)
 
 	var cost := Setting.roll_cost(b, grade, s)
-	_cost.text = tr("GARAGE_COST") % Fmt.money(cost)
+	_cost.text = tr("GARAGE_COST") % Fmt.money(cost) if Box.tickets(s) <= 0 else tr("SETTING_COST_TICKET") % Box.tickets(s)   # U27 무료권 먼저 (Setting.try_roll)
 	var block := Setting.reroll_block(s, b, truck, selected)
 	if block == Setting.Block.NO_MONEY:
 		_wait.text = tr("SETTING_SHORT") % [Fmt.money(cost - s.money), Fmt.wait_text(Economy.seconds_to_afford(cost, s.money, Company.hourly_net(b, s)))]

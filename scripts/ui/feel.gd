@@ -666,6 +666,9 @@ const SIDE_VILLAGES := [
 	["SIDE_VILLAGE_S1", "s1", "s1_mountain", "s1_far", "s1_mid", "", "s1_sky", "s1_road"],     # U15 주택가 (미국식 교외, 집이 빽빽함. 먼 층 = 먼 지붕·급수탑)
 	["SIDE_VILLAGE_H1", "h1", "h1_mountain", "h1_far", "h1_mid", "", "h1_sky", "h1_road"],     # U15 고속도로 (바탕 = 논밭)
 	["SIDE_VILLAGE_D1", "d1", "d1_mountain", "d1_far", "d1_mid", "d1", "d1_sky", "d1_road"],   # U16 도시 (시내 노선 두 번째 동네, 높은 건물. 전환 바탕 sgap_mid_to_d1·sgap_mid_from_d1)
+	["SIDE_VILLAGE_C1", "c1", "c1_mountain", "c1_far", "c1_mid", "", "c1_sky", "c1_road"],     # U26 해안도로 (장거리 의뢰 coast, 그림 지시 11)
+	["SIDE_VILLAGE_X1", "x1", "x1_mountain", "x1_far", "x1_mid", "", "x1_sky", "x1_road"],     # U26 사막 (desert)
+	["SIDE_VILLAGE_N1", "n1", "n1_mountain", "n1_far", "n1_mid", "", "n1_sky", "n1_road"],     # U26 설산 고개 (snow)
 ]
 ## U16 동네마다 물류센터·주유소 조각 그림 (지금 지나는 동네 것. 그 그림 파일이 없거나 여기 없는 동네는 노선 것 → 시골 것)
 const SIDE_VILLAGE_ART := { "d1": { "depot": "d_depot_row", "gas": "d_gas_row" } }
@@ -678,6 +681,21 @@ const SIDE_ROUTE_VILLAGES := {
 	# U20: 3장 도시만 (사이 구간은 주택가 것을 빌림 → 바탕 sgap_mid_to_d1·from_d1). 도시 사이 구간 그림이 생기면 gap만 바꿈
 	"downtown": { "villages": [5], "rows": 5, "gap": "sgap", "gap_rows": 2, "gap_mid": "d1_mid", "depot": "d_depot_row", "gas": "d_gas_row", "stop": 0 },
 	"long": { "villages": [4], "rows": 4, "gap": "hgap", "gap_rows": 2, "gap_mid": "h1_mid", "depot": "h_depot_row", "gas": "h_gas_row", "stop": 2 },
+	# U26 장거리 의뢰 지역 (LongJob.job_id → SIDE_LONG_JOBS). 길 숫자는 고속도로 것 (road), 사이 구간·물류센터·주유소도 고속도로 것을 빌림
+	"coast": { "villages": [6], "rows": 4, "gap": "hgap", "gap_rows": 2, "gap_mid": "c1_mid", "depot": "h_depot_row", "gas": "h_gas_row", "stop": 2, "road": "long" },
+	"desert": { "villages": [7], "rows": 4, "gap": "hgap", "gap_rows": 2, "gap_mid": "x1_mid", "depot": "h_depot_row", "gas": "h_gas_row", "stop": 2, "road": "long" },
+	"snow": { "villages": [8], "rows": 4, "gap": "hgap", "gap_rows": 2, "gap_mid": "n1_mid", "depot": "h_depot_row", "gas": "h_gas_row", "stop": 2, "road": "long" },
+}
+## U26 장거리 의뢰 id (LongJob.offer·job_id) → 옆 화면 노선 키 (위 SIDE_ROUTE_VILLAGES). 모르는 id는 고속도로
+const SIDE_LONG_JOBS := { "highway": "long", "coast": "coast", "desert": "desert", "snow": "snow" }
+const LONG_THUMB_CROP := Rect2(0, 20, 480, 200)   ## U26 전화 창 작은 그림 = 옆 화면 캔버스의 이 칸 (하늘 위쪽은 잘라 냄)
+const LONG_THUMB_WIDTH := 240.0                   ## 그 그림 폭 (1배, 창 배수만큼). 높이는 비율대로
+## U26 [임시] 그림이 아직 없는 지역 앞글자 → [빌릴 앞글자, 색]: <앞글자>_* 파일이 없으면 고속도로(h1) 그림·manifest 자리를 이 색으로 곱해 그림.
+## 그림 페인이 c1_* 등을 넣으면 (manifest 항목 포함) 그 그림을 그대로 씀 (코드 안 바꿈)
+const SIDE_BORROW := {
+	"c1": ["h1", Color(0.72, 0.88, 1.0)],    # 해안도로: 푸른 빛
+	"x1": ["h1", Color(1.0, 0.78, 0.55)],    # 사막: 주황 빛
+	"n1": ["h1", Color(0.80, 0.86, 0.98)],   # 설산 고개: 차가운 회청
 }
 const SIDE_STOP_DOOR_X := 240.0     ## U15 서는 곳 조각(휴게소·물류 창고) 그림이 없을 때 (manifest doors가 없을 때) 문 가운데 x
 const COLOR_SIDE_STOP := Color(0.80, 0.80, 0.84)   ## U15 도형 휴게소·물류 창고 벽
@@ -767,3 +785,31 @@ const COLOR_SIDE_HOUSE := [Color(0.95, 0.89, 0.76), Color(0.93, 0.82, 0.66), Col
 const COLOR_SIDE_ROOF := Color(0.86, 0.42, 0.22)
 const COLOR_SIDE_FENCE := Color(0.52, 0.34, 0.20)
 const SIDE_FENCE_EVERY := 40.0          ## 도형 앞쪽: 울타리 기둥 간격 (480을 나눠 떨어지게)
+
+# --- v11 U27 택배 보관함 (도형 먼저. 숫자는 [초안]) ---
+const BOX_KINDS := ["brown", "blue", "gold"]   ## 보관함 상자 줄 차례 (Box.count 키). 분실물은 따로 (lost)
+const BOX_ROW_SIZE := Vector2(52, 40)          ## 상자 줄 그림 하나 (1배, 창 배수만큼)
+const BOX_STAGE_SIZE := Vector2(96, 76)        ## 여는 상자 그림 (가운데 큰 것)
+const BOX_SHAKE_SECONDS := 0.45                ## 여는 연출 ①: 흔들림 (움직임 줄이기면 0)
+const BOX_SHAKE_PX := 3.0                      ##   흔들림 폭 (그림 칸)
+const BOX_SHAKE_HZ := 14.0                     ##   흔들림 빠르기
+const BOX_LID_SECONDS := 0.3                   ## ②: 뚜껑이 열림
+const BOX_ITEM_SECONDS := 0.15                 ## ③: 내용 줄이 하나씩 나오는 간격
+const COLOR_BOX := { "brown": Color(0.72, 0.52, 0.32), "blue": Color(0.78, 0.62, 0.42), "gold": Color(0.95, 0.76, 0.22), "lost": Color(0.70, 0.66, 0.78) }   ## 상자 몸
+const COLOR_BOX_TAPE := { "brown": Color(0.86, 0.74, 0.52), "blue": Color(0.25, 0.52, 0.95), "gold": Color(1.0, 0.95, 0.70), "lost": Color(0.92, 0.92, 0.95) }   ## 테이프 띠
+const COLOR_BOX_EMPTY := Color(0.36, 0.36, 0.40)   ## 그 종류가 0개면 상자 그림을 이 색으로 (흐리게)
+
+# --- v11 U28 지도 (도형 먼저. 자리·크기는 [초안], 그림 페인 지도가 오면 맞춤) ---
+const MAP_CANVAS := Vector2(480, 270)          ## 지도 그림 크기 (art/style/world_map.png. 창 배수만큼 키움)
+const MAP_ART := "res://art/style/world_map.png"
+const MAP_SEAL_DIR := "res://art/style/"       ## seal_rural·seal_suburb·seal_downtown·seal_locked·seal_unknown·seal_here.png (없으면 도형)
+const MAP_SEALS := { "rural": Vector2(132, 180), "suburb": Vector2(216, 125), "downtown": Vector2(300, 71), "unknown": Vector2(417, 38) }   ## 씰 가운데 (지도 칸, 그림 지시 12 _reports/pixel12_map.png·build_map.lua SPOT과 같음)
+const MAP_SEAL_RADIUS := 16.0                  ## 씰 반지름 (지도 칸, 씰 그림 32×32를 1:1로). 누르기·올리기 판정도 이 원
+const MAP_HERE_SIZE := Vector2(16, 16)         ## 보는 동네 트럭 (seal_here.png 16×16)
+const MAP_HERE_LIFT := 2.0                     ## 트럭 아래 끝이 씰 위 끝에 겹치는 칸 (build_map.lua와 같음)
+const MAP_VIEW_ROUTES := { "rural": "town", "suburb": "city", "downtown": "downtown" }   ## 보는 동네 → 운전 장면 노선 키 (Trip.route_id와 같은 이름)
+const COLOR_MAP_SEAL := { "rural": Color(0.45, 0.72, 0.32), "suburb": Color(0.95, 0.55, 0.25), "downtown": Color(0.35, 0.55, 0.92), "locked": Color(0.55, 0.55, 0.58), "unknown": Color(0.28, 0.28, 0.34) }
+const COLOR_MAP_LAND := [Color(0.55, 0.74, 0.38), Color(0.86, 0.80, 0.62), Color(0.62, 0.66, 0.72)]   ## 도형 지도: 시골·주택가·도시 땅
+const COLOR_MAP_SEA := Color(0.36, 0.62, 0.86)
+const COLOR_MAP_CLOUD := Color(0.95, 0.96, 0.98, 0.9)
+const COLOR_MAP_ROAD := Color(0.82, 0.74, 0.58)
