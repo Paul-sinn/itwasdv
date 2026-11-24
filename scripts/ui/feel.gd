@@ -386,7 +386,8 @@ const COLOR_SETTING_ICON_TEXT := Color(0.08, 0.08, 0.10)   ## U22 아이콘 글�
 const SETTING_SPARKLE_SIZE := 16.0     ## U22 세 줄 전부 부품 등급 반짝임 별 크기 (v0 패널 기준) [초안]
 const SETTING_SPARKLE_SECONDS := 0.7   ## 반짝임 커졌다 사라지는 진짜 초 [초안]
 const COLOR_SETTING_SPARKLE := Color(1.0, 0.97, 0.75)
-const SETTING_ODDS_WIDTH := 320.0      ## U22 [?] 확률 창 폭 (v0 패널 기준)
+const SETTING_ODDS_WIDTH := 380.0      ## U22 [?] 확률 창 폭 (v0 패널 기준. U24 글자를 키워서 320 → 380)
+const SETTING_ODDS_SCROLL_HEIGHT := 400.0   ## U24 [?] 창 가운데(줄 등급·옵션 표·설명) 높이. 넘치면 굴림 (창 전체를 줄이지 않게)
 const COLOR_SETTING_BOX_BG := Color(1, 1, 1, 0.04)   ## U9 고르는 박스 바탕 (테두리는 패널 테두리 색, 마우스를 올리면 COLOR_STAR)
 ## v11 U23 줄 하나씩 공개 (돌린 직후 새 박스. 움직임 줄이기면 바로 다). 초는 진짜 시간 × main.suspense_scale [초안]
 const SETTING_REVEAL_STEP := 0.25      ## 줄 하나 나오는 사이
@@ -399,6 +400,12 @@ const SETTING_SPECIAL_FLASH_SECONDS := 0.6
 const COLOR_SETTING_GRAD_FLASH := Color(1.00, 0.82, 0.25, 0.6)   ## U23 졸업 축하 번쩍 (금색)
 const COLOR_SETTING_GRAD_BORDER := Color(1.00, 0.82, 0.25)      ## U23 졸업한 부품 탭 버튼 테두리 (외형 업그레이드 자리, 그림은 나중)
 const SETTING_GRAD_BORDER := 2.0                                ## 그 테두리 두께 (v0 패널 기준)
+const SETTING_LINE_MIN_FIT := 0.7      ## U24 옵션 줄은 한 줄에: 칸보다 길면 글자를 이 배까지 줄임 (그래도 길면 끝이 …)
+## v11 U24 상하차 줄임 합계 줄 + 막대 (튜닝숍 사이드 스텝 탭·물류센터 [능력치] 상하차 줄, unload_bar.gd)
+const UNLOAD_BAR_HEIGHT := 6.0
+const COLOR_UNLOAD_BAR := Color(0.35, 0.62, 1.0)
+const COLOR_UNLOAD_BAR_BG := Color(0.22, 0.24, 0.28)
+const COLOR_UNLOAD_ZERO := Color(1.00, 0.82, 0.25)   ## 싣기·정차 0초 (글자·막대 금색)
 
 # --- v5: 기사 레벨·다음 할 일·물류센터 ---
 const QUEST_FONT_SIZE := 10              ## 큰 운전 화면 "다음 할 일" 줄 글자
@@ -740,8 +747,8 @@ const COLOR_COMPANY_OTHER := Color(0.55, 0.55, 0.60)
 ## 로고 자리 (도형 트럭·포스터 그림이 없을 때, 그림 안 [x, y, w, h]. 그림은 manifest <그림>.logo). 로고는 이 안 가운데에 정수배 (안 들어가면 1/2, 1/3…), 늘 nearest
 const SIDE_SHAPE_TRUCK_LOGO := Rect2(6, 4, 30, 24)   ## 도형 트럭 짐칸 (그림은 manifest singles truck.logo·rival_truck.logo)
 ## v11 U23 졸업 스티커 (트럭 짐칸 옆 로고 자리 양 옆, 캔버스 칸). 그림은 아트 때 [초안]
-const SIDE_STICKER_SIZE := 5.0
-const SIDE_STICKER_GAP := 2.0
+const SIDE_STICKER_SIZE := 10.0   ## U24 5 → 10 (2배: 녹화에서 너무 작음). 로고 양옆 한 줄에 2칸씩
+const SIDE_STICKER_GAP := 1.0
 const COLOR_STICKER_EDGE := Color(0.12, 0.12, 0.14)   ## 스티커 테두리 (perfect가 아니면)
 const COLOR_STICKER_GOLD := Color(1.00, 0.82, 0.25)   ## perfect (세 줄 다 프로토) 테두리
 const STICKER_TWINKLE_SECONDS := 0.8                   ## perfect 반짝이 점 깜빡임 한 번 (진짜 초)

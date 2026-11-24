@@ -439,7 +439,10 @@ SETTING_PART_TURBO,터보,Turbo
 SETTING_LOCKED_AGENCY_STAR,%s · 대리점 + 엔진 +%d에 열려요,%s · opens with an agency + engine +%d
 SETTING_PART_SIDE_STEP,사이드 스텝,Side step
 SETTING_OPT_UNLOAD_SPEED,상하차 속도,Unload speed
-SETTING_UNLOAD_NOTE,상하차 속도: 지금 싣는 시간·집 앞 정차 −%s (능력치와 곱해짐),Unload speed: loading & stops −%s (incl. skill)
+SETTING_UNLOAD_GUIDE,상하차 줄임은 능력치·상하차 속도 줄·방향제를 전부 더해요. 합계 %s가 되면 싣기·정차가 0초!,Skill + Unload speed lines + air freshener all add up. Reach %s and loading & stops take 0 seconds!
+SETTING_ODDS_UNLOAD,상하차 줄임 = 능력치 + 상하차 속도 줄 + 방향제 (전부 더함),Unloading cut = skill + Unload speed lines + air freshener (all added)
+UNLOAD_SUM,상하차 줄임 합계 %s / %s (%s 이상이면 싣기·정차 0초),Unloading cut %s / %s (%s or more = no loading or stop time)
+UNLOAD_ZERO,싣기·정차 0초! (상하차 줄임 합계 %s),No loading or stop time! (unloading cut %s)
 NOTICE_LONG_UNLOCKED,장거리 노선이 열렸어요,The long-haul route is open
 BOOKS_CONTRACT,· 그중 기업 계약 %s원,· of which business contracts ₩%s
 BOOKS_CONTRACTS,기업 계약 %d / %d · 시간당 %s원,Business contracts %d / %d · ₩%s/h
@@ -706,6 +709,11 @@ PERSONA_P2A,P2a 직장인 (켜 두고 출근),P2a Office worker (leaves it on)
 PERSONA_P2B,P2b 직장인 (주말 몰아서),P2b Office worker (weekends)
 PERSONA_P3,P3 진짜 게이머,P3 Hardcore gamer
 PERSONA_P4,P4 스트리머,P4 Streamer
+PERSONA_A,A 퇴근 후 직장인,A After-work office worker
+PERSONA_B,B 대학생,B College student
+PERSONA_C,C 종일 켜 두는 재택,C Work-from-home (on all day)
+PERSONA_D,D 효율 게이머,D Efficiency gamer
+PERSONA_E,E 찍먹 (한번 해 보는 사람),E Just trying it out
 CHAPTER_RURAL,시골,Countryside
 CHAPTER_SUBURB,주택가,Suburbs
 CHAPTER_DOWNTOWN,도시,Downtown

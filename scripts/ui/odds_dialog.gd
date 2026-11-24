@@ -3,6 +3,8 @@
 ##   줄마다 등급 (Setting.line_grade_chances: "첫째 줄: 스트리트 100%") / 한 줄에 나오는 옵션과 확률 (Setting.option_chances, 두 칸 표) / [닫기]
 ## U23: 표 아래 설명 줄 (notes): 잡옵 = 짝 옵션의 쬐끔짜리 효과 (Setting.junk_pair), 특수 옵션 규칙·효과 (Setting.is_special, 특수 행은 특수 색),
 ##   나중에 뜨는 옵션 (지금 단계에선 option_chances에 없고 단계 없이 부르면 있는 것: 대리점·도시)
+## U24: 글자를 한 단계 키움 (작은 글 11 → 보통 14), 가운데(줄 등급·옵션 표·설명)는 높이를 정한 굴림 칸 (창 전체가 줄어들지 않게).
+##   사이드 스텝이면 설명에 상하차 더하기 규칙 + 합계 줄 (UnloadBar.line = 탭에 보이는 것과 같은 글)
 ## 숫자는 전부 계산 함수에서 읽음 (여기서 셈 안 함). 버튼은 신호만
 extends PanelContainer
 
@@ -12,6 +14,7 @@ const Setting = preload("res://scripts/core/setting.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
+const UnloadBar = preload("res://scripts/ui/unload_bar.gd")
 
 signal close_pressed
 
@@ -29,6 +32,8 @@ var _lines_head: Label
 var _lines: VBoxContainer
 var _options_head: Label
 var _grid: GridContainer
+var _scroll: ScrollContainer   ## U24 가운데 굴림 칸
+var _inner: VBoxContainer
 var _font_sizes := {}
 var _scale := 1.0
 
@@ -42,14 +47,20 @@ func _ready() -> void:
 	add_child(_box)
 	title = _label(_box, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
 	up_label = _label(_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
-	_lines_head = _label(_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_box.add_child(_scroll)
+	_inner = VBoxContainer.new()
+	_inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_inner)
+	_lines_head = _label(_inner, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
 	_lines = VBoxContainer.new()
-	_box.add_child(_lines)
-	_options_head = _label(_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	_inner.add_child(_lines)
+	_options_head = _label(_inner, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
 	_grid = GridContainer.new()
 	_grid.columns = 2
-	_box.add_child(_grid)
-	notes = _label(_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	_inner.add_child(_grid)
+	notes = _label(_inner, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
 	close_button = Button.new()
 	close_button.focus_mode = Control.FOCUS_NONE
 	_font_sizes[close_button] = Feel.PANEL_BUTTON_SIZE
@@ -71,8 +82,8 @@ func open(b: Balance, s: GameState, truck: int, part: String) -> void:
 	_fill_lines(b, grade)
 	var chances := Setting.option_chances(b, part, grade, s)
 	while option_names.size() < chances.size():
-		option_names.append(_label(_grid, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT))
-		option_chances.append(_label(_grid, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT))
+		option_names.append(_label(_grid, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT))
+		option_chances.append(_label(_grid, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT))
 		option_chances[-1].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var ops := chances.keys()
 	for i in option_names.size():
@@ -86,16 +97,19 @@ func open(b: Balance, s: GameState, truck: int, part: String) -> void:
 		option_chances[i].text = Fmt.percent(chances[ops[i]])
 		for l: Label in [option_names[i], option_chances[i]]:
 			l.add_theme_color_override("font_color", Feel.COLOR_SETTING_JUNK if kind == "junk" else (Feel.COLOR_SETTING_SPECIAL if kind == "special" else Feel.COLOR_TEXT))
-	notes.text = "
-".join(_notes(b, s, part, grade, chances))
+	notes.text = "\n".join(_notes(b, s, truck, part, grade, chances))
 	notes.visible = notes.text != ""
 	set_ui_scale(_scale)
+	_scroll.scroll_vertical = 0
 	visible = true
 
 
-## U23 설명 줄들: 잡옵 짝, 특수 규칙 + 효과 한 줄씩, 나중에 뜨는 옵션 (단계마다)
-func _notes(b: Balance, s: GameState, part: String, grade: int, chances: Dictionary) -> PackedStringArray:
+## U23 설명 줄들: 잡옵 짝, 특수 규칙 + 효과 한 줄씩, 나중에 뜨는 옵션 (단계마다). U24: 상하차 속도가 나오는 부품이면 맨 앞에 더하기 규칙 + 합계
+func _notes(b: Balance, s: GameState, truck: int, part: String, grade: int, chances: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
+	if chances.has("unload_speed"):
+		out.append(tr("SETTING_ODDS_UNLOAD"))
+		out.append(UnloadBar.line(b, s, truck))
 	var pairs := PackedStringArray()
 	var specials := PackedStringArray()
 	for op: String in chances:
@@ -122,7 +136,7 @@ func _notes(b: Balance, s: GameState, part: String, grade: int, chances: Diction
 func _fill_lines(b: Balance, grade: int) -> void:
 	var n := Setting.line_count(b, grade)
 	while line_rows.size() < n:
-		line_rows.append(_label(_lines, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT))
+		line_rows.append(_label(_lines, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT))
 	for i in line_rows.size():
 		line_rows[i].visible = i < n
 		if i >= n:
@@ -146,6 +160,8 @@ func set_ui_scale(s: float) -> void:
 	_style.set_corner_radius_all(int(roundf(Feel.PANEL_RADIUS * s)))
 	_style.set_content_margin_all(Feel.PANEL_PADDING * s)
 	_box.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
+	_inner.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
+	_scroll.custom_minimum_size.y = Feel.SETTING_ODDS_SCROLL_HEIGHT * s
 	_grid.add_theme_constant_override("h_separation", int(roundf(Feel.SETTING_COLUMN_GAP * s)))
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", maxi(1, int(roundf(_font_sizes[c] * s))))

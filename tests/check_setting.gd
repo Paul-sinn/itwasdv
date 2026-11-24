@@ -12,6 +12,9 @@
 ## v11 U22 ① 등급 아이콘: 부품 제목·줄마다·고르는 박스 제목 왼쪽에 등급 색 네모 + D·C·B·A·S (줄 = 그 줄 등급 Setting.line_grade), 글자와 안 겹침
 ##         ② [?] → 확률 창: 등급업·천장 = 칸 글자, 줄마다 등급 = Setting.line_grade_chances, 옵션 표 = option_chances, Esc로 닫힘, 캔버스 안
 ##         ③ 돌린 결과 세 줄이 전부 부품 등급일 때만 반짝임 한 번 (SettingTab.all_top)
+## v11 U24 ① 사이드 스텝 탭·물류센터 [기사] 능력치 상하차 줄: 상하차 줄임 합계 줄 + 막대 = Trip.unload_cut·unload_zero (0초면 금색)
+##         ② 사이드 스텝을 처음 열 때만 안내 한마디   ③ [?] 창 글자가 안 줄고(굴림 칸) 상하차 설명 줄
+##         ④ 고르는 화면 줄이 "(수익 +x%)"까지 한 줄에   ⑤ 운전 화면 스티커 2배 (10칸), 로고·서로 안 겹침, 넘치면 최근 것
 ## 돌리는 동안 배송이 나면 돈이 바뀌어서, 확인하는 동안 게임 시간을 멈춘다 (뜸은 진짜 시간이라 그대로 지나감).
 ## 진짜 저장·설정 파일은 건드리지 않는다.
 ##
@@ -34,6 +37,7 @@ const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
+const UnloadBar = preload("res://scripts/ui/unload_bar.gd")
 const TEST_SAVE := "user://test_town_setting.json"
 const TEST_SETTINGS := "user://test_setting_settings.cfg"
 const RICH := 1000000000   ## 돌리기에 넉넉한 돈
@@ -254,6 +258,7 @@ func _run() -> void:
 	await _u22(m, b)
 	await _u23_reveal(m)
 	await _u23_more(m, b)
+	await _u24(m, b)
 
 	# 고르는 화면이 가장 길 때(레이싱 3줄 → 프로토타입 3줄, 긴 이름) 여러 창 크기에서 차고가 캔버스 안
 	c2["grade"] = 3
@@ -611,6 +616,179 @@ func _u23_more(m: Node, b: Balance) -> void:
 			" (이동 속도 3줄 다 프로토 → 반짝이 축하, 잡옵 3줄 → 장난 축하)" if rules_in else "", grad_bad])
 	m.state.company_stage = keep_stage
 	Prefs.set_value("ui/reduce_motion", keep)
+
+
+## v11 U24 ①~⑤ (진짜 클릭: 부품 탭·[?]·가게 탭·고르는 박스, 휠 굴림)
+func _u24(m: Node, b: Balance) -> void:
+	var st = m.panel.setting
+	var s: GameState = m.state
+	var t = s.truck(0)
+	var keep_stage: int = s.company_stage
+	var keep_abilities: Dictionary = s.abilities.duplicate()
+	s.company_stage = maxi(s.company_stage, GameState.AGENCY)   # 사이드 스텝은 대리점부터
+	var ss: Dictionary = t.part("side_step")
+	ss["grade"] = 1
+	ss["lines"] = [{ "option": "unload_speed", "grade": 1 }, { "option": "speed", "grade": 0 }]
+	ss["pending"] = null
+	ScreenMode.save_value("first_run", "unload_guide_seen", false)   # 처음 실행처럼
+	st._unload_guided = false
+	await _frames(2)
+
+	# ② 처음 안내: 사이드 스텝 탭을 처음 누르면 한마디 (settings.cfg에 적음), 다른 탭 → 다시 눌러도 안 나옴
+	_click(st.part_buttons["side_step"].get_global_rect().get_center())
+	await _frames(3)
+	var guide: String = tr("SETTING_UNLOAD_GUIDE") % Fmt.percent(b.unload_zero_at)
+	var first: String = st.result_text()
+	var saved = ScreenMode.load_value("first_run", "unload_guide_seen", false)
+	_click(st.part_buttons["cargo_box"].get_global_rect().get_center())
+	await _frames(2)
+	_click(st.part_buttons["side_step"].get_global_rect().get_center())
+	await _frames(3)
+	var second: String = st.result_text()
+	_report(first == guide and saved == true and second == "" and m.panel._result.text == "",
+			"U24 ② 사이드 스텝 처음 열 때 안내 '%s' (설정 파일 %s), 두 번째 '%s'" % [first, saved, second])
+
+	# ① 합계 줄·막대 = Trip.unload_cut / unload_zero_at (보통 = 흐린 색), 0초면 "싣기·정차 0초!" 금색 + 막대 꽉
+	var u = st.unload
+	var bad := []
+	var cut := Trip.unload_cut(b, s, 0)
+	var at := Fmt.percent(b.unload_zero_at)
+	var want := "상하차 줄임 합계 %s / %s (%s 이상이면 싣기·정차 0초)" % [Fmt.percent(cut), at, at]
+	if not u.is_visible_in_tree() or u.text.text != want or Trip.unload_zero(b, s, 0) or u.text.get_theme_color("font_color") != Feel.COLOR_DIM \
+			or not is_equal_approx(u.bar.value, minf(cut, b.unload_zero_at)) or not is_equal_approx(u.bar.max_value, b.unload_zero_at) \
+			or u.get_index() <= st._effect.get_index() or u.get_index() >= st._up.get_index():
+		bad.append("보통: '%s' (기대 '%s'), 막대 %s/%s, 자리 %d" % [u.text.text, want, u.bar.value, u.bar.max_value, u.get_index()])
+	var normal_text: String = u.text.text
+	# 0초: 상하차 3줄 프로토 + 능력치 상하차 최대
+	ss["grade"] = 4
+	ss["lines"] = [{ "option": "unload_speed", "grade": 4 }, { "option": "unload_speed", "grade": 4 }, { "option": "unload_speed", "grade": 4 }]
+	s.abilities["unload"] = b.abilities["unload"]["max_points"]
+	await _frames(3)
+	var zero_text := "(규칙 전)"
+	if not Trip.unload_zero(b, s, 0):
+		print("[보류] U24 ① 0초 금색: 상하차 3줄 프로토 + 능력치 최대인데 Trip.unload_zero가 거짓 (합계 %s, C14 ① 더하기 규칙 전)" % Fmt.percent(Trip.unload_cut(b, s, 0)))
+	else:
+		zero_text = u.text.text
+		if zero_text != "싣기·정차 0초! (상하차 줄임 합계 %s)" % Fmt.percent(Trip.unload_cut(b, s, 0)) or u.text.get_theme_color("font_color") != Feel.COLOR_UNLOAD_ZERO \
+				or u._fill.bg_color != Feel.COLOR_UNLOAD_ZERO or u.bar.value != u.bar.max_value:
+			bad.append("0초: '%s', 색 %s, 막대 %s/%s" % [zero_text, u.text.get_theme_color("font_color"), u.bar.value, u.bar.max_value])
+	# 고르는 중엔 숨김
+	ss["pending"] = { "grade": 4, "lines": [{ "option": "speed", "grade": 4 }] }
+	await _frames(2)
+	if u.is_visible_in_tree():
+		bad.append("고르는 중에도 보임")
+	ss["pending"] = null
+	# 물류센터 [기사] 능력치 상하차 줄 아래 같은 글 (내 트럭)
+	await Walk.open_tab(self, m, "depot", "driver")
+	await _frames(3)
+	var du = m.panel.driver.unload
+	var depot_text: String = du.text.text if du != null else ""
+	if du == null or not du.is_visible_in_tree() or depot_text != UnloadBar.line(b, s, 0) or du.get_parent() != m.panel.driver._ability_descs["unload"].get_parent():
+		bad.append("물류센터 '%s' (기대 '%s')" % [depot_text, UnloadBar.line(b, s, 0)])
+	_report(bad.is_empty(), "U24 ① 상하차 줄임 합계: 사이드 스텝 '%s' → 0초 '%s', 물류센터 능력치 '%s' %s" % [normal_text, zero_text, depot_text, bad])
+
+	# ③ [?] 창: 글자가 안 줄어듦 (창 배수 = 차고 배수, 줄은 보통 크기), 캔버스 안, 굴림 칸이 휠로 내려감, 상하차 설명 줄
+	await Walk.open_setting(self, m)
+	_click(st.part_buttons["side_step"].get_global_rect().get_center())
+	await _frames(2)
+	var odds_bad := []
+	for size in [Vector2i(1440, 810), Vector2i(1600, 900)]:
+		root.size = size
+		await _frames(4)
+		_click(st.odds_button.get_global_rect().get_center())
+		await _frames(3)
+		var o = m.odds
+		var k: float = Feel.GARAGE_SCALE * m._ui_scale
+		var row_px: int = o.option_names[0].get_theme_font_size("font_size")
+		if not o.visible or not is_equal_approx(o._scale, k) or row_px != roundi(Feel.PANEL_TEXT_SIZE * k) or not m.canvas_rect.encloses(o.get_global_rect()):
+			odds_bad.append("%dx%d: 배수 %s (차고 %s), 표 글자 %dpx, 창 %s 캔버스 %s" % [size.x, size.y, o._scale, k, row_px, o.get_global_rect(), m.canvas_rect])
+		if not o.notes.text.contains(tr("SETTING_ODDS_UNLOAD")) or not o.notes.text.contains(UnloadBar.line(b, s, 0)):
+			odds_bad.append("설명에 상하차 줄 없음: %s" % o.notes.text.replace("\n", " / "))
+		if o._inner.size.y > o._scroll.size.y + 1.0:   # 넘치면 휠로 굴러감
+			var wheel := InputEventMouseButton.new()
+			wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+			wheel.pressed = true
+			wheel.position = o._scroll.get_global_rect().get_center()
+			wheel.global_position = wheel.position
+			for i in 3:
+				Input.parse_input_event(wheel)
+			await _frames(3)
+			if o._scroll.scroll_vertical <= 0:
+				odds_bad.append("%dx%d 휠로 안 굴러감 (안 %s > 칸 %s)" % [size.x, size.y, o._inner.size.y, o._scroll.size.y])
+		print("    [?] 창 %dx%d: 배수 %.2f, 표 글자 %dpx, 칸 %.0f / 안 %.0f, 굴림 %d" % [size.x, size.y, o._scale, row_px, o._scroll.size.y, o._inner.size.y, o._scroll.scroll_vertical])
+		_key(KEY_ESCAPE)
+		await _frames(2)
+	root.size = Vector2i(1600, 900)
+	await _frames(3)
+	_report(odds_bad.is_empty(), "U24 ③ [?] 창 글자 보통 크기(안 줄어듦)·굴림·상하차 설명 줄 (창 크기 2가지) %s" % [odds_bad])
+
+	# ④ 고르는 화면: 가장 긴 줄(꼬리표 + 값 + 실제 수익)도 한 줄 (글자는 SETTING_LINE_MIN_FIT배까지 줄어도 됨, …로 잘리면 안 됨)
+	_click(st.part_buttons["cargo_box"].get_global_rect().get_center())
+	var c2: Dictionary = t.part("cargo_box")
+	c2["grade"] = 3
+	c2["lines"] = LONG_LINES_OLD
+	c2["pending"] = { "grade": 4, "lines": LONG_LINES_NEW }
+	var fit_bad := []
+	var sizes_seen := []
+	for size in [Vector2i(1440, 810), Vector2i(1600, 900), Vector2i(3440, 1440)]:
+		root.size = size
+		await _frames(4)
+		var r := _one_line(st)
+		fit_bad.append_array(r[0])
+		sizes_seen.append(r[1])
+	root.size = Vector2i(1600, 900)
+	await _frames(3)
+	_report(fit_bad.is_empty() and st._choose.is_visible_in_tree(), "U24 ④ 고르는 화면 줄이 한 줄 (창 크기 3가지, 글자 px %s) %s" % [sizes_seen, fit_bad])
+	c2["pending"] = null
+
+	# ⑤ 스티커 2배: 5장 → 최근 4장 (로고 양옆 2칸씩), 10칸 네모, 트럭 안, 서로·우리 로고와 안 겹침
+	t.stickers = [{ "part": "cargo_box", "kind": "speed3", "perfect": true }, { "part": "ecu", "kind": "own3", "perfect": false },
+			{ "part": "tire", "kind": "build", "perfect": false }, { "part": "turbo", "kind": "junk3", "perfect": false },
+			{ "part": "side_step", "kind": "special_speed2", "perfect": true }]
+	var side = m.town.side
+	if side == null:
+		print("[보류] U24 ⑤ 스티커: 옆 화면이 아님")
+	else:
+		await Walk.to_drive(self, m)
+		_key(KEY_ESCAPE)
+		await _frames(3)
+		var sb := []
+		var drawn: Array = side.stickers_shown.map(func(x): return x[0])
+		var logo: Array = side.logos_shown.filter(func(x): return x[0] == -1)
+		if drawn != ["own3", "build", "junk3", "special_speed2"]:
+			sb.append("그린 것 %s" % [drawn])
+		for i in side.stickers_shown.size():
+			var r: Rect2 = side.stickers_shown[i][2]
+			if r.size != Vector2.ONE * Feel.SIDE_STICKER_SIZE or not side.truck_drawn.encloses(r) or (not logo.is_empty() and r.intersects(logo[0][1])):
+				sb.append("%d번 %s (트럭 %s, 로고 %s)" % [i, r, side.truck_drawn, logo])
+			for j in i:
+				if r.intersects(side.stickers_shown[j][2]):
+					sb.append("%d번·%d번 겹침" % [j, i])
+		print("    스티커 2배: %s / 로고 %s" % [side.stickers_shown, logo])
+		_report(sb.is_empty() and Feel.SIDE_STICKER_SIZE == 10.0, "U24 ⑤ 운전 화면 스티커 %d칸 (U23의 2배), 5장 중 최근 4장, 로고·서로 안 겹침 %s" % [Feel.SIDE_STICKER_SIZE, sb])
+		await Walk.open_setting(self, m)
+		await _frames(3)
+	t.stickers = []
+	s.abilities = keep_abilities
+	s.company_stage = keep_stage
+
+
+## U24 ④ 고르는 박스 두 개의 보이는 줄이 한 줄에 다 보이나 → [틀린 줄들, 줄마다 글자 px]
+func _one_line(st) -> Array:
+	var bad := []
+	var px := []
+	var least: int = ceili(st._px(Feel.SETTING_LINE_SIZE) * Feel.SETTING_LINE_MIN_FIT)
+	for box: Node in [st._old_lines, st._new_lines]:
+		for l: Label in box.get_children():
+			if not l.visible:
+				continue
+			var fs := l.get_theme_font_size("font_size")
+			var room := l.size.x - (l.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left
+			var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			px.append(fs)
+			if w > room + 0.5 or fs < least or l.get_line_count() != 1:
+				bad.append("'%s' %dpx 폭 %.0f > 칸 %.0f" % [l.text, fs, w, room])
+	return [bad, px]
 
 
 ## C11 ① (줄마다 등급 규칙)이 들어왔나: 둘째 줄에 한 단계 아래 등급이 나옴

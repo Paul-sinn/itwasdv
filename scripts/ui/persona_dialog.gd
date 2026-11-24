@@ -1,6 +1,7 @@
 ## v11 U21 디버그 "페르소나로 시작" 창 (F7, 디버그 빌드에서만. 큰 화면 가운데).
 ##   제목 / 유저마다 이름 줄 + 날마다 버튼 ("N일째 · +단계 · 장 · 시간당 N원 · N원") / [내 저장으로 돌아가기] (백업이 있을 때만) / [닫기]
 ## 목록은 main.gd가 만들어 줌 (시작 저장 파일 = data/debug_starts/<유저>_d<날>.json, 요약 값은 Save.read_file 상태의 Company 값). 버튼은 신호만
+## v11 U24: 유저 이름 = 페르소나 v2 (PERSONA_A~E). 번역 키가 없는 유저는 파일 이름 앞부분 그대로
 extends PanelContainer
 
 const Feel = preload("res://scripts/ui/feel.gd")
@@ -81,8 +82,10 @@ func retranslate() -> void:
 	for c in _list.get_children():
 		if c.is_queued_for_deletion():
 			continue
-		if c is Label:
-			c.text = tr("PERSONA_" + String(c.get_meta("persona")).to_upper())
+		if c is Label:   # U24 번역 키가 없는 유저(새 시작 저장)는 파일 이름 앞부분 그대로
+			var id := String(c.get_meta("persona"))
+			var key := "PERSONA_" + id.to_upper()
+			c.text = tr(key) if tr(key) != key else id
 		elif c is Button:
 			var e: Dictionary = _entries[k]
 			c.text = tr("PERSONA_DAY") % [e["day"], e["star"], tr("CHAPTER_" + String(e["chapter"]).to_upper()), Fmt.money(int(e["hourly"])), Fmt.money(int(e["money"]))]
