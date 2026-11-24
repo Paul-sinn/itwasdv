@@ -57,6 +57,11 @@ static func note_map_open(state: GameState) -> void:
 	state.map_opened = true
 
 
+## v11 C20 화면이 작은 창으로 켜 둔 동안 seconds만큼 알림 (할 일 small_minutes. 음수는 무시)
+static func note_small(state: GameState, seconds: float) -> void:
+	pass
+
+
 ## state.quest_id = 지금 차례 퀘스트 id ("" = 다 끝남), quest_id_at = 지금 번호
 static func note_id(state: GameState, b: Balance) -> void:
 	state.quest_id = current(b, state).get("id", "")
@@ -109,6 +114,8 @@ static func value_of(state: GameState, q: Dictionary, b: Balance = null) -> int:
 			return state.company_stage + 1
 		"map_open":   # 지도를 열어 봤나 (v11 C19)
 			return 1 if state.map_opened else 0
+		"boxes_opened", "upgrades_bought", "minigames", "rolls", "small_minutes":   # v11 C20 (규칙은 C20 ①)
+			return 0
 		"rank":   # 장 part(id)에서 앞지른 라이벌 수 (v11 C9). 지나간 장·1위를 한 적 있는 장은 전부, 아직 안 온 장은 0
 			return _beaten(b, state, q["part"])
 	return 0   # balance.gd가 모르는 kind를 막으므로 여기 안 옴
