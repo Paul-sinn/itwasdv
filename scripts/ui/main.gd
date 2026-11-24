@@ -49,7 +49,7 @@
 ## v10d: [설정] 묶음 3개 (작은 창 크기·항상 위 / 큰 화면 방식·창 크기 / 그 밖) → screen_mode.gd·Prefs. 움직임 줄이기(Prefs ui/reduce_motion)면
 ##      화면 흔들림(_shake) 안 함 (트럭 떨림·번쩍임·속도 단계 효과는 truck.gd·shop.gd·town.gd가 같은 값을 봄).
 ##      프레임 제한은 screen_mode.gd. 계산은 지금처럼 지난 시간(delta)으로 돌려서 프레임 수와 상관없음 (check_v10d ③)
-## v11 U25 장거리 = 가끔 오는 의뢰: 프레임마다 LongJob.tick → 알림 (전화·놓침·완료·실패). 벨은 급송과 같은 전화 아이콘 + 막대 →
+## v11 U25 장거리 = 가끔 오는 의뢰: 프레임마다 LongJob.tick (알림은 계산 쪽이 state에 넣음 → take_events: 전화·놓침·완료·실패). 벨은 급송과 같은 전화 아이콘 + 막대 →
 ##      누르면 묻는 창(ask_dialog.gd) "장거리 의뢰가 들어왔어요…" [받기] = LongJob.accept / [거절] = decline (→ 저장).
 ##      의뢰 중: 운전 화면 왼쪽 위 "장거리 의뢰 1:02:05 남음 · 보너스 +N원", 끄기 붙잡음 (screen.hold_quit) →
 ##      창 닫기·메뉴 [끝내기]·사무실 [도시 진출]이면 "의뢰가 실패합니다…" [계속] [취소].
@@ -537,7 +537,7 @@ func _process(delta: float) -> void:
 	var now := now_local()
 	Master.tick(state, balance, now, rng)
 	Rush.tick(state, balance, delta, rng)
-	var long_events: Array = LongJob.tick(state, balance, delta, rng)
+	LongJob.tick(state, balance, delta, rng)   # 알림은 state에도 들어감 (돌려준 목록은 안 씀: 두 번 뜸)
 	Contract.tick(state, balance, delta)
 	Stats.tick(state, delta / Engine.time_scale if Engine.time_scale > 0.0 else delta)   # 켜 둔 시간은 진짜 초 (F2 배속과 상관없이)
 	Achievement.check(state, balance)
@@ -554,7 +554,7 @@ func _process(delta: float) -> void:
 			v == TRUCK and Trip.laps_to_fuel(balance, state) == 1)   # v11 U11: 이번 바퀴 끝에 주유 → 옆 화면 물류센터 앞 주유소
 	if town.side:   # v11 U23 보이는 트럭 짐칸 옆 졸업 스티커 (TruckState.stickers 차례)
 		town.side.stickers = vt.stickers.map(func(k): return [k["kind"], k["perfect"]])
-	_show_events(long_events + state.take_events())
+	_show_events(state.take_events())
 	screen.hold_quit(LongJob.active(state))
 	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state))
 	town.set_hud(state.money, t.star, state.driver_level)
@@ -819,7 +819,7 @@ func _show_events(events: Array) -> void:
 				cur = { "head": func(): return tr("NOTICE_LONG_MISSED") }
 			"long_done":
 				_notify(cur)
-				cur = { "head": func(): return tr("NOTICE_LONG_DONE") % Fmt.money(e["bonus"]) }
+				cur = { "head": func(): return tr("NOTICE_LONG_DONE") % Fmt.money(e.get("pay", e["bonus"])) }   # 받은 돈 (세금 뗀 배수 몫)
 			"long_failed":   # 돈이 걸린 일이라 알림 끄기여도 띄움
 				town.notify(func(): return tr("NOTICE_LONG_FAILED") % Fmt.money(e.get("lost", 0)), true)
 			"long_unlocked":   # 대리점 + 어느 트럭이 처음 +10 (계산 쪽이 한 번만 보냄)

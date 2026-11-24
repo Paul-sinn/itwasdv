@@ -8,7 +8,7 @@
 ## ④ (v11 U25: 사무실 노선 스위치를 지움 → 장거리 의뢰 줄은 check_long_job ①)
 ## ⑤ [순위표] 라이벌마다 "이름 · 트럭 N대 · 시간당 M원" (Company.rival_trucks, rival_sales와 같은 순서), 내 줄엔 트럭 수 없음
 ## ⑥ 돌발 상황 알림 한 줄 (incident 이벤트, 진짜 프레임): "내 트럭 · 타이어 펑크! 갓길에서 교체 중", "내 트럭 · 잠깐 쉬어갈게요" (확률은 시험 안에서만 1).
-##    v11 U25: 장거리는 의뢰를 받은 내 트럭만 (Walk.take_long 진짜 클릭). C15 껍데기면 전화가 안 와서 [보류]
+##    v11 U25: 장거리는 의뢰를 받은 내 트럭만 (Walk.take_long 진짜 클릭)
 ## ⑦ 연속 배송 시내 한 바퀴 (진짜 프레임): "+돈" 수 = 계산 배송 수 = lap_cargo (같이 배송된 집 포함)
 ## ⑧ ko·en 큰 화면 5가지(3배 이상): [세팅] 사이드 스텝·타이어 (꼬리표 줄 + 설명 줄, 보통·고르는 화면), 사무실 [트럭]·[순위표]가 캔버스 안,
 ##    [뒤로]·[작게]·[설정]과 안 겹침 (사무실 [트럭]은 U25 장거리 의뢰 줄)
@@ -261,10 +261,7 @@ func _incidents(b: Balance, en: bool) -> void:
 		mb.routes["long"]["incidents"][kind]["chance"] = 1.0   # 시험 안에서만 (json 값은 계산 담당): 장거리 바퀴마다 둘 다 걸림
 	_agency_with_helpers(mb, s, 0)
 	s.truck(0).star = mb.max_star   # 준비: 장거리 열림
-	if not await Walk.take_long(self, m):   # U25: 장거리는 의뢰를 받은 내 트럭만
-		print("[보류] ⑥ %s 장거리 돌발 상황 알림 — C15 껍데기라 장거리 의뢰 전화가 안 옴 (C15 ① 뒤 다시)" % ["en" if en else "ko"])
-		await _close(m)
-		return
+	var took: bool = await Walk.take_long(self, m)   # U25: 장거리는 의뢰를 받은 내 트럭만
 	var log0: int = m.town.notices_shown.size() + m.town._notice_queue.size()
 	var money0: int = s.money
 	Engine.time_scale = 1.0
@@ -280,7 +277,7 @@ func _incidents(b: Balance, en: bool) -> void:
 		if want.all(func(x): return got.has(x)):
 			break
 	Engine.time_scale = 0.0
-	var on_long: bool = Trip.route_id(s, 0) == "long"
+	var on_long: bool = took and Trip.route_id(s, 0) == "long"
 	var ko_ok: bool = en or (want.has("내 트럭 · 타이어 펑크! 갓길에서 교체 중") and want.has("내 트럭 · 잠깐 쉬어갈게요"))
 	_report(on_long and ko_ok and want.all(func(x): return got.has(x)) and s.money >= money0,
 			"⑥ %s 장거리 출발 때 돌발 상황 알림 (진짜 프레임, 확률 1은 시험 안에서만): %s / 뜬 것 %s" % ["en" if en else "ko", want, got])

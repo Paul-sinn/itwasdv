@@ -55,6 +55,7 @@ const SideView = preload("res://scripts/ui/side_view.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const DesktopWindow = preload("res://scripts/ui/desktop_window.gd")
 const Walk = preload("res://tests/ui_walk.gd")
+const LongJob = preload("res://scripts/core/long_job.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Setting = preload("res://scripts/core/setting.gd")
 const Shop = preload("res://scripts/ui/shop.gd")
@@ -1467,13 +1468,13 @@ func _art() -> void:
 ## U15 [지시서 v11 U15 6]: ① 노선마다 그 노선 조각만 (하늘·먼 산·먼 마을·바탕·집 줄·길·앞쪽 이름 = Feel.SIDE_ROUTE_VILLAGES, 물류센터·주유소는 그 노선 그림이
 ## 없으면 시골 것), 그림 파일이 없는 조각은 도형. ② 고속도로: 서는 곳마다 서는 곳 조각(<앞글자>_stop_*) 문이 트럭 옆 (문 없는 조각에 안 섬), 화면 속 문은 서는 곳 조각에만.
 ## ③ 그림 페인 manifest가 서는 곳 조각 문 자리를 주면 코드 그대로 그 자리에 섬. ④ 노선이 바뀌면 이번 바퀴 끝 물류센터 뒤 (그때 화면 밖) 조각부터 새 노선 —
-## 창업 (바퀴 중간 → 주택가)·장거리 스위치 (바퀴 끝 → 고속도로) 둘 다 화면 속 조각은 그대로, 새 노선은 사이 구간부터 (먼 층·하늘·길이 겹쳐 바뀜)
+## 창업 (바퀴 중간 → 주택가)·장거리 의뢰 (v11 U25: 받으면 바퀴 끝 → 고속도로) 둘 다 화면 속 조각은 그대로, 새 노선은 사이 구간부터 (먼 층·하늘·길이 겹쳐 바뀜)
 func _routes() -> void:
 	var b = m.balance
 	var s = m.state
 	var tk = s.truck(0)
 	var side = m.town.side
-	var keep := [s.company_stage, tk.route, tk.lap_route, tk.star]
+	var keep := [s.company_stage, LongJob.active(s), tk.lap_route, tk.star]   # [1] = 의뢰 중이었나 (U25: 옛 노선 스위치 tk.route 대신)
 	var bad := []
 	# ① 노선마다 조각 이름 + 그림 없으면 도형
 	var shapes := {}
@@ -1543,9 +1544,9 @@ func _routes() -> void:
 	if fades.size() != 3 or not fades.all(func(fd): return fd[2] == side._fade_img(fd[0], 3) and fd[1] == side._fade_img(fd[0], seg[2]) and absf(fd[3] - 0.5) < 0.01) \
 			or center.is_empty() or not center[2].begins_with("sgap_row_") or side.sign_village != 3:
 		bad.append("주택가 들어가는 사이 구간: 겹쳐 바뀜 %s, 가운데 조각 %s, 표지판 %d" % [fades, center.slice(2, 3), side.sign_village])
-	# 주택가 → 고속도로: 장거리 스위치는 다음 바퀴부터 → 바퀴 끝 물류센터에 닿는 프레임에 바뀜
+	# 주택가 → 고속도로: 장거리 의뢰를 받으면 다음 바퀴부터 → 바퀴 끝 물류센터에 닿는 프레임에 바뀜 (준비: 전화가 울릴 때까지 켜 둔 시간 → 받기)
 	tk.star = maxi(tk.star, b.routes["long"]["unlock_star"])
-	tk.route = "long"
+	var took: bool = Walk.ring_long(m) and LongJob.accept(s, b)
 	tk.lap_clock = 0.0
 	_put(side, side.travel_at(0))
 	await _frames(2)
@@ -1560,14 +1561,16 @@ func _routes() -> void:
 	var dock := _piece_at(side, side.truck_rect().get_center().x)
 	off = floorf(side.travel * 0.8)
 	var shown_routes: Array = side.pieces_shown.filter(func(pc): return pc[0] == "row").map(func(pc): return side.section(pc[1])[5])
-	var end_line := "장거리 스위치 (바퀴 끝): 물류센터 조각 %s 앞에서 고속도로 구간 시작 %d, 화면 속 집 줄 노선 %s" % [dock.slice(1, 3), seg[0], shown_routes]
-	if not on_city or Trip.route_id(s, 0) != "long" or seg[1] != "long" or dock.is_empty() or SideView.piece_kind(dock[2]) != "depot" or seg[0] <= dock[1] \
+	var end_line := "장거리 의뢰 %s (바퀴 끝): 물류센터 조각 %s 앞에서 고속도로 구간 시작 %d, 화면 속 집 줄 노선 %s" % [took, dock.slice(1, 3), seg[0], shown_routes]
+	if not took or not on_city or Trip.route_id(s, 0) != "long" or seg[1] != "long" or dock.is_empty() or SideView.piece_kind(dock[2]) != "depot" or seg[0] <= dock[1] \
 			or seg[0] * w < off + w - 1.0 or shown_routes.has("long") or side.route_now != "long":
 		bad.append("%s, 구간 %s, 바뀌기 전 주택가 %s" % [end_line, side.segs, on_city])
 	_report(bad.is_empty(), "U15 ④ 노선은 물류센터에서만 갈아탐 (화면 속 조각은 그대로, 새 노선은 사이 구간부터 하늘·먼 마을·길이 겹쳐 바뀜): %s / %s %s" % [mid_line, end_line, bad.slice(0, 4)])
 	# 되돌림
 	s.company_stage = keep[0]
-	tk.route = keep[1]
+	if LongJob.active(s) and not keep[1]:   # 준비로 받은 의뢰를 끝냄 (실패 알림은 버림)
+		LongJob.fail(s, m.balance, "leave")
+		s.take_events()
 	tk.lap_route = keep[2]
 	tk.star = keep[3]
 	tk.lap_cargo = 0
@@ -1576,14 +1579,13 @@ func _routes() -> void:
 	await _frames(2)
 
 
-## U15: 상태를 노선 r로 (town = 원래 단계 stage0, city = 대리점, long = 대리점 + 장거리 스위치 + 장거리 여는 단계 + 이번 바퀴 장거리), 그 노선 평균 건수로.
+## U15: 상태를 노선 r로 (town = 원래 단계 stage0, city = 대리점, long = 대리점 + 장거리 여는 단계 + 이번 바퀴 장거리), 그 노선 평균 건수로.
 ## 옆 화면은 처음처럼 (cut) → 다음 프레임에 그 노선 조각으로
 func _route_state(r: String, stage0: int) -> void:
 	var s = m.state
 	var tk = s.truck(0)
 	s.company_stage = stage0 if r == "town" else (GameState.AGENCY + 1 if r == "downtown" else GameState.AGENCY)   # U20: 도시 = 3장
 	tk.star = m.balance.routes["long"]["unlock_star"] if r == "long" else 0
-	tk.route = "long" if r == "long" else "auto"
 	tk.lap_route = "long" if r == "long" else ""
 	tk.lap_cargo = 0
 	tk.lap_chain = PackedByteArray()
@@ -1794,7 +1796,7 @@ func _downtown() -> void:
 	var tk = s.truck(0)
 	var side = m.town.side
 	var t = m.town
-	var keep := [s.company_stage, tk.route, tk.lap_route, tk.star]
+	var keep := [s.company_stage, LongJob.active(s), tk.lap_route, tk.star]   # [1] = 의뢰 중이었나 (U25: 옛 노선 스위치 tk.route 대신)
 	var bad := []
 	await _route_state("downtown", keep[0])
 	tk.lap_clock = _first("drive") + 0.5
@@ -1882,7 +1884,9 @@ func _downtown() -> void:
 	_report(bad.is_empty(), "U16·U20 도시: 도시 노선 조각 %s → … (사이 구간 바탕 sgap_mid_to_d1, 도시 마지막 조각 sgap_mid_from_d1), 사이 구간 가운데 표지판 = 도시 · [%s], 지나면 마을 이름 '%s', 도시 안 하늘·길 d1 · 높은 건물 도형 %d개, 물류센터 = 그 동네 것 %s, 도시 주유소 %s %s" % [
 			want_order.slice(0, per * 2), fade_text, banner_text, towers.size(), docks, gas_d, bad.slice(0, 4)])
 	s.company_stage = keep[0]
-	tk.route = keep[1]
+	if LongJob.active(s) and not keep[1]:   # 준비로 받은 의뢰를 끝냄 (실패 알림은 버림)
+		LongJob.fail(s, m.balance, "leave")
+		s.take_events()
 	tk.lap_route = keep[2]
 	tk.star = keep[3]
 	tk.lap_cargo = 0

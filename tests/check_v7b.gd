@@ -3,8 +3,8 @@
 ## 확인하는 동작은 진짜 클릭이나 진짜 프레임(main이 모든 트럭을 Trip.advance)으로 한다.
 ## ① 사무실 [트럭]: 트럭 3대 줄 ("내 트럭  +0 · 시간당 N원"), v11 U25 노선 스위치 없음 → 내 트럭 줄 아래 "장거리 의뢰는 엔진 +10부터"
 ##    (의뢰 줄 전체·진행 중은 check_long_job ①③)
-## ② 장거리 "+금액"(전부 내 트럭 것)·팁 합 = 늘어난 돈, 경험치 = routes.long.xp_per_parcel × 배송 (물류센터 경험치 줄), 알림 "이제 장거리 의뢰 전화가 와요" 한 번.
-##    U25: 장거리는 의뢰를 받았을 때만 (Walk.take_long 진짜 클릭). C15 껍데기면 전화가 안 와서 [보류]
+## ② 장거리 "+금액"(전부 내 트럭 것)·팁 합 = 늘어난 돈, 경험치 = 1건 경험치 × 배송 (C15: 장거리 1건 = 주 노선 × _long_scale, Trip._xp_per_parcel 값과 비교. 물류센터 경험치 줄), 알림 "이제 장거리 의뢰 전화가 와요" 한 번.
+##    U25: 장거리는 의뢰를 받았을 때만 (Walk.take_long 진짜 클릭)
 ## ③ (U25: 옛 "장거리 배송 중" 줄은 지움 → 운전 화면 "장거리 의뢰 … 남음" 줄은 check_long_job ③)
 ## ④ 튜닝숍 [세팅] 터보: 창업 전·창업 뒤 +10 전 모두 "터보 · 대리점 + 엔진 +10에 열려요", +10 트럭은 켜짐 (v11 U23: 장거리 속도는 지워져
 ##    줄 = 전체 운임, "장거리 속도" 설명 줄은 안 나와야 함),
@@ -127,10 +127,7 @@ func _long_money_xp(b: Balance) -> void:
 	s.truck(0).star = 10   # 준비: 장거리 열림 → 다음 프레임에 계산 쪽 알림
 	await _frames(3)
 	var noticed_once: bool = _count_notice(town, LONG_NOTICE) == 1 and s.long_unlocked
-	if not await Walk.take_long(self, m):
-		print("[보류] ② 장거리 '+금액'·경험치·알림 '%s' (한 번: %s) — C15 껍데기라 장거리 의뢰 전화가 안 옴 (C15 ① 뒤 다시)" % [LONG_NOTICE, noticed_once])
-		await _close(m)
-		return
+	var took: bool = await Walk.take_long(self, m)
 	_roll(m, b, 0)
 	s.truck(0).lap_clock = Trip.lap_seconds(b, s, 0) * 0.5
 	await _frames(1)
@@ -150,7 +147,7 @@ func _long_money_xp(b: Balance) -> void:
 	for e: Array in entries:
 		shown += e[1]
 		mine_ok = mine_ok and e[0] == 0
-	var xp_each: int = b.routes["long"]["xp_per_parcel"]
+	var xp_each: int = Trip._xp_per_parcel(b, s, 0)   # 장거리 바퀴 1건 경험치 (계산 쪽 값 그대로 비교)
 	var money_ok: bool = s.money - money0 == shown
 	var xp_ok: bool = parcels >= entries.size() and s.reputation - rep0 == xp_each * parcels
 	await Walk.open_tab(self, m, "depot", "driver")   # v10c U2: 레벨·경험치는 [기사] 탭
@@ -160,9 +157,9 @@ func _long_money_xp(b: Balance) -> void:
 	for i in 30:   # 알림은 한 번만 (프레임이 더 돌아도)
 		await process_frame
 	noticed_once = noticed_once and _count_notice(town, LONG_NOTICE) == 1
-	_report(noticed_once and mine_ok and money_ok and xp_ok,
-			"② 장거리 내 트럭: 알림 '%s' 한 번 / 배송 %d건 '+금액' %d개 (전부 내 트럭 것), '+금액'·팁 합 %s원 = 늘어난 돈 %s원 / 경험치 %d × %d건 = 평판 +%d, 물류센터 '%s'" % [
-			LONG_NOTICE, parcels, entries.size(), Fmt.money(shown), Fmt.money(s.money - money0), xp_each, parcels, s.reputation - rep0, xp_text])
+	_report(took and Trip.route_id(s, 0, b) == "long" and noticed_once and mine_ok and money_ok and xp_ok,
+			"② 장거리 의뢰 받음 %s, 내 트럭 장거리 바퀴: 알림 '%s' 한 번 / 배송 %d건 '+금액' %d개 (전부 내 트럭 것), '+금액'·팁 합 %s원 = 늘어난 돈 %s원 / 경험치 %d × %d건 = 평판 +%d, 물류센터 '%s'" % [
+			took, LONG_NOTICE, parcels, entries.size(), Fmt.money(shown), Fmt.money(s.money - money0), xp_each, parcels, s.reputation - rep0, xp_text])
 	await _close(m)
 
 

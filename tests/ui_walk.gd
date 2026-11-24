@@ -109,13 +109,13 @@ static func frames(tree: SceneTree, n: int) -> void:
 
 
 ## v11 U25 준비: 장거리 의뢰 전화가 울릴 때까지 켜 둔 시간을 돌림 (LongJob.tick을 벨 시간의 1/4씩 끊어서, 길어야 every_hours 최대까지).
-## 온 알림은 main이 프레임마다 하듯 _show_events로. 울리면 true (C15 껍데기는 전화가 안 와서 false)
+## 알림은 계산 쪽이 state에 넣어 main이 다음 프레임에 띄움. 울리면 true
 static func ring_long(m: Node) -> bool:
 	var b = m.balance
 	var step: float = b.long_ring_seconds / 4.0
 	var t := 0.0
 	while not LongJob.ringing(m.state) and t <= b.long_every_max_hours * 3600.0 + step:
-		m._show_events(LongJob.tick(m.state, b, step, m.rng))
+		LongJob.tick(m.state, b, step, m.rng)
 		t += step
 	return LongJob.ringing(m.state)
 

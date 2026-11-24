@@ -131,7 +131,7 @@ func _shown(b: Balance, quests: Array) -> void:
 
 
 ## ③ 장거리 바퀴: 창업 + 내 트럭 장거리 열림 → 시내 바퀴의 서는 곳 = 실은 건수 → 장거리 바퀴 하나를 진짜 프레임으로 (약 3초).
-##    v11 U25: 장거리는 의뢰를 받았을 때만 (Walk.take_long: 전화 아이콘 → [받기] 진짜 클릭). C15 껍데기면 전화가 안 와서 [보류]
+##    v11 U25: 장거리는 의뢰를 받았을 때만 (Walk.take_long: 전화 아이콘 → [받기] 진짜 클릭)
 func _long_stops(b: Balance) -> void:
 	TranslationServer.set_locale("ko")
 	Save.delete_file(TEST_SAVE)
@@ -145,10 +145,8 @@ func _long_stops(b: Balance) -> void:
 	await _frames(2)
 	var city_ok: bool = Trip.route_id(s, 0) == "city" and Trip.stops(b, s, 0) == Trip.lap_cargo(b, s, 0)
 	var city_text := "시내 서는 곳 %d = 실은 %d건" % [Trip.stops(b, s, 0), Trip.lap_cargo(b, s, 0)]
-	if not await Walk.take_long(self, m):
-		print("[보류] ③ 장거리 바퀴 '+돈' = Trip.stops — C15 껍데기라 장거리 의뢰 전화가 안 옴 (C15 ① 뒤 다시). %s" % city_text)
-		await _close(m)
-		return
+	var took: bool = await Walk.take_long(self, m)
+	city_ok = city_ok and took   # 의뢰를 받아야 다음 바퀴가 장거리
 	s.truck(0).lap_clock = Trip.lap_seconds(b, s, 0)   # 준비: 이번 바퀴를 끝냄 → 다음 바퀴가 장거리로 출발
 	Trip.advance(s, b, 0, 0.001, m.rng)
 	await _frames(1)
