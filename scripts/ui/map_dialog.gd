@@ -41,6 +41,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP   # 띠 사이를 눌러도 뒤 화면으로 안 감
 	map = Control.new()
 	map.clip_contents = true
+	map.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # 지도 480×270을 정수배로 키울 때 흐리지 않게
 	map.mouse_filter = Control.MOUSE_FILTER_STOP
 	map.draw.connect(_draw_map)
 	map.gui_input.connect(_on_map_input)

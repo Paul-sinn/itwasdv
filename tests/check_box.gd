@@ -17,7 +17,7 @@
 ## ⑧ 꺼 둔 동안 상자 (Box.apply_offline) → 돌아왔을 때 요약 "택배 보관함에 상자 N개 (황금 N · 파란 테이프 N)"
 ## ⑨ ko·en 보관함 창·탭·내용 줄에 한글·키 없음 (en)
 ## ⑩ 돌리기 무료권이 있으면 튜닝숍 비용 줄 "돌리기 무료권 1장 사용 (남은 N장)" (Setting.try_roll이 무료권 먼저), [돌리기] 진짜 클릭 → 무료권 −1·돈 그대로
-## ⑪ U31 [도감] 탭 (보관함 창·물류센터 탭 같은 칸): [보관함]/[도감] 진짜 클릭, 5×4 = Box.book 20개 (C22 전 임시 BookTemp) 차례,
+## ⑪ U31 [도감] 탭 (보관함 창·물류센터 탭 같은 칸): [보관함]/[도감] 진짜 클릭, 5×4 = Box.book 20개 차례,
 ##    보너스 줄 "지금 보너스: 상자 +N% · 황금 +N%", 세트 3줄 "모두 별 N개 → 보상 (n/20)", 칸에 올리면 모은 것 "이름 · N개 · 다음 단계 M개" /
 ##    안 모은 것 "??? · 아직 없어요", 2·3·5배 캔버스 안, 상자에서 물건이 나오면 [도감] 탭 위로 "도감 +1", 단계·세트 알림 글 (알림은 만들어 넣음)
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
@@ -36,7 +36,6 @@ const Fmt = preload("res://scripts/ui/fmt.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
-const BookTemp = preload("res://scripts/ui/book_temp.gd")   ## main이 부르는 도감 자리 (C22 Box.book·book_bonus·book_sets가 오면 Box로)
 const TEST_SAVE := "user://test_box.json"
 const TEST_SETTINGS := "user://test_box_settings.cfg"
 const BIG_SIZE := Vector2i(1440, 810)
@@ -419,13 +418,13 @@ func _book() -> void:
 	await _frames(2)
 	var d = m.box_dialog
 	var t = d.tab
-	if s.box_book.is_empty() or not s.box_book.has(String(BookTemp.book(s, b)[0]["id"])):
-		s.box_book.append(String(BookTemp.book(s, b)[0]["id"]))   # 준비: 첫 물건은 모은 것으로
+	var first := String(Box.book(s, b)[0]["id"])
+	s.box_book[first] = maxi(3, int(s.box_book.get(first, 0)))   # 준비: 첫 물건은 3개 모은 것으로 (단계 1, 다음 5)
 	_click(t.book_tab_button.get_global_rect().get_center())
 	await _frames(2)
-	var want: Array = BookTemp.book(s, b)
-	var bonus: Dictionary = BookTemp.book_bonus(s, b)
-	var sets: Array = BookTemp.book_sets(s, b)
+	var want: Array = Box.book(s, b)
+	var bonus: Dictionary = Box.book_bonus(s, b)
+	var sets: Array = Box.book_sets(s, b)
 	_check(t.page == "book" and t.book.is_visible_in_tree() and not t.grid.is_visible_in_tree() and not t.open_all_button.is_visible_in_tree()
 			and t.book.entries == want and want.size() == Feel.BOOK_GRID.x * Feel.BOOK_GRID.y,
 			"[도감] 탭 %s 칸 %d개 (기대 %d) 보관함 칸 보임 %s" % [t.page, t.book.entries.size(), want.size(), t.grid.is_visible_in_tree()])
@@ -464,12 +463,11 @@ func _book() -> void:
 	await _frames(3)
 	var got: Array = (town.notices_shown + town._notice_queue).slice(log0)
 	var step_text := "도감: %s 별 1개! (%d개 모음)" % [tr("BOX_JUNK_" + String(e["id"]).to_upper()), int(e["count"])]
-	_check(got.has(step_text) and got.has("도감 세트 완성! 트럭 장식"), "도감 알림 %s (기대 '%s')" % [got, step_text])
+	_check(got.has(step_text) and got.has("도감 세트 완성! " + tr("BOOK_REWARD_" + String(sets[0]["reward"]).to_upper())), "도감 알림 %s (기대 '%s')" % [got, step_text])
 	# 상자에서 물건 → "도감 +1" ([보관함] 탭에서 진짜 클릭, 물건이 나올 때까지 몇 번)
 	_click(t.box_tab_button.get_global_rect().get_center())
 	await _frames(2)
 	var bumped := false
-	s.box_book.clear()   # 준비: C22 전 규칙은 이미 가진 물건이면 돈으로 줌 → 물건이 나오게 비움 (C22 뒤로는 늘 도감 +1)
 	var p: Array = Box.parcel_chances(b, s)
 	for tries in 40:
 		while _total() == 0:
@@ -511,9 +509,9 @@ func _en() -> void:
 	_click(t.book_tab_button.get_global_rect().get_center())   # U31 도감 탭
 	await _frames(2)
 	en_texts.append_array([t.box_tab_button.text, t.book_tab_button.text, t.book_bonus.text, t.hint.text, tr("BOOK_BUMP") % 1, tr("BOOK_CELL_NONE"),
-			tr("NOTICE_BOOK_STEP") % ["Rubber duck", 2, 5], tr("NOTICE_BOOK_SET") % tr("BOOK_REWARD_TRUCK_DECO")])
+			tr("NOTICE_BOOK_STEP") % ["Rubber duck", 2, 5], tr("NOTICE_BOOK_SET") % tr("BOOK_REWARD_DECO_BOOK")])
 	en_texts.append_array(t.book_sets.filter(func(l): return l.visible).map(func(l): return l.text))
-	en_texts.append_array(BookTemp.NEW_IDS.map(func(id): return tr("BOX_JUNK_" + id.to_upper())))
+	en_texts.append_array(Array(m.balance.box_junk).map(func(id): return tr("BOX_JUNK_" + id.to_upper())))
 	_click(t.box_tab_button.get_global_rect().get_center())
 	await _frames(2)
 	en_texts.append_array(m.box_lines([{ "type": "money", "amount": 12000, "id": "" }, { "type": "ticket", "amount": 2, "id": "" }, { "type": "spare", "amount": 1, "id": "" },

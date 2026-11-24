@@ -761,9 +761,9 @@ BOX_TAB_BOOK,도감,Collection
 BOOK_BONUS,지금 보너스: 상자 +%s%% · 황금 +%s%%,Bonus now: boxes +%s%% · golden +%s%%
 BOOK_SET,모두 별 %d개 → %s (%d/%d),All at %d stars → %s (%d/%d)
 BOOK_SET_DONE,모두 별 %d개 → %s · 받음,All at %d stars → %s · received
-BOOK_REWARD_TRUCK_DECO,트럭 장식,Truck decoration
-BOOK_REWARD_RARE_WRAP,레어 랩핑,Rare wrap
-BOOK_REWARD_GOLD_WRAP,황금 랩핑 + 업적,Golden wrap + achievement
+BOOK_REWARD_DECO_BOOK,트럭 장식,Truck decoration
+BOOK_REWARD_WRAP_BOOK_RARE,레어 랩핑,Rare wrap
+BOOK_REWARD_WRAP_BOOK_GOLD,황금 랩핑 + 업적,Golden wrap + achievement
 BOOK_BUMP,도감 +%d,Collection +%d
 BOOK_PICK,물건에 마우스를 올려 보세요,Hover over an item
 BOOK_CELL,%s · %d개 · 다음 단계 %d개,%s · %d · next step at %d

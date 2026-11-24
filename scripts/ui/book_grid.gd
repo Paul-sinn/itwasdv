@@ -16,6 +16,7 @@ var _tex := {}
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # 픽셀 그림을 정수배로 키울 때 흐리지 않게
 
 
 func set_scale_k(s: float) -> void:

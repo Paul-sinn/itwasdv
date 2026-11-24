@@ -111,7 +111,6 @@ const OddsDialog = preload("res://scripts/ui/odds_dialog.gd")
 const AskDialog = preload("res://scripts/ui/ask_dialog.gd")
 const BoxDialog = preload("res://scripts/ui/box_dialog.gd")
 const BoxTab = preload("res://scripts/ui/box_tab.gd")
-const BookTemp = preload("res://scripts/ui/book_temp.gd")   ## U31 [임시] C22 전 (Box.book·book_bonus·book_sets와 같은 이름)
 const MapDialog = preload("res://scripts/ui/map_dialog.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const Guide = preload("res://scripts/ui/guide.gd")
@@ -633,7 +632,7 @@ func _process(delta: float) -> void:
 		if bt.is_visible_in_tree():
 			bt.show_state(Box.list(state), _box_stacks(), Box.auto_open(state))
 			if bt.page == "book":   # U31 도감 탭
-				bt.show_book(BookTemp.book(state, balance), BookTemp.book_bonus(state, balance), BookTemp.book_sets(state, balance))
+				bt.show_book(Box.book(state, balance), Box.book_bonus(state, balance), Box.book_sets(state, balance))
 	village.set_guest(Visitor.today(state))   # 명장 → 정비소, 마술사 → 튜닝숍 테두리 (가게 안 도형은 shop.refresh)
 	var can_pick := not Visitor.pick_days(state, now).is_empty()
 	town.set_call(can_pick)
@@ -1212,7 +1211,7 @@ func _book_n(items: Array) -> int:
 func _book_step_notice(e: Dictionary) -> String:
 	var id := String(e["id"])
 	var n := 0
-	for it: Dictionary in BookTemp.book(state, balance):
+	for it: Dictionary in Box.book(state, balance):
 		if it["id"] == id:
 			n = int(it["count"])
 	return tr("NOTICE_BOOK_STEP") % [tr("BOX_JUNK_" + id.to_upper()), int(e["step"]), n]
@@ -1221,7 +1220,7 @@ func _book_step_notice(e: Dictionary) -> String:
 ## U31 도감 세트 완성 알림: "도감 세트 완성! 트럭 장식"
 func _book_set_notice(e: Dictionary) -> String:
 	var reward := ""
-	for st: Dictionary in BookTemp.book_sets(state, balance):
+	for st: Dictionary in Box.book_sets(state, balance):
 		if int(st["step"]) == int(e["step"]):
 			reward = String(st["reward"])
 	return tr("NOTICE_BOOK_SET") % tr("BOOK_REWARD_" + reward.to_upper())

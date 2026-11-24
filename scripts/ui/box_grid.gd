@@ -1,6 +1,6 @@
 ## v11 U30 보관함 인벤토리 칸 (그리기·마우스만, 값은 box_tab.gd가 넣음):
 ##   위 "가진 것" 묶음 줄 (Feel.BOX_STACKS: 돌리기 무료권·스페어 엔진·명장 호출권, 한 종류 한 칸, 오른쪽 아래 수) +
-##   아래 Feel.BOX_GRID 10×10 상자 칸 (Box.list 차례대로 왼쪽 위부터, 칸마다 상자 그림 = BoxPicture.paint, 분실물도 한 칸).
+##   아래 Feel.BOX_GRID 10×10 상자 칸 (Box.list 차례대로 왼쪽 위부터, 칸마다 상자 그림 = art/style/book/box_<종류>.png 1:1 (없으면 BoxPicture.paint 도형), 분실물도 한 칸).
 ##   묶음 줄은 늘 따로 (상자 100칸은 상자만: 지시서 "칸이 모자라면 묶음 칸을 머리 줄로 — 화면이 정함" → 늘 머리 줄로 정함).
 ##   기다리는 분실물도 머리 줄 묶음 뒤 한 칸 (상자가 100개 꽉 차도 칸이 있게). 칸 크기는 캔버스 칸 Feel.BOX_CELL × 캔버스 정수배 (set_scale_k)
 ##   칸 = { "where": "box"|"stack", "index": int } (stack index = stacks.size()이면 분실물 칸). 마우스를 올리면 hovered, 누르면 pressed.
@@ -9,6 +9,7 @@ extends Control
 
 const Feel = preload("res://scripts/ui/feel.gd")
 const BoxPicture = preload("res://scripts/ui/box_picture.gd")
+const Truck = preload("res://scripts/ui/truck.gd")
 
 signal hovered(cell: Dictionary)   ## {} = 칸 밖
 signal pressed(cell: Dictionary)
@@ -20,10 +21,12 @@ var held := {}           ## 묶음 id → 아직 날아오는 중인 수 (날아
 var hover := {}
 var k := 1.0             ## 설계 단위 → 지금 크기 배수 (창 배수)
 var _flies := []         ## [{ "id": 묶음 id, "t0": usec }]
+var _tex := {}           ## 상자 종류 → 그림 (없으면 null)
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # 픽셀 그림을 정수배로 키울 때 흐리지 않게
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	set_process(false)
 
@@ -132,14 +135,12 @@ func _draw() -> void:
 	if lost:
 		var r := cell_rect(lost_cell())
 		_cell_bg(r, lost_cell() == hover)
-		var inner := r.grow(-pad)
-		BoxPicture.paint(self, inner.position, Vector2.ONE, inner.size, "lost", false)
+		_box(r, "lost")
 	for i in Feel.BOX_GRID.x * Feel.BOX_GRID.y:
 		var r := cell_rect({ "where": "box", "index": i })
 		_cell_bg(r, { "where": "box", "index": i } == hover and i < cells.size())
 		if i < cells.size():
-			var inner := r.grow(-pad)
-			BoxPicture.paint(self, inner.position, Vector2.ONE, inner.size, String(cells[i]["kind"]), false)
+			_box(r, String(cells[i]["kind"]))
 	# 날아가는 내용: 상자 칸 가운데 → 묶음 칸
 	var from := cell_rect({ "where": "box", "index": (Feel.BOX_GRID.y >> 1) * Feel.BOX_GRID.x + (Feel.BOX_GRID.x >> 1) }).position
 	var now := Time.get_ticks_usec()
@@ -149,6 +150,18 @@ func _draw() -> void:
 		var t := clampf((now - f["t0"]) / 1000000.0 / Feel.BOX_FLY_SECONDS, 0.0, 1.0)
 		var p := from.lerp(to, t * t)   # 처음엔 천천히, 묶음 칸에 가까울수록 빨리
 		_stack_icon(f["id"], Rect2(p, Vector2.ONE * c).grow(-pad), false)
+
+
+## 상자 칸 그림: box_<종류>.png를 칸 가운데 1:1 × 캔버스 배수 (없으면 도형)
+func _box(r: Rect2, kind: String) -> void:
+	if not _tex.has(kind):
+		_tex[kind] = Truck.load_art(Feel.BOOK_ART_DIR + "box_" + kind + ".png")
+	var t: Texture2D = _tex[kind]
+	if t == null:
+		var inner := r.grow(-Feel.BOX_CELL_PAD * k)
+		BoxPicture.paint(self, inner.position, Vector2.ONE, inner.size, kind, false)
+		return
+	draw_texture_rect(t, Rect2(r.get_center() - Feel.BOX_ART * k / 2.0, Feel.BOX_ART * k), false)
 
 
 func _cell_bg(r: Rect2, lit: bool) -> void:

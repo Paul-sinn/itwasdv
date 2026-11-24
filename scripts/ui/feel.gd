@@ -796,7 +796,7 @@ const BOX_SHAKE_HZ := 14.0                     ##   흔들림 빠르기
 const BOX_LID_SECONDS := 0.3                   ## ②: 뚜껑이 열림
 const BOX_ITEM_SECONDS := 0.15                 ## ③: 내용 줄이 하나씩 나오는 간격
 const BOX_GRID := Vector2i(10, 10)             ## U30 보관함 인벤토리 칸 (가로 × 세로 = 상자 100칸)
-const BOX_CELL := 13.0                         ## U30 칸 한 변 (캔버스 칸, 캔버스 정수배만큼 키움 → 2배 화면에서도 창이 캔버스 안)
+const BOX_CELL := 14.0                         ## U30 칸 한 변 (캔버스 칸, 캔버스 정수배만큼 키움 → 2배 화면에서도 창이 캔버스 안). 상자 그림 16×16의 그린 곳 12칸 + 위아래 1칸
 const BOX_CELL_GAP := 1.0                      ##   칸 사이
 const BOX_CELL_PAD := 1.5                      ##   칸 안 여백 (상자·묶음 그림)
 const BOX_STACK_GAP := 4.0                     ##   위 "가진 것" 묶음 줄과 상자 칸 사이
@@ -814,7 +814,9 @@ const BOOK_PIC_AT := Vector2(5, 1)             ##   칸 안 그림 자리
 const BOOK_STAR := 4.0                         ##   단계 별 한 개
 const BOOK_STAR_Y := 19.0                      ##   별 줄 (칸 위에서)
 const BOOK_BAR_Y := 25.5                       ##   다음 단계까지 막대 (칸 위에서)
-const BOOK_ART_DIR := "res://art/style/book/"  ## U31 물건 그림 폴더 (없으면 도형)
+const BOOK_ART_DIR := "res://art/style/book/"  ## U31 물건 그림 폴더 (없으면 도형). 인벤토리 상자 칸도 여기 box_<종류>.png (없으면 BoxPicture 도형)
+const BOX_ART := Vector2(16, 16)                ## 상자 칸 그림 1:1 (칸보다 커서 가운데 맞춤, 넘치는 곳은 그림 가장자리 투명)
+const BOX_ART_LID := 7                          ## 여는 상자 (가운데 큰 것)도 같은 그림을 정수배로: 위 7줄 = 뚜껑 (들리며 기울어짐), 나머지 = 몸
 const BOOK_BUMP_SECONDS := 0.9                 ## U31 "도감 +1"이 떠올랐다 사라지는 진짜 초
 const BOOK_BUMP_RISE := 14.0                   ##   떠오르는 높이 (패널 단위)
 const COLOR_BOOK_SHADOW := Color(0.05, 0.05, 0.07, 0.75)   ## U31 안 모은 물건 그림자
