@@ -46,6 +46,9 @@ var long_ring: float = 0.0        ## 전화가 울리는 남은 초 (0 = 안 울
 var long_left: float = 0.0        ## 의뢰가 끝나기까지 남은 켜 둔 초 (0 = 의뢰 없음). > 0이면 내 트럭 다음 바퀴부터 장거리 (Trip)
 var long_bonus: int = 0           ## 이번 의뢰에서 쌓인 배수 몫 (번 돈, 원). 끝나면 받고, 실패하면 못 받음
 var long_jobs: int = 0            ## 끝낸 의뢰 수 (할 일 "장거리 의뢰 N번 완료")
+var long_offer: String = ""       ## v11 C17 울리는 전화의 의뢰 id (long_job.jobs, "" = 안 울림)
+var long_job: String = ""         ## v11 C17 진행 중 의뢰 id ("" = 없음)
+var long_mult: float = 1.0        ## v11 C17 진행 중 의뢰의 수익 배수 (받을 때 정해짐. 배수 몫 = 번 돈 × (이것 − 1), Trip)
 
 # --- v11 C18 택배 보관함 (box.gd). 전부 저장 (형식 23) ---
 var boxes: Array = []             ## 쌓인 상자 종류 (들어온 순서, Box.KINDS "brown"/"blue"/"gold")
