@@ -373,7 +373,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.premium_drop_to = int(visitors["dealer"]["premium_drop_to"])
 	for id in ROUTE_IDS:
 		var r: Dictionary = d["routes"][id]
-		b.routes[id] = { "price_mult": float(r["price_mult"]), "road_mult": float(r["road_mult"]), "stops_mult": float(r["stops_mult"]),
+		b.routes[id] = { "price_mult": float(r.get("price_mult", 1.0)), "road_mult": float(r["road_mult"]), "stops_mult": float(r["stops_mult"]),
 				"boxes_per_stop": int(r.get("boxes_per_stop", 1)), "stop_time_mult": float(r.get("stop_time_mult", 1.0)), "incidents": {} }
 		for k in r.get("incidents", {}):
 			b.routes[id]["incidents"][k] = { "chance": float(r["incidents"][k]["chance"]), "seconds": float(r["incidents"][k]["seconds"]) }
@@ -539,6 +539,8 @@ static func validate(d: Dictionary) -> PackedStringArray:
 			errs.append("routes.%s 가 없거나 { } 묶음이 아님" % id)
 			continue
 		for k in ["price_mult", "road_mult", "stops_mult"]:
+			if k == "price_mult" and id == "long":   # v11 C15 장거리 단가 = 주 노선 단가 × Trip._long_scale (json 칸 없음)
+				continue
 			_check_number(d["routes"][id], "routes." + id, k, errs, "0보다 커야 함", func(x): return x > 0.0)
 		if d["routes"][id].has("xp_per_parcel"):
 			_check_number(d["routes"][id], "routes." + id, "xp_per_parcel", errs, "0 이상의 정수여야 함", func(x): return x >= 0.0 and x == floorf(x))

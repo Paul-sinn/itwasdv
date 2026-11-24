@@ -167,7 +167,7 @@ func test_accept_decline() -> void:
 	check(LongJob.accept(s, b), "울릴 때 받기")
 	check_eq([LongJob.ringing(s), LongJob.active(s), LongJob.left_seconds(s, b), LongJob.bonus_so_far(s), LongJob.blocks_advance(s)],
 			[false, true, 4 * H, 0, true], "받으면 4시간 의뢰, 장 넘기기 막힘")
-	check_eq([Trip.route(s, 0), Trip.route_id(s, 0, b)], ["long", "city"], "내 트럭 다음 바퀴부터 장거리")
+	check_eq([next_route(s, 0), Trip.route_id(s, 0, b)], ["long", "city"], "내 트럭 다음 바퀴부터 장거리")
 	check(not LongJob.accept(s, b), "두 번 받음")
 	check_eq(LongJob.tick(s, b, 4 * H - 1.0, rng), [], "의뢰 중에는 다음 전화가 안 옴")
 
@@ -195,7 +195,7 @@ func test_job_income() -> void:
 	check_eq(done, [{ "type": "long_done", "bonus": gross, "pay": gross - tax, "id": "desert" }], "끝: 배수 몫 = 번 돈 (세금만 뗌)")
 	check_eq([LongJob.active(s), LongJob.bonus_so_far(s), s.long_jobs, LongJob.blocks_advance(s), LongJob.job_id(s)], [false, 0, 1, false, ""], "끝남")
 	check(s.long_next >= 6 * H and s.long_next <= 10 * H, "다음 전화를 뽑음")
-	check_eq(Trip.route(s, 0), "city", "다음 바퀴 시내")
+	check_eq(next_route(s, 0), "city", "다음 바퀴 시내")
 	Trip.advance(s, b0, 0, Trip.lap_seconds_left(b0, s, 0) + 0.5, rng)
 	check_eq(Trip.route_id(s, 0, b), "city", "이번 장거리 바퀴 뒤 시내")
 	note("+10 사막 의뢰 3시간: 번 돈 %d (시내 시간당 × 3 = %d), 장거리 %d바퀴, 배수 몫 %d" % [gross, floori(hourly * 3.0), s.long_laps, gross])
@@ -230,7 +230,7 @@ func test_fail() -> void:
 	check_eq(e, { "type": "long_failed", "reason": "quit", "lost": bonus, "id": "snow" }, "실패 알림")
 	check_eq(s.take_events(), [e], "state에도 알림")
 	check_eq([LongJob.active(s), LongJob.bonus_so_far(s), s.money, s.long_jobs, s.long_next], [false, 0, money, 0, -1.0], "몫만 버림, 다음 전화는 다음 tick")
-	check_eq(Trip.route(s, 0), "city", "다음 바퀴 시내")
+	check_eq(next_route(s, 0), "city", "다음 바퀴 시내")
 
 
 ## 의뢰 중에는 장을 넘길 수 없음 (Company.advance가 막음) → fail("leave") 뒤에는 넘어감. 마을·가게는 그대로 (막는 것 없음)

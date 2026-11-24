@@ -454,7 +454,7 @@ class Bal:
         c = copy.copy(self)
         rt = self.routes[rid]
         c.route = rid
-        c.unit_price = self.unit_price * rt["price_mult"]
+        c.unit_price = self.unit_price * rt.get("price_mult", 1.0)   # 장거리는 칸 없음 (v11 C15: 시간당 = 주 노선)
         c.road = self.road * rt["road_mult"]
         c.load = self.load * rt["stops_mult"]
         c.stops_mult = rt["stops_mult"]

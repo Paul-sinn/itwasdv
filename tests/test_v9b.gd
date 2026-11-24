@@ -91,7 +91,6 @@ func test_stops() -> void:
 	var town := GameState.new_game()
 	check_eq([Trip.stops(b, town, 0), Trip.lap_cargo(b, town, 0)], [20, 20], "동네: 서는 곳 = 실은 건수")
 	var s := _agency([10, 10])
-	s.truck(1).route = ""
 	check_eq([Trip.route_id(s, 1), Trip.stops(b, s, 1), Trip.lap_cargo(b, s, 1)], ["city", 40, 40], "시내: 서는 곳 = 실은 건수 40")
 	check_eq([Trip.route_id(s, 0), Trip.lap_cargo(b, s, 0), Trip.stops(b, s, 0)], ["long", 40, 8], "장거리: 40건 → 8곳")
 	var long_stop := Trip.stops(b, s, 0) * Trip._stop(b, s, 0)
