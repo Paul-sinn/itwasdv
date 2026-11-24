@@ -124,7 +124,7 @@
     "warehouse_hours": [4, 6, 8, 12],
     "warehouse_prices": [2000000, 3000000, 40000000],
     "warehouse_max_level_solo": 3,
-    "night_rates": [0.5, 0.6, 0.7, 0.8],
+    "night_rates": [0.2, 0.3, 0.4, 0.5],
     "night_prices": [1500000, 2200000, 2500000]
   },
   "company": {
@@ -188,7 +188,7 @@
       "side_step": {
         "unlock": "agency",
         "options": ["speed", "fuel_cut", "unload_speed", "chain", "tip_chance", "city_fare", "downtown_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "chain_again"],
-        "weights": { "unload_speed": 10 }
+        "weights": { "unload_speed": 20 }
       }
     },
     "options": {

@@ -279,9 +279,9 @@ func test_incident_chance_and_average() -> void:
 	check_near(Trip.avg_lap_seconds(bh, plain, 0), Trip.avg_lap_seconds(b0, none, 0) + 15.0, 1e-9, "평균 한 바퀴 = 428 + 15초")
 	check_near(Trip.route_income(bh, plain, 0, "long") / Trip.route_income(b0, none, 0, "long"), 428.0 / 443.0, 1e-9, "시간당 = 428/443")
 	check_near(Trip.route_income(bh, plain, 0, "city"), Trip.route_income(b0, none, 0, "city"), 1e-6, "시내 시간당 그대로")
-	var away := Trip.apply_offline(plain, bh, 3 * 3600.0)   # 창고 4시간 안, 야간팀 50%
-	check_eq(plain.today_sales, floori(Trip.route_income(bh, plain, 0, "long") * 3.0 * 0.5), "꺼둔 동안 = 평균 늦어짐을 넣은 시간당")
-	check_eq(away["parcels"], floori(40 * 3600.0 / 443.0 * 3.0 * 0.5), "꺼둔 동안 배송 = 443초 바퀴")
+	var away := Trip.apply_offline(plain, bh, 3 * 3600.0)   # 창고 4시간 안, 야간팀 Lv1
+	check_eq(plain.today_sales, floori(Trip.route_income(bh, plain, 0, "long") * 3.0 * bh.night_rates[0]), "꺼둔 동안 = 평균 늦어짐을 넣은 시간당")
+	check_eq(away["parcels"], floori(40 * 3600.0 / 443.0 * 3.0 * bh.night_rates[0]), "꺼둔 동안 배송 = 443초 바퀴")
 
 
 ## 자동: 바퀴 출발 때 더 버는 노선 (잠겼으면 시내). 수동은 그대로. 개인 기사는 스위치 없음
@@ -317,7 +317,7 @@ func test_auto_route() -> void:
 	# 꺼둔 동안: 자동이면 지금 더 버는 쪽
 	var off := _game([10])
 	Trip.apply_offline(off, b20, 3 * 3600.0)
-	check_eq(off.today_sales, floori(Trip.route_income(b20, off, 0, "long") * 3.0 * 0.5), "꺼둔 동안 자동 = 장거리 숫자로")
+	check_eq(off.today_sales, floori(Trip.route_income(b20, off, 0, "long") * 3.0 * b20.night_rates[0]), "꺼둔 동안 자동 = 장거리 숫자로")
 	check_eq(off.truck(0).lap_route, "", "꺼둔 동안은 이번 바퀴를 안 바꿈")
 
 

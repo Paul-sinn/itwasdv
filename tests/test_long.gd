@@ -232,10 +232,11 @@ func test_offline() -> void:
 	Trip.set_route(b, s, 0, "long")   # 트럭 0: 장거리 (이번 바퀴는 시내), 트럭 1: 시내
 	var want0 := Trip.route_income(b, s, 0, "long")
 	var want1 := Trip.hourly_income(b, s, 1)
-	var r := Trip.apply_offline(s, b, 3 * 3600.0)   # 창고 4시간 안, 야간팀 50%
-	check_eq(s.today_sales, floori(want0 * 3.0 * 0.5) + floori(want1 * 3.0 * 0.5), "번 돈 = 장거리 시간당 × 3 × 0.5 + 시내 트럭")
-	var n0 := floori(40 * 3600.0 / 428.0 * 3.0 * 0.5)
-	var n1 := floori(40 * 3600.0 / 72.0 * 3.0 * 0.5)
+	var r := Trip.apply_offline(s, b, 3 * 3600.0)   # 창고 4시간 안
+	var night := b.night_rates[0]   # 야간팀 Lv1 (v11 C14 20%)
+	check_eq(s.today_sales, floori(want0 * 3.0 * night) + floori(want1 * 3.0 * night), "번 돈 = 장거리 시간당 × 3 × 야간팀 + 시내 트럭")
+	var n0 := floori(40 * 3600.0 / 428.0 * 3.0 * night)
+	var n1 := floori(40 * 3600.0 / 72.0 * 3.0 * night)
 	check_eq(r["parcels"], n0 + n1, "배송 = 장거리 %d + 시내 %d" % [n0, n1])
 	check_eq(r["xp"], floori(n0 * 30 * 0.5), "경험치 = 장거리 배송 × 30 × 노하우 50%")
 	check_eq([s.truck(0).lap_route, s.truck(0).route, s.long_laps], ["", "long", 0], "이번 바퀴 노선 그대로, 장거리 바퀴 수는 켜 둔 동안만")
@@ -244,7 +245,7 @@ func test_offline() -> void:
 	g.truck(0).route = "long"
 	var hg := Trip.hourly_income(b, g, 0)
 	Trip.apply_offline(g, b, 3 * 3600.0)
-	check_eq(g.today_sales, floori(hg * 3.0 * 0.5), "+9 트럭은 시내로 계산")
+	check_eq(g.today_sales, floori(hg * 3.0 * night), "+9 트럭은 시내로 계산")
 
 
 ## 장거리 열림 알림: 대리점 + 어느 트럭이 처음 +10 → 한 번만

@@ -21,7 +21,7 @@ func test_levels_and_prices() -> void:
 		hours.append(Depot.value_at(b, "warehouse", lv))
 		rates.append(Depot.value_at(b, "night", lv))
 	check_eq(hours, [4.0, 6.0, 8.0, 12.0], "창고 레벨별 시간")
-	check_eq(rates, [0.5, 0.6, 0.7, 0.8], "야간팀 레벨별 비율")
+	check_eq(rates, [0.2, 0.3, 0.4, 0.5], "야간팀 레벨별 비율 (v11 C14 최대 50%)")
 	var wp := []
 	var np := []
 	for lv in range(1, 5):
@@ -65,17 +65,17 @@ func test_offline_uses_depot() -> void:
 	var hour := 3600.0
 	var s := GameState.new_game()
 	s.warehouse_level = 2   # 6시간
-	s.night_level = 3       # 0.7
+	s.night_level = 3       # 0.4 (v11 C14)
 	var hourly := Trip.hourly_income(b, s, 0)
 	var r := Trip.apply_offline(s, b, 20 * hour)
 	check_eq(r["hours"], 6.0, "창고 Lv2: 20시간 → 6시간")
-	check_eq(r["money"], floori(hourly * 6.0 * 0.7), "야간팀 Lv3: 6시간 × 0.7")
-	check_eq(r["parcels"], floori(20 * 3600.0 / Trip.avg_lap_seconds(b, s, 0) * 6.0 * 0.7), "배송 = 6시간 × 0.7")
+	check_eq(r["money"], floori(hourly * 6.0 * 0.4), "야간팀 Lv3: 6시간 × 0.4")
+	check_eq(r["parcels"], floori(20 * 3600.0 / Trip.avg_lap_seconds(b, s, 0) * 6.0 * 0.4), "배송 = 6시간 × 0.4")
 	check(r["full"], "6시간 넘게 꺼 뒀는데 창고가 안 참")
 	var s1 := GameState.new_game()
 	var r1 := Trip.apply_offline(s1, b, 20 * hour)
-	check_eq([r1["hours"], r1["money"]], [4.0, floori(hourly * 4.0 * 0.5)], "Lv1: 4시간 × 0.5")
-	note("+0 20시간 꺼둠: Lv1 창고·야간팀 %d원 (4시간 × 50%%), 창고 Lv2·야간팀 Lv3 %d원 (6시간 × 70%%)" % [r1["money"], r["money"]])
+	check_eq([r1["hours"], r1["money"]], [4.0, floori(hourly * 4.0 * 0.2)], "Lv1: 4시간 × 0.2")
+	note("+0 20시간 꺼둠: Lv1 창고·야간팀 %d원 (4시간 × 20%%), 창고 Lv2·야간팀 Lv3 %d원 (6시간 × 40%%)" % [r1["money"], r["money"]])
 
 
 ## v5 C1 ⑧: 179초 → 무시(상태 그대로), 180초 → 계산, 상한에 닿으면 full

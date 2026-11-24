@@ -23,7 +23,7 @@
   v8a: 물류센터 업그레이드 3개 × 레벨(개인 기사일 때만 삼, 효과는 대리점 뒤에도 모든 트럭. json depot_upgrades가 없으면 꺼짐),
   구매용 랩핑(외형만 = 돈 쓰는 곳), 업적 20개(돈 없음, 보상 랩핑만. 통계·잡옵 도감은 업적 조건으로만 셈).
   v9: 주간 방문(명장·마술사·보험사·부품상 중 한 주에 한 명, 명장·마술사 쿨타임, 고른 요일에 방문, 놓침. v7-bal 21~28일마다를 대신함),
-  사이드 스텝(5번째 부품, 대리점에 열림, 상하차 속도 = 능력치와 곱하기: Trip.unload_left), 라이벌 성장(창업한 주부터 복리, N주 뒤 멈춤),
+  사이드 스텝(5번째 부품, 대리점에 열림, 상하차 속도: Trip.unload_left, v11 C14부터 능력치와 더하기), 라이벌 성장(창업한 주부터 복리, N주 뒤 멈춤),
   퀘스트·업적 kind abilities·upgrades·junk_book·quest_done. 명함(card_per_day)은 놓친(no_show) 주에만 나와서 가상 유저에게는 없음
   v9b: 장거리 한 곳에 상자 boxes_per_stop개·정차 × stop_time_mult (Trip.stops·_avg_stops: 평균 서는 곳 = ceil(건수 ÷ 5)의 기대값),
   방문 뽑힐 무게 (visitors.weights: 쿨타임이 아닌 NPC 중 무게 비율), 라이벌이 다 자란 뒤 매주 ±rival_wobble (Company._wobble과 같은 정수 식).
@@ -37,7 +37,10 @@
   터보 전체 운임 fare_all (단가 × (1 + 노선 운임 + 전체 운임)), 도시 운임 downtown_fare (도시 노선만, 3장부터 뜸), 팁 확률 tip_chance,
   특수 (부품 등급 줄에서만·한 결과 1줄): 잭팟 = 배송마다 확률로 × jackpot_mult, 니트로 = 오버부스트 바퀴 배송 × (1 + 값),
   풀부스트 = 오버부스트 배수 + 값, 연쇄 배송 = 건너뛴 곳 다음 곳도 다시 판정 (Trip._places). "needs" 옵션(보관함)은 안 뜸.
-  페르소나(--persona)는 장거리를 안 고름 (장거리는 의뢰로 바뀔 예정). P2b는 평일에도 강화는 누름 (나머지는 주말에)
+  페르소나(--persona)는 장거리를 안 고름 (장거리는 의뢰로 바뀔 예정)
+  v11 C14: 상하차 = 능력치 + 큐브 상하차 합(잡옵 방향제 포함) 더하기, 합 ≥ trip.unload_zero_at(80%)이면 싣기·정차 0초 (Trip.unload_left·
+  unload_cut), 부품만의 옵션 가중치 setting.parts.<부품>.weights (사이드 스텝 상하차 20), 꺼 둔 수익 depot.night_rates 0.2~0.5.
+  안 켜는 날(켜 둔 0시간)은 어제 끈 때부터 이어서 꺼 둔 것 (창고 시간까지 남은 몫만). 페르소나 v2 A~E (PERSONAS, 판정 = A)
 
 계산식은 docs/PROTOTYPE_V3~V5.md "계산식" + PROTOTYPE_V6_BAL.md "바뀌는 규칙" + PROTOTYPE_V5B.md "정한 것" =
 scripts/core/trip.gd, economy.gd, enhance.gd, setting.gd, driver.gd, ability.gd, depot.gd, quest.gd, company.gd 와 같다.
@@ -89,7 +92,7 @@ special / rush / weekly / master / visitors / routes / contracts / depot_upgrade
                                                              + v7b: 장거리 ÷ 시내 시간당 (단가 배수·세팅별), 터보 장거리 속도 한 줄의 가치
        python -I -X utf8 tools/tune_sim.py --no-events      v9 주간 방문을 전부 놓치는 유저 (--no-hold: 방문 날까지 돈을 안 모음, 비교용)
        python -I -X utf8 tools/tune_sim.py --minigames      v11 C7 미니게임을 매번 다 (가장 잘) 하는 유저 (아래 "미니게임 규칙")
-       python -I -X utf8 tools/tune_sim.py --persona all --players 300   v11 C10 페르소나 표만 (p1·p2a·p2b·p3, p4 = 처음 2시간 목록. PERSONAS)
+       python -I -X utf8 tools/tune_sim.py --persona all --players 300   v11 C14 페르소나 v2 표만 (a~d, e = 처음 2시간·첫 주. PERSONAS, 판정 = A)
        python -I -X utf8 tools/tune_sim.py --first3h        v8a 첫 3시간(켜 둔 시간) "새로운 것"(퀘스트·업그레이드·업적) 표만
                                                              (1분마다 살펴봄, 최대 300명. 판정 시뮬과 같은 유저 규칙)
        (옵션: --players 1000  --seed 7)
@@ -274,6 +277,7 @@ class Bal:
         self.maint_rate = float(trip["maint_rate"])
         self.tip_base = float(trip["tip_base_chance"])
         self.tip_rate = float(trip["tip_rate"])
+        self.unload_zero_at = float(trip["unload_zero_at"])   # v11 C14 상하차 줄임 합이 이 이상이면 싣기·정차 0초
         # --- v6b: 대형·VIP, 급송, 주간 목표, 명장 ---
         sp = d["special"]
         self.special = {k: (int(sp[k]["unlock_star"]), float(sp[k]["pay_mult"]), float(sp[k]["share"])) for k in ("large", "vip")}
@@ -395,6 +399,7 @@ class Bal:
         self.unlock = {p: int(st_["parts"][p].get("unlock_star", 0)) for p in self.parts}
         self.unlock_stage = {p: self.stages.index(st_["parts"][p].get("unlock", "solo")) for p in self.parts}   # 타이어 = 1
         self.part_options = {p: list(st_["parts"][p]["options"]) for p in self.parts}
+        self.part_weights = {p: dict(st_["parts"][p].get("weights", {})) for p in self.parts}   # v11 C14 그 부품만의 가중치
         # 옵션 뽑기표 (Setting.option_chances(…, s, specials)): (부품, 등급, 회사 단계, 특수 허용) → (누적 가중치, 옵션 id).
         # 단계 전에는 "after" 옵션이 빠짐 (v9c), "needs" 옵션(보관함)은 늘 빠짐, 특수 허용이 아니면 특수도 빠짐 (v11 C13)
         self.draw_table = {}
@@ -408,7 +413,7 @@ class Bal:
                             if o["needs"] or (o["kind"] == "special" and not sp):
                                 continue
                             if stage >= o["after"] and (o["kind"] == "junk" or o["values"][g] != 0.0):
-                                s += o["weight"]
+                                s += float(self.part_weights[p].get(op, o["weight"]))
                                 cum.append(s)
                                 ids.append(op)
                         self.draw_table[(p, g, stage, sp)] = (cum, ids, s)
@@ -493,9 +498,14 @@ class Bal:
         fare = (tot or {}).get(self.route + "_fare", 0.0) + (tot or {}).get("fare_all", 0.0)
         return roundi(roundi(self.unit_price * (1.0 + fare) * (1.0 + (ab or {}).get("nego", 0.0)) * (1.0 + self.up["zone"])) * mult)
 
+    def unload_cut(self, tot, ab=None):
+        """Trip.unload_cut (v11 C14): 능력치 상하차 + 큐브 상하차 속도 합(잡옵 방향제 포함) 0~1"""
+        return min(1.0, max(0.0, (ab or {}).get("unload", 0.0) + tot.get("unload_speed", 0.0)))
+
     def unload_left(self, tot, ab=None):
-        """Trip.unload_left (v9): (1 − 능력치 상하차) × max(0, 1 − 큐브 상하차 속도 합). 큐브 줄끼리는 더하고 상한 없음"""
-        return (1.0 - (ab or {}).get("unload", 0.0)) * max(0.0, 1.0 - tot.get("unload_speed", 0.0))
+        """Trip.unload_left (v11 C14): 줄임 합 ≥ unload_zero_at이면 0 (싣기·정차 0초), 아니면 1 − 합"""
+        c = self.unload_cut(tot, ab)
+        return 0.0 if c >= self.unload_zero_at - 1e-9 else 1.0 - c
 
     def stop_seconds(self, ab=None, tot=None):
         """Trip._stop: 한 곳 정차 × 노선 stop_time_mult (v9b) × 상하차 남는 몫"""
@@ -1674,15 +1684,19 @@ class Player:
             self._set_bonus("")                          # 꺼둔 동안은 보너스·급송·특별 NPC 효과 없음
             self.visitor, self.ins_event, self.joined = "", "", False
             money, parcels, parcels0 = 0, 0, 0
+            # v11 C14 안 켜는 날(H = 0): 어제 끈 때부터 이어서 꺼 둔 것 → 창고 시간까지 남은 몫만 더 (보통 0)
+            prev = getattr(self, "away", 0.0)
+            self.away = prev + 24.0 if H <= 0 else 24.0 - H
+            off_h = self.away if H > 0 else max(0.0, min(self.away, self.cap_rate()[0]) - min(prev, self.cap_rate()[0]))
             for t in self.trucks:   # Trip.apply_offline: 트럭마다 (그 트럭 노선 숫자로) floor한 번 돈 → 직원 몫·세금 뗌
                 bt = self.bt(t)
-                g, n_t = bt.offline(t.star, t.tot, 24 - H, *self.cap_rate(), self._ab_of(t))
+                g, n_t = bt.offline(t.star, t.tot, off_h, *self.cap_rate(), self._ab_of(t))
                 money += bt.split(g, t.helper, self.stage)[2]
                 parcels += n_t
                 self.carry += n_t * b.drop_chance(self._ab_of(t))
                 if t is self.trucks[0]:
                     parcels0 = n_t
-            cg, cn = self._contract_offline(24 - H)   # 기업 계약 (Contract.offline)
+            cg, cn = self._contract_offline(off_h)   # 기업 계약 (Contract.offline)
             self.contract_gross += cg
             self._income(money + cn)
             self.off_earned += money + cn
@@ -2351,7 +2365,8 @@ def main():
     ap.add_argument("--no-helpers", action="store_true", help="v9b 보조 트럭을 안 사고 본차만 키우는 유저")
     ap.add_argument("--minigames", action="store_true", help="v11 C7 미니게임(짐 싣기·지름길·복권)을 매번 다 하는 유저")
     ap.add_argument("--first3h", action="store_true", help="v8a 첫 3시간(켜 둔 시간) 새로운 것 표만 (1분마다 살펴봄, 최대 300명)")
-    ap.add_argument("--persona", default=None, help="v11 C10 페르소나 표만 (쉼표로: p1,p2a,p2b,p3,p4 또는 all). 하나씩 돌림")
+    ap.add_argument("--persona", default=None, help="v11 C14 페르소나 표만 (쉼표로: a,b,c,d,e 또는 all). 하나씩 돌림 (D는 100명까지)")
+    ap.add_argument("--after-end", action="store_true", help="페르소나를 출시 엔딩 뒤에도 90일까지 (0초 닿는 때)")
     a = ap.parse_args()
     if a.hours is not None and not 0 < a.hours <= 24:
         ap.error("--hours 는 0보다 크고 24 이하")
@@ -2367,7 +2382,7 @@ def main():
         return
     names = {h: name for name, h in PLAYER_TYPES}
     if a.persona:
-        report_personas(b, list(PERSONAS) if a.persona == "all" else a.persona.split(","), a.players, a.seed)
+        report_personas(b, list(PERSONAS) if a.persona == "all" else a.persona.split(","), a.players, a.seed, a.after_end)
         return
     types = PLAYER_TYPES if a.hours is None else [(names.get(a.hours, "직접 정한 시간"), a.hours)]
     for label, hours in types:
@@ -2389,78 +2404,185 @@ def main():
               f"{light * HARD_DAY_RATIO:g}일 → {'맞음' if ok else '못 맞춤'}")
 
 
-# ---------------- v11 C10 페르소나 (지시서 v11 C10 [초안]: 사용자 설명을 숫자로) ----------------
-# hours = 요일(월~일)별 켜 둔 시간, step = 살펴보는 간격(시간), start = 그날 처음 살펴보는 켜 둔 시간, end = 끄기 1분 전에 한 번 더,
-# hold = 그 요일엔 돈을 안 씀 (켤 때·끌 때만 봄, 능력치·전화는 그대로), payback = 지금 살 수 있는 보조 트럭이 있으면 +18부터 강화를 멈추고 모음,
-# games = 미니게임을 다 하는 날의 몫 (1 = 매일, 0.5 = 반, "weekend" = 토·일만). 그 밖은 판정 유저 규칙 그대로
+# ---------------- v11 C14 페르소나 v2 (지시서 v11 C14 "페르소나 v2" [조율자 안]. C10 P1~P4를 바꿈) ----------------
+# week = 요일(월~일)별 켜 둔 시간 (cool이면 × 식는 열기: 1주차 1.0, 2~3주차 0.8, 그 뒤 0.65), hours(day) = 날마다 직접 (D·E),
+# skip = 안 켜는 날 뽑기 (주마다): "a" 평일마다 30% + 30%로 주말 하루, "b" 주 1일, "c" 주말 하루,
+# step = 살펴보는 간격(시간), end = 끄기 1분 전에 한 번 더, evening = 끄기 이만큼 전에 한 번 더 (C의 저녁 20분),
+# games = 미니게임을 하는 날의 몫, knows = 상하차 80% 규칙을 아는 때 ("start" / ("found", 창업 뒤 켜 둔 시간) / ("stage", 회사 단계)),
+#   알면 사이드 스텝 상하차 2줄을 다른 부품보다 먼저 노리고 (트럭마다, 내 트럭부터), 새 능력치 포인트는 상하차 → 협상 → 친절,
+# cheap = 볼 때마다 싼 것부터 (강화를 보조 트럭·창고·업그레이드보다 먼저), cube_evening = 큐브는 저녁에만 하루 이 번까지,
+# guided = 큐브는 할 일이 시킬 때만, payback = +18부터 강화를 멈추고 보조 트럭 값을 모음, hold = 방문 NPC 날까지 돈을 모음 (기본 True),
+# days = 이 날까지만 (E 첫 주). 큐브 고르기는 모두 "화면의 시간당 수익이 같거나 높으면 새 것" (판정 유저 규칙)
+COOL = [(7, 1.0), (21, 0.8), (10 ** 9, 0.65)]
 PERSONAS = {
-    "p1": {"name": "P1 대학생 (알바 주 3일)", "hours": [2, 4, 2, 4, 2, 4, 4], "step": 25 / 60, "end": True, "games": 0.5},
-    "p2a": {"name": "P2a 직장인 (켜 두고 출근)", "hours": [20] * 7, "step": 10 / 60, "start": 19.0, "games": 0.0},
-    "p2b": {"name": "P2b 직장인 (주말 몰아서)", "hours": [1, 1, 1, 1, 1, 5, 5], "step": 0.5, "end": True, "hold": [1, 1, 1, 1, 1, 0, 0],
-            "games": "weekend"},
-    "p3": {"name": "P3 게이머", "hours": [10] * 7, "step": 5 / 60, "payback": True, "games": 1.0},
-    "p4": {"name": "P4 스트리머 (방송 2시간 + 다음 날 1시간)", "hours": [2, 1, 0, 0, 0, 0, 0], "step": 1 / 60, "games": 1.0, "days": 2},
+    "a": {"name": "A 퇴근 후 직장인 (판정 기준)", "week": [2, 2, 2, 2, 2, 4.5, 4.5], "cool": True, "skip": "a",
+          "step": 40 / 60, "end": True, "games": 1 / 3, "knows": ("found", 15.0)},
+    "b": {"name": "B 대학생", "week": [1.5, 3.5, 1.5, 3.5, 1.5, 5, 5], "cool": True, "skip": "b",
+          "step": 25 / 60, "games": 0.5, "knows": ("found", 0.0)},
+    "c": {"name": "C 종일 켜 두는 재택", "week": [9, 9, 9, 9, 9, 3, 3], "cool": True, "skip": "c",
+          "step": 1.5, "evening": 20 / 60, "end": True, "games": 0.0, "knows": ("stage", 2), "cheap": True, "cube_evening": 5, "hold": False},
+    "d": {"name": "D 효율 게이머", "hours": lambda day: 8.0 if day <= 7 else 5.0,
+          "step": 7.5 / 60, "games": 1.0, "knows": ("start",), "payback": True},
+    "e": {"name": "E 찍먹", "hours": lambda day: {1: 1.5, 2: 0.0, 3: 1.0}.get(day, 1.0 if (day - 4) % 7 in (0, 2, 4) else 0.0),
+          "step": 10 / 60, "games": 0.0, "knows": None, "guided": True, "hold": False, "days": 7},
 }
-P4_MARKS = ["첫 강화 성공 (+1)", "첫 세팅 돌리기", "첫 퍼짐", "+5", "+10"]
+JUDGE_PERSONA = {"창업": (8.0, 12.0), "주택가 1위": (35.0, 45.0), "도시 1위": (70.0, 85.0)}   # A 판정 (켜 둔 시간 중앙값)
+FIRST_MARKS = ["첫 강화 성공 (+1)", "첫 세팅 돌리기", "첫 퍼짐", "+5", "+10", "창업 (= 주택가 진입)"]
+GUIDED_KINDS = ("setting_rolls", "setting_grade", "part_rolled")
+UL = "unload_speed"
+
+
+def n_unload(t):
+    return sum(1 for line in t.parts["side_step"]["lines"] if (line[0] if isinstance(line, tuple) else line) == UL)
 
 
 class PersonaPlayer(Player):
-    """Player + 페르소나 하루 (켜 둔 시간·살펴보는 때·돈 쓰는 법·미니게임 날). 나머지는 판정 유저 그대로"""
+    """Player + 페르소나 하루 (켜 둔 시간·안 켜는 날·살펴보는 때·아는 정도·돈 쓰는 법·미니게임 날). 나머지는 판정 유저 그대로"""
     persona = None
+    after_end = False   # True면 출시 엔딩 뒤에도 SIM_DAYS까지 (0초 닿는 때를 잼)
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
-        self.marks = {}   # P4 이름 → 켜 둔 분
-        self.truck_h = 0.0   # 켜 둔 트럭·시간 합 (엔딩까지)
-        self.long_h = 0.0    # 그중 장거리 (노선은 자동 그대로)
+        self.marks = {}       # 처음 일어난 일 → (켜 둔 분, 날)
+        self.skip_days = set()
+        self.knows = False
+        self.zero_at = None   # 내 트럭 싣기·정차 0초가 된 (켜 둔 시간, 날)
+        self.end_engine = None
+        self.cube_today = 0
+        self.h_now = 0.0
+        self.hold = self._cfg("hold", True) and self.hold
+        self._learn()
 
     def _cfg(self, key, default=None):
         return PERSONAS[self.persona].get(key, default)
 
-    def _hold(self):
-        h = self._cfg("hold")
-        return bool(h and h[self.weekday])
-
     def day_hours(self, day):
-        self.H = float(self._cfg("hours")[(day - 1) % 7])
-        g = self._cfg("games", 0.0)
-        self.games = (self.weekday >= 5) if g == "weekend" else (self.rng.random() < g)
-        return self.H
-
-    def first_look(self, H):
-        return self._cfg("start", 0.0)
+        wd = (day - 1) % 7
+        if wd == 0:   # 새 주: 안 켜는 날 뽑기
+            kind, r = self._cfg("skip"), self.rng
+            if kind == "a":
+                self.skip_days = {d for d in range(5) if r.random() < 0.3} | ({r.choice([5, 6])} if r.random() < 0.3 else set())
+            elif kind == "b":
+                self.skip_days = {r.randrange(7)}
+            elif kind == "c":
+                self.skip_days = {r.choice([5, 6])}
+        fn = self._cfg("hours")
+        if fn is not None:
+            H = fn(day)
+        else:
+            H = 0.0 if wd in self.skip_days else float(self._cfg("week")[wd])
+            if self._cfg("cool"):
+                H *= next(f for last, f in COOL if day <= last)
+        self.H = H
+        self.games = self.rng.random() < self._cfg("games", 0.0)
+        self.cube_today = 0
+        return H
 
     def finished(self):
-        return self.rank1_day is not None
+        return (self.rank1_day is not None and not self.after_end) or self.t_day + 1 >= self._cfg("days", SIM_DAYS)
 
     def look_after(self, h, w, H, chk):
-        end = H - 1.0 / 60.0
         step = self._cfg("step")
         # 정해진 칸마다 보는데, 다음 살 것까지(w) 사이 칸은 볼 게 없어 건너뜀 (결과 같음, 빠름)
-        nh = math.inf if self._hold() or w == math.inf else h + step * max(1, math.ceil(w / step - 1e-9))
-        if self._cfg("end") and h < end:
-            nh = min(nh, end)
+        nh = math.inf if w == math.inf else h + step * max(1, math.ceil(w / step - 1e-9))
+        ev = self._cfg("evening")
+        if ev and h < H - ev - 1e-9:
+            nh = min(nh, H - ev)
+        if self._cfg("end") and h < H - 1.0 / 60.0 - 1e-9:
+            nh = min(nh, H - 1.0 / 60.0)
         return nh
 
     def _can_long(self, t):
         return False   # v11 C13: 페르소나는 장거리를 안 고름 (장거리는 가끔 오는 의뢰로 바뀔 예정)
 
+    def _learn(self):
+        """상하차 80% 규칙을 알게 되는 때: 그 뒤 새 능력치 포인트는 상하차 → 협상 → 친절"""
+        k = self._cfg("knows")
+        if self.knows or k is None:
+            return
+        if (k[0] == "start" or (k[0] == "found" and self.found_on is not None and self.on_hours >= self.found_on + k[1] - 1e-9)
+                or (k[0] == "stage" and self.stage >= k[1])):
+            self.knows = True
+            self.build = BUILDS["speed"][1]
+            self._assign_points()
+
     def act(self, day):
-        if self._hold():   # 평일: 강화만 누르고 나머지 돈은 모음 (v11 C13 "P2b 첫날부터 강화는". 할 일 보상·계약은 그대로 들어옴)
-            self._sign()
-            self._quests()
-            self._enhance(day)
-            self._quests()
+        self.h_now = (day - math.floor(day)) * 24.0
+        self._learn()
+        if self._cfg("cheap"):   # 싼 것부터: 강화(한 번 값이 쌈)를 보조 트럭·창고·업그레이드보다 먼저
+            while True:
+                self._sign()
+                self._quests()
+                self._buy_for_quest()
+                self._found()
+                self._chapter_check()
+                self._enhance(day)
+                self._buy_helpers()
+                self._settings()
+                self._buy_depot()
+                self._buy_ups()
+                self._buy_wraps()
+                self._pick_routes()
+                self._achievements()
+                if not self._quests():
+                    break
         else:
             super().act(day)
-        self._p4_marks()
+        self._watch()
 
     def _earn(self, hours):
-        if self.rank1_day is None:
-            self.truck_h += hours * len(self.trucks)
-            self.long_h += hours * sum(1 for t in self.trucks if t.route == "long")
         super()._earn(hours)
-        self._p4_marks()
+        self._learn()
+        self._watch()
+
+    def _watch(self):
+        m, d = self.on_hours * 60.0, self.t_day
+        for name, ok in (("첫 강화 성공 (+1)", self.best >= 1), ("첫 세팅 돌리기", self.rolls >= 1), ("첫 퍼짐", self.destroys >= 1),
+                         ("+5", self.best >= 5), ("+10", self.best >= 10), ("창업 (= 주택가 진입)", self.stage >= 1)):
+            if ok and name not in self.marks:
+                self.marks[name] = (m, d)
+        t = self.trucks[0]
+        if self.zero_at is None and self.bt(t).unload_left(t.tot, self._ab_of(t)) <= 0.0:
+            self.zero_at = (self.on_hours, self.t_day)
+        if self.end_engine is None and self.ch_first.get(3):
+            self.end_engine = self.engine_share()
+
+    def engine_share(self):
+        """모든 트럭 단계를 +0으로 돌리면 잃는 시간당 내 돈 몫 (큐브·능력치는 그대로)"""
+        tot = self.hourly_net_all()
+        lost = sum(self.bt(x).hourly(x.star, x.tot, self._ab_of(x), (x.helper, self.stage))
+                   - self.bt(x).hourly(0, x.tot, self._ab_of(x), (x.helper, self.stage)) for x in self.trucks)
+        return lost / tot if tot > 0 else 0.0
+
+    def _roll_part(self):
+        if self.knows:   # 사이드 스텝 상하차를 먼저 노림 (트럭마다, 내 트럭부터, 2줄까지)
+            for t in self.trucks:
+                if self._open(t, "side_step") and n_unload(t) < min(2, self.b.lines_by_grade[t.parts["side_step"]["grade"]]):
+                    return t, "side_step"
+        return super()._roll_part()
+
+    def _settings(self):
+        cap = self._cfg("cube_evening")
+        if cap is not None and (self.h_now < self.H - self._cfg("evening") - 1e-9 or self.cube_today >= cap):
+            return
+        if self._cfg("guided"):   # 할 일이 시킬 때만, 그 할 일이 끝날 때까지
+            while self.quest_index < len(self.b.quests) and self.b.quests[self.quest_index]["kind"] in GUIDED_KINDS:
+                q = self.b.quests[self.quest_index]
+                tp = super()._roll_part()
+                if self._quest_value(q) >= q["target"] or tp is None or self.set_money < self.b.roll_cost_now(tp[0].parts[tp[1]]["grade"]):
+                    return
+                self._roll(*tp)
+                self._quests()
+            return
+        if cap is None:
+            super()._settings()
+            return
+        while self.cube_today < cap:
+            tp = self._roll_part()
+            if tp is None or self.set_money < self.b.roll_cost_now(tp[0].parts[tp[1]]["grade"]):
+                return
+            self._roll(*tp)
+            self.cube_today += 1
 
     def _enhance(self, day):
         t = self._enhance_target()
@@ -2468,61 +2590,83 @@ class PersonaPlayer(Player):
             return   # 보조 트럭 값을 모음 (본전 짧은 것부터)
         super()._enhance(day)
 
-    def _p4_marks(self):
-        m = self.on_hours * 60.0
-        for name, ok in (("첫 강화 성공 (+1)", self.best >= 1), ("첫 세팅 돌리기", self.rolls >= 1), ("첫 퍼짐", self.destroys >= 1),
-                         ("+5", self.best >= 5), ("+10", self.best >= 10)):
-            if ok and name not in self.marks:
-                self.marks[name] = m
 
-
-def report_persona(b, key, n, seed):
-    """C10 표 한 줄 묶음: 창업·주택가 1위·도시 1위가 며칠째·켜 둔 몇 시간, 꺼 둔 동안 몫, 장 안 가장 긴 살 게 없는 구간 (P4는 처음 2시간 목록)"""
-    cfg = PERSONAS[key]
-    PersonaPlayer.persona = key
+def run_persona(b, key, n, seed, after_end=False):
+    PersonaPlayer.persona, PersonaPlayer.after_end = key, after_end
     master = random.Random(seed)
-    days = cfg.get("days", SIM_DAYS)
-    ps = [PersonaPlayer(b, float(cfg["hours"][0]), random.Random(master.random()), True).run(days) for _ in range(n)]
-    print(f"\n■ {cfg['name']} ({key}): 요일별 켜 둠 {cfg['hours']}시간, {cfg['step'] * 60:g}분마다 살펴봄"
-          + (f", {cfg['start']:g}시간째부터" if "start" in cfg else "") + (", 끄기 직전 한 번" if cfg.get("end") else "")
-          + (", 평일엔 강화만" if "hold" in cfg else "") + (", 보조 트럭 먼저 (+18에서 멈춤)" if cfg.get("payback") else "")
-          + f", 미니게임 {cfg.get('games')}, {n}명 seed {seed}, {days}일까지")
-    if key == "p4":
-        print("  처음 2시간 안에 일어나는 일 (켜 둔 분 중앙값 [10%~90%], 일어난 비율):")
-        for name in P4_MARKS:
-            got = [p.marks[name] for p in ps if name in p.marks and p.marks[name] <= 120.0]
-            print(f"    {name}: " + (f"{st.median(got):.0f}분 [{pct(got, 0.1):.0f} ~ {pct(got, 0.9):.0f}], {len(got) / n * 100:.0f}%" if got else "2시간 안에 없음"))
-        print("    첫 미니게임: 짐 싣기는 켜자마자 (시뮬은 평균으로만 셈), 지름길은 첫 급송 전화 때, 복권은 부품상 방문 날")
-        return None
-    report_chapters(b, ps, JUDGE_HOURS + 999.0)   # 판정 표시 없이 (참고 줄)
+    days = PERSONAS[key].get("days", SIM_DAYS)
+    return [PersonaPlayer(b, 0.0, random.Random(master.random()), True).run(days) for _ in range(n)]
+
+
+def persona_rows(ps):
+    """유저 묶음 → 표 칸 (켜 둔 시간·날 중앙값 [10~90%], 장마다 머문 시간, 0초, 엔진 몫, 살 게 없는 구간)"""
+    n = len(ps)
     out = {}
     for name, ch in (("창업", 1), ("주택가 1위", 2), ("도시 1위", 3)):
         at = [((p.found_on, p.agency_day) if p.found_on is not None else None) if ch == 1 else p.ch_first.get(ch) for p in ps]
         hrs = [math.inf if x is None else x[0] for x in at]
         dys = [math.inf if x is None else int(x[1]) + 1 for x in at]
-        out[name] = (pct(dys, 0.5), pct(hrs, 0.5), sum(1 for x in at if x) / n)
+        out[name] = (pct(hrs, 0.5), pct(hrs, 0.1), pct(hrs, 0.9), pct(dys, 0.5), sum(1 for x in at if x) / n)
+
+    def dwell(p):
+        a = (p.found_on, p.agency_day) if p.found_on is not None else None
+        s2, s3 = p.ch_first.get(2), p.ch_first.get(3)
+        h = [a[0] if a else math.inf, s2[0] - a[0] if a and s2 else math.inf, s3[0] - s2[0] if s2 and s3 else math.inf]
+        d = [a[1] if a else math.inf, s2[1] - a[1] if a and s2 else math.inf, s3[1] - s2[1] if s2 and s3 else math.inf]
+        return h, d
+    dw = [dwell(p) for p in ps]
+    out["dwell"] = [(pct([x[0][k] for x in dw], 0.5), pct([x[0][k] for x in dw], 0.1), pct([x[0][k] for x in dw], 0.9),
+                     pct([x[1][k] for x in dw], 0.5), pct([x[1][k] for x in dw], 0.1)) for k in range(3)]
+    z = [p.zero_at for p in ps]
+    out["zero"] = (pct([x[0] if x else math.inf for x in z], 0.5), pct([int(x[1]) + 1 if x else math.inf for x in z], 0.5),
+                   sum(1 for x in z if x) / n, sum(1 for p in ps if p.zero_at and p.ch_first.get(3) and p.zero_at[0] < p.ch_first[3][0]) / n)
+    eng = [p.end_engine for p in ps if p.end_engine is not None]
+    out["engine"] = st.median(eng) if eng else math.nan
+    gap = lambda p, ch: max([w for h, w, c in p.waits if c == ch and 10.0 / 60.0 < w < math.inf] or [0.0]) * 60.0
+    out["wait"] = (st.median(gap(p, 2) for p in ps), st.median(gap(p, 3) for p in ps))
     offs = [p.off_share_end if p.off_share_end is not None else p.off_earned / max(p.all_earned, 1.0) for p in ps]
-    longest = [max([w for h, w, c in p.waits if c >= 2 and 10.0 / 60.0 < w < math.inf] or [0.0]) * 60.0 for p in ps]
-    longs = [p.long_h / p.truck_h if p.truck_h > 0 else 0.0 for p in ps]
-    print(f"  꺼 둔 동안 번 돈의 몫 (도시 1위까지, 못 가면 {days}일까지) 중앙값 {st.median(offs) * 100:.0f}%, "
-          f"2·3장 안 가장 긴 살 게 없는 구간 중앙값 {st.median(longest):.0f}분, "
-          f"켜 둔 트럭·시간 중 장거리 몫 중앙값 {st.median(longs) * 100:.0f}% [{pct(longs, 0.1) * 100:.0f}~{pct(longs, 0.9) * 100:.0f}%] (노선 자동)")
-    out["long"] = st.median(longs)
     out["off"] = st.median(offs)
-    out["wait"] = st.median(longest)
+    out["on"] = st.median(p.on_hours / max(p.t_day, 1e-9) for p in ps)   # 하루 평균 켜 둔 시간 (안 켜는 날 포함)
     return out
 
 
-def report_personas(b, keys, n, seed):
-    rows = {k: report_persona(b, k, n, seed) for k in keys}
-    print("\n■ C10 페르소나 표 (중앙값: 며칠째 · 켜 둔 시간. '못 감' = %d일 안에 못 함)" % SIM_DAYS)
-    fmt = lambda d, h: "못 감" if d == math.inf else f"{d:g}일째 · {h:.0f}시간"
-    print("  유저 | 창업 | 주택가 1위 | 도시 1위 | 꺼 둔 동안 몫 | 가장 긴 살 게 없는 구간 | 장거리 몫 (켜 둔 트럭·시간, 노선 자동)")
-    for k, r in rows.items():
-        if r is None:
-            continue
-        print(f"  {PERSONAS[k]['name']} | {fmt(*r['창업'][:2])} | {fmt(*r['주택가 1위'][:2])} | {fmt(*r['도시 1위'][:2])} | "
-              f"{r['off'] * 100:.0f}% | {r['wait']:.0f}분 | {r['long'] * 100:.0f}%")
+def report_persona(b, key, n, seed, after_end=False):
+    cfg = PERSONAS[key]
+    ps = run_persona(b, key, n, seed, after_end)
+    print(f"\n■ {cfg['name']} ({key}) {n}명 seed {seed}, {cfg.get('days', SIM_DAYS)}일까지{', 엔딩 뒤에도' if after_end else ' (도시 1위에서 멈춤)'}")
+    if key == "e":
+        print("  처음 일어나는 일 (켜 둔 분 중앙값 [10%~90%] · 며칠째, 일어난 비율):")
+        for name in FIRST_MARKS:
+            got = [p.marks[name] for p in ps if name in p.marks]
+            print(f"    {name}: " + (f"{st.median(x[0] for x in got):.0f}분 [{pct([x[0] for x in got], 0.1):.0f} ~ {pct([x[0] for x in got], 0.9):.0f}] · "
+                                    f"{st.median(int(x[1]) + 1 for x in got):g}일째, {len(got) / n * 100:.0f}%" if got else "첫 주 안에 없음"))
+        two = [sum(1 for v in p.marks.values() if v[0] <= 120.0) for p in ps]
+        print(f"    처음 2시간 안에 일어난 일 수 중앙값 {st.median(two):g}개 / {len(FIRST_MARKS)}")
+        print(f"    1주 뒤: 켜 둔 {st.median(p.on_hours for p in ps):.1f}시간, 내 트럭 +{st.median(p.star for p in ps):g} "
+              f"[{pct([p.star for p in ps], 0.1):g} ~ {pct([p.star for p in ps], 0.9):g}], 창업 {sum(1 for p in ps if p.stage >= 1) / n * 100:.0f}%, "
+              f"돌리기 {st.median(p.rolls for p in ps):g}번, 시간당 내 돈 {won(st.median(p.hourly_net_all() for p in ps))}")
+        return None
+    r = persona_rows(ps)
+    fh = lambda x: "못 감" if x == math.inf else f"{x:.1f}h"
+    fd = lambda x: "못 감" if x == math.inf else f"{x:g}일째"
+    for name in ("창업", "주택가 1위", "도시 1위"):
+        m, lo, hi, d, reach = r[name]
+        judge = JUDGE_PERSONA.get(name) if key == "a" else None
+        print(f"  {name}: {fh(m)} [{fh(lo)} ~ {fh(hi)}] · {fd(d)}, 닿은 {reach * 100:.0f}%"
+              + (f" | 목표 {judge[0]:g}~{judge[1]:g}h {'✔' if judge[0] <= m <= judge[1] else '✘'}" if judge else ""))
+    cells = [f"{nm} {fh(h)} [{fh(lo)} ~ {fh(hi)}] · {d:.1f}일 (하위 10% {d10:.1f}일)" for nm, (h, lo, hi, d, d10) in zip(("시골", "주택가", "도시"), r["dwell"])]
+    print("  장마다 머문 시간 (켜 둔 · 날): " + " | ".join(cells))
+    zh, zd, zr, zb = r["zero"]
+    print(f"  0초 (합 {b.unload_zero_at * 100:g}%): 켜 둔 {fh(zh)} · {fd(zd)}, {'90일' if after_end else '엔딩까지'} 안 닿은 {zr * 100:.0f}% "
+          f"(엔딩 전에 닿은 {zb * 100:.0f}%) | 엔진 몫 (엔딩 때, 모든 트럭 +0이면 잃는 몫) {r['engine'] * 100:.0f}%")
+    print(f"  가장 긴 살 게 없는 구간 중앙값: 2장 {r['wait'][0]:.0f}분 · 3장 {r['wait'][1]:.0f}분 | 꺼 둔 동안 번 돈 몫 {r['off'] * 100:.0f}% | "
+          f"하루 평균 켜 둔 {r['on']:.2f}시간")
+    return r
+
+
+def report_personas(b, keys, n, seed, after_end=False):
+    for k in keys:
+        report_persona(b, k, 100 if k == "d" and n > 100 else n, seed, after_end)   # D는 오래 걸려 100명
 
 
 if __name__ == "__main__":

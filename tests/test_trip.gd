@@ -33,6 +33,7 @@ func _pinned_dict() -> Dictionary:
 	d["setting"]["options"]["cargo"]["values"] = [0.05, 0.08, 0.12, 0.2, 0.3]
 	d["setting"]["options"]["fuel_cut"]["values"] = [0.1, 0.2, 0.3, 0.45, 0.6]
 	d["weekly"]["reward_hours"] = 0
+	d["depot"]["night_rates"] = [0.5, 0.6, 0.7, 0.8]   # 꺼둔 동안 손 계산 (× 0.5)이 v11 C14 json(0.2~0.5)과 상관없게
 	return d
 
 
@@ -295,7 +296,7 @@ func test_offline_spare_carry() -> void:
 	check_near(s.spare_drop_carry, 0.028, 1e-9, "10번 뒤 소수 나머지")
 
 	# 확률 0.01: 514 × 0.01 = 5.14 → 5개, 나머지 0.14 → 다음에 10.28 → 5개, 나머지 0.28
-	var d := real_balance_dict()
+	var d := _pinned_dict()
 	d["trip"]["unit_price"] = 100
 	d["trip"]["base_cargo"] = 5
 	d["trip"]["stop_seconds"] = 2
