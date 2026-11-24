@@ -5,6 +5,7 @@ extends RefCounted
 
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Minigame = preload("res://scripts/core/minigame.gd")
+const LongJob = preload("res://scripts/core/long_job.gd")
 
 
 ## 마을 건물을 눌러 그 건물 화면으로 ("car_center" / "tuning" / "wrap" / "depot" / "office"). 지금 어느 화면이든. 잡담은 넘김 (U9)
@@ -105,6 +106,33 @@ static func key(tree: SceneTree, code: Key) -> void:
 static func frames(tree: SceneTree, n: int) -> void:
 	for i in n:
 		await tree.process_frame
+
+
+## v11 U25 준비: 장거리 의뢰 전화가 울릴 때까지 켜 둔 시간을 돌림 (LongJob.tick을 벨 시간의 1/4씩 끊어서, 길어야 every_hours 최대까지).
+## 온 알림은 main이 프레임마다 하듯 _show_events로. 울리면 true (C15 껍데기는 전화가 안 와서 false)
+static func ring_long(m: Node) -> bool:
+	var b = m.balance
+	var step: float = b.long_ring_seconds / 4.0
+	var t := 0.0
+	while not LongJob.ringing(m.state) and t <= b.long_every_max_hours * 3600.0 + step:
+		m._show_events(LongJob.tick(m.state, b, step, m.rng))
+		t += step
+	return LongJob.ringing(m.state)
+
+
+## v11 U25: 장거리 의뢰를 받은 상태로. 벨이 울리게 한 뒤 진짜 클릭 (전화 아이콘 → 묻는 창 [받기]). 운전·마을·작은 창에서 부름
+## (가게 화면은 전화 아이콘이 없음). 의뢰가 시작됐으면 true. 내 트럭은 다음 바퀴부터 장거리
+static func take_long(tree: SceneTree, m: Node) -> bool:
+	if not ring_long(m):
+		return false
+	await frames(tree, 2)
+	click(tree, m.town.rush_button.get_global_rect().get_center())
+	await frames(tree, 3)
+	if not m.ask.visible:
+		return false
+	click(tree, m.ask.yes_button.get_global_rect().get_center())
+	await frames(tree, 2)
+	return LongJob.active(m.state)
 
 
 ## v11 미니게임 (check_minigame·record_drive): 짐 싣기 판을 딱 채우는 자리 { 조각 번호: 왼쪽 위 칸 } (돌리기 없음).

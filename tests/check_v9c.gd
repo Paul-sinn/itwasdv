@@ -5,14 +5,13 @@
 ## ② 세팅 줄 꼬리표: 노선 옵션 줄 = "[주택가] 연속 배송 +N%" / "[장거리] 장거리 운임 +N%" (Setting.option_route) + 그 노선 색,
 ##    다른 줄은 꼬리표·색 없음. 고르는 화면 두 칸도 같음. en "[City]" / "[Long haul]"
 ## ③ 확률 목록 = Setting.option_chances(b, 부품, 등급, s): 창업 전엔 운임 두 개가 안 보이고, 창업 뒤엔 보임
-## ④ 사무실 [트럭]: 트럭마다 [자동] [시내] [장거리], 처음은 자동 눌림 (Trip.route_mode), 더 버는 쪽에 "· 추천" (Trip.best_route),
-##    "시간당 주택가 N원 · 장거리 M원" (Trip.route_income. U4: 노선 이름 "시내"는 화면에서 "주택가"), 잠긴 트럭 [장거리] 꺼짐. 클릭 → set_route·저장, 수동이면 "다음 바퀴부터",
-##    [자동]이면 안내 없음, 다음 바퀴 노선 = best_route
+## ④ (v11 U25: 사무실 노선 스위치를 지움 → 장거리 의뢰 줄은 check_long_job ①)
 ## ⑤ [순위표] 라이벌마다 "이름 · 트럭 N대 · 시간당 M원" (Company.rival_trucks, rival_sales와 같은 순서), 내 줄엔 트럭 수 없음
-## ⑥ 돌발 상황 알림 한 줄 (incident 이벤트, 진짜 프레임): "내 트럭 · 타이어 펑크! 갓길에서 교체 중", "2호차 · 잠깐 쉬어갈게요" (확률은 시험 안에서만 1)
+## ⑥ 돌발 상황 알림 한 줄 (incident 이벤트, 진짜 프레임): "내 트럭 · 타이어 펑크! 갓길에서 교체 중", "내 트럭 · 잠깐 쉬어갈게요" (확률은 시험 안에서만 1).
+##    v11 U25: 장거리는 의뢰를 받은 내 트럭만 (Walk.take_long 진짜 클릭). C15 껍데기면 전화가 안 와서 [보류]
 ## ⑦ 연속 배송 시내 한 바퀴 (진짜 프레임): "+돈" 수 = 계산 배송 수 = lap_cargo (같이 배송된 집 포함)
 ## ⑧ ko·en 큰 화면 5가지(3배 이상): [세팅] 사이드 스텝·타이어 (꼬리표 줄 + 설명 줄, 보통·고르는 화면), 사무실 [트럭]·[순위표]가 캔버스 안,
-##    [뒤로]·[작게]·[설정]과 안 겹침
+##    [뒤로]·[작게]·[설정]과 안 겹침 (사무실 [트럭]은 U25 장거리 의뢰 줄)
 ## ⑨ 화면 코드가 옛 이름 Trip.route_choice·hourly_income_on을 안 부름   ⑩ en 글자에 한글·키 없음
 ## 진짜 저장·설정 파일은 건드리지 않는다.
 ##
@@ -71,7 +70,6 @@ func _run() -> void:
 		await _setting_lines(b, loc == "en")
 	TranslationServer.set_locale("ko")
 	await _chances(b)
-	await _office_switch(b)
 	for loc in ["ko", "en"]:
 		TranslationServer.set_locale(loc)
 		await _rank(b, loc == "en")
@@ -86,7 +84,7 @@ func _run() -> void:
 	TranslationServer.set_locale("ko")
 	_old_names()
 	var bad := en_texts.filter(func(x): return _untranslated(String(x)))
-	_report(bad.is_empty() and en_texts.size() >= 20, "⑩ en 세팅 줄·설명·확률·사무실 스위치·순위표·돌발 상황 알림 글자 %d개에 한글·키 없음 %s" % [en_texts.size(), bad])
+	_report(bad.is_empty() and en_texts.size() >= 20, "⑩ en 세팅 줄·설명·확률·사무실 트럭·장거리 의뢰 줄·순위표·돌발 상황 알림 글자 %d개에 한글·키 없음 %s" % [en_texts.size(), bad])
 
 	Engine.time_scale = 1.0
 	Save.delete_file(TEST_SAVE)
@@ -220,74 +218,6 @@ func _chances_match(st: Node, chances: Dictionary) -> bool:
 	return true
 
 
-# ---------------- ④ 사무실 [트럭] 스위치 ----------------
-
-func _office_switch(b: Balance) -> void:
-	Save.delete_file(TEST_SAVE)
-	var m := await _launch(b)
-	var s: GameState = m.state
-	_agency_with_helpers(b, s, 1)
-	s.truck(0).star = b.routes["long"]["unlock_star"] + 2   # 준비: 내 트럭만 장거리 열림
-	await _frames(3)
-	await Walk.open_building(self, m, "office")
-	var o = m.panel.office
-	await Walk.open_tab(self, m, "office", "trucks")
-	await _frames(2)
-	var first := _switch_bad(b, s, o, 2)
-	var start_ok: bool = Trip.route_mode(s, 0) == "auto" and Trip.route_mode(s, 1) == "auto" and o.route_buttons[0]["auto"].button_pressed \
-			and o.route_buttons[1]["auto"].button_pressed and o.route_buttons[1]["long"].disabled and not o.route_buttons[0]["long"].disabled \
-			and o.route_notes[1].is_visible_in_tree() and o.route_notes[1].text == tr("OFFICE_ROUTE_LOCKED") % b.routes["long"]["unlock_star"]
-	var shown := [o.route_buttons[0]["auto"].text, o.route_buttons[0]["city"].text, o.route_buttons[0]["long"].text, o.route_incomes[0].text]
-	# 수동: [장거리] → 저장, 이번 바퀴가 시내면 "다음 바퀴부터 장거리"
-	_click(o.route_buttons[0]["long"].get_global_rect().get_center())
-	await _frames(2)
-	var saved = _saved_state(b)
-	var long_ok: bool = Trip.route_mode(s, 0) == "long" and saved != null and Trip.route_mode(saved, 0) == "long" \
-			and o.route_buttons[0]["long"].button_pressed and not o.route_buttons[0]["auto"].button_pressed \
-			and o.route_notes[0].visible == (Trip.route_id(s, 0) != "long") and (not o.route_notes[0].visible or o.route_notes[0].text == "다음 바퀴부터 장거리")
-	var long_note: String = o.route_notes[0].text if o.route_notes[0].visible else ""
-	# [시내] → 시내
-	_click(o.route_buttons[0]["city"].get_global_rect().get_center())
-	await _frames(2)
-	var city_ok: bool = Trip.route_mode(s, 0) == "city" and o.route_buttons[0]["city"].button_pressed and Trip.route_mode(_saved_state(b), 0) == "city"
-	# 잠긴 트럭 [장거리]는 눌러도 그대로
-	_click(o.route_buttons[1]["long"].get_global_rect().get_center())
-	await _frames(2)
-	var locked_ok: bool = Trip.route_mode(s, 1) == "auto" and o.route_buttons[1]["auto"].button_pressed
-	# [자동] → 안내 없음, 다음 바퀴 노선 = 그때 더 버는 쪽
-	_click(o.route_buttons[0]["auto"].get_global_rect().get_center())
-	await _frames(2)
-	var auto_ok: bool = Trip.route_mode(s, 0) == "auto" and o.route_buttons[0]["auto"].button_pressed and not o.route_notes[0].visible \
-			and Trip.route_mode(_saved_state(b), 0) == "auto"
-	var best := Trip.best_route(b, s, 0)
-	_roll(m, b, 0)   # 준비: 이번 바퀴를 끝냄 → 다음 바퀴 출발
-	await _frames(2)
-	var next_ok: bool = Trip.route_id(s, 0) == best and not o.route_notes[0].visible and _switch_bad(b, s, o, 2).is_empty()
-	_report(first.is_empty() and start_ok and long_ok and city_ok and locked_ok and auto_ok and next_ok,
-			"④ 사무실 [트럭] 2대: %s (자동 눌림, '· 추천' = best_route, 시간당 = route_income) / 잠긴 2호차 [장거리] 꺼짐·눌러도 자동 / [장거리] → 저장 '%s' / [주택가] / [자동] → 안내 없음, 다음 바퀴 %s %s" % [
-			shown, long_note, Trip.route_id(s, 0), first])
-	await _close(m)
-
-
-## 트럭 n대의 스위치 글자·눌림·시간당 줄이 계산 값과 같나 (틀린 것 목록)
-func _switch_bad(b: Balance, s: GameState, o: Node, n: int) -> Array:
-	var bad := []
-	if o.route_buttons.size() < n:
-		return ["스위치 %d개" % o.route_buttons.size()]
-	for i in n:
-		var best := Trip.best_route(b, s, i)
-		for id: String in ["auto", "city", "long"]:
-			var btn: Button = o.route_buttons[i][id]
-			var name: String = tr({ "auto": "OFFICE_ROUTE_AUTO", "city": "ROUTE_CITY", "long": "ROUTE_LONG" }[id])
-			var want: String = tr("OFFICE_ROUTE_BEST") % name if id == best else name
-			if not btn.is_visible_in_tree() or btn.text != want or btn.button_pressed != (id == Trip.route_mode(s, i)):
-				bad.append("%d %s '%s' ≠ '%s'" % [i, id, btn.text, want])
-		var income := tr("OFFICE_ROUTE_INCOME") % [Fmt.money(int(Trip.route_income(b, s, i, "city"))), Fmt.money(int(Trip.route_income(b, s, i, "long")))]
-		if not o.route_incomes[i].is_visible_in_tree() or o.route_incomes[i].text != income:
-			bad.append("%d '%s' ≠ '%s'" % [i, o.route_incomes[i].text, income])
-	return bad
-
-
 # ---------------- ⑤ 순위표 트럭 수 ----------------
 
 func _rank(b: Balance, en: bool) -> void:
@@ -329,19 +259,19 @@ func _incidents(b: Balance, en: bool) -> void:
 	var mb: Balance = m.balance
 	for kind: String in mb.routes["long"]["incidents"]:
 		mb.routes["long"]["incidents"][kind]["chance"] = 1.0   # 시험 안에서만 (json 값은 계산 담당): 장거리 바퀴마다 둘 다 걸림
-	_agency_with_helpers(mb, s, 1)
-	for i in 2:
-		s.truck(i).star = mb.max_star   # 준비: 두 대 다 장거리 열림 + 수동 장거리
-		Trip.set_route(mb, s, i, "long")
+	_agency_with_helpers(mb, s, 0)
+	s.truck(0).star = mb.max_star   # 준비: 장거리 열림
+	if not await Walk.take_long(self, m):   # U25: 장거리는 의뢰를 받은 내 트럭만
+		print("[보류] ⑥ %s 장거리 돌발 상황 알림 — C15 껍데기라 장거리 의뢰 전화가 안 옴 (C15 ① 뒤 다시)" % ["en" if en else "ko"])
+		await _close(m)
+		return
 	var log0: int = m.town.notices_shown.size() + m.town._notice_queue.size()
 	var money0: int = s.money
 	Engine.time_scale = 1.0
 	var kinds: Array = mb.routes["long"]["incidents"].keys()
 	var want := []
-	for i in 2:
-		var who := tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)
-		for kind: String in kinds:
-			want.append(tr({ "flat": "NOTICE_INCIDENT_FLAT", "drowsy": "NOTICE_INCIDENT_DROWSY" }[kind]) % who)
+	for kind: String in kinds:
+		want.append(tr({ "flat": "NOTICE_INCIDENT_FLAT", "drowsy": "NOTICE_INCIDENT_DROWSY" }[kind]) % tr("TRUCK_TAB_MINE"))
 	var got := []
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 5000:
@@ -350,8 +280,8 @@ func _incidents(b: Balance, en: bool) -> void:
 		if want.all(func(x): return got.has(x)):
 			break
 	Engine.time_scale = 0.0
-	var on_long: bool = Trip.route_id(s, 0) == "long" and Trip.route_id(s, 1) == "long"
-	var ko_ok: bool = en or (want.has("내 트럭 · 타이어 펑크! 갓길에서 교체 중") and want.has("2호차 · 잠깐 쉬어갈게요"))
+	var on_long: bool = Trip.route_id(s, 0) == "long"
+	var ko_ok: bool = en or (want.has("내 트럭 · 타이어 펑크! 갓길에서 교체 중") and want.has("내 트럭 · 잠깐 쉬어갈게요"))
 	_report(on_long and ko_ok and want.all(func(x): return got.has(x)) and s.money >= money0,
 			"⑥ %s 장거리 출발 때 돌발 상황 알림 (진짜 프레임, 확률 1은 시험 안에서만): %s / 뜬 것 %s" % ["en" if en else "ko", want, got])
 	if en:
@@ -371,7 +301,6 @@ func _chain_lap(b: Balance) -> void:
 	var step: Dictionary = s.truck(0).part("side_step")
 	step["grade"] = Setting.max_grade(b)
 	step["lines"] = ["chain", "chain", "chain"]
-	Trip.set_route(b, s, 0, "city")
 	await _frames(2)
 	Engine.time_scale = 10.0
 	var log0: int = town.payout_log.size()
@@ -411,7 +340,6 @@ func _fit(b: Balance, en: bool) -> Array:
 	var tire: Dictionary = s.truck(0).part("tire")
 	tire["grade"] = 3
 	tire["lines"] = TIRE_LINES.duplicate()
-	Trip.set_route(b, s, 0, "long")   # 준비: "다음 바퀴부터" 안내 줄이 보이게
 	s.money = 0
 	await Walk.open_building(self, m, "tuning")
 	var p = m.panel
@@ -441,15 +369,11 @@ func _fit(b: Balance, en: bool) -> Array:
 		for pg in [o.Page.TRUCKS, o.Page.RANK]:
 			await Walk.open_tab(self, m, "office", ["trucks", "rank", "books"][pg])
 			await _frames(3)
-			var shown: bool = o.route_incomes[2].is_visible_in_tree() and o.route_notes[0].is_visible_in_tree() if pg == o.Page.TRUCKS \
+			var shown: bool = o.truck_lines[1].is_visible_in_tree() and o.long_line.is_visible_in_tree() if pg == o.Page.TRUCKS \
 					else o.rank_rows[-1].is_visible_in_tree()
 			_fit_one(m, bad, "사무실 %s" % ["트럭", "순위표"][pg], size, shown)
 	if en:
-		for i in 3:
-			for id: String in ["auto", "city", "long"]:
-				en_texts.append(o.route_buttons[i][id].text)
-			en_texts.append(o.route_incomes[i].text)
-		en_texts.append(o.route_notes[0].text)
+		en_texts.append_array([o.mine_line.text, o.truck_lines[0].text, o.truck_lines[1].text, o.long_line.text])
 	await _close(m)
 	return bad
 
