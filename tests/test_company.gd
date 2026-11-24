@@ -71,9 +71,10 @@ func test_json_matches_spec() -> void:
 	check_eq(b.helper_prices, PackedInt64Array([350000000, 600000000, 900000000, 1300000000]), "보조 트럭 3.5억·6억·9억·13억 (v11 C9 안 D: 2장 1대, 3장 4대까지)")
 	check_eq(b.chapters.map(func(c): return [c["id"], c["stage"], c["route"], c["helpers"], c["rivals"].size()]),
 			[["rural", 0, "town", 0, 0], ["suburb", 1, "city", 1, 5], ["downtown", 2, "downtown", 4, 8]], "장 3개 (v11 C9 안 D)")
-	check_eq(b.chapters[1]["rivals"], PackedFloat64Array([24500000, 33000000, 39500000, 46500000, 54500000]), "주택가 라이벌 5곳 (안 D × 1.45를 깔끔하게, v11 C14)")
-	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([70000000, 79000000, 88000000, 97000000, 106000000, 114000000, 121000000, 128000000]),
-			"도시 라이벌 8곳 (안 D × 1.65를 깔끔하게, v11 C14)")
+	check_eq(b.chapters[1]["rivals"], PackedFloat64Array([25720000, 34650000, 41480000, 48820000, 57220000]),
+			"주택가 라이벌 5곳 (안 D × 1.45를 깔끔하게 v11 C14, × 1.05 만 원 단위 v11 C18 허락)")
+	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([73500000, 82950000, 92400000, 101850000, 111300000, 119700000, 127050000, 134400000]),
+			"도시 라이벌 8곳 (안 D × 1.65를 깔끔하게 v11 C14, × 1.05 v11 C18 허락)")
 	check_eq([b.chapters[1]["rival_trucks"], b.chapters[2]["rival_trucks"]], [PackedInt64Array([1, 1, 1, 2, 2]), PackedInt64Array([1, 2, 2, 2, 3, 3, 4, 4])],
 			"라이벌 트럭 수")
 	check_eq(b.routes["downtown"]["price_mult"], 1.5, "도시 노선 단가 ×1.5 (주택가 ×1.2)")

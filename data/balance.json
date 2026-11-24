@@ -1,5 +1,5 @@
 {
-  "version": "0.42",
+  "version": "0.43",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -60,20 +60,20 @@
     "first": { "parcels": 30, "tickets": 1, "minutes": 2 },
     "kinds": {
       "brown": { "per_hour": 6, "items": [
-        { "type": "money", "minutes": [1, 3], "weight": 5 },
-        { "type": "junk", "minutes": [1, 3], "weight": 4 },
-        { "type": "ticket", "amount": [1, 1], "weight": 1 } ] },
+        { "type": "money", "minutes": [0.2, 0.6], "weight": 5 },
+        { "type": "junk", "minutes": [0.2, 0.6], "weight": 4 },
+        { "type": "ticket", "amount": [1, 1], "weight": 0.3 } ] },
       "blue": { "per_hour": 0.1, "items": [
         { "type": "spare", "amount": [1, 1], "weight": 15 },
-        { "type": "ticket", "amount": [2, 3], "weight": 60 },
-        { "type": "wrap", "minutes": [30, 60], "weight": 25 } ] },
+        { "type": "ticket", "amount": [1, 2], "weight": 60 },
+        { "type": "wrap", "minutes": [10, 20], "weight": 25 } ] },
       "gold": { "per_hour": 0.08, "items": [
-        { "type": "money", "minutes": [60, 120], "weight": 50 },
-        { "type": "ticket", "amount": [10, 10], "weight": 35 },
-        { "type": "wrap", "minutes": [60, 120], "weight": 10 },
+        { "type": "money", "minutes": [30, 60], "weight": 50 },
+        { "type": "ticket", "amount": [5, 5], "weight": 35 },
+        { "type": "wrap", "minutes": [30, 60], "weight": 10 },
         { "type": "master_call", "amount": [1, 1], "weight": 5 } ] }
     },
-    "lost": { "per_hour": 0.03, "return_minutes": 60, "return_xp": 500,
+    "lost": { "per_hour": 0.03, "return_minutes": 30, "return_xp": 500,
       "items": ["wallet", "teddy", "umbrella", "watch", "letter", "photo", "ring", "keys"] },
     "junk": ["rubber_duck", "old_map", "snow_globe", "toy_truck", "postcard", "cassette", "lucky_cat", "stamp", "keychain", "mug", "sticker", "marble"],
     "wraps": []
@@ -166,10 +166,10 @@
     "chapters": [
       { "id": "rural", "stage": "solo", "route": "town", "helpers": 0, "rivals": [] },
       { "id": "suburb", "stage": "agency", "route": "city", "helpers": 1,
-        "rivals": [24500000, 33000000, 39500000, 46500000, 54500000], "rival_trucks": [1, 1, 1, 2, 2],
+        "rivals": [25720000, 34650000, 41480000, 48820000, 57220000], "rival_trucks": [1, 1, 1, 2, 2],
         "rival_names": ["RIVAL_SUBURB_0", "RIVAL_SUBURB_1", "RIVAL_SUBURB_2", "RIVAL_SUBURB_3", "RIVAL_SUBURB_4"] },
       { "id": "downtown", "stage": "regional", "route": "downtown", "helpers": 4,
-        "rivals": [70000000, 79000000, 88000000, 97000000, 106000000, 114000000, 121000000, 128000000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
+        "rivals": [73500000, 82950000, 92400000, 101850000, 111300000, 119700000, 127050000, 134400000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
         "rival_names": ["RIVAL_DOWNTOWN_0", "RIVAL_DOWNTOWN_1", "RIVAL_DOWNTOWN_2", "RIVAL_DOWNTOWN_3", "RIVAL_DOWNTOWN_4", "RIVAL_DOWNTOWN_5",
           "RIVAL_DOWNTOWN_6", "RIVAL_DOWNTOWN_7"] }
     ],
