@@ -627,6 +627,9 @@ SIDE_VILLAGE_3,바닷가 어촌,Seaside Village
 SIDE_VILLAGE_S1,주택가,Suburbs
 SIDE_VILLAGE_H1,고속도로,Highway
 SIDE_VILLAGE_D1,도시,Downtown
+SIDE_VILLAGE_C1,해안도로,Coastal Road
+SIDE_VILLAGE_X1,사막,Desert
+SIDE_VILLAGE_N1,설산 고개,Snowy Pass
 DRIVE_FUEL_BUBBLE,주유 중,Refueling
 DRIVE_FUEL_PAID,-%s원,-₩%s
 DRIVE_FUEL_DEBT,외상 %s원,Unpaid ₩%s
@@ -717,8 +720,8 @@ SETTING_OPT_FULL_BOOST,풀부스트,Full boost
 SETTING_OPT_TREASURE,보물 사냥꾼,Treasure hunter
 SETTING_OPT_NITRO_FARE,니트로 운임,Nitro fare
 SETTING_OPT_CHAIN_AGAIN,연쇄 배송,Chain reaction
-LONG_CALL_TITLE,장거리 의뢰 전화,Long-haul job call
-LONG_CALL_TEXT,장거리 의뢰가 들어왔어요. 약 %s · 수익 %s배 · 게임을 끄면 실패,A long-haul job came in. About %s · %sx income · fails if you quit the game
+LONG_CALL_TITLE,장거리 의뢰: %s,Long-haul job: %s
+LONG_CALL_TEXT,%s · 수익 ×%s · 예상 보너스 +%s원 · 게임을 끄면 실패,%s · ×%s income · expected bonus +₩%s · fails if you quit the game
 LONG_CALL_LEFT,%s 안에 받아야 해요,Answer within %s
 LONG_ACCEPT,받기,Accept
 LONG_DECLINE,거절,Decline
@@ -726,14 +729,14 @@ LONG_WARN_TITLE,장거리 의뢰 중,Long-haul job in progress
 LONG_WARN_TEXT,의뢰가 실패합니다. 계속 진행하시겠습니까?,The job will fail. Continue anyway?
 LONG_WARN_GO,계속,Continue
 LONG_WARN_CANCEL,취소,Cancel
-TOWN_LONG_JOB,장거리 의뢰 %s 남음 · 보너스 +%s원,Long-haul job: %s left · bonus +₩%s
+TOWN_LONG_JOB,%s 의뢰 %s 남음 · 보너스 +%s원,%s job: %s left · bonus +₩%s
 NOTICE_LONG_CALL,장거리 의뢰 전화가 왔어요!,A long-haul job is calling!
 NOTICE_LONG_MISSED,장거리 의뢰 전화를 놓쳤어요,You missed the long-haul job call
 NOTICE_LONG_DONE,장거리 의뢰 완료! 보너스 +%s원,Long-haul job done! Bonus +₩%s
 NOTICE_LONG_FAILED,장거리 의뢰 실패: 보너스 +%s원을 못 받았어요,Long-haul job failed: missed the +₩%s bonus
 OFFICE_LONG_LOCKED,장거리 의뢰는 엔진 +%d부터,Long-haul jobs start at engine +%d
 OFFICE_LONG_WAIT,장거리 의뢰: 다음 전화를 기다리는 중,Long-haul jobs: waiting for the next call
-OFFICE_LONG_ACTIVE,장거리 의뢰: 진행 중 · %s 남음,Long-haul job: in progress · %s left
+OFFICE_LONG_ACTIVE,장거리 의뢰: %s 진행 중 · %s 남음,Long-haul job: %s in progress · %s left
 BOX_TITLE,택배 보관함,Parcel locker
 BOX_HEAD,상자 %d개 · 돌리기 무료권 %d장,%d boxes · %d free setting rolls
 BOX_COUNT,×%d,×%d

@@ -2,6 +2,7 @@
 extends RefCounted
 
 const Prefs = preload("res://scripts/ui/prefs.gd")
+const Feel = preload("res://scripts/ui/feel.gd")
 
 
 ## 번역 (static 함수라 Object.tr()를 못 써서)
@@ -115,6 +116,12 @@ static func duration(seconds: float) -> String:
 	if h > 0:
 		return "%d:%02d:%02d" % [h, m, s]
 	return "%d:%02d" % [m, s]
+
+
+## v11 U26 장거리 의뢰 id (LongJob.offer·job_id) → 지역 이름 = 옆 화면 그 지역 마을 이름 (Feel.SIDE_LONG_JOBS → SIDE_VILLAGES 표지판 글. 모르는 id는 고속도로)
+static func job_name(id: String) -> String:
+	var r: String = Feel.SIDE_LONG_JOBS.get(id, "long")
+	return _t(Feel.SIDE_VILLAGES[Feel.SIDE_ROUTE_VILLAGES[r]["villages"][0]][0])
 
 
 ## 다음 할 일 이름·설명 (번역 키 QUEST_<ID 대문자>, QUEST_<ID 대문자>_DESC. id는 balance.json quests)

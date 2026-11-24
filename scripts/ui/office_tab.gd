@@ -208,7 +208,7 @@ func _refresh_trucks(b: Balance, s: GameState) -> void:
 	if not LongJob.unlocked(b, s):
 		long_line.text = tr("OFFICE_LONG_LOCKED") % b.routes["long"].get("unlock_star", 0)
 	elif LongJob.active(s):
-		long_line.text = tr("OFFICE_LONG_ACTIVE") % Fmt.duration(LongJob.left_seconds(s, b))
+		long_line.text = tr("OFFICE_LONG_ACTIVE") % [Fmt.job_name(LongJob.job_id(s)), Fmt.duration(LongJob.left_seconds(s, b))]   # U26 지역 이름
 	else:
 		long_line.text = tr("OFFICE_LONG_WAIT")
 	_no_helper.visible = n == 0

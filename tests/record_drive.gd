@@ -8,6 +8,8 @@
 ##   그 트럭 단계를 장거리 여는 단계(routes.long.unlock_star) 이상으로 → 첫 바퀴부터 고속도로). 옆 화면은 그 노선 조각부터
 ##   v11 U25: long = 장거리 의뢰를 받은 상태 (전화가 울릴 때까지 켜 둔 시간을 돌리고 LongJob.accept → 이번 바퀴를 끝내 첫 프레임부터 고속도로,
 ##   왼쪽 위 "장거리 의뢰 … 남음" 줄). 준비 동안 쌓인 알림(전화 옴 등)은 버림 (녹화 첫 장면을 가림)
+##   U26 --job=highway|coast|desert|snow (--route=long만): 그 지역 의뢰가 울릴 때까지 거절하고 다시 (LongJob.offer id) → 받음 → 옆 화면이 그 지역 맵.
+##   C17 껍데기면 offer가 비어 지역을 못 고름 → [주의] 줄
 ## v11 옆 화면 (Feel.DRIVE_VIEW "side"): --village=1|2|3 = 그 노선 그 마을 첫 조각이 화면 왼쪽 끝에서 시작 (그 뒤는 게임 진행대로 달림. 시내는 1 주택가·2 도시, 고속도로는 1개),
 ##   --gap = 그 마을(없으면 1번) 뒤 사이 구간이 오른쪽 끝에서 들어와 녹화 시간 안에 다 지나가게 — 녹화 동안 진행 대신 일정한 빠르기로 달림
 ##   (side_view.cruise. 사이 구간 2조각 + 화면 한 장 = 땅 1,800칸 ÷ 녹화 초 → 10초면 약 190칸/초 = 1배의 약 6배, 서지 않음)
@@ -45,7 +47,7 @@
 ## 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음 (창을 눌러도 큰 화면이 안 열림). 그래도 화면 모드가 바뀌면 되돌리고 "[주의]" 줄을 찍음 (= 게임 버그)
 ##
 ## 실행 (진짜 게임 창이 seconds초쯤 떴다 꺼짐):
-##   <GODOT> --path <프로젝트> -s tests/record_drive.gd -- --out=<폴더> [--mode=small] [--seconds=10] [--every=0.2] [--speed=20] [--route=long] [--village=2] [--gap] [--depot]
+##   <GODOT> --path <프로젝트> -s tests/record_drive.gd -- --out=<폴더> [--mode=small] [--seconds=10] [--every=0.2] [--speed=20] [--route=long [--job=coast]] [--village=2] [--gap] [--depot]
 ##     [--fuel | --fuel=debt] [--garage] [--minigame=load|route|scratch] [--ending] [--guide] [--tuning] [--persona] [--box]
 extends SceneTree
 
@@ -105,6 +107,7 @@ var every := 0.2
 var speed := 0
 var village := 0   ## v11: 1~3 (0 = 그대로)
 var route := "town"  ## U15: town / city / long
+var job := ""        ## U26 --route=long 의뢰 지역 ("" = 처음 울린 것)
 var gap := false   ## v11: 사이 구간을 녹화 시간 안에
 var depot := false   ## U10: 녹화 시간 안에 바퀴 끝 물류센터 짐 싣기
 var fuel := ""       ## U13: "" / "paid" / "debt" (켜면 depot도 켬)
@@ -142,6 +145,8 @@ func _initialize() -> void:
 			depot = true
 		elif a.begins_with("--route="):
 			route = a.trim_prefix("--route=")
+		elif a.begins_with("--job="):
+			job = a.trim_prefix("--job=")
 		elif a == "--garage":
 			garage = true
 		elif a.begins_with("--minigame="):
@@ -159,11 +164,11 @@ func _initialize() -> void:
 		else:   # 모르는 옵션 (오타) → 아래에서 멈춤
 			print("[멈춤] 모르는 옵션: %s" % a)
 			out_dir = ""
-	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 \
+	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 or not _job_ok() \
 			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)) \
 			or not minigame in ["", "load", "route", "scratch"] or (minigame != "" and (garage or depot)) \
 			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) + int(box) > 1 or ((ending or guide or tuning or persona or box) and (garage or depot)):
-		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch --ending --guide --tuning --persona --box (--depot·--fuel은 --gap·--garage와, --minigame·--ending·--guide·--tuning·--persona·--box는 서로·--garage·--depot·--fuel과 같이 못 씀)")
+		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --job=highway|coast|desert|snow (--route=long만) --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch --ending --guide --tuning --persona --box (--depot·--fuel은 --gap·--garage와, --minigame·--ending·--guide·--tuning·--persona·--box는 서로·--garage·--depot·--fuel과 같이 못 씀)")
 		quit(1)
 		return
 	if DisplayServer.get_name() == "headless":
@@ -204,10 +209,14 @@ func _run() -> void:
 	t.star = speed
 	if route == "long":   # U25: 의뢰를 받은 상태로 (알림은 안 띄움: 녹화 첫 장면을 가림)
 		var step: float = b.long_ring_seconds / 4.0
-		var waited := 0.0
-		while not LongJob.ringing(s) and waited <= b.long_every_max_hours * 3600.0 + step:
-			LongJob.tick(s, b, step, m.rng)
-			waited += step
+		for call in 200:   # U26 --job: 그 지역 의뢰가 울릴 때까지 거절하고 다시 (무게 1/10이어도 200번이면 거의 늘 옴)
+			var waited := 0.0
+			while not LongJob.ringing(s) and waited <= b.long_every_max_hours * 3600.0 + step:
+				LongJob.tick(s, b, step, m.rng)
+				waited += step
+			if not LongJob.ringing(s) or job == "" or LongJob.offer(s, b).get("id", job) == job:
+				break
+			LongJob.decline(s)
 		if LongJob.accept(s, b):
 			t.lap_clock = Trip.lap_seconds(b, s, 0)   # 이번 바퀴를 끝냄 → 다음 바퀴(첫 프레임)부터 장거리
 			Trip.advance(s, b, 0, 0.001, m.rng)
@@ -298,6 +307,8 @@ func _run() -> void:
 			Trip.speed_mult(b, s, 0), seconds, every, out_dir])
 	if Trip.route_id(s, 0) != route:
 		print("[주의] 노선이 %s가 아니라 %s (시험 저장 노선 맞추기 실패)" % [route, Trip.route_id(s, 0)])
+	elif job != "" and LongJob.job_id(s) != job:
+		print("[주의] 의뢰 지역이 %s가 아니라 '%s' (--job 맞추기 실패, C17 껍데기?)" % [job, LongJob.job_id(s)])
 	var stops: Array[int] = []
 	var shots := 0
 	var drawn0 := Engine.get_frames_drawn()
@@ -684,6 +695,13 @@ func _box_show(m: Node) -> void:
 	_tap(t.open_all_button.get_global_rect().get_center())
 	await process_frame
 	print("[한 번에 다 열기] (%.1f초쯤, 프레임 %d쯤): %s" % [_now_s(), floori(_now_s() / every), t.item_lines.map(func(l): return l.text).slice(0, 3)])
+
+
+## U26 --job은 --route=long일 때 Feel.SIDE_LONG_JOBS id만, 지역 노선 키(coast 등)는 --route로 못 줌
+func _job_ok() -> bool:
+	if route != "long" and Feel.SIDE_LONG_JOBS.values().has(route):
+		return false
+	return job == "" or (route == "long" and Feel.SIDE_LONG_JOBS.has(job))
 
 
 ## 진짜 클릭 (누름 + 뗌, 창 좌표)

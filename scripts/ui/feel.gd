@@ -666,6 +666,9 @@ const SIDE_VILLAGES := [
 	["SIDE_VILLAGE_S1", "s1", "s1_mountain", "s1_far", "s1_mid", "", "s1_sky", "s1_road"],     # U15 주택가 (미국식 교외, 집이 빽빽함. 먼 층 = 먼 지붕·급수탑)
 	["SIDE_VILLAGE_H1", "h1", "h1_mountain", "h1_far", "h1_mid", "", "h1_sky", "h1_road"],     # U15 고속도로 (바탕 = 논밭)
 	["SIDE_VILLAGE_D1", "d1", "d1_mountain", "d1_far", "d1_mid", "d1", "d1_sky", "d1_road"],   # U16 도시 (시내 노선 두 번째 동네, 높은 건물. 전환 바탕 sgap_mid_to_d1·sgap_mid_from_d1)
+	["SIDE_VILLAGE_C1", "c1", "c1_mountain", "c1_far", "c1_mid", "", "c1_sky", "c1_road"],     # U26 해안도로 (장거리 의뢰 coast, 그림 지시 11)
+	["SIDE_VILLAGE_X1", "x1", "x1_mountain", "x1_far", "x1_mid", "", "x1_sky", "x1_road"],     # U26 사막 (desert)
+	["SIDE_VILLAGE_N1", "n1", "n1_mountain", "n1_far", "n1_mid", "", "n1_sky", "n1_road"],     # U26 설산 고개 (snow)
 ]
 ## U16 동네마다 물류센터·주유소 조각 그림 (지금 지나는 동네 것. 그 그림 파일이 없거나 여기 없는 동네는 노선 것 → 시골 것)
 const SIDE_VILLAGE_ART := { "d1": { "depot": "d_depot_row", "gas": "d_gas_row" } }
@@ -678,6 +681,21 @@ const SIDE_ROUTE_VILLAGES := {
 	# U20: 3장 도시만 (사이 구간은 주택가 것을 빌림 → 바탕 sgap_mid_to_d1·from_d1). 도시 사이 구간 그림이 생기면 gap만 바꿈
 	"downtown": { "villages": [5], "rows": 5, "gap": "sgap", "gap_rows": 2, "gap_mid": "d1_mid", "depot": "d_depot_row", "gas": "d_gas_row", "stop": 0 },
 	"long": { "villages": [4], "rows": 4, "gap": "hgap", "gap_rows": 2, "gap_mid": "h1_mid", "depot": "h_depot_row", "gas": "h_gas_row", "stop": 2 },
+	# U26 장거리 의뢰 지역 (LongJob.job_id → SIDE_LONG_JOBS). 길 숫자는 고속도로 것 (road), 사이 구간·물류센터·주유소도 고속도로 것을 빌림
+	"coast": { "villages": [6], "rows": 4, "gap": "hgap", "gap_rows": 2, "gap_mid": "c1_mid", "depot": "h_depot_row", "gas": "h_gas_row", "stop": 2, "road": "long" },
+	"desert": { "villages": [7], "rows": 4, "gap": "hgap", "gap_rows": 2, "gap_mid": "x1_mid", "depot": "h_depot_row", "gas": "h_gas_row", "stop": 2, "road": "long" },
+	"snow": { "villages": [8], "rows": 4, "gap": "hgap", "gap_rows": 2, "gap_mid": "n1_mid", "depot": "h_depot_row", "gas": "h_gas_row", "stop": 2, "road": "long" },
+}
+## U26 장거리 의뢰 id (LongJob.offer·job_id) → 옆 화면 노선 키 (위 SIDE_ROUTE_VILLAGES). 모르는 id는 고속도로
+const SIDE_LONG_JOBS := { "highway": "long", "coast": "coast", "desert": "desert", "snow": "snow" }
+const LONG_THUMB_CROP := Rect2(0, 20, 480, 200)   ## U26 전화 창 작은 그림 = 옆 화면 캔버스의 이 칸 (하늘 위쪽은 잘라 냄)
+const LONG_THUMB_WIDTH := 240.0                   ## 그 그림 폭 (1배, 창 배수만큼). 높이는 비율대로
+## U26 [임시] 그림이 아직 없는 지역 앞글자 → [빌릴 앞글자, 색]: <앞글자>_* 파일이 없으면 고속도로(h1) 그림·manifest 자리를 이 색으로 곱해 그림.
+## 그림 페인이 c1_* 등을 넣으면 (manifest 항목 포함) 그 그림을 그대로 씀 (코드 안 바꿈)
+const SIDE_BORROW := {
+	"c1": ["h1", Color(0.72, 0.88, 1.0)],    # 해안도로: 푸른 빛
+	"x1": ["h1", Color(1.0, 0.78, 0.55)],    # 사막: 주황 빛
+	"n1": ["h1", Color(0.80, 0.86, 0.98)],   # 설산 고개: 차가운 회청
 }
 const SIDE_STOP_DOOR_X := 240.0     ## U15 서는 곳 조각(휴게소·물류 창고) 그림이 없을 때 (manifest doors가 없을 때) 문 가운데 x
 const COLOR_SIDE_STOP := Color(0.80, 0.80, 0.84)   ## U15 도형 휴게소·물류 창고 벽

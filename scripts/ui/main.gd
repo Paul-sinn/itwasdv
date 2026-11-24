@@ -59,6 +59,8 @@
 ##      상자 그림 → Box.open → 흔들림·뚜껑·내용 줄, [한 번에 다 열기] = Box.open_all, [자동 열기] = Box.set_auto_open (→ 저장).
 ##      분실물 [분실물 보기] → 묻는 창 [돌려주기] = Box.lost_return / [가지기] = lost_keep → 알림. 새 상자·분실물 알림 (box / lost_found),
 ##      켤 때 꺼 둔 동안 상자 (Box.apply_offline, Trip.apply_offline 뒤) → 돌아왔을 때 요약 한 줄
+## v11 U26 의뢰마다 지역 (LongJob.offer·job_id): 전화 창 = 지역 이름·작은 그림(town.side.thumb)·시간·배수·예상 보너스, 의뢰 줄·사무실 줄에 지역 이름 (Fmt.job_name),
+##      옆 화면 장거리 바퀴 = 그 지역 맵 (town.long_map ← Feel.SIDE_LONG_JOBS)
 extends Control
 
 const Ability = preload("res://scripts/core/ability.gd")
@@ -559,6 +561,8 @@ func _process(delta: float) -> void:
 	Master.tick(state, balance, now, rng)
 	Rush.tick(state, balance, delta, rng)
 	LongJob.tick(state, balance, delta, rng)   # 알림은 state에도 들어감 (돌려준 목록은 안 씀: 두 번 뜸)
+	if LongJob.active(state):   # U26 옆 화면 지역 맵 (set_drive보다 먼저. 끝난 뒤에도 그 장거리 바퀴 끝까지 그대로)
+		town.long_map = Feel.SIDE_LONG_JOBS.get(LongJob.job_id(state), "long")
 	Contract.tick(state, balance, delta)
 	Stats.tick(state, delta / Engine.time_scale if Engine.time_scale > 0.0 else delta)   # 켜 둔 시간은 진짜 초 (F2 배속과 상관없이)
 	Achievement.check(state, balance)
@@ -577,7 +581,7 @@ func _process(delta: float) -> void:
 		town.side.stickers = vt.stickers.map(func(k): return [k["kind"], k["perfect"]])
 	_show_events(state.take_events())
 	screen.hold_quit(LongJob.active(state))
-	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state))
+	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state), Fmt.job_name(LongJob.job_id(state)))
 	town.set_hud(state.money, t.star, state.driver_level)
 	town.set_hourly(int(Company.hourly_net(balance, state)))
 	town.set_fuel_due(state.fuel_due)
@@ -1017,10 +1021,16 @@ func _on_rush_accept() -> void:
 		_open_long_call()
 
 
-## U25 장거리 의뢰 전화 창: 시간·배수는 balance (long_hours·long_income_mult), 남은 벨 시간은 매 프레임 _refresh_ask. 작은 창이면 큰 화면으로
+## U25 장거리 의뢰 전화 창, 남은 벨 시간은 매 프레임 _refresh_ask. 작은 창이면 큰 화면으로.
+## U26 울리는 의뢰 (LongJob.offer): 제목 = 지역 이름, 작은 그림 = 그 지역 옆 화면 한 장면 (SideView.thumb), "3시간 · 수익 ×2 · 예상 보너스 +N원 · 게임을 끄면 실패"
 func _open_long_call() -> void:
-	ask.open("call", tr("LONG_CALL_TITLE"), tr("LONG_CALL_TEXT") % [Fmt.away(balance.long_hours * 3600.0), Fmt.num(balance.long_income_mult)],
-			tr("LONG_ACCEPT"), tr("LONG_DECLINE"), Feel.COLOR_LONG)
+	var o: Dictionary = LongJob.offer(state, balance)   # C17 껍데기는 { } → 지금 규칙 값 (long_hours·long_income_mult, 고속도로)
+	var id := String(o.get("id", ""))
+	var pic: Array = town.side.thumb(Feel.SIDE_LONG_JOBS.get(id, "long")) if town.side else []
+	ask.open("call", tr("LONG_CALL_TITLE") % Fmt.job_name(id),
+			tr("LONG_CALL_TEXT") % [Fmt.away(float(o.get("hours", balance.long_hours)) * 3600.0), Fmt.num(o.get("mult", balance.long_income_mult)),
+				Fmt.money(int(o.get("est_bonus", 0)))],
+			tr("LONG_ACCEPT"), tr("LONG_DECLINE"), Feel.COLOR_LONG, pic)
 	_show_ask()
 
 

@@ -30,6 +30,9 @@
 ##   그림 파일이 없으면 도형 (주택가 = 색색 집, 고속도로 = 가드레일 + 들판, 서는 곳 = 휴게소 건물), 파일이 들어오면 코드 그대로 그림
 ## U16 도시 [지시서 v11 U16]: 시내 노선이 시골처럼 동네를 번갈아 지남 (주택가 s1 → 사이 구간 → 도시 d1 → …). 하늘·길도 동네마다 (마을 칸 6·7),
 ##   전환 바탕은 그 노선 사이 구간 앞글자 (sgap_mid_to_d1), 물류센터·주유소는 지금 지나는 동네 것 (place_art). 그림이 없으면 높은 건물 도형
+## U26 장거리 의뢰 지역 [지시서 v11 U26]: 노선 키 coast·desert·snow (town이 의뢰 id → Feel.SIDE_LONG_JOBS). 길 숫자는 그 키의 "road" (고속도로).
+##   그 지역 그림(<앞글자>_*)이 아직 없으면 Feel.SIDE_BORROW: 고속도로 h1 그림·manifest 자리를 빌려 그 색으로 곱해 그림 (임시). 그림이 오면 그대로 씀.
+##   thumb(노선) = 전화 창 작은 그림 (그 지역 첫 마을 한 장면: 하늘·먼 층·바탕·집 줄 첫 조각·길·앞쪽)
 ## 그리기만 한다. 계산은 town.set_drive가 넘긴 값(Trip)만 씀
 extends Node2D
 
@@ -91,6 +94,7 @@ var segs := [[0, "town", -1]]   ## U15: 집 줄 조각 노선 구간 [시작 조
 var stops_at := {}       ## U15: 서는 곳 조각으로 바꾼 집 줄 조각 번호 k → 섞기 번호 (고속도로: 문은 이 조각에만) (확인)
 var _depot_k := 0        ## U15: 이번 바퀴 끝 물류센터 조각 번호 (노선이 바뀌면 그 뒤 조각부터)
 var _tex := {}           ## 그림 이름 → Texture2D (없는 파일은 null). 파일마다 한 번만 읽음
+var _tint := {}          ## U26 빌린 그림 이름 → 곱할 색 (Feel.SIDE_BORROW)
 var _lift := {}          ## 그림 → 아래 투명 줄 수 (트럭 바퀴 바닥 맞추기)
 var _used := {}          ## 로고 그림 → 보이는 칸 (투명 테두리 뺌)
 # U3
@@ -126,8 +130,14 @@ func _ready() -> void:
 func use_dir(d: String) -> void:
 	dir = d
 	man = read_manifest(d + "manifest.json")
+	for head: String in Feel.SIDE_BORROW:   # U26 그 지역 manifest 항목이 없으면 빌린 그림 항목 (문·y·끝 자리)
+		var from: String = Feel.SIDE_BORROW[head][0]
+		for k: String in man["files"].keys():
+			if k.begins_with(from + "_") and not man["files"].has(head + k.substr(from.length())):
+				man["files"][head + k.substr(from.length())] = man["files"][k]
 	road = Feel.SIDE_ROAD.merged(man["road"], true)
 	_tex.clear()
+	_tint.clear()
 	_lift.clear()
 	plan = []
 
@@ -160,11 +170,41 @@ static func read_manifest(path: String) -> Dictionary:
 	return out
 
 
-## 그림 (없으면 null = 도형)
+## 그림 (없으면 null = 도형). U26: 그림이 아직 없는 지역 조각이면 빌린 그림 (색은 tint_of)
 func tex(name: String) -> Texture2D:
 	if not _tex.has(name):
-		_tex[name] = Truck.load_art(dir + name + ".png")
+		var t := Truck.load_art(dir + name + ".png")
+		var lend := borrowed(name)
+		if t == null and lend != "":
+			t = tex(lend)
+			if t != null:
+				_tint[name] = Feel.SIDE_BORROW[name.get_slice("_", 0)][1]
+		_tex[name] = t
 	return _tex[name]
+
+
+## U26 그림 name이 Feel.SIDE_BORROW 지역 것이면 빌릴 그림 이름 (c1_row_1 → h1_row_1), 아니면 ""
+static func borrowed(name: String) -> String:
+	var head := name.get_slice("_", 0)
+	return Feel.SIDE_BORROW[head][0] + name.substr(head.length()) if Feel.SIDE_BORROW.has(head) else ""
+
+
+## U26 그림 name에 곱할 색 (빌린 그림이면 그 지역 색, 아니면 흰색)
+func tint_of(name: String) -> Color:
+	tex(name)
+	return _tint.get(name, Color.WHITE)
+
+
+## U26 전화 창 작은 그림: 노선 r의 첫 마을 한 장면 [[그림, 캔버스 칸, 색], …] (먼 층부터. 그림이 없는 층은 빠짐 = 창이 바탕색)
+func thumb(r: String) -> Array:
+	var v: Array = Feel.SIDE_VILLAGES[Feel.SIDE_ROUTE_VILLAGES.get(r, Feel.SIDE_ROUTE_VILLAGES["town"])["villages"][0]]
+	var out := []
+	for layer: Array in Feel.SIDE_LAYERS:
+		var img: String = { "sky": v[6], "mountain": v[2], "far": v[3], "mid": v[4], "row": v[1] + "_row_1", "road": v[7], "front": v[1] + "_front_1" }[layer[0]]
+		var t := tex(img)
+		if t != null:
+			out.append([t, Rect2(Vector2(0, _top(img, layer[3])), t.get_size()), tint_of(img)])
+	return out
 
 
 ## town.set_drive가 매 프레임 (보이는 트럭: 노선 Trip.route_id, 진짜 배수 Trip.speed_mult, 진행도 Trip.lap_stop_progress, 서는 곳 수 Trip.stops,
@@ -186,7 +226,7 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 	spray = m >= Feel.SIDE_SPRAY_MULT - 0.0001
 	look = "drive" if cruise > 0.0 or (p == "stop" and spray) else p
 	_ours = mult if look == "drive" else 0.0
-	leg_len = Road.leg_length(Road.map(route)["lap"] * Feel.SIDE_GROUND_PX, places, mult, m)
+	leg_len = Road.leg_length(Road.map(Feel.SIDE_ROUTE_VILLAGES[route].get("road", route))["lap"] * Feel.SIDE_GROUND_PX, places, mult, m)   # U26 지역은 고속도로 길
 	phase = p
 	delivery = d
 	_chain = chain
@@ -809,7 +849,7 @@ func _draw_layer(layer: Array, only := "", alpha := 1.0) -> void:
 		var r: Rect2
 		if t != null:
 			r = Rect2(at, t.get_size())
-			_texture(t, r, Color(1, 1, 1, alpha))
+			_texture(t, r, tint_of(img) * Color(1, 1, 1, alpha))   # U26 빌린 그림이면 지역 색
 			drawn[dir + img + ".png"] = true
 		else:
 			r = Rect2(at.x, shape[0], w, shape[1] - shape[0])
@@ -1152,7 +1192,7 @@ func _draw_cap(img: String, x: float, flip: bool) -> void:
 	if r.end.x < 0.0 or r.position.x > Feel.BIG_CANVAS.x:
 		return
 	if t != null:
-		_texture(t, r, Color.WHITE, flip)
+		_texture(t, r, tint_of(img), flip)
 		drawn[dir + img + ".png"] = true
 	else:
 		_rect(r, Feel.COLOR_SIDE_CAP)

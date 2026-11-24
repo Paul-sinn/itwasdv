@@ -1,6 +1,7 @@
 ## v11 U25 묻는 창 (큰 화면 가운데): 제목 / 글 / 작은 줄 (남은 시간 등, 비면 숨김) / [예] [아니요].
 ##   장거리 의뢰 전화 ("장거리 의뢰가 들어왔어요…" [받기] [거절] + 남은 시간)와
 ##   끄기·[도시 진출] 경고 ("의뢰가 실패합니다. 계속 진행하시겠습니까?" [계속] [취소])가 같이 씀. 버튼은 신호만 (main.gd가 reason을 보고 처리)
+## v11 U26: 제목 아래 작은 그림 (pic = SideView.thumb: 그 지역 한 장면, Feel.LONG_THUMB_CROP 칸을 LONG_THUMB_WIDTH 폭으로). 없으면 숨김
 extends PanelContainer
 
 const Feel = preload("res://scripts/ui/feel.gd")
@@ -18,6 +19,8 @@ var _row: HBoxContainer
 var _title: Label
 var _text: Label
 var _note: Label
+var _pic: Control       ## U26 작은 그림 (pic_parts를 그림)
+var pic_parts: Array = []   ## [[그림, 캔버스 칸, 색], …] (SideView.thumb)
 var _font_sizes := {}   ## 글자 → 배수 곱하기 전 크기
 var _scale := 1.0
 
@@ -29,6 +32,12 @@ func _ready() -> void:
 	_box = VBoxContainer.new()
 	add_child(_box)
 	_title = _label(Feel.PANEL_TITLE_SIZE)
+	_pic = Control.new()
+	_pic.clip_contents = true   # 옆 화면 조각은 캔버스보다 넓음 → 칸 밖은 잘라 냄
+	_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_pic.draw.connect(_draw_pic)
+	_box.add_child(_pic)
 	_text = _label(Feel.PANEL_TEXT_SIZE)
 	_text.add_theme_color_override("font_color", Feel.COLOR_TEXT)
 	_note = _label(Feel.PANEL_SMALL_SIZE)
@@ -42,9 +51,12 @@ func _ready() -> void:
 	set_ui_scale(_scale)
 
 
-## 글은 번역된 채로 받음 (언어를 바꾸면 main.gd가 다시 엶). color = 제목·테두리
-func open(why: String, title: String, text: String, yes: String, no: String, color: Color) -> void:
+## 글은 번역된 채로 받음 (언어를 바꾸면 main.gd가 다시 엶). color = 제목·테두리, pic = 작은 그림 (SideView.thumb, 없으면 [])
+func open(why: String, title: String, text: String, yes: String, no: String, color: Color, pic := []) -> void:
 	reason = why
+	pic_parts = pic
+	_pic.visible = not pic.is_empty()
+	_pic.queue_redraw()
 	_title.text = title
 	_title.add_theme_color_override("font_color", color)
 	_style.border_color = color
@@ -71,6 +83,8 @@ func set_ui_scale(s: float) -> void:
 	if _box == null:
 		return
 	custom_minimum_size.x = Feel.SETTINGS_WIDTH * s
+	_pic.custom_minimum_size = Feel.LONG_THUMB_CROP.size * (Feel.LONG_THUMB_WIDTH * s / Feel.LONG_THUMB_CROP.size.x)
+	_pic.queue_redraw()
 	_style.set_border_width_all(maxi(1, int(roundf(Feel.PANEL_BORDER_DANGER * s))))
 	_style.set_corner_radius_all(int(roundf(Feel.PANEL_RADIUS * s)))
 	_style.set_content_margin_all(Feel.PANEL_PADDING * s)
@@ -79,6 +93,15 @@ func set_ui_scale(s: float) -> void:
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", maxi(1, int(roundf(_font_sizes[c] * s))))
 	reset_size()
+
+
+## 작은 그림: 옆 화면 캔버스 칸 Feel.LONG_THUMB_CROP을 _pic 크기로 (층마다 그 색을 곱해서)
+func _draw_pic() -> void:
+	var k := _pic.size.x / Feel.LONG_THUMB_CROP.size.x
+	_pic.draw_rect(Rect2(Vector2.ZERO, _pic.size), Feel.COLOR_PANEL_BG.darkened(0.3))
+	for p: Array in pic_parts:
+		var r: Rect2 = p[1]
+		_pic.draw_texture_rect(p[0], Rect2((r.position - Feel.LONG_THUMB_CROP.position) * k, r.size * k), false, p[2])
 
 
 func _label(font_size: int) -> Label:

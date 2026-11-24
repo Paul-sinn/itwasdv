@@ -461,6 +461,7 @@ var side_show: SideShow       ## side_stage 그림을 운전 캔버스에 붙이
 var truck: Truck              ## 내 트럭 (= trucks[0])
 var trucks: Array[Truck] = []   ## 계산 쪽 트럭 번호 순 (1~ = 보조 트럭). 운전 장면에는 view_truck 하나만 보임
 var view_truck := 0           ## 운전 장면에 보이는 트럭 (작은 창은 늘 0, 큰 화면은 위쪽 트럭 탭)
+var long_map := "long"        ## U26 장거리 바퀴 옆 화면 노선 키 (main.gd: 의뢰 중이면 LongJob.job_id → Feel.SIDE_LONG_JOBS. 끝나도 그 바퀴 끝까지 그대로)
 var view := "small"           ## "small" / "drive" / "village" / "shop" (main.gd가 layout으로)
 var origin := Vector2.ZERO    ## 캔버스 (0,0)이 화면 어디에 오나
 var zoom := 1                 ## 캔버스 정수배
@@ -507,7 +508,7 @@ var _sign_label: Label    ## v11 U3 사이 구간 초록 표지판 위 다음 �
 var _banner: Label        ## v11 U4 표지판이 트럭을 지난 뒤 위쪽 가운데 다음 마을 이름 (글자 층, 작은 창에서도)
 var _banner_left := 0.0   ## 그 글자가 떠 있을 남은 진짜 초
 var _quest_label: Label   ## "다음 할 일: 배송 20건 3/20"
-var _long_label: Label    ## U25 "장거리 의뢰 1:02:05 남음 · 보너스 +N원" (의뢰 중일 때. set_long_job. 왼쪽 위 보너스 줄 아래)
+var _long_label: Label    ## U25 "해안도로 의뢰 1:02:05 남음 · 보너스 +N원" (의뢰 중일 때. set_long_job. 왼쪽 위 보너스 줄 아래. U26 지역 이름)
 var _rush_left: Label     ## "급송 N건 남음" (받은 급송이 남아 있을 때)
 var _rank_label: Label    ## "N위" (창업 뒤)
 var _notice: Label        ## 지금 떠 있는 알림 (하나만)
@@ -805,7 +806,7 @@ func set_drive(route: String, mult: float, phase: String, unload_left: float, bo
 	picture.truck_ground = t.ground_rect()   # U14: set_state가 서는 곳을 이 바퀴 바닥 깊이에 놓아서 먼저
 	picture.set_state(route, mult, phase, Road.delivery_stage(unload_left), incident, progress, places, chain)
 	if side:   # v11 옆 화면도 같은 진행도·하는 일로 (U2 배달 문·배달 모습·돌발·연속 배송. 트럭 도형이면 보이는 트럭의 짐칸 색·랩핑)
-		side.set_state(route, mult, progress, places, phase, picture.delivery, incident, chain, clock, fuel)
+		side.set_state(long_map if route == "long" else route, mult, progress, places, phase, picture.delivery, incident, chain, clock, fuel)   # U26 지역 맵
 		side.box_color = t.box_color
 		side.wrap = t.wrap
 	for i in trucks.size():
@@ -1049,9 +1050,9 @@ func set_hourly(amount: int) -> void:
 
 
 ## "장거리 배송 중 · N분 N초": count = 나가 있는 장거리 트럭 수 (0 = 숨김), seconds = 가장 빨리 돌아오는 트럭의 남은 초
-## U25 장거리 의뢰 줄: on = 의뢰 중, left = 남은 켜 둔 초, bonus = 지금까지 쌓인 배수 몫 (main.gd: LongJob 값)
-func set_long_job(on: bool, left: float, bonus: int) -> void:
-	var text := tr("TOWN_LONG_JOB") % [Fmt.duration(left), Fmt.money(bonus)]
+## U25 장거리 의뢰 줄: on = 의뢰 중, left = 남은 켜 둔 초, bonus = 지금까지 쌓인 배수 몫 (main.gd: LongJob 값), U26 place = 지역 이름 (Fmt.job_name)
+func set_long_job(on: bool, left: float, bonus: int, place := "") -> void:
+	var text := tr("TOWN_LONG_JOB") % [place, Fmt.duration(left), Fmt.money(bonus)]
 	if on == _long_on and _long_label.text == text:
 		return
 	_long_on = on
