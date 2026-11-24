@@ -84,6 +84,7 @@ static func open(state: GameState, b: Balance, kind: String, rng: RandomNumberGe
 	if at < 0:
 		return {}
 	state.boxes.remove_at(at)
+	state.boxes_opened += 1   # v11 C20 할 일 boxes_opened
 	if kind == "brown" and state.box_first == 1:   # 새 게임 첫 상자 (정해진 내용)
 		state.box_first = 2
 		var f: Dictionary = b.box_first

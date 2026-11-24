@@ -40,7 +40,7 @@ func test_real_file_shape() -> void:
 	keys.sort()
 	check_eq(keys, ["abilities", "achievements", "box", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "long_job", "master", "minigame", "offline", "quests", "routes", "rush", "setting", "special",
 			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements, v11 C7: minigame, v11 C15: long_job, v11 C18: box)")
-	check_eq(d["version"], "0.40", "version (v11 C18 택배 보관함 box)")
+	check_eq(d["version"], "0.41", "version (v11 C20 처음 2시간 할 일)")
 	check_eq(d["trip"]["unload_zero_at"], 0.8, "v11 C14 상하차 합 80%면 0초")
 	check_eq(d["setting"]["parts"]["side_step"]["weights"], { "unload_speed": 20.0 }, "v11 C14 사이드 스텝 상하차 가중치 20")
 	check(not d["engine"].has("cost_hours"), "engine.cost_hours 가 남아 있음")
@@ -205,10 +205,11 @@ func test_v5_numbers_match_spec() -> void:
 		["first_parcel", "parcels", 1, "", 200, 10000], ["parcels_20", "parcels", 20, "", 200, 20000],
 		["first_enhance", "star", 1, "", 200, 30000], ["first_setting", "setting_rolls", 1, "", 200, 40000],
 		["star_3", "star", 3, "", 200, 50000], ["setting_street", "setting_grade", 1, "", 300, 100000],
+		["level_5", "level", 5, "", 300, 200000], ["night_2", "night", 2, "", 400, 400000],   # v11 C20: 앞 2시간으로 옮김
 		["star_5", "star", 5, "", 300, 150000], ["ecu_first", "part_rolled", 1, "ecu", 300, 150000],
-		["warehouse_2", "warehouse", 2, "", 300, 200000], ["level_5", "level", 5, "", 300, 200000],
+		["warehouse_2", "warehouse", 2, "", 300, 200000],
 		["star_8", "star", 8, "", 400, 300000], ["setting_sport", "setting_grade", 2, "", 400, 400000],
-		["night_2", "night", 2, "", 400, 400000], ["star_10", "star", 10, "", 500, 600000],
+		["star_10", "star", 10, "", 500, 600000],
 		["level_10", "level", 10, "", 500, 600000], ["warehouse_3", "warehouse", 3, "", 500, 800000],
 		["star_12", "star", 12, "", 600, 1000000],
 		["star_15", "star", 15, "", 800, 1000000], ["level_20", "level", 20, "", 800, 1000000],   # v6-bal: 보상 돈 줄임
@@ -216,7 +217,7 @@ func test_v5_numbers_match_spec() -> void:
 		["star_18", "star", 18, "", 1000, 1500000],
 	]
 	var got := []
-	var v9 := ["first_ability", "first_junk", "parcels_100", "first_upgrade"]   # v9 C2·C3에 끼운 첫 3시간용 (test_v9.gd)
+	var v9 := ["first_ability", "box_first", "map_open", "upgrade_3", "minigame_first", "box_5", "roll_10", "junk_5", "small_10"]   # v9·v11 C20 첫 2시간용 (test_quest_v20.gd)
 	v9.append_array([200, 600, 800, 1200, 1400, 1700, 2000, 3500, 3750].map(func(n): return "parcels_%d" % n))
 	for q in b.quests.filter(func(q): return not v9.has(q["id"])).slice(0, 22):   # v7a 3개는 test_company
 		got.append([q["id"], q["kind"], q["target"], q["part"], q["xp"], q["money"]])

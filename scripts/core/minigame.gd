@@ -108,6 +108,7 @@ static func apply_load(state: GameState, b: Balance, score: float) -> Dictionary
 	if not load_ready(state, b):
 		return { "laps": 0, "bonus": 0.0 }
 	state.load_ready_at = _seconds_on(state) + b.mini_load_cooldown
+	state.minigames += 1   # v11 C20 할 일 minigames (세 미니게임 다)
 	for tier: Array in b.mini_load_tiers:
 		if score >= tier[0] - EPS and tier[1] > 0.0:
 			state.load_laps = b.mini_load_laps
@@ -173,6 +174,7 @@ static func apply_route(state: GameState, b: Balance, puzzle: Dictionary, order:
 			mult = tier[1]
 			break
 	state.rush_route = mult
+	state.minigames += 1
 	return mult
 
 
@@ -214,6 +216,7 @@ static func apply_scratch(state: GameState, b: Balance, cards: Array, pick: int)
 	else:
 		state.spares += prize["amount"]
 	state.scratch_day = state.visitor_day
+	state.minigames += 1
 	return { "kind": prize["kind"], "amount": prize["amount"] }
 
 

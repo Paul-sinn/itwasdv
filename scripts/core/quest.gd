@@ -59,7 +59,7 @@ static func note_map_open(state: GameState) -> void:
 
 ## v11 C20 화면이 작은 창으로 켜 둔 동안 seconds만큼 알림 (할 일 small_minutes. 음수는 무시)
 static func note_small(state: GameState, seconds: float) -> void:
-	pass
+	state.small_seconds += maxf(seconds, 0.0)
 
 
 ## state.quest_id = 지금 차례 퀘스트 id ("" = 다 끝남), quest_id_at = 지금 번호
@@ -78,7 +78,7 @@ static func value_of(state: GameState, q: Dictionary, b: Balance = null) -> int:
 			for t: TruckState in state.trucks:
 				top = maxi(top, t.star)
 			return top
-		"setting_rolls":
+		"setting_rolls", "rolls":   # rolls = v11 C20 이름 (같은 값)
 			return state.setting_rolls
 		"setting_grade":   # 지금 쓰는 등급 (고르기 전 새 상태는 안 셈)
 			var top := 0
@@ -106,7 +106,7 @@ static func value_of(state: GameState, q: Dictionary, b: Balance = null) -> int:
 			return state.contracts.size()
 		"abilities":   # 지금 찍은 능력치 포인트 합 (v9)
 			return state.abilities.values().reduce(func(a, x): return a + x, 0)
-		"upgrades":   # 물류센터 업그레이드 레벨 합 (v9)
+		"upgrades", "upgrades_bought":   # 물류센터 업그레이드 레벨 합 (v9) = 산 수 (v11 C20 이름)
 			return state.depot_upgrades.values().reduce(func(a, x): return a + x, 0)
 		"junk_book":   # 잡옵 도감에 채운 칸 수 (v9. 세팅 결과에 처음 뜬 잡옵 = 1)
 			return Stats.junk_book_count(state)
@@ -114,8 +114,12 @@ static func value_of(state: GameState, q: Dictionary, b: Balance = null) -> int:
 			return state.company_stage + 1
 		"map_open":   # 지도를 열어 봤나 (v11 C19)
 			return 1 if state.map_opened else 0
-		"boxes_opened", "upgrades_bought", "minigames", "rolls", "small_minutes":   # v11 C20 (규칙은 C20 ①)
-			return 0
+		"boxes_opened":   # 연 상자 수 (v11 C20)
+			return state.boxes_opened
+		"minigames":   # 끝낸 미니게임 수 (v11 C20)
+			return state.minigames
+		"small_minutes":   # 작은 창으로 켜 둔 분 (v11 C20, Quest.note_small)
+			return floori(state.small_seconds / 60.0)
 		"rank":   # 장 part(id)에서 앞지른 라이벌 수 (v11 C9). 지나간 장·1위를 한 적 있는 장은 전부, 아직 안 온 장은 0
 			return _beaten(b, state, q["part"])
 	return 0   # balance.gd가 모르는 kind를 막으므로 여기 안 옴
