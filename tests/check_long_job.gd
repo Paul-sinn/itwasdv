@@ -19,7 +19,8 @@
 ##   offer 키가 다 있고 id가 Feel.SIDE_LONG_JOBS에 있는지도) + 작은 그림 (옆 화면 그 지역 한 장면). ③ 의뢰 줄 "해안도로 의뢰 … 남음 · 보너스 +N원"·사무실 "장거리 의뢰: 해안도로 진행 중 · …",
 ##   옆 화면 노선 키 = Feel.SIDE_LONG_JOBS[job_id].
 ## ⑨ 지역 4곳 (balance long_jobs): 이름 (고속도로·해안도로·사막·설산 고개), 작은 그림, 장거리 바퀴 옆 화면이 그 지역 조각 (<앞글자>_row·stop).
-##   그 지역 그림 파일이 없으면 고속도로 그림을 빌려 Feel.SIDE_BORROW 색 (있으면 그 그림 그대로 흰색)
+##   그림 11차 (해안 c1·사막 x1·설산 n1)가 들어와서 임시 빌리기 (Feel.SIDE_BORROW: 고속도로 h1 그림 + 지역 색)를 안 씀: 고속도로 조각마다 같은 이름의
+##   그 지역 그림 파일·manifest 항목이 있고, 옆 화면이 그 파일을 읽고 (빌린 h1 아님) 색은 흰색, 작은 그림·장거리 바퀴 조각도 그 지역 것·흰색
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -87,7 +88,7 @@ func _run() -> void:
 	print("    en: %s" % [en_texts])
 	_report("⑦ ko·en 묻는 창 (전화·경고) 2·3·5배에서 캔버스 안, en 글자에 한글·키 없음")
 	await _regions()
-	_report("⑨ U26 지역 4곳: 이름·작은 그림·장거리 바퀴 옆 화면이 그 지역 조각 (그림이 없으면 고속도로 그림 + 지역 색)")
+	_report("⑨ U26 지역 4곳: 이름·작은 그림·장거리 바퀴 옆 화면이 그 지역 조각, 해안·사막·설산은 빌리기 없이 진짜 그림 (그 파일·manifest, 흰색)")
 	# ⑧ 맨 끝 (기다림 없이): [계속]이 진짜 quit()를 부름 → 이 스크립트의 quit()가 나중이라 이 종료 코드가 남음 (check_v10a ④와 같은 길)
 	_check(await Walk.take_long(self, m), "의뢰를 못 받음")
 	Save.delete_file(TEST_SAVE)
@@ -427,6 +428,18 @@ func _regions() -> void:
 	var side = town.side
 	var names := []
 	await _drive()
+	if side:   # 그림 11차: 빌리던 고속도로 조각마다 그 지역 진짜 그림·manifest 항목을 읽나
+		var raw: Dictionary = side.read_manifest(side.dir + "manifest.json")["files"]
+		var h1_names: Array = raw.keys().filter(func(n): return String(n).begins_with("h1_"))
+		for head: String in Feel.SIDE_BORROW:
+			var missing := []
+			for hn: String in h1_names:
+				var n: String = head + hn.substr(2)
+				var t: Texture2D = side.tex(n)
+				if not raw.has(n) or t == null or t.resource_path != side.dir + n + ".png" or side.tint_of(n) != Color.WHITE:
+					missing.append("%s (manifest %s, 파일 %s, 색 %s)" % [n, raw.has(n), t.resource_path if t else "없음", side.tint_of(n)])
+			_check(h1_names.size() >= 10 and missing.is_empty(), "%s: 고속도로 조각 %d개 중 진짜 그림이 아닌 것 %s" % [head, h1_names.size(), missing])
+		print("    진짜 그림: c1·x1·n1 각각 %d조각 (고속도로 조각마다 그 지역 파일·manifest, 흰색)" % h1_names.size())
 	for j: Dictionary in b.long_jobs:
 		var id: String = j["id"]
 		names.append(Fmt.job_name(id))
@@ -435,8 +448,7 @@ func _regions() -> void:
 		if side == null or key == "":
 			continue
 		var head: String = Feel.SIDE_VILLAGES[Feel.SIDE_ROUTE_VILLAGES[key]["villages"][0]][1]
-		var own := ResourceLoader.exists(Feel.SIDE_DIR + head + "_row_1.png")
-		var want_tint: Color = Feel.SIDE_BORROW[head][1] if Feel.SIDE_BORROW.has(head) and not own else Color.WHITE
+		var want_tint := Color.WHITE   # 그림 11차 뒤로는 모든 지역이 제 그림 (빌린 색 없음)
 		var thumb: Array = side.thumb(key)
 		_check(thumb.size() >= 5 and thumb.all(func(p): return p[2] == want_tint), "%s 작은 그림 %d층, 색 %s (기대 %s)" % [id, thumb.size(), thumb.map(func(p): return p[2]).slice(0, 2), want_tint])
 		town.long_map = key   # 준비: 그 지역 의뢰의 장거리 바퀴 (의뢰는 끝난 상태라 main이 안 바꿈)
