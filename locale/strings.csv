@@ -788,3 +788,15 @@ LOST_RETURNED,주인에게 돌려줬어요! +%s원 · 경험치 +%s,Returned to 
 LOST_KEPT,분실물을 가졌어요: %s,You kept the lost item: %s
 LOST_KEPT_NEW,분실물을 가졌어요: %s (도감에 새로!),You kept the lost item: %s (new in the collection!)
 RETURN_BOX,택배 보관함에 상자 %d개 (황금 %d · 파란 테이프 %d),Parcel locker: %d boxes (golden %d · blue-tape %d)
+MAP_BUTTON,지도,Map
+MAP_TITLE,지도,Map
+MAP_HINT,자물쇠를 누르면 여는 조건이 보여요. 연 동네는 언제든 다시 갈 수 있어요.,Tap a padlock to see how to open it. You can revisit any open district anytime.
+MAP_PICK,동네 도장을 눌러 보세요,Tap a district seal
+MAP_UNKNOWN,다음 지역은 준비 중이에요,The next region is coming soon
+MAP_NEED_AGENCY,%s: 대리점 창업 (%s원 / %s원),%s: start an agency (₩%s / ₩%s)
+MAP_NEED_RANK1,%s: 주택가 1위 (지금 %d위),%s: rank 1 in the suburbs (now #%d)
+MAP_NEED_RANK1_NONE,%s: 주택가 1위가 되면 열려요,%s: opens when you're rank 1 in the suburbs
+MAP_LOCKED,%s: 아직 잠겨 있어요,%s: still locked
+MAP_HERE,%s · 지금 보고 있는 동네,%s · the district you're viewing
+MAP_OPEN,%s · 보기만 바뀌어요 (돈·순위는 그대로),%s · only the view changes (money and rank stay)
+MAP_GO,여기로 가기,Go here

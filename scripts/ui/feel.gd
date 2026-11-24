@@ -798,3 +798,16 @@ const BOX_ITEM_SECONDS := 0.15                 ## ③: 내용 줄이 하나씩 �
 const COLOR_BOX := { "brown": Color(0.72, 0.52, 0.32), "blue": Color(0.78, 0.62, 0.42), "gold": Color(0.95, 0.76, 0.22), "lost": Color(0.70, 0.66, 0.78) }   ## 상자 몸
 const COLOR_BOX_TAPE := { "brown": Color(0.86, 0.74, 0.52), "blue": Color(0.25, 0.52, 0.95), "gold": Color(1.0, 0.95, 0.70), "lost": Color(0.92, 0.92, 0.95) }   ## 테이프 띠
 const COLOR_BOX_EMPTY := Color(0.36, 0.36, 0.40)   ## 그 종류가 0개면 상자 그림을 이 색으로 (흐리게)
+
+# --- v11 U28 지도 (도형 먼저. 자리·크기는 [초안], 그림 페인 지도가 오면 맞춤) ---
+const MAP_CANVAS := Vector2(480, 270)          ## 지도 그림 크기 (art/style/world_map.png. 창 배수만큼 키움)
+const MAP_ART := "res://art/style/world_map.png"
+const MAP_SEAL_DIR := "res://art/style/"       ## seal_rural·seal_suburb·seal_downtown·seal_locked·seal_unknown·seal_here.png (없으면 도형)
+const MAP_SEALS := { "rural": Vector2(110, 200), "suburb": Vector2(245, 140), "downtown": Vector2(370, 78), "unknown": Vector2(445, 36) }   ## 씰 가운데 (지도 칸)
+const MAP_SEAL_RADIUS := 22.0                  ## 씰 반지름 (지도 칸). 누르기·올리기 판정도 이 원
+const MAP_VIEW_ROUTES := { "rural": "town", "suburb": "city", "downtown": "downtown" }   ## 보는 동네 → 운전 장면 노선 키 (Trip.route_id와 같은 이름)
+const COLOR_MAP_SEAL := { "rural": Color(0.45, 0.72, 0.32), "suburb": Color(0.95, 0.55, 0.25), "downtown": Color(0.35, 0.55, 0.92), "locked": Color(0.55, 0.55, 0.58), "unknown": Color(0.28, 0.28, 0.34) }
+const COLOR_MAP_LAND := [Color(0.55, 0.74, 0.38), Color(0.86, 0.80, 0.62), Color(0.62, 0.66, 0.72)]   ## 도형 지도: 시골·주택가·도시 땅
+const COLOR_MAP_SEA := Color(0.36, 0.62, 0.86)
+const COLOR_MAP_CLOUD := Color(0.95, 0.96, 0.98, 0.9)
+const COLOR_MAP_ROAD := Color(0.82, 0.74, 0.58)
