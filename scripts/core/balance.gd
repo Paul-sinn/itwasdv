@@ -95,6 +95,12 @@ var rush_max_minutes: float     ## 벨 간격 최대 (분)
 var rush_ring_seconds: float    ## 벨이 울리는 시간 (초). 이 안에 받아야 함
 var rush_parcels: int           ## 받으면 트럭 0의 다음 몇 건
 var rush_pay_mult: float        ## 그 배송 단가 몇 배
+# --- long_job (장거리 의뢰 전화 v11 C15) ---
+var long_every_min_hours: float ## 다음 의뢰 전화까지 켜 둔 시간 최소 (시간)
+var long_every_max_hours: float ## 최대 (그 사이 고르게)
+var long_ring_seconds: float    ## 전화가 울리는 시간 (초). 이 안에 받아야 함
+var long_hours: float           ## 받으면 내 트럭이 장거리로 묶이는 켜 둔 시간
+var long_income_mult: float     ## 그동안 내 트럭 시간당 수익 = 주 노선 × 이것
 
 # --- minigame (미니게임 v11 C7: minigame.gd. 숫자는 [초안]) ---
 var mini_load_w: int                    ## 짐 싣기 판 가로 칸
@@ -287,6 +293,12 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.rush_ring_seconds = float(rush["ring_seconds"])
 	b.rush_parcels = int(rush["parcels"])
 	b.rush_pay_mult = float(rush["pay_mult"])
+	var lj: Dictionary = d["long_job"]
+	b.long_every_min_hours = float(lj["every_hours"][0])
+	b.long_every_max_hours = float(lj["every_hours"][1])
+	b.long_ring_seconds = float(lj["ring_minutes"]) * 60.0
+	b.long_hours = float(lj["hours"])
+	b.long_income_mult = float(lj["income_mult"])
 	var mg: Dictionary = d["minigame"]
 	b.mini_load_w = int(mg["load"]["w"])
 	b.mini_load_h = int(mg["load"]["h"])
@@ -418,7 +430,7 @@ static func validate(d: Dictionary) -> PackedStringArray:
 	var depot = d.get("depot")
 	var abilities = d.get("abilities")
 	for pair in [["trip", trip], ["engine", engine], ["offline", offline], ["setting", setting], ["driver", driver], ["depot", depot],
-			["abilities", abilities], ["special", d.get("special")], ["rush", d.get("rush")], ["weekly", d.get("weekly")],
+			["abilities", abilities], ["special", d.get("special")], ["rush", d.get("rush")], ["long_job", d.get("long_job")], ["weekly", d.get("weekly")],
 			["master", d.get("master")], ["company", d.get("company")], ["visitors", d.get("visitors")], ["routes", d.get("routes")],
 			["contracts", d.get("contracts")], ["minigame", d.get("minigame")]]:
 		if typeof(pair[1]) != TYPE_DICTIONARY:
@@ -655,6 +667,13 @@ static func _validate_v6b(d: Dictionary, max_star: int, errs: PackedStringArray)
 	_check_number(rush, "rush", "ring_seconds", errs, "0보다 커야 함", func(v): return v > 0.0)
 	_check_number(rush, "rush", "parcels", errs, "1 이상의 정수여야 함", func(v): return v >= 1.0 and v == floorf(v))
 	_check_number(rush, "rush", "pay_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
+	var lj: Dictionary = d["long_job"]   # v11 C15 장거리 의뢰
+	if _check_list(lj, "long_job", "every_hours", 2, "[최소, 최대] 2개여야 함", errs, "0보다 커야 함", func(v): return v > 0.0) \
+			and float(lj["every_hours"][1]) < float(lj["every_hours"][0]):
+		errs.append("long_job.every_hours = %s (최대가 최소 이상이어야 함)" % [lj["every_hours"]])
+	_check_number(lj, "long_job", "ring_minutes", errs, "0보다 커야 함", func(v): return v > 0.0)
+	_check_number(lj, "long_job", "hours", errs, "0보다 커야 함", func(v): return v > 0.0)
+	_check_number(lj, "long_job", "income_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
 	var weekly: Dictionary = d["weekly"]
 	_check_number(weekly, "weekly", "target_parcels", errs, "1 이상의 정수여야 함", func(v): return v >= 1.0 and v == floorf(v))
 	_check_number(weekly, "weekly", "xp", errs, "0 이상의 정수여야 함", whole)
