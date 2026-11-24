@@ -33,11 +33,11 @@ func _v8a_effects() -> Balance:
 	return bal
 
 
-## 묶음을 지우면 업그레이드 퀘스트(v9 first_upgrade)도 같이 지움 (못 끝내는 퀘스트는 json 오류: test_v9.gd)
+## 묶음을 지우면 업그레이드 퀘스트(v11 C20 upgrade_3)도 같이 지움 (못 끝내는 퀘스트는 json 오류: test_v9.gd)
 func _off_balance() -> Balance:
 	var d := real_balance_dict()
 	d.erase("depot_upgrades")
-	d["quests"] = d["quests"].filter(func(q): return q["kind"] != "upgrades")
+	d["quests"] = d["quests"].filter(func(q): return not q["kind"] in ["upgrades", "upgrades_bought"])
 	return Balance.from_dict(d)
 
 

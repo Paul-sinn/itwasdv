@@ -64,6 +64,11 @@ var box_first: int = 0            ## 새 게임 첫 갈색: 0 아직 / 1 들어�
 var view_map: String = ""         ## 보는 동네 id (그림만, Company.MAP_IDS). "" = 돈 버는 동네를 따라감
 var map_opened: bool = false      ## 지도를 연 적 있나 (Quest.note_map_open, 할 일 map_open)
 
+# --- v11 C20 처음 2시간 할 일에 쓰는 기록. 전부 저장 ---
+var boxes_opened: int = 0         ## 연 상자 수 (Box.open, 자동 열기 포함)
+var minigames: int = 0            ## 끝낸 미니게임 수 (짐 싣기·지름길·복권, Minigame.apply_*)
+var small_seconds: float = 0.0    ## 작은 창으로 켜 둔 초 (화면이 Quest.note_small로 알림)
+
 # --- v7b 기업 계약 (contract.gd). 전부 저장 ---
 var contracts: Array = []         ## 맺은 계약마다 시간당 금액 (int, 맺을 때 정해져 그대로). 길이 = 계약 수
 var contract_carry: float = 0.0   ## 켜 둔 동안 계약 수입의 소수 나머지 (0 이상 1 미만)
