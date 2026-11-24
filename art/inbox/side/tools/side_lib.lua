@@ -31,9 +31,16 @@ L.LAYERS = {
   "d1_row_1", "d1_row_2", "d1_row_3", "d1_row_4", "d1_row_5", "d_depot_row", "d_gas_row",
   "d1_front_1", "d1_front_2", "d1_road",
 }
+-- 장거리 지역 3곳 (변환 11, src/DONE_11.txt): 해안 c1·사막 x1·설산 n1. 고속도로 h1과 같은 목록 (물류센터·주유소 없음)
+for _, p in ipairs({ "c1", "x1", "n1" }) do
+  for _, n in ipairs({ "sky", "mountain", "far", "mid", "row_1", "row_2", "row_3", "row_4", "stop_1", "stop_2", "front_1", "front_2", "road" }) do
+    L.LAYERS[#L.LAYERS + 1] = p .. "_" .. n
+  end
+end
 L.OUT_NAME = { v1_sky = "sky", v1_road = "road" }
 -- 원본이 src/<이름>.png가 아닌 것 (길: 1672×941 틀에서 길 띠만 자른 것, tools/crop_roads.lua)
-L.SRC_FILE = { h1_road = "px/src_h1_road.png", s1_road = "px/src_s1_road.png", d1_road = "px/src_d1_road.png" }
+L.SRC_FILE = { h1_road = "px/src_h1_road.png", s1_road = "px/src_s1_road.png", d1_road = "px/src_d1_road.png",
+  c1_road = "px/src_c1_road.png", x1_road = "px/src_x1_road.png", n1_road = "px/src_n1_road.png" }
 
 -- 이 스크립트 폴더 (tools/)와 그 위 폴더들
 L.TOOLS = app.fs.filePath(debug.getinfo(1, "S").source:sub(2))

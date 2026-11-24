@@ -10,11 +10,17 @@ local palx = L.read_palette(app.fs.joinPath(L.OUT, "side_palette.png"))
 palx.base_n, palx.extra_max = 96, 16
 local pal_hs = { base_n = 96, extra_max = 16 }   -- 고속도로·주택가 = 1~102번 (103번부터는 도시용, 붙여도 h·s 결과가 안 바뀌게)
 for i = 1, 102 do pal_hs[i] = palx[i] end
+local pal_d = { base_n = 96, extra_max = 16 }    -- 도시 = 1~104번 (105번부터는 장거리 지역용, 붙여도 도시 결과가 안 바뀌게)
+for i = 1, 104 do pal_d[i] = palx[i] end
+-- 장거리 지역 해안·사막·설산 = 1~168번 전부, 거리 제한 없음 (105~168번은 이 지역 조각에서 뽑은 색이라 끌려갈 일이 없고, 제한하면 눈·하늘이 크림색으로 감)
+local pal_far = {}
+for i = 1, #palx do pal_far[i] = palx[i] end
 local pal = {}
 for i = 1, 96 do pal[i] = palx[i] end
 local near = L.nearest_fn(pal)
-local function route_pal(n)  -- 도시(d1_·d_)·도시 전환 바탕(sgap_mid_*_d1) = 전체, 고속도로(h1_·h_)·주택가(s1_·s_·sgap_) = 1~102번, 시골 = 1~96번
-  if n:match("^d1_") or n:match("^d_") or n:match("^sgap_mid_.*_d1$") then return palx end
+local function route_pal(n)  -- 해안·사막·설산(c1_·x1_·n1_) = 1~168번, 도시(d1_·d_)·도시 전환 바탕(sgap_mid_*_d1) = 1~104번, 고속도로(h1_·h_)·주택가(s1_·s_·sgap_) = 1~102번, 시골 = 1~96번
+  if n:match("^[cxn]1_") then return pal_far end
+  if n:match("^d1_") or n:match("^d_") or n:match("^sgap_mid_.*_d1$") then return pal_d end
   return (n:match("^h1_") or n:match("^h_") or n:match("^s1_") or n:match("^s_") or n:match("^sgap_")) and pal_hs or pal
 end
 local t0 = os.clock()
@@ -111,9 +117,10 @@ end
 rows_up(R.s1_road.img, 0, 3)
 rows_up(R.h1_road.img, 30, 32)
 rows_up(R.d1_road.img, 0, 3)   -- d1_road: 위 연석 4줄(185~188) → 3줄, 아스팔트가 188부터
-for _, n in ipairs({ "s1_road", "h1_road", "d1_road" }) do L.save_indexed(R[n].img, route_pal(n), app.fs.joinPath(L.OUT, n .. ".png")) end
+local ROADS = { "s1_road", "h1_road", "d1_road", "c1_road", "x1_road", "n1_road" }
+for _, n in ipairs(ROADS) do L.save_indexed(R[n].img, route_pal(n), app.fs.joinPath(L.OUT, n .. ".png")) end
 -- 주택가·고속도로 길: 길 숫자가 시골과 같아야 함 (manifest road 하나를 같이 씀)
-for _, n in ipairs({ "s1_road", "h1_road", "d1_road" }) do
+for _, n in ipairs(ROADS) do
   local rd = measure_road(n)
   local diff = {}
   for k, v in pairs(RD) do if rd[k] ~= v then diff[#diff + 1] = string.format("%s %d≠%d", k, rd[k], v) end end
@@ -138,9 +145,10 @@ for _, n in ipairs(L.LAYERS) do
       R[n] = { img = p, w = p.w, h = p.h, x = 0, y = RD.road_bottom, layer = layer_of(n) }
       order[#order + 1] = n
       print(string.format("[고정] %-17s %3dx%-3d y=%-3d 지금 파일 그대로", n, p.w, p.h, RD.road_bottom))
-    elseif n:match("^[hsd]") then
-      -- 주택가·고속도로·도시 길은 아래 끝이 풀이 아니라 흰 선·연석 → 풀색은 그대로, 빈칸은 그 그림 풀 평균색 (도시는 보도라 바로 위 칸)
-      local info = finish(n, { top_to = RD.road_bottom, fill = n:match("^d") and "copy" or nil })
+    elseif n:match("^[hsdcxn]") then
+      -- 주택가·고속도로·도시·장거리 지역 길은 아래 끝이 풀이 아니라 흰 선·연석 → 풀색은 그대로, 빈칸은 그 그림 풀 평균색
+      -- (도시 보도·사막 모래·설산 눈은 풀이 없어 바로 위 칸)
+      local info = finish(n, { top_to = RD.road_bottom, fill = (n:match("^d") or n:match("^[xn]1_")) and "copy" or nil })
       print(string.format("        빈칸 색 %s", L.hex(info.fill[1], info.fill[2], info.fill[3])))
     else
       local info = finish(n, { top_to = RD.road_bottom, fill = fc, grass = grass })
@@ -315,6 +323,14 @@ local ROUTES = {
     joins = { "sgap_row_1", "sgap_row_2" },
     mids = { { "s1_mid", "sgap_mid_to_d1" }, { "sgap_mid_to_d1", "d1_mid" }, { "d1_mid", "sgap_mid_from_d1" }, { "sgap_mid_from_d1", "s1_mid" } } },
 }
+-- 장거리 지역 (변환 11): 고속도로와 같은 짜임 (길 바로 뒤 이어지는 울타리 + 서는 곳 2, 물류센터·주유소 없음)
+for _, r in ipairs({ { "c1", "해안" }, { "x1", "사막" }, { "n1", "설산" } }) do
+  local p = r[1]
+  ROUTES[#ROUTES + 1] = { name = r[2],
+    rows = { p .. "_row_1", p .. "_row_2", p .. "_row_3", p .. "_row_4", p .. "_stop_1", p .. "_stop_2" },
+    fronts = { p .. "_front_1", p .. "_front_2" }, self = { p .. "_sky", p .. "_mountain", p .. "_far", p .. "_mid", p .. "_road" },
+    bottom = { ref = p .. "_row_1", n = 3 } }
+end
 for _, g in ipairs(ROUTES) do
   local ends = {}
   for _, n in ipairs(g.rows) do
