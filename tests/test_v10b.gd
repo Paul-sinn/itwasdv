@@ -26,7 +26,6 @@ func _with(change: Callable) -> Balance:
 func _game(star: int, agency := false, mode := "auto") -> GameState:
 	var s := GameState.new_game()
 	s.truck(0).star = star
-	s.truck(0).route = mode
 	if mode == "long":
 		s.long_left = 1e9   # v11 C15 장거리 = 의뢰 중인 내 트럭 (LongJob.tick을 안 불러서 안 끝남)
 	s.quest_index = Quest.count(b)

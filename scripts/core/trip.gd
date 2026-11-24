@@ -114,40 +114,9 @@ static func route_id(s: GameState, i: int, b: Balance = null) -> String:
 	return b.chapters[s.company_stage]["route"]
 
 
-## v11 C15: 노선 스위치는 없어짐 (장거리는 의뢰로만, long_job.gd). route_mode·route·best_route·set_route·route_income은
-## 화면(사무실 스위치 줄)이 아직 불러서 남겨 둠 — 계산에는 안 닿음. 화면이 U25에서 지우면 지움
-## 트럭 i의 옛 노선 스위치 값 (저장 안 함, 늘 "auto"부터)
-static func route_mode(s: GameState, i: int) -> String:
-	return s.truck(i).route
-
-
-## 트럭 i의 다음 바퀴 노선 "city" / "long" (v11 C15: 의뢰 중인 내 트럭만 "long". 개인 기사면 "city" = 실제로는 동네)
-static func route(s: GameState, i: int) -> String:
-	return "long" if _next_lap_route(s, i) == "long" else "city"
-
-
-## v11 C15: 늘 "city" (장거리는 고르는 노선이 아님)
-static func best_route(b: Balance, s: GameState, i: int) -> String:
-	return "city"
-
-
 ## 트럭 i가 장거리를 갈 수 있나: 대리점 + 그 트럭 지금 단계 ≥ routes.long.unlock_star
 static func can_long(b: Balance, s: GameState, i: int) -> bool:
 	return s.company_stage >= GameState.AGENCY and s.truck(i).star >= b.routes["long"].get("unlock_star", 0)
-
-
-## 옛 스위치 값만 바꿈 (v11 C15: 노선에는 안 닿음). 개인 기사이거나 장거리가 잠겼거나 모르는 id면 false (안 바꿈)
-static func set_route(b: Balance, s: GameState, i: int, id: String) -> bool:
-	if s.company_stage < GameState.AGENCY or not (id == "auto" or id == "city" or (id == "long" and can_long(b, s, i))):
-		return false
-	s.truck(i).route = id
-	return true
-
-
-## 트럭 i가 노선 id로 돌 때 시간당 번 돈 (hourly_income과 같은 식). v11 C15: 장거리 바퀴는 주 노선 시간당과 같음 (배수 몫은 LongJob)
-## "long" 말고는 기본 노선 (대리점이면 시내). 상태는 안 바꿈
-static func route_income(b: Balance, s: GameState, i: int, id: String) -> float:
-	return _as_route(s, i, "long" if id == "long" else "", func(): return hourly_income(b, s, i))
 
 
 ## 트럭 i의 이번 바퀴 남은 초 ("장거리 배송 중 · 남은 시간"). 0 이상

@@ -6,6 +6,19 @@ var notes := PackedStringArray()   ## 통과/실패와 별개로 보여줄 참�
 var check_count := 0
 
 
+const _Trip = preload("res://scripts/core/trip.gd")
+
+
+## 옛 Trip.route_income (v11 C15 마지막 단계에서 지움): 트럭 i가 노선 id ("long" 또는 주 노선)로 돌 때 시간당 번 돈. 상태는 안 바꿈
+func route_income(b, s, i: int, id: String) -> float:
+	return _Trip._as_route(s, i, "long" if id == "long" else "", func(): return _Trip.hourly_income(b, s, i))
+
+
+## 옛 Trip.route (지움): 다음 바퀴 노선 "long" (장거리 의뢰 중인 내 트럭) / "city"
+func next_route(s, i: int) -> String:
+	return "long" if _Trip._next_lap_route(s, i) == "long" else "city"
+
+
 func check(ok: bool, what: String) -> void:
 	check_count += 1
 	if not ok:

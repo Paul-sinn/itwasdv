@@ -9,7 +9,6 @@ var lap_clock: float = 0.0     ## 지금 바퀴에서 흐른 초
 var lap_delivered: int = 0     ## 지금 바퀴에서 배송 끝낸 집 수
 var boost_lap: bool = false    ## 지금 바퀴에 오버부스트가 걸렸나
 var lap_cargo: int = 0         ## 지금 바퀴에 실은 건수 (바퀴 출발할 때 굴림). 0 = 아직 안 굴림 → 다음 Trip.advance에서 굴림
-var route: String = "auto"     ## 노선 스위치 (v9c): "auto" = 바퀴 출발마다 더 버는 노선 (기본), "city" / "long" = 수동. 다음 바퀴부터 (Trip.set_route)
 var lap_route: String = ""     ## 이번 바퀴 노선 (바퀴 출발 때 route에서 정함): "" = 기본, "long". 화면·계산은 Trip.route_id로 읽음
 ## 이번 바퀴에 굴린 것 (v9c, 바퀴 출발 때. 저장 안 함: 불러오면 그 바퀴는 둘 다 없이 끝까지)
 var lap_chain: PackedByteArray = PackedByteArray()   ## [집 번호 − 1] = 1이면 연속 배송으로 앞 집에서 같이 배송 (그 집엔 안 섬). 비면 없음

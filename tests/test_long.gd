@@ -57,10 +57,11 @@ func _rng(seed_value: int) -> RandomNumberGenerator:
 
 
 ## json: 장거리 시간 숫자, 터보 부품·옵션 (v11 C13: 장거리 속도 지움 → 전체 운임), 틀린 숫자는 막힘.
-## v11 C15: 장거리 경험치 칸(xp_per_parcel)은 json에서 지움, price_mult는 안 씀 (돈은 주 노선 기준)
+## v11 C15: 장거리 경험치 칸(xp_per_parcel)·price_mult는 json에서 지움 (돈·경험치는 주 노선 기준, Trip._long_scale)
 func test_json_long() -> void:
 	check(real.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(real.errors))
 	var lr: Dictionary = real.routes["long"].duplicate()
+	check(not lr.has("price_mult") or lr["price_mult"] == 1.0, "장거리 price_mult 칸 없음 (읽으면 1)")
 	lr.erase("price_mult")
 	lr.erase("incidents")   # v9c 돌발 상황: test_v9c.gd
 	check_eq(lr, { "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "unlock_star": 10 },
@@ -75,7 +76,6 @@ func test_json_long() -> void:
 		[func(d): d["routes"].erase("long"), "routes.long 가 없거나"],
 		[func(d): d["routes"]["long"]["xp_per_parcel"] = 1.5, "routes.long.xp_per_parcel = 1.5"],
 		[func(d): d["routes"]["long"]["unlock_star"] = 31, "routes.long.unlock_star = 31"],
-		[func(d): d["routes"]["long"]["price_mult"] = 0, "routes.long.price_mult = 0"],
 		[func(d): d["setting"]["options"]["fare_all"]["values"] = [0.05, 0.08, 0.12, 0.2], "setting.options.fare_all.values 길이"],
 	]:
 		var d := real_balance_dict()
@@ -94,10 +94,9 @@ func test_lock() -> void:
 	check_eq([Setting.unlocked(b, s, 0, "turbo"), Setting.unlocked(b, s, 1, "turbo")], [true, false], "대리점: +10 트럭만 터보")
 	var h := _game([9, 12], true)
 	check(not LongJob.unlocked(b, h), "보조 트럭만 +10이면 의뢰가 안 열림 (내 트럭 기준)")
-	check(Trip.set_route(b, s, 0, "long"), "옛 스위치 값은 바뀜 (화면이 지울 때까지)")
-	check_eq([Trip.route(s, 0), Trip.best_route(b, s, 0)], ["city", "city"], "스위치가 장거리여도 다음 바퀴 시내 (v11 C15)")
+	check_eq(next_route(s, 0), "city", "의뢰가 없으면 다음 바퀴 시내 (v11 C15)")
 	s.long_left = 3600.0
-	check_eq([Trip.route(s, 0), Trip.route(s, 1)], ["long", "city"], "의뢰 중: 내 트럭만 다음 바퀴 장거리")
+	check_eq([next_route(s, 0), next_route(s, 1)], ["long", "city"], "의뢰 중: 내 트럭만 다음 바퀴 장거리")
 
 
 ## 의뢰를 받으면 다음 바퀴부터: 이번 바퀴(시내 40집)는 실은 대로 끝내고, 다음 바퀴가 장거리 40건(8곳). 같은 진행 호출 안에서 바퀴가 바뀌어도 돈이 노선을 따름.
@@ -107,7 +106,7 @@ func test_job_next_lap() -> void:
 	var rng := _rng(1)
 	Trip.advance(s, bn, 0, 30.0, rng)   # 시내 첫 바퀴 중간 (싣기 20초 + 10초)
 	s.long_left = 1e9   # 의뢰 받음 (LongJob.accept: test_long_job.gd)
-	check_eq([Trip.route_id(s, 0), Trip.route(s, 0), Trip.lap_cargo(bn, s, 0)], ["city", "long", 40], "받은 바퀴: 아직 시내 40집")
+	check_eq([Trip.route_id(s, 0), next_route(s, 0), Trip.lap_cargo(bn, s, 0)], ["city", "long", 40], "받은 바퀴: 아직 시내 40집")
 	var left := Trip.lap_seconds_left(bn, s, 0)
 	check_near(left, 72.0 - 30.0, 1e-9, "+10 시내 한 바퀴 72초 중 남은 42초")
 	var city_pay := Trip.parcel_pay(bn, s, 0)
@@ -130,7 +129,7 @@ func test_job_next_lap() -> void:
 		want.append_array([k, k, k, k, k])
 	check_eq(houses["long"], want, "장거리 바퀴 300초에 6곳 × 5건 (곳 사이가 김)")
 	s.long_left = 0.0   # 의뢰 끝 (LongJob.tick)
-	check_eq([Trip.route_id(s, 0), Trip.route(s, 0)], ["long", "city"], "끝난 바퀴: 아직 장거리, 다음은 시내")
+	check_eq([Trip.route_id(s, 0), next_route(s, 0)], ["long", "city"], "끝난 바퀴: 아직 장거리, 다음은 시내")
 	Trip.advance(s, bn, 0, Trip.lap_seconds_left(bn, s, 0) + 1.0, rng)
 	check_eq([Trip.route_id(s, 0), Trip.lap_cargo(bn, s, 0), s.long_laps], ["city", 40, 1], "다음 바퀴: 시내 40집")
 
@@ -150,7 +149,7 @@ func test_long_lap_numbers() -> void:
 	check_near(Trip.lap_income(b, s, 0) / (Trip.lap_income(b, city, 0) * 428.0 / 72.0), 1.0, 1e-3, "한 바퀴 번 돈 = 시내 바퀴 × 428/72 (반올림만)")
 	check_near(Trip.hourly_income(b, s, 0), Trip.hourly_income(b, city, 0), 1e-6, "시간당 번 돈 = 시내 (40 × 2310 × 3600 ÷ 72 = 462만)")
 	check_near(Trip.hourly_net(b, s, 0), Trip.hourly_net(b, city, 0), 1e-6, "시간당 내 돈 = 시내")
-	check_near(Trip.route_income(b, s, 0, "long"), Trip.route_income(b, s, 0, "city"), 1e-6, "route_income 장거리 = 시내")
+	check_near(route_income(b, s, 0, "long"), route_income(b, s, 0, "city"), 1e-6, "route_income 장거리 = 시내")
 	# 경험치: 만렙이면 평판으로 그대로 → 한 바퀴 40건 × round(15 × 428/72) = 89
 	var xp := roundi(b.city_xp_per_parcel * 428.0 / 72.0)
 	check_eq(Trip._xp_per_parcel(b, s, 0), xp, "장거리 1건 경험치 = 시내 × 428/72")
@@ -212,10 +211,10 @@ func test_turbo_fare_all() -> void:
 func test_hourly_on_and_left() -> void:
 	var s := _game([10], true)
 	var city := Trip.hourly_income(b, s, 0)
-	check_near(Trip.route_income(b, s, 0, "city"), city, 1e-6, "시내 바퀴에서 시내 = hourly_income")
+	check_near(route_income(b, s, 0, "city"), city, 1e-6, "시내 바퀴에서 시내 = hourly_income")
 	check_eq([s.truck(0).lap_route, Trip.route_id(s, 0)], ["", "city"], "물어봐도 이번 바퀴 그대로")
 	s.truck(0).lap_route = "long"
-	check_near(Trip.route_income(b, s, 0, "city"), city, 1e-6, "장거리 바퀴에서 물어본 시내")
+	check_near(route_income(b, s, 0, "city"), city, 1e-6, "장거리 바퀴에서 물어본 시내")
 	check_eq(s.truck(0).lap_route, "long", "장거리 바퀴 그대로")
 	s.truck(0).lap_clock = 100.0
 	check_near(Trip.lap_seconds_left(b, s, 0), 328.0, 1e-9, "428초 중 100초 → 남은 328초")
@@ -231,7 +230,7 @@ func test_offline() -> void:
 		Ability.add(b, s, "knowhow")   # 노하우 50% → 꺼둔 동안 경험치
 	s.long_left = 3600.0
 	s.truck(0).lap_route = "long"
-	var want0 := Trip.route_income(b, s, 0, "city")
+	var want0 := route_income(b, s, 0, "city")
 	var want1 := Trip.hourly_income(b, s, 1)
 	var r := Trip.apply_offline(s, b, 3 * 3600.0)   # 창고 4시간 안
 	var night := b.night_rates[0]   # 야간팀 Lv1
@@ -274,7 +273,7 @@ func test_save() -> void:
 	var r := Save.from_dict(d, b)
 	check_eq(r["status"], Save.Status.OK, "읽힘 (%s)" % r["error"])
 	var got: GameState = r["state"]
-	check_eq(got.trucks.map(func(t): return [t.route, t.lap_route]), [["auto", "long"], ["auto", ""], ["auto", ""]], "내 트럭 장거리 바퀴만")
+	check_eq(got.trucks.map(func(t): return t.lap_route), ["long", "", ""], "내 트럭 장거리 바퀴만")
 	check_eq([got.long_laps, got.long_unlocked, Trip.route_id(got, 0)], [5, true, "long"], "장거리 칸")
 	var d11 := d.duplicate(true)
 	d11["version"] = 11
@@ -283,7 +282,7 @@ func test_save() -> void:
 	for td in d11["trucks"]:
 		td.erase("lap_route")
 	var g11: GameState = Save.from_dict(d11, b)["state"]
-	check_eq([g11.trucks.map(func(t): return t.route + t.lap_route), g11.long_laps, g11.long_unlocked], [["auto", "auto", "auto"], 0, false],
+	check_eq([g11.trucks.map(func(t): return t.lap_route), g11.long_laps, g11.long_unlocked], [["", "", ""], 0, false],
 			"형식 11: 기본")
 	var dx := d.duplicate(true)
 	dx["trucks"][0]["star"] = 9   # 손으로 고침: 내 트럭이 못 감

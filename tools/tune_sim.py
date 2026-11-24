@@ -454,7 +454,7 @@ class Bal:
         c = copy.copy(self)
         rt = self.routes[rid]
         c.route = rid
-        c.unit_price = self.unit_price * rt["price_mult"]
+        c.unit_price = self.unit_price * rt.get("price_mult", 1.0)   # 장거리는 칸 없음 (v11 C15: 시간당 = 주 노선)
         c.road = self.road * rt["road_mult"]
         c.load = self.load * rt["stops_mult"]
         c.stops_mult = rt["stops_mult"]
@@ -1428,22 +1428,33 @@ class Player:
         m = 1.0 + (tot("return_box") if kind == "brown" else tot("lost_find") if kind == "lost" else 0.0)
         return m * (2.0 if kind != "gold" and tot("treasure") >= 1.0 else 1.0)
 
-    def _boxes(self, hours):
+    def _boxes(self, hours, offline=False):
         """v11 C18 택배 보관함 (box.gd 기대값): 배송 hours시간 (켜 둔 1시간 = 1, 꺼 둔 동안 = 창고 시간까지 × 야간팀 비율)에 오는 상자를 바로 엶.
         돈 = 회사 시간당 내 돈 × 분 (_income), 무료권은 세팅 돌리기 1번씩 (_roll_price), 스페어는 소수를 이어서, 잡동사니는 이미 가진 몫만큼 돈,
-        분실물은 늘 돌려줌 (돈 + 경험치). 첫 상자 = 배송 first.parcels건에 (무료권 + 돈). 한도·명장 호출권 쓰기는 뺌 (늘 엶, 호출권은 셈만)"""
+        분실물은 늘 돌려줌 (돈 + 경험치). 첫 상자 = 배송 first.parcels건에 (무료권 + 돈). 한도·명장 호출권 쓰기는 뺌 (늘 엶, 호출권은 셈만).
+        offline = 꺼 둔 hours (창고 시간까지 자른 것): json 모델은 × 야간팀 비율, STOP_BOX는 × off.
+        STOP_BOX (v11 C18b): 종류 k 시간당 = 내 트럭 서는 집 / 시간 (Bal.stops × 3600 ÷ 평균 한 바퀴) × 그 노선 확률 × 무게 k ÷ 무게 합"""
         bx = self.b0.box
         if bx is None or not BOX_ON or hours <= 0:
             return
         hourly = self.hourly_net_all()
+        if STOP_BOX is None:
+            rate = {k: per for k, (per, _) in bx["kinds"].items()} | {"lost": bx["lost"][0]}
+            hours *= self.cap_rate()[1] if offline else 1.0
+        else:
+            t0 = self.trucks[0]
+            bt = self.bt(t0)
+            hit = bt.stops(t0.tot) * 3600.0 / bt.avg_lap_seconds(t0.star, t0.tot, self.ab) * STOP_BOX["p"][bt.route]
+            rate = {k: hit * w / sum(STOP_BOX["w"].values()) for k, w in STOP_BOX["w"].items()}
+            hours *= STOP_BOX["off"] if offline else 1.0
         if not self.box_first:
             if self.parcels_total < bx["first"]["parcels"]:
                 return
             self.box_first = True
             self.box_opened += 1.0
             self._box_give(hourly * float(bx["first"]["minutes"]) / 60.0, float(bx["first"]["tickets"]), 0.0, 1.0)
-        for k, (per, ev) in bx["kinds"].items():
-            n = per * self._box_mult(k) * hours
+        for k, (_, ev) in bx["kinds"].items():
+            n = rate[k] * self._box_mult(k) * hours
             self.box_n[k] += n
             self.box_opened += n
             junk_new = (bx["junk_n"] - self.box_junk) / bx["junk_n"] if bx["junk_n"] else 0.0
@@ -1451,8 +1462,8 @@ class Player:
             minutes = ev["money"] + ev["junk"] * (1.0 - junk_new) * ev["junk_minutes"]
             self._box_give(hourly * minutes / 60.0 * n, ev["ticket"] * n, ev["spare"] * n, n)
             self.box_calls += ev["master_call"] * n
-        per, ret_min, ret_xp = bx["lost"]
-        n = per * self._box_mult("lost") * hours
+        _, ret_min, ret_xp = bx["lost"]
+        n = rate["lost"] * self._box_mult("lost") * hours
         self.box_n["lost"] += n
         self._box_give(hourly * ret_min / 60.0 * n, 0.0, 0.0, 0.0)
         self._add_xp(ret_xp * n)
@@ -1844,7 +1855,7 @@ class Player:
                 if t is self.trucks[0]:
                     parcels0 = n_t
             cap_h, night = self.cap_rate()
-            self._boxes(min(off_h, cap_h) * night)   # v11 C18 Box.apply_offline (3분 미만은 0: 하루 단위라 늘 넘음)
+            self._boxes(min(off_h, cap_h), True)   # v11 C18 Box.apply_offline (3분 미만은 0: 하루 단위라 늘 넘음)
             cg, cn = self._contract_offline(off_h)   # 기업 계약 (Contract.offline)
             self.contract_gross += cg
             self._income(money + cn)
@@ -2581,7 +2592,10 @@ def main():
 # long_accept = 장거리 의뢰 전화를 받는 확률 (v11 C15 지시서 A 60% · B 70% · C 30% · D 100% · E 50%). 받은 뒤 그날 끄면 실패
 # LONG_MODE: "on" (기본) / "off" (의뢰 없음 = C14 비교) / "smart" (오늘 남은 켜 둔 시간이 의뢰 시간 이상일 때만 받음) /
 #   "pause" (제안 비교: 끄면 실패 대신 다음에 켜면 이어서). --long-job
-LONG_MODE = "on"
+LONG_MODE = "stay"   # v11 C17 받은 날은 끝까지 켜 둠 (CLI --long-job 기본과 같게)
+# v11 C18b 집마다 드롭률 비교 (json 구조는 안 바꿈, _reports/c18b_tools가 채움). None = json per_hour 그대로.
+# { "p": { 노선 id: 서는 집마다 상자 확률 }, "w": { brown·blue·gold·lost: 무게 }, "off": 꺼 둔 동안 = 켜 둔 확률 × 이것 (야간팀 비율 대신) }
+STOP_BOX = None
 BOX_ON = True   # v11 C18 택배 보관함 (--box off = 보관함 없음 비교: 보관함 옵션도 안 뜸)
 COOL = [(7, 1.0), (21, 0.8), (10 ** 9, 0.65)]
 PERSONAS = {
@@ -2955,7 +2969,7 @@ def print_box(row):
     pd, share, got, used, spares, calls, first2h, days = row
     print(f"  보관함 ({'on' if BOX_ON else 'off'}): 하루 갈색 {pd['brown']:.1f} · 파랑 {pd['blue']:.2f} · 황금 {pd['gold']:.2f} · 분실물 {pd['lost']:.2f} | "
           f"상자 돈 = 번 돈의 {share * 100:.1f}% | 1인 무료권 {got:.0f}장 (씀 {used:.0f}) · 스페어 {spares:.1f}개 · 명장 호출권 {calls:.2f}장 "
-          f"({days:.0f}일 동안) | 처음 켜 둔 2시간에 연 상자 {first2h:.1f}개")
+          f"({days:.0f}일 동안: 스페어 {days / max(spares, 1e-9):.0f}일에 1개 · 호출권 {days / 7 / max(calls, 1e-9):.1f}주에 1장) | 처음 켜 둔 2시간에 연 상자 {first2h:.1f}개")
 
 
 def print_long(cfg, row):

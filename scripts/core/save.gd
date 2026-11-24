@@ -269,7 +269,7 @@ static func from_dict(d, b: Balance) -> Dictionary:
 			var route = td.get(key, "")
 			if typeof(route) != TYPE_STRING:
 				return _broken("trucks[%d].%s 가 글자가 아님: %s" % [k, key, route])
-		t.lap_route = "long" if td.get("lap_route") == "long" else ""   # 옛 스위치 route는 버림 (v11 C15, TruckState 처음 값 "auto")
+		t.lap_route = "long" if td.get("lap_route") == "long" else ""   # 옛 스위치 route는 글자인지만 보고 버림 (v11 C15, TruckState.route 지움)
 		var wrap = td.get("wrap", "")   # 형식 12까지는 없음 → 랩핑 없음. 가진 랩핑인지는 _v13_from에서
 		if typeof(wrap) != TYPE_STRING:
 			return _broken("trucks[%d].wrap 이 글자가 아님: %s" % [k, wrap])
