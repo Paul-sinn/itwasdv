@@ -40,6 +40,12 @@
 ##            장 번호가 2 ~ 장 수가 아니면 버리고, 묶음·숫자가 아니면 깨진 저장, 매출은 0 이상
 ##   (형식 20) v11 C11 세팅 줄 = { "option": 옵션 id, "grade": 줄 등급 } (지금 줄·고르는 중 줄 모두). 형식 19까지의 글자 줄은 부품 등급 줄로 읽음.
 ##            줄 등급은 0 ~ 부품 등급으로 자르고, 그 부품에 없는 옵션·모양이 틀린 줄은 버림
+##   (형식 22) v11 C15 장거리 의뢰: long_next (다음 전화까지 켜 둔 초, −1 = 안 굴림), long_ring (울리는 남은 초), long_left (의뢰 남은 초),
+##            long_bonus (쌓인 배수 몫), long_jobs (끝낸 의뢰 수). 숫자가 아니면 깨진 저장. −1~every_hours 최대, 0~ring_minutes, 0~hours,
+##            0 이상으로 자름. 의뢰가 안 열린 저장(대리점 전·내 트럭 +10 아래)은 울림·의뢰·몫 0. 형식 21까지는 처음 값.
+##            trucks[].route (옛 노선 스위치)는 안 씀: 쓰지 않고 읽을 때 버림 ("auto"). 이번 바퀴 lap_route "long"은 내 트럭이 장거리를 갈 수 있을 때만
+##            (보조 트럭·못 가는 내 트럭은 ""). 끌 때 의뢰 실패(LongJob.fail "quit")는 화면이 저장 전에 부름 → 저장에 의뢰 없음.
+##            끈 표시 없이 꺼진 저장(튕김)은 의뢰가 남은 채로 → 다음에 켜면 이어서
 ## 모르는 키는 버리고 범위 밖 값은 자른다. 음수 돈·스페어, 빠진 칸, 틀린 모양은 깨진 저장.
 ## 세팅: 모르는 부품·그 부품에 없는 옵션 id는 버리고, 등급·카운터는 범위로 자르고, 줄은 그 등급 줄 수까지 (앞에서부터).
 ## 형식 5 칸: 숫자가 아니면 깨진 저장, 숫자는 범위로 자름 (레벨 1~만렙, 경험치 0~다음 레벨 필요량−1, 창고·야간팀 1~표 끝,
@@ -85,7 +91,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 21  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 22  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -94,6 +100,7 @@ const FORMAT_VERSION := 21  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 17: 미니게임 쿨타임·버프·지름길·복권 (v11 C7) / 18: 1장 엔딩 시작 날·1위 순간 (v11 C8)
                             ## 19: 장 시작 주·장마다 1위 순간 (v11 C9) / 20: 세팅 줄마다 등급 { option, grade } (v11 C11)
                             ## 21: 트럭 졸업 스티커 stickers, 지운 옵션(장거리 운임·휴게소 패스·장거리 속도) 줄 = 그 부품 첫 잡옵 (v11 C13)
+                            ## 22: 장거리 의뢰 long_next·long_ring·long_left·long_bonus·long_jobs, 노선 스위치 trucks[].route 지움 (v11 C15)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -118,11 +125,12 @@ const MINIGAME_FIELDS := ["rush_route", "load_ready_at", "load_laps", "load_bonu
 ## 형식 18 엔딩 칸 (GameState 변수 이름 그대로, 숫자). 읽기는 _v18_from. 장마다 1위 순간(chapter_firsts, 형식 19)은 따로
 const ENDING_FIELDS := ["start_day"]
 const FIRST_KEYS := ["day", "sales", "rival"]   ## chapter_firsts 한 장의 칸
+## 형식 22 장거리 의뢰 칸 (GameState 변수 이름 그대로, 숫자). 읽기는 _v22_from
+const LONG_JOB_FIELDS := ["long_next", "long_ring", "long_left", "long_bonus", "long_jobs"]
 ## 형식 14 주간 방문 칸 (GameState 변수 이름 그대로). 읽기는 _v14_from
 const WEEKLY_VISIT_FIELDS := ["visit_week", "visit_who", "visit_weekday", "visit_status", "visit_cooldown", "visit_cards"]
-## 형식 12에 더한 트럭 칸 (TruckState 변수 이름 그대로, 글자. 스위치 route는 형식 15부터 "auto"/"city"/"long", 이번 바퀴 lap_route는 ""/"long")
+## 형식 12에 더한 트럭 칸 (TruckState 변수 이름 그대로, 글자. 이번 바퀴 lap_route는 ""/"long". 옛 스위치 route는 형식 22부터 안 씀: 글자인지만 봄)
 const TRUCK_ROUTES := ["route", "lap_route"]
-const ROUTE_MODES := ["auto", "city", "long"]
 ## v11 C13에서 지운 세팅 옵션: 옛 저장의 그 줄은 같은 줄 등급의 그 부품 첫 잡옵(json 순서)으로 읽음
 const REMOVED_OPTIONS := ["long_fare", "rest_pass", "long_speed"]
 const STICKER_KINDS := ["speed3", "own3", "special_speed2", "build", "junk3"]   ## Setting.graduation kind ("" 말고)
@@ -140,7 +148,6 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 			"lap_delivered": t.lap_delivered,
 			"boost_lap": t.boost_lap,
 			"lap_cargo": t.lap_cargo,
-			"route": t.route,
 			"lap_route": t.lap_route,
 			"wrap": t.wrap,
 			"success_count": t.success_count,
@@ -179,7 +186,7 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 		"achievements_done": s.achievements_done.duplicate(),
 		"chapter_firsts": _firsts_to_dict(s),
 	}
-	for key in MASTER_FIELDS + COMPANY_FIELDS + VISITOR_FIELDS + WEEKLY_VISIT_FIELDS + FUEL_FIELDS + MINIGAME_FIELDS + ENDING_FIELDS:
+	for key in MASTER_FIELDS + COMPANY_FIELDS + VISITOR_FIELDS + WEEKLY_VISIT_FIELDS + FUEL_FIELDS + MINIGAME_FIELDS + ENDING_FIELDS + LONG_JOB_FIELDS:
 		var v = s.get(key)
 		d[key] = v.duplicate() if v is Dictionary or v is Array else v
 	for key in PROGRESS_INTS:
@@ -214,7 +221,6 @@ static func from_dict(d, b: Balance) -> Dictionary:
 		return _broken("spare_drop_carry 가 숫자가 아님: %s" % [carry])
 	s.spare_drop_carry = clampf(float(carry), 0.0, 0.999999)
 
-	var fmt := float(d["version"]) if _is_number(d.get("version")) else 0.0
 	var trucks = d.get("trucks")
 	if typeof(trucks) != TYPE_ARRAY or trucks.is_empty():
 		return _broken("trucks 가 트럭 1대 이상의 [ ] 목록이 아님: %s" % [trucks])
@@ -243,8 +249,7 @@ static func from_dict(d, b: Balance) -> Dictionary:
 			var route = td.get(key, "")
 			if typeof(route) != TYPE_STRING:
 				return _broken("trucks[%d].%s 가 글자가 아님: %s" % [k, key, route])
-		t.lap_route = "long" if td.get("lap_route") == "long" else ""
-		t.route = td["route"] if fmt >= 15 and ROUTE_MODES.has(td.get("route")) else "auto"   # 형식 14까지의 스위치는 안 살림 (v9c)
+		t.lap_route = "long" if td.get("lap_route") == "long" else ""   # 옛 스위치 route는 버림 (v11 C15, TruckState 처음 값 "auto")
 		var wrap = td.get("wrap", "")   # 형식 12까지는 없음 → 랩핑 없음. 가진 랩핑인지는 _v13_from에서
 		if typeof(wrap) != TYPE_STRING:
 			return _broken("trucks[%d].wrap 이 글자가 아님: %s" % [k, wrap])
@@ -282,6 +287,8 @@ static func from_dict(d, b: Balance) -> Dictionary:
 		why = _v17_from(d, b, s)   # 형식 16까지는 없음 → 처음 값 (stats를 읽은 뒤라 켜 둔 초를 앎)
 	if why == "":
 		why = _v18_from(d, b, s)   # 형식 17까지는 없음 → 처음 값. 형식 19 장마다 1위 순간도
+	if why == "":
+		why = _v22_from(d, b, s)   # 형식 21까지는 없음 → 처음 값 (회사 단계·트럭 단계를 읽은 뒤)
 	if why != "":
 		return _broken(why)
 	return _result(Status.OK, s, saved_at)
@@ -597,7 +604,7 @@ static func _v11_from(d: Dictionary, s: GameState) -> String:
 	return ""
 
 
-## 형식 12 칸 (장거리) → s. 회사 단계·트럭 단계를 다 읽은 뒤에 (장거리를 못 가는 트럭은 노선을 기본으로). 틀린 모양이면 그 이유
+## 형식 12 칸 (장거리) → s. 회사 단계·트럭 단계를 다 읽은 뒤에 (보조 트럭·장거리를 못 가는 내 트럭은 이번 바퀴를 기본으로, v11 C15). 틀린 모양이면 그 이유
 static func _v12_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	var laps = d.get("long_laps", 0)
 	if not _is_finite_number(laps):
@@ -620,10 +627,23 @@ static func _v12_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	s.contract_carry = clampf(float(d.get("contract_carry", 0.0)), 0.0, 0.999999)
 	s.today_contract = clampi(floori(d.get("today_contract", 0)), 0, MAX_WHOLE)
 	for i in s.trucks.size():
-		if not Trip.can_long(b, s, i):
-			if s.truck(i).route == "long":
-				s.truck(i).route = "auto"
+		if i > 0 or not Trip.can_long(b, s, 0):
 			s.truck(i).lap_route = ""
+	return ""
+
+
+## 형식 22 칸 (장거리 의뢰, v11 C15) → s. 회사 단계·트럭 단계를 다 읽은 뒤에. 틀린 모양이면 그 이유 (없으면 "")
+static func _v22_from(d: Dictionary, b: Balance, s: GameState) -> String:
+	for key in LONG_JOB_FIELDS:
+		if not _is_finite_number(d.get(key, s.get(key))):
+			return "%s 가 숫자가 아님: %s" % [key, d.get(key)]
+	var nxt := float(d.get("long_next", -1.0))
+	s.long_next = -1.0 if nxt < 0.0 else minf(nxt, b.long_every_max_hours * 3600.0)
+	s.long_jobs = clampi(floori(d.get("long_jobs", 0)), 0, MAX_WHOLE)
+	if Trip.can_long(b, s, 0):   # = LongJob.unlocked (save → long_job → trip 고리를 안 만들려고 Trip으로)
+		s.long_ring = clampf(float(d.get("long_ring", 0.0)), 0.0, b.long_ring_seconds)
+		s.long_left = clampf(float(d.get("long_left", 0.0)), 0.0, b.long_hours * 3600.0)
+		s.long_bonus = clampi(floori(d.get("long_bonus", 0)), 0, MAX_WHOLE) if s.long_left > 0.0 else 0
 	return ""
 
 

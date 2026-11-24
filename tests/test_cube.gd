@@ -290,7 +290,7 @@ func test_save21() -> void:
 	s.truck(0).stickers = [{ "part": "cargo_box", "kind": "speed3", "perfect": true }, { "part": "ecu", "kind": "junk3", "perfect": false }]
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
 	check_eq(d["version"], float(Save.FORMAT_VERSION), "지금 저장 형식")
-	check_eq(Save.FORMAT_VERSION, 21, "형식 21")
+	check(Save.FORMAT_VERSION >= 21, "형식 21 이상 (v11 C15 = 22)")
 	var got: GameState = Save.from_dict(d, b)["state"]
 	check_eq(got.truck(0).stickers, s.truck(0).stickers, "스티커 왕복")
 	var old := d.duplicate(true)
