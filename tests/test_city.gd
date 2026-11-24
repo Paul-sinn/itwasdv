@@ -194,15 +194,15 @@ func test_city_cargo_fraction() -> void:
 func test_city_offline() -> void:
 	for agency in [false, true]:
 		var s := _game(10, agency, 0, 1)
-		var r := Trip.apply_offline(s, b, 3 * 3600.0)   # 창고 Lv1 4시간 안, 야간팀 50%
+		var r := Trip.apply_offline(s, b, 3 * 3600.0)   # 창고 Lv1 4시간 안, 야간팀 Lv1 (v11 C14 20%)
 		var lap := 72.0 if agency else 100.0   # +10 출력 150: 시내 20 + 32 + 20, 동네 10 + 80 + 10
 		var n := 40 if agency else 20
 		var pay := 2250 if agency else 1875
 		var tip := 3000 if agency else 2500
-		var per_truck := floori(n * 3600.0 / lap * 3.0 * 0.5)
-		check_eq(r["parcels"], per_truck * 2, "%s 꺼둔 3시간 배송 = 트럭마다 %d건/시간 × 3 × 0.5" % [Trip.route_id(s, 0), floori(n * 3600.0 / lap)])
-		var gross := floori(n * (pay + 0.02 * tip) * 3600.0 / lap * 3.0 * 0.5)
-		check_eq(s.today_sales, gross * 2, "%s 꺼둔 동안 번 돈 = 시간당 × 3 × 0.5 (트럭 2대)" % Trip.route_id(s, 0))
+		var per_truck := floori(n * 3600.0 / lap * 3.0 * b.night_rates[0])
+		check_eq(r["parcels"], per_truck * 2, "%s 꺼둔 3시간 배송 = 트럭마다 %d건/시간 × 3 × 야간팀 Lv1" % [Trip.route_id(s, 0), floori(n * 3600.0 / lap)])
+		var gross := floori(n * (pay + 0.02 * tip) * 3600.0 / lap * 3.0 * b.night_rates[0])
+		check_eq(s.today_sales, gross * 2, "%s 꺼둔 동안 번 돈 = 시간당 × 3 × 야간팀 Lv1 (트럭 2대)" % Trip.route_id(s, 0))
 		note("+10 트럭 2대 꺼둔 3시간 (%s): 배송 %d건, 번 돈 %d, 내 돈 %d" % [Trip.route_id(s, 0), r["parcels"], s.today_sales, r["money"]])
 
 

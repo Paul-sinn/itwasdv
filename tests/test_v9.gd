@@ -85,7 +85,9 @@ func test_side_step_part() -> void:
 			"downtown_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "chain_again"]), "옵션 (v11 C13: 팁 확률·도시 운임·연쇄 배송)")
 	check_eq(Setting.option_kind(b, "unload_speed"), "own", "전용 옵션")
 	var c := Setting.option_chances(b, "side_step", 0)
-	check_near(c["unload_speed"], c["speed"], 1e-12, "상하차 속도 뽑힐 확률 = 이동 속도와 같음 (가중치 10, %.4f)" % c["unload_speed"])
+	check_near(c["unload_speed"], 2.0 * c["speed"], 1e-12, "상하차 속도 뽑힐 확률 = 이동 속도의 2배 (v11 C14 사이드 스텝 가중치 20, %.4f)" % c["unload_speed"])
+	check_near(Setting.option_chances(b, "ecu", 0).get("speed", 0.0) / Setting.option_chances(b, "ecu", 0).get("fuel_cut", 1.0), 1.0, 1e-12,
+			"다른 부품 가중치는 옵션 weight 그대로")
 	check_near(c.values().reduce(func(a, x): return a + x, 0.0), 1.0, 1e-12, "확률 합 1")
 	var solo := GameState.new_game()
 	solo.money = 10 ** 15
@@ -108,26 +110,45 @@ func test_side_step_part() -> void:
 	check_near(hits / 100000.0, c["unload_speed"], 0.01, "상하차 속도 뽑힌 비율 10만 번")
 
 
-## ⑧ 상하차: 남는 시간 = (1 − 능력치) × (1 − 큐브 합). 능력치 30% + 큐브 90% → 7%. 큐브 줄끼리 더함, 상한 없음, 0 아래로 안 감.
+## ⑧ 상하차 (v11 C14 더하기): 줄임 = 능력치 + 큐브 합 (잡옵 방향제 포함), 합 ≥ 80%면 싣기·정차 0초, 아래면 × (1 − 합).
 ## 싣는 시간 + 집 앞 정차 둘 다, 큐브는 모든 트럭 (능력치는 내 트럭만)
-func test_unload_multiply() -> void:
+func test_unload_add() -> void:
 	var s := _agency(2)
 	s.ability_points = 30
 	s.abilities = { "unload": 30 }
 	var step := s.truck(0).part("side_step")
 	step["grade"] = 4
-	step["lines"] = ["unload_speed", "unload_speed", "unload_speed"]
-	check_near(Setting.total(b, s.truck(0), "unload_speed"), 0.9, 1e-12, "큐브 3줄 30% → 90% (상한 없음)")
-	check_near(Trip.unload_left(b, s, 0), 0.07, 1e-12, "능력치 30% + 큐브 90% → 남는 시간 7%")
+	step["lines"] = ["unload_speed", "speed", "speed"]
+	check_near(Trip.unload_cut(b, s, 0), 0.6, 1e-12, "능력치 30% + 큐브 30% = 줄임 60% (더하기)")
+	check_near(Trip.unload_left(b, s, 0), 0.4, 1e-12, "남는 시간 40%")
+	check(not Trip.unload_zero(b, s, 0), "60%: 0초 아님")
 	var city: Dictionary = b.routes["city"]
-	check_near(Trip._load(b, s, 0), b.load_seconds * city["stops_mult"] * 0.07, 1e-9, "싣는 시간 × 0.07 (시내)")
-	check_near(Trip._stop(b, s, 0), b.stop_seconds * 0.07, 1e-12, "집 앞 정차 × 0.07")
+	check_near(Trip._load(b, s, 0), b.load_seconds * city["stops_mult"] * 0.4, 1e-9, "싣는 시간 × 0.4 (시내)")
+	check_near(Trip._stop(b, s, 0), b.stop_seconds * 0.4, 1e-12, "집 앞 정차 × 0.4")
+	step["lines"] = ["unload_speed", "unload_speed", "speed"]
+	s.abilities = { "unload": 20 }
+	check_near(Trip.unload_cut(b, s, 0), 0.8, 1e-12, "능력치 20% + 큐브 60% = 80%")
+	check(Trip.unload_zero(b, s, 0), "80%: 0초")
+	check_eq([Trip.unload_left(b, s, 0), Trip._load(b, s, 0), Trip._stop(b, s, 0)], [0.0, 0.0, 0.0], "0초: 싣기·정차 0")
+	s.abilities = { "unload": 19 }
+	check(not Trip.unload_zero(b, s, 0), "79%: 0초 아님")
+	check_near(Trip.unload_left(b, s, 0), 0.21, 1e-12, "79%: 남는 시간 21%")
+	step["lines"] = ["unload_speed", "unload_speed", "junk_scent"]   # 방향제 = 상하차 프로토 30% × 1/4 = 7.5%
+	s.abilities = { "unload": 12 }
+	check_near(Trip.unload_cut(b, s, 0), 0.795, 1e-12, "능력치 12% + 큐브 60% + 방향제 7.5% = 79.5%")
+	check(not Trip.unload_zero(b, s, 0), "79.5%: 0초 아님")
+	s.abilities = { "unload": 13 }
+	check(Trip.unload_zero(b, s, 0), "능력치 13% + 큐브 67.5% = 80.5%: 0초")
+	var later := _with(func(d): d["trip"]["unload_zero_at"] = 0.9)
+	check(not Trip.unload_zero(later, s, 0), "경계 90%면 80.5%는 0초 아님 (trip.unload_zero_at)")
+	check_near(Trip.unload_left(later, s, 0), 1.0 - 0.805, 1e-12, "경계 아래: 1 − 합")
 	var helper := s.truck(1).part("side_step")
 	helper["grade"] = 2
 	helper["lines"] = ["unload_speed", "speed", "unload_speed"]
 	check_near(Trip.unload_left(b, s, 1), 1.0 - 0.24, 1e-12, "보조 트럭: 큐브만 (스포츠 12% × 2줄, 능력치 없음)")
+	step["lines"] = ["unload_speed", "unload_speed", "unload_speed"]
 	s.abilities = {}
-	check_near(Trip.unload_left(b, s, 0), 0.1, 1e-12, "능력치 0 + 큐브 90%")
+	check(Trip.unload_zero(b, s, 0), "능력치 0 + 큐브 90%: 0초")
 	step["lines"] = ["speed"]
 	s.abilities = { "unload": 30 }
 	check_near(Trip.unload_left(b, s, 0), 0.7, 1e-12, "큐브 없음 + 능력치 30%")
@@ -337,3 +358,19 @@ func test_validation() -> void:
 		check(hit, "못 찾음: %s (찾은 것: %s)" % [c[1], ", ".join(errs)])
 	note("찾은 문제: %s" % " / ".join(found))
 	check(_with(func(d): d["quests"][0]["kind"] = "abilities").is_ok(), "abilities 퀘스트는 됨")
+
+
+## v11 C14 json 검사: trip.unload_zero_at (0 초과 1 이하), setting.parts.<부품>.weights (그 부품 옵션만, 0 이상, 없으면 옵션 weight)
+func test_c14_validation() -> void:
+	for v in [0.0, 1.5, "x"]:
+		var errs := _errors_of(func(d): d["trip"]["unload_zero_at"] = v)
+		check(Array(errs).any(func(e): return e.contains("unload_zero_at")), "unload_zero_at = %s 막힘" % [v])
+	check(Array(_errors_of(func(d): d["trip"].erase("unload_zero_at"))).any(func(e): return e.contains("unload_zero_at")), "unload_zero_at 없음 막힘")
+	check(Array(_errors_of(func(d): d["setting"]["parts"]["side_step"]["weights"] = { "cargo": 5 })).any(func(e): return e.contains("weights.cargo")),
+			"그 부품 옵션이 아닌 가중치 막힘")
+	check(Array(_errors_of(func(d): d["setting"]["parts"]["side_step"]["weights"] = { "unload_speed": -1 })).any(func(e): return e.contains("weights")),
+			"음수 가중치 막힘")
+	check(Array(_errors_of(func(d): d["setting"]["parts"]["side_step"]["weights"] = [1])).any(func(e): return e.contains("weights")), "묶음이 아닌 weights 막힘")
+	var no_w := _with(func(d): d["setting"]["parts"]["side_step"].erase("weights"))
+	var c := Setting.option_chances(no_w, "side_step", 0)
+	check_near(c["unload_speed"], c["speed"], 1e-12, "weights 없으면 옵션 weight (10 = 이동 속도와 같음)")

@@ -161,7 +161,7 @@ func test_box_counts() -> void:
 	var off := _agency([10])
 	var r := Trip.apply_offline(off, b, 3 * 3600.0)
 	var delay: float = b.routes["long"]["incidents"].values().reduce(func(acc, x): return acc + x["chance"] * x["seconds"], 0.0)
-	check_eq(r["parcels"], floori(40 * 3600.0 / (428.0 + delay) * 3.0 * 0.5), "꺼둔 3시간 (야간팀 50%%) 배송 = 상자 (v9c 돌발 상황 평균 %.0f초)" % delay)
+	check_eq(r["parcels"], floori(40 * 3600.0 / (428.0 + delay) * 3.0 * b.night_rates[0]), "꺼둔 3시간 (야간팀 Lv1) 배송 = 상자 (v9c 돌발 상황 평균 %.0f초)" % delay)
 
 
 ## 평균 서는 곳: 소수 적재량(40.6건)이면 40건(8곳) 40% · 41건(9곳) 60% → 8.6곳. 1시간 켜 둔 배송이 평균과 맞음
