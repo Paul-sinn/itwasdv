@@ -77,19 +77,33 @@ static func apply_offline(state: GameState, b: Balance, seconds: float, rng: Ran
 	return out
 
 
-## kind 상자 하나 열기 (가장 오래된 것). 내용을 상태에 넣고 { "kind", "items": [ { "type": "money"|"ticket"|"spare"|"junk"|"wrap"|"master_call",
-## "amount": int, "id": String } ] }. 잡동사니가 이미 있거나 줄 랩핑이 없으면 "money" (id = 그 잡동사니, 랩핑은 ""). 그 종류가 없으면 { }
-static func open(state: GameState, b: Balance, kind: String, rng: RandomNumberGenerator) -> Dictionary:
-	var at := state.boxes.find(kind)
-	if at < 0:
+## v11 C21 인벤토리 칸 (들어온 순서, 왼쪽 위부터): [ { "kind": "brown"|"blue"|"gold", "id": "" } …, 기다리는 분실물이 있으면 맨 끝 { "kind": "lost", "id" } ].
+## 분실물은 하나씩이라 들어온 자리를 따로 안 둠 (늘 상자들 뒤)
+static func list(state: GameState) -> Array:
+	var out: Array = state.boxes.map(func(k): return { "kind": k, "id": "" })
+	if state.box_lost != "":
+		out.append({ "kind": "lost", "id": state.box_lost })
+	return out
+
+
+## v11 C21 list의 index 칸 상자를 엶 (그 칸이 빠지고 뒤 칸이 당겨짐). open과 같은 모양. 범위 밖·분실물 칸이면 { } (분실물은 lost_return·lost_keep)
+static func open_at(state: GameState, b: Balance, index: int, rng: RandomNumberGenerator) -> Dictionary:
+	if index < 0 or index >= state.boxes.size():
 		return {}
-	state.boxes.remove_at(at)
+	var kind: String = state.boxes[index]
+	state.boxes.remove_at(index)
 	state.boxes_opened += 1   # v11 C20 할 일 boxes_opened
 	if kind == "brown" and state.box_first == 1:   # 새 게임 첫 상자 (정해진 내용)
 		state.box_first = 2
 		var f: Dictionary = b.box_first
 		return { "kind": kind, "items": [_give(state, "ticket", f["tickets"], ""), _give(state, "money", _money(b, state, [f["minutes"], f["minutes"]], rng), "")] }
 	return { "kind": kind, "items": [_roll_item(state, b, _pick(b.box_kinds[kind]["items"], rng), rng)] }
+
+
+## kind 상자 하나 열기 (가장 오래된 것 = open_at). 내용을 상태에 넣고 { "kind", "items": [ { "type": "money"|"ticket"|"spare"|"junk"|"wrap"|"master_call",
+## "amount": int, "id": String } ] }. 잡동사니가 이미 있거나 줄 랩핑이 없으면 "money" (id = 그 잡동사니, 랩핑은 ""). 그 종류가 없으면 { }
+static func open(state: GameState, b: Balance, kind: String, rng: RandomNumberGenerator) -> Dictionary:
+	return open_at(state, b, state.boxes.find(kind), rng)
 
 
 ## 쌓인 상자를 다 열기 (들어온 순서). open 결과 목록

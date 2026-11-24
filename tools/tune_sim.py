@@ -308,6 +308,9 @@ class Bal:
         self.long_every = (float(lj["every_hours"][0]), float(lj["every_hours"][1]))
         self.long_hours = float(lj["hours"])
         self.long_mult = float(lj["income_mult"])
+        # v11 C17 의뢰 지역 (id, 켜 둔 시간, 배수, 무게). 없으면 옛 하나 (hours, income_mult)
+        self.long_jobs = [(j["id"], float(j["hours"]), float(j["mult"]), float(j["weight"])) for j in lj.get("jobs", [])] \
+            or [("", self.long_hours, self.long_mult, 1.0)]
         self.rush_parcels, self.rush_mult = int(ru["parcels"]), float(ru["pay_mult"])
         wk = d["weekly"]
         self.weekly_target, self.weekly_xp, self.weekly_hours = int(wk["target_parcels"]), int(wk["xp"]), float(wk["reward_hours"])
@@ -1794,10 +1797,11 @@ class Player:
                 if nh >= H:
                     self._earn(H - h)
                     self._chapter_check()
-                    break
+                    h, H = H, max(H, self.H)   # v11 C17 받은 의뢰를 끝까지 켜 둠 (PersonaPlayer가 self.H를 늘림)
+                    continue
                 self._earn(nh - h)
                 self._chapter_check()
-                h = nh
+                h, H = nh, max(H, self.H)
             if H > 0:
                 self._shift_end()
             self.daily_log[day] = self.daily_all()
@@ -2514,8 +2518,9 @@ def main():
     ap.add_argument("--quests20", default=None, help="v11 C20 처음 할 일 표만: 페르소나(쉼표로, 예 a,e)가 각 할 일을 끝내는 켜 둔 분")
     ap.add_argument("--after-end", action="store_true", help="페르소나를 출시 엔딩 뒤에도 90일까지 (0초 닿는 때)")
     ap.add_argument("--box", choices=["on", "off"], default="on", help="v11 C18 택배 보관함 (off = 보관함·보관함 옵션 없음 비교)")
-    ap.add_argument("--long-job", choices=["on", "off", "smart", "pause"], default="on",
-                    help="v11 C15 페르소나 장거리 의뢰: on 받는 확률대로 / off 없음 (비교) / smart 남은 켜 둔 시간이 모자라면 안 받음 / "
+    ap.add_argument("--long-job", choices=["stay", "on", "off", "smart", "pause"], default="stay",
+                    help="v11 C15·C17 페르소나 장거리 의뢰: stay 받는 확률대로 받고 받은 날은 끝날 때까지 켜 둠 (C17 가정, 기본) / "
+                         "on 받는 확률대로, 그날 끄면 실패 / off 없음 (비교) / smart 남은 켜 둔 시간이 모자라면 안 받음 / "
                          "pause 끄면 실패 대신 다음에 이어서 (제안 비교)")
     a = ap.parse_args()
     if a.hours is not None and not 0 < a.hours <= 24:
@@ -2625,6 +2630,10 @@ class PersonaPlayer(Player):
         self.lj_bonus = 0.0   # 쌓인 배수 몫 (번 돈)
         self.lj_calls = self.lj_acc = self.lj_failed = 0
         self.lj_paid = self.lj_lost = 0.0
+        self.lj_mult = 1.0    # v11 C17 받은 의뢰 배수
+        self.lj_extra = 0.0   # "stay": 의뢰를 끝내려고 더 켜 둔 시간 합
+        self.lj_by = {}       # 의뢰 id → [받음, 완료]
+        self.lj_job = ""
         self.day_on = 0.0     # 오늘 지난 켜 둔 시간
         self.one_wallet = self._cfg("cube_evening") is not None or self._cfg("guided", False)
         if self.one_wallet:   # 큐브를 가끔만 돌리는 유저: 세팅 몫을 따로 안 떼고 한 지갑 (안 그러면 쓰지 않는 세팅 몫이 쌓여 놂)
@@ -2728,7 +2737,7 @@ class PersonaPlayer(Player):
         while left > 1e-12:
             if self.lj_left > 0.0:
                 used = min(left, self.lj_left)
-                self.lj_bonus += self.bt(t0).hourly(t0.star, t0.tot, self.ab) * used * (b0.long_mult - 1.0)
+                self.lj_bonus += self.bt(t0).hourly(t0.star, t0.tot, self.ab) * used * (self.lj_mult - 1.0)
                 self.lj_left -= used
                 left -= used
                 if self.lj_left <= 1e-12:
@@ -2737,6 +2746,7 @@ class PersonaPlayer(Player):
                     self.lj_paid += self.lj_bonus
                     self.lj_bonus = 0.0
                     self.lj_done += 1
+                    self.lj_by[self.lj_job][1] += 1
                     self.lj_next = None
                 continue
             if LONG_MODE == "off" or self.stage < 1 or t0.star < b0.long_unlock:
@@ -2751,10 +2761,15 @@ class PersonaPlayer(Player):
             self.lj_calls += 1
             self.lj_next = None
             room = self.H - (self.day_on + hours - left)
-            if self.lj_rng.random() < self._cfg("long_accept", 0.0) and (LONG_MODE != "smart" or room >= b0.long_hours - 1e-9):
+            jid, jh, jm, _ = self.lj_rng.choices(b0.long_jobs, weights=[j[3] for j in b0.long_jobs])[0]   # v11 C17 LongJob._pick
+            if self.lj_rng.random() < self._cfg("long_accept", 0.0) and (LONG_MODE != "smart" or room >= jh - 1e-9):
                 self.lj_acc += 1
-                self.lj_left = b0.long_hours
+                self.lj_left, self.lj_mult, self.lj_job = jh, jm, jid
+                self.lj_by.setdefault(jid, [0, 0])[0] += 1
                 self.lj_bonus = 0.0
+                if LONG_MODE == "stay" and room < jh:   # 받은 날은 끝날 때까지 켜 둠
+                    self.lj_extra += jh - room
+                    self.H += jh - room
 
     def _shift_end(self):
         if self.lj_left > 0.0 and LONG_MODE != "pause":   # 의뢰 중에 끔 → 실패 (LongJob.fail "quit"). "pause" = 제안 비교: 다음에 켜면 이어서
@@ -2887,9 +2902,15 @@ def long_row(ps):
     """v11 C15 장거리 의뢰 (끝날 때까지 = 도시 1위 또는 마지막 날): 1인 평균 전화·받음·완료·실패, 실패 몫 (받은 것 중), 받은 배수 몫 ÷ 번 돈, 잃은 몫 ÷ 번 돈"""
     n = len(ps)
     acc = sum(p.lj_acc for p in ps)
+    by = {}
+    for p in ps:
+        for k, (a, d) in p.lj_by.items():
+            by.setdefault(k, [0, 0])
+            by[k][0] += a / n
+            by[k][1] += d / n
     return (sum(p.lj_calls for p in ps) / n, acc / n, sum(p.lj_done for p in ps) / n, sum(p.lj_failed for p in ps) / n,
             sum(p.lj_failed for p in ps) / max(acc, 1), st.median(p.lj_paid / max(p.all_earned, 1.0) for p in ps),
-            st.median(p.lj_lost / max(p.all_earned, 1.0) for p in ps))
+            st.median(p.lj_lost / max(p.all_earned, 1.0) for p in ps), sum(p.lj_extra for p in ps) / n, by)
 
 
 def report_persona(b, key, n, seed, after_end=False):
@@ -2938,9 +2959,10 @@ def print_box(row):
 
 
 def print_long(cfg, row):
-    calls, acc, done, failed, fail_share, paid, lost = row
+    calls, acc, done, failed, fail_share, paid, lost, extra, by = row
     print(f"  장거리 의뢰 ({LONG_MODE}, 받는 확률 {cfg.get('long_accept', 0.0) * 100:.0f}%): 1인 평균 전화 {calls:.1f} · 받음 {acc:.1f} · 완료 {done:.1f} · "
-          f"실패 {failed:.1f} (받은 것 중 {fail_share * 100:.0f}%) | 받은 배수 몫 = 번 돈의 {paid * 100:.1f}%, 실패로 잃은 몫 {lost * 100:.1f}% (중앙값)")
+          f"실패 {failed:.1f} (받은 것 중 {fail_share * 100:.0f}%) | 받은 배수 몫 = 번 돈의 {paid * 100:.1f}%, 실패로 잃은 몫 {lost * 100:.1f}% (중앙값)"
+          f" | 끝내려고 더 켜 둔 {extra:.1f}시간 | 지역별 받음/완료 " + ", ".join(f"{k or '하나'} {a:.1f}/{d:.1f}" for k, (a, d) in sorted(by.items())))
 
 
 def report_personas(b, keys, n, seed, after_end=False):

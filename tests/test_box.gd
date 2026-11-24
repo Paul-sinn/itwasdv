@@ -52,12 +52,12 @@ func _types(events: Array, type: String) -> Array:
 ## json box 숫자 [초안] 읽기
 func test_numbers() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq([b.box_cap, b.box_first], [200, { "parcels": 30, "tickets": 1, "minutes": 2.0 }], "한도 200, 첫 상자 = 배송 30건에 무료권 1장 + 2분치 [초안]")
+	check_eq([b.box_cap, b.box_first], [100, { "parcels": 30, "tickets": 1, "minutes": 2.0 }], "한도 100 (v11 C21 칸 10×10), 첫 상자 = 배송 30건에 무료권 1장 + 2분치 [초안]")
 	check_eq(Box.KINDS.map(func(k): return b.box_kinds[k]["per_hour"]), [6.0, 0.1, 0.08], "배송 1시간에 갈색 6 · 파랑 0.1 · 황금 0.08 [초안]")
-	check_eq(b.box_kinds["brown"]["items"][0], { "type": "money", "weight": 5.0, "amount": [0, 0], "minutes": [1.0, 3.0] }, "갈색 돈 1~3분치")
+	check_eq(b.box_kinds["brown"]["items"][0], { "type": "money", "weight": 5.0, "amount": [0, 0], "minutes": [0.2, 0.6] }, "갈색 돈 0.2~0.6분치 (안 P 허락 2026-11-24)")
 	check_eq(b.box_kinds["blue"]["items"][0], { "type": "spare", "weight": 15.0, "amount": [1, 1], "minutes": [0.0, 0.0] }, "파랑 스페어 15%")
-	check_eq([b.box_lost["per_hour"], b.box_lost["return_minutes"], b.box_lost["return_xp"], b.box_lost["items"].size()], [0.03, 60.0, 500, 8],
-			"분실물 배송 1시간에 0.03, 돌려주면 60분치 + 경험치 500, 8가지")
+	check_eq([b.box_lost["per_hour"], b.box_lost["return_minutes"], b.box_lost["return_xp"], b.box_lost["items"].size()], [0.03, 30.0, 500, 8],
+			"분실물 배송 1시간에 0.03, 돌려주면 30분치 + 경험치 500, 8가지")
 	check_eq([b.box_junk.size(), b.box_wraps.size()], [12, 0], "잡동사니 12가지, 상자 랩핑 아직 없음 (2차 그림)")
 	check_eq(Balance.BOX_KINDS, Box.KINDS, "종류 이름이 같음")
 	check_eq(b.spare_drop_chance, 0.0, "배송 스페어 드랍 0 (스페어는 파란 상자에서)")
@@ -160,7 +160,7 @@ func test_mult() -> void:
 	check_near(t[3] / base[3], 2.0, 1e-9, "분실물 × 2")
 
 
-## 내용 무게표: 파랑 스페어 15% · 무료권 2~3장 60% · 랩핑 25% (줄 랩핑이 없어 돈), 황금 호출권 5%. 2만 개씩 (±1.5%p). 갈색 돈 1~3분치
+## 내용 무게표: 파랑 스페어 15% · 무료권 1~2장 60% · 랩핑 25% (줄 랩핑이 없어 돈), 황금 무료권 5장 35% · 호출권 5%. 2만 개씩 (±1.5%p). 갈색 돈 0.2~0.6분치
 func test_contents() -> void:
 	var s := _game(10)
 	var big := _bal(func(d): d["box"]["cap"] = 1000000)
@@ -178,21 +178,25 @@ func test_contents() -> void:
 	check_near(got["spare"] / float(n), 0.15, 0.015, "스페어 15%")
 	check_near(got["ticket"] / float(n), 0.6, 0.015, "무료권 60%")
 	check_near(got["money"] / float(n), 0.25, 0.015, "랩핑 → 돈 25%")
-	check_eq([s.spares, tickets.keys().filter(func(x): return x < 2 or x > 3)], [got["spare"], []], "스페어가 늘고 무료권은 2~3장")
+	check_eq([s.spares, tickets.keys().filter(func(x): return x < 1 or x > 2)], [got["spare"], []], "스페어가 늘고 무료권은 1~2장")
 	for k in n:
 		s.boxes.append("gold")
 	var calls := s.box_calls
-	Box.open_all(s, big, rng)
+	var gold_tickets := {}
+	for r in Box.open_all(s, big, rng):
+		if r["items"][0]["type"] == "ticket":
+			gold_tickets[r["items"][0]["amount"]] = true
 	check_near((s.box_calls - calls) / float(n), 0.05, 0.01, "황금 명장 호출권 5%")
+	check_eq(gold_tickets.keys(), [5], "황금 무료권 5장 (사용자 2026-11-24)")
 	var hourly := Company.hourly_net(b, s)
 	for k in 200:
 		s.boxes.append("brown")
 	var bad := 0
 	for r in Box.open_all(s, big, rng):
 		var it: Dictionary = r["items"][0]
-		if it["type"] == "money" and (it["amount"] < roundi(hourly / 60.0) or it["amount"] > roundi(hourly * 3.0 / 60.0)):
+		if it["type"] == "money" and (it["amount"] < roundi(hourly * 0.2 / 60.0) or it["amount"] > roundi(hourly * 0.6 / 60.0)):
 			bad += 1
-	check_eq(bad, 0, "갈색 돈 1~3분치 밖")
+	check_eq(bad, 0, "갈색 돈 0.2~0.6분치 밖")
 
 
 ## 잡동사니: 처음이면 도감에, 이미 있으면 그만큼 돈 (id 붙음). 랩핑: 줄 것(box.wraps 중 안 가진 것)이 있으면 랩핑, 없으면 돈
@@ -262,7 +266,7 @@ func test_offline() -> void:
 	check_near(lost / 300.0, 0.03 * 1.2, 0.03, "분실물 확률 0.036")
 
 
-## 분실물: 하나씩 (기다리는 동안은 안 주움), 돌려주기 = 60분치 + 경험치 500, 가지기 = 도감 (처음인지)
+## 분실물: 하나씩 (기다리는 동안은 안 주움), 돌려주기 = 30분치 + 경험치 500, 가지기 = 도감 (처음인지)
 func test_lost() -> void:
 	var s := _game(10)
 	var rng := _rng(8)
@@ -277,7 +281,7 @@ func test_lost() -> void:
 	var money := s.money
 	var xp := [s.driver_level, s.driver_xp]
 	var r := Box.lost_return(s, b)
-	check_eq([r["id"], r["money"], r["xp"], s.money - money, Box.lost_pending(s)], [id, roundi(Company.hourly_net(b, s)), 500, r["money"], false], "돌려주기")
+	check_eq([r["id"], r["money"], r["xp"], s.money - money, Box.lost_pending(s)], [id, roundi(Company.hourly_net(b, s) * 0.5), 500, r["money"], false], "돌려주기 30분치")
 	check([s.driver_level, s.driver_xp] != xp, "경험치가 들어감")
 	s.box_lost = id
 	check_eq(Box.lost_keep(s, b), { "id": id, "new": true }, "가지기 처음")
@@ -339,3 +343,18 @@ func test_save23() -> void:
 		d22.erase(key)
 	var g22: GameState = Save.from_dict(d22, b)["state"]
 	check_eq([g22.boxes, g22.box_tickets, g22.box_first, g22.box_auto], [[], 0, 0, false], "형식 22: 처음 값 (다음 배송에 첫 상자)")
+
+
+## v11 C21 인벤토리: list = 들어온 순서 상자 + 맨 끝 분실물, open_at = 누른 칸이 빠짐 (같은 종류라도 그 칸), 범위 밖·분실물 칸은 { }
+func test_list_open_at() -> void:
+	var s := _game(10)
+	var rng := _rng(21)
+	s.boxes = ["brown", "blue", "brown", "gold"]
+	s.box_lost = "watch"
+	check_eq(Box.list(s), [{ "kind": "brown", "id": "" }, { "kind": "blue", "id": "" }, { "kind": "brown", "id": "" },
+			{ "kind": "gold", "id": "" }, { "kind": "lost", "id": "watch" }], "칸 목록")
+	var r := Box.open_at(s, b, 2, rng)
+	check_eq([r["kind"], r["items"].size(), s.boxes, s.boxes_opened], ["brown", 1, ["brown", "blue", "gold"], 1], "3번째 칸(갈색)이 빠짐")
+	check_eq([Box.open_at(s, b, 3, rng), Box.open_at(s, b, -1, rng), Box.open_at(s, b, 9, rng)], [{}, {}, {}], "분실물 칸·범위 밖")
+	check_eq([s.boxes.size(), s.box_lost, s.boxes_opened], [3, "watch", 1], "그대로")
+	check_eq(Box.open(s, b, "gold", rng)["kind"], "gold", "open(종류)도 그대로")

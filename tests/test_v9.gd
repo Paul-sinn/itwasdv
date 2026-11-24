@@ -64,16 +64,16 @@ func _agency(trucks: int = 1) -> GameState:
 ## 지시서 "옮길 숫자" (C2) + C3 시뮬 숫자 (_reports/balance_v9.md)
 func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq(real_balance_dict()["version"], "0.41", "json 0.41 (v11 C20 처음 2시간 할 일)")
+	check_eq(real_balance_dict()["version"], "0.44", "json 0.44 (v11 C21 보관함 한도 100)")
 	check_eq(b.weekly_reward_hours, 6.0, "주간 보상 6시간치 (Q27-1)")
 	check_eq(b.setting_options["unload_speed"]["values"], PackedFloat64Array([0.05, 0.08, 0.12, 0.2, 0.3]), "상하차 속도 5~30% (Q27-3)")
 	check_eq(Upgrade.IDS.map(func(id): return b.depot_upgrades[id]["per_level"]), [0.02, 0.06, 1.0], "물류센터 효과 원래 세기 (Q30-1)")
-	check_eq([b.rival_growth, b.rival_growth_weeks, b.chapters[2]["rivals"][-1]], [0.0275, 3, 128000000.0], "라이벌 (v11 C9 안 D, v11 C14 도시 × 1.65: 도시 1위 1.28억, 주 2.75%, 3주 뒤 멈춤)")
+	check_eq([b.rival_growth, b.rival_growth_weeks, b.chapters[2]["rivals"][-1]], [0.0275, 3, 134400000.0], "라이벌 (v11 C9 안 D, v11 C14 도시 × 1.65, v11 C18 × 1.05: 도시 1위 1.344억, 주 2.75%, 3주 뒤 멈춤)")
 	check_eq(Upgrade.IDS.map(func(id): return Array(b.depot_upgrades[id]["prices"])),
 			[[7500, 110000, 160000, 210000, 600000], [1700, 36000, 52000, 68000, 300000], [16000, 150000, 310000, 380000, 700000]],
 			"업그레이드 값 (C3: Lv1 본전 약 20분, Lv5는 열심히 첫 3시간 끝·가볍게 이틀째)")
 	var tut: Dictionary = Achievement.all(b).filter(func(a): return a["id"] == "tutorial_done")[0]
-	check_eq(tut["quest"], "setting_street", "튜토리얼 완료 = 스트리트 등급 (C3, 첫 3시간 30분쯤)")
+	check_eq(tut["quest"], "small_10", "튜토리얼 완료 = 작은 창 10분 (v11 C20 고침: 튜토리얼 10개 끝)")
 
 
 ## 5번째 부품 사이드 스텝: 대리점 창업 때 열림 (모든 트럭), 옵션 = 공용 2 + 상하차 속도 + 잡옵 5, 확률 틀은 다른 부품과 같음
@@ -265,6 +265,8 @@ func test_rookie_wrap() -> void:
 			f.parcels_total = q["target"]
 		"setting_grade":   # v9 C3: setting_street
 			f.truck(0).part("cargo_box")["grade"] = q["target"]
+		"small_minutes":   # v11 C20 고침: small_10 (작은 창 10분 = 튜토리얼 끝)
+			Quest.note_small(f, q["target"] * 60.0)
 	check(Quest.check(f, b), "튜토리얼 퀘스트 %s 끝남" % q["id"])
 	Achievement.check(f, b)
 	check(Wrap.owned(f, "rookie"), "퀘스트를 끝내고 check → rookie")
