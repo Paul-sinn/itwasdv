@@ -1,5 +1,5 @@
 {
-  "version": "0.44",
+  "version": "0.45",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -75,7 +75,10 @@
     },
     "lost": { "per_hour": 0.03, "return_minutes": 30, "return_xp": 500,
       "items": ["wallet", "teddy", "umbrella", "watch", "letter", "photo", "ring", "keys"] },
-    "junk": ["rubber_duck", "old_map", "snow_globe", "toy_truck", "postcard", "cassette", "lucky_cat", "stamp", "keychain", "mug", "sticker", "marble"],
+    "junk": ["rubber_duck", "old_map", "snow_globe", "toy_truck", "postcard", "cassette", "lucky_cat", "stamp", "keychain", "mug", "sticker", "marble",
+      "paper_crane", "radio", "watch", "plant_pot", "baseball", "music_box", "camera", "teddy"],
+    "book": { "steps": [1, 5, 10, 30], "drop_per_step": 0.005, "gold_per_max": 0.02,
+      "sets": [ { "step": 1, "reward": "deco_book" }, { "step": 3, "reward": "wrap_book_rare" }, { "step": 4, "reward": "wrap_book_gold" } ] },
     "wraps": []
   },
   "minigame": {

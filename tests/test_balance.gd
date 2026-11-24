@@ -40,7 +40,7 @@ func test_real_file_shape() -> void:
 	keys.sort()
 	check_eq(keys, ["abilities", "achievements", "box", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "long_job", "master", "minigame", "offline", "quests", "routes", "rush", "setting", "special",
 			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements, v11 C7: minigame, v11 C15: long_job, v11 C18: box)")
-	check_eq(d["version"], "0.44", "version (v11 C21 보관함 10×10 = 한도 100)")
+	check_eq(d["version"], "0.45", "version (v11 C22 택배 도감 20종)")
 	check_eq(d["trip"]["unload_zero_at"], 0.8, "v11 C14 상하차 합 80%면 0초")
 	check_eq(d["setting"]["parts"]["side_step"]["weights"], { "unload_speed": 20.0 }, "v11 C14 사이드 스텝 상하차 가중치 20")
 	check(not d["engine"].has("cost_hours"), "engine.cost_hours 가 남아 있음")

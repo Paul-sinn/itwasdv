@@ -58,7 +58,10 @@ func test_numbers() -> void:
 	check_eq(b.box_kinds["blue"]["items"][0], { "type": "spare", "weight": 15.0, "amount": [1, 1], "minutes": [0.0, 0.0] }, "파랑 스페어 15%")
 	check_eq([b.box_lost["per_hour"], b.box_lost["return_minutes"], b.box_lost["return_xp"], b.box_lost["items"].size()], [0.03, 30.0, 500, 8],
 			"분실물 배송 1시간에 0.03, 돌려주면 30분치 + 경험치 500, 8가지")
-	check_eq([b.box_junk.size(), b.box_wraps.size()], [12, 0], "잡동사니 12가지, 상자 랩핑 아직 없음 (2차 그림)")
+	check_eq([b.box_junk.size(), b.box_wraps.size()], [20, 0], "도감 물건 20가지 (v11 C22), 상자 랩핑 아직 없음 (2차 그림)")
+	check_eq(b.box_book_rule, { "steps": PackedInt64Array([1, 5, 10, 30]), "drop_per_step": 0.005, "gold_per_max": 0.02,
+			"sets": [{ "step": 1, "reward": "deco_book" }, { "step": 3, "reward": "wrap_book_rare" }, { "step": 4, "reward": "wrap_book_gold" }] },
+			"도감 단계 1·5·10·30, 앞 단계마다 상자 +0.5%, 맥스마다 황금 +2%, 세트 3개 [초안]")
 	check_eq(Balance.BOX_KINDS, Box.KINDS, "종류 이름이 같음")
 	check_eq(b.spare_drop_chance, 0.0, "배송 스페어 드랍 0 (스페어는 파란 상자에서)")
 
@@ -78,6 +81,10 @@ func test_validation() -> void:
 			[func(d): d["box"]["lost"]["return_xp"] = 0.5, "box.lost.return_xp"],
 			[func(d): d["box"]["lost"]["items"] = [], "box.lost.items"],
 			[func(d): d["box"]["junk"] = ["duck", "duck"], "box.junk 의 duck"],
+			[func(d): d["box"]["book"]["steps"] = [1, 10, 5, 30], "box.book.steps"],
+			[func(d): d["box"]["book"]["drop_per_step"] = -0.1, "box.book.drop_per_step"],
+			[func(d): d["box"]["book"]["sets"][0]["step"] = 5, "box.book.sets[0]"],
+			[func(d): d["box"].erase("book"), "box.book 이 없거나"],
 			[func(d): d["box"]["wraps"] = ["nope"], "box.wraps 의 nope 가 wraps 에 없음"]]:
 		var errs := _errors_of(c[0])
 		check(Array(errs).any(func(e): return e.contains(c[1])), "%s 막힘 (%s)" % [c[1], errs])
@@ -358,3 +365,12 @@ func test_list_open_at() -> void:
 	check_eq([Box.open_at(s, b, 3, rng), Box.open_at(s, b, -1, rng), Box.open_at(s, b, 9, rng)], [{}, {}, {}], "분실물 칸·범위 밖")
 	check_eq([s.boxes.size(), s.box_lost, s.boxes_opened], [3, "watch", 1], "그대로")
 	check_eq(Box.open(s, b, "gold", rng)["kind"], "gold", "open(종류)도 그대로")
+
+
+## v11 C22 도감 약속 모양: 물건 20개 { id, count, step, next }, 보너스 { drop, gold }, 세트 3개 { step, done, reward }
+func test_book_shape() -> void:
+	var s := _game(10)
+	var l := Box.book(s, b)
+	check_eq([l.size(), l[0].keys(), l[19]["id"]], [20, ["id", "count", "step", "next"], "teddy"], "도감 20칸")
+	check_eq(Box.book_bonus(s, b).keys(), ["drop", "gold"], "보너스 칸")
+	check_eq(Box.book_sets(s, b).map(func(x): return [x["step"], x["reward"]]), [[1, "deco_book"], [3, "wrap_book_rare"], [4, "wrap_book_gold"]], "세트 3개")

@@ -77,6 +77,22 @@ static func apply_offline(state: GameState, b: Balance, seconds: float, rng: Ran
 	return out
 
 
+## v11 C22 택배 도감: 물건(box.junk 20종)마다 [ { "id", "count": 모은 수, "step": 닿은 단계 0~4 (box.book.steps), "next": 다음 단계 수 (맥스면 0) } ].
+## 단계에 닿으면 알림 { "type": "book_step", "id", "step" }, 20종 전부가 세트 단계에 닿으면 { "type": "book_set", "step" } (규칙은 C22 ①)
+static func book(state: GameState, b: Balance) -> Array:
+	return Array(b.box_junk).map(func(id): return { "id": id, "count": 0, "step": 0, "next": b.box_book_rule["steps"][0] })
+
+
+## v11 C22 도감 보너스 { "drop": 상자 드롭률 배수 (1 + 앞 단계 수 × drop_per_step), "gold": 황금 상자 무게 배수 (1 + 맥스 수 × gold_per_max) }
+static func book_bonus(state: GameState, b: Balance) -> Dictionary:
+	return { "drop": 1.0, "gold": 1.0 }
+
+
+## v11 C22 세트 보상 [ { "step", "done": 20종 전부 그 단계에 닿았나, "reward": 보상 id } ] (json box.book.sets 순서)
+static func book_sets(state: GameState, b: Balance) -> Array:
+	return b.box_book_rule["sets"].map(func(x): return { "step": x["step"], "done": false, "reward": x["reward"] })
+
+
 ## v11 C21 인벤토리 칸 (들어온 순서, 왼쪽 위부터): [ { "kind": "brown"|"blue"|"gold", "id": "" } …, 기다리는 분실물이 있으면 맨 끝 { "kind": "lost", "id" } ].
 ## 분실물은 하나씩이라 들어온 자리를 따로 안 둠 (늘 상자들 뒤)
 static func list(state: GameState) -> Array:
