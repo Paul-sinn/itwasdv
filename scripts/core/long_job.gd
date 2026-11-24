@@ -86,6 +86,17 @@ static func decline(state: GameState) -> void:
 		state.long_next = -1.0
 
 
+## v11 C17 울리는 전화의 의뢰 { "id", "hours", "mult", "est_bonus" } (est_bonus = 지금 시간당으로 끝까지 가면 받을 배수 몫 어림, 번 돈).
+## 안 울리면 { }. 껍데기 (C17 껍데기 커밋): 규칙은 C17 ①에서
+static func offer(state: GameState, b: Balance) -> Dictionary:
+	return {}
+
+
+## v11 C17 진행 중인 의뢰 id (long_job.jobs의 id = 옆 화면 맵). 진행 중이 아니면 "". 껍데기
+static func job_id(state: GameState) -> String:
+	return ""
+
+
 ## 의뢰 진행 중인가
 static func active(state: GameState) -> bool:
 	return state.long_left > 0.0

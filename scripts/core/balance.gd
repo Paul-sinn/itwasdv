@@ -101,6 +101,8 @@ var long_every_max_hours: float ## 최대 (그 사이 고르게)
 var long_ring_seconds: float    ## 전화가 울리는 시간 (초). 이 안에 받아야 함
 var long_hours: float           ## 받으면 내 트럭이 장거리로 묶이는 켜 둔 시간
 var long_income_mult: float     ## 그동안 내 트럭 시간당 수익 = 주 노선 × 이것
+## v11 C17 의뢰 목록 (json 순서) [{ "id": 지역 id, "hours": 켜 둔 시간, "mult": 수익 배수, "weight": 뽑힐 무게 }]. 전화마다 무게로 하나
+var long_jobs: Array = []
 
 # --- minigame (미니게임 v11 C7: minigame.gd. 숫자는 [초안]) ---
 var mini_load_w: int                    ## 짐 싣기 판 가로 칸
@@ -299,6 +301,8 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.long_ring_seconds = float(lj["ring_minutes"]) * 60.0
 	b.long_hours = float(lj["hours"])
 	b.long_income_mult = float(lj["income_mult"])
+	for j: Dictionary in lj["jobs"]:
+		b.long_jobs.append({ "id": str(j["id"]), "hours": float(j["hours"]), "mult": float(j["mult"]), "weight": float(j["weight"]) })
 	var mg: Dictionary = d["minigame"]
 	b.mini_load_w = int(mg["load"]["w"])
 	b.mini_load_h = int(mg["load"]["h"])
@@ -674,6 +678,28 @@ static func _validate_v6b(d: Dictionary, max_star: int, errs: PackedStringArray)
 	_check_number(lj, "long_job", "ring_minutes", errs, "0보다 커야 함", func(v): return v > 0.0)
 	_check_number(lj, "long_job", "hours", errs, "0보다 커야 함", func(v): return v > 0.0)
 	_check_number(lj, "long_job", "income_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
+	var jobs = lj.get("jobs")   # v11 C17 의뢰 목록
+	if typeof(jobs) != TYPE_ARRAY or jobs.is_empty():
+		errs.append("long_job.jobs 가 없거나 의뢰 1개 이상의 [ ] 목록이 아님")
+	else:
+		var ids := {}
+		var total := 0.0
+		for k in jobs.size():
+			var where := "long_job.jobs[%d]" % k
+			var j = jobs[k]
+			if typeof(j) != TYPE_DICTIONARY:
+				errs.append("%s 가 { } 묶음이 아님" % where)
+				continue
+			if typeof(j.get("id")) != TYPE_STRING or j["id"] == "" or ids.has(j["id"]):
+				errs.append("%s.id = %s (비지 않은 글자, 겹치지 않게)" % [where, j.get("id")])
+			else:
+				ids[j["id"]] = true
+			_check_number(j, where, "hours", errs, "0보다 커야 함", func(v): return v > 0.0)
+			_check_number(j, where, "mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
+			if _check_number(j, where, "weight", errs, "0 이상이어야 함", func(v): return v >= 0.0):
+				total += float(j["weight"])
+		if total <= 0.0:
+			errs.append("long_job.jobs 무게 합이 0 (뽑을 의뢰가 없음)")
 	var weekly: Dictionary = d["weekly"]
 	_check_number(weekly, "weekly", "target_parcels", errs, "1 이상의 정수여야 함", func(v): return v >= 1.0 and v == floorf(v))
 	_check_number(weekly, "weekly", "xp", errs, "0 이상의 정수여야 함", whole)

@@ -1,5 +1,5 @@
 {
-  "version": "0.38",
+  "version": "0.39",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -49,7 +49,13 @@
     "vip": { "unlock_star": 18, "pay_mult": 5, "share": 0.05 }
   },
   "rush": { "min_minutes": 30, "max_minutes": 60, "ring_seconds": 300, "parcels": 50, "pay_mult": 2 },
-  "long_job": { "every_hours": [6, 10], "ring_minutes": 10, "hours": 4, "income_mult": 2 },
+  "long_job": { "every_hours": [6, 10], "ring_minutes": 10, "hours": 4, "income_mult": 2,
+    "jobs": [
+      { "id": "highway", "hours": 1, "mult": 1.5, "weight": 4 },
+      { "id": "coast", "hours": 2, "mult": 1.75, "weight": 3 },
+      { "id": "desert", "hours": 3, "mult": 2.0, "weight": 2 },
+      { "id": "snow", "hours": 4, "mult": 2.5, "weight": 1 }
+    ] },
   "minigame": {
     "load": { "w": 6, "h": 4, "pieces": [5, 7], "limit_seconds": 45, "cooldown_minutes": 20, "laps": 3,
       "tiers": [ { "score": 1.0, "bonus": 0.2 }, { "score": 0.8, "bonus": 0.1 } ] },
