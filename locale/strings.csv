@@ -800,3 +800,19 @@ MAP_LOCKED,%s: 아직 잠겨 있어요,%s: still locked
 MAP_HERE,%s · 지금 보고 있는 동네,%s · the district you're viewing
 MAP_OPEN,%s · 보기만 바뀌어요 (돈·순위는 그대로),%s · only the view changes (money and rank stay)
 MAP_GO,여기로 가기,Go here
+QUEST_BOX_FIRST,첫 상자 열기,Open your first box
+QUEST_BOX_FIRST_DESC,팀장: 반송 택배가 쌓였네. 운전 화면 보관함 아이콘을 눌러 하나 열어 봐!,Manager: Returned parcels are piling up. Tap the locker icon on the drive screen and open one!
+QUEST_MAP_OPEN,지도 열어 보기,Open the map
+QUEST_MAP_OPEN_DESC,팀장: [지도]를 열어 봐. 다음 동네랑 여는 조건이 다 나와 있어.,Manager: Open the Map. It shows the next districts and how to open them.
+QUEST_UPGRADE_3,물류센터 업그레이드 3번,3 depot upgrades
+QUEST_UPGRADE_3_DESC,물류센터 [업그레이드]에서 3번 사기 (어느 것이든),Buy 3 upgrades in the Depot's Upgrades tab (any kind)
+QUEST_MINIGAME_FIRST,첫 짐 싣기,First loading game
+QUEST_MINIGAME_FIRST_DESC,팀장: 짐칸을 딱 맞게 채워 볼래? 물류센터 [짐 싣기]에서 한 판!,Manager: Can you pack the cargo bay just right? Play one round in the Depot's Loading tab!
+QUEST_BOX_5,상자 5개 열기,Open 5 boxes
+QUEST_BOX_5_DESC,택배 보관함에서 상자 5개 열기 ([한 번에 다 열기]도 돼요),Open 5 boxes in the parcel locker (Open all counts too)
+QUEST_ROLL_10,세팅 10번 돌리기,Roll setups 10 times
+QUEST_ROLL_10_DESC,튜닝숍에서 부품을 10번 돌리기 (돌리기 무료권도 세요),Roll parts 10 times at the Tuning Shop (free rolls count too)
+QUEST_JUNK_5,잡옵 도감 5칸,5 junk collection slots
+QUEST_JUNK_5_DESC,세팅 결과에 나온 잡옵(효과 없는 줄)으로 도감 5칸 채우기,Fill 5 collection slots with junk options (lines with no effect) from setup rolls
+QUEST_SMALL_10,작은 창으로 10분,10 minutes in the small window
+QUEST_SMALL_10_DESC,팀장: [작게]를 눌러 바탕화면 구석에 띄워 두고 10분만 일해 보자.,Manager: Press Small and let the truck work from a corner of your desktop for 10 minutes.
