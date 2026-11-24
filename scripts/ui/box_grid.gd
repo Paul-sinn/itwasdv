@@ -16,6 +16,7 @@ signal pressed(cell: Dictionary)
 var cells: Array = []    ## 상자 칸 [{ kind, id }] (Box.list에서 분실물 뺀 것, 같은 차례)
 var stacks: Array = []   ## [[묶음 id, 수], …] (Feel.BOX_STACKS 차례)
 var lost := false        ## 기다리는 분실물 (머리 줄 묶음 뒤 한 칸)
+var held := {}           ## 묶음 id → 아직 날아오는 중인 수 (날아가기가 끝날 때까지 칸 수에서 뺌)
 var hover := {}
 var k := 1.0             ## 설계 단위 → 지금 크기 배수 (창 배수)
 var _flies := []         ## [{ "id": 묶음 id, "t0": usec }]
@@ -94,13 +95,16 @@ func _set_hover(c: Dictionary) -> void:
 		hovered.emit(c)
 
 
-## 연 내용이 가운데에서 묶음 칸으로 날아감 (ids = 묶음 id 목록, 없는 id는 건너뜀)
+## 연 내용이 가운데에서 묶음 칸으로 날아감 (ids = 묶음 id 목록, 없는 id는 건너뜀). 다 날아오면 held를 비움 (칸 수가 그때 늘어 보임)
 func fly(ids: Array) -> void:
 	var t0 := Time.get_ticks_usec()
 	for id in ids:
 		if Feel.BOX_STACKS.has(id):
 			_flies.append({ "id": id, "t0": t0 })
+	if _flies.is_empty():
+		held = {}
 	set_process(not _flies.is_empty())
+	queue_redraw()
 
 
 func flying() -> bool:
@@ -110,6 +114,8 @@ func flying() -> bool:
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	_flies = _flies.filter(func(f): return (now - f["t0"]) / 1000000.0 < Feel.BOX_FLY_SECONDS)
+	if _flies.is_empty():
+		held = {}
 	set_process(not _flies.is_empty())
 	queue_redraw()
 
@@ -120,8 +126,9 @@ func _draw() -> void:
 	for i in stacks.size():
 		var r := cell_rect({ "where": "stack", "index": i })
 		_cell_bg(r, { "where": "stack", "index": i } == hover)
-		_stack_icon(String(stacks[i][0]), r.grow(-pad), int(stacks[i][1]) == 0)
-		_count(r, int(stacks[i][1]))
+		var n: int = maxi(0, int(stacks[i][1]) - int(held.get(stacks[i][0], 0)))
+		_stack_icon(String(stacks[i][0]), r.grow(-pad), n == 0)
+		_count(r, n)
 	if lost:
 		var r := cell_rect(lost_cell())
 		_cell_bg(r, lost_cell() == hover)

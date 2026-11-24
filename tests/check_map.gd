@@ -7,7 +7,8 @@
 ##    처음 말풍선 글이 잘리지 않음 (줄이 다 보임), 2·3·5배에서도
 ## ③ 새 게임: 시골 열림·보는 동네 (트럭), 주택가 자물쇠 → 누르면 "주택가: 대리점 창업 (N원 / M원)" + 돈 막대, [여기로 가기] 없음,
 ##    도시 자물쇠 → "도시: 주택가 1위가 되면 열려요", 구름 → "다음 지역은 준비 중이에요", 씰에 마우스만 올려도 같은 줄
-## ④ 창업 (주택가 열림) → 보는 동네 자동으로 주택가 → 시골 [여기로 가기] → 보는 동네 시골·창 닫힘·운전 화면·저장 파일에도 시골, 운전 장면 노선 town (보기만: 시간당 수입 글·순위 그대로),
+## ④ 창업 (주택가 열림) → 보는 동네 자동으로 주택가 → 시골 [여기로 가기] → 보는 동네 시골·창 닫힘·운전 화면·저장 파일에도 시골, 운전 장면 노선 town
+##    (U30: 깔려 있던 주택가 조각도 바로 시골로 = 옆 화면 구간이 다 town) (보기만: 시간당 수입 글·순위 그대로),
 ##    도시 자물쇠 줄 "도시: 주택가 1위 (지금 N위)"
 ## ⑤ 장거리 의뢰 바퀴는 보는 동네가 시골이어도 의뢰 지역 맵 (의뢰가 먼저)
 ## ⑥ en 지도 글에 한글·키 없음
@@ -163,6 +164,9 @@ func _full_map(d, at: String) -> void:
 			"%s 지도 칸 %s ≠ 캔버스 %s (배수 %s, 캔버스 %d배)" % [at, mr, m.canvas_rect, d._k(), k])
 	for c: Control in [d._top, d._bottom, d.close_button, d.info]:
 		_check(m.canvas_rect.encloses(c.get_global_rect()), "%s %s %s가 캔버스 밖" % [at, c.name, c.get_global_rect()])
+	var top: Rect2 = d._top.get_global_rect()   # 왼쪽 위 띠는 글 높이만큼 (지도를 덮지 않게: 캔버스 높이의 1/3 아래)
+	_check(top.size.y <= m.canvas_rect.size.y / 3.0 and top.end.x <= m.canvas_rect.position.x + m.canvas_rect.size.x * 0.7,
+			"%s 왼쪽 위 띠가 큼 %s (캔버스 %s)" % [at, top, m.canvas_rect])
 	if d.hint.visible:
 		_check(d.hint.get_visible_line_count() >= d.hint.get_line_count() and m.canvas_rect.encloses(d.hint.get_global_rect()),
 				"%s 말풍선 잘림: 줄 %d 중 %d 보임, %s" % [at, d.hint.get_line_count(), d.hint.get_visible_line_count(), d.hint.get_global_rect()])
@@ -222,7 +226,7 @@ func _revisit() -> void:
 	await _frames(3)
 	var side = m.town.side
 	_check(not d.visible and m.view == m.View.DRIVE and Company.view_map(s) == "rural" and m.town.picture.route == "town"
-			and (side == null or side.route_now == "town") and Trip.route_id(s, 0, b) == "city",
+			and (side == null or (side.route_now == "town" and side.segs.all(func(sg): return sg[1] == "town"))) and Trip.route_id(s, 0, b) == "city",
 			"[여기로 가기] 뒤 창 %s 화면 %s 보는 동네 '%s' 맵 '%s' 옆 화면 '%s' (돈 버는 노선 '%s')" % [d.visible, m.view, Company.view_map(s), m.town.picture.route,
 			side.route_now if side else "-", Trip.route_id(s, 0, b)])
 	var saved := Save.read_file(TEST_SAVE, b)

@@ -1,5 +1,5 @@
 ## v11 U27 택배 보관함 창: 운전 화면·마을의 보관함 아이콘을 누르면 큰 화면 가운데 (전화번호부 창과 같은 틀).
-##   제목 "택배 보관함" + 보관함 칸 (box_tab.gd: 물류센터 [보관함] 탭과 같은 것) + [닫기]
+##   제목 "택배 보관함" + [닫기] (U30: 제목 줄 오른쪽, 인벤토리가 2배 화면에서도 캔버스 안에 들게) + 보관함 칸 (box_tab.gd: 물류센터 [보관함] 탭과 같은 것)
 extends PanelContainer
 
 const Feel = preload("res://scripts/ui/feel.gd")
@@ -22,15 +22,18 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", _style)
 	_box = VBoxContainer.new()
 	add_child(_box)
+	var top := HBoxContainer.new()
+	_box.add_child(top)
 	_title = Label.new()
 	_title.add_theme_color_override("font_color", Feel.COLOR_BOX["gold"])
-	_box.add_child(_title)
-	tab = BoxTab.new()
-	_box.add_child(tab)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_title)
 	close_button = Button.new()
 	close_button.focus_mode = Control.FOCUS_NONE   # 스페이스/엔터로 실수로 눌리지 않게
 	close_button.pressed.connect(close_pressed.emit)
-	_box.add_child(close_button)
+	top.add_child(close_button)
+	tab = BoxTab.new()
+	_box.add_child(tab)
 	retranslate()
 	set_ui_scale(1.0)
 

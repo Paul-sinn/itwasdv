@@ -53,12 +53,13 @@ func _ready() -> void:
 	_top = PanelContainer.new()
 	_top.add_theme_stylebox_override("panel", _band_style)
 	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top.minimum_size_changed.connect(_fit_top)   # 말풍선 줄 수가 정해지면 띠 높이를 거기에 맞춰 줄임 (컨테이너 밖이라 저절로 안 줄어듦)
 	add_child(_top)
 	_top_box = VBoxContainer.new()
 	_top_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_top.add_child(_top_box)
 	_title = _label(_top_box, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
-	hint = _label(_top_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_STAR)
+	hint = _label(_top_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_STAR)
 	hint.visible = false
 	_bottom = PanelContainer.new()
 	_bottom.add_theme_stylebox_override("panel", _band_style)
@@ -101,8 +102,7 @@ func _layout_bands() -> void:
 	var m := Feel.MAP_BAND_MARGIN * _canvas_k
 	_top.position = Vector2(m, m)
 	_top.custom_minimum_size.x = size.x * Feel.MAP_TOP_BAND_WIDTH
-	_top.size = Vector2.ZERO
-	_top.reset_size()
+	_fit_top()
 	_bottom.offset_left = m
 	_bottom.offset_right = -m
 	_bottom.offset_bottom = -m
@@ -276,6 +276,11 @@ func _art(path: String) -> Texture2D:
 	if not _tex.has(path):
 		_tex[path] = Truck.load_art(path)
 	return _tex[path]
+
+
+## 왼쪽 위 띠를 내용 높이로 (최소 크기보다 작게 주면 최소 크기가 됨)
+func _fit_top() -> void:
+	_top.size = Vector2.ZERO
 
 
 ## 글자·띠 배수 (main.gd _ui_scale). 지도 크기는 place (캔버스 정수배)

@@ -165,7 +165,8 @@ func _depot_tab() -> void:
 func _animation() -> void:
 	var t = m.panel.driver.box
 	var lines := ["+1.2만원", "돌리기 무료권 1장"]
-	t.show_opened("gold", lines, ["ticket"])   # 연출 틀만 (내용은 ⑥에서 진짜 Box.open_at)
+	var tickets0: int = t.grid.stacks[0][1]
+	t.show_opened("gold", lines, { "ticket": 1 })   # 연출 틀만 (내용은 ⑥에서 진짜 Box.open_at)
 	var seen := []
 	var t0 := Time.get_ticks_msec()
 	while not t.revealed() and Time.get_ticks_msec() - t0 < 3000:
@@ -183,8 +184,20 @@ func _animation() -> void:
 	while Time.get_ticks_msec() - t0 < 3000 and not flew:
 		flew = not t.overlay.visible and t.grid.flying()
 		await process_frame
-	_check(flew and t.hint.text == " · ".join(lines), "날아감 %s (칸 위 %s), 안내 줄 '%s'" % [flew, t.overlay.visible, t.hint.text])
-	await _frames(40)
+	_check(flew and t.hint.text == " · ".join(lines) and t.grid.held.get("ticket", 0) == 1, "날아감 %s (칸 위 %s), 안내 줄 '%s', 날아오는 중 %s" % [
+			flew, t.overlay.visible, t.hint.text, t.grid.held])
+	t0 = Time.get_ticks_msec()
+	while t.grid.flying() and Time.get_ticks_msec() - t0 < 3000:
+		await process_frame
+	_check(t.grid.held.is_empty() and t.grid.stacks[0][1] == tickets0, "날아온 뒤 묶음 수 빼기 %s" % [t.grid.held])
+	# 다 열기처럼 줄이 많으면 Feel.BOX_SHOW_LINES줄까지 + "…외 N개", 안내 줄은 2줄까지
+	var many := []
+	for i in 12:
+		many.append("도감: 고무 오리 %d" % i)
+	t.show_opened("brown", many)
+	_check(t.item_lines.size() == Feel.BOX_SHOW_LINES and t.item_lines[-1].text == "…외 %d개" % (12 - Feel.BOX_SHOW_LINES + 1) and t.hint.max_lines_visible == 2,
+			"줄 많을 때 %s" % [t.item_lines.map(func(l): return l.text)])
+	await _frames(60)
 	Prefs.set_value("ui/reduce_motion", true)
 	t.show_opened("brown", ["+1원"])
 	_check(t.stage.phase == "lid", "움직임 줄이기인데 흔들림부터 (%s)" % t.stage.phase)

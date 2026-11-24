@@ -755,6 +755,7 @@ BOX_OPEN_ALL,한 번에 다 열기,Open all
 BOX_AUTO_ON,자동 열기: 켜짐,Auto-open: on
 BOX_AUTO_OFF,자동 열기: 꺼짐,Auto-open: off
 BOX_OPENED_ALL,상자 %d개를 열었어요,Opened %d boxes
+BOX_MORE,…외 %d개,…and %d more
 BOX_ITEM_MONEY,+%s원,+₩%s
 BOX_ITEM_TICKET,돌리기 무료권 %d장,%d free setting roll(s)
 BOX_ITEM_SPARE,스페어 엔진 %d개,%d spare engine(s)

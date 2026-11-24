@@ -1162,6 +1162,8 @@ func _on_map_go(id: String) -> void:
 		return
 	_save()
 	map_dialog.visible = false
+	if town.side:
+		town.side.cut()   # 고른 동네 그림을 바로 (앞에 깔린 조각이 다 지나갈 때까지 안 기다림)
 	show_view(View.DRIVE)
 
 
@@ -1181,10 +1183,15 @@ func _box_stacks() -> Array:
 	return [["ticket", Box.tickets(state)], ["spare", state.spares], ["call", state.box_calls]]
 
 
-## 연 내용 → 묶음 칸으로 날아갈 id (무료권·스페어·명장 호출권만)
-func _box_fly(items: Array) -> Array:
+## 연 내용 → 묶음 칸으로 날아갈 것 { 묶음 id: 수 } (무료권·스페어·명장 호출권만)
+func _box_fly(items: Array) -> Dictionary:
 	var to := { "ticket": "ticket", "spare": "spare", "master_call": "call" }
-	return items.map(func(it): return to.get(String(it["type"]), "")).filter(func(id): return id != "")
+	var out := {}
+	for it: Dictionary in items:
+		var id: String = to.get(String(it["type"]), "")
+		if id != "":
+			out[id] = out.get(id, 0) + int(it.get("amount", 0))
+	return out
 
 
 ## U30 상자 칸 → Box.open_at (그 칸) → 칸 위에 여는 연출 + 내용 줄 → 묶음 칸으로 날아감 → 저장

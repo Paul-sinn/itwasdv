@@ -26,7 +26,7 @@ var cells: Array = []         ## 마지막 show_state 칸 목록 (Box.list: 상�
 
 var _items: VBoxContainer
 var _overlay_style: StyleBoxFlat
-var _fly_ids: Array = []      ## 연 내용 중 묶음 칸으로 날아갈 것
+var _fly: Dictionary = {}     ## 연 내용 중 묶음 칸으로 날아갈 것 { 묶음 id: 수 }
 var _reveal := -1             ## 뚜껑이 열린 진짜 시각 usec (-1 = 안 셈. 연출은 진짜 초)
 var _result := ""             ## 마지막으로 연 결과 (안내 줄)
 var _picked := ""             ## 누른 묶음 칸 설명 (안내 줄, 다른 칸을 올리면 지움)
@@ -66,6 +66,7 @@ func _ready() -> void:
 	_items.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_items)
 	hint = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	hint.max_lines_visible = 2   # 다 열기 결과가 길어도 창이 캔버스 밖으로 안 커지게
 	var buttons := HBoxContainer.new()
 	add_child(buttons)
 	open_all_button = _button(buttons)
@@ -113,7 +114,7 @@ func show_state(list: Array, stacks: Array, auto: bool) -> void:
 func _stack_n(id: String) -> int:
 	for st: Array in grid.stacks:
 		if st[0] == id:
-			return int(st[1])
+			return maxi(0, int(st[1]) - int(grid.held.get(id, 0)))   # 날아오는 중인 것은 묶음 칸과 같이 나중에
 	return 0
 
 
@@ -158,9 +159,12 @@ func _on_cell(c: Dictionary) -> void:
 		open_at_pressed.emit(i)   # 상자 칸 i = Box.list i (분실물은 맨 끝이라 차례가 같음)
 
 
-## 상자 하나(또는 다 열기)를 연 결과: 칸 위 가운데 상자 그림이 흔들리고 뚜껑이 열린 뒤 lines가 하나씩 → 잠깐 뒤 fly_ids가 묶음 칸으로 날아감
-## (lines = main.gd가 글로 만든 내용 줄, fly_ids = 묶음 id "ticket"·"spare"·"call")
-func show_opened(kind: String, lines: Array, fly_ids: Array = []) -> void:
+## 상자 하나(또는 다 열기)를 연 결과: 칸 위 가운데 상자 그림이 흔들리고 뚜껑이 열린 뒤 lines가 하나씩 → 잠깐 뒤 fly가 묶음 칸으로 날아감
+## (lines = main.gd가 글로 만든 내용 줄, Feel.BOX_SHOW_LINES줄까지 + "…외 N개". fly = { 묶음 id "ticket"·"spare"·"call": 수 },
+##  날아올 때까지 묶음 칸 수는 그만큼 빼고 보임)
+func show_opened(kind: String, lines: Array, fly: Dictionary = {}) -> void:
+	if lines.size() > Feel.BOX_SHOW_LINES:
+		lines = lines.slice(0, Feel.BOX_SHOW_LINES - 1) + [tr("BOX_MORE") % (lines.size() - Feel.BOX_SHOW_LINES + 1)]
 	for l in item_lines:
 		_font_sizes.erase(l)
 		l.queue_free()
@@ -170,8 +174,11 @@ func show_opened(kind: String, lines: Array, fly_ids: Array = []) -> void:
 		l.text = String(t)
 		l.visible = false
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF   # 한 줄로 (칸 위 상자 폭에 맞춰 꺾이지 않게)
 		item_lines.append(l)
-	_fly_ids = fly_ids
+	_fly = fly
+	grid.held = fly.duplicate()
+	grid.queue_redraw()
 	_result = " · ".join(lines)
 	overlay.visible = true
 	stage.reset(kind)
@@ -189,7 +196,7 @@ func _process(_delta: float) -> void:
 		item_lines[i].visible = since >= i * Feel.BOX_ITEM_SECONDS
 	if since >= item_lines.size() * Feel.BOX_ITEM_SECONDS + Feel.BOX_FLY_WAIT:   # 다 보인 뒤 잠깐 → 묶음 칸으로 날아가고 칸 위 상자는 닫힘
 		overlay.visible = false
-		grid.fly(_fly_ids)
+		grid.fly(_fly.keys())
 		_reveal = -1
 		set_process(false)
 

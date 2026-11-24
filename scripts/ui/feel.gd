@@ -804,6 +804,7 @@ const BOX_STACKS := ["ticket", "spare", "call"]   ## U30 묶음 칸 차례: 돌�
 const BOX_COUNT_SIZE := 6                      ##   묶음 칸 오른쪽 아래 수 글자 (캔버스 칸)
 const BOX_FLY_WAIT := 0.5                      ## U30 내용 줄이 다 나온 뒤 묶음 칸으로 날아가기까지 (진짜 초)
 const BOX_FLY_SECONDS := 0.45                  ##   날아가는 시간
+const BOX_SHOW_LINES := 4                      ## U30 칸 위 내용 줄·안내 줄에 보이는 줄 수 (다 열기로 많으면 마지막 줄 "…외 N개")
 const COLOR_BOX_CELL := Color(0.16, 0.16, 0.20)   ## U30 칸 바탕
 const COLOR_BOX_STACK := { "ticket": Color(0.98, 0.84, 0.36), "spare": Color(0.62, 0.66, 0.72), "call": Color(0.88, 0.30, 0.28) }   ## 묶음 그림
 const COLOR_BOX := { "brown": Color(0.72, 0.52, 0.32), "blue": Color(0.78, 0.62, 0.42), "gold": Color(0.95, 0.76, 0.22), "lost": Color(0.70, 0.66, 0.78) }   ## 상자 몸
