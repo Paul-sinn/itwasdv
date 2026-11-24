@@ -233,7 +233,7 @@ func test_offline() -> void:
 	var want0 := Trip.route_income(b, s, 0, "long")
 	var want1 := Trip.hourly_income(b, s, 1)
 	var r := Trip.apply_offline(s, b, 3 * 3600.0)   # 창고 4시간 안
-	var night := b.night_rates[0]   # 야간팀 Lv1 (v11 C14 20%)
+	var night := b.night_rates[0]   # 야간팀 Lv1
 	check_eq(s.today_sales, floori(want0 * 3.0 * night) + floori(want1 * 3.0 * night), "번 돈 = 장거리 시간당 × 3 × 야간팀 + 시내 트럭")
 	var n0 := floori(40 * 3600.0 / 428.0 * 3.0 * night)
 	var n1 := floori(40 * 3600.0 / 72.0 * 3.0 * night)

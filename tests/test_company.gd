@@ -67,13 +67,13 @@ func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
 	check_eq(b.company_stages, PackedStringArray(["solo", "agency", "regional", "national", "global"]), "회사 단계")
 	check_eq(b.tax_rates, PackedFloat64Array([0.0, 0.03, 0.05, 0.07, 0.10]), "세율표")
-	check_eq([b.agency_price, b.staff_share, b.city_xp_per_parcel], [20000000, 0.3, 15], "창업 2,000만 (v11 C9 안 D), 직원 몫 30%, 시내 경험치 15")
+	check_eq([b.agency_price, b.staff_share, b.city_xp_per_parcel], [12000000, 0.3, 15], "창업 1,200만 (v11 C14),  직원 몫 30%, 시내 경험치 15")
 	check_eq(b.helper_prices, PackedInt64Array([350000000, 600000000, 900000000, 1300000000]), "보조 트럭 3.5억·6억·9억·13억 (v11 C9 안 D: 2장 1대, 3장 4대까지)")
 	check_eq(b.chapters.map(func(c): return [c["id"], c["stage"], c["route"], c["helpers"], c["rivals"].size()]),
 			[["rural", 0, "town", 0, 0], ["suburb", 1, "city", 1, 5], ["downtown", 2, "downtown", 4, 8]], "장 3개 (v11 C9 안 D)")
-	check_eq(b.chapters[1]["rivals"], PackedFloat64Array([16970000, 22630000, 27160000, 32060000, 37720000]), "주택가 라이벌 5곳 (안 D)")
-	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([42510000, 47920000, 53330000, 58740000, 64150000, 68790000, 73430000, 77290000]),
-			"도시 라이벌 8곳 (안 D)")
+	check_eq(b.chapters[1]["rivals"], PackedFloat64Array([24500000, 33000000, 39500000, 46500000, 54500000]), "주택가 라이벌 5곳 (안 D × 1.45를 깔끔하게, v11 C14)")
+	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([70000000, 79000000, 88000000, 97000000, 106000000, 114000000, 121000000, 128000000]),
+			"도시 라이벌 8곳 (안 D × 1.65를 깔끔하게, v11 C14)")
 	check_eq([b.chapters[1]["rival_trucks"], b.chapters[2]["rival_trucks"]], [PackedInt64Array([1, 1, 1, 2, 2]), PackedInt64Array([1, 2, 2, 2, 3, 3, 4, 4])],
 			"라이벌 트럭 수")
 	check_eq(b.routes["downtown"]["price_mult"], 1.5, "도시 노선 단가 ×1.5 (주택가 ×1.2)")
@@ -137,7 +137,7 @@ func test_bad_numbers() -> void:
 func test_found_agency() -> void:
 	var s := _game([0], false)
 	var price := Company.agency_price(b)
-	check_eq(price, 20000000, "창업 가격 (v11 C9 안 D)")
+	check_eq(price, 12000000, "창업 가격 (v11 C14 1,200만)")
 	s.money = price - 1
 	check(not Company.can_found(b, s), "1원 모자란데 창업 가능")
 	check(not Company.found(b, s), "1원 모자란데 창업됨")

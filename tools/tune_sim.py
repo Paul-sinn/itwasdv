@@ -2424,7 +2424,7 @@ PERSONAS = {
     "d": {"name": "D 효율 게이머", "hours": lambda day: 8.0 if day <= 7 else 5.0,
           "step": 7.5 / 60, "games": 1.0, "knows": ("start",), "payback": True},
     "e": {"name": "E 찍먹", "hours": lambda day: {1: 1.5, 2: 0.0, 3: 1.0}.get(day, 1.0 if (day - 4) % 7 in (0, 2, 4) else 0.0),
-          "step": 10 / 60, "games": 0.0, "knows": None, "guided": True, "hold": False, "days": 7},
+          "step": 10 / 60, "games": 0.0, "knows": None, "guided": True, "cheap": True, "hold": False, "days": 7},   # 안내 = 할 일(첫 강화 등) 먼저
 }
 JUDGE_PERSONA = {"창업": (8.0, 12.0), "주택가 1위": (35.0, 45.0), "도시 1위": (70.0, 85.0)}   # A 판정 (켜 둔 시간 중앙값)
 FIRST_MARKS = ["첫 강화 성공 (+1)", "첫 세팅 돌리기", "첫 퍼짐", "+5", "+10", "창업 (= 주택가 진입)"]
@@ -2451,6 +2451,9 @@ class PersonaPlayer(Player):
         self.cube_today = 0
         self.h_now = 0.0
         self.hold = self._cfg("hold", True) and self.hold
+        self.one_wallet = self._cfg("cube_evening") is not None or self._cfg("guided", False)
+        if self.one_wallet:   # 큐브를 가끔만 돌리는 유저: 세팅 몫을 따로 안 떼고 한 지갑 (안 그러면 쓰지 않는 세팅 몫이 쌓여 놂)
+            self.share = 0.0
         self._learn()
 
     def _cfg(self, key, default=None):
@@ -2562,6 +2565,16 @@ class PersonaPlayer(Player):
         return super()._roll_part()
 
     def _settings(self):
+        if self.one_wallet:   # 돌리는 돈은 강화 몫 지갑에서
+            self.set_money, self.money = self.set_money + self.money, 0.0
+            try:
+                self._settings_rule()
+            finally:
+                self.money, self.set_money = self.money + self.set_money, 0.0
+        else:
+            self._settings_rule()
+
+    def _settings_rule(self):
         cap = self._cfg("cube_evening")
         if cap is not None and (self.h_now < self.H - self._cfg("evening") - 1e-9 or self.cube_today >= cap):
             return
@@ -2657,7 +2670,7 @@ def report_persona(b, key, n, seed, after_end=False):
     cells = [f"{nm} {fh(h)} [{fh(lo)} ~ {fh(hi)}] · {d:.1f}일 (하위 10% {d10:.1f}일)" for nm, (h, lo, hi, d, d10) in zip(("시골", "주택가", "도시"), r["dwell"])]
     print("  장마다 머문 시간 (켜 둔 · 날): " + " | ".join(cells))
     zh, zd, zr, zb = r["zero"]
-    print(f"  0초 (합 {b.unload_zero_at * 100:g}%): 켜 둔 {fh(zh)} · {fd(zd)}, {'90일' if after_end else '엔딩까지'} 안 닿은 {zr * 100:.0f}% "
+    print(f"  0초 (합 {b.unload_zero_at * 100:g}%): 켜 둔 {fh(zh)} · {fd(zd)}, {'90일' if after_end else '엔딩까지'} 안에 닿은 {zr * 100:.0f}% "
           f"(엔딩 전에 닿은 {zb * 100:.0f}%) | 엔진 몫 (엔딩 때, 모든 트럭 +0이면 잃는 몫) {r['engine'] * 100:.0f}%")
     print(f"  가장 긴 살 게 없는 구간 중앙값: 2장 {r['wait'][0]:.0f}분 · 3장 {r['wait'][1]:.0f}분 | 꺼 둔 동안 번 돈 몫 {r['off'] * 100:.0f}% | "
           f"하루 평균 켜 둔 {r['on']:.2f}시간")

@@ -1,5 +1,5 @@
 {
-  "version": "0.34",
+  "version": "0.36",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -124,23 +124,23 @@
     "warehouse_hours": [4, 6, 8, 12],
     "warehouse_prices": [2000000, 3000000, 40000000],
     "warehouse_max_level_solo": 3,
-    "night_rates": [0.2, 0.3, 0.4, 0.5],
+    "night_rates": [0.3, 0.4, 0.45, 0.5],
     "night_prices": [1500000, 2200000, 2500000]
   },
   "company": {
     "stages": ["solo", "agency", "regional", "national", "global"],
     "tax_rates": [0.0, 0.03, 0.05, 0.07, 0.10],
-    "agency_price": 20000000,
+    "agency_price": 12000000,
     "staff_share": 0.3,
     "helper_prices": [350000000, 600000000, 900000000, 1300000000],
     "city_xp_per_parcel": 15,
     "chapters": [
       { "id": "rural", "stage": "solo", "route": "town", "helpers": 0, "rivals": [] },
       { "id": "suburb", "stage": "agency", "route": "city", "helpers": 1,
-        "rivals": [16970000, 22630000, 27160000, 32060000, 37720000], "rival_trucks": [1, 1, 1, 2, 2],
+        "rivals": [24500000, 33000000, 39500000, 46500000, 54500000], "rival_trucks": [1, 1, 1, 2, 2],
         "rival_names": ["RIVAL_SUBURB_0", "RIVAL_SUBURB_1", "RIVAL_SUBURB_2", "RIVAL_SUBURB_3", "RIVAL_SUBURB_4"] },
       { "id": "downtown", "stage": "regional", "route": "downtown", "helpers": 4,
-        "rivals": [42510000, 47920000, 53330000, 58740000, 64150000, 68790000, 73430000, 77290000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
+        "rivals": [70000000, 79000000, 88000000, 97000000, 106000000, 114000000, 121000000, 128000000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
         "rival_names": ["RIVAL_DOWNTOWN_0", "RIVAL_DOWNTOWN_1", "RIVAL_DOWNTOWN_2", "RIVAL_DOWNTOWN_3", "RIVAL_DOWNTOWN_4", "RIVAL_DOWNTOWN_5",
           "RIVAL_DOWNTOWN_6", "RIVAL_DOWNTOWN_7"] }
     ],
@@ -240,7 +240,7 @@
         "weight": 10,
         "values": [0.035, 0.055, 0.09, 0.14, 0.22]
       },
-      "fare_all": { "kind": "own", "weight": 10, "values": [0.015, 0.02, 0.035, 0.05, 0.075] },
+      "fare_all": { "kind": "own", "weight": 10, "values": [0.025, 0.035, 0.055, 0.09, 0.13] },
       "downtown_fare": { "kind": "common", "route": "downtown", "after": "regional", "weight": 10, "values": [0.01, 0.015, 0.02, 0.035, 0.05] },
       "return_box": { "kind": "own", "needs": "boxes", "weight": 10, "values": [0.05, 0.08, 0.12, 0.2, 0.3] },
       "lost_find": { "kind": "own", "needs": "boxes", "weight": 10, "values": [0.05, 0.08, 0.12, 0.2, 0.3] },

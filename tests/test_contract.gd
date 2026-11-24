@@ -139,15 +139,15 @@ func test_offline() -> void:
 	var s := _game([10], true)
 	var twin := _game([10], true)
 	s.contracts = [100000]
-	var r := Trip.apply_offline(s, b, 3 * 3600.0)   # 창고 4시간, 야간팀 Lv1 20% (v11 C14)
+	var r := Trip.apply_offline(s, b, 3 * 3600.0)   # 창고 4시간, 야간팀 Lv1 30% (v11 C14)
 	var r0 := Trip.apply_offline(twin, b, 3 * 3600.0)
-	check_eq([r["contract"], r0["contract"]], [60000, 0], "계약 = 10만 × 3시간 × 0.2")
-	check_eq([r["tax"] - r0["tax"], r["money"] - r0["money"], r["staff"] - r0["staff"]], [1800, 58200, 0], "세금 3% 떼고 내 돈, 직원 몫 없음")
-	check_eq(Company.today(s)["contract"], 60000, "오늘 계약 몫")
-	check_eq(Company.today(s)["sales"] - Company.today(twin)["sales"], 60000, "오늘 매출에 포함")
+	check_eq([r["contract"], r0["contract"]], [90000, 0], "계약 = 10만 × 3시간 × 0.3")
+	check_eq([r["tax"] - r0["tax"], r["money"] - r0["money"], r["staff"] - r0["staff"]], [2700, 87300, 0], "세금 3% 떼고 내 돈, 직원 몫 없음")
+	check_eq(Company.today(s)["contract"], 90000, "오늘 계약 몫")
+	check_eq(Company.today(s)["sales"] - Company.today(twin)["sales"], 90000, "오늘 매출에 포함")
 	var long := _game([10], true)
 	long.contracts = [100000]
-	check_eq(Trip.apply_offline(long, b, 20 * 3600.0)["contract"], 80000, "창고 4시간까지만 (× 0.2)")
+	check_eq(Trip.apply_offline(long, b, 20 * 3600.0)["contract"], 120000, "창고 4시간까지만 (× 0.3)")
 	var quick := _game([10], true)
 	quick.contracts = [100000]
 	var rq := Trip.apply_offline(quick, b, 60.0)
