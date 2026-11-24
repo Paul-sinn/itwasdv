@@ -1,6 +1,7 @@
 ## v11 U21 디버그 "페르소나로 시작" 완료 기준 (docs/PROTOTYPE_V11.md "페르소나 4명으로 재기 > U21"). 진짜 게임 화면(main.tscn)에 진짜 키·클릭을 넣는다.
 ## 시작 저장은 시험 폴더에 직접 만든다 (보통 저장 + "debug_off_seconds" 그 밤 꺼 둔 초. C10 qa_full이 만드는 것과 같은 모양). 진짜 data/debug_starts·저장은 안 건드림
 ## ① 작은 창에서 F7 → 큰 화면 가운데 창: 유저마다 이름 줄 + 날 버튼 (유저·날 순서, 글 = "N일째 · +단계 · 장 · 시간당 · 돈" = 그 저장 상태의 값),
+##    (U24: 유저 이름 = 페르소나 v2 "A 퇴근 후 직장인"…, 번역 키가 없는 유저는 파일 이름 앞부분 그대로)
 ##    시작 저장이 아닌 파일은 안 나옴, 백업이 없으면 [내 저장으로 돌아가기] 없음
 ## ② 날 버튼 클릭 → 내 저장이 백업 파일로 남음, 게임이 그 저장으로 (돈·단계·장), 꺼 둔 시간 = 파일의 꺼 둔 초, 꺼 둔 동안 번 돈 창이 뜸, 창 닫힘
 ## ③ 다른 날로 또 바꿔도 백업은 처음 내 저장 그대로, [내 저장으로 돌아가기] 보임
@@ -29,7 +30,8 @@ const TEST_DIR := "user://test_debug_starts/"
 const BIG_SIZE := Vector2i(1440, 810)
 const SIZES := { 2: Vector2i(960, 540), 3: Vector2i(1440, 810), 5: Vector2i(2400, 1350) }
 ## 시험 시작 저장: 파일 이름 → [돈, 내 트럭 단계, 회사 단계, 꺼 둔 초]
-const STARTS := { "p2a_d1.json": [999, 2, 1, 7200], "p1_d3.json": [123456, 5, 0, 10800], "p1_d1.json": [500, 0, 0, 3600] }
+## U24 페르소나 v2 이름 (a~e) + 번역 키가 없는 유저(zz)는 파일 이름 앞부분 그대로
+const STARTS := { "a_d1.json": [999, 2, 1, 7200], "b_d3.json": [123456, 5, 0, 10800], "b_d1.json": [500, 0, 0, 3600], "zz_d2.json": [77, 1, 0, 600] }
 
 var m: Node
 var checks := 0
@@ -150,8 +152,8 @@ func _open_list() -> void:
 			heads.append(c.text)
 		elif c is Button:
 			texts.append(c.text)
-	var want_heads := ["P1 대학생 (알바 주 3일)", "P2a 직장인 (켜 두고 출근)"]
-	var want_texts := [_want_text("p1_d1.json"), _want_text("p1_d3.json"), _want_text("p2a_d1.json")]
+	var want_heads := ["A 퇴근 후 직장인", "B 대학생", "zz"]
+	var want_texts := [_want_text("a_d1.json"), _want_text("b_d1.json"), _want_text("b_d3.json"), _want_text("zz_d2.json")]
 	_check(heads == want_heads and texts == want_texts, "줄 %s / %s\n        (기대 %s / %s)" % [heads, texts, want_heads, want_texts])
 	_check(not p.back_button.visible and p.close_button.is_visible_in_tree(), "백업이 없는데 [돌아가기] %s" % p.back_button.visible)
 	_check(m.canvas_rect.encloses(p.get_global_rect()), "창 %s가 캔버스 밖" % p.get_global_rect())
@@ -162,8 +164,8 @@ func _open_list() -> void:
 
 func _pick() -> void:
 	var p = m.persona
-	var btn := _button_for("p1_d3.json")
-	_check(btn != null, "p1_d3 버튼이 없음")
+	var btn := _button_for("b_d3.json")
+	_check(btn != null, "b_d3 버튼이 없음")
 	if btn == null:
 		return
 	_click(btn.get_global_rect().get_center())
@@ -175,7 +177,7 @@ func _pick() -> void:
 	var away: float = m.offline_report.get("away_seconds", -1.0)
 	_check(absf(away - 10800.0) < 30.0, "꺼 둔 시간 %.0f초 (기대 10800)" % away)
 	_check(m.popup.visible and m.popup._main_label.text != "" and not p.visible, "꺼 둔 동안 창 %s '%s', 페르소나 창 %s" % [m.popup.visible, m.popup._main_label.text, p.visible])
-	print("    p1 3일째: 돈 %s원, 꺼 둔 %.0f초, 창 '%s'" % [Fmt.money(s.money), away, m.popup._main_label.text])
+	print("    b 3일째: 돈 %s원, 꺼 둔 %.0f초, 창 '%s'" % [Fmt.money(s.money), away, m.popup._main_label.text])
 	_click_popup_away()
 	await _frames(2)
 
@@ -187,11 +189,11 @@ func _pick_again() -> void:
 	await _frames(3)
 	var p = m.persona
 	_check(p.visible and p.back_button.is_visible_in_tree() and p.back_button.text == "내 저장으로 돌아가기", "[돌아가기] %s '%s'" % [p.back_button.visible, p.back_button.text])
-	_click(_button_for("p2a_d1.json").get_global_rect().get_center())
+	_click(_button_for("a_d1.json").get_global_rect().get_center())
 	await _frames(3)
 	var mine := Save.read_file(m.mine_path(), m.balance)
 	_check(mine["status"] == Save.Status.OK and mine["state"].money == 4242, "두 번째에 백업이 바뀜 (돈 %d)" % (mine["state"].money if mine["status"] == Save.Status.OK else -1))
-	_check(Company.chapter(m.state) == 2 and m.state.truck(0).star == 2, "p2a 1일째로: 장 %d 단계 %d" % [Company.chapter(m.state), m.state.truck(0).star])
+	_check(Company.chapter(m.state) == 2 and m.state.truck(0).star == 2, "a 1일째로: 장 %d 단계 %d" % [Company.chapter(m.state), m.state.truck(0).star])
 	_click_popup_away()
 	await _frames(2)
 

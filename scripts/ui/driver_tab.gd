@@ -14,6 +14,7 @@
 ##     [기록] (v8a): 통계·잡옵 도감·업적 (record_tab.gd)
 ##   v8a: [창고·할 일]도 [기록]과 같은 높이의 스크롤 칸 안에 (업그레이드 3줄을 더하면 1280x720에서 창 밖이라).
 ##        업그레이드는 맨 아래라 예전 줄들은 스크롤 없이 그 자리에
+## v11 U24: [기사] 능력치 상하차 줄 설명 아래 상하차 줄임 합계 줄 + 막대 (unload_bar.gd, 내 트럭 = 능력치가 붙는 트럭)
 ## 숫자는 scripts/core 의 Driver·Quest·Depot·Ability 값을 그대로 보여 준다 (효과를 여기서 계산하지 않음).
 ## 버튼은 신호만 → main.gd → Depot.upgrade / Ability.add / Ability.reset / Company.found / Upgrade.buy
 ## 다음 할 일 이름·설명은 번역 파일 QUEST_<ID>, QUEST_<ID>_DESC (Fmt.quest_name / quest_desc)
@@ -34,6 +35,7 @@ const Town = preload("res://scripts/ui/town.gd")
 const RecordTab = preload("res://scripts/ui/record_tab.gd")
 const Upgrade = preload("res://scripts/core/upgrade.gd")
 const Minigame = preload("res://scripts/core/minigame.gd")
+const UnloadBar = preload("res://scripts/ui/unload_bar.gd")
 
 signal upgrade_pressed(kind: String)
 signal ability_pressed(id: String)   ## 능력치 [+]
@@ -72,6 +74,7 @@ var found_button: Button  ## 대리점 [창업] (창업 뒤 숨김)
 var load_button: Button   ## v11 U17 [짐 싣기] 칸 [시작] (쿨타임이면 꺼짐)
 var _load_wait: Label     ## "지금 할 수 있어요" / "약 N분 뒤 가능"
 var _load_desc: Label
+var unload: UnloadBar     ## U24 능력치 상하차 줄 아래 합계 줄 + 막대 (처음 refresh 때 능력치 줄과 같이 만듦)
 
 var _level: Label
 var _xp_bar: ProgressBar
@@ -217,6 +220,8 @@ func set_ui_scale(s: float) -> void:
 	for box: BoxContainer in [self, _ability_box] + _pages:
 		box.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
 	record.set_ui_scale(s)
+	if unload != null:
+		unload.set_ui_scale(s)
 	_xp_bar.custom_minimum_size.y = Feel.XP_BAR_HEIGHT * s
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", _px(_font_sizes[c]))
@@ -400,6 +405,8 @@ func _refresh_abilities(b: Balance, s: GameState) -> void:
 		_ability_lines[id].text = "%s  %d/%d · %s" % [tr(key), Ability.points(s, id), Ability.max_points(b, id),
 				tr(key + "_EFFECT") % Fmt.percent(Ability.value(b, s, id))]
 		add_buttons[id].disabled = not Ability.can_add(b, s, id)
+	if unload != null:
+		unload.refresh(b, s, 0)   # 능력치는 내 트럭(0번)에만
 	# 찍은 게 없으면 [초기화] 꺼짐. 한 번 누르고 시간이 지나면 원래 글로
 	var spent := left < s.ability_points
 	if not spent or (_reset_armed_ms >= 0 and Time.get_ticks_msec() - _reset_armed_ms > Feel.ABILITY_RESET_ARM_SECONDS * 1000.0):
@@ -422,6 +429,10 @@ func _build_abilities(b: Balance) -> void:
 		_ability_lines[id].size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 찍은 순간 커질 기준점
 		_ability_lines[id].autowrap_mode = TextServer.AUTOWRAP_OFF
 		_ability_descs[id] = _label(words, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+		if id == "unload":   # U24 상하차 줄임 합계 (능력치 + 사이드 스텝 줄 + 방향제)
+			unload = UnloadBar.new()
+			words.add_child(unload)
+			unload.set_ui_scale(_scale)
 		var add := _button(row, "+", Feel.ABILITY_ADD_SIZE)
 		add.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		add.pressed.connect(func(): ability_pressed.emit(id))

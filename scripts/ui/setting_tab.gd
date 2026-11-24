@@ -20,6 +20,8 @@
 ## v11 U23: 돌린 직후 새 박스 줄 하나씩 (reveal_lines, main이 부름. 특수 줄이면 main이 번쩍), 줄 색 금색(부품 등급) / 회색(아래), 잡옵·특수는 이름만,
 ##      줄 옆 실제 수익 "(수익 +8.3%)" (Setting.line_income, 0이면 안 붙임), 졸업한 부품 탭 버튼 금 테두리 (Setting.graduated), 졸업 축하 한마디 (show_graduation).
 ##      장거리 옵션(장거리 운임·휴게소 패스·장거리 속도) 글은 지움, 도시 운임 꼬리표 [도시]
+## v11 U24: 사이드 스텝(상하차 속도 옵션이 나오는 부품)이면 효과 줄 아래 상하차 줄임 합계 줄 + 막대 (unload_bar.gd, Trip.unload_cut·unload_zero),
+##      처음 열면 한 번 안내 한마디 (settings.cfg [first_run]). 옵션 줄은 한 줄에 (길면 글자를 줄임: _fit_line)
 extends VBoxContainer
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -33,9 +35,13 @@ const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const Town = preload("res://scripts/ui/town.gd")
+const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const UnloadBar = preload("res://scripts/ui/unload_bar.gd")
 
 ## 노선 꼬리표 (Setting.option_route → 번역 키)
 const ROUTE_TAGS := { "city": "SETTING_TAG_CITY", "downtown": "SETTING_TAG_DOWNTOWN" }   ## U23 장거리 운임 삭제, 도시 운임 새로
+const GUIDE_SECTION := "first_run"               ## U24 처음 안내를 봤는지 (main.gd·shop.gd와 같은 묶음)
+const UNLOAD_GUIDE_KEY := "unload_guide_seen"
 
 signal roll_pressed(part: String)
 signal choose_pressed(part: String, take_new: bool)
@@ -57,6 +63,8 @@ var _lock_note: Label       ## 부품 버튼 아래 "타이어·휠 · 대리점
 var _grade: Label           ## "적재함 · 스트리트" (등급 색)
 var _lines: VBoxContainer   ## 지금 쓰는 줄
 var _effect: Label          ## 이 부품에서 나오는 옵션의 효과: "한 바퀴 적재량 21.6건" / 오버부스트 설명 (고르는 중엔 숨김)
+var unload: UnloadBar       ## U24 상하차 줄임 합계 줄 + 막대 (사이드 스텝, 고르는 중엔 숨김)
+var _unload_guided := false ## U24 이번 실행에서 처음 안내를 따져 봤나 (매 프레임 설정 파일을 안 읽게)
 var _up: Label              ## "등급업 확률 8% · 천장 3/20"
 var _chances: Label         ## "한 줄에 나올 확률: …"
 var _cost: Label
@@ -93,6 +101,8 @@ func _ready() -> void:
 	_lines = _box(self)
 	_gain = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
 	_effect = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	unload = UnloadBar.new()
+	add_child(unload)
 	_up = _label(self, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_chances = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	# 비용과 [돌리기]는 한 줄 (v9c: 사이드 스텝 확률 목록이 11개로 길어져 줄 하나를 아낌)
@@ -155,6 +165,7 @@ func set_ui_scale(s: float) -> void:
 		c.add_theme_font_size_override("font_size", _px(_font_sizes[c]))
 	for l: Label in icons:
 		_fit_icon(l)
+	unload.set_ui_scale(s)
 
 
 func is_busy() -> bool:
@@ -310,11 +321,17 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		notes.append(tr("SETTING_CARGO_NOW") % Fmt.num(Trip.cargo(b, s, truck), 1))
 	if chances.has("overboost"):
 		notes.append(tr("SETTING_OVERBOOST_NOTE") % Fmt.num(b.overboost_mult))
-	if chances.has("unload_speed"):   # v9 사이드 스텝: 지금 줄어든 몫 (능력치 × 큐브, 계산은 Trip.unload_left)
-		notes.append(tr("SETTING_UNLOAD_NOTE") % Fmt.percent(1.0 - Trip.unload_left(b, s, truck)))
 	if chances.has("chain"):
 		notes.append(tr("SETTING_CHAIN_NOTE"))
 	_effect.text = "\n".join(notes)
+	unload.visible = chances.has("unload_speed") and p["pending"] == null   # U24 상하차 줄임 합계 (능력치 + 줄 + 방향제)
+	if unload.visible:
+		unload.refresh(b, s, truck)
+	if chances.has("unload_speed") and not _unload_guided and is_visible_in_tree():   # U24 사이드 스텝을 처음 열면 한 번 안내
+		_unload_guided = true
+		if ScreenMode.load_value(GUIDE_SECTION, UNLOAD_GUIDE_KEY, false) != true:
+			ScreenMode.save_value(GUIDE_SECTION, UNLOAD_GUIDE_KEY, true)
+			_show(tr("SETTING_UNLOAD_GUIDE") % Fmt.percent(b.unload_zero_at), Feel.COLOR_TEXT)
 
 	var cost := Setting.roll_cost(b, grade, s)
 	_cost.text = tr("GARAGE_COST") % Fmt.money(cost)
@@ -411,10 +428,13 @@ static func gain_text(gain: float) -> String:
 
 ## 줄 글자들을 box에 (모자라면 글자를 더 만들고, 남으면 숨김). 줄이 없으면 "줄 없음". U22: 줄마다 왼쪽에 그 줄 등급 아이콘
 ## U23: 부품 등급 줄은 금색, 아래 줄은 회색. shown ≥ 0이면 앞 shown줄만 보임 (나머지는 자리만 두고 투명 = 박스 크기가 안 출렁임)
+## U24: 줄은 한 줄에 (줄바꿈 없음, 칸보다 길면 _fit_line이 글자를 줄임)
 func _show_lines(box: VBoxContainer, b: Balance, grade: int, lines: Array, shown := -1) -> void:
 	var n := maxi(lines.size(), 1)
 	while box.get_child_count() < n:
-		_add_icon(_label(box, Feel.SETTING_LINE_SIZE, Feel.COLOR_TEXT))
+		var nl := _add_icon(_label(box, Feel.SETTING_LINE_SIZE, Feel.COLOR_TEXT))
+		nl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # 글자 폭이 최소 크기가 안 되게 (칸이 넓어지지 않음)
 	for i in box.get_child_count():
 		var l: Label = box.get_child(i)
 		l.visible = i < n
@@ -425,6 +445,7 @@ func _show_lines(box: VBoxContainer, b: Balance, grade: int, lines: Array, shown
 			l.add_theme_color_override("font_color", Feel.COLOR_DIM)
 			l.modulate.a = 1.0
 			_set_icon(l, -1)
+			_fit_line(l)
 			continue
 		var op := Setting.line_option(lines[i])
 		var g := Setting.line_grade(lines[i], grade)   # U22 줄 등급 (C11)
@@ -432,9 +453,22 @@ func _show_lines(box: VBoxContainer, b: Balance, grade: int, lines: Array, shown
 		var income := Setting.line_income(b, _s, truck, selected, lines[i])   # U23 그 줄 하나의 실제 시간당 수익 (효과 없는 줄은 0 → 안 붙임)
 		if income != 0.0:
 			l.text += " " + income_text(income)
+		_fit_line(l)
 		_set_icon(l, g)
 		l.add_theme_color_override("font_color", line_color(g, grade))
 		l.modulate.a = 1.0 if shown < 0 or i < shown else 0.0
+
+
+## U24 줄 글자를 한 줄에: 칸(아이콘 뺀 폭)보다 길면 글자 크기를 줄임 (SETTING_LINE_MIN_FIT배까지. 그래도 길면 끝이 …).
+## 칸 폭은 지난 프레임 배치 값 (매 프레임 refresh라 다음 프레임에 맞음)
+func _fit_line(l: Label) -> void:
+	var full := _px(Feel.SETTING_LINE_SIZE)
+	var room := l.size.x - (l.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left
+	var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, full).x
+	var fs := full
+	if room > 0.0 and w > room:
+		fs = maxi(ceili(full * Feel.SETTING_LINE_MIN_FIT), floori(full * room / w))
+	l.add_theme_font_size_override("font_size", fs)
 
 
 ## U23 줄 옆 "(수익 +8.3%)" (v = Setting.line_income, 0.083 = +8.3%)

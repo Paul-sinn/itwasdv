@@ -44,6 +44,7 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Master = preload("res://scripts/core/master.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Setting = preload("res://scripts/core/setting.gd")
+const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 const Wrap = preload("res://scripts/core/wrap.gd")
@@ -954,8 +955,10 @@ func _box_text(st, old: bool) -> Array:
 ## 박스에 보여야 할 글자 (pending { grade, lines })
 func _expect_text(st, b, pend: Dictionary) -> Array:
 	var out := [st.grade_name(pend["grade"])]
-	for line in pend["lines"]:   # v11 C11: 줄 = { option, grade }
-		out.append(st.line_text(b, Setting.line_option(line), Setting.line_grade(line, pend["grade"])))
+	for line in pend["lines"]:   # v11 C11: 줄 = { option, grade }. U23: 끝에 실제 수익 (line_income이 0이 아니면)
+		var text: String = st.line_text(b, Setting.line_option(line), Setting.line_grade(line, pend["grade"]))
+		var v: float = Setting.line_income(b, st._s, st.truck, st.selected, line)
+		out.append(text if v == 0.0 else text + " " + SettingTab.income_text(v))
 	if pend["lines"].is_empty():
 		out.append(tr("SETTING_NO_LINES"))
 	return out
