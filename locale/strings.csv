@@ -756,6 +756,21 @@ BOX_AUTO_ON,자동 열기: 켜짐,Auto-open: on
 BOX_AUTO_OFF,자동 열기: 꺼짐,Auto-open: off
 BOX_OPENED_ALL,상자 %d개를 열었어요,Opened %d boxes
 BOX_MORE,…외 %d개,…and %d more
+BOX_TAB_BOX,보관함,Locker
+BOX_TAB_BOOK,도감,Collection
+BOOK_BONUS,지금 보너스: 상자 +%s%% · 황금 +%s%%,Bonus now: boxes +%s%% · golden +%s%%
+BOOK_SET,모두 별 %d개 → %s (%d/%d),All at %d stars → %s (%d/%d)
+BOOK_SET_DONE,모두 별 %d개 → %s · 받음,All at %d stars → %s · received
+BOOK_REWARD_TRUCK_DECO,트럭 장식,Truck decoration
+BOOK_REWARD_RARE_WRAP,레어 랩핑,Rare wrap
+BOOK_REWARD_GOLD_WRAP,황금 랩핑 + 업적,Golden wrap + achievement
+BOOK_BUMP,도감 +%d,Collection +%d
+BOOK_PICK,물건에 마우스를 올려 보세요,Hover over an item
+BOOK_CELL,%s · %d개 · 다음 단계 %d개,%s · %d · next step at %d
+BOOK_CELL_MAX,%s · %d개 · 맥스,%s · %d · maxed
+BOOK_CELL_NONE,??? · 아직 없어요,??? · not found yet
+NOTICE_BOOK_STEP,도감: %s 별 %d개! (%d개 모음),Collection: %s reached %d stars! (%d collected)
+NOTICE_BOOK_SET,도감 세트 완성! %s,Collection set complete! %s
 BOX_ITEM_MONEY,+%s원,+₩%s
 BOX_ITEM_TICKET,돌리기 무료권 %d장,%d free setting roll(s)
 BOX_ITEM_SPARE,스페어 엔진 %d개,%d spare engine(s)
@@ -786,6 +801,14 @@ BOX_JUNK_KEYCHAIN,열쇠고리,Keychain
 BOX_JUNK_MUG,머그잔,Mug
 BOX_JUNK_STICKER,스티커,Sticker
 BOX_JUNK_MARBLE,구슬,Marble
+BOX_JUNK_PAPER_CRANE,종이학,Paper crane
+BOX_JUNK_RADIO,빈티지 라디오,Vintage radio
+BOX_JUNK_WATCH,손목시계,Wristwatch
+BOX_JUNK_PLANT_POT,화분,Flower pot
+BOX_JUNK_BASEBALL,야구공,Baseball
+BOX_JUNK_MUSIC_BOX,오르골,Music box
+BOX_JUNK_CAMERA,필름 카메라,Film camera
+BOX_JUNK_TEDDY,곰 인형,Teddy bear
 LOST_ITEM_WALLET,지갑,Wallet
 LOST_ITEM_TEDDY,곰 인형,Teddy bear
 LOST_ITEM_UMBRELLA,우산,Umbrella

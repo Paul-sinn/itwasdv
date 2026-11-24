@@ -111,6 +111,7 @@ const OddsDialog = preload("res://scripts/ui/odds_dialog.gd")
 const AskDialog = preload("res://scripts/ui/ask_dialog.gd")
 const BoxDialog = preload("res://scripts/ui/box_dialog.gd")
 const BoxTab = preload("res://scripts/ui/box_tab.gd")
+const BookTemp = preload("res://scripts/ui/book_temp.gd")   ## U31 [임시] C22 전 (Box.book·book_bonus·book_sets와 같은 이름)
 const MapDialog = preload("res://scripts/ui/map_dialog.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const Guide = preload("res://scripts/ui/guide.gd")
@@ -631,6 +632,8 @@ func _process(delta: float) -> void:
 	for bt: BoxTab in [box_dialog.tab, panel.driver.box]:
 		if bt.is_visible_in_tree():
 			bt.show_state(Box.list(state), _box_stacks(), Box.auto_open(state))
+			if bt.page == "book":   # U31 도감 탭
+				bt.show_book(BookTemp.book(state, balance), BookTemp.book_bonus(state, balance), BookTemp.book_sets(state, balance))
 	village.set_guest(Visitor.today(state))   # 명장 → 정비소, 마술사 → 튜닝숍 테두리 (가게 안 도형은 shop.refresh)
 	var can_pick := not Visitor.pick_days(state, now).is_empty()
 	town.set_call(can_pick)
@@ -913,6 +916,12 @@ func _show_events(events: Array) -> void:
 			"lost_found":   # U27 분실물 (보관함 창 [분실물 보기])
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LOST") }
+			"book_step":   # U31 도감 물건 단계 달성
+				_notify(cur)
+				cur = { "head": _book_step_notice.bind(e) }
+			"book_set":   # U31 도감 세트 (20종 전부 그 단계)
+				_notify(cur)
+				cur = { "head": _book_set_notice.bind(e) }
 			"long_unlocked":   # 대리점 + 어느 트럭이 처음 +10 (계산 쪽이 한 번만 보냄)
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LONG_UNLOCKED") }
@@ -1194,6 +1203,30 @@ func _box_fly(items: Array) -> Dictionary:
 	return out
 
 
+## U31 연 내용 중 도감으로 간 물건 수 ("도감 +N")
+func _book_n(items: Array) -> int:
+	return items.filter(func(it): return String(it["type"]) == "junk").size()
+
+
+## U31 도감 단계 달성 알림: "도감: 고무 오리 별 2개! (5개 모음)"
+func _book_step_notice(e: Dictionary) -> String:
+	var id := String(e["id"])
+	var n := 0
+	for it: Dictionary in BookTemp.book(state, balance):
+		if it["id"] == id:
+			n = int(it["count"])
+	return tr("NOTICE_BOOK_STEP") % [tr("BOX_JUNK_" + id.to_upper()), int(e["step"]), n]
+
+
+## U31 도감 세트 완성 알림: "도감 세트 완성! 트럭 장식"
+func _book_set_notice(e: Dictionary) -> String:
+	var reward := ""
+	for st: Dictionary in BookTemp.book_sets(state, balance):
+		if int(st["step"]) == int(e["step"]):
+			reward = String(st["reward"])
+	return tr("NOTICE_BOOK_SET") % tr("BOOK_REWARD_" + reward.to_upper())
+
+
 ## U30 상자 칸 → Box.open_at (그 칸) → 칸 위에 여는 연출 + 내용 줄 → 묶음 칸으로 날아감 → 저장
 func _on_box_open_at(index: int, bt: BoxTab) -> void:
 	var kind := String(bt.cells[index]["kind"]) if index < bt.cells.size() else "brown"
@@ -1201,6 +1234,7 @@ func _on_box_open_at(index: int, bt: BoxTab) -> void:
 	if r.is_empty():
 		return
 	bt.show_opened(kind, box_lines(r["items"]), _box_fly(r["items"]))
+	bt.book_bump(_book_n(r["items"]))
 	_save()
 
 
@@ -1215,6 +1249,7 @@ func _on_box_open_all(bt: BoxTab) -> void:
 		items.append_array(r["items"])
 		best = maxi(best, Feel.BOX_KINDS.find(String(r.get("kind", "brown"))))
 	bt.show_opened(Feel.BOX_KINDS[best], [tr("BOX_OPENED_ALL") % rs.size()] + box_lines(items, true), _box_fly(items))
+	bt.book_bump(_book_n(items))
 	_save()
 
 

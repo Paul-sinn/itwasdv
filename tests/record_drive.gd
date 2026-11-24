@@ -97,6 +97,7 @@ const PERSONA_OPEN := 1.0        ## --persona: F7을 누르는 초
 const BOX_OPEN := 0.8            ## --box: 보관함 아이콘을 누르는 초
 const BOX_PICK := 1.8            ## --box: 상자 그림을 누르는 초
 const BOX_ALL := 5.0             ## --box: [한 번에 다 열기]를 누르는 초
+const BOX_BOOK := 6.6            ## --box: U31 [도감] 탭을 누르는 초
 const BOX_FILL := 20000          ## --box: 준비로 Box.tick_parcel을 부르는 최대 수
 const BOX_FILL_TARGET := 36      ## --box: 이만큼 차면 (황금·파랑 하나씩 있으면) 그만 (U30 인벤토리 칸이 넉넉히 보이게)
 const BOX_FILL_CHANCES := [0.5, 0.12, 0.08, 0.02]   ## --box: 준비 배송 1건마다 갈색·파랑·황금·분실물 확률 (녹화용으로 빨리 채움)
@@ -716,6 +717,11 @@ func _box_show(m: Node) -> void:
 	_tap(t.open_all_button.get_global_rect().get_center())
 	await process_frame
 	print("[한 번에 다 열기] (%.1f초쯤, 프레임 %d쯤): %s" % [_now_s(), floori(_now_s() / every), t.item_lines.map(func(l): return l.text).slice(0, 3)])
+	await _wait(BOX_BOOK - _now_s())
+	_tap(t.book_tab_button.get_global_rect().get_center())
+	await process_frame
+	await process_frame
+	print("[도감] (%.1f초쯤, 프레임 %d쯤): %s · 칸 %d개 · '%s'" % [_now_s(), floori(_now_s() / every), t.page, t.book.entries.size(), t.book_bonus.text])
 
 
 ## U26 --job은 --route=long일 때 Feel.SIDE_LONG_JOBS id만, 지역 노선 키(coast 등)는 --route로 못 줌

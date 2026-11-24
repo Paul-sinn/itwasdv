@@ -17,6 +17,9 @@
 ## ⑧ 꺼 둔 동안 상자 (Box.apply_offline) → 돌아왔을 때 요약 "택배 보관함에 상자 N개 (황금 N · 파란 테이프 N)"
 ## ⑨ ko·en 보관함 창·탭·내용 줄에 한글·키 없음 (en)
 ## ⑩ 돌리기 무료권이 있으면 튜닝숍 비용 줄 "돌리기 무료권 1장 사용 (남은 N장)" (Setting.try_roll이 무료권 먼저), [돌리기] 진짜 클릭 → 무료권 −1·돈 그대로
+## ⑪ U31 [도감] 탭 (보관함 창·물류센터 탭 같은 칸): [보관함]/[도감] 진짜 클릭, 5×4 = Box.book 20개 (C22 전 임시 BookTemp) 차례,
+##    보너스 줄 "지금 보너스: 상자 +N% · 황금 +N%", 세트 3줄 "모두 별 N개 → 보상 (n/20)", 칸에 올리면 모은 것 "이름 · N개 · 다음 단계 M개" /
+##    안 모은 것 "??? · 아직 없어요", 2·3·5배 캔버스 안, 상자에서 물건이 나오면 [도감] 탭 위로 "도감 +1", 단계·세트 알림 글 (알림은 만들어 넣음)
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -33,6 +36,7 @@ const Fmt = preload("res://scripts/ui/fmt.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
+const BookTemp = preload("res://scripts/ui/book_temp.gd")   ## main이 부르는 도감 자리 (C22 Box.book·book_bonus·book_sets가 오면 Box로)
 const TEST_SAVE := "user://test_box.json"
 const TEST_SETTINGS := "user://test_box_settings.cfg"
 const BIG_SIZE := Vector2i(1440, 810)
@@ -81,6 +85,8 @@ func _run() -> void:
 	_report("⑧ 꺼 둔 동안 상자 (Box.apply_offline) → 돌아왔을 때 요약 줄")
 	await _ticket_cost()
 	_report("⑩ 돌리기 무료권: 튜닝숍 비용 줄 '돌리기 무료권 1장 사용 (남은 N장)', [돌리기] → 무료권 −1·돈 그대로")
+	await _book()
+	_report("⑪ [도감] 탭: 5×4 = Box.book 20개, 보너스 줄·세트 3줄, 올리면 이름·수·다음 단계 / ???, 2·3·5배 캔버스 안, '도감 +1', 단계·세트 알림, 물류센터 탭도")
 	await _en()
 	var bad := en_texts.filter(func(x): return _untranslated(String(x)))
 	_check(bad.is_empty() and en_texts.size() >= 10, "en 글자 %d개 중 한글·키 %s" % [en_texts.size(), bad])
@@ -402,6 +408,94 @@ func _ticket_cost() -> void:
 	print("    튜닝숍 비용 줄: '%s'" % want)
 
 
+# ---------------- ⑪ U31 도감 ----------------
+
+func _book() -> void:
+	var s = m.state
+	var b = m.balance
+	var town = m.town
+	await _drive()
+	_click(town.box_button.get_global_rect().get_center())
+	await _frames(2)
+	var d = m.box_dialog
+	var t = d.tab
+	if s.box_book.is_empty() or not s.box_book.has(String(BookTemp.book(s, b)[0]["id"])):
+		s.box_book.append(String(BookTemp.book(s, b)[0]["id"]))   # 준비: 첫 물건은 모은 것으로
+	_click(t.book_tab_button.get_global_rect().get_center())
+	await _frames(2)
+	var want: Array = BookTemp.book(s, b)
+	var bonus: Dictionary = BookTemp.book_bonus(s, b)
+	var sets: Array = BookTemp.book_sets(s, b)
+	_check(t.page == "book" and t.book.is_visible_in_tree() and not t.grid.is_visible_in_tree() and not t.open_all_button.is_visible_in_tree()
+			and t.book.entries == want and want.size() == Feel.BOOK_GRID.x * Feel.BOOK_GRID.y,
+			"[도감] 탭 %s 칸 %d개 (기대 %d) 보관함 칸 보임 %s" % [t.page, t.book.entries.size(), want.size(), t.grid.is_visible_in_tree()])
+	var bonus_text := "지금 보너스: 상자 +%s%% · 황금 +%s%%" % [t._pct(float(bonus["drop"])), t._pct(float(bonus["gold"]))]
+	_check(t._pct(1.025) == "2.5" and t._pct(1.04) == "4" and t._pct(1.0) == "0", "보너스 퍼센트 글 %s %s %s" % [t._pct(1.025), t._pct(1.04), t._pct(1.0)])
+	_check(t.book_bonus.text == bonus_text, "보너스 줄 '%s' (기대 '%s')" % [t.book_bonus.text, bonus_text])
+	var set_lines: Array = t.book_sets.filter(func(l): return l.visible).map(func(l): return l.text)
+	_check(set_lines.size() == sets.size() and sets.size() == 3 and set_lines.all(func(x): return String(x).begins_with("모두 별 ") and String(x).contains(" → ")),
+			"세트 줄 %s" % [set_lines])
+	print("    도감: '%s' / %s" % [t.book_bonus.text, set_lines])
+	var got_i := -1
+	var none_i := -1
+	for i in want.size():
+		if int(want[i]["count"]) > 0 and got_i < 0:
+			got_i = i
+		if int(want[i]["count"]) == 0 and none_i < 0:
+			none_i = i
+	_move(t.book.cell_global(got_i))
+	await _frames(2)
+	var e: Dictionary = want[got_i]
+	var cell := "%s · %d개 · 다음 단계 %d개" % [tr("BOX_JUNK_" + String(e["id"]).to_upper()), int(e["count"]), int(e["next"])]
+	_check(t.hint.text == cell, "모은 칸 안내 '%s' (기대 '%s')" % [t.hint.text, cell])
+	_move(t.book.cell_global(none_i))
+	await _frames(2)
+	_check(none_i < 0 or t.hint.text == "??? · 아직 없어요", "안 모은 칸 안내 '%s'" % t.hint.text)
+	for k: int in SIZES:
+		root.size = SIZES[k]
+		await _frames(3)
+		_check(m.canvas_rect.encloses(d.get_global_rect()) and d.get_global_rect().encloses(t.book.get_global_rect()), "도감 창 %d배 %s 캔버스 %s" % [k, d.get_global_rect(), m.canvas_rect])
+	root.size = BIG_SIZE
+	await _frames(2)
+	# 단계·세트 알림 (알림만 만들어 넣음: 규칙은 계산 쪽)
+	var log0: int = town.notices_shown.size() + town._notice_queue.size()
+	s.add_event({ "type": "book_step", "id": e["id"], "step": 1 })
+	s.add_event({ "type": "book_set", "step": 1 })
+	await _frames(3)
+	var got: Array = (town.notices_shown + town._notice_queue).slice(log0)
+	var step_text := "도감: %s 별 1개! (%d개 모음)" % [tr("BOX_JUNK_" + String(e["id"]).to_upper()), int(e["count"])]
+	_check(got.has(step_text) and got.has("도감 세트 완성! 트럭 장식"), "도감 알림 %s (기대 '%s')" % [got, step_text])
+	# 상자에서 물건 → "도감 +1" ([보관함] 탭에서 진짜 클릭, 물건이 나올 때까지 몇 번)
+	_click(t.box_tab_button.get_global_rect().get_center())
+	await _frames(2)
+	var bumped := false
+	s.box_book.clear()   # 준비: C22 전 규칙은 이미 가진 물건이면 돈으로 줌 → 물건이 나오게 비움 (C22 뒤로는 늘 도감 +1)
+	var p: Array = Box.parcel_chances(b, s)
+	for tries in 40:
+		while _total() == 0:
+			Box.tick_parcel(s, b, 0, m.rng, p)
+		await _frames(2)
+		_click(t.grid.cell_global({ "where": "box", "index": 0 }))
+		await _frames(2)
+		if t.bumps.any(func(l): return l.text == "도감 +1"):
+			bumped = true
+			break
+	_check(bumped, "물건이 나왔는데 '도감 +1'이 안 뜸 (또는 40번 안에 물건이 안 나옴)")
+	await _frames(30)
+	_click(d.close_button.get_global_rect().get_center())
+	await _frames(2)
+	# 물류센터 [보관함] 탭에서도 [도감]
+	await Walk.open_tab(self, m, "depot", "box")
+	await _frames(2)
+	var dt = m.panel.driver.box
+	_click(dt.book_tab_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(dt.page == "book" and dt.book.is_visible_in_tree() and m.panel.get_global_rect().grow(1.0).encloses(dt.book.get_global_rect()),
+			"물류센터 [도감] %s 칸 %s 메뉴 판 %s" % [dt.page, dt.book.get_global_rect(), m.panel.get_global_rect()])
+	_click(dt.box_tab_button.get_global_rect().get_center())
+	await _frames(2)
+
+
 # ---------------- ⑨ ----------------
 
 func _en() -> void:
@@ -414,6 +508,14 @@ func _en() -> void:
 	en_texts.append_array([m.box_dialog._title.text, t.head.text, t.hint.text, t.open_all_button.text, t.auto_button.text, m.box_dialog.close_button.text])
 	en_texts.append_array(["brown", "blue", "gold", "lost"].map(func(k): return tr("BOX_CELL_" + k.to_upper())))
 	en_texts.append_array(Feel.BOX_STACKS.map(func(id): return tr("BOX_STACK_" + id.to_upper()) % 2))
+	_click(t.book_tab_button.get_global_rect().get_center())   # U31 도감 탭
+	await _frames(2)
+	en_texts.append_array([t.box_tab_button.text, t.book_tab_button.text, t.book_bonus.text, t.hint.text, tr("BOOK_BUMP") % 1, tr("BOOK_CELL_NONE"),
+			tr("NOTICE_BOOK_STEP") % ["Rubber duck", 2, 5], tr("NOTICE_BOOK_SET") % tr("BOOK_REWARD_TRUCK_DECO")])
+	en_texts.append_array(t.book_sets.filter(func(l): return l.visible).map(func(l): return l.text))
+	en_texts.append_array(BookTemp.NEW_IDS.map(func(id): return tr("BOX_JUNK_" + id.to_upper())))
+	_click(t.box_tab_button.get_global_rect().get_center())
+	await _frames(2)
 	en_texts.append_array(m.box_lines([{ "type": "money", "amount": 12000, "id": "" }, { "type": "ticket", "amount": 2, "id": "" }, { "type": "spare", "amount": 1, "id": "" },
 			{ "type": "junk", "amount": 0, "id": "rubber_duck" }, { "type": "master_call", "amount": 1, "id": "" }]))
 	en_texts.append_array([tr("NOTICE_BOX_BROWN"), tr("NOTICE_BOX_BLUE"), tr("NOTICE_BOX_GOLD"), tr("NOTICE_LOST"), tr("LOST_TEXT"), tr("RETURN_BOX") % [3, 1, 1]])

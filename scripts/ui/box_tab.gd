@@ -3,11 +3,14 @@
 ##   머리 "상자 12개 · 돌리기 무료권 3장" / 칸 (box_grid.gd: 위 묶음 줄 + 10×10 상자 칸) — 여는 동안 칸 위 가운데에 여는 상자
 ##   (흔들림 → 뚜껑 → 내용 줄이 하나씩, U27 연출 그대로) → 내용이 묶음 칸으로 날아감 / 안내 줄 (올린 칸 이름·설명, 누른 묶음 설명,
 ##   연 결과, "상자를 눌러 열어 보세요" / "보관함이 비었어요") / [한 번에 다 열기] [자동 열기: 켜짐·꺼짐]
+## U31 위 줄 [보관함] [도감] 탭: 도감 = 지금 보너스 줄 ("지금 보너스: 상자 +2.5% · 황금 +4%") + 물건 5×4 (book_grid.gd) + 세트 보상 3줄,
+##   칸에 올리면 안내 줄에 이름·수·다음 단계. 상자에서 물건이 나오면 [도감] 탭 위로 "도감 +1"이 떠오름 (book_bump)
 extends VBoxContainer
 
 const Feel = preload("res://scripts/ui/feel.gd")
 const BoxPicture = preload("res://scripts/ui/box_picture.gd")
 const BoxGrid = preload("res://scripts/ui/box_grid.gd")
+const BookGrid = preload("res://scripts/ui/book_grid.gd")
 
 signal open_at_pressed(index: int)   ## 상자 칸 (분실물 칸은 lost_pressed)
 signal open_all_pressed
@@ -23,6 +26,18 @@ var hint: Label               ## 안내 줄
 var open_all_button: Button
 var auto_button: Button
 var cells: Array = []         ## 마지막 show_state 칸 목록 (Box.list: 상자 차례 + 분실물은 맨 끝). 상자 칸 i = cells[i]
+var page := "box"             ## U31 "box" (보관함) / "book" (도감)
+var box_tab_button: Button    ## [보관함]
+var book_tab_button: Button   ## [도감]
+var book: BookGrid            ## 도감 5×4
+var book_bonus: Label         ## "지금 보너스: …"
+var book_sets: Array[Label] = []   ## 세트 보상 줄
+var book_entries: Array = []  ## 마지막 show_book (Box.book)
+var bumps: Array[Label] = []  ## 떠오르는 중인 "도감 +N"
+
+var _box_page: VBoxContainer
+var _book_page: VBoxContainer
+var _buttons: HBoxContainer
 
 var _items: VBoxContainer
 var _overlay_style: StyleBoxFlat
@@ -35,10 +50,21 @@ var _scale := 1.0
 
 
 func _ready() -> void:
-	head = _label(self, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	var top := HBoxContainer.new()   # [보관함] [도감] + 머리 줄 (한 줄이라 창 높이를 안 늘림)
+	add_child(top)
+	box_tab_button = _button(top)
+	box_tab_button.pressed.connect(show_page.bind("box"))
+	book_tab_button = _button(top)
+	book_tab_button.pressed.connect(show_page.bind("book"))
+	head = _label(top, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	head.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_box_page = VBoxContainer.new()
+	add_child(_box_page)
 	var holder := MarginContainer.new()   # 칸 위에 여는 상자를 겹침
 	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	add_child(holder)
+	_box_page.add_child(holder)
 	grid = BoxGrid.new()
 	grid.hovered.connect(_on_hover)
 	grid.pressed.connect(_on_cell)
@@ -65,9 +91,20 @@ func _ready() -> void:
 	_items = VBoxContainer.new()
 	_items.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_items)
+	_book_page = VBoxContainer.new()
+	_book_page.visible = false
+	add_child(_book_page)
+	book_bonus = _label(_book_page, Feel.PANEL_SMALL_SIZE, Feel.COLOR_STAR)
+	book = BookGrid.new()
+	book.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	book.hovered.connect(func(_i): _show_hint())
+	_book_page.add_child(book)
+	for i in 3:
+		book_sets.append(_label(_book_page, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM))
 	hint = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	hint.max_lines_visible = 2   # 다 열기 결과가 길어도 창이 캔버스 밖으로 안 커지게
 	var buttons := HBoxContainer.new()
+	_buttons = buttons
 	add_child(buttons)
 	open_all_button = _button(buttons)
 	open_all_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -81,10 +118,13 @@ func _ready() -> void:
 	set_process(false)
 	retranslate()
 	set_ui_scale(_scale)
+	show_page("box")
 
 
 ## 한 번만 넣는 글자 (언어를 바꾸면 다시)
 func retranslate() -> void:
+	box_tab_button.text = tr("BOX_TAB_BOX")
+	book_tab_button.text = tr("BOX_TAB_BOOK")
 	open_all_button.text = tr("BOX_OPEN_ALL")
 	_auto_text()
 	_result = ""   # 연 결과 줄은 그때 언어 글이라 지움
@@ -93,6 +133,68 @@ func retranslate() -> void:
 
 func _auto_text() -> void:
 	auto_button.text = tr("BOX_AUTO_ON" if auto_button.button_pressed else "BOX_AUTO_OFF")
+
+
+## U31 [보관함] / [도감] 탭 (누른 탭은 눌린 모양). 도감 값은 main.gd가 보이는 동안 show_book으로
+func show_page(p: String) -> void:
+	page = p
+	_box_page.visible = p == "box"
+	_buttons.visible = p == "box"
+	_book_page.visible = p == "book"
+	for bt: Button in [box_tab_button, book_tab_button]:   # 지금 탭은 금색 글자 (흐린 '꺼짐' 모양이면 안 고른 탭처럼 보여서)
+		var on := (bt == box_tab_button) == (p == "box")
+		for key in ["font_color", "font_hover_color", "font_pressed_color"]:
+			bt.add_theme_color_override(key, Feel.COLOR_STAR if on else Feel.COLOR_DIM)
+	_picked = ""
+	_show_hint()
+
+
+## U31 도감 (보이는 동안 매 프레임): entries = Box.book, bonus = Box.book_bonus { drop, gold }, sets = Box.book_sets [{ step, done, reward }]
+func show_book(entries: Array, bonus: Dictionary, sets: Array) -> void:
+	if entries != book_entries:
+		book_entries = entries
+		book.entries = entries
+		book.queue_redraw()
+	book_bonus.text = tr("BOOK_BONUS") % [_pct(float(bonus.get("drop", 1.0))), _pct(float(bonus.get("gold", 1.0)))]
+	for i in book_sets.size():
+		var l := book_sets[i]
+		l.visible = i < sets.size()
+		if not l.visible:
+			continue
+		var st: Dictionary = sets[i]
+		var have := entries.filter(func(e): return int(e["step"]) >= int(st["step"])).size()
+		var reward := tr("BOOK_REWARD_" + String(st["reward"]).to_upper())
+		l.text = tr("BOOK_SET_DONE") % [int(st["step"]), reward] if st["done"] else tr("BOOK_SET") % [int(st["step"]), reward, have, entries.size()]
+		l.add_theme_color_override("font_color", Feel.COLOR_STAR if st["done"] else Feel.COLOR_DIM)
+
+
+## 배수 1.025 → "2.5", 1.04 → "4", 1.0 → "0"
+func _pct(m: float) -> String:
+	var v := snappedf((m - 1.0) * 100.0, 0.1)
+	return str(roundi(v)) if is_equal_approx(v, roundf(v)) else String.num(v, 1)
+
+
+## U31 상자에서 물건 n개가 도감으로: [도감] 탭 위로 "도감 +n"이 떠올랐다 사라짐 (진짜 초)
+func book_bump(n: int) -> void:
+	if n <= 0 or not is_inside_tree():
+		return
+	var l := Label.new()
+	l.text = tr("BOOK_BUMP") % n
+	l.add_theme_color_override("font_color", Feel.COLOR_STAR)
+	l.add_theme_font_size_override("font_size", maxi(1, int(roundf(Feel.PANEL_TEXT_SIZE * _scale))))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.top_level = true
+	add_child(l)
+	l.reset_size()
+	var at := book_tab_button.get_global_rect()
+	l.global_position = Vector2(at.get_center().x - l.size.x / 2.0, at.position.y - l.size.y * 0.5)
+	bumps.append(l)
+	var tw := l.create_tween().set_ignore_time_scale(true).set_parallel(true)
+	tw.tween_property(l, "global_position:y", l.global_position.y - Feel.BOOK_BUMP_RISE * _scale, Feel.BOOK_BUMP_SECONDS)
+	tw.tween_property(l, "modulate:a", 0.0, Feel.BOOK_BUMP_SECONDS).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(func():
+		bumps.erase(l)
+		l.queue_free())
 
 
 ## 보관함 상태 (보이는 동안 매 프레임): list = 칸 (Box.list), stacks = [[묶음 id, 수], …] (Feel.BOX_STACKS 차례), auto = 자동 열기
@@ -118,8 +220,11 @@ func _stack_n(id: String) -> int:
 	return 0
 
 
-## 안내 줄: 올린 칸 > 누른 묶음 > 연 결과 > 기본
+## 안내 줄: 올린 칸 > 누른 묶음 > 연 결과 > 기본 (도감 탭: 올린 물건 > "물건에 마우스를 올려 보세요")
 func _show_hint() -> void:
+	if page == "book":
+		hint.text = _book_text(book.hover)
+		return
 	var t := _cell_text(grid.hover)
 	if t == "":
 		t = _picked
@@ -128,6 +233,17 @@ func _show_hint() -> void:
 	if t == "":
 		t = tr("BOX_PICK" if not cells.is_empty() else "BOX_EMPTY")
 	hint.text = t
+
+
+## 도감 칸 글: 모은 것 "고무 오리 · 3개 · 다음 단계 5개" (맥스면 "… · 맥스"), 안 모은 것 "??? · 아직 없어요"
+func _book_text(i: int) -> String:
+	if i < 0 or i >= book_entries.size():
+		return tr("BOOK_PICK")
+	var e: Dictionary = book_entries[i]
+	if int(e["count"]) <= 0:
+		return tr("BOOK_CELL_NONE")
+	var name := tr("BOX_JUNK_" + String(e["id"]).to_upper())
+	return tr("BOOK_CELL") % [name, int(e["count"]), int(e["next"])] if int(e["next"]) > 0 else tr("BOOK_CELL_MAX") % [name, int(e["count"])]
 
 
 ## 칸 이름·설명 (빈 칸·칸 밖은 "")
@@ -210,6 +326,7 @@ func revealed() -> bool:
 func set_canvas_scale(k: int) -> void:
 	if grid != null:
 		grid.set_scale_k(float(maxi(1, k)))
+		book.set_scale_k(float(maxi(1, k)))
 
 
 func set_ui_scale(s: float) -> void:
