@@ -44,6 +44,7 @@ const NpcDialog = preload("res://scripts/ui/npc_dialog.gd")
 const VisitTab = preload("res://scripts/ui/visit_tab.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
+const UnloadBar = preload("res://scripts/ui/unload_bar.gd")
 const TEST_SAVE := "user://test_v9.json"
 const TEST_SETTINGS := "user://test_v9_settings.cfg"
 const DAY := 86400
@@ -472,9 +473,9 @@ func _side_step(b: Balance) -> void:
 	s.money += Company.helper_price(b, s)
 	Company.buy_helper(b, s)
 	await _frames(3)
-	var want_note := "상하차 속도: 지금 싣는 시간·집 앞 정차 −%s (능력치와 곱해짐)" % Fmt.percent(1.0 - Trip.unload_left(b, s, 0))
+	var want_note := UnloadBar.line(b, s, 0)   # U24 설명 = 상하차 줄임 합계 줄 (Trip.unload_cut)
 	var unload_lines := _visible_texts(st._lines).filter(func(x): return String(x).begins_with("상하차 속도 +"))
-	var note_ok: bool = st._effect.is_visible_in_tree() and st._effect.text.contains(want_note) and unload_lines.size() == 2 and Trip.unload_left(b, s, 0) < 1.0
+	var note_ok: bool = st.unload.is_visible_in_tree() and st.unload.text.text == want_note and want_note.contains(Fmt.percent(Trip.unload_cut(b, s, 0))) 			and unload_lines.size() == 2 and Trip.unload_left(b, s, 0) < 1.0
 	var big_step: int = town.trucks[0].step
 	_click(m.small_button.get_global_rect().get_center())
 	await _frames(3)
@@ -642,7 +643,7 @@ func _fits_u2(b: Balance) -> void:
 				await _frames(3)
 				var shown: bool
 				match what:
-					"세팅": shown = p.setting._effect.is_visible_in_tree() and p.setting._effect.text.contains("−")   # 상하차 설명 줄
+					"세팅": shown = p.setting.unload.is_visible_in_tree()   # 상하차 줄임 합계 줄 (U24)
 					"세팅 고르는 화면": shown = p.setting._choose.is_visible_in_tree()
 					_: shown = p.wrap.buttons.size() == 5 and p.wrap.is_visible_in_tree()
 				var pr: Rect2 = p.get_global_rect()

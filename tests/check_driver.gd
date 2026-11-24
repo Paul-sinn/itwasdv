@@ -163,7 +163,7 @@ func _run() -> void:
 		await _frames(2)
 	_report(w2_value == "꺼둔 동안 쌓이는 시간 6시간 → 8시간" and w2_button == "올리기 (%s원)" % Fmt.money(p2) and short_ok and bought_ok
 			and not w_btn.visible and w3_value == "꺼둔 동안 쌓이는 시간 8시간 · 다음(12시간)은 대리점부터"
-			and night_ok and not n_btn.visible and d._values["night"].text == "꺼둔 동안 버는 비율 80% (최고 단계)",
+			and night_ok and not n_btn.visible and d._values["night"].text == "꺼둔 동안 버는 비율 %s (최고 단계)" % Fmt.percent(Depot.value_at(b, "night", Depot.top_level(b, "night"))),
 			"⑤ 창고 '%s' [%s], 돈 1,234원 모자라면 꺼짐 '%s', 사면 돈 −가격·Lv.3 → '%s', 야간팀 %s → '%s'" % [
 			w2_value, w2_button, short_text, w3_value, night_steps, d._values["night"].text])
 	_report(saved_lv != null and saved_lv.warehouse_level == 2 and saved_lv3 != null and saved_lv3.warehouse_level == 3
@@ -272,15 +272,16 @@ func _check_return(b: Balance) -> void:
 		var note: String = m.popup.note_text()
 		var fits: bool = hidden_small and m.is_full() and m.canvas_rect.encloses(m.popup.get_rect())
 		var cap := Depot.cap_hours(b, m.state)
+		var rate := Fmt.percent(Depot.value_at(b, "night", m.state.night_level))   # C14: 야간팀 비율은 json 값 (Lv.1 20%)
 		var this_ok: bool
 		match c["name"]:
 			"3시간":
 				this_ok = m.popup.visible and fits and not r["full"] and main_text == "자리 비운 3시간 동안 +%s원" % Fmt.money(r["money"]) \
-						and note == "배송 %d건 · 스페어 엔진 +%d개\n꺼둔 동안은 50%%만, 최대 %s시간치까지 쌓입니다." % [r["parcels"], r["spares"], Fmt.num(cap)] \
+						and note == "배송 %d건 · 스페어 엔진 +%d개\n꺼둔 동안은 %s만, 최대 %s시간치까지 쌓입니다." % [r["parcels"], r["spares"], rate, Fmt.num(cap)] \
 						and m.state.money == 1000 + r["money"] and r["money"] > 0
 			"20시간":
 				this_ok = m.popup.visible and fits and r["full"] and r["hours"] == cap and main_text == "자리 비운 20시간 동안 +%s원" % Fmt.money(r["money"]) \
-						and note.ends_with("창고가 꽉 참: %s시간치까지만 쌓였어요 (꺼둔 동안은 50%%만)" % Fmt.num(cap))
+						and note.ends_with("창고가 꽉 참: %s시간치까지만 쌓였어요 (꺼둔 동안은 %s만)" % [Fmt.num(cap), rate])
 			"179초":
 				this_ok = not m.popup.visible and r["ignored"] and m.state.money == 1000
 			_:
