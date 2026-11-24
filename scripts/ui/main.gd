@@ -63,6 +63,8 @@
 ##      연 동네 [여기로 가기] → Company.set_view_map → 저장 → 창 닫고 운전 화면. 운전 장면 노선 = 보는 동네 (Company.view_map → Feel.MAP_VIEW_ROUTES, 보기만.
 ##      장거리 의뢰 바퀴는 의뢰 지역이 먼저). 돈·순위 글은 그대로
 ## v11 U29 할 일 글 (box_first·map_open·upgrade_3·minigame_first·box_5·roll_10·junk_5·small_10), 작은 창인 동안 진짜 초를 Quest.note_small
+##      C20 고침 튜토리얼 (Quest.tutorial_progress, 계산 전 임시 TutorialTemp): 튜토리얼 동안 할 일 줄 "튜토리얼 3/10 · 다음 할 일: …",
+##      튜토리얼을 끝낸 할 일 알림에 축하 한 줄 (켤 때 이미 끝났으면 안 띄움). 랩핑은 업적 알림 (rookie)
 ## v11 U26 의뢰마다 지역 (LongJob.offer·job_id): 전화 창 = 지역 이름·작은 그림(town.side.thumb)·시간·배수·예상 보너스, 의뢰 줄·사무실 줄에 지역 이름 (Fmt.job_name),
 ##      옆 화면 장거리 바퀴 = 그 지역 맵 (town.long_map ← Feel.SIDE_LONG_JOBS)
 extends Control
@@ -111,6 +113,7 @@ const BoxDialog = preload("res://scripts/ui/box_dialog.gd")
 const BoxTab = preload("res://scripts/ui/box_tab.gd")
 const MapDialog = preload("res://scripts/ui/map_dialog.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
+const TutorialTemp = preload("res://scripts/ui/tutorial_temp.gd")   ## U29 [임시] C20 고침 전 (Quest.tutorial_progress와 같은 이름)
 const Guide = preload("res://scripts/ui/guide.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
@@ -195,6 +198,7 @@ var _letter_read := ""
 var rng := RandomNumberGenerator.new()
 ## 처음 말풍선 "건물을 눌러보세요"를 이미 봤나 (마을에서 건물을 한 번 누르면 true. 마을 화면에서 false일 때만 뜸)
 var hint_seen := false
+var tutorial_seen := false   ## 튜토리얼 끝 축하를 이미 했나 (켜거나 저장을 다시 읽을 때 이미 끝났으면 true → 안 띄움)
 ## 켰을 때 작은 창이라 아직 못 띄운 복귀 팝업 [큰 글자, 작은 글자] (큰 화면을 처음 열 때 띄움. 작은 창은 글자를 줄임)
 var _popup_pending: Array = []
 
@@ -244,6 +248,7 @@ func _ready() -> void:
 
 	state = GameState.new_game()
 	var load_notice := _load_save()
+	tutorial_seen = _tutorial_done()
 	hint_seen = ScreenMode.load_value(HINT_SECTION, HINT_KEY, false) == true
 	guide_village = ScreenMode.load_value(HINT_SECTION, GUIDE_VILLAGE_KEY, false) == true
 
@@ -823,13 +828,22 @@ func _offline_lines() -> PackedStringArray:
 	return PackedStringArray([main_text, note])
 
 
-## 큰 운전 화면 "다음 할 일" 한 줄: 이름 + 진행 "3/20". 다 끝났으면 "다음 할 일 없음"
+## 큰 운전 화면 "다음 할 일" 한 줄: 이름 + 진행 "3/20" (튜토리얼 동안은 앞에 "튜토리얼 3/10 · "). 다 끝났으면 "다음 할 일 없음"
 func _quest_line() -> String:
 	var q := Quest.current(balance, state)
 	if q.is_empty():
 		return tr("QUEST_NONE")
 	var pr := Quest.progress(balance, state)
+	var tp := TutorialTemp.tutorial_progress(state, balance)
+	if tp["done"] < tp["total"]:
+		return tr("TOWN_QUEST_TUTORIAL") % [tp["done"], tp["total"], Fmt.quest_name(q["id"]), mini(pr[0], pr[1]), pr[1]]
 	return tr("TOWN_QUEST") % [Fmt.quest_name(q["id"]), mini(pr[0], pr[1]), pr[1]]
+
+
+## 튜토리얼 할 일을 다 끝냈나
+func _tutorial_done() -> bool:
+	var tp := TutorialTemp.tutorial_progress(state, balance)
+	return tp["done"] >= tp["total"]
 
 
 ## 계산 쪽 알림 → 동네 알림 (동네가 하나씩 차례로 띄움).
@@ -844,6 +858,9 @@ func _show_events(events: Array) -> void:
 			"quest_done":
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_QUEST") % [Fmt.quest_name(e["id"]), Fmt.money(e["money"]), e["xp"]] }
+				if not tutorial_seen and _tutorial_done():   # 이 할 일로 튜토리얼 끝 → 축하 한 줄 (한 번만)
+					tutorial_seen = true
+					cur["tutorial"] = true
 			"milestone":
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_MILESTONE") % [e["star"], e["xp"]] }
@@ -936,6 +953,8 @@ func _notice_text(n: Dictionary) -> String:
 	var lines := PackedStringArray()
 	if n.has("head"):
 		lines.append(n["head"].call())
+	if n.has("tutorial"):
+		lines.append(tr("NOTICE_TUTORIAL_DONE"))
 	if n.has("level"):
 		lines.append(tr("NOTICE_LEVEL") % [n["level"], n["points"]])
 	if n.has("max"):
@@ -1853,6 +1872,7 @@ func _on_persona_back() -> void:
 func _reload_save() -> void:
 	state = GameState.new_game()
 	var notice := _load_save()
+	tutorial_seen = _tutorial_done()
 	earned_total = 0
 	parcels_total = 0
 	spares_found = 0
@@ -1890,6 +1910,7 @@ func _toggle_fast_time() -> void:
 func _cheat_reset() -> void:
 	Save.delete_file(save_path)
 	state = GameState.new_game()
+	tutorial_seen = false
 	earned_total = 0
 	parcels_total = 0
 	spares_found = 0

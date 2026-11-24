@@ -62,7 +62,7 @@ func _run() -> void:
 	m.state.quest_index = _qi(b, "parcels_20")
 	m.state.parcels_total = 3
 	await _frames(2)
-	var line_ok: bool = town._level_label.is_visible_in_tree() and town._level_label.text == "Lv.1" and town._quest_label.text == "다음 할 일: 배송 20건 3/20"
+	var line_ok: bool = town._level_label.is_visible_in_tree() and town._level_label.text == "Lv.1" and town._quest_label.text == "튜토리얼 1/10 · 다음 할 일: 배송 20건 3/20"   # v11 C20 고침: 튜토리얼 동안 앞에 진행
 	var first_line: String = town._quest_label.text
 	_report(small_hidden and m.is_full() and m.view == m.View.DRIVE and line_ok and bad_lines.is_empty(),
 			"① 큰 운전 화면 '%s' + '%s' (작은 창은 숨김 %s), 할 일 전부 줄이 캔버스 안·[마을로 가기]와 안 겹침 %s" % [town._level_label.text, first_line, small_hidden, bad_lines])
@@ -96,6 +96,7 @@ func _run() -> void:
 	# ③ 할 일 끝 (창고 확장 Lv.2를 진짜 클릭으로 삼) → 돈 −가격 +보상, 알림, 다음 할 일로   ⑨ 산 직후 저장
 	Engine.time_scale = 0.0
 	m.state.quest_index = _qi(b, "warehouse_2")
+	m.tutorial_seen = true   # 준비: 튜토리얼 뒤 할 일로 건너뜀 → 튜토리얼 끝 축하는 이미 한 것으로 (축하 줄은 check_quest_text ②)
 	var wq := Quest.current(b, m.state)
 	var w_price := Depot.price(b, m.state, "warehouse")
 	m.state.money = w_price + 5000

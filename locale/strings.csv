@@ -133,6 +133,7 @@ TOWN_TIP,팁! +%s,Tip! +%s
 RETURN_FULL,창고가 꽉 참: %s시간치까지만 쌓였어요 (꺼둔 동안은 %s만),Warehouse full: only %s hours' worth stored (%s rate while off)
 TOWN_LEVEL,Lv.%d,Lv.%d
 TOWN_QUEST,다음 할 일: %s %d/%d,Next: %s %d/%d
+TOWN_QUEST_TUTORIAL,튜토리얼 %d/%d · 다음 할 일: %s %d/%d,Tutorial %d/%d · Next: %s %d/%d
 QUEST_NONE,다음 할 일 없음,No next task
 DRIVER_LEVEL,기사 Lv.%d,Driver Lv.%d
 DRIVER_LEVEL_MAX,기사 Lv.%d (만렙),Driver Lv.%d (max)
@@ -173,6 +174,7 @@ DEPOT_TOP,%s (최고 단계),%s (top level)
 DEPOT_BUY,올리기 (%s원),Upgrade (₩%s)
 DEPOT_SHORT,%s원 모자람 · %s,₩%s short · %s
 NOTICE_QUEST,할 일 끝! %s  +%s원 · 경험치 +%d,Done: %s  +₩%s · +%d XP
+NOTICE_TUTORIAL_DONE,튜토리얼 끝! 이제 혼자서도 척척이네,Tutorial complete! You're ready to run things on your own
 NOTICE_MILESTONE,엔진 +%d 첫 달성! 경험치 +%d,First time at engine +%d! +%d XP
 NOTICE_LEVEL,Lv.%d! 포인트 +%d,Lv.%d! Skill points +%d
 NOTICE_MAX_LEVEL,Lv.%d 만렙! 이제 경험치는 회사 평판으로,Max level %d! XP now goes to company reputation
