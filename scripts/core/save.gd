@@ -52,6 +52,7 @@
 ##   (형식 24) v11 C17 장거리 의뢰 지역: long_offer (울리는 의뢰 id), long_job (진행 중 의뢰 id), long_mult (그 배수). 글자·숫자가 아니면 깨진 저장.
 ##            모르는 id는 "" (울리는 중이면 목록 첫 의뢰로 받게 됨), 배수는 1 이상. 형식 23까지 진행 중이던 의뢰는 옛 long_job.income_mult로 (id "")
 ##   (형식 25) v11 C19 지도: view_map (보는 동네 id, "" = 돈 버는 동네), map_opened (true/false). 틀린 모양이면 깨진 저장, 안 연 동네·모르는 id는 ""
+##   (형식 27) v11 C22 택배 도감: box_book = { 물건 id: 모은 수 } (형식 26까지는 [id] 목록 = 1개씩). 모르는 id는 버리고 수는 0~맥스(steps 끝)로 자름
 ##   (형식 26) v11 C20 할 일 기록: boxes_opened·minigames (0 이상 정수), small_seconds (0 이상 초). 숫자가 아니면 깨진 저장, 형식 25까지는 0
 ## 모르는 키는 버리고 범위 밖 값은 자른다. 음수 돈·스페어, 빠진 칸, 틀린 모양은 깨진 저장.
 ## 세팅: 모르는 부품·그 부품에 없는 옵션 id는 버리고, 등급·카운터는 범위로 자르고, 줄은 그 등급 줄 수까지 (앞에서부터).
@@ -99,7 +100,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 26  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 27  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -113,6 +114,7 @@ const FORMAT_VERSION := 26  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 24: 장거리 의뢰 지역 long_offer·long_job·long_mult (v11 C17)
                             ## 25: 지도 view_map·map_opened (v11 C19)
                             ## 26: 할 일 기록 boxes_opened·minigames·small_seconds (v11 C20)
+                            ## 27: 택배 도감 box_book = { id: 수 } (v11 C22)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -675,9 +677,23 @@ static func _v25_from(d: Dictionary, s: GameState) -> String:
 
 ## 형식 23 칸 (택배 보관함, v11 C18) → s. 틀린 모양이면 그 이유 (없으면 "")
 static func _v23_from(d: Dictionary, b: Balance, s: GameState) -> String:
-	for key in ["boxes", "box_book", "box_lost_book"]:
+	for key in ["boxes", "box_lost_book"]:
 		if typeof(d.get(key, [])) != TYPE_ARRAY:
 			return "%s 가 [ ] 목록이 아님: %s" % [key, d.get(key)]
+	var book = d.get("box_book", {})   # 형식 27 { id: 수 }, 형식 26까지 [id]
+	if typeof(book) == TYPE_ARRAY:
+		var old := {}
+		for id in book:
+			old[id] = 1
+		book = old
+	if typeof(book) != TYPE_DICTIONARY:
+		return "box_book 이 { } 묶음이 아님: %s" % [book]
+	var top: int = b.box_book_rule["steps"][b.box_book_rule["steps"].size() - 1]
+	for id in book:
+		if not _is_finite_number(book[id]):
+			return "box_book.%s 가 숫자가 아님: %s" % [id, book[id]]
+		if b.box_junk.has(id) and book[id] >= 1:
+			s.box_book[id] = clampi(floori(book[id]), 1, top)
 	for key in ["box_tickets", "box_calls", "box_first"]:
 		if not _is_finite_number(d.get(key, 0)):
 			return "%s 가 숫자가 아님: %s" % [key, d.get(key)]
@@ -688,11 +704,9 @@ static func _v23_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	for k in d.get("boxes", []):
 		if Balance.BOX_KINDS.has(k) and s.boxes.size() < b.box_cap:
 			s.boxes.append(k)
-	for pair in [["box_book", b.box_junk], ["box_lost_book", b.box_lost["items"]]]:
-		var got: Array = s.get(pair[0])
-		for id in d.get(pair[0], []):
-			if pair[1].has(id) and not got.has(id):
-				got.append(id)
+	for id in d.get("box_lost_book", []):
+		if b.box_lost["items"].has(id) and not s.box_lost_book.has(id):
+			s.box_lost_book.append(id)
 	s.box_tickets = clampi(floori(d.get("box_tickets", 0)), 0, MAX_WHOLE)
 	s.box_calls = clampi(floori(d.get("box_calls", 0)), 0, MAX_WHOLE)
 	s.box_first = clampi(floori(d.get("box_first", 0)), 0, 2)

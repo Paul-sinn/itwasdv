@@ -206,10 +206,12 @@ func test_contents() -> void:
 	check_eq(bad, 0, "갈색 돈 0.2~0.6분치 밖")
 
 
-## 잡동사니: 처음이면 도감에, 이미 있으면 그만큼 돈 (id 붙음). 랩핑: 줄 것(box.wraps 중 안 가진 것)이 있으면 랩핑, 없으면 돈
+## 잡동사니: 도감 맥스 전이면 도감 수 +1, 맥스면 그만큼 돈 (id 붙음, 여기는 맥스 1개). 랩핑: 줄 것(box.wraps 중 안 가진 것)이 있으면 랩핑, 없으면 돈
 func test_junk_and_wrap() -> void:
 	var one := _bal(func(d):
 		d["box"]["junk"] = ["duck"]
+		d["box"]["book"]["steps"] = [1]
+		d["box"]["book"]["sets"] = [{ "step": 1, "reward": "deco_book" }]
 		d["box"]["wraps"] = ["stripe"]
 		d["box"]["kinds"]["brown"]["items"] = [{ "type": "junk", "minutes": [2, 2], "weight": 1 }]
 		d["box"]["kinds"]["blue"]["items"] = [{ "type": "wrap", "minutes": [30, 30], "weight": 1 }])
@@ -221,7 +223,7 @@ func test_junk_and_wrap() -> void:
 	var r := Box.open_all(s, one, rng).map(func(x): return x["items"][0])
 	check_eq(r, [{ "type": "junk", "amount": 1, "id": "duck" }, { "type": "money", "amount": m2, "id": "duck" },
 			{ "type": "wrap", "amount": 1, "id": "stripe" }, { "type": "money", "amount": m30, "id": "" }], "도감·돈·랩핑·돈")
-	check_eq([s.box_book, s.wraps.has("stripe")], [["duck"], true], "가진 것")
+	check_eq([s.box_book, s.wraps.has("stripe")], [{ "duck": 1 }, true], "가진 것")
 
 
 ## 한도: 넘치면 가장 오래된 갈색을 돈으로 (갈색이 없으면 가장 오래된 상자를 엶)
@@ -319,7 +321,7 @@ func test_save23() -> void:
 	s.boxes = ["brown", "gold", "blue"]
 	s.box_tickets = 4
 	s.box_calls = 1
-	s.box_book = ["mug"]
+	s.box_book = { "mug": 3 }
 	s.box_lost = "wallet"
 	s.box_lost_book = ["teddy"]
 	s.box_auto = true
@@ -329,18 +331,22 @@ func test_save23() -> void:
 	check_eq(r["status"], Save.Status.OK, "읽힘 (%s)" % r["error"])
 	var g: GameState = r["state"]
 	check_eq([g.boxes, g.box_tickets, g.box_calls, g.box_book, g.box_lost, g.box_lost_book, g.box_auto, g.box_first],
-			[["brown", "gold", "blue"], 4, 1, ["mug"], "wallet", ["teddy"], true, 2], "왕복")
+			[["brown", "gold", "blue"], 4, 1, { "mug": 3 }, "wallet", ["teddy"], true, 2], "왕복")
 	var dx := d.duplicate(true)
 	dx["boxes"] = ["brown", "car", "blue"]
-	dx["box_book"] = ["mug", "mug", "ufo"]
+	dx["box_book"] = { "mug": 99, "ufo": 2, "cassette": 0 }
 	dx["box_lost"] = "ufo"
 	dx["box_tickets"] = -3
 	dx["box_first"] = 9
 	var gx: GameState = Save.from_dict(dx, b)["state"]
-	check_eq([gx.boxes, gx.box_book, gx.box_lost, gx.box_tickets, gx.box_first], [["brown", "blue"], ["mug"], "", 0, 2], "걸러냄·자름")
+	check_eq([gx.boxes, gx.box_book, gx.box_lost, gx.box_tickets, gx.box_first], [["brown", "blue"], { "mug": 30 }, "", 0, 2], "걸러냄·자름 (도감 맥스 30)")
+	var d26 := d.duplicate(true)
+	d26["version"] = 26
+	d26["box_book"] = ["mug", "mug", "ufo", "stamp"]
+	check_eq(Save.from_dict(d26, b)["state"].box_book, { "mug": 1, "stamp": 1 }, "형식 26 목록 → 1개씩")
 	var c2 := _bal(func(x): x["box"]["cap"] = 2)
 	check_eq(Save.from_dict(d, c2)["state"].boxes, ["brown", "gold"], "한도까지")
-	for bad in [["boxes", "brown"], ["box_tickets", "x"], ["box_lost", 3], ["box_auto", 1]]:
+	for bad in [["boxes", "brown"], ["box_tickets", "x"], ["box_lost", 3], ["box_auto", 1], ["box_book", "mug"], ["box_book", { "mug": "x" }]]:
 		var db := d.duplicate(true)
 		db[bad[0]] = bad[1]
 		check_eq(Save.from_dict(db, b)["status"], Save.Status.BROKEN, "%s = %s 를 못 걸러냄" % bad)
@@ -374,3 +380,40 @@ func test_book_shape() -> void:
 	check_eq([l.size(), l[0].keys(), l[19]["id"]], [20, ["id", "count", "step", "next"], "teddy"], "도감 20칸")
 	check_eq(Box.book_bonus(s, b).keys(), ["drop", "gold"], "보너스 칸")
 	check_eq(Box.book_sets(s, b).map(func(x): return [x["step"], x["reward"]]), [[1, "deco_book"], [3, "wrap_book_rare"], [4, "wrap_book_gold"]], "세트 3개")
+
+
+## v11 C22 도감: 갈색 물건마다 +1, 단계 1·5·10·30 (닿을 때 book_step 알림), 30개 넘으면 돈, 보너스 = 앞 단계마다 상자 +0.5% · 맥스마다 황금 +2%,
+## 20종 전부 단계에 닿으면 세트 (book_set 알림 한 번, done). 보너스는 상자 확률에 곱함 (분실물 말고)
+func test_book() -> void:
+	var s := _game(10)
+	var only := func(d):
+		d["box"]["kinds"]["brown"]["items"] = [{ "type": "junk", "minutes": [1, 1], "weight": 1 }]
+		d["box"]["cap"] = 1000
+	var jb := _bal(only)
+	var rng := _rng(22)
+	var id: String = jb.box_junk[0]
+	for n in 30:
+		Box._book_add(s, jb, id)
+	var steps := _types(s.take_events(), "book_step").map(func(e): return e["step"])
+	check_eq([s.box_book[id], steps], [30, [1, 2, 3, 4]], "30개: 단계 알림 1·2·3·4")
+	check(not Box._book_add(s, jb, id), "맥스 뒤는 도감에 안 들어감 (돈)")
+	check_eq(Box.book(s, jb)[0], { "id": id, "count": 30, "step": 4, "next": 0 }, "맥스 칸")
+	check_eq(Box.book(s, jb)[1], { "id": jb.box_junk[1], "count": 0, "step": 0, "next": 1 }, "빈 칸")
+	check_eq(Box.book_bonus(s, jb), { "drop": 1.0 + 3 * 0.005, "gold": 1.02 }, "맥스 하나 = 앞 단계 3개 + 맥스 1개")
+	s.box_book[jb.box_junk[1]] = 6
+	check_near(Box.book_bonus(s, jb)["drop"], 1.0 + 5 * 0.005, 1e-12, "5개짜리 하나 더 = 단계 2개")
+	var p0 := Box.parcel_chances(jb, _game(10))
+	var p1 := Box.parcel_chances(jb, s)
+	check_near(p1[0] / p0[0], 1.025, 1e-9, "갈색 확률 × 1.025")
+	check_near(p1[2] / p0[2], 1.025 * 1.02, 1e-9, "황금 × 1.025 × 1.02")
+	check_near(p1[3], p0[3], 1e-15, "분실물 그대로")
+	for k in jb.box_junk.size() - 1:
+		s.box_book[jb.box_junk[k]] = 9
+	s.take_events()
+	Box._book_add(s, jb, jb.box_junk[19])
+	check_eq(_types(s.take_events(), "book_set"), [{ "type": "book_set", "step": 1 }], "20종 전부 1개 → 세트 1 알림")
+	check_eq(Box.book_sets(s, jb).map(func(x): return x["done"]), [true, false, false], "세트 1 끝")
+	for k in 10:   # 상자를 열면 도감 수가 늘고 (맥스 전) 돈은 안 나옴
+		s.boxes.append("brown")
+	var got := Box.open_all(s, jb, rng).filter(func(r): return r["items"][0]["type"] == "money").size()
+	check_eq(got, 0, "도감에 들어간 물건은 돈이 아님")

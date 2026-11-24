@@ -54,7 +54,7 @@ var long_mult: float = 1.0        ## v11 C17 진행 중 의뢰의 수익 배수 
 var boxes: Array = []             ## 쌓인 상자 종류 (들어온 순서, Box.KINDS "brown"/"blue"/"gold")
 var box_tickets: int = 0          ## 큐브 무료권 (세팅 돌리기 1번 = 1장, Setting.try_roll이 돈보다 먼저 씀)
 var box_calls: int = 0            ## 명장 호출권 (쓰는 곳은 다음 지시서)
-var box_book: Array = []          ## 가진 잡동사니 id (도감)
+var box_book: Dictionary = {}     ## 택배 도감: 물건 id → 모은 수 (box.book.steps 맥스까지, v11 C22. 형식 26까지는 [id] = 1개씩)
 var box_lost: String = ""         ## 기다리는 분실물 id ("" = 없음)
 var box_lost_book: Array = []     ## 가진 분실물 id
 var box_auto: bool = false        ## 자동 열기
