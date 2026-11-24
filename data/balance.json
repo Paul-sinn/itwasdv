@@ -1,5 +1,5 @@
 {
-  "version": "0.43",
+  "version": "0.44",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -56,7 +56,7 @@
       { "id": "desert", "hours": 3, "mult": 2.0, "weight": 2 },
       { "id": "snow", "hours": 4, "mult": 2.5, "weight": 1 }
     ] },
-  "box": { "cap": 200,
+  "box": { "cap": 100,
     "first": { "parcels": 30, "tickets": 1, "minutes": 2 },
     "kinds": {
       "brown": { "per_hour": 6, "items": [

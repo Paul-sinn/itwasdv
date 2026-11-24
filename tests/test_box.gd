@@ -52,7 +52,7 @@ func _types(events: Array, type: String) -> Array:
 ## json box 숫자 [초안] 읽기
 func test_numbers() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq([b.box_cap, b.box_first], [200, { "parcels": 30, "tickets": 1, "minutes": 2.0 }], "한도 200, 첫 상자 = 배송 30건에 무료권 1장 + 2분치 [초안]")
+	check_eq([b.box_cap, b.box_first], [100, { "parcels": 30, "tickets": 1, "minutes": 2.0 }], "한도 100 (v11 C21 칸 10×10), 첫 상자 = 배송 30건에 무료권 1장 + 2분치 [초안]")
 	check_eq(Box.KINDS.map(func(k): return b.box_kinds[k]["per_hour"]), [6.0, 0.1, 0.08], "배송 1시간에 갈색 6 · 파랑 0.1 · 황금 0.08 [초안]")
 	check_eq(b.box_kinds["brown"]["items"][0], { "type": "money", "weight": 5.0, "amount": [0, 0], "minutes": [0.2, 0.6] }, "갈색 돈 0.2~0.6분치 (안 P 허락 2026-11-24)")
 	check_eq(b.box_kinds["blue"]["items"][0], { "type": "spare", "weight": 15.0, "amount": [1, 1], "minutes": [0.0, 0.0] }, "파랑 스페어 15%")
@@ -343,3 +343,18 @@ func test_save23() -> void:
 		d22.erase(key)
 	var g22: GameState = Save.from_dict(d22, b)["state"]
 	check_eq([g22.boxes, g22.box_tickets, g22.box_first, g22.box_auto], [[], 0, 0, false], "형식 22: 처음 값 (다음 배송에 첫 상자)")
+
+
+## v11 C21 인벤토리: list = 들어온 순서 상자 + 맨 끝 분실물, open_at = 누른 칸이 빠짐 (같은 종류라도 그 칸), 범위 밖·분실물 칸은 { }
+func test_list_open_at() -> void:
+	var s := _game(10)
+	var rng := _rng(21)
+	s.boxes = ["brown", "blue", "brown", "gold"]
+	s.box_lost = "watch"
+	check_eq(Box.list(s), [{ "kind": "brown", "id": "" }, { "kind": "blue", "id": "" }, { "kind": "brown", "id": "" },
+			{ "kind": "gold", "id": "" }, { "kind": "lost", "id": "watch" }], "칸 목록")
+	var r := Box.open_at(s, b, 2, rng)
+	check_eq([r["kind"], r["items"].size(), s.boxes, s.boxes_opened], ["brown", 1, ["brown", "blue", "gold"], 1], "3번째 칸(갈색)이 빠짐")
+	check_eq([Box.open_at(s, b, 3, rng), Box.open_at(s, b, -1, rng), Box.open_at(s, b, 9, rng)], [{}, {}, {}], "분실물 칸·범위 밖")
+	check_eq([s.boxes.size(), s.box_lost, s.boxes_opened], [3, "watch", 1], "그대로")
+	check_eq(Box.open(s, b, "gold", rng)["kind"], "gold", "open(종류)도 그대로")
