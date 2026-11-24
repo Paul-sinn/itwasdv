@@ -40,7 +40,7 @@ func test_real_file_shape() -> void:
 	keys.sort()
 	check_eq(keys, ["abilities", "achievements", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "master", "minigame", "offline", "quests", "routes", "rush", "setting", "special",
 			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements, v11 C7: minigame)")
-	check_eq(d["version"], "0.35", "version (v11 C14 라이벌 ×1.45·×1.65, 전체 운임)")
+	check_eq(d["version"], "0.36", "version (v11 C14 라이벌 ×1.45·×1.65, 야간팀 30~50%, 창업 1,200만, 전체 운임)")
 	check_eq(d["trip"]["unload_zero_at"], 0.8, "v11 C14 상하차 합 80%면 0초")
 	check_eq(d["setting"]["parts"]["side_step"]["weights"], { "unload_speed": 20.0 }, "v11 C14 사이드 스텝 상하차 가중치 20")
 	check(not d["engine"].has("cost_hours"), "engine.cost_hours 가 남아 있음")
@@ -196,7 +196,7 @@ func test_v5_numbers_match_spec() -> void:
 	check_eq([b.driver_base_xp, b.driver_exponent, b.driver_points_per_level, b.driver_bonus_points_every_10],
 			[100.0, 1.33, 1, 2], "레벨 곡선 B1:B4 (v6-bal: 지수 1.33)")
 	check_eq(b.warehouse_hours, PackedFloat64Array([4, 6, 8, 12]), "오프라인 C2:C5 창고 시간")
-	check_eq(b.night_rates, PackedFloat64Array([0.2, 0.3, 0.4, 0.5]), "야간팀 비율 (v11 C14 꺼 둔 수익 최대 50%)")
+	check_eq(b.night_rates, PackedFloat64Array([0.3, 0.4, 0.45, 0.5]), "야간팀 비율 (v11 C14 꺼 둔 수익 30% → 최대 50%)")
 	check_eq([b.driver_max_level, b.offline_ignore_under_seconds, b.warehouse_max_level_solo], [50, 180.0, 3], "기획서에서 온 값")
 	check_eq(b.driver_star_milestones, PackedInt64Array([10, 15, 18, 20, 22, 25, 28, 30]), "강화 첫 달성 단계")
 	check_eq(b.warehouse_prices, PackedInt64Array([2000000, 3000000, 40000000]), "창고 가격 (v6-bal B2: 본전 3~5시간)")

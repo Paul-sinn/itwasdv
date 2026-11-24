@@ -194,7 +194,7 @@ func test_city_cargo_fraction() -> void:
 func test_city_offline() -> void:
 	for agency in [false, true]:
 		var s := _game(10, agency, 0, 1)
-		var r := Trip.apply_offline(s, b, 3 * 3600.0)   # 창고 Lv1 4시간 안, 야간팀 Lv1 (v11 C14 20%)
+		var r := Trip.apply_offline(s, b, 3 * 3600.0)   # 창고 Lv1 4시간 안, 야간팀 Lv1
 		var lap := 72.0 if agency else 100.0   # +10 출력 150: 시내 20 + 32 + 20, 동네 10 + 80 + 10
 		var n := 40 if agency else 20
 		var pay := 2250 if agency else 1875
