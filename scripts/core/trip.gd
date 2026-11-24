@@ -301,7 +301,7 @@ static func hourly_net_at(b: Balance, s: GameState, i: int, star: int) -> float:
 ## 새 바퀴는 _next_lap_route로 출발 (장거리면 long_laps +1). 대리점 + 내 트럭이 처음 장거리를 갈 수 있게 되면(= 의뢰 전화가 올 수 있음)
 ## 알림 { "type": "long_unlocked" } 한 번 (v11 C15: 보조 트럭은 장거리를 안 감)
 ## v11 C18 배송마다 Box.tick_parcel (상자·분실물, 내 트럭만. 난수를 씀)
-## v11 C15 의뢰 중(state.long_left > 0) 내 트럭 배송·팁마다 번 돈 × (long_job.income_mult − 1)을 state.long_bonus에 쌓음 (받는 것은 LongJob)
+## v11 C15 의뢰 중(state.long_left > 0) 내 트럭 배송·팁마다 번 돈 × (그 의뢰 배수 state.long_mult − 1, v11 C17)을 state.long_bonus에 쌓음 (받는 것은 LongJob)
 static func advance(state: GameState, b: Balance, i: int, dt: float, rng: RandomNumberGenerator) -> Array:
 	var events := []
 	if dt > 0.0:
@@ -365,7 +365,7 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 			var m: Array = money_of[mult]
 			var repaid := _earn(state, m[0], m[1], m[4])
 			if i == 0 and state.long_left > 0.0:
-				state.long_bonus += roundi(m[0] * (b.long_income_mult - 1.0))
+				state.long_bonus += roundi(m[0] * (state.long_mult - 1.0))
 			state.parcels_total += 1
 			Box.tick_parcel(state, b, i, rng, box_p)   # v11 C18 택배 보관함 (내 트럭 배송만)
 			Driver.add_xp(state, b, xp)
@@ -385,7 +385,7 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 			if tip_p > 0.0 and Enhance.random01(rng) < tip_p:
 				var tip_repaid := _earn(state, m[2], m[3])
 				if i == 0 and state.long_left > 0.0:
-					state.long_bonus += roundi(m[2] * (b.long_income_mult - 1.0))
+					state.long_bonus += roundi(m[2] * (state.long_mult - 1.0))
 				Stats.add(state, "tips", 1)
 				var te := { "type": "tip", "pay": m[3][2], "gross": m[2] }
 				if tip_repaid > 0:

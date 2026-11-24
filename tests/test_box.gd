@@ -313,7 +313,7 @@ func test_save23() -> void:
 	s.box_lost_book = ["teddy"]
 	s.box_auto = true
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
-	check_eq(d["version"], 23.0, "형식 23")
+	check(d["version"] >= 23.0, "형식 23 이상 (v11 C17 = 24)")
 	var r := Save.from_dict(d, b)
 	check_eq(r["status"], Save.Status.OK, "읽힘 (%s)" % r["error"])
 	var g: GameState = r["state"]
