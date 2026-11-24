@@ -47,6 +47,16 @@ var long_left: float = 0.0        ## 의뢰가 끝나기까지 남은 켜 둔 �
 var long_bonus: int = 0           ## 이번 의뢰에서 쌓인 배수 몫 (번 돈, 원). 끝나면 받고, 실패하면 못 받음
 var long_jobs: int = 0            ## 끝낸 의뢰 수 (할 일 "장거리 의뢰 N번 완료")
 
+# --- v11 C18 택배 보관함 (box.gd). 전부 저장 (형식 23) ---
+var boxes: Array = []             ## 쌓인 상자 종류 (들어온 순서, Box.KINDS "brown"/"blue"/"gold")
+var box_tickets: int = 0          ## 큐브 무료권 (세팅 돌리기 1번 = 1장, Setting.try_roll이 돈보다 먼저 씀)
+var box_calls: int = 0            ## 명장 호출권 (쓰는 곳은 다음 지시서)
+var box_book: Array = []          ## 가진 잡동사니 id (도감)
+var box_lost: String = ""         ## 기다리는 분실물 id ("" = 없음)
+var box_lost_book: Array = []     ## 가진 분실물 id
+var box_auto: bool = false        ## 자동 열기
+var box_first: int = 0            ## 새 게임 첫 갈색: 0 아직 / 1 들어옴 (안 열음) / 2 열음
+
 # --- v7b 기업 계약 (contract.gd). 전부 저장 ---
 var contracts: Array = []         ## 맺은 계약마다 시간당 금액 (int, 맺을 때 정해져 그대로). 길이 = 계약 수
 var contract_carry: float = 0.0   ## 켜 둔 동안 계약 수입의 소수 나머지 (0 이상 1 미만)
@@ -160,6 +170,7 @@ func add_event(event: Dictionary) -> void:
 ##   { "type": "long_unlocked" } (v7b: 대리점 + 처음 +10 → 장거리·터보 열림. 한 번만. v11 C15: 내 트럭만 = 의뢰 전화가 올 수 있게 됨)
 ##   v11 C15 장거리 의뢰 (long_job.gd): { "type": "long_call" } / { "type": "long_call_missed" } /
 ##     { "type": "long_done", "bonus": int(배수 몫 번 돈), "pay": int(세금 뗀 내 돈) } / { "type": "long_failed", "reason": "quit"|"leave", "lost": int }
+##   v11 C18 택배 보관함 (box.gd): { "type": "box", "kind", "count"(꺼 둔 동안 여러 개면), "items"(자동 열기면 Box.open 내용) } / { "type": "lost_found", "id" }
 ##   { "type": "contract", "index": int, "hourly": int } (v7b: 기업 계약 체결. Contract.tick)
 ##   v9 주간 방문 (visitor.gd): { "type": "weekly_call", "who": String } (그 주 예고 전화) /
 ##     { "type": "visitor", "who": String, "event": String(보험사 이벤트 id 또는 ""), "gift": int(부품상 선물, 아니면 0), "bonus": String(명장 보너스 또는 "") } /

@@ -20,7 +20,7 @@ const MON_1116 := 1794787200
 const DAY := 86400
 const RICH := 1_000_000_000_000
 
-var b: Balance = Balance.load_file()
+var b: Balance = Balance.from_dict(no_box(real_balance_dict()))   # v11 C18 상자 돈이 안 섞이게 (오래 돌리면 한도 넘침 → 돈)
 
 
 func _rng(seed_value: int) -> RandomNumberGenerator:

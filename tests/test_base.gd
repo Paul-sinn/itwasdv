@@ -31,6 +31,14 @@ func real_balance_dict() -> Dictionary:
 	return JSON.parse_string(f.get_as_text())
 
 
+## v11 C18 택배 보관함을 끈 json d (상자·분실물이 안 옴 → 난수도 안 씀. 돈을 손으로 세는 테스트용. 첫 상자는 와도 안 열면 돈이 안 듦)
+func no_box(d: Dictionary) -> Dictionary:
+	for k in d["box"]["kinds"]:
+		d["box"]["kinds"][k]["per_hour"] = 0
+	d["box"]["lost"]["per_hour"] = 0
+	return d
+
+
 ## v11 C9: 시험 json d의 장 k(기본 [1] = 2장 주택가) 라이벌을 rivals로 (트럭 1대씩, 이름 키 RIVAL_<번호>)
 func set_rivals(d: Dictionary, rivals: Array, k := 1) -> void:
 	var ch: Dictionary = d["company"]["chapters"][k]

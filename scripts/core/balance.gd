@@ -20,7 +20,7 @@ const SUM_EPSILON := 1e-9
 ## 세팅 등급 수 (순정·스트리트·스포츠·레이싱·프로토타입). 이름은 번역 파일에 5개라 고정. 줄 수·확률 목록 길이를 이걸로 검사
 const SETTING_GRADES := 5
 const OPTION_KINDS := ["common", "own", "junk", "special"]   ## v11 C13 special = 특수 옵션 (레이싱 이상, 부품 등급 줄에서만, 한 부품 1줄)
-const OPTION_NEEDS := ["boxes"]   ## v11 C13 옵션 "needs": 이 시스템이 생기기 전에는 뽑기에서 빠짐 (boxes = 택배 보관함, 아직 없음)
+const OPTION_NEEDS := ["boxes"]   ## v11 C13 옵션 "needs": 붙는 시스템 (boxes = 택배 보관함). v11 C18부터 뽑기에 들어감 (효과는 box.gd)
 const QUEST_KINDS := ["parcels", "star", "setting_rolls", "setting_grade", "part_rolled", "spares_bought", "warehouse", "night", "level",
 		"agency", "helpers", "long_jobs", "contracts", "abilities", "upgrades", "junk_book", "chapter", "rank"]
 ## 회사 단계 앞 두 개 (코드가 번호로 씀: GameState.company_stage 0 = 개인 기사, 1 = 대리점). 그 뒤 단계는 세율표 공개용

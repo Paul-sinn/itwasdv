@@ -278,7 +278,7 @@ func test_save22() -> void:
 	s.long_jobs = 3
 	s.truck(0).lap_route = "long"
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
-	check_eq(d["version"], 22.0, "형식 22")
+	check(d["version"] >= 22.0, "형식 22 이상 (v11 C18 = 23)")
 	var r := Save.from_dict(d, b)
 	check_eq(r["status"], Save.Status.OK, "읽힘 (%s)" % r["error"])
 	var got: GameState = r["state"]
