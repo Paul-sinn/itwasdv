@@ -51,6 +51,7 @@
 ##            형식 22까지는 처음 값 (첫 상자 0 = 다음 배송 때 첫 상자가 옴)
 ##   (형식 24) v11 C17 장거리 의뢰 지역: long_offer (울리는 의뢰 id), long_job (진행 중 의뢰 id), long_mult (그 배수). 글자·숫자가 아니면 깨진 저장.
 ##            모르는 id는 "" (울리는 중이면 목록 첫 의뢰로 받게 됨), 배수는 1 이상. 형식 23까지 진행 중이던 의뢰는 옛 long_job.income_mult로 (id "")
+##   (형식 25) v11 C19 지도: view_map (보는 동네 id, "" = 돈 버는 동네), map_opened (true/false). 틀린 모양이면 깨진 저장, 안 연 동네·모르는 id는 ""
 ## 모르는 키는 버리고 범위 밖 값은 자른다. 음수 돈·스페어, 빠진 칸, 틀린 모양은 깨진 저장.
 ## 세팅: 모르는 부품·그 부품에 없는 옵션 id는 버리고, 등급·카운터는 범위로 자르고, 줄은 그 등급 줄 수까지 (앞에서부터).
 ## 형식 5 칸: 숫자가 아니면 깨진 저장, 숫자는 범위로 자름 (레벨 1~만렙, 경험치 0~다음 레벨 필요량−1, 창고·야간팀 1~표 끝,
@@ -83,6 +84,7 @@
 extends RefCounted
 
 const Balance = preload("res://scripts/core/balance.gd")
+const Company = preload("res://scripts/core/company.gd")
 const Depot = preload("res://scripts/core/depot.gd")
 const Ability = preload("res://scripts/core/ability.gd")
 const Driver = preload("res://scripts/core/driver.gd")
@@ -96,7 +98,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 24  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 25  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -108,6 +110,7 @@ const FORMAT_VERSION := 24  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 22: 장거리 의뢰 long_next·long_ring·long_left·long_bonus·long_jobs, 노선 스위치 trucks[].route 지움 (v11 C15)
                             ## 23: 택배 보관함 boxes·box_tickets·box_calls·box_book·box_lost·box_lost_book·box_auto·box_first (v11 C18)
                             ## 24: 장거리 의뢰 지역 long_offer·long_job·long_mult (v11 C17)
+                            ## 25: 지도 view_map·map_opened (v11 C19)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -138,6 +141,8 @@ const LONG_JOB_FIELDS := ["long_next", "long_ring", "long_left", "long_bonus", "
 const LONG_PICK_FIELDS := ["long_offer", "long_job", "long_mult"]
 ## 형식 23 택배 보관함 칸 (GameState 변수 이름 그대로). 읽기는 _v23_from
 const BOX_FIELDS := ["boxes", "box_tickets", "box_calls", "box_book", "box_lost", "box_lost_book", "box_auto", "box_first"]
+## 형식 25 지도 칸 (v11 C19). 읽기는 _v25_from
+const MAP_FIELDS := ["view_map", "map_opened"]
 ## 형식 14 주간 방문 칸 (GameState 변수 이름 그대로). 읽기는 _v14_from
 const WEEKLY_VISIT_FIELDS := ["visit_week", "visit_who", "visit_weekday", "visit_status", "visit_cooldown", "visit_cards"]
 ## 형식 12에 더한 트럭 칸 (TruckState 변수 이름 그대로, 글자. 이번 바퀴 lap_route는 ""/"long". 옛 스위치 route는 형식 22부터 안 씀: 글자인지만 봄)
@@ -197,7 +202,7 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 		"achievements_done": s.achievements_done.duplicate(),
 		"chapter_firsts": _firsts_to_dict(s),
 	}
-	for key in MASTER_FIELDS + COMPANY_FIELDS + VISITOR_FIELDS + WEEKLY_VISIT_FIELDS + FUEL_FIELDS + MINIGAME_FIELDS + ENDING_FIELDS + LONG_JOB_FIELDS + BOX_FIELDS + LONG_PICK_FIELDS:
+	for key in MASTER_FIELDS + COMPANY_FIELDS + VISITOR_FIELDS + WEEKLY_VISIT_FIELDS + FUEL_FIELDS + MINIGAME_FIELDS + ENDING_FIELDS + LONG_JOB_FIELDS + BOX_FIELDS + LONG_PICK_FIELDS + MAP_FIELDS:
 		var v = s.get(key)
 		d[key] = v.duplicate() if v is Dictionary or v is Array else v
 	for key in PROGRESS_INTS:
@@ -302,6 +307,8 @@ static func from_dict(d, b: Balance) -> Dictionary:
 		why = _v22_from(d, b, s)   # 형식 21까지는 없음 → 처음 값 (회사 단계·트럭 단계를 읽은 뒤)
 	if why == "":
 		why = _v23_from(d, b, s)   # 형식 22까지는 없음 → 처음 값
+	if why == "":
+		why = _v25_from(d, s)   # 형식 24까지는 없음 → 처음 값 (회사 단계를 읽은 뒤)
 	if why != "":
 		return _broken(why)
 	return _result(Status.OK, s, saved_at)
@@ -642,6 +649,17 @@ static func _v12_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	for i in s.trucks.size():
 		if i > 0 or not Trip.can_long(b, s, 0):
 			s.truck(i).lap_route = ""
+	return ""
+
+
+## 형식 25 칸 (지도, v11 C19) → s. 회사 단계를 읽은 뒤에. 틀린 모양이면 그 이유 (없으면 "")
+static func _v25_from(d: Dictionary, s: GameState) -> String:
+	if typeof(d.get("view_map", "")) != TYPE_STRING:
+		return "view_map 가 글자가 아님: %s" % [d.get("view_map")]
+	if typeof(d.get("map_opened", false)) != TYPE_BOOL:
+		return "map_opened 가 true/false가 아님: %s" % [d.get("map_opened")]
+	Company.set_view_map(s, d.get("view_map", ""))   # 안 연 동네·모르는 id면 그대로 ""
+	s.map_opened = d.get("map_opened", false)
 	return ""
 
 

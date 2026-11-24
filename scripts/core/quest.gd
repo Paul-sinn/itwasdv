@@ -54,7 +54,7 @@ static func check(state: GameState, b: Balance) -> bool:
 
 ## v11 C19 화면이 지도 창을 열 때 한 번 (할 일 map_open)
 static func note_map_open(state: GameState) -> void:
-	pass
+	state.map_opened = true
 
 
 ## state.quest_id = 지금 차례 퀘스트 id ("" = 다 끝남), quest_id_at = 지금 번호
@@ -108,7 +108,7 @@ static func value_of(state: GameState, q: Dictionary, b: Balance = null) -> int:
 		"chapter":   # 지금 장 (v11 C9: 도시 진출 = 3)
 			return state.company_stage + 1
 		"map_open":   # 지도를 열어 봤나 (v11 C19)
-			return 0
+			return 1 if state.map_opened else 0
 		"rank":   # 장 part(id)에서 앞지른 라이벌 수 (v11 C9). 지나간 장·1위를 한 적 있는 장은 전부, 아직 안 온 장은 0
 			return _beaten(b, state, q["part"])
 	return 0   # balance.gd가 모르는 kind를 막으므로 여기 안 옴

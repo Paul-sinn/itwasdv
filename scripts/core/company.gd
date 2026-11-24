@@ -82,6 +82,7 @@ static func found(b: Balance, state: GameState) -> bool:
 	state.money -= b.agency_price
 	state.company_stage = GameState.AGENCY
 	state.chapter_week = state.weekly_week   # tick 전이라 −1이면 다음 Master.tick이 그 주로
+	state.view_map = ""   # v11 C19 새 동네를 열면 보는 동네도 새 동네로
 	state.add_event({ "type": "agency_founded" })
 	return true
 
@@ -99,6 +100,7 @@ static func advance(b: Balance, state: GameState) -> bool:
 		return false
 	state.company_stage += 1
 	state.chapter_week = state.weekly_week
+	state.view_map = ""
 	state.add_event({ "type": "chapter_advance", "chapter": chapter(state) })
 	return true
 
@@ -250,18 +252,29 @@ static func ending(state: GameState, b: Balance) -> Dictionary:
 ## v11 C19 지도 씰 목록 (MAP_IDS 순서): [ { "id", "unlocked": 열었나 (그 장까지 왔나), "current": 돈 버는 동네, "viewing": 보는 동네 (그림),
 ##   "need": 안 연 곳의 여는 조건 { "kind": "agency" (have 내 돈, target 창업 값) | "rank1" (have 지금 주택가 순위·대리점 전 0, target 1) }, 연 곳은 {} } ]
 static func map_list(state: GameState, b: Balance) -> Array:
-	return []
+	var out := []
+	for k in MAP_IDS.size():
+		var need := {}
+		if k > state.company_stage:
+			need = { "kind": "agency", "have": state.money, "target": b.agency_price } if k == 1 					else { "kind": "rank1", "have": rank(b, state) if state.company_stage == k - 1 else 0, "target": 1 }
+		out.append({ "id": MAP_IDS[k], "unlocked": k <= state.company_stage, "current": k == state.company_stage,
+				"viewing": MAP_IDS[k] == view_map(state), "need": need })
+	return out
 
 
 ## v11 C19 보는 동네를 id로 (그림만 바뀜: 돈·순위·퀘스트는 가장 앞선 동네 그대로). 안 연 곳·모르는 id면 false (그대로)
 static func set_view_map(state: GameState, id: String) -> bool:
-	return false
+	var k := MAP_IDS.find(id)
+	if k < 0 or k > state.company_stage:
+		return false
+	state.view_map = "" if k == state.company_stage else id
+	return true
 
 
 ## v11 C19 보는 동네 id (배경·마을 그림을 고를 때). 고른 적 없거나 새 동네를 열면 돈 버는 동네.
 ## 장거리 의뢰 중 그림은 화면이 LongJob.job_id를 먼저 봄
 static func view_map(state: GameState) -> String:
-	return MAP_IDS[mini(state.company_stage, MAP_IDS.size() - 1)]
+	return state.view_map if state.view_map != "" else MAP_IDS[mini(state.company_stage, MAP_IDS.size() - 1)]
 
 
 ## 순위표에서 가장 큰 라이벌 시간당 매출 (자란 값. 라이벌이 없으면 0)
