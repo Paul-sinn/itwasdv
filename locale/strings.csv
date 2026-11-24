@@ -704,11 +704,6 @@ PERSONA_NONE,시작 저장이 없어요 (data/debug_starts),No start saves (data
 PERSONA_BACK,내 저장으로 돌아가기,Back to my save
 PERSONA_CLOSE,닫기,Close
 PERSONA_DAY,%d일째 · +%d · %s · 시간당 %s원 · %s원,Day %d · +%d · %s · ₩%s/h · ₩%s
-PERSONA_P1,P1 대학생 (알바 주 3일),P1 Student (part-time 3 days a week)
-PERSONA_P2A,P2a 직장인 (켜 두고 출근),P2a Office worker (leaves it on)
-PERSONA_P2B,P2b 직장인 (주말 몰아서),P2b Office worker (weekends)
-PERSONA_P3,P3 진짜 게이머,P3 Hardcore gamer
-PERSONA_P4,P4 스트리머,P4 Streamer
 PERSONA_A,A 퇴근 후 직장인,A After-work office worker
 PERSONA_B,B 대학생,B College student
 PERSONA_C,C 종일 켜 두는 재택,C Work-from-home (on all day)
