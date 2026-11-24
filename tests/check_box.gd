@@ -1,18 +1,20 @@
 ## v11 U27 택배 보관함 완료 기준 (docs/PROTOTYPE_V11.md "택배 보관함 > U27"). 진짜 게임 화면(main.tscn)에 진짜 클릭.
-## 상자·분실물이 들어오게 하는 것(배송 1건마다 Box.tick_parcel을 여러 번 = 준비)만 준비, 열기·다 열기·자동 열기·분실물은 진짜 클릭.
-## C18 껍데기(빈 구현)에서는 상자가 안 들어와서 그 기준은 [보류] (C18 ① 진짜 규칙을 합친 뒤 다시)
+## 상자·분실물이 들어오게 하는 것(배송 1건마다 Box.tick_parcel을 여러 번 = 준비. 첫 상자는 배송 box_first.parcels건 뒤라 그 수를 채움)만 준비,
+## 열기·다 열기·자동 열기·분실물·[돌리기]는 진짜 클릭.
 ## ① 보관함 아이콘: 큰 운전 화면·마을엔 늘 (0개면 수 없음), 작은 창엔 상자가 있을 때만. 아이콘 → 큰 화면 가운데 보관함 창
 ##    "택배 보관함" / "상자 0개 · 돌리기 무료권 0장" / 상자 3종 그림 (0개면 흐림) "×0" / "보관함이 비었어요" / [한 번에 다 열기] 꺼짐 / [자동 열기: 꺼짐] / [닫기],
 ##    2·3·5배 캔버스 안, Esc로 닫힘
 ## ② 물류센터 [보관함] 탭 = 같은 칸 (머리 줄·상자 3종·버튼)
 ## ③ 여는 연출 (보관함 칸 show_opened, 진짜 프레임): 흔들림 → 뚜껑 → 열림, 내용 줄이 그 뒤 하나씩 (움직임 줄이기면 흔들림 없이 뚜껑부터)
 ## ④ 내용 줄 글 (main.box_lines): 돈·무료권·스페어·도감·랩핑·명장 호출권, 다 열기는 돈·무료권·스페어·호출권을 합친 한 줄씩
-## ⑤ [보류 가능] 상자가 들어오면 알림 "…상자가 들어왔어요" + 아이콘 수·색 점 (황금 > 파랑)·커졌다 돌아옴, 작은 창에도 아이콘
-## ⑥ [보류 가능] 상자 그림 클릭 → Box.open → 그 종류 수 −1, 내용 줄 = box_lines(결과), 저장 / [한 번에 다 열기] → 0개, "상자 N개를 열었어요" / [자동 열기] → Box.auto_open·저장
-## ⑦ [보류 가능] 분실물: 알림, 보관함 창 [분실물 보기] → 묻는 창 [돌려주기] → 돈·경험치 알림 / 다음 분실물 [가지기] → 도감 알림
-## ⑧ [보류 가능] 꺼 둔 동안 상자 (Box.apply_offline) → 돌아왔을 때 요약 "택배 보관함에 상자 N개 (황금 N · 파란 테이프 N)"
+## ⑤ 상자가 들어오면 알림 "…상자가 들어왔어요" + 아이콘 수·색 점 (황금 > 파랑)·커졌다 돌아옴, 작은 창에도 아이콘
+## ⑥ 상자 그림 클릭 → Box.open → 그 종류 수 −1, 내용 줄 = box_lines(결과), 저장 / [한 번에 다 열기] → 0개, "상자 N개를 열었어요" / [자동 열기] → Box.auto_open·저장,
+##    켠 동안 들어온 상자는 바로 열려 알림 "보관함 자동 열기: …" (보관함 0개)
+## ⑦ 분실물: 알림, 보관함 창 [분실물 보기] → 묻는 창 [돌려주기] → 돈·경험치 알림 / 다음 분실물 [가지기] → 도감 알림
+## ⑧ 꺼 둔 동안 상자 (Box.apply_offline) → 돌아왔을 때 요약 "택배 보관함에 상자 N개 (황금 N · 파란 테이프 N)"
 ## ⑨ ko·en 보관함 창·탭·내용 줄에 한글·키 없음 (en)
-## 출력: 기준마다 "[통과] …" / "[실패] …" / "[보류] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
+## ⑩ 돌리기 무료권이 있으면 튜닝숍 비용 줄 "돌리기 무료권 1장 사용 (남은 N장)" (Setting.try_roll이 무료권 먼저), [돌리기] 진짜 클릭 → 무료권 −1·돈 그대로
+## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
 ##   <GODOT_CONSOLE> --headless --path <프로젝트> -s tests/check_box.gd
@@ -38,6 +40,8 @@ var m: Node
 var checks := 0
 var fails := 0
 var en_texts := []
+var _log0 := 0    ## 준비(_fill) 전 알림 수 (⑤)
+var _pops0 := 0   ## 준비 전 보관함 아이콘 커짐 수 (⑤)
 var _now: PackedStringArray = []
 var _hangul := RegEx.create_from_string("[가-힣ㄱ-ㅎㅏ-ㅣ]")
 
@@ -63,20 +67,17 @@ func _run() -> void:
 	_report("③ 여는 연출: 흔들림 → 뚜껑 → 열림 → 내용 줄 하나씩 (움직임 줄이기면 뚜껑부터)")
 	_lines()
 	_report("④ 내용 줄 글: 돈·무료권·스페어·도감·랩핑·명장 호출권, 다 열기는 같은 것 합침")
-	var real := await _fill()
-	if not real:
-		for name in ["⑤ 새 상자 알림·아이콘 수·색 점·커짐, 작은 창 아이콘", "⑥ 상자 클릭 → Box.open·내용 줄·저장 / 다 열기 / 자동 열기",
-				"⑦ 분실물 [돌려주기]·[가지기] 알림", "⑧ 꺼 둔 동안 상자 → 돌아왔을 때 요약 줄"]:
-			print("[보류] %s — C18 껍데기라 상자가 안 들어옴 (Box.tick_parcel %d번 뒤 Box.count 0). C18 ① 뒤 다시" % [name, FILL_PARCELS])
-	else:
-		await _arrive()
-		_report("⑤ 새 상자 알림·아이콘 수·색 점 (황금 > 파랑)·커졌다 돌아옴, 작은 창 아이콘")
-		await _open()
-		_report("⑥ 상자 클릭 → Box.open (수 −1, 내용 줄 = box_lines, 저장) / [한 번에 다 열기] → 0개 / [자동 열기] → Box.auto_open·저장")
-		await _lost()
-		_report("⑦ 분실물: 알림, [분실물 보기] → [돌려주기] 돈·경험치 알림 / [가지기] 도감 알림")
-		await _offline()
-		_report("⑧ 꺼 둔 동안 상자 (Box.apply_offline) → 돌아왔을 때 요약 줄")
+	_check(await _fill(), "Box.tick_parcel %d번 뒤에도 상자가 안 들어옴" % FILL_PARCELS)
+	await _arrive()
+	_report("⑤ 새 상자 알림·아이콘 수·색 점 (황금 > 파랑)·커졌다 돌아옴, 작은 창 아이콘")
+	await _open()
+	_report("⑥ 상자 클릭 → Box.open (수 −1, 내용 줄 = box_lines, 저장) / [한 번에 다 열기] → 0개 / [자동 열기] → Box.auto_open·저장, 켠 동안 자동으로 열림 알림")
+	await _lost()
+	_report("⑦ 분실물: 알림, [분실물 보기] → [돌려주기] 돈·경험치 알림 / [가지기] 도감 알림")
+	await _offline()
+	_report("⑧ 꺼 둔 동안 상자 (Box.apply_offline) → 돌아왔을 때 요약 줄")
+	await _ticket_cost()
+	_report("⑩ 돌리기 무료권: 튜닝숍 비용 줄 '돌리기 무료권 1장 사용 (남은 N장)', [돌리기] → 무료권 −1·돈 그대로")
 	await _en()
 	var bad := en_texts.filter(func(x): return _untranslated(String(x)))
 	_check(bad.is_empty() and en_texts.size() >= 10, "en 글자 %d개 중 한글·키 %s" % [en_texts.size(), bad])
@@ -185,18 +186,27 @@ func _lines() -> void:
 	var merged: Array = m.box_lines(items, true)
 	var want_merged := ["+1.5만원", "돌리기 무료권 2장", "스페어 엔진 1개", "명장 호출권 1장", "도감: 고무 오리"]
 	_check(merged == want_merged, "합침 %s (기대 %s)" % [merged, want_merged])
-	for id: String in m.balance.box["junk"] if "box" in m.balance else []:
+	_check(m.balance.box_junk.size() > 0 and m.balance.box_lost["items"].size() > 0, "json 잡동사니·분실물 목록이 비었음")
+	for id: String in m.balance.box_junk:   # json 잡동사니마다 이름 (번역 키 BOX_JUNK_<ID>)
 		var l: String = m.box_lines([{ "type": "junk", "amount": 0, "id": id }])[0]
 		_check(not l.contains("BOX_JUNK_"), "도감 이름 번역 없음 '%s'" % l)
+	for id: String in m.balance.box_lost["items"]:   # 분실물 이름 (LOST_ITEM_<ID>)
+		_check(tr("LOST_ITEM_" + id.to_upper()) != "LOST_ITEM_" + id.to_upper(), "분실물 이름 번역 없음 '%s'" % id)
 
 
 # ---------------- ⑤~⑧ (진짜 규칙) ----------------
 
-## 준비: 상자가 들어올 때까지 배송 1건씩 (Box.tick_parcel). 들어오면 true (껍데기면 false)
+## 준비: 상자가 들어올 때까지 배송 1건씩 (Box.tick_parcel, 확률은 Trip처럼 한 번 계산해 넘김). 새 게임 첫 상자는 배송 box_first.parcels건 뒤라
+## 그 건수를 채움. 들어오면 true (껍데기면 false)
 func _fill() -> bool:
 	var s = m.state
+	await _drive()   # ⑤: 큰 운전 화면 (아이콘이 보여야 커짐), 준비 전 알림·커짐 수
+	_log0 = m.town.notices_shown.size() + m.town._notice_queue.size()
+	_pops0 = m.town.box_pops
+	s.parcels_total = maxi(s.parcels_total, int(m.balance.box_first["parcels"]))
+	var p: Array = Box.parcel_chances(m.balance, s)
 	for i in FILL_PARCELS:
-		Box.tick_parcel(s, m.balance, 0, m.rng)
+		Box.tick_parcel(s, m.balance, 0, m.rng, p)
 		if _total() > 0:
 			return true
 	return false
@@ -209,9 +219,8 @@ func _total() -> int:
 
 func _arrive() -> void:
 	var town = m.town
-	await _drive()
-	var log0: int = town.notices_shown.size() + town._notice_queue.size()
-	var pops0: int = town.box_pops
+	var log0 := _log0
+	var pops0 := _pops0
 	await _frames(3)   # 준비에서 들어온 상자 알림 (state → main)
 	var got: Array = (town.notices_shown + town._notice_queue).slice(log0)
 	_check(got.any(func(x): return String(x).ends_with("들어왔어요") or String(x).ends_with("들어왔어요!")), "새 상자 알림이 없음 %s" % [got])
@@ -245,8 +254,9 @@ func _open() -> void:
 	_check(t.revealed() and t.item_lines.size() > 0, "내용 줄이 안 나옴")
 	print("    %s 상자: %s" % [kind, t.item_lines.map(func(l): return l.text)])
 	# 다 열기: 두 개 이상 쌓은 뒤
+	var p: Array = Box.parcel_chances(m.balance, s)
 	while _total() < 3:
-		Box.tick_parcel(s, m.balance, 0, m.rng)
+		Box.tick_parcel(s, m.balance, 0, m.rng, p)
 	var n := _total()
 	await _frames(2)
 	_click(t.open_all_button.get_global_rect().get_center())
@@ -258,6 +268,15 @@ func _open() -> void:
 	await _frames(2)
 	var saved = _saved_state()
 	_check(Box.auto_open(s) and t.auto_button.text == "자동 열기: 켜짐" and saved != null and Box.auto_open(saved), "자동 열기 켬: %s '%s'" % [Box.auto_open(s), t.auto_button.text])
+	var log0: int = m.town.notices_shown.size() + m.town._notice_queue.size()
+	for i in FILL_PARCELS:   # 준비: 켠 동안 상자 하나 (들어오는 대로 열림. 알림은 state → main이 다음 프레임에)
+		Box.tick_parcel(s, m.balance, 0, m.rng, p)
+		if s._events.any(func(e): return e.get("type") == "box"):
+			break
+	await _frames(3)
+	var got: Array = (m.town.notices_shown + m.town._notice_queue).slice(log0)
+	_check(_total() == 0 and got.any(func(x): return String(x).begins_with("보관함 자동 열기: ")), "자동 열기 중 상자: 보관함 %d개, 알림 %s" % [_total(), got])
+	print("    자동 열기 알림: %s" % [got.filter(func(x): return String(x).begins_with("보관함 자동 열기"))])
 	_click(t.auto_button.get_global_rect().get_center())
 	await _frames(2)
 	_check(not Box.auto_open(s), "자동 열기 끔이 안 됨")
@@ -266,11 +285,12 @@ func _open() -> void:
 func _lost() -> void:
 	var s = m.state
 	var town = m.town
+	var p: Array = Box.parcel_chances(m.balance, s)
 	for kept in [false, true]:
-		for i in FILL_PARCELS * 10:
+		for i in FILL_PARCELS * 200:   # 분실물은 갈색의 1/200 꼴
 			if Box.lost_pending(s):
 				break
-			Box.tick_parcel(s, m.balance, 0, m.rng)
+			Box.tick_parcel(s, m.balance, 0, m.rng, p)
 		_check(Box.lost_pending(s), "분실물이 안 들어옴")
 		await _frames(2)
 		var t = m.box_dialog.tab
@@ -301,6 +321,38 @@ func _offline() -> void:
 	_check(n == 0 or (lines.size() == 2 and lines[1].contains(want)), "꺼 둔 3시간 상자 %s → 요약 %s (기대 '%s')" % [got, lines, want])
 	print("    꺼 둔 3시간 상자 %s" % [got])
 	m.offline_report = {}
+
+
+# ---------------- ⑩ ----------------
+
+func _ticket_cost() -> void:
+	var s = m.state
+	while Box.tickets(s) < 2:   # 준비: 무료권 2장 이상 (갈색 상자 내용)
+		var p: Array = Box.parcel_chances(m.balance, s)
+		Box.tick_parcel(s, m.balance, 0, m.rng, p)
+		if _total() > 0:
+			Box.open_all(s, m.balance, m.rng)
+	s.take_events()
+	await Walk.open_setting(self, m)
+	await _frames(2)
+	var st = m.panel.setting
+	var tickets := Box.tickets(s)
+	var want := "돌리기 무료권 1장 사용 (남은 %d장)" % tickets
+	_check(st._cost.is_visible_in_tree() and st._cost.text == want and not st.roll_button.disabled, "비용 줄 '%s' (기대 '%s'), [돌리기] 꺼짐 %s" % [st._cost.text, want, st.roll_button.disabled])
+	var money0: int = s.money
+	m.suspense_scale = 0.1
+	var at: Rect2 = st.roll_button.get_global_rect()
+	_click(at.get_center())
+	await _frames(2)
+	var rolled: bool = m.rolling
+	for i in 600:   # 뜸이 끝날 때까지
+		if not m.rolling:
+			break
+		await process_frame
+	m.suspense_scale = 1.0
+	_check(Box.tickets(s) == tickets - 1 and s.money == money0, "[돌리기] 뒤 무료권 %d → %d, 돈 %d → %d (돌림 %s, 버튼 %s 화면 %s 가게 %s)" % [
+			tickets, Box.tickets(s), money0, s.money, rolled, at, m.view, m.panel.building])
+	print("    튜닝숍 비용 줄: '%s'" % want)
 
 
 # ---------------- ⑨ ----------------

@@ -860,9 +860,9 @@ func _show_events(events: Array) -> void:
 				cur = { "head": func(): return tr("NOTICE_LONG_DONE") % Fmt.money(e.get("pay", e["bonus"])) }   # 받은 돈 (세금 뗀 배수 몫)
 			"long_failed":   # 돈이 걸린 일이라 알림 끄기여도 띄움
 				town.notify(func(): return tr("NOTICE_LONG_FAILED") % Fmt.money(e.get("lost", 0)), true)
-			"box":   # U27 새 상자 (아이콘은 set_box가 커졌다 돌아옴, 작은 창에서도)
+			"box":   # U27 새 상자 (아이콘은 set_box가 커졌다 돌아옴, 작은 창에서도). 꺼 둔 동안이면 count, 자동 열기면 items (연 내용)
 				_notify(cur)
-				cur = { "head": func(): return tr("NOTICE_BOX_" + String(e["kind"]).to_upper()) }
+				cur = { "head": _box_notice.bind(e) }
 			"lost_found":   # U27 분실물 (보관함 창 [분실물 보기])
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LOST") }
@@ -1125,6 +1125,15 @@ func _on_box_open_all(bt: BoxTab) -> void:
 		best = maxi(best, Feel.BOX_KINDS.find(String(r.get("kind", "brown"))))
 	bt.show_opened(Feel.BOX_KINDS[best], [tr("BOX_OPENED_ALL") % rs.size()] + box_lines(items, true))
 	_save()
+
+
+## 새 상자 알림 글 (box 알림): 자동 열기로 열렸으면 "보관함 자동 열기: +1.2만원 · …", 아니면 "황금 상자가 들어왔어요!" (꺼 둔 동안 여러 개면 " ×3")
+func _box_notice(e: Dictionary) -> String:
+	var opened: Array = e.get("items", [])
+	if not opened.is_empty():
+		return tr("NOTICE_BOX_OPENED") % " · ".join(box_lines(opened))
+	var n := int(e.get("count", 1))
+	return tr("NOTICE_BOX_" + String(e["kind"]).to_upper()) + (" " + tr("BOX_COUNT") % n if n > 1 else "")
 
 
 ## [자동 열기] 켜기·끄기 → Box.set_auto_open → 저장

@@ -757,6 +757,8 @@ NOTICE_BOX_BLUE,파란 테이프 상자가 들어왔어요!,A blue-tape box arri
 NOTICE_BOX_GOLD,황금 상자가 들어왔어요!,A golden box arrived!
 NOTICE_LOST,길에서 분실물을 주웠어요! (택배 보관함),You found a lost item on the road! (parcel locker)
 LOST_BUTTON,분실물 보기,See the lost item
+NOTICE_BOX_OPENED,보관함 자동 열기: %s,Locker auto-open: %s
+SETTING_COST_TICKET,돌리기 무료권 1장 사용 (남은 %d장),Uses 1 free setting roll (%d left)
 LOST_TITLE,분실물,Lost item
 LOST_TEXT,"길에서 주운 분실물이에요. 주인에게 돌려주면 큰 보상, 가지면 도감에 올라가요.","A lost item from the road. Return it for a big reward, or keep it for your collection."
 LOST_RETURN,돌려주기,Return it
