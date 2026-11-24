@@ -9,6 +9,9 @@
 ##    도시 자물쇠 줄 "도시: 주택가 1위 (지금 N위)"
 ## ⑤ 장거리 의뢰 바퀴는 보는 동네가 시골이어도 의뢰 지역 맵 (의뢰가 먼저)
 ## ⑥ en 지도 글에 한글·키 없음
+## ⑦ 진짜 그림 (그림 지시 12, --import 뒤): world_map 480×270·씰 5개 32×32·seal_here 16×16이 텍스처로 읽히고 지도 창이 그 그림으로 그림 (도형 아님),
+##    씰·트럭 자리 = 그림 담당 확인 그림 _reports/pixel12_map.png (3배, 위 = 처음 상태, 아래 = 다 열림): 씰 그림 칸을 ±4칸 옮겨 가며 가장 잘 맞는 곳이
+##    feel.gd 자리 그대로 (옮김 0), 지도 그림도 같은 그림. 확인 그림이 없으면 (프로젝트 바깥) 자리 부분만 [보류]
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -68,6 +71,8 @@ func _run() -> void:
 	_check(bad.is_empty() and en_texts.size() >= 8, "en 글자 %d개 중 한글·키 %s" % [en_texts.size(), bad])
 	print("    en: %s" % [en_texts])
 	_report("⑥ en 지도 글에 한글·키 없음")
+	await _real_art()
+	_report("⑦ 진짜 그림: world_map·씰이 읽히고 지도 창이 그 그림으로, 씰·트럭 자리 = _reports/pixel12_map.png")
 
 	Save.delete_file(TEST_SAVE)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
@@ -254,6 +259,101 @@ func _en() -> void:
 	_click(d.close_button.get_global_rect().get_center())
 	await _frames(2)
 	TranslationServer.set_locale("ko")
+
+
+# ---------------- ⑦ ----------------
+
+const REF_IMAGE := "../_reports/pixel12_map.png"   ## 프로젝트 폴더 기준 (그림 담당 확인 그림, 3배)
+const REF_ZOOM := 3
+const REF_GAP := 24                                 ## 위 그림과 아래 그림 사이 (build_map.lua)
+const REF_SEARCH := 4                               ## 씰 자리를 ±몇 칸까지 옮겨 보나
+
+func _real_art() -> void:
+	var d = m.map_dialog
+	var paths := [Feel.MAP_ART]
+	var sizes := [Feel.MAP_CANVAS]
+	for key: String in ["rural", "suburb", "downtown", "locked", "unknown"]:
+		paths.append(Feel.MAP_SEAL_DIR + "seal_" + key + ".png")
+		sizes.append(Vector2.ONE * Feel.MAP_SEAL_RADIUS * 2.0)
+	paths.append(Feel.MAP_SEAL_DIR + "seal_here.png")
+	sizes.append(Feel.MAP_HERE_SIZE)
+	for i in paths.size():
+		var t := load(paths[i]) as Texture2D if ResourceLoader.exists(paths[i]) else null
+		_check(t != null and Vector2(t.get_size()) == sizes[i], "%s 텍스처 %s (기대 %s)" % [paths[i], t.get_size() if t else "없음", sizes[i]])
+	# 지도 창이 실제로 그 그림으로 그렸나 (그린 그림은 d._tex에 남음): 지금 상태 = 시골·주택가 열림, 도시 자물쇠, 구름, 트럭
+	d._tex.clear()
+	await _drive()
+	_click(m.map_button.get_global_rect().get_center())
+	await _frames(3)
+	for key: String in ["rural", "suburb", "locked", "unknown", "here"]:
+		var path: String = Feel.MAP_SEAL_DIR + "seal_" + key + ".png"
+		_check(d._tex.get(path) != null, "지도 창이 %s를 안 그림 (그린 것 %s)" % [path, d._tex.keys()])
+	_check(d._tex.get(Feel.MAP_ART) != null, "지도 창이 world_map을 안 그림 (도형?)")
+	_click(d.close_button.get_global_rect().get_center())
+	await _frames(2)
+	# 자리: 확인 그림과 비교
+	var ref_path := ProjectSettings.globalize_path("res://").path_join(REF_IMAGE).simplify_path()
+	if not FileAccess.file_exists(ref_path):
+		print("[보류] ⑦ 자리 — 확인 그림 %s 없음" % ref_path)
+		return
+	var ref := Image.load_from_file(ref_path)
+	var panel_b := int(Feel.MAP_CANVAS.y) * REF_ZOOM + REF_GAP
+	var here_tl: Vector2 = Feel.MAP_SEALS["rural"] + Vector2(-Feel.MAP_HERE_SIZE.x / 2.0, -Feel.MAP_SEAL_RADIUS - Feel.MAP_HERE_SIZE.y + Feel.MAP_HERE_LIFT)
+	var r := Vector2.ONE * Feel.MAP_SEAL_RADIUS
+	var spots := [   # [확인 그림 위·아래, 그림 이름, 왼쪽 위 (지도 칸)]
+		[0, "rural", Feel.MAP_SEALS["rural"] - r], [0, "locked", Feel.MAP_SEALS["suburb"] - r], [0, "locked", Feel.MAP_SEALS["downtown"] - r],
+		[0, "unknown", Feel.MAP_SEALS["unknown"] - r], [0, "here", here_tl],
+		[panel_b, "suburb", Feel.MAP_SEALS["suburb"] - r], [panel_b, "downtown", Feel.MAP_SEALS["downtown"] - r], [panel_b, "here", here_tl]]
+	var found := []
+	for sp: Array in spots:
+		var img := Image.load_from_file(ProjectSettings.globalize_path(Feel.MAP_SEAL_DIR + "seal_" + sp[1] + ".png"))
+		var best := Vector2i.ZERO
+		var best_diff := INF
+		for dy in range(-REF_SEARCH, REF_SEARCH + 1):
+			for dx in range(-REF_SEARCH, REF_SEARCH + 1):
+				var diff := _ref_diff(ref, img, Vector2i(sp[2]) + Vector2i(dx, dy), sp[0])
+				if diff < best_diff:
+					best_diff = diff
+					best = Vector2i(dx, dy)
+		found.append("%s %s%s %.3f" % [sp[1], sp[2], best, best_diff])
+		_check(best == Vector2i.ZERO and best_diff < 0.05, "씰 %s 자리 %s: 확인 그림과 가장 잘 맞는 곳이 %s 옮긴 곳 (차이 %.3f)" % [sp[1], sp[2], best, best_diff])
+	# 지도 그림: 씰 밖 칸을 듬성듬성 비교
+	var map_img := Image.load_from_file(ProjectSettings.globalize_path(Feel.MAP_ART))
+	var map_diff := 0.0
+	var n := 0
+	for y in range(0, map_img.get_height(), 5):
+		for x in range(0, map_img.get_width(), 5):
+			var near := false
+			for id: String in Feel.MAP_SEALS:
+				near = near or Vector2(x, y).distance_to(Feel.MAP_SEALS[id]) < Feel.MAP_SEAL_RADIUS + Feel.MAP_HERE_SIZE.y + 2.0
+			if near:
+				continue
+			var a := map_img.get_pixel(x, y)
+			var b := ref.get_pixel(x * REF_ZOOM + 1, y * REF_ZOOM + 1)
+			map_diff += (absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b)) / 3.0
+			n += 1
+	map_diff /= maxi(n, 1)
+	_check(map_diff < 0.02, "world_map이 확인 그림 바탕과 다름 (평균 차이 %.3f)" % map_diff)
+	print("    씰 자리 (그림, 왼쪽 위, 가장 잘 맞게 옮긴 칸, 차이): %s / 지도 바탕 차이 %.4f" % [found, map_diff])
+
+
+## 씰 그림 img를 지도 칸 tl에 놓았을 때 확인 그림(y0 = 위·아래 그림 시작)과의 평균 색 차이 (불투명 칸만)
+func _ref_diff(ref: Image, img: Image, tl: Vector2i, y0: int) -> float:
+	var sum := 0.0
+	var n := 0
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.a < 0.5:
+				continue
+			var px := (tl.x + x) * REF_ZOOM + 1
+			var py := y0 + (tl.y + y) * REF_ZOOM + 1
+			if px < 0 or py < 0 or px >= ref.get_width() or py >= ref.get_height():
+				return INF
+			var o := ref.get_pixel(px, py)
+			sum += (absf(c.r - o.r) + absf(c.g - o.g) + absf(c.b - o.b)) / 3.0
+			n += 1
+	return sum / maxi(n, 1)
 
 
 # ---------------- 도우미 ----------------
