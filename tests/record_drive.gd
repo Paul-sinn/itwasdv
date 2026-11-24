@@ -6,6 +6,8 @@
 ##   --seconds=10, --every=0.2, --speed=<강화 단계 0~30> (기본 0 = ×1.0, 20 = ×3.0. 배수로는 못 줌)
 ## U15 --route=town|city|long (기본 town = 시골): 시험 저장을 그 노선이 열린 상태로 (city = 대리점 창업 → 주택가, long = 대리점 + 장거리 스위치 +
 ##   그 트럭 단계를 장거리 여는 단계(routes.long.unlock_star) 이상으로 → 첫 바퀴부터 고속도로). 옆 화면은 그 노선 조각부터
+##   v11 U25: long = 장거리 의뢰를 받은 상태 (전화가 울릴 때까지 켜 둔 시간을 돌리고 LongJob.accept → 이번 바퀴를 끝내 첫 프레임부터 고속도로,
+##   왼쪽 위 "장거리 의뢰 … 남음" 줄). 준비 동안 쌓인 알림(전화 옴 등)은 버림 (녹화 첫 장면을 가림)
 ## v11 옆 화면 (Feel.DRIVE_VIEW "side"): --village=1|2|3 = 그 노선 그 마을 첫 조각이 화면 왼쪽 끝에서 시작 (그 뒤는 게임 진행대로 달림. 시내는 1 주택가·2 도시, 고속도로는 1개),
 ##   --gap = 그 마을(없으면 1번) 뒤 사이 구간이 오른쪽 끝에서 들어와 녹화 시간 안에 다 지나가게 — 녹화 동안 진행 대신 일정한 빠르기로 달림
 ##   (side_view.cruise. 사이 구간 2조각 + 화면 한 장 = 땅 1,800칸 ÷ 녹화 초 → 10초면 약 190칸/초 = 1배의 약 6배, 서지 않음)
@@ -56,6 +58,7 @@ const Master = preload("res://scripts/core/master.gd")
 const Rush = preload("res://scripts/core/rush.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 const Walk = preload("res://tests/ui_walk.gd")
+const LongJob = preload("res://scripts/core/long_job.gd")
 const Company = preload("res://scripts/core/company.gd")
 const Setting = preload("res://scripts/core/setting.gd")
 const TEST_SAVE := "user://test_rec.json"
@@ -180,7 +183,6 @@ func _run() -> void:
 			print("[참고] 고속도로는 +%d부터라 강화 단계를 +%d → +%d로" % [lock, speed, lock])
 			speed = lock
 		t.star = speed
-		Trip.set_route(b, s, 0, "long")
 	if fuel != "":   # 첫 프레임부터 주유하는 바퀴 → 옆 화면이 이번 바퀴 끝 물류센터 바로 앞 조각을 주유소로 깜
 		var c: Array = FUEL_DEBT if fuel == "debt" else FUEL_PAID
 		s.money = c[0]
@@ -189,6 +191,16 @@ func _run() -> void:
 		s.fuel_laps = b.fuel_every_laps - 1
 	await process_frame
 	t.star = speed
+	if route == "long":   # U25: 의뢰를 받은 상태로 (알림은 안 띄움: 녹화 첫 장면을 가림)
+		var step: float = b.long_ring_seconds / 4.0
+		var waited := 0.0
+		while not LongJob.ringing(s) and waited <= b.long_every_max_hours * 3600.0 + step:
+			LongJob.tick(s, b, step, m.rng)
+			waited += step
+		if LongJob.accept(s, b):
+			t.lap_clock = Trip.lap_seconds(b, s, 0)   # 이번 바퀴를 끝냄 → 다음 바퀴(첫 프레임)부터 장거리
+			Trip.advance(s, b, 0, 0.001, m.rng)
+		s.take_events()   # 계산 쪽이 state에 넣은 알림 (전화 옴·장거리 열림·준비 바퀴 배송) 버림
 	if garage and speed >= b.max_star:
 		print("[멈춤] --garage는 --speed가 최고 단계 +%d 아래여야 함 (강화할 게 없음)" % b.max_star)
 		_finish(m, 1)

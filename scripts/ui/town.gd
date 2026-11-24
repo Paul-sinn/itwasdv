@@ -504,7 +504,7 @@ var _sign_label: Label    ## v11 U3 사이 구간 초록 표지판 위 다음 �
 var _banner: Label        ## v11 U4 표지판이 트럭을 지난 뒤 위쪽 가운데 다음 마을 이름 (글자 층, 작은 창에서도)
 var _banner_left := 0.0   ## 그 글자가 떠 있을 남은 진짜 초
 var _quest_label: Label   ## "다음 할 일: 배송 20건 3/20"
-var _long_label: Label    ## "장거리 배송 중 · N분 N초" (장거리 트럭이 나가 있을 때. set_long)
+var _long_label: Label    ## U25 "장거리 의뢰 1:02:05 남음 · 보너스 +N원" (의뢰 중일 때. set_long_job. 왼쪽 위 보너스 줄 아래)
 var _rush_left: Label     ## "급송 N건 남음" (받은 급송이 남아 있을 때)
 var _rank_label: Label    ## "N위" (창업 뒤)
 var _notice: Label        ## 지금 떠 있는 알림 (하나만)
@@ -1013,13 +1013,11 @@ func _icons_left() -> float:
 	return x
 
 
-## 왼쪽 아래: 다음 할 일, 그 위 "장거리 배송 중"
+## 왼쪽 아래: 다음 할 일
 func _place_bottom() -> void:
 	var at := to_view(Vector2(Feel.DRIVE_BOTTOM_LEFT.x, picture.canvas.y + Feel.DRIVE_BOTTOM_LEFT.y))
 	_quest_label.reset_size()
 	_quest_label.position = at - Vector2(0, _quest_label.size.y)
-	_long_label.reset_size()
-	_long_label.position = _quest_label.position - Vector2(0, _long_label.size.y)
 
 
 func set_hud(money: int, star: int, level: int) -> void:
@@ -1034,16 +1032,15 @@ func set_hourly(amount: int) -> void:
 
 
 ## "장거리 배송 중 · N분 N초": count = 나가 있는 장거리 트럭 수 (0 = 숨김), seconds = 가장 빨리 돌아오는 트럭의 남은 초
-func set_long(count: int, seconds: float) -> void:
-	_long_on = count > 0
-	_apply_visibility()
-	if count == 0:
+## U25 장거리 의뢰 줄: on = 의뢰 중, left = 남은 켜 둔 초, bonus = 지금까지 쌓인 배수 몫 (main.gd: LongJob 값)
+func set_long_job(on: bool, left: float, bonus: int) -> void:
+	var text := tr("TOWN_LONG_JOB") % [Fmt.duration(left), Fmt.money(bonus)]
+	if on == _long_on and _long_label.text == text:
 		return
-	var left := ceili(maxf(seconds, 0.0))
-	var text := tr("TOWN_LONG_ONE") % [left / 60, left % 60] if count == 1 else tr("TOWN_LONG_MANY") % [count, left / 60, left % 60]
-	if _long_label.text != text:
-		_long_label.text = text
-		_place_bottom()
+	_long_on = on
+	_long_label.text = text
+	_long_label.reset_size()
+	_apply_visibility()
 
 
 ## 레벨 옆 점 (찍을 능력치 포인트가 남았으면 켬. 물류센터에 가 보라는 표시)
@@ -1073,11 +1070,13 @@ func set_load_buff(laps: int, bonus: float) -> void:
 	_buff_label.text = text
 	_buff_label.reset_size()
 	_apply_visibility()
+	_place_buff()
 
 
-## 보너스 줄: 기름값 줄 아래 (기름값 줄이 없으면 그 자리)
+## 보너스 줄: 기름값 줄 아래 (기름값 줄이 없으면 그 자리), U25 장거리 의뢰 줄은 그 아래
 func _place_buff() -> void:
 	_buff_label.position = _fuel_label.position + Vector2(0, _fuel_label.get_combined_minimum_size().y if _fuel_on else 0.0)
+	_long_label.position = _buff_label.position + Vector2(0, _buff_label.get_combined_minimum_size().y if _buff_on else 0.0)
 
 
 ## "다음 할 일" 한 줄 (글자는 main.gd가 만듦)

@@ -1,7 +1,7 @@
 ## v10c 마을 + 가게 틀 완료 기준 (docs/PROTOTYPE_V10C.md "화면 없는 확인"). 진짜 게임 화면(main.tscn)에 진짜 클릭·키를 넣는다.
 ## ① 가게 5개: 왼쪽 240·오른쪽 240 (Shop.rects 순수 함수 + 실제 자리), 탭 줄이 지시서 표와 같음
 ## ② 흐름: 운전 → 마을 → 가게 5개 각각 → 모든 탭 → [뒤로] → [작게], 그동안 돈이 오름
-## ③ 강화·스페어 사기·큐브 돌리기·랩핑 입히기·능력치 찍기·업그레이드 사기·보조 트럭 사기·노선 바꾸기가 새 틀 버튼으로 같은 결과
+## ③ 강화·스페어 사기·큐브 돌리기·랩핑 입히기·능력치 찍기·업그레이드 사기·보조 트럭 사기가 새 틀 버튼으로 같은 결과 (U25 노선 스위치는 지움)
 ## ④ 2배·3배·5배에서 모든 가게·모든 탭의 메뉴 판·대화창이 캔버스 안 (판 안 스크롤은 허용), 위 버튼과 안 겹침
 ## ⑤ 그림 파일: 가게 배경·NPC·마을 건물마다 파일이 있으면 그림, 없으면 도형. 그림 폴더를 가리면 전부 도형
 ## ⑥ (U9) 가게 5곳 × Enter·Space·클릭: 처음엔 메뉴 판 없음·대화창만 (그림·대화창 가운데) → 용건 멘트 + 메뉴 판, 그림·대화창은 왼쪽 절반으로 미끄러짐.
@@ -88,7 +88,7 @@ func _run() -> void:
 	await _flow()
 	_report("② 운전 → 마을 → 가게 5개 → 모든 탭 → [뒤로] → [작게], 그동안 돈이 오름")
 	await _same_results()
-	_report("③ 강화·스페어·큐브·랩핑·능력치·업그레이드·보조 트럭·노선이 새 틀 버튼으로 같은 결과")
+	_report("③ 강화·스페어·큐브·랩핑·능력치·업그레이드·보조 트럭이 새 틀 버튼으로 같은 결과")
 	await _fits()
 	_report("④ 2배·3배·5배: 모든 가게·모든 탭의 판·대화창이 캔버스 안·제자리, 위 버튼과 안 겹침")
 	await _art_files()
@@ -315,7 +315,7 @@ func _same_results() -> void:
 	_click(d.buy_buttons["warehouse"].get_global_rect().get_center())
 	await _frames(2)
 	_check(Depot.level(s, "warehouse") == lv0 + 1 and s.money == money0 - price, "창고 확장: Lv.%d → %d, 돈 −%d (값 %d)" % [lv0, Depot.level(s, "warehouse"), money0 - s.money, price])
-	# 보조 트럭 사기·노선 바꾸기: 사무실 [트럭·직원]
+	# 보조 트럭 사기: 사무실 [트럭·직원]
 	await _agency()
 	await Walk.open_tab(self, m, "office", "trucks")
 	var o = p.office
@@ -323,11 +323,6 @@ func _same_results() -> void:
 	_click(o.buy_button.get_global_rect().get_center())
 	await _frames(3)
 	_check(s.trucks.size() == trucks0 + 1, "보조 트럭: %d → %d대" % [trucks0, s.trucks.size()])
-	_click(o.route_buttons[0]["city"].get_global_rect().get_center())
-	await _frames(2)
-	_check(Trip.route_mode(s, 0) == "city", "노선: 내 트럭 '%s' (기대 city)" % Trip.route_mode(s, 0))
-	_click(o.route_buttons[0]["auto"].get_global_rect().get_center())
-	await _frames(2)
 	m.suspense_scale = 1.0
 
 

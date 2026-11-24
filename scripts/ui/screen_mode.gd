@@ -9,6 +9,7 @@
 ##   var small_canvas: 작은 창 캔버스 (v11: main이 add_child 전에 넣음. 옆 화면 480x270 / 옛 뒤 화면 180x270)
 ##   small_press / small_motion / small_release: 작은 창 누르기·끌기 (main.gd가 마우스 입력을 넘김)
 ##   open_menu_at_mouse() / signal menu_asked / signal settings_asked (메뉴 "설정") / quit_game()
+##   U25: hold_quit(on) / var quit_held: 켜 두면 창 닫기·quit_game이 안 끄고 main.gd의 WM_CLOSE_REQUEST만 (묻는 창)
 ##   static var settings_path: 설정 파일 위치. 확인 스크립트는 main을 만들기 전에 바꾼다 (진짜 설정을 안 건드리게)
 ## v10d: 초당 프레임 제한 (Engine.max_fps = DesktopWindow.frame_limit: 작은 창 30, 최소화 10, 큰 화면 0. 화면 없는 확인은 headless_fps를 켤 때만),
 ##   var small_on_top / set_small_on_top() ([small] on_top), var big_scale / set_big_scale() / big_scale_choices() / big_scale_now() ([screen] window_scale),
@@ -58,6 +59,7 @@ var small_canvas := Feel.SMALL_CANVAS   ## 작은 창 캔버스 (1배 = 창 크�
 var small_pos: Variant = null   ## 사용자가 옮겨 둔 작은 창 왼쪽 위 (Godot 화면 좌표, Vector2i). 없으면 null = 오른쪽 아래
 var small_on_top := true       ## 작은 창 항상 위 (설정 창에서 끌 수 있음)
 var big_scale := 0             ## 큰 화면 창 모드 크기로 고른 배수 (0 = 안 고름. 쓰는 값은 big_scale_now)
+var quit_held := false         ## U25 끄기를 붙잡음 (hold_quit. main.gd가 장거리 의뢰 중에 켬)
 var hidden := false            ## 창이 최소화됨 (진짜 창만 앎. 가려짐은 Godot 4.6.3이 안 알려 줌)
 
 var tray: TrayIcon             ## 알림 영역 아이콘 (화면 없는 테스트에서는 null)
@@ -367,10 +369,19 @@ static func save_value(section: String, key: String, value: Variant) -> void:
 		push_warning("설정 저장 실패 (오류 %d): %s" % [err, settings_path])
 
 
-## 저장하고 끝내기. main.gd가 WM_CLOSE_REQUEST에서 저장한다.
+## 저장하고 끝내기. main.gd가 WM_CLOSE_REQUEST에서 저장한다 (U25: 끄기를 붙잡았으면 main이 묻는 창만 띄우고 안 끔)
 func quit_game() -> void:
 	get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
-	get_tree().quit()
+	if not quit_held:
+		get_tree().quit()
+
+
+## U25 끄기 붙잡기 (main.gd가 매 프레임: 장거리 의뢰 중). 붙잡으면 창 닫기·메뉴 [끝내기]가 바로 안 끔
+func hold_quit(on: bool) -> void:
+	if quit_held == on:
+		return
+	quit_held = on
+	get_tree().set_auto_accept_quit(not on)
 
 
 ## 작은 창 오른쪽 클릭 (main.gd가 버튼을 뗄 때 부름): 알림 영역 아이콘과 같은 메뉴를 마우스 자리에.

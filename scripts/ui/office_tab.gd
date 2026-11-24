@@ -18,6 +18,9 @@
 ##      1장(라이벌 없음)은 안내 한 줄만. 맨 위(어느 칸에서나) [도시 진출] (Company.can_advance) → 누르면 확인 칸 (세금 지금 → 다음 장, 새 라이벌 N곳, 보조 트럭 N대까지 =
 ##      balance tax_rates·chapters 그대로) → [진출하기] = advance_pressed → main.gd → Company.advance. 보조 트럭을 더 못 사면 이유 = Company.helper_lock.
 ##      3장 노선 스위치 이름은 "도시" (Trip.route_id가 "downtown")
+## v11 U25: 노선 스위치(v7b·v9c) 지움 → 내 트럭 줄 아래 "장거리 의뢰: 다음 전화를 기다리는 중 / 진행 중 · 1:02:05 남음" 한 줄 (LongJob.active·left_seconds,
+##      잠겼으면 "장거리 의뢰는 엔진 +N부터"). 의뢰 중(LongJob.blocks_advance) [도시 진출] → advance_blocked (main.gd가 "의뢰가 실패합니다…" 묻는 창,
+##      [계속]이면 main.gd가 advance_box를 엶 → [진출하기]에서 실패 처리)
 extends VBoxContainer
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -25,19 +28,15 @@ const Company = preload("res://scripts/core/company.gd")
 const Contract = preload("res://scripts/core/contract.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
+const LongJob = preload("res://scripts/core/long_job.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Town = preload("res://scripts/ui/town.gd")
 
-## 스위치 순서와 이름 번역 키 (auto = 바퀴마다 더 버는 쪽)
-const ROUTES := ["auto", "city", "long"]
-const ROUTE_NAMES := { "auto": "OFFICE_ROUTE_AUTO", "city": "ROUTE_CITY", "long": "ROUTE_LONG" }
-const DOWNTOWN := "downtown"   ## U20 3장 장 id (스위치 "city" 칸 이름이 "도시")
-
 signal buy_pressed   ## [보조 트럭 사기]
-signal route_pressed(i: int, id: String)   ## [자동] / [시내] / [장거리] (i = 트럭 번호, 0 = 내 트럭)
 signal advance_pressed   ## U20 [도시 진출] → 확인 칸 [진출하기]
+signal advance_blocked   ## U25 장거리 의뢰 중에 [도시 진출] (확인 칸 대신 main.gd 묻는 창)
 
 enum Page { TRUCKS, RANK, BOOKS }   ## shop.gd 사무실 탭 순서와 같음
 ## 잠긴 순위표 줄 (위가 큰 무대): 번역 키, 그 장 번호 (U20: 지금 장보다 위만 보임)
@@ -53,9 +52,7 @@ var _advance_info: Label         ## "세금 3% → 5% · 새 라이벌 8곳 · �
 var buy_button: Button
 var truck_lines: Array[Label] = []   ## 보조 트럭 줄 (2호차부터)
 var mine_line: Label                 ## 내 트럭 줄 (맨 위)
-var route_buttons: Array[Dictionary] = []   ## 트럭 번호 → { "auto": Button, "city": Button, "long": Button }
-var route_incomes: Array[Label] = []   ## 트럭 번호 → "시간당 시내 N원 · 장거리 M원"
-var route_notes: Array[Label] = []   ## 트럭 번호 → "다음 바퀴부터 …" / "장거리는 엔진 +N부터" (없으면 숨김)
+var long_line: Label                 ## U25 내 트럭 줄 아래 "장거리 의뢰: …"
 var locked_rows: Array[Label] = []   ## 잠긴 줄 3개
 var rank_rows: Array[Label] = []     ## 시내 순위표 줄 (위가 1위. 라이벌 수 + 1)
 var tax_rows: Array[Label] = []      ## 세율표 줄 (단계 순서)
@@ -77,14 +74,19 @@ var _contract_next: Label   ## "다음 계약까지 회사 평판 N" / "기업 �
 var _tax_list: VBoxContainer
 var _scale := 1.0
 var _font_sizes := {}     ## 글자 → 배수 곱하기 전 크기
-var _blocks: Array[BoxContainer] = []   ## 트럭 칸·스위치 줄 (간격을 배수에 맞춤)
+var _blocks: Array[BoxContainer] = []   ## 확인 칸 (간격을 배수에 맞춤)
+var _job_blocks := false   ## U25 장거리 의뢰 중 (LongJob.blocks_advance, refresh)
 
 
 func _ready() -> void:
 	# U20 [도시 진출] + 확인 칸 (어느 칸에서나 맨 위)
 	advance_button = _button(self, "")
 	advance_button.add_theme_color_override("font_color", Feel.COLOR_RANK_FIRST)
-	advance_button.pressed.connect(func(): advance_box.visible = not advance_box.visible)
+	advance_button.pressed.connect(func():
+		if _job_blocks and not advance_box.visible:
+			advance_blocked.emit()
+		else:
+			advance_box.visible = not advance_box.visible)
 	advance_box = VBoxContainer.new()
 	advance_box.visible = false
 	add_child(advance_box)
@@ -110,6 +112,8 @@ func _ready() -> void:
 	var trucks: VBoxContainer = _pages[Page.TRUCKS]
 	_truck_list = VBoxContainer.new()
 	trucks.add_child(_truck_list)
+	mine_line = _truck_line()
+	long_line = _label(_truck_list, Feel.PANEL_SMALL_SIZE, Feel.COLOR_LONG)
 	_no_helper = _label(trucks, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
 	buy_button = _button(trucks, "")
 	buy_button.pressed.connect(func(): buy_pressed.emit())
@@ -193,17 +197,20 @@ func refresh(b: Balance, s: GameState) -> void:
 
 func _refresh_trucks(b: Balance, s: GameState) -> void:
 	var n := Company.helper_count(s)
-	while route_buttons.size() < n + 1:
-		_add_truck_block()
-	for i in route_buttons.size():   # 트럭 번호 i (0 = 내 트럭, 보조 트럭 줄 = truck_lines[i − 1], 이름 "(i + 1)호차")
-		var shown := i <= n
-		route_notes[i].get_parent().visible = shown
-		if not shown:
-			continue
+	while truck_lines.size() < n:
+		truck_lines.append(_truck_line())
+	for i in truck_lines.size() + 1:   # 트럭 번호 i (0 = 내 트럭, 보조 트럭 줄 = truck_lines[i − 1], 이름 "(i + 1)호차")
 		var line := mine_line if i == 0 else truck_lines[i - 1]
-		line.text = tr("OFFICE_TRUCK_LINE") % [tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1), s.truck(i).star,
-				Fmt.money(int(Trip.hourly_income(b, s, i)))]
-		_refresh_route(b, s, i)
+		line.visible = i <= n
+		if i <= n:
+			line.text = tr("OFFICE_TRUCK_LINE") % [tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1), s.truck(i).star,
+					Fmt.money(int(Trip.hourly_income(b, s, i)))]
+	if not LongJob.unlocked(b, s):
+		long_line.text = tr("OFFICE_LONG_LOCKED") % b.routes["long"].get("unlock_star", 0)
+	elif LongJob.active(s):
+		long_line.text = tr("OFFICE_LONG_ACTIVE") % Fmt.duration(LongJob.left_seconds(s, b))
+	else:
+		long_line.text = tr("OFFICE_LONG_WAIT")
 	_no_helper.visible = n == 0
 	var price := Company.helper_price(b, s)
 	buy_button.visible = price >= 0
@@ -218,62 +225,17 @@ func _refresh_trucks(b: Balance, s: GameState) -> void:
 	_buy_note.visible = price < 0 or s.money < price
 
 
-## 트럭 i의 스위치: 고른 쪽 눌림, 더 버는 노선 "· 추천", 두 노선 시간당, 장거리 잠김이면 꺼짐 + 안내, 바꾼 노선이 다음 바퀴부터면 안내
-func _refresh_route(b: Balance, s: GameState, i: int) -> void:
-	var mode := Trip.route_mode(s, i)
-	var best := Trip.best_route(b, s, i)
-	var downtown := Company.chapter_id(b, s) == DOWNTOWN   # U20: 3장은 "city" 칸 = 도시
-	for id: String in ROUTES:
-		var btn: Button = route_buttons[i][id]
-		var name := tr("ROUTE_DOWNTOWN") if downtown and id == "city" else tr(ROUTE_NAMES[id])
-		btn.text = tr("OFFICE_ROUTE_BEST") % name if id == best else name
-		btn.set_pressed_no_signal(id == mode)
-	route_incomes[i].text = tr("OFFICE_ROUTE_INCOME_DOWNTOWN" if downtown else "OFFICE_ROUTE_INCOME") % [Fmt.money(int(Trip.route_income(b, s, i, "city"))), Fmt.money(int(Trip.route_income(b, s, i, "long")))]
-	var open := Trip.can_long(b, s, i)
-	route_buttons[i]["long"].disabled = not open
-	var note := route_notes[i]
-	var next := Trip.route(s, i)
-	var pending := (next == "long") != (Trip.route_id(s, i, b) == "long")   # 바꿨는데 이번 바퀴는 아직 예전 노선 (U20: 시내 쪽 id는 장마다 달라 장거리인가만 봄)
-	if pending:
-		note.text = tr("OFFICE_ROUTE_NEXT") % (tr("ROUTE_DOWNTOWN") if downtown and next == "city" else tr(ROUTE_NAMES[next]))
-	elif not open:
-		note.text = tr("OFFICE_ROUTE_LOCKED") % b.routes["long"].get("unlock_star", 0)
-	note.visible = pending or not open
-
-
-## 트럭 하나의 칸: 줄 + 스위치 세 개 + 시간당 한 줄 + 안내 한 줄 (트럭 번호 = 만든 순서)
-func _add_truck_block() -> void:
-	var i := route_buttons.size()
-	var block := VBoxContainer.new()
-	_truck_list.add_child(block)
-	var l := _label(block, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+## 트럭 줄 하나 (만든 순서 = 트럭 번호)
+func _truck_line() -> Label:
+	var l := _label(_truck_list, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 산 순간 커질 기준점
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	if i == 0:
-		mine_line = l
-	else:
-		truck_lines.append(l)
-	var row := HBoxContainer.new()
-	block.add_child(row)
-	var pair := {}
-	for id: String in ROUTES:
-		var btn := _button(row, "", Feel.PANEL_TEXT_SIZE)
-		btn.toggle_mode = true   # 눌림 = 고른 노선 (refresh가 상태에 맞춤)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.add_theme_color_override("font_pressed_color", Feel.COLOR_STAR)
-		btn.add_theme_color_override("font_hover_pressed_color", Feel.COLOR_STAR)
-		btn.pressed.connect(func(): route_pressed.emit(i, id))
-		pair[id] = btn
-	route_buttons.append(pair)
-	route_incomes.append(_label(block, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM))
-	route_notes.append(_label(block, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM))
-	_blocks.append(block)
-	_blocks.append(row)
-	set_ui_scale(_scale)
+	return l
 
 
 ## U20 [도시 진출]: can_advance일 때만. 확인 칸 글 = 세금 지금 장 → 다음 장 (balance tax_rates), 다음 장 라이벌 수·보조 트럭 수 (balance chapters)
 func _refresh_advance(b: Balance, s: GameState) -> void:
+	_job_blocks = LongJob.blocks_advance(s)
 	advance_button.visible = Company.can_advance(b, s)
 	advance_box.visible = advance_box.visible and advance_button.visible
 	if not advance_box.visible:
