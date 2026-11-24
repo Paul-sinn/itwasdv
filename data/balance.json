@@ -297,13 +297,13 @@
     { "id": "found_agency", "kind": "agency", "target": 1, "xp": 1000, "money": 5000000 },
     { "id": "first_helper", "kind": "helpers", "target": 1, "xp": 800, "money": 3000000 },
     { "id": "tire_first", "kind": "part_rolled", "target": 1, "part": "tire", "xp": 600, "money": 2000000 },
-    { "id": "long_first", "kind": "long_jobs", "target": 1, "xp": 800, "money": 3000000 },
     { "id": "turbo_first", "kind": "part_rolled", "target": 1, "part": "turbo", "xp": 600, "money": 2000000 },
     { "id": "contract_first", "kind": "contracts", "target": 1, "xp": 1000, "money": 5000000 },
     { "id": "suburb_rank3", "kind": "rank", "part": "suburb", "target": 3, "xp": 1000, "money": 5000000 },
     { "id": "suburb_first", "kind": "rank", "part": "suburb", "target": 5, "xp": 1200, "money": 10000000 },
     { "id": "go_downtown", "kind": "chapter", "target": 3, "xp": 1000, "money": 10000000 },
     { "id": "downtown_rank5", "kind": "rank", "part": "downtown", "target": 4, "xp": 1500, "money": 20000000 },
-    { "id": "downtown_first", "kind": "rank", "part": "downtown", "target": 8, "xp": 2000, "money": 30000000 }
+    { "id": "downtown_first", "kind": "rank", "part": "downtown", "target": 8, "xp": 2000, "money": 30000000 },
+    { "id": "long_first", "kind": "long_jobs", "target": 1, "xp": 800, "money": 3000000 }
   ]
 }
