@@ -1,5 +1,5 @@
 {
-  "version": "0.34",
+  "version": "0.35",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -137,10 +137,10 @@
     "chapters": [
       { "id": "rural", "stage": "solo", "route": "town", "helpers": 0, "rivals": [] },
       { "id": "suburb", "stage": "agency", "route": "city", "helpers": 1,
-        "rivals": [16970000, 22630000, 27160000, 32060000, 37720000], "rival_trucks": [1, 1, 1, 2, 2],
+        "rivals": [24610000, 32810000, 39380000, 46490000, 54690000], "rival_trucks": [1, 1, 1, 2, 2],
         "rival_names": ["RIVAL_SUBURB_0", "RIVAL_SUBURB_1", "RIVAL_SUBURB_2", "RIVAL_SUBURB_3", "RIVAL_SUBURB_4"] },
       { "id": "downtown", "stage": "regional", "route": "downtown", "helpers": 4,
-        "rivals": [42510000, 47920000, 53330000, 58740000, 64150000, 68790000, 73430000, 77290000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
+        "rivals": [70140000, 79070000, 87990000, 96920000, 105850000, 113500000, 121160000, 127530000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
         "rival_names": ["RIVAL_DOWNTOWN_0", "RIVAL_DOWNTOWN_1", "RIVAL_DOWNTOWN_2", "RIVAL_DOWNTOWN_3", "RIVAL_DOWNTOWN_4", "RIVAL_DOWNTOWN_5",
           "RIVAL_DOWNTOWN_6", "RIVAL_DOWNTOWN_7"] }
     ],
@@ -240,7 +240,7 @@
         "weight": 10,
         "values": [0.035, 0.055, 0.09, 0.14, 0.22]
       },
-      "fare_all": { "kind": "own", "weight": 10, "values": [0.015, 0.02, 0.035, 0.05, 0.075] },
+      "fare_all": { "kind": "own", "weight": 10, "values": [0.025, 0.035, 0.055, 0.09, 0.13] },
       "downtown_fare": { "kind": "common", "route": "downtown", "after": "regional", "weight": 10, "values": [0.01, 0.015, 0.02, 0.035, 0.05] },
       "return_box": { "kind": "own", "needs": "boxes", "weight": 10, "values": [0.05, 0.08, 0.12, 0.2, 0.3] },
       "lost_find": { "kind": "own", "needs": "boxes", "weight": 10, "values": [0.05, 0.08, 0.12, 0.2, 0.3] },
