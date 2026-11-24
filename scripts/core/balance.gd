@@ -112,7 +112,10 @@ var box_first: Dictionary = {}  ## 새 게임 첫 갈색 { "parcels": 내 트럭
 ##   잡동사니·랩핑은 이미 있거나 없을 때 그 돈) }] }. 상자 하나에 내용 하나
 var box_kinds: Dictionary = {}
 var box_lost: Dictionary = {}   ## 분실물 { "per_hour", "return_minutes": 돌려주면 시간당 × 분, "return_xp": 경험치, "items": PackedStringArray }
-var box_junk: PackedStringArray ## 도감 잡동사니 id
+var box_junk: PackedStringArray ## 도감 잡동사니 id (v11 C22 택배 도감 물건 20종)
+## v11 C22 택배 도감 { "steps": [1, 5, 10, 30] 단계마다 모을 수 (오름차순), "drop_per_step": 앞 단계(맥스 말고) 하나마다 상자 드롭률 +,
+##   "gold_per_max": 맥스 단계 하나마다 황금 상자 무게 +, "sets": [ { "step": 1~단계 수 (20종 전부 이 단계), "reward": 보상 id } ] } [초안]
+var box_book_rule: Dictionary = {}
 var box_wraps: PackedStringArray ## 상자에서 나오는 랩핑 id (json wraps에 있는 것. 비었거나 다 가졌으면 돈)
 ## v11 C17 의뢰 목록 (json 순서) [{ "id": 지역 id, "hours": 켜 둔 시간, "mult": 수익 배수, "weight": 뽑힐 무게 }]. 전화마다 무게로 하나
 var long_jobs: Array = []
@@ -330,6 +333,9 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.box_lost = { "per_hour": float(bx["lost"]["per_hour"]), "return_minutes": float(bx["lost"]["return_minutes"]),
 			"return_xp": int(bx["lost"]["return_xp"]), "items": PackedStringArray(bx["lost"]["items"]) }
 	b.box_junk = PackedStringArray(bx["junk"])
+	var bk: Dictionary = bx["book"]
+	b.box_book_rule = { "steps": PackedInt64Array(bk["steps"]), "drop_per_step": float(bk["drop_per_step"]), "gold_per_max": float(bk["gold_per_max"]),
+			"sets": bk["sets"].map(func(x): return { "step": int(x["step"]), "reward": str(x["reward"]) }) }
 	b.box_wraps = PackedStringArray(bx["wraps"])
 	var mg: Dictionary = d["minigame"]
 	b.mini_load_w = int(mg["load"]["w"])
@@ -1244,6 +1250,28 @@ static func _check_box(d: Dictionary, errs: PackedStringArray) -> void:
 		_check_number(lost, "box.lost", "return_xp", errs, "0 이상의 정수여야 함", whole)
 		_check_ids(lost.get("items"), "box.lost.items", errs, false)
 	_check_ids(bx.get("junk"), "box.junk", errs, false)
+	var bk = bx.get("book")   # v11 C22 택배 도감
+	if typeof(bk) != TYPE_DICTIONARY:
+		errs.append("box.book 이 없거나 { } 묶음이 아님")
+	else:
+		var steps = bk.get("steps")
+		var ok_steps: bool = typeof(steps) == TYPE_ARRAY and not steps.is_empty()
+		for k in (steps.size() if ok_steps else 0):
+			var v = steps[k]
+			ok_steps = ok_steps and _is_number(v) and v >= 1.0 and v == floorf(v) and (k == 0 or v > steps[k - 1])
+		if not ok_steps:
+			errs.append("box.book.steps = %s (1 이상 정수, 오름차순)" % [steps])
+		_check_number(bk, "box.book", "drop_per_step", errs, "0 이상이어야 함", nonneg)
+		_check_number(bk, "box.book", "gold_per_max", errs, "0 이상이어야 함", nonneg)
+		var sets = bk.get("sets")
+		if typeof(sets) != TYPE_ARRAY:
+			errs.append("box.book.sets 가 [ ] 목록이 아님")
+		else:
+			for k in sets.size():
+				var x = sets[k]
+				if typeof(x) != TYPE_DICTIONARY or not _is_number(x.get("step")) or x["step"] < 1 or x["step"] != floorf(x["step"]) \
+						or (ok_steps and x["step"] > steps.size()) or typeof(x.get("reward")) != TYPE_STRING or x["reward"] == "":
+					errs.append("box.book.sets[%d] = %s (step 1~단계 수 정수, reward 비지 않은 글자)" % [k, x])
 	if _check_ids(bx.get("wraps"), "box.wraps", errs, true):
 		var known: Array = d["wraps"].map(func(x): return x.get("id") if typeof(x) == TYPE_DICTIONARY else null)
 		for id in bx["wraps"]:

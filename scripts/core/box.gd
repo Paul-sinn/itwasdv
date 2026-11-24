@@ -77,6 +77,68 @@ static func apply_offline(state: GameState, b: Balance, seconds: float, rng: Ran
 	return out
 
 
+## v11 C22 택배 도감: 물건(box.junk 20종)마다 [ { "id", "count": 모은 수, "step": 닿은 단계 0~4 (box.book.steps), "next": 다음 단계 수 (맥스면 0) } ].
+## 단계에 닿으면 알림 { "type": "book_step", "id", "step" }, 20종 전부가 세트 단계에 닿으면 { "type": "book_set", "step" } (규칙은 C22 ①)
+static func book(state: GameState, b: Balance) -> Array:
+	var steps: PackedInt64Array = b.box_book_rule["steps"]
+	return Array(b.box_junk).map(func(id):
+		var n: int = state.box_book.get(id, 0)
+		var st := _book_step(b, n)
+		return { "id": id, "count": n, "step": st, "next": steps[st] if st < steps.size() else 0 })
+
+
+## v11 C22 도감 보너스 { "drop": 상자 드롭률 배수 (1 + 앞 단계 수 × drop_per_step), "gold": 황금 상자 무게 배수 (1 + 맥스 수 × gold_per_max) }
+static func book_bonus(state: GameState, b: Balance) -> Dictionary:
+	var top: int = b.box_book_rule["steps"].size()
+	var low := 0
+	var full := 0
+	for id in b.box_junk:
+		var st := _book_step(b, state.box_book.get(id, 0))
+		low += mini(st, top - 1)
+		full += 1 if st == top else 0
+	return { "drop": 1.0 + low * b.box_book_rule["drop_per_step"], "gold": 1.0 + full * b.box_book_rule["gold_per_max"] }
+
+
+## v11 C22 세트 보상 [ { "step", "done": 20종 전부 그 단계에 닿았나, "reward": 보상 id } ] (json box.book.sets 순서)
+static func book_sets(state: GameState, b: Balance) -> Array:
+	var low := _book_min(state, b)
+	return b.box_book_rule["sets"].map(func(x): return { "step": x["step"], "done": low >= x["step"], "reward": x["reward"] })
+
+
+## 모은 수 n이 닿은 단계 0~단계 수 (box.book.steps 중 n 이하인 것 수)
+static func _book_step(b: Balance, n: int) -> int:
+	var st := 0
+	for need in b.box_book_rule["steps"]:
+		st += 1 if n >= need else 0
+	return st
+
+
+## 물건 전부 중 가장 낮은 단계 (세트 판정)
+static func _book_min(state: GameState, b: Balance) -> int:
+	var low: int = b.box_book_rule["steps"].size()
+	for id in b.box_junk:
+		low = mini(low, _book_step(b, state.box_book.get(id, 0)))
+	return low
+
+
+## 물건 id 하나를 도감에 (맥스 전이면 +1 → true, 단계·세트 알림). 맥스면 false (부른 쪽이 돈으로)
+static func _book_add(state: GameState, b: Balance, id: String) -> bool:
+	var n: int = state.box_book.get(id, 0)
+	var steps: PackedInt64Array = b.box_book_rule["steps"]
+	if n >= steps[steps.size() - 1]:
+		return false
+	var before := _book_min(state, b)
+	state.box_book[id] = n + 1
+	var st := _book_step(b, n + 1)
+	if st > _book_step(b, n):
+		state.add_event({ "type": "book_step", "id": id, "step": st })
+	var after := _book_min(state, b)
+	for x: Dictionary in b.box_book_rule["sets"]:
+		if before < x["step"] and x["step"] <= after:
+			state.add_event({ "type": "book_set", "step": x["step"] })
+	return true
+
+
 ## v11 C21 인벤토리 칸 (들어온 순서, 왼쪽 위부터): [ { "kind": "brown"|"blue"|"gold", "id": "" } …, 기다리는 분실물이 있으면 맨 끝 { "kind": "lost", "id" } ].
 ## 분실물은 하나씩이라 들어온 자리를 따로 안 둠 (늘 상자들 뒤)
 static func list(state: GameState) -> Array:
@@ -157,7 +219,7 @@ static func tickets(state: GameState) -> int:
 	return state.box_tickets
 
 
-## 오는 빈도 배수 (모든 트럭 큐브 줄 합): 갈색 × (1 + return_box), 분실물 × (1 + lost_find), treasure 줄이 있으면 황금 말고 × 2
+## 오는 빈도 배수: 상자(갈색·파랑·황금) × 도감 drop (황금은 × 도감 gold도, v11 C22) × 큐브 줄 (모든 트럭 합): 갈색 × (1 + return_box), 분실물 × (1 + lost_find), treasure 줄이 있으면 황금 말고 × 2
 static func _mult(b: Balance, state: GameState, kind: String) -> float:
 	var sum := func(op: String) -> float:
 		var v := 0.0
@@ -165,10 +227,13 @@ static func _mult(b: Balance, state: GameState, kind: String) -> float:
 			v += Setting.total(b, t, op)
 		return v
 	var m := 1.0
+	if kind != "lost":   # v11 C22 도감 보너스: 상자 드롭률 (분실물은 상자가 아님), 황금 무게
+		var bonus := book_bonus(state, b)
+		m = bonus["drop"] * (bonus["gold"] if kind == "gold" else 1.0)
 	if kind == "brown":
-		m += sum.call("return_box")
+		m *= 1.0 + sum.call("return_box")
 	elif kind == "lost":
-		m += sum.call("lost_find")
+		m *= 1.0 + sum.call("lost_find")
 	if kind != "gold" and sum.call("treasure") >= 1.0:
 		m *= 2.0
 	return m
@@ -236,9 +301,8 @@ static func _roll_item(state: GameState, b: Balance, it: Dictionary, rng: Random
 			return _give(state, "money", _money(b, state, it["minutes"], rng), "")
 		"junk":
 			var id: String = b.box_junk[mini(floori(Enhance.random01(rng) * b.box_junk.size()), b.box_junk.size() - 1)]
-			if state.box_book.has(id):
+			if not _book_add(state, b, id):   # v11 C22 맥스(30개)를 넘긴 것만 돈
 				return _give(state, "money", _money(b, state, it["minutes"], rng), id)
-			state.box_book.append(id)
 			return { "type": "junk", "amount": 1, "id": id }
 		"wrap":
 			var free := Array(b.box_wraps).filter(func(w): return not state.wraps.has(w))
