@@ -101,6 +101,20 @@ var long_every_max_hours: float ## 최대 (그 사이 고르게)
 var long_ring_seconds: float    ## 전화가 울리는 시간 (초). 이 안에 받아야 함
 var long_hours: float           ## 받으면 내 트럭이 장거리로 묶이는 켜 둔 시간
 var long_income_mult: float     ## 그동안 내 트럭 시간당 수익 = 주 노선 × 이것
+# --- box (택배 보관함 v11 C18, box.gd) [초안] ---
+const BOX_KINDS := ["brown", "blue", "gold"]   ## 갈색(반송) / 파란 테이프(희귀) / 황금
+const BOX_ITEMS := ["money", "junk", "ticket", "spare", "wrap", "master_call"]   ## 상자 안 내용 종류
+var box_cap: int                ## 보관함 한도 (넘치면 가장 오래된 갈색부터 열어 돈으로)
+var box_first: Dictionary = {}  ## 새 게임 첫 갈색 { "parcels": 내 트럭 배송 이 수에, "tickets": 무료권, "minutes": 돈 = 시간당 × 분 }
+## 종류 → { "per_hour": 배송 1시간(켜 둔 1시간 = 1, 꺼 둔 1시간 = 야간팀 비율)에 오는 평균 수,
+##   "items": [{ "type": BOX_ITEMS, "weight": 뽑힐 무게, "amount": [최소, 최대] (무료권·스페어·호출권 수), "minutes": [최소, 최대] (돈 = 시간당 × 분,
+##   잡동사니·랩핑은 이미 있거나 없을 때 그 돈) }] }. 상자 하나에 내용 하나
+var box_kinds: Dictionary = {}
+var box_lost: Dictionary = {}   ## 분실물 { "per_hour", "return_minutes": 돌려주면 시간당 × 분, "return_xp": 경험치, "items": PackedStringArray }
+var box_junk: PackedStringArray ## 도감 잡동사니 id
+var box_wraps: PackedStringArray ## 상자에서 나오는 랩핑 id (json wraps에 있는 것. 비었거나 다 가졌으면 돈)
+## v11 C17 의뢰 목록 (json 순서) [{ "id": 지역 id, "hours": 켜 둔 시간, "mult": 수익 배수, "weight": 뽑힐 무게 }]. 전화마다 무게로 하나
+var long_jobs: Array = []
 
 # --- minigame (미니게임 v11 C7: minigame.gd. 숫자는 [초안]) ---
 var mini_load_w: int                    ## 짐 싣기 판 가로 칸
@@ -299,6 +313,23 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.long_ring_seconds = float(lj["ring_minutes"]) * 60.0
 	b.long_hours = float(lj["hours"])
 	b.long_income_mult = float(lj["income_mult"])
+	for j: Dictionary in lj["jobs"]:
+		b.long_jobs.append({ "id": str(j["id"]), "hours": float(j["hours"]), "mult": float(j["mult"]), "weight": float(j["weight"]) })
+	var bx: Dictionary = d["box"]
+	b.box_cap = int(bx["cap"])
+	b.box_first = { "parcels": int(bx["first"]["parcels"]), "tickets": int(bx["first"]["tickets"]), "minutes": float(bx["first"]["minutes"]) }
+	for k: String in BOX_KINDS:
+		var items := []
+		for it: Dictionary in bx["kinds"][k]["items"]:
+			var am: Array = it.get("amount", [0, 0])
+			var mi: Array = it.get("minutes", [0, 0])
+			items.append({ "type": str(it["type"]), "weight": float(it["weight"]), "amount": [int(am[0]), int(am[1])],
+					"minutes": [float(mi[0]), float(mi[1])] })
+		b.box_kinds[k] = { "per_hour": float(bx["kinds"][k]["per_hour"]), "items": items }
+	b.box_lost = { "per_hour": float(bx["lost"]["per_hour"]), "return_minutes": float(bx["lost"]["return_minutes"]),
+			"return_xp": int(bx["lost"]["return_xp"]), "items": PackedStringArray(bx["lost"]["items"]) }
+	b.box_junk = PackedStringArray(bx["junk"])
+	b.box_wraps = PackedStringArray(bx["wraps"])
 	var mg: Dictionary = d["minigame"]
 	b.mini_load_w = int(mg["load"]["w"])
 	b.mini_load_h = int(mg["load"]["h"])
@@ -432,7 +463,7 @@ static func validate(d: Dictionary) -> PackedStringArray:
 	for pair in [["trip", trip], ["engine", engine], ["offline", offline], ["setting", setting], ["driver", driver], ["depot", depot],
 			["abilities", abilities], ["special", d.get("special")], ["rush", d.get("rush")], ["long_job", d.get("long_job")], ["weekly", d.get("weekly")],
 			["master", d.get("master")], ["company", d.get("company")], ["visitors", d.get("visitors")], ["routes", d.get("routes")],
-			["contracts", d.get("contracts")], ["minigame", d.get("minigame")]]:
+			["contracts", d.get("contracts")], ["minigame", d.get("minigame")], ["box", d.get("box")]]:
 		if typeof(pair[1]) != TYPE_DICTIONARY:
 			errs.append("\"%s\" 묶음이 없음" % pair[0])
 	if typeof(d.get("quests")) != TYPE_ARRAY or d["quests"].is_empty():
@@ -674,6 +705,29 @@ static func _validate_v6b(d: Dictionary, max_star: int, errs: PackedStringArray)
 	_check_number(lj, "long_job", "ring_minutes", errs, "0보다 커야 함", func(v): return v > 0.0)
 	_check_number(lj, "long_job", "hours", errs, "0보다 커야 함", func(v): return v > 0.0)
 	_check_number(lj, "long_job", "income_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
+	var jobs = lj.get("jobs")   # v11 C17 의뢰 목록
+	if typeof(jobs) != TYPE_ARRAY or jobs.is_empty():
+		errs.append("long_job.jobs 가 없거나 의뢰 1개 이상의 [ ] 목록이 아님")
+	else:
+		var ids := {}
+		var total := 0.0
+		for k in jobs.size():
+			var where := "long_job.jobs[%d]" % k
+			var j = jobs[k]
+			if typeof(j) != TYPE_DICTIONARY:
+				errs.append("%s 가 { } 묶음이 아님" % where)
+				continue
+			if typeof(j.get("id")) != TYPE_STRING or j["id"] == "" or ids.has(j["id"]):
+				errs.append("%s.id = %s (비지 않은 글자, 겹치지 않게)" % [where, j.get("id")])
+			else:
+				ids[j["id"]] = true
+			_check_number(j, where, "hours", errs, "0보다 커야 함", func(v): return v > 0.0)
+			_check_number(j, where, "mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
+			if _check_number(j, where, "weight", errs, "0 이상이어야 함", func(v): return v >= 0.0):
+				total += float(j["weight"])
+		if total <= 0.0:
+			errs.append("long_job.jobs 무게 합이 0 (뽑을 의뢰가 없음)")
+	_check_box(d, errs)
 	var weekly: Dictionary = d["weekly"]
 	_check_number(weekly, "weekly", "target_parcels", errs, "1 이상의 정수여야 함", func(v): return v >= 1.0 and v == floorf(v))
 	_check_number(weekly, "weekly", "xp", errs, "0 이상의 정수여야 함", whole)
@@ -1134,6 +1188,75 @@ static func _check_not_decreasing(list: Array, where: String, errs: PackedString
 	for i in range(1, list.size()):
 		if float(list[i]) < float(list[i - 1]):
 			errs.append("%s[%d] = %s (앞 등급 %s보다 작음. 등급이 오를수록 줄면 안 됨)" % [where, i, list[i], list[i - 1]])
+
+
+## v11 C18 택배 보관함 묶음 검사 (한도·첫 상자·종류 3개와 내용·분실물·잡동사니·랩핑 id)
+static func _check_box(d: Dictionary, errs: PackedStringArray) -> void:
+	var bx: Dictionary = d["box"]
+	var nonneg := func(v): return v >= 0.0
+	var whole := func(v): return v >= 0.0 and v == floorf(v)
+	_check_number(bx, "box", "cap", errs, "1 이상의 정수여야 함", func(v): return v >= 1.0 and v == floorf(v))
+	var first = bx.get("first")
+	if typeof(first) != TYPE_DICTIONARY:
+		errs.append("box.first 가 없거나 { } 묶음이 아님")
+	else:
+		for key in ["parcels", "tickets"]:
+			_check_number(first, "box.first", key, errs, "0 이상의 정수여야 함", whole)
+		_check_number(first, "box.first", "minutes", errs, "0 이상이어야 함", nonneg)
+	var kinds = bx.get("kinds")
+	if typeof(kinds) != TYPE_DICTIONARY or kinds.size() != BOX_KINDS.size() or not BOX_KINDS.all(func(k): return kinds.has(k)):
+		errs.append("box.kinds 가 %s 묶음이 아님" % "/".join(BOX_KINDS))
+	else:
+		for k: String in BOX_KINDS:
+			var where := "box.kinds." + k
+			var kd = kinds[k]
+			if typeof(kd) != TYPE_DICTIONARY or typeof(kd.get("items")) != TYPE_ARRAY or kd["items"].is_empty():
+				errs.append("%s 가 { per_hour, items [ ] } 묶음이 아님" % where)
+				continue
+			_check_number(kd, where, "per_hour", errs, "0 이상이어야 함", nonneg)
+			var total := 0.0
+			for n in kd["items"].size():
+				var it = kd["items"][n]
+				var w := "%s.items[%d]" % [where, n]
+				if typeof(it) != TYPE_DICTIONARY or not BOX_ITEMS.has(it.get("type")):
+					errs.append("%s.type = %s (%s 중 하나여야 함)" % [w, it.get("type") if typeof(it) == TYPE_DICTIONARY else it, "/".join(BOX_ITEMS)])
+					continue
+				if _check_number(it, w, "weight", errs, "0 이상이어야 함", nonneg):
+					total += float(it["weight"])
+				var key := "minutes" if it["type"] in ["money", "junk", "wrap"] else "amount"
+				if _check_list(it, w, key, 2, "[최소, 최대] 2개여야 함", errs, "0 이상%s이어야 함" % ("" if key == "minutes" else "의 정수"),
+						nonneg if key == "minutes" else whole) and float(it[key][1]) < float(it[key][0]):
+					errs.append("%s.%s = %s (최대가 최소 이상이어야 함)" % [w, key, it[key]])
+			if total <= 0.0:
+				errs.append("%s.items 무게 합이 0 (뽑을 내용이 없음)" % where)
+	var lost = bx.get("lost")
+	if typeof(lost) != TYPE_DICTIONARY:
+		errs.append("box.lost 가 없거나 { } 묶음이 아님")
+	else:
+		_check_number(lost, "box.lost", "per_hour", errs, "0 이상이어야 함", nonneg)
+		_check_number(lost, "box.lost", "return_minutes", errs, "0 이상이어야 함", nonneg)
+		_check_number(lost, "box.lost", "return_xp", errs, "0 이상의 정수여야 함", whole)
+		_check_ids(lost.get("items"), "box.lost.items", errs, false)
+	_check_ids(bx.get("junk"), "box.junk", errs, false)
+	if _check_ids(bx.get("wraps"), "box.wraps", errs, true):
+		var known: Array = d["wraps"].map(func(x): return x.get("id") if typeof(x) == TYPE_DICTIONARY else null)
+		for id in bx["wraps"]:
+			if not known.has(id):
+				errs.append("box.wraps 의 %s 가 wraps 에 없음" % id)
+
+
+## 글자 id 목록 검사 (비지 않은 글자, 겹치지 않게. empty_ok면 빈 목록도 됨). 맞으면 true
+static func _check_ids(list, where: String, errs: PackedStringArray, empty_ok: bool) -> bool:
+	if typeof(list) != TYPE_ARRAY or (list.is_empty() and not empty_ok):
+		errs.append("%s 가 없거나 id 1개 이상의 [ ] 목록이 아님" % where)
+		return false
+	var seen := {}
+	for id in list:
+		if typeof(id) != TYPE_STRING or id == "" or seen.has(id):
+			errs.append("%s 의 %s (비지 않은 글자, 겹치지 않게)" % [where, id])
+			return false
+		seen[id] = true
+	return true
 
 
 ## 숫자 하나 검사. 맞으면 true.

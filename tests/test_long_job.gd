@@ -64,6 +64,9 @@ func test_numbers() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
 	check_eq([b.long_every_min_hours, b.long_every_max_hours, b.long_ring_seconds, b.long_hours, b.long_income_mult],
 			[6.0, 10.0, 600.0, 4.0, 2.0], "전화 6~10시간마다, 10분 울림, 4시간, 수익 2배 [초안]")
+	check_eq(b.long_jobs.map(func(j): return [j["id"], j["hours"], j["mult"], j["weight"]]),
+			[["highway", 1.0, 1.5, 4.0], ["coast", 2.0, 1.75, 3.0], ["desert", 3.0, 2.0, 2.0], ["snow", 4.0, 2.5, 1.0]],
+			"v11 C17 의뢰 4곳 (고속도로 1시간 ×1.5 무게 4 … 설산 4시간 ×2.5 무게 1) [초안]")
 
 
 ## 틀린 숫자는 시작할 때 막힘
@@ -74,7 +77,14 @@ func test_validation() -> void:
 			[func(d): d["long_job"]["ring_minutes"] = 0, "long_job.ring_minutes"],
 			[func(d): d["long_job"]["hours"] = -1, "long_job.hours"],
 			[func(d): d["long_job"]["income_mult"] = 0.5, "long_job.income_mult"],
-			[func(d): d.erase("long_job"), "\"long_job\" 묶음이 없음"]]:
+			[func(d): d.erase("long_job"), "\"long_job\" 묶음이 없음"],
+			[func(d): d["long_job"].erase("jobs"), "long_job.jobs 가 없거나"],
+			[func(d): d["long_job"]["jobs"] = [], "long_job.jobs 가 없거나"],
+			[func(d): d["long_job"]["jobs"][1]["id"] = "highway", "long_job.jobs[1].id"],
+			[func(d): d["long_job"]["jobs"][0]["hours"] = 0, "long_job.jobs[0].hours"],
+			[func(d): d["long_job"]["jobs"][2]["mult"] = 0.5, "long_job.jobs[2].mult"],
+			[func(d): d["long_job"]["jobs"][3]["weight"] = -1, "long_job.jobs[3].weight"],
+			[func(d): d["long_job"]["jobs"].map(func(j): j["weight"] = 0), "무게 합이 0"]]:
 		var errs := _errors_of(c[0])
 		check(Array(errs).any(func(e): return e.contains(c[1])), "%s 막힘 (%s)" % [c[1], errs])
 
