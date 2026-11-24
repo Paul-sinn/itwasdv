@@ -198,8 +198,8 @@ V4_OFFLINE = (8.0, 0.5)   # v4 숫자 비교용: 꺼둔 동안 시간·비율 (v
 SIM_DAYS = 90             # 판정은 30일. 그 뒤는 참고 + 후반 퍼짐 회복 비용용
 SNAP_DAYS = [1, 3, 7, 14, 30, 60, 90]
 JUDGE_DAY = 30            # v11 C9부터 참고 줄 (판정은 아래 장 판정)
-# v11 C9 판정 (밸런스 틀 보고 6번): 가볍게 유저(하루 JUDGE_HOURS시간) 켜 둔 시간 중앙값이 장마다 이 안. (이름, 장, 최소, 최대)
-CHAPTER_JUDGE = [("창업 (1장 끝)", 1, 8.0, 12.0), ("주택가 1위 (2장 끝)", 2, 35.0, 45.0), ("도시 1위 (3장 끝 = 출시 엔딩)", 3, 70.0, 80.0)]
+# v11 C9 장 줄 (이름, 장, 최소, 최대). v11 C14부터 판정은 페르소나 A (PERSONAS "a", JUDGE_PERSONA = 같은 칸) — 하루 JUDGE_HOURS시간 유저는 참고 줄
+CHAPTER_JUDGE = [("창업 (1장 끝)", 1, 8.0, 12.0), ("주택가 1위 (2장 끝)", 2, 35.0, 45.0), ("도시 1위 (3장 끝 = 출시 엔딩)", 3, 70.0, 85.0)]
 JUDGE_HOURS = 2.5
 END_SPREAD = (-0.40, 0.30)       # 마지막 장 끝 10% ~ 90%가 중앙값의 이 비율 안
 WAIT_LIMIT_MIN = {2: 120, 3: 60} # 함께 보는 줄: 장 안 "다음 살 것까지" 가장 긴 것 (10분 넘는 것만) 중앙값이 이 분 안
@@ -2057,9 +2057,9 @@ def report_first3h(b, label, hours, n, seed, kw):
 def report_chapters(b, players, hours):
     """v11 C9 장 판정: 창업·장마다 처음 1위가 된 켜 둔 시간 (못 간 사람은 무한으로 중앙값에 넣음), 마지막 장 끝 흩어짐, 장 안 살 게 없는 구간"""
     n = len(players)
-    judged = hours == JUDGE_HOURS
+    judged = False   # v11 C14: 판정은 페르소나 A (main 맨 끝 "■ 판정")
     fmt = lambda x: "못 감" if x == math.inf else f"{x:.1f}시간"
-    print(f"  ▶ 장 {'판정' if judged else '(참고: 판정은 하루 %g시간 유저)' % JUDGE_HOURS} — 켜 둔 시간 중앙값 [하위 10% ~ 상위 10%] "
+    print(f"  ▶ 장 {'판정' if judged else '(참고: 판정은 페르소나 A, 맨 끝 줄)'} — 켜 둔 시간 중앙값 [하위 10% ~ 상위 10%] "
           f"(못 간 사람은 '못 감'으로 넣음, {SIM_DAYS}일까지) | 닿은 비율 | 그 날 중앙값")
     last = None
     for name, ch, lo, hi in CHAPTER_JUDGE:
@@ -2402,6 +2402,9 @@ def main():
         ok = hard <= light * HARD_DAY_RATIO
         print(f"■ 함께 보는 줄 — 마지막 장 끝 날 중앙값: 열심히 {hard:g}일째 vs 가볍게 {light:g}일째 × {HARD_DAY_RATIO:g} = "
               f"{light * HARD_DAY_RATIO:g}일 → {'맞음' if ok else '못 맞춤'}")
+    if a.hours is None and not a.first3h:   # v11 C14 판정 = 페르소나 A (켜 둔 시간 중앙값, 지시서 C14 "판정")
+        print("\n■ 판정 = 페르소나 A (창업 8~12 / 주택가 1위 35~45 / 도시 1위 70~85시간, 날로는 7주 안. 나머지 페르소나는 --persona all)")
+        report_persona(b, "a", a.players, a.seed)
 
 
 # ---------------- v11 C14 페르소나 v2 (지시서 v11 C14 "페르소나 v2" [조율자 안]. C10 P1~P4를 바꿈) ----------------
@@ -2426,7 +2429,7 @@ PERSONAS = {
     "e": {"name": "E 찍먹", "hours": lambda day: {1: 1.5, 2: 0.0, 3: 1.0}.get(day, 1.0 if (day - 4) % 7 in (0, 2, 4) else 0.0),
           "step": 10 / 60, "games": 0.0, "knows": None, "guided": True, "cheap": True, "hold": False, "days": 7},   # 안내 = 할 일(첫 강화 등) 먼저
 }
-JUDGE_PERSONA = {"창업": (8.0, 12.0), "주택가 1위": (35.0, 45.0), "도시 1위": (70.0, 85.0)}   # A 판정 (켜 둔 시간 중앙값)
+JUDGE_PERSONA = {name: j[2:] for name, j in zip(("창업", "주택가 1위", "도시 1위"), CHAPTER_JUDGE)}   # A 판정 (켜 둔 시간 중앙값)
 FIRST_MARKS = ["첫 강화 성공 (+1)", "첫 세팅 돌리기", "첫 퍼짐", "+5", "+10", "창업 (= 주택가 진입)"]
 GUIDED_KINDS = ("setting_rolls", "setting_grade", "part_rolled")
 UL = "unload_speed"
