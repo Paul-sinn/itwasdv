@@ -62,7 +62,7 @@
 ## v11 U28 지도: 위 버튼 줄 [지도] (큰 화면 운전·마을, [설정] 왼쪽) → 지도 창 (map_dialog.gd, Company.map_list) + Quest.note_map_open → 저장, 처음이면 말풍선 (설정 파일).
 ##      연 동네 [여기로 가기] → Company.set_view_map → 저장 → 창 닫고 운전 화면. 운전 장면 노선 = 보는 동네 (Company.view_map → Feel.MAP_VIEW_ROUTES, 보기만.
 ##      장거리 의뢰 바퀴는 의뢰 지역이 먼저). 돈·순위 글은 그대로
-## v11 U29 할 일 글 (box_first·map_open·upgrade_3·minigame_first·box_5·roll_10·junk_5·small_10), 작은 창인 동안 진짜 초를 Quest.note_small (C20 전 임시 QuestTemp)
+## v11 U29 할 일 글 (box_first·map_open·upgrade_3·minigame_first·box_5·roll_10·junk_5·small_10), 작은 창인 동안 진짜 초를 Quest.note_small
 ## v11 U26 의뢰마다 지역 (LongJob.offer·job_id): 전화 창 = 지역 이름·작은 그림(town.side.thumb)·시간·배수·예상 보너스, 의뢰 줄·사무실 줄에 지역 이름 (Fmt.job_name),
 ##      옆 화면 장거리 바퀴 = 그 지역 맵 (town.long_map ← Feel.SIDE_LONG_JOBS)
 extends Control
@@ -110,8 +110,6 @@ const AskDialog = preload("res://scripts/ui/ask_dialog.gd")
 const BoxDialog = preload("res://scripts/ui/box_dialog.gd")
 const BoxTab = preload("res://scripts/ui/box_tab.gd")
 const MapDialog = preload("res://scripts/ui/map_dialog.gd")
-const MapTemp = preload("res://scripts/ui/map_temp.gd")   ## U28 [임시] C19 껍데기 전 (Company.map_list 등과 같은 이름)
-const QuestTemp = preload("res://scripts/ui/quest_temp.gd")   ## U29 [임시] C20 껍데기 전 (Quest.note_small과 같은 이름)
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const Guide = preload("res://scripts/ui/guide.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
@@ -587,7 +585,7 @@ func _process(delta: float) -> void:
 	Contract.tick(state, balance, delta)
 	Stats.tick(state, delta / Engine.time_scale if Engine.time_scale > 0.0 else delta)   # 켜 둔 시간은 진짜 초 (F2 배속과 상관없이)
 	if not is_full():   # U29 할 일 "작은 창으로 10분": 작은 창인 진짜 초
-		QuestTemp.note_small(state, delta / Engine.time_scale if Engine.time_scale > 0.0 else delta)
+		Quest.note_small(state, delta / Engine.time_scale if Engine.time_scale > 0.0 else delta)
 	Achievement.check(state, balance)
 	town.set_truck_count(state.trucks.size())
 	for i in state.trucks.size():
@@ -598,7 +596,7 @@ func _process(delta: float) -> void:
 	var vt := state.truck(v)
 	var route := Trip.route_id(state, v, balance)
 	if route != "long":   # U28 보기만: 보는 동네 그림 (장거리 바퀴는 의뢰 지역이 먼저)
-		route = Feel.MAP_VIEW_ROUTES.get(MapTemp.view_map(state), route)
+		route = Feel.MAP_VIEW_ROUTES.get(Company.view_map(state), route)
 	town.set_drive(route, Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
 			Trip.unload_left(balance, state, v), vt.boost_lap, incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
 			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_chain, vt.lap_clock, vt.lap_delay,
@@ -663,7 +661,7 @@ func _process(delta: float) -> void:
 	if box_dialog.visible:
 		_center(box_dialog)
 	if map_dialog.visible:
-		map_dialog.refresh(MapTemp.map_list(state, balance))
+		map_dialog.refresh(Company.map_list(state, balance))
 		_center(map_dialog)
 	if ask.visible:
 		_refresh_ask()
@@ -1126,19 +1124,19 @@ func _on_ask_no() -> void:
 
 ## [지도] → 지도 창 (Company.map_list) + 할 일 "지도 열어 보기" (Quest.note_map_open) → 저장. 처음이면 말풍선 (설정 파일에 봤다고)
 func _open_map() -> void:
-	map_dialog.open(MapTemp.map_list(state, balance))
+	map_dialog.open(Company.map_list(state, balance))
 	var first: bool = ScreenMode.load_value(HINT_SECTION, MAP_HINT_KEY, false) != true
 	map_dialog.show_hint(first)
 	if first:
 		ScreenMode.save_value(HINT_SECTION, MAP_HINT_KEY, true)
-	MapTemp.note_map_open(state)
+	Quest.note_map_open(state)
 	_save()
 	_center(map_dialog)
 
 
 ## 연 동네 [여기로 가기] → Company.set_view_map (보기만) → 저장 → 창 닫고 운전 화면
 func _on_map_go(id: String) -> void:
-	if not MapTemp.set_view_map(state, id):
+	if not Company.set_view_map(state, id):
 		return
 	_save()
 	map_dialog.visible = false

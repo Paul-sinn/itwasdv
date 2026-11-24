@@ -2,7 +2,8 @@
 ## ① 새 할 일 8개 (box_first·map_open·upgrade_3·minigame_first·box_5·roll_10·junk_5·small_10) 이름·설명이 ko·en에 있음 (번역 키 그대로 안 보임),
 ##    손으로 하는 것(상자·지도·짐 싣기·작은 창)은 팀장 대사 ("팀장: " / "Manager: "), 한글 화면 글에 "큐브" 없음 (화면 말은 "세팅 돌리기"), en에 한글 없음.
 ##    json quests에 그 id가 있으면 (C20 뒤) 큰 운전 화면 "다음 할 일" 줄·물류센터 [퀘스트] 이름·설명이 그 글 (없으면 그 부분은 [보류])
-## ② 할 일 "작은 창으로 10분": 작은 창인 동안만 진짜 초를 Quest.note_small로 (C20 전에는 임시 QuestTemp가 모음). 큰 화면에서는 안 셈, 게임 배속과 상관없이 진짜 초
+## ② 할 일 "작은 창으로 10분": 작은 창인 동안만 진짜 초를 Quest.note_small로 (state.small_seconds). 큰 화면에서는 안 셈, 게임 배속과 상관없이 진짜 초.
+##    small_10 차례면 10분 채웠을 때 할 일 끝 (보상)
 ## 출력: 기준마다 "[통과] …" / "[실패] …" / "[보류] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -16,7 +17,7 @@ const Save = preload("res://scripts/core/save.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
-const QuestTemp = preload("res://scripts/ui/quest_temp.gd")   ## main이 부르는 자리 (C20 껍데기가 오면 Quest.note_small → 할 일 진행으로 확인)
+const Quest = preload("res://scripts/core/quest.gd")
 const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_quest_text.json"
 const TEST_SETTINGS := "user://test_quest_text_settings.cfg"
@@ -98,17 +99,27 @@ func _texts() -> void:
 func _small() -> void:
 	await Walk.to_small(self, m)
 	Engine.time_scale = 5.0   # 배속이어도 진짜 초
-	var s0 := QuestTemp.small_seconds
+	var s0: float = m.state.small_seconds
 	var t0 := Time.get_ticks_usec()
 	await _frames(90)
 	var real := (Time.get_ticks_usec() - t0) / 1000000.0
-	var got := QuestTemp.small_seconds - s0
+	var got: float = m.state.small_seconds - s0
 	# 화면 없는 실행은 프레임 시간이 거칠어 진짜 초의 0.5~2.5배 안이면 통과 (게임 시간이면 배속 5배라 5배 근처)
 	_check(m.screen.mode == ScreenMode.Mode.SMALL and got >= real * 0.5 and got <= real * 2.5, "작은 창 진짜 %.3f초 동안 note_small %.3f초 (0.5~2.5배 밖)" % [real, got])
+	var qi := Quest.index_of(m.balance, "small_10")
+	if qi < 0:
+		print("[보류] ② small_10 끝 — json quests에 없음")
+	else:
+		m.state.quest_index = qi   # 준비: small_10 차례, 10분에서 0.3초 모자람
+		m.state.small_seconds = 600.0 - 0.3
+		await _frames(2)
+		_check(Quest.current(m.balance, m.state).get("id", "") == "small_10", "9분 59.7초인데 small_10이 끝남")
+		await _frames(120)
+		_check(m.state.quest_index == qi + 1, "작은 창 10분을 채웠는데 small_10이 안 끝남 (차례 %d → %d, %.1f초)" % [qi, m.state.quest_index, m.state.small_seconds])
 	await Walk.to_drive(self, m)
-	var b0 := QuestTemp.small_seconds
+	var b0: float = m.state.small_seconds
 	await _frames(60)
-	_check(m.is_full() and is_equal_approx(QuestTemp.small_seconds, b0), "큰 화면인데 note_small이 늘어남 (%.3f → %.3f)" % [b0, QuestTemp.small_seconds])
+	_check(m.is_full() and is_equal_approx(m.state.small_seconds, b0), "큰 화면인데 note_small이 늘어남 (%.3f → %.3f)" % [b0, m.state.small_seconds])
 	Engine.time_scale = 1.0
 	print("    작은 창 진짜 %.2f초 → note_small %.2f초 (배속 5)" % [real, got])
 

@@ -1,11 +1,11 @@
 ## v11 U28 지도 완료 기준 (docs/PROTOTYPE_V11.md "지도 > U28"). 진짜 게임 화면(main.tscn)에 진짜 클릭 (지도 칸 씰도 진짜 마우스 누름·움직임).
-## 창업·1위·장거리 의뢰는 준비로만. 지도 값은 main이 부르는 계산 자리 (C19 껍데기 전에는 scripts/ui/map_temp.gd 임시 값) 그대로 비교
+## 창업·1위·장거리 의뢰는 준비로만. 지도 값은 계산 쪽 Company.map_list·view_map 그대로 비교
 ## ① [지도] 버튼: 큰 화면 운전·마을에만 (가게·작은 창 없음), [설정] 왼쪽·캔버스 안·위 버튼과 안 겹침
-## ② [지도] → 지도 창: 제목·지도 칸 (480 × 배수, 그림이 없으면 도형)·씰 4개 (시골·주택가·도시·구름, 서로 안 겹침), 처음만 말풍선 (설정 파일), [닫기]·Esc, 2·3·5배 캔버스 안.
+## ② [지도] → 지도 창 (할 일 "지도 열어 보기" 값 1): 제목·지도 칸 (480 × 배수, 그림이 없으면 도형)·씰 4개 (시골·주택가·도시·구름, 서로 안 겹침), 처음만 말풍선 (설정 파일), [닫기]·Esc, 2·3·5배 캔버스 안.
 ##    그림이 있으면 1:1 (world_map 480×270 = 지도 칸, 씰 32×32 = 반지름 × 2, seal_here 16×16)
 ## ③ 새 게임: 시골 열림·보는 동네 (트럭), 주택가 자물쇠 → 누르면 "주택가: 대리점 창업 (N원 / M원)" + 돈 막대, [여기로 가기] 없음,
 ##    도시 자물쇠 → "도시: 주택가 1위가 되면 열려요", 구름 → "다음 지역은 준비 중이에요", 씰에 마우스만 올려도 같은 줄
-## ④ 창업 (주택가 열림) → 보는 동네 자동으로 주택가 → 시골 [여기로 가기] → 보는 동네 시골·창 닫힘·운전 화면, 운전 장면 노선 town (보기만: 시간당 수입 글·순위 그대로),
+## ④ 창업 (주택가 열림) → 보는 동네 자동으로 주택가 → 시골 [여기로 가기] → 보는 동네 시골·창 닫힘·운전 화면·저장 파일에도 시골, 운전 장면 노선 town (보기만: 시간당 수입 글·순위 그대로),
 ##    도시 자물쇠 줄 "도시: 주택가 1위 (지금 N위)"
 ## ⑤ 장거리 의뢰 바퀴는 보는 동네가 시골이어도 의뢰 지역 맵 (의뢰가 먼저)
 ## ⑥ en 지도 글에 한글·키 없음
@@ -20,12 +20,12 @@ const ErrorWatch = preload("res://tests/error_watch.gd")
 const MAIN_SCENE := "res://scenes/main.tscn"
 const Company = preload("res://scripts/core/company.gd")
 const LongJob = preload("res://scripts/core/long_job.gd")
+const Quest = preload("res://scripts/core/quest.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
-const MapTemp = preload("res://scripts/ui/map_temp.gd")   ## main이 부르는 지도 계산 자리 (C19 껍데기가 오면 Company로)
 const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_map.json"
 const TEST_SETTINGS := "user://test_map_settings.cfg"
@@ -56,11 +56,11 @@ func _run() -> void:
 	await _button()
 	_report("① [지도] 버튼: 큰 화면 운전·마을에만, [설정] 왼쪽·캔버스 안·위 버튼과 안 겹침")
 	await _dialog()
-	_report("② 지도 창: 제목·지도 칸·씰 4개, 처음만 말풍선, [닫기]·Esc, 2·3·5배 캔버스 안")
+	_report("② 지도 창 (할 일 map_open): 제목·지도 칸·씰 4개, 처음만 말풍선, [닫기]·Esc, 2·3·5배 캔버스 안")
 	await _locked()
 	_report("③ 새 게임: 시골 보는 중 (트럭), 주택가 조건 줄 + 돈 막대·[여기로 가기] 없음, 도시 조건, 구름 준비 중, 올리기만 해도 같은 줄")
 	await _revisit()
-	_report("④ 창업 → 보는 동네 주택가 (자동) → 시골 [여기로 가기] → 보기만 시골 (노선 town, 시간당·순위 그대로), 도시 조건 '지금 N위'")
+	_report("④ 창업 → 보는 동네 주택가 (자동) → 시골 [여기로 가기] → 보기만 시골 (저장에도, 노선 town, 시간당·순위 그대로), 도시 조건 '지금 N위'")
 	await _long_first()
 	_report("⑤ 장거리 의뢰 바퀴는 보는 동네가 시골이어도 의뢰 지역 맵")
 	await _en()
@@ -116,6 +116,7 @@ func _dialog() -> void:
 	_check(d.visible and d._title.text == "지도" and d.hint.visible and d.hint.text == "자물쇠를 누르면 여는 조건이 보여요. 연 동네는 언제든 다시 갈 수 있어요."
 			and d.map.size.x > 0.0 and is_equal_approx(d.map.size.x / d.map.size.y, Feel.MAP_CANVAS.x / Feel.MAP_CANVAS.y) and d.info.text == "동네 도장을 눌러 보세요",
 			"지도 창 %s '%s' 말풍선 %s '%s' 칸 %s 줄 '%s'" % [d.visible, d._title.text, d.hint.visible, d.hint.text, d.map.size, d.info.text])
+	_check(Quest.value_of(m.state, { "kind": "map_open" }) == 1, "지도를 열었는데 할 일 '지도 열어 보기' 값 %d" % Quest.value_of(m.state, { "kind": "map_open" }))
 	for id: String in Feel.MAP_SEALS:
 		_check(d.map.get_global_rect().has_point(d.seal_global(id)), "씰 %s가 지도 칸 밖" % id)
 		for other: String in Feel.MAP_SEALS:
@@ -198,10 +199,13 @@ func _revisit() -> void:
 	_click(d.go_button.get_global_rect().get_center())
 	await _frames(3)
 	var side = m.town.side
-	_check(not d.visible and m.view == m.View.DRIVE and MapTemp.view_map(s) == "rural" and m.town.picture.route == "town"
+	_check(not d.visible and m.view == m.View.DRIVE and Company.view_map(s) == "rural" and m.town.picture.route == "town"
 			and (side == null or side.route_now == "town") and Trip.route_id(s, 0, b) == "city",
-			"[여기로 가기] 뒤 창 %s 화면 %s 보는 동네 '%s' 맵 '%s' 옆 화면 '%s' (돈 버는 노선 '%s')" % [d.visible, m.view, MapTemp.view_map(s), m.town.picture.route,
+			"[여기로 가기] 뒤 창 %s 화면 %s 보는 동네 '%s' 맵 '%s' 옆 화면 '%s' (돈 버는 노선 '%s')" % [d.visible, m.view, Company.view_map(s), m.town.picture.route,
 			side.route_now if side else "-", Trip.route_id(s, 0, b)])
+	var saved := Save.read_file(TEST_SAVE, b)
+	_check(saved["status"] == Save.Status.OK and saved["state"].view_map == "rural", "[여기로 가기] 뒤 저장 파일 %s 보는 동네 '%s'" % [
+			saved["status"], saved["state"].view_map if saved["state"] else "-"])
 	_check(m.town._hourly_label.text == hourly_text and m.town._rank_label.text.contains("%d" % rank), "보기만인데 글이 바뀜: 시간당 '%s' → '%s', 순위 '%s'" % [
 			hourly_text, m.town._hourly_label.text, m.town._rank_label.text])
 	_click(m.map_button.get_global_rect().get_center())
@@ -226,8 +230,8 @@ func _long_first() -> void:
 	await _frames(3)
 	var key: String = Feel.SIDE_LONG_JOBS.get(LongJob.job_id(s), "long")
 	var side = m.town.side
-	_check(MapTemp.view_map(s) == "rural" and m.town.picture.route == "long" and (side == null or side.route_now == key),
-			"의뢰 바퀴: 보는 동네 '%s' 맵 '%s' 옆 화면 '%s' (기대 '%s')" % [MapTemp.view_map(s), m.town.picture.route, side.route_now if side else "-", key])
+	_check(Company.view_map(s) == "rural" and m.town.picture.route == "long" and (side == null or side.route_now == key),
+			"의뢰 바퀴: 보는 동네 '%s' 맵 '%s' 옆 화면 '%s' (기대 '%s')" % [Company.view_map(s), m.town.picture.route, side.route_now if side else "-", key])
 	LongJob.fail(s, b, "leave")   # 되돌림
 	s.take_events()
 
