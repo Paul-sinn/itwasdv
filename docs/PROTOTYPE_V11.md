@@ -531,3 +531,9 @@ first_parcel (1분) → parcels_20 (3분) → first_enhance (6분) → first_set
 json `quests` 순서·새 종류 + 테스트. tune_sim으로 직장인(A)·찍먹(E) 페르소나가 각 퀘스트를 **실제로 끝내는 분**을 표로 (`_reports/core_v11_c20.md`, QUESTIONS에 표). 15분 넘게 비는 구간이 있으면 순서 바꿈 제안.
 ### U29
 새 퀘스트 글 (ko·en), 팀장 대사, `Quest.note_small` 부르기.
+
+### C20 고침 — 튜토리얼 느낌으로 [사용자 2026-11-24: "2시간 채울 생각 말고 튜토리얼 느낌으로"]
+2시간을 채우려 하지 않음. 앞 10개 = **튜토리얼** (기능을 한 번씩 만져 보는 것, 돈 문턱 없음, 15~25분), 그 뒤는 보통 할 일.
+- 튜토리얼: first_parcel → parcels_20 → first_enhance → first_setting → box_first → map_open → first_ability → upgrade_3 → minigame_first → small_10 (= 튜토리얼 끝, 지금 `rookie` 랩핑 보상 조건을 이 할 일 완료로)
+- 그 뒤: box_5 → star_3 → setting_street → level_5 → roll_10 → star_5 → ecu_first → junk_5 → parcels_600 … (옛 순서). night_2는 옛 자리 (setting_sport 뒤).
+- 화면: 튜토리얼 동안 할 일 줄에 "튜토리얼 3/10" 표시, 끝나면 축하 한 줄 + 랩핑.
