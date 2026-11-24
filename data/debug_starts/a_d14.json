@@ -1,0 +1,283 @@
+{
+  "version": 21.0,
+  "saved_at_utc": "2026-11-22T05:10:05",
+  "money": "5989098",
+  "spares": 0.0,
+  "spare_drop_carry": 0.183054,
+  "trucks": [
+    {
+      "star": 14.0,
+      "lap_clock": 40.13770144826793,
+      "lap_delivered": 38.0,
+      "boost_lap": false,
+      "lap_cargo": 50.0,
+      "route": "auto",
+      "lap_route": "",
+      "wrap": "",
+      "success_count": 14.0,
+      "fail_count": 16.0,
+      "destroy_count": 0.0,
+      "settings": {
+        "cargo_box": {
+          "grade": 2.0,
+          "lines": [
+            {
+              "option": "junk_ride",
+              "grade": 2.0
+            },
+            {
+              "option": "junk_scent",
+              "grade": 1.0
+            },
+            {
+              "option": "fuel_cut",
+              "grade": 1.0
+            }
+          ],
+          "counters": [
+            0.0,
+            0.0,
+            23.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        },
+        "ecu": {
+          "grade": 2.0,
+          "lines": [
+            {
+              "option": "speed",
+              "grade": 2.0
+            },
+            {
+              "option": "overboost",
+              "grade": 1.0
+            },
+            {
+              "option": "junk_gloss",
+              "grade": 2.0
+            }
+          ],
+          "counters": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        },
+        "tire": {
+          "grade": 2.0,
+          "lines": [
+            {
+              "option": "junk_cupholder",
+              "grade": 2.0
+            },
+            {
+              "option": "junk_gloss",
+              "grade": 2.0
+            },
+            {
+              "option": "maint_cut",
+              "grade": 1.0
+            }
+          ],
+          "counters": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        },
+        "turbo": {
+          "grade": 2.0,
+          "lines": [
+            {
+              "option": "junk_gloss",
+              "grade": 2.0
+            },
+            {
+              "option": "fare_all",
+              "grade": 1.0
+            },
+            {
+              "option": "city_fare",
+              "grade": 1.0
+            }
+          ],
+          "counters": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        },
+        "side_step": {
+          "grade": 2.0,
+          "lines": [
+            {
+              "option": "unload_speed",
+              "grade": 2.0
+            },
+            {
+              "option": "junk_cupholder",
+              "grade": 1.0
+            },
+            {
+              "option": "unload_speed",
+              "grade": 1.0
+            }
+          ],
+          "counters": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "pending": null
+        }
+      },
+      "stickers": []
+    }
+  ],
+  "parts_rolled": {
+    "cargo_box": true,
+    "ecu": true,
+    "tire": true,
+    "side_step": true,
+    "turbo": true
+  },
+  "milestones_done": [
+    10.0
+  ],
+  "abilities": {
+    "kind": 30.0,
+    "nego": 20.0,
+    "unload": 9.0
+  },
+  "weekly_week": 2964.0,
+  "weekly_parcels": 50357.0,
+  "weekly_done": false,
+  "rush_enabled": true,
+  "rush_next": 1291.0696001257747,
+  "rush_ring": 0.0,
+  "rush_left": 0.0,
+  "long_laps": 0.0,
+  "long_unlocked": true,
+  "contracts": [],
+  "contract_carry": 0.0,
+  "today_contract": 0.0,
+  "depot_upgrades": {
+    "sort": 5.0,
+    "zone": 5.0,
+    "box": 5.0
+  },
+  "wraps": [
+    "rookie"
+  ],
+  "stats": {
+    "money_earned": 218809212.0,
+    "seconds_on": 741.3166666666496,
+    "best_star": 14.0,
+    "tips": 4713.0,
+    "master_visits": 1.0
+  },
+  "junk_seen": {
+    "junk_scent/0": 7.0,
+    "junk_ride/0": 9.0,
+    "junk_cupholder/0": 7.0,
+    "junk_scent/1": 8.0,
+    "junk_cupholder/1": 17.0,
+    "junk_gloss/0": 10.0,
+    "junk_radio/1": 12.0,
+    "junk_ride/2": 3.0,
+    "junk_gloss/2": 6.0,
+    "junk_ride/1": 19.0,
+    "junk_gloss/1": 9.0,
+    "junk_cupholder/2": 3.0,
+    "junk_radio/0": 1.0,
+    "junk_scent/2": 4.0,
+    "junk_radio/2": 5.0
+  },
+  "junk_triples": [],
+  "achievements_done": [
+    "first_parcel",
+    "parcels_100",
+    "first_ability",
+    "first_roll",
+    "first_junk",
+    "first_upgrade",
+    "tutorial_done",
+    "parcels_10k",
+    "found_agency",
+    "star_10",
+    "junk_book_15",
+    "level_max"
+  ],
+  "chapter_firsts": {
+
+  },
+  "master_unlocked": true,
+  "master_bonus": "destroy_cut",
+  "company_stage": 1.0,
+  "today_day": 20750.0,
+  "today_sales": 106237531.0,
+  "today_staff": 0.0,
+  "today_tax": 3188305.0,
+  "rank_first_done": false,
+  "chapter_week": 2964.0,
+  "premium_spares": 0.0,
+  "use_premium": false,
+  "visitor_day": 20750.0,
+  "insurer_event": "",
+  "insured_day": -1.0,
+  "visit_week": 2964.0,
+  "visit_who": "master",
+  "visit_weekday": 5.0,
+  "visit_status": "visited",
+  "visit_cooldown": {
+    "master": 2967.0
+  },
+  "visit_cards": [],
+  "fuel_due": 25384.0,
+  "fuel_debt": 0.0,
+  "fuel_laps": 0.0,
+  "rush_route": 0.0,
+  "load_ready_at": 0.0,
+  "load_laps": 0.0,
+  "load_bonus": 0.0,
+  "scratch_day": -1.0,
+  "start_day": 20738.0,
+  "driver_level": 50.0,
+  "driver_xp": 0.0,
+  "ability_points": 59.0,
+  "reputation": 43718.0,
+  "warehouse_level": 4.0,
+  "night_level": 4.0,
+  "quest_index": 30.0,
+  "parcels_total": 60877.0,
+  "setting_rolls": 109.0,
+  "spares_bought": 0.0,
+  "quest_id": "star_15",
+  "debug_off_seconds": 159840,
+  "debug_summary": {
+    "persona": "a",
+    "day": 13,
+    "chapter": 2,
+    "chapter_id": "suburb",
+    "rank": 6,
+    "star": 14,
+    "trucks": 1,
+    "money": 5989098,
+    "hourly_net": 14681811.93149154,
+    "on_hours": 17.31,
+    "driver_level": 50
+  }
+}
