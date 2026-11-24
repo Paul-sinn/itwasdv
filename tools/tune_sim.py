@@ -283,6 +283,27 @@ class Bal:
         self.special = {k: (int(sp[k]["unlock_star"]), float(sp[k]["pay_mult"]), float(sp[k]["share"])) for k in ("large", "vip")}
         ru = d["rush"]
         self.rush_min, self.rush_max = float(ru["min_minutes"]), float(ru["max_minutes"])
+        bx = d.get("box")   # v11 C18 택배 보관함 (Player._boxes). 종류마다 상자 1개의 기대 내용
+        self.box = None
+        if bx:
+            def ev(items):
+                w = sum(float(it["weight"]) for it in items)
+                out = {"money": 0.0, "junk": 0.0, "junk_minutes": 0.0, "ticket": 0.0, "spare": 0.0, "master_call": 0.0}
+                for it in items:
+                    q = float(it["weight"]) / w
+                    t = it["type"]
+                    mid = lambda key: (float(it[key][0]) + float(it[key][1])) / 2.0
+                    if t in ("money", "wrap"):   # 상자 랩핑은 아직 없음 (box.wraps 비었으면 돈)
+                        out["money"] += q * mid("minutes") if (t == "money" or not bx["wraps"]) else 0.0
+                    elif t == "junk":
+                        out["junk"] += q
+                        out["junk_minutes"] = mid("minutes")
+                    else:
+                        out[t] += q * mid("amount")
+                return out
+            self.box = {"first": bx["first"], "cap": int(bx["cap"]), "junk_n": len(bx["junk"]),
+                        "kinds": {k: (float(v["per_hour"]), ev(v["items"])) for k, v in bx["kinds"].items()},
+                        "lost": (float(bx["lost"]["per_hour"]), float(bx["lost"]["return_minutes"]), int(bx["lost"]["return_xp"]))}
         lj = d["long_job"]   # v11 C15 장거리 의뢰 (페르소나만 씀: PersonaPlayer._long_job)
         self.long_every = (float(lj["every_hours"][0]), float(lj["every_hours"][1]))
         self.long_hours = float(lj["hours"])
@@ -414,7 +435,7 @@ class Bal:
                         cum, ids, s = [], [], 0.0
                         for op in self.part_options[p]:
                             o = self.options[op]
-                            if o["needs"] or (o["kind"] == "special" and not sp):
+                            if (o["needs"] and not BOX_ON) or (o["kind"] == "special" and not sp):   # v11 C18 보관함 옵션도 뜸
                                 continue
                             if stage >= o["after"] and (o["kind"] == "junk" or o["values"][g] != 0.0):
                                 s += float(self.part_weights[p].get(op, o["weight"]))
@@ -750,6 +771,17 @@ class Player:
         self.ach_done = set()
         self.best_any = 0         # 어느 트럭이든 강화로 닿은 최고 단계 (Stats.best_star)
         self.junk_seen = set()    # 잡옵 도감 칸 (옵션, 등급)
+        # v11 C18 택배 보관함 (_boxes, 기대값): 종류별 받은 상자 수, 무료권, 스페어 소수, 잡동사니 가진 수, 상자로 받은 돈, 처음 2시간 상자
+        self.box_n = {"brown": 0.0, "blue": 0.0, "gold": 0.0, "lost": 0.0}
+        self.box_first = False
+        self.tickets = 0.0
+        self.tickets_got = self.tickets_used = 0.0
+        self.box_spare = 0.0
+        self.box_spares = 0.0
+        self.box_calls = 0.0
+        self.box_junk = 0.0
+        self.box_money = 0.0
+        self.box_2h = 0.0
         self.junk_triples = set()
         self.master_visits = 0
         self.events = []          # (켜 둔 시간, "quest"/"upgrade"/"achievement", id) 첫 3시간 표용
@@ -1355,7 +1387,58 @@ class Player:
             self.next_drop = self._geom()
         self.next_drop -= n
 
+    def _box_mult(self, kind):
+        """Box._mult: 모든 트럭 줄 합 — 갈색 × (1 + 반송 택배), 분실물 × (1 + 분실물), 보물이 있으면 황금 말고 × 2"""
+        tot = lambda op: sum(t.tot.get(op, 0.0) for t in self.trucks)
+        m = 1.0 + (tot("return_box") if kind == "brown" else tot("lost_find") if kind == "lost" else 0.0)
+        return m * (2.0 if kind != "gold" and tot("treasure") >= 1.0 else 1.0)
+
+    def _boxes(self, hours):
+        """v11 C18 택배 보관함 (box.gd 기대값): 배송 hours시간 (켜 둔 1시간 = 1, 꺼 둔 동안 = 창고 시간까지 × 야간팀 비율)에 오는 상자를 바로 엶.
+        돈 = 회사 시간당 내 돈 × 분 (_income), 무료권은 세팅 돌리기 1번씩 (_roll_price), 스페어는 소수를 이어서, 잡동사니는 이미 가진 몫만큼 돈,
+        분실물은 늘 돌려줌 (돈 + 경험치). 첫 상자 = 배송 first.parcels건에 (무료권 + 돈). 한도·명장 호출권 쓰기는 뺌 (늘 엶, 호출권은 셈만)"""
+        bx = self.b0.box
+        if bx is None or not BOX_ON or hours <= 0:
+            return
+        hourly = self.hourly_net_all()
+        if not self.box_first:
+            if self.parcels_total < bx["first"]["parcels"]:
+                return
+            self.box_first = True
+            self._box_give(hourly * float(bx["first"]["minutes"]) / 60.0, float(bx["first"]["tickets"]), 0.0, 1.0)
+        for k, (per, ev) in bx["kinds"].items():
+            n = per * self._box_mult(k) * hours
+            self.box_n[k] += n
+            junk_new = (bx["junk_n"] - self.box_junk) / bx["junk_n"] if bx["junk_n"] else 0.0
+            self.box_junk += n * ev["junk"] * junk_new
+            minutes = ev["money"] + ev["junk"] * (1.0 - junk_new) * ev["junk_minutes"]
+            self._box_give(hourly * minutes / 60.0 * n, ev["ticket"] * n, ev["spare"] * n, n)
+            self.box_calls += ev["master_call"] * n
+        per, ret_min, ret_xp = bx["lost"]
+        n = per * self._box_mult("lost") * hours
+        self.box_n["lost"] += n
+        self._box_give(hourly * ret_min / 60.0 * n, 0.0, 0.0, 0.0)
+        self._add_xp(ret_xp * n)
+
+    def _box_give(self, money, tickets, spares, boxes):
+        self.box_money += money
+        self._income(money)
+        self.tickets += tickets
+        self.tickets_got += tickets
+        self.box_spare += spares
+        self.box_spares += spares
+        whole = math.floor(self.box_spare + 1e-9)
+        self.box_spare -= whole
+        self.spares += whole
+        if self.on_hours < 2.0:
+            self.box_2h += boxes
+
+    def _roll_price(self, grade):
+        """세팅 돌리기 1번 값: 큐브 무료권이 있으면 0 (Setting.try_roll: 무료권 먼저, v11 C18)"""
+        return 0 if self.tickets >= 1.0 else self.b.roll_cost_now(grade)
+
     def _earn(self, hours):
+        self._boxes(hours)
         rate = self.b.parcels_per_hour(self.star, self.tot, self.ab)
         if self.games:
             rate *= 1.0 + self.b.load_share(self.star, self.tot, self.ab)
@@ -1426,7 +1509,10 @@ class Player:
         b, rng = self.b, self.rng
         p = tr.parts[part]
         g = p["grade"]
-        cost = b.roll_cost_now(g)
+        cost = self._roll_price(g)
+        if self.tickets >= 1.0:
+            self.tickets -= 1.0
+            self.tickets_used += 1.0
         magic = self.visitor == "magician"
         self.magic_rolls += 1 if magic else 0
         self.set_money -= cost
@@ -1468,12 +1554,13 @@ class Player:
             return
         while True:
             tp = self._roll_part()
-            cost = None if tp is None else self.b.roll_cost_now(tp[0].parts[tp[1]]["grade"])
+            cost = None if tp is None else self._roll_price(tp[0].parts[tp[1]]["grade"])
             if tp is None or self.set_money < cost:
                 return
+            ticket = self.tickets >= 1.0
             self._roll(*tp)
-            if cost <= 0:
-                return   # 공짜 돌리기면 살펴볼 때 1번만 (끝없이 돌지 않게)
+            if cost <= 0 and not ticket:
+                return   # 공짜 돌리기면 살펴볼 때 1번만 (끝없이 돌지 않게. 무료권은 다 쓸 때까지)
 
     # ---------- 살펴보기 ----------
     def act(self, day):
@@ -1612,7 +1699,7 @@ class Player:
             wait = self._hours_until(price - self.money, pool, rate)
         tp = self._roll_part() if self.setting and not self._holding("setting") else None
         if tp is not None:
-            wait = min(wait, self._hours_until(b.roll_cost_now(tp[0].parts[tp[1]]["grade"]) - self.set_money,
+            wait = min(wait, self._hours_until(self._roll_price(tp[0].parts[tp[1]]["grade"]) - self.set_money,
                                                pay * self.share, rate))
         for nxt in (self._depot_next(), self._quest_buy(), self._helper_next() if self.helpers_on else None, self._up_next(), self._wrap_next()):
             if nxt is not None:
@@ -1713,6 +1800,8 @@ class Player:
                 self.carry += n_t * b.drop_chance(self._ab_of(t))
                 if t is self.trucks[0]:
                     parcels0 = n_t
+            cap_h, night = self.cap_rate()
+            self._boxes(min(off_h, cap_h) * night)   # v11 C18 Box.apply_offline (3분 미만은 0: 하루 단위라 늘 넘음)
             cg, cn = self._contract_offline(off_h)   # 기업 계약 (Contract.offline)
             self.contract_gross += cg
             self._income(money + cn)
@@ -2384,6 +2473,7 @@ def main():
     ap.add_argument("--first3h", action="store_true", help="v8a 첫 3시간(켜 둔 시간) 새로운 것 표만 (1분마다 살펴봄, 최대 300명)")
     ap.add_argument("--persona", default=None, help="v11 C14 페르소나 표만 (쉼표로: a,b,c,d,e 또는 all). 하나씩 돌림 (D는 100명까지)")
     ap.add_argument("--after-end", action="store_true", help="페르소나를 출시 엔딩 뒤에도 90일까지 (0초 닿는 때)")
+    ap.add_argument("--box", choices=["on", "off"], default="on", help="v11 C18 택배 보관함 (off = 보관함·보관함 옵션 없음 비교)")
     ap.add_argument("--long-job", choices=["on", "off", "smart", "pause"], default="on",
                     help="v11 C15 페르소나 장거리 의뢰: on 받는 확률대로 / off 없음 (비교) / smart 남은 켜 둔 시간이 모자라면 안 받음 / "
                          "pause 끄면 실패 대신 다음에 이어서 (제안 비교)")
@@ -2394,9 +2484,10 @@ def main():
         ap.error("--rush-accept 는 0~1")
     if not 0.0 <= a.save < 1.0:
         ap.error("--save 는 0 이상 1 미만")
-    b = Bal(BALANCE_PATH)
-    global LONG_MODE
+    global LONG_MODE, BOX_ON
     LONG_MODE = a.long_job
+    BOX_ON = a.box == "on"   # Bal 전에 (뽑기표가 보관함 옵션을 넣을지 봄)
+    b = Bal(BALANCE_PATH)
     if a.table:
         table(b)
         table_v7a(b)
@@ -2442,6 +2533,7 @@ def main():
 # LONG_MODE: "on" (기본) / "off" (의뢰 없음 = C14 비교) / "smart" (오늘 남은 켜 둔 시간이 의뢰 시간 이상일 때만 받음) /
 #   "pause" (제안 비교: 끄면 실패 대신 다음에 켜면 이어서). --long-job
 LONG_MODE = "on"
+BOX_ON = True   # v11 C18 택배 보관함 (--box off = 보관함 없음 비교: 보관함 옵션도 안 뜸)
 COOL = [(7, 1.0), (21, 0.8), (10 ** 9, 0.65)]
 PERSONAS = {
     "a": {"name": "A 퇴근 후 직장인 (판정 기준)", "week": [2, 2, 2, 2, 2, 4.5, 4.5], "cool": True, "skip": "a",
@@ -2667,7 +2759,7 @@ class PersonaPlayer(Player):
             while self.quest_index < len(self.b.quests) and self.b.quests[self.quest_index]["kind"] in GUIDED_KINDS:
                 q = self.b.quests[self.quest_index]
                 tp = super()._roll_part()
-                if self._quest_value(q) >= q["target"] or tp is None or self.set_money < self.b.roll_cost_now(tp[0].parts[tp[1]]["grade"]):
+                if self._quest_value(q) >= q["target"] or tp is None or self.set_money < self._roll_price(tp[0].parts[tp[1]]["grade"]):
                     return
                 self._roll(*tp)
                 self._quests()
@@ -2677,7 +2769,7 @@ class PersonaPlayer(Player):
             return
         while self.cube_today < cap:
             tp = self._roll_part()
-            if tp is None or self.set_money < self.b.roll_cost_now(tp[0].parts[tp[1]]["grade"]):
+            if tp is None or self.set_money < self._roll_price(tp[0].parts[tp[1]]["grade"]):
                 return
             self._roll(*tp)
             self.cube_today += 1
@@ -2726,7 +2818,18 @@ def persona_rows(ps):
     out["off"] = st.median(offs)
     out["on"] = st.median(p.on_hours / max(p.t_day, 1e-9) for p in ps)   # 하루 평균 켜 둔 시간 (안 켜는 날 포함)
     out["long"] = long_row(ps)
+    out["box"] = box_row(ps)
     return out
+
+
+def box_row(ps):
+    """v11 C18 보관함 (끝날 때까지): 하루에 받은 갈색·파랑·황금·분실물 (1인 평균 ÷ 날), 상자 돈 ÷ 번 돈, 무료권 받음·씀, 상자 스페어, 호출권, 처음 2시간 상자"""
+    n = len(ps)
+    days = [max(p.t_day, 1e-9) for p in ps]
+    per_day = {k: sum(p.box_n[k] / d for p, d in zip(ps, days)) / n for k in ("brown", "blue", "gold", "lost")}
+    return (per_day, st.median(p.box_money / max(p.all_earned, 1.0) for p in ps), sum(p.tickets_got for p in ps) / n,
+            sum(p.tickets_used for p in ps) / n, sum(p.box_spares for p in ps) / n, sum(p.box_calls for p in ps) / n,
+            st.median(p.box_2h for p in ps), st.median(p.t_day for p in ps))
 
 
 def long_row(ps):
@@ -2754,6 +2857,7 @@ def report_persona(b, key, n, seed, after_end=False):
               f"[{pct([p.star for p in ps], 0.1):g} ~ {pct([p.star for p in ps], 0.9):g}], 창업 {sum(1 for p in ps if p.stage >= 1) / n * 100:.0f}%, "
               f"돌리기 {st.median(p.rolls for p in ps):g}번, 시간당 내 돈 {won(st.median(p.hourly_net_all() for p in ps))}")
         print_long(cfg, long_row(ps))
+        print_box(box_row(ps))
         return None
     r = persona_rows(ps)
     fh = lambda x: "못 감" if x == math.inf else f"{x:.1f}h"
@@ -2771,7 +2875,15 @@ def report_persona(b, key, n, seed, after_end=False):
     print(f"  가장 긴 살 게 없는 구간 중앙값: 2장 {r['wait'][0]:.0f}분 · 3장 {r['wait'][1]:.0f}분 | 꺼 둔 동안 번 돈 몫 {r['off'] * 100:.0f}% | "
           f"하루 평균 켜 둔 {r['on']:.2f}시간")
     print_long(cfg, r["long"])
+    print_box(r["box"])
     return r
+
+
+def print_box(row):
+    pd, share, got, used, spares, calls, first2h, days = row
+    print(f"  보관함 ({'on' if BOX_ON else 'off'}): 하루 갈색 {pd['brown']:.1f} · 파랑 {pd['blue']:.2f} · 황금 {pd['gold']:.2f} · 분실물 {pd['lost']:.2f} | "
+          f"상자 돈 = 번 돈의 {share * 100:.1f}% | 1인 무료권 {got:.0f}장 (씀 {used:.0f}) · 스페어 {spares:.1f}개 · 명장 호출권 {calls:.2f}장 "
+          f"({days:.0f}일 동안) | 처음 켜 둔 2시간에 연 상자 {first2h:.1f}개")
 
 
 def print_long(cfg, row):
