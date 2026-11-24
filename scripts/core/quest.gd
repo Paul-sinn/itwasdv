@@ -52,6 +52,16 @@ static func check(state: GameState, b: Balance) -> bool:
 	return done
 
 
+## v11 C20 튜토리얼 진행 { "done", "total" }: 튜토리얼 = 앞에서부터 업적 tutorial_done의 할 일까지 (json achievements[].quest,
+## 그 할 일 완료 = rookie 랩핑). done = 끝낸 수 (끝났으면 done == total). 그런 업적이 없으면 { 0, 0 }
+static func tutorial_progress(state: GameState, b: Balance) -> Dictionary:
+	var total := 0
+	for a: Dictionary in b.achievements:
+		if a["id"] == "tutorial_done":
+			total = index_of(b, a["quest"]) + 1
+	return { "done": mini(state.quest_index, total), "total": total }
+
+
 ## v11 C19 화면이 지도 창을 열 때 한 번 (할 일 map_open)
 static func note_map_open(state: GameState) -> void:
 	state.map_opened = true

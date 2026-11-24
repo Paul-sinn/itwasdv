@@ -15,12 +15,12 @@ var b: Balance = Balance.load_file()
 ## v9 C2: 첫 3시간용 4개를 끼움 (first_ability, first_junk, parcels_100, first_upgrade).
 ## v9 C3: 첫 3시간 빈 구간 20분 이하로 순서를 바꾸고 배송 N건 9개를 더함 (tune_sim --first3h)
 ## v11 C15: long_first (장거리 의뢰 1번 완료)는 맨 끝으로 (전화가 와야 해서 끝내지 못하는 유저가 장 할 일을 못 보지 않게)
-## v11 C20: 앞 2시간을 손으로 하는 할 일로 (상자·지도·업그레이드 3·미니게임·상자 5·돌리기 10·잡옵 5·작은 창 10분), first_junk·parcels_100·
-##   first_upgrade·parcels_200 뺌, level_5·night_2 앞으로 (test_quest_v20)
+## v11 C20: 손으로 하는 할 일 (상자·지도·업그레이드 3·미니게임·상자 5·돌리기 10·잡옵 5·작은 창 10분), first_junk·parcels_100·
+##   first_upgrade·parcels_200 뺌. C20 고침: 앞 10개 = 튜토리얼 (small_10까지), level_5 앞으로, night_2 옛 자리 (test_quest_v20)
 const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "map_open", "first_ability", "upgrade_3",
-		"minigame_first", "star_3", "setting_street", "box_5", "roll_10", "level_5", "night_2", "star_5", "ecu_first", "junk_5", "small_10",
+		"minigame_first", "small_10", "box_5", "star_3", "setting_street", "level_5", "roll_10", "star_5", "ecu_first", "junk_5",
 		"parcels_600", "parcels_800", "parcels_1200", "parcels_1400",
-		"parcels_1700", "parcels_2000", "parcels_3500", "parcels_3750", "warehouse_2", "star_8", "setting_sport", "star_10", "level_10", "warehouse_3",
+		"parcels_1700", "parcels_2000", "parcels_3500", "parcels_3750", "warehouse_2", "star_8", "setting_sport", "night_2", "star_10", "level_10", "warehouse_3",
 		"star_12", "star_15", "level_20", "setting_racing", "first_spare", "star_18", "found_agency", "first_helper", "tire_first",
 		"turbo_first", "contract_first", "suburb_rank3", "suburb_first", "go_downtown", "downtown_rank5", "downtown_first", "long_first"]
 
