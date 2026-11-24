@@ -518,7 +518,7 @@ func test_quests() -> void:
 	check(not Quest.check(s, b), "적재함 돌렸는데 타이어 퀘스트가 끝남")
 	check(Setting.try_roll(s, b, 0, "tire", _rng(14))["ok"], "타이어 안 돌려짐")
 	check(Quest.check(s, b), "타이어 돌렸는데 안 끝남")
-	check_eq(Quest.current(b, s)["id"], "long_first", "다음은 v7b 장거리 퀘스트")
+	check_eq(Quest.current(b, s)["id"], "turbo_first", "다음은 터보 퀘스트 (v11 C15: 장거리 의뢰는 맨 끝)")
 	var done := _events(s, "quest_done").map(func(e): return [e["id"], e["xp"], e["money"]])
 	check_eq(done, [["found_agency", 1000, 5000000], ["first_helper", 800, 3000000], ["tire_first", 600, 2000000]], "알림")
 

@@ -168,20 +168,19 @@ func test_today_rolls() -> void:
 	check_eq(Company.today(s), { "sales": 0, "staff": 0, "tax": 0, "profit": 0, "contract": 0 }, "다음 날 0")
 
 
-## 퀘스트 3개 (목록 끝): 장거리 처음 보내기 → 터보 처음 돌리기 → 기업 계약 1개
+## 퀘스트: 터보 처음 돌리기 → 기업 계약 1개 → (장 할 일, test_company test_chapters) … 맨 끝 장거리 의뢰 1번 완료 (v11 C15에서 끝으로 옮김:
+## 전화가 와야 끝나서, 못 끝내는 유저가 장 할 일을 못 보지 않게)
 func test_quests() -> void:
 	var n := Quest.index_of(b, "contract_first") + 1   # v11 C9: 그 뒤는 장 할 일 (test_company test_chapters)
-	var tail := b.quests.slice(n - 3, n)
+	var tail := b.quests.slice(n - 2, n)
 	check_eq(tail.map(func(q): return [q["id"], q["kind"], q["target"], q["part"], q["xp"], q["money"]]), [
-		["long_first", "long_laps", 1, "", 800, 3000000],
 		["turbo_first", "part_rolled", 1, "turbo", 600, 2000000],
-		["contract_first", "contracts", 1, "", 1000, 5000000]], "끝 3개 (보상 = 창업 뒤 3개와 같은 크기)")
+		["contract_first", "contracts", 1, "", 1000, 5000000]], "창업 뒤 할 일 (보상 = 창업 뒤 3개와 같은 크기)")
+	var last: Dictionary = b.quests.back()
+	check_eq([last["id"], last["kind"], last["target"], last["part"], last["xp"], last["money"]], ["long_first", "long_jobs", 1, "", 800, 3000000],
+			"맨 끝: 장거리 의뢰 1번 완료")
 	var s := _game([10], true)
-	s.quest_index = n - 3
-	check(not Quest.check(s, b), "장거리 안 갔는데 끝남")
-	s.truck(0).route = "long"
-	Trip.advance(s, b, 0, 1.0, RandomNumberGenerator.new())   # 첫 바퀴가 장거리로 출발 → long_laps 1 → 그 안에서 Quest.check
-	check_eq(s.quest_index, n - 2, "장거리 첫 바퀴 → 끝")
+	s.quest_index = n - 2
 	check(not Quest.check(s, b), "터보 안 돌렸는데 끝남")
 	s.parts_rolled["turbo"] = true
 	check(Quest.check(s, b), "터보 돌림 → 끝")
@@ -189,6 +188,12 @@ func test_quests() -> void:
 	s.contracts = [1]
 	check(Quest.check(s, b), "계약 1개 → 끝")
 	check_eq(Quest.current(b, s).get("id"), "suburb_rank3", "다음은 v11 C9 장 할 일")
+	s.quest_index = b.quests.size() - 1
+	s.long_laps = 3
+	check(not Quest.check(s, b), "장거리 바퀴만 돌고 의뢰를 안 끝냈는데 끝남")
+	s.long_jobs = 1   # LongJob 의뢰 끝 (test_long_job.gd)
+	Trip.advance(s, b, 0, 1.0, RandomNumberGenerator.new())   # 진행 안에서 Quest.check
+	check_eq([s.quest_index, Quest.current(b, s)], [b.quests.size(), {}], "장거리 의뢰 1번 완료 → 끝, 할 일 다 끝")
 
 
 ## 저장 형식 12: 계약 칸 왕복, 형식 11은 처음 값, 범위 밖은 자름, 틀린 모양은 깨진 저장

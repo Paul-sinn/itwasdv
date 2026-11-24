@@ -90,8 +90,8 @@ static func value_of(state: GameState, q: Dictionary, b: Balance = null) -> int:
 			return 1 if state.company_stage >= GameState.AGENCY else 0
 		"helpers":   # 보조 트럭 수
 			return state.trucks.size() - 1
-		"long_laps":   # 장거리로 출발한 바퀴 수 (v7b)
-			return state.long_laps
+		"long_jobs":   # 끝낸 장거리 의뢰 수 (v11 C15. v7b "장거리로 출발한 바퀴 수"는 뺌)
+			return state.long_jobs
 		"contracts":   # 맺은 기업 계약 수 (v7b)
 			return state.contracts.size()
 		"abilities":   # 지금 찍은 능력치 포인트 합 (v9)

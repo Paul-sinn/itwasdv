@@ -41,7 +41,7 @@ func _rng(seed_value: int) -> RandomNumberGenerator:
 	return rng
 
 
-## 트럭들 (단계 목록), 대리점이면 agency, 노선 스위치 mode, 퀘스트·주간 목표 끝 (보상이 안 섞이게)
+## 트럭들 (단계 목록), 대리점이면 agency, 노선 스위치 mode (v11 C15: "long"이면 내 트럭이 장거리 의뢰 중), 퀘스트·주간 목표 끝 (보상이 안 섞이게)
 func _game(stars: Array, agency := true, mode := "auto") -> GameState:
 	var s := GameState.new_game()
 	s.trucks.clear()
@@ -54,6 +54,8 @@ func _game(stars: Array, agency := true, mode := "auto") -> GameState:
 	s.weekly_done = true
 	if agency:
 		s.company_stage = GameState.AGENCY
+	if mode == "long":
+		s.long_left = 1e9   # LongJob.tick을 안 불러서 안 끝남
 	return s
 
 
@@ -110,8 +112,7 @@ func test_fare_only_on_its_route() -> void:
 	check_eq(Trip.tip_pay(bh, s, 0), u_down, "도시: 도시 운임 26%만")
 	s.company_stage = GameState.AGENCY
 	s.truck(0).lap_route = "long"
-	var u_long := roundi(2500 * bh.routes["long"]["price_mult"])
-	check_eq(Trip.parcel_pay(bh, s, 0), u_long - roundi(u_long * 0.2) - roundi(u_long * 0.05), "장거리: 운임 없음")
+	check_eq(Trip.tip_pay(bh, s, 0), roundi(u_city * Trip._long_scale(bh, s, 0)), "장거리 (v11 C15): 주 노선(주택가 운임 붙은) 단가 × 배수")
 	var solo := _game([10], false)
 	_lines(solo, 0, "cargo_box", 4, ["city_fare", "downtown_fare", "city_fare"])   # 손으로 붙여도 (옛 저장 등)
 	check_eq(Trip.parcel_pay(bh, solo, 0), 2500 - 500 - 125, "동네: 운임 없음")
@@ -277,48 +278,43 @@ func test_incident_chance_and_average() -> void:
 	plain.truck(0).lap_route = "long"
 	none.truck(0).lap_route = "long"
 	check_near(Trip.avg_lap_seconds(bh, plain, 0), Trip.avg_lap_seconds(b0, none, 0) + 15.0, 1e-9, "평균 한 바퀴 = 428 + 15초")
-	check_near(Trip.route_income(bh, plain, 0, "long") / Trip.route_income(b0, none, 0, "long"), 428.0 / 443.0, 1e-9, "시간당 = 428/443")
+	check_near(Trip.route_income(bh, plain, 0, "long"), Trip.route_income(b0, none, 0, "long"), 1e-6, "v11 C15 장거리 시간당 = 주 노선 (돌발로 손해 없음)")
+	check_near(Trip._long_scale(bh, plain, 0) / Trip._long_scale(b0, none, 0), 443.0 / 428.0, 1e-9, "그만큼 단가 배수가 443/428")
 	check_near(Trip.route_income(bh, plain, 0, "city"), Trip.route_income(b0, none, 0, "city"), 1e-6, "시내 시간당 그대로")
 	var away := Trip.apply_offline(plain, bh, 3 * 3600.0)   # 창고 4시간 안, 야간팀 Lv1
-	check_eq(plain.today_sales, floori(Trip.route_income(bh, plain, 0, "long") * 3.0 * bh.night_rates[0]), "꺼둔 동안 = 평균 늦어짐을 넣은 시간당")
-	check_eq(away["parcels"], floori(40 * 3600.0 / 443.0 * 3.0 * bh.night_rates[0]), "꺼둔 동안 배송 = 443초 바퀴")
+	check_eq(plain.today_sales, floori(Trip.route_income(bh, plain, 0, "city") * 3.0 * bh.night_rates[0]), "꺼둔 동안 = 주 노선 시간당 (v11 C15)")
+	check_eq(away["parcels"], floori(40 * 3600.0 / 72.0 * 3.0 * bh.night_rates[0]), "꺼둔 동안 배송 = 시내 72초 바퀴")
 
 
-## 자동: 바퀴 출발 때 더 버는 노선 (잠겼으면 시내). 수동은 그대로. 개인 기사는 스위치 없음
+## v11 C15: 노선 스위치는 계산에 안 닿음 (함수는 화면이 지울 때까지 남김). 다음 바퀴 장거리 = 장거리 의뢰 중인 내 트럭만.
+## 의뢰가 끝나도 이번 장거리 바퀴는 끝까지. 개인 기사는 스위치 없음. 꺼둔 동안은 주 노선 (이번 바퀴·의뢰 시간은 그대로)
 func test_auto_route() -> void:
 	var rng := _rng(2)
-	var s := _game([10, 9])
-	check_eq([Trip.route_mode(s, 0), Trip.best_route(b, s, 0)], ["auto", "city"], "+10 세팅 없음: 시내가 더 범")
-	check_eq([Trip.best_route(b20, s, 0), Trip.best_route(b20, s, 1)], ["long", "city"], "장거리 ×20: +10은 장거리, +9는 잠겨서 시내")
+	var s := _game([10, 10])
+	check_eq([Trip.route_mode(s, 0), Trip.best_route(b20, s, 0), Trip.route(s, 0)], ["auto", "city", "city"], "추천은 늘 시내 (장거리 ×20이어도)")
+	check(Trip.set_route(b20, s, 0, "long") and Trip.set_route(b20, s, 1, "long"), "옛 스위치 값은 바뀜")
 	Trip.advance(s, b20, 0, 0.001, rng)
 	Trip.advance(s, b20, 1, 0.001, rng)
-	check_eq([Trip.route_id(s, 0), Trip.route(s, 0), Trip.route_id(s, 1), Trip.route(s, 1)], ["long", "long", "city", "city"], "자동: 출발 때 고름")
-	var g := _game([10])
-	Trip.advance(g, b, 0, 0.001, rng)
-	check_eq([Trip.route_id(g, 0), Trip.route(g, 0)], ["city", "city"], "진짜 json +10: 시내")
-	# 수동
-	check(Trip.set_route(b20, s, 0, "city"), "시내로")
-	check_eq([Trip.route_mode(s, 0), Trip.route(s, 0), Trip.route_id(s, 0)], ["city", "city", "long"], "다음 바퀴부터 시내 (이번은 장거리)")
-	s.truck(0).lap_clock = 10000.0
-	Trip.advance(s, b20, 0, 0.001, rng)
-	check_eq(Trip.route_id(s, 0), "city", "수동 시내: 장거리가 더 벌어도 시내")
-	check(Trip.set_route(b, s, 0, "long") and Trip.route(s, 0) == "long", "수동 장거리")
-	s.truck(0).lap_clock = 10000.0
-	Trip.advance(s, b, 0, 0.001, rng)
-	check_eq(Trip.route_id(s, 0), "long", "수동 장거리: 시내가 더 벌어도 장거리")
-	check(Trip.set_route(b, s, 0, "auto") and Trip.route_mode(s, 0) == "auto", "다시 자동")
-	check(not Trip.set_route(b, s, 1, "long") and Trip.set_route(b, s, 1, "auto") and Trip.set_route(b, s, 1, "city"), "+9: 장거리만 못 고름")
-	check(not Trip.set_route(b, s, 0, "town") and not Trip.set_route(b, s, 0, ""), "모르는 id")
+	check_eq([Trip.route_id(s, 0), Trip.route_id(s, 1), Trip.route(s, 0)], ["city", "city", "city"], "스위치가 장거리여도 시내")
+	s.long_left = 3600.0   # 의뢰 중 (LongJob.accept)
+	check_eq([Trip.route(s, 0), Trip.route(s, 1), Trip.route_id(s, 0)], ["long", "city", "city"], "의뢰 중: 내 트럭만 다음 바퀴부터 장거리")
+	for i in 2:
+		s.truck(i).lap_cargo = 0   # 다음 진행에서 새 바퀴
+		s.truck(i).lap_clock = 0.0
+		Trip.advance(s, b20, i, 0.001, rng)
+	check_eq([Trip.route_id(s, 0), Trip.route_id(s, 1), s.long_laps], ["long", "city", 1], "내 트럭 장거리 바퀴, 보조 트럭 시내")
+	s.long_left = 0.0
+	check_eq([Trip.route(s, 0), Trip.route_id(s, 0)], ["city", "long"], "의뢰 끝: 이번 장거리 바퀴는 끝까지, 다음 바퀴 시내")
 	var solo := _game([12], false)
 	check(not Trip.set_route(b, solo, 0, "auto") and not Trip.set_route(b, solo, 0, "city"), "개인 기사는 스위치 없음")
-	check_eq([Trip.route_mode(solo, 0), Trip.best_route(b20, solo, 0)], ["auto", "city"], "개인 기사: 자동, 추천 시내")
 	Trip.advance(solo, b20, 0, 0.001, rng)
 	check_eq(Trip.route_id(solo, 0), "town", "개인 기사 = 동네")
-	# 꺼둔 동안: 자동이면 지금 더 버는 쪽
 	var off := _game([10])
+	off.long_left = 3600.0
+	off.truck(0).lap_route = "long"
 	Trip.apply_offline(off, b20, 3 * 3600.0)
-	check_eq(off.today_sales, floori(Trip.route_income(b20, off, 0, "long") * 3.0 * b20.night_rates[0]), "꺼둔 동안 자동 = 장거리 숫자로")
-	check_eq(off.truck(0).lap_route, "", "꺼둔 동안은 이번 바퀴를 안 바꿈")
+	check_eq(off.today_sales, floori(Trip.route_income(b20, off, 0, "city") * 3.0 * b20.night_rates[0]), "꺼둔 동안 = 주 노선 숫자로")
+	check_eq([off.truck(0).lap_route, off.long_left], ["long", 3600.0], "꺼둔 동안은 이번 바퀴·의뢰 시간을 안 바꿈")
 
 
 ## 자동이 노선 옵션·돌발 상황 평균까지 넣어 고름 (route_income 비교). v11 C13 장거리 옵션을 지워서 장거리 빌드는 없음
@@ -333,32 +329,29 @@ func test_auto_uses_options() -> void:
 		check_eq(Trip.best_route(b, g, 0), want, "best_route = route_income 비교")
 
 
-## 저장 형식 15: 스위치 왕복, 형식 14까지는 "auto", 모르는 값은 "auto", 못 가는 트럭의 "long"은 "auto". 바퀴 굴린 것은 저장 안 함
+## 저장 (v11 C15 형식 22): 옛 노선 스위치 route는 안 씀 (쓰지 않고 읽을 때 버림 → "auto"). 이번 바퀴 장거리는 내 트럭이 갈 수 있을 때만.
+## 바퀴 굴린 것(돌발·연속 배송)은 저장 안 함
 func test_save15() -> void:
 	var s := _game([12, 12, 9])
-	s.truck(0).route = "long"
 	s.truck(0).lap_route = "long"
-	s.truck(1).route = "city"
+	s.truck(1).lap_route = "long"   # 보조 트럭 (옛 저장)
 	s.truck(0).lap_delay = 60.0
 	s.truck(0).lap_chain = PackedByteArray([0, 1])
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
 	check_eq(d["version"], float(Save.FORMAT_VERSION), "지금 저장 형식")
-	check(not d["trucks"][0].has("lap_chain") and not d["trucks"][0].has("lap_delay"), "바퀴 굴린 것은 저장 안 함")
+	check(not d["trucks"][0].has("lap_chain") and not d["trucks"][0].has("lap_delay") and not d["trucks"][0].has("route"),
+			"바퀴 굴린 것·옛 스위치는 저장 안 함")
 	var r := Save.from_dict(d, b)
 	check_eq(r["status"], Save.Status.OK, "읽힘 (%s)" % r["error"])
 	var got: GameState = r["state"]
-	check_eq(got.trucks.map(func(t): return [t.route, t.lap_route]), [["long", "long"], ["city", ""], ["auto", ""]], "스위치 왕복")
+	check_eq(got.trucks.map(func(t): return [t.route, t.lap_route]), [["auto", "long"], ["auto", ""], ["auto", ""]], "내 트럭 장거리 바퀴만 그대로")
 	check_eq([got.truck(0).lap_delay, got.truck(0).lap_chain.size()], [0.0, 0], "불러오면 그 바퀴는 돌발·연속 없이")
-	var d14 := d.duplicate(true)
-	d14["version"] = 14
-	d14["trucks"][1]["route"] = ""
-	var g14: GameState = Save.from_dict(d14, b)["state"]
-	check_eq(g14.trucks.map(func(t): return [t.route, t.lap_route]), [["auto", "long"], ["auto", ""], ["auto", ""]], "형식 14: 스위치는 전부 자동")
-	var dx := d.duplicate(true)
-	dx["trucks"][1]["route"] = "moon"
-	dx["trucks"][2]["route"] = "long"   # +9 (손으로 고침)
-	var gx: GameState = Save.from_dict(dx, b)["state"]
-	check_eq([gx.truck(1).route, gx.truck(2).route], ["auto", "auto"], "모르는 값·못 가는 트럭의 장거리 → 자동")
+	var d15 := d.duplicate(true)
+	d15["version"] = 15
+	d15["trucks"][0]["route"] = "long"
+	d15["trucks"][1]["route"] = "city"
+	var g15: GameState = Save.from_dict(d15, b)["state"]
+	check_eq(g15.trucks.map(func(t): return t.route), ["auto", "auto", "auto"], "형식 21까지의 스위치는 버림 (v11 C15)")
 	var db := d.duplicate(true)
 	db["trucks"][0]["route"] = 3
-	check_eq(Save.from_dict(db, b)["status"], Save.Status.BROKEN, "route = 3 을 못 걸러냄")
+	check_eq(Save.from_dict(db, b)["status"], Save.Status.BROKEN, "route = 3 (글자 아님)을 못 걸러냄")

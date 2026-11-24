@@ -40,6 +40,13 @@ var chapter_firsts: Dictionary = {}
 var long_laps: int = 0            ## 장거리로 출발한 바퀴 수 (모든 트럭, 켜 둔 동안만. 퀘스트용)
 var long_unlocked: bool = false   ## 장거리 열림 알림을 보냈나 (한 번만)
 
+# --- v11 C15 장거리 의뢰 (long_job.gd). 전부 저장 (형식 22) ---
+var long_next: float = -1.0       ## 다음 의뢰 전화까지 남은 켜 둔 초 (-1 = 아직 안 굴림 → 다음 tick에서)
+var long_ring: float = 0.0        ## 전화가 울리는 남은 초 (0 = 안 울림)
+var long_left: float = 0.0        ## 의뢰가 끝나기까지 남은 켜 둔 초 (0 = 의뢰 없음). > 0이면 내 트럭 다음 바퀴부터 장거리 (Trip)
+var long_bonus: int = 0           ## 이번 의뢰에서 쌓인 배수 몫 (번 돈, 원). 끝나면 받고, 실패하면 못 받음
+var long_jobs: int = 0            ## 끝낸 의뢰 수 (할 일 "장거리 의뢰 N번 완료")
+
 # --- v7b 기업 계약 (contract.gd). 전부 저장 ---
 var contracts: Array = []         ## 맺은 계약마다 시간당 금액 (int, 맺을 때 정해져 그대로). 길이 = 계약 수
 var contract_carry: float = 0.0   ## 켜 둔 동안 계약 수입의 소수 나머지 (0 이상 1 미만)
@@ -150,7 +157,9 @@ func add_event(event: Dictionary) -> void:
 ##   { "type": "weekly_done", "money": int, "xp": int } / { "type": "rush_call" } / { "type": "rush_missed" } (v6b, 돈 보상은 v7-bal)
 ##   { "type": "master_unlocked" } (v6b)
 ##   { "type": "agency_founded" } / { "type": "helper_bought", "truck": int } / { "type": "rank_first" } (v7a)
-##   { "type": "long_unlocked" } (v7b: 대리점 + 어느 트럭이 처음 +10 → 장거리·터보 열림. 한 번만)
+##   { "type": "long_unlocked" } (v7b: 대리점 + 처음 +10 → 장거리·터보 열림. 한 번만. v11 C15: 내 트럭만 = 의뢰 전화가 올 수 있게 됨)
+##   v11 C15 장거리 의뢰 (long_job.gd): { "type": "long_call" } / { "type": "long_call_missed" } /
+##     { "type": "long_done", "bonus": int(배수 몫 번 돈), "pay": int(세금 뗀 내 돈) } / { "type": "long_failed", "reason": "quit"|"leave", "lost": int }
 ##   { "type": "contract", "index": int, "hourly": int } (v7b: 기업 계약 체결. Contract.tick)
 ##   v9 주간 방문 (visitor.gd): { "type": "weekly_call", "who": String } (그 주 예고 전화) /
 ##     { "type": "visitor", "who": String, "event": String(보험사 이벤트 id 또는 ""), "gift": int(부품상 선물, 아니면 0), "bonus": String(명장 보너스 또는 "") } /

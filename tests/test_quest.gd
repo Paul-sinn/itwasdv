@@ -14,11 +14,12 @@ var b: Balance = Balance.load_file()
 
 ## v9 C2: 첫 3시간용 4개를 끼움 (first_ability, first_junk, parcels_100, first_upgrade).
 ## v9 C3: 첫 3시간 빈 구간 20분 이하로 순서를 바꾸고 배송 N건 9개를 더함 (tune_sim --first3h)
+## v11 C15: long_first (장거리 의뢰 1번 완료)는 맨 끝으로 (전화가 와야 해서 끝내지 못하는 유저가 장 할 일을 못 보지 않게)
 const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_ability", "first_setting", "first_junk", "parcels_100", "first_upgrade",
 		"parcels_200", "star_3", "setting_street", "parcels_600", "parcels_800", "parcels_1200", "parcels_1400", "star_5", "ecu_first",
 		"parcels_1700", "parcels_2000", "parcels_3500", "parcels_3750", "warehouse_2", "level_5", "star_8", "setting_sport", "night_2", "star_10", "level_10", "warehouse_3",
 		"star_12", "star_15", "level_20", "setting_racing", "first_spare", "star_18", "found_agency", "first_helper", "tire_first",
-		"long_first", "turbo_first", "contract_first", "suburb_rank3", "suburb_first", "go_downtown", "downtown_rank5", "downtown_first"]
+		"turbo_first", "contract_first", "suburb_rank3", "suburb_first", "go_downtown", "downtown_rank5", "downtown_first", "long_first"]
 
 
 func _quest_ids(events: Array) -> Array:
@@ -63,7 +64,7 @@ func test_all_in_order_one_per_check() -> void:
 	s.company_stage = GameState.AGENCY
 	s.trucks.append(TruckState.new())
 	s.parts_rolled["tire"] = true
-	s.long_laps = 1
+	s.long_jobs = 1   # v11 C15 장거리 의뢰 1번 완료
 	s.parts_rolled["turbo"] = true
 	s.contracts = [1]
 	s.company_stage = 2   # v11 C9: 도시 진출, 주택가·도시 1위를 한 적 있음

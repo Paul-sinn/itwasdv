@@ -35,6 +35,7 @@ const TEST_FILES := [
 	"res://tests/test_fuel.gd",
 	"res://tests/test_setting.gd",
 	"res://tests/test_cube.gd",
+	"res://tests/test_long_job.gd",
 	"res://tests/test_driver.gd",
 	"res://tests/test_ability.gd",
 	"res://tests/test_v6b.gd",

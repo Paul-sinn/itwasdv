@@ -22,7 +22,7 @@ const SETTING_GRADES := 5
 const OPTION_KINDS := ["common", "own", "junk", "special"]   ## v11 C13 special = 특수 옵션 (레이싱 이상, 부품 등급 줄에서만, 한 부품 1줄)
 const OPTION_NEEDS := ["boxes"]   ## v11 C13 옵션 "needs": 이 시스템이 생기기 전에는 뽑기에서 빠짐 (boxes = 택배 보관함, 아직 없음)
 const QUEST_KINDS := ["parcels", "star", "setting_rolls", "setting_grade", "part_rolled", "spares_bought", "warehouse", "night", "level",
-		"agency", "helpers", "long_laps", "contracts", "abilities", "upgrades", "junk_book", "chapter", "rank"]
+		"agency", "helpers", "long_jobs", "contracts", "abilities", "upgrades", "junk_book", "chapter", "rank"]
 ## 회사 단계 앞 두 개 (코드가 번호로 씀: GameState.company_stage 0 = 개인 기사, 1 = 대리점). 그 뒤 단계는 세율표 공개용
 const STAGES_START := ["solo", "agency"]
 ## 기사 능력치 id (v5b). trip.gd가 이 id로 효과를 읽어서 json에 다 있어야 하고, 모르는 id는 막는다 (효과 없이 포인트만 먹지 않게)
@@ -95,6 +95,12 @@ var rush_max_minutes: float     ## 벨 간격 최대 (분)
 var rush_ring_seconds: float    ## 벨이 울리는 시간 (초). 이 안에 받아야 함
 var rush_parcels: int           ## 받으면 트럭 0의 다음 몇 건
 var rush_pay_mult: float        ## 그 배송 단가 몇 배
+# --- long_job (장거리 의뢰 전화 v11 C15) ---
+var long_every_min_hours: float ## 다음 의뢰 전화까지 켜 둔 시간 최소 (시간)
+var long_every_max_hours: float ## 최대 (그 사이 고르게)
+var long_ring_seconds: float    ## 전화가 울리는 시간 (초). 이 안에 받아야 함
+var long_hours: float           ## 받으면 내 트럭이 장거리로 묶이는 켜 둔 시간
+var long_income_mult: float     ## 그동안 내 트럭 시간당 수익 = 주 노선 × 이것
 
 # --- minigame (미니게임 v11 C7: minigame.gd. 숫자는 [초안]) ---
 var mini_load_w: int                    ## 짐 싣기 판 가로 칸
@@ -287,6 +293,12 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.rush_ring_seconds = float(rush["ring_seconds"])
 	b.rush_parcels = int(rush["parcels"])
 	b.rush_pay_mult = float(rush["pay_mult"])
+	var lj: Dictionary = d["long_job"]
+	b.long_every_min_hours = float(lj["every_hours"][0])
+	b.long_every_max_hours = float(lj["every_hours"][1])
+	b.long_ring_seconds = float(lj["ring_minutes"]) * 60.0
+	b.long_hours = float(lj["hours"])
+	b.long_income_mult = float(lj["income_mult"])
 	var mg: Dictionary = d["minigame"]
 	b.mini_load_w = int(mg["load"]["w"])
 	b.mini_load_h = int(mg["load"]["h"])
@@ -418,7 +430,7 @@ static func validate(d: Dictionary) -> PackedStringArray:
 	var depot = d.get("depot")
 	var abilities = d.get("abilities")
 	for pair in [["trip", trip], ["engine", engine], ["offline", offline], ["setting", setting], ["driver", driver], ["depot", depot],
-			["abilities", abilities], ["special", d.get("special")], ["rush", d.get("rush")], ["weekly", d.get("weekly")],
+			["abilities", abilities], ["special", d.get("special")], ["rush", d.get("rush")], ["long_job", d.get("long_job")], ["weekly", d.get("weekly")],
 			["master", d.get("master")], ["company", d.get("company")], ["visitors", d.get("visitors")], ["routes", d.get("routes")],
 			["contracts", d.get("contracts")], ["minigame", d.get("minigame")]]:
 		if typeof(pair[1]) != TYPE_DICTIONARY:
@@ -655,6 +667,13 @@ static func _validate_v6b(d: Dictionary, max_star: int, errs: PackedStringArray)
 	_check_number(rush, "rush", "ring_seconds", errs, "0보다 커야 함", func(v): return v > 0.0)
 	_check_number(rush, "rush", "parcels", errs, "1 이상의 정수여야 함", func(v): return v >= 1.0 and v == floorf(v))
 	_check_number(rush, "rush", "pay_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
+	var lj: Dictionary = d["long_job"]   # v11 C15 장거리 의뢰
+	if _check_list(lj, "long_job", "every_hours", 2, "[최소, 최대] 2개여야 함", errs, "0보다 커야 함", func(v): return v > 0.0) \
+			and float(lj["every_hours"][1]) < float(lj["every_hours"][0]):
+		errs.append("long_job.every_hours = %s (최대가 최소 이상이어야 함)" % [lj["every_hours"]])
+	_check_number(lj, "long_job", "ring_minutes", errs, "0보다 커야 함", func(v): return v > 0.0)
+	_check_number(lj, "long_job", "hours", errs, "0보다 커야 함", func(v): return v > 0.0)
+	_check_number(lj, "long_job", "income_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
 	var weekly: Dictionary = d["weekly"]
 	_check_number(weekly, "weekly", "target_parcels", errs, "1 이상의 정수여야 함", func(v): return v >= 1.0 and v == floorf(v))
 	_check_number(weekly, "weekly", "xp", errs, "0 이상의 정수여야 함", whole)
@@ -936,7 +955,7 @@ static func _validate_quests(list: Array, max_star: int, max_level: int, setting
 		"helpers": company["helper_prices"].size() if typeof(company.get("helper_prices")) == TYPE_ARRAY else 0,
 		"chapter": company["chapters"].size() if typeof(company.get("chapters")) == TYPE_ARRAY else 0,
 		"rank": 0,   # 장마다 다름 (아래 part)
-		"long_laps": -1,
+		"long_jobs": -1,
 		"contracts": contract_count,
 		"abilities": -1, "junk_book": -1,
 		"upgrades": -1 if has_upgrades else 0,

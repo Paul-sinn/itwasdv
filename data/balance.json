@@ -1,5 +1,5 @@
 {
-  "version": "0.36",
+  "version": "0.38",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -49,6 +49,7 @@
     "vip": { "unlock_star": 18, "pay_mult": 5, "share": 0.05 }
   },
   "rush": { "min_minutes": 30, "max_minutes": 60, "ring_seconds": 300, "parcels": 50, "pay_mult": 2 },
+  "long_job": { "every_hours": [6, 10], "ring_minutes": 10, "hours": 4, "income_mult": 2 },
   "minigame": {
     "load": { "w": 6, "h": 4, "pieces": [5, 7], "limit_seconds": 45, "cooldown_minutes": 20, "laps": 3,
       "tiers": [ { "score": 1.0, "bonus": 0.2 }, { "score": 0.8, "bonus": 0.1 } ] },
@@ -73,7 +74,7 @@
     "town": { "price_mult": 1.0, "road_mult": 1.0, "stops_mult": 1.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
     "city": { "price_mult": 1.2, "road_mult": 0.4, "stops_mult": 2.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
     "downtown": { "price_mult": 1.5, "road_mult": 0.4, "stops_mult": 2.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
-    "long": { "price_mult": 3.6, "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "xp_per_parcel": 30, "unlock_star": 10,
+    "long": { "price_mult": 3.6, "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "unlock_star": 10,
       "incidents": { "flat": { "chance": 0.3, "seconds": 120 }, "drowsy": { "chance": 0.3, "seconds": 80 } } }
   },
   "contracts": {
@@ -296,13 +297,13 @@
     { "id": "found_agency", "kind": "agency", "target": 1, "xp": 1000, "money": 5000000 },
     { "id": "first_helper", "kind": "helpers", "target": 1, "xp": 800, "money": 3000000 },
     { "id": "tire_first", "kind": "part_rolled", "target": 1, "part": "tire", "xp": 600, "money": 2000000 },
-    { "id": "long_first", "kind": "long_laps", "target": 1, "xp": 800, "money": 3000000 },
     { "id": "turbo_first", "kind": "part_rolled", "target": 1, "part": "turbo", "xp": 600, "money": 2000000 },
     { "id": "contract_first", "kind": "contracts", "target": 1, "xp": 1000, "money": 5000000 },
     { "id": "suburb_rank3", "kind": "rank", "part": "suburb", "target": 3, "xp": 1000, "money": 5000000 },
     { "id": "suburb_first", "kind": "rank", "part": "suburb", "target": 5, "xp": 1200, "money": 10000000 },
     { "id": "go_downtown", "kind": "chapter", "target": 3, "xp": 1000, "money": 10000000 },
     { "id": "downtown_rank5", "kind": "rank", "part": "downtown", "target": 4, "xp": 1500, "money": 20000000 },
-    { "id": "downtown_first", "kind": "rank", "part": "downtown", "target": 8, "xp": 2000, "money": 30000000 }
+    { "id": "downtown_first", "kind": "rank", "part": "downtown", "target": 8, "xp": 2000, "money": 30000000 },
+    { "id": "long_first", "kind": "long_jobs", "target": 1, "xp": 800, "money": 3000000 }
   ]
 }
