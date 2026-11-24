@@ -49,12 +49,19 @@
 ## v10d: [설정] 묶음 3개 (작은 창 크기·항상 위 / 큰 화면 방식·창 크기 / 그 밖) → screen_mode.gd·Prefs. 움직임 줄이기(Prefs ui/reduce_motion)면
 ##      화면 흔들림(_shake) 안 함 (트럭 떨림·번쩍임·속도 단계 효과는 truck.gd·shop.gd·town.gd가 같은 값을 봄).
 ##      프레임 제한은 screen_mode.gd. 계산은 지금처럼 지난 시간(delta)으로 돌려서 프레임 수와 상관없음 (check_v10d ③)
+## v11 U25 장거리 = 가끔 오는 의뢰: 프레임마다 LongJob.tick (알림은 계산 쪽이 state에 넣음 → take_events: 전화·놓침·완료·실패). 벨은 급송과 같은 전화 아이콘 + 막대 →
+##      누르면 묻는 창(ask_dialog.gd) "장거리 의뢰가 들어왔어요…" [받기] = LongJob.accept / [거절] = decline (→ 저장).
+##      의뢰 중: 운전 화면 왼쪽 위 "장거리 의뢰 1:02:05 남음 · 보너스 +N원", 끄기 붙잡음 (screen.hold_quit) →
+##      창 닫기·메뉴 [끝내기]·사무실 [도시 진출]이면 "의뢰가 실패합니다…" [계속] [취소].
+##      끄기 [계속] = LongJob.fail("quit") → 저장 → 끔, [도시 진출] [계속] = 확인 칸 → [진출하기]에서 LongJob.fail("leave") → Company.advance.
+##      사무실 노선 스위치(Trip.set_route)는 지움
 extends Control
 
 const Ability = preload("res://scripts/core/ability.gd")
 const Balance = preload("res://scripts/core/balance.gd")
 const Company = preload("res://scripts/core/company.gd")
 const Contract = preload("res://scripts/core/contract.gd")
+const LongJob = preload("res://scripts/core/long_job.gd")
 const Depot = preload("res://scripts/core/depot.gd")
 const Driver = preload("res://scripts/core/driver.gd")
 const Master = preload("res://scripts/core/master.gd")
@@ -88,6 +95,7 @@ const Minigame = preload("res://scripts/core/minigame.gd")
 const EndingDialog = preload("res://scripts/ui/ending_dialog.gd")
 const PersonaDialog = preload("res://scripts/ui/persona_dialog.gd")
 const OddsDialog = preload("res://scripts/ui/odds_dialog.gd")
+const AskDialog = preload("res://scripts/ui/ask_dialog.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const Guide = preload("res://scripts/ui/guide.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
@@ -157,6 +165,7 @@ var guide: Guide             ## v11 U19 처음 10분 안내 (큰 화면 위, 클
 var guide_village := false   ## 처음 안내 "마을로 가기"를 했나 (마을 화면을 한 번 보면 true, 설정 파일)
 var persona: PersonaDialog   ## v11 U21 디버그 F7 "페르소나로 시작" 창 (큰 화면 가운데)
 var odds: OddsDialog         ## v11 U22 세팅 [?] 확률 창 (큰 화면 가운데)
+var ask: AskDialog           ## v11 U25 장거리 의뢰 전화 / 의뢰 실패 경고 창 (큰 화면 가운데, 맨 위)
 var specials_flashed := 0    ## v11 U23 특수 옵션 줄이 나와 번쩍인 수 (확인용)
 var graduations_shown: Array = []   ## v11 U23 축하를 띄운 졸업 스티커 (확인용)
 var debug_starts_dir := "res://data/debug_starts/"   ## U21 시작 저장 폴더 (확인 스크립트는 시험 폴더로 바꿈)
@@ -284,7 +293,7 @@ func _ready() -> void:
 	panel.wrap.buy_pressed.connect(_on_wrap_buy_pressed)
 	panel.wrap.wear_pressed.connect(_on_wrap_wear_pressed)
 	panel.office.buy_pressed.connect(_on_helper_buy_pressed)
-	panel.office.route_pressed.connect(_on_route_pressed)
+	panel.office.advance_blocked.connect(_ask_fail.bind("leave"))
 	panel.office.advance_pressed.connect(_on_advance_pressed)
 	_open_pending_setting()
 
@@ -371,6 +380,12 @@ func _ready() -> void:
 	popup.visible = false
 	add_child(popup)
 
+	ask = AskDialog.new()
+	ask.visible = false
+	add_child(ask)
+	ask.yes_pressed.connect(_on_ask_yes)
+	ask.no_pressed.connect(_on_ask_no)
+
 	var autosave := Timer.new()
 	autosave.name = "Autosave"
 	autosave.wait_time = AUTOSAVE_SECONDS
@@ -452,6 +467,7 @@ func _layout() -> void:
 		ending.visible = false       # 작게 하면 닫힘 (물류센터 [기록]에서 다시 볼 수 있음)
 		persona.visible = false
 		odds.visible = false
+		ask.visible = false          # 작게 하면 닫힘 (전화는 벨이 끝날 때까지 아이콘에 남음, 끄기 경고는 [취소]와 같음)
 	_debug_label.visible = full and OS.is_debug_build() and view != View.SHOP   # U7: 가게는 왼쪽 아래 대화창과 겹쳐서 숨김 (치트 키는 그대로)
 	village.set_hint(full and view == View.VILLAGE and not hint_seen)
 
@@ -483,6 +499,7 @@ func _layout() -> void:
 	call_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	phone.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	npc_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
+	ask.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	_fit(minigame)
 	_fit(ending)
 	_debug_label.add_theme_font_size_override("font_size", int(roundf(Feel.DEBUG_FONT_SIZE * _ui_scale)))
@@ -520,6 +537,7 @@ func _process(delta: float) -> void:
 	var now := now_local()
 	Master.tick(state, balance, now, rng)
 	Rush.tick(state, balance, delta, rng)
+	LongJob.tick(state, balance, delta, rng)   # 알림은 state에도 들어감 (돌려준 목록은 안 씀: 두 번 뜸)
 	Contract.tick(state, balance, delta)
 	Stats.tick(state, delta / Engine.time_scale if Engine.time_scale > 0.0 else delta)   # 켜 둔 시간은 진짜 초 (F2 배속과 상관없이)
 	Achievement.check(state, balance)
@@ -536,15 +554,18 @@ func _process(delta: float) -> void:
 			v == TRUCK and Trip.laps_to_fuel(balance, state) == 1)   # v11 U11: 이번 바퀴 끝에 주유 → 옆 화면 물류센터 앞 주유소
 	if town.side:   # v11 U23 보이는 트럭 짐칸 옆 졸업 스티커 (TruckState.stickers 차례)
 		town.side.stickers = vt.stickers.map(func(k): return [k["kind"], k["perfect"]])
-	_show_long()
 	_show_events(state.take_events())
+	screen.hold_quit(LongJob.active(state))
+	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state))
 	town.set_hud(state.money, t.star, state.driver_level)
 	town.set_hourly(int(Company.hourly_net(balance, state)))
 	town.set_fuel_due(state.fuel_due)
 	var buff := Minigame.load_buff(state)   # v11 U17 짐 싣기 보너스 남은 바퀴
 	town.set_load_buff(buff["laps"], buff["bonus"])
 	town.set_point_dot(Ability.points_left(state) > 0)
-	town.set_rush(Rush.is_ringing(state), state.rush_ring / balance.rush_ring_seconds, Rush.parcels_left(state))
+	var long_ring: bool = LongJob.ringing(state) and not Rush.is_ringing(state)   # U25 의뢰 벨 (급송 벨이 먼저)
+	town.set_rush(Rush.is_ringing(state) or long_ring, LongJob.ring_left(state, balance) / balance.long_ring_seconds if long_ring
+			else state.rush_ring / balance.rush_ring_seconds, Rush.parcels_left(state))
 	town.set_quest(_quest_line())
 	village.set_guest(Visitor.today(state))   # 명장 → 정비소, 마술사 → 튜닝숍 테두리 (가게 안 도형은 shop.refresh)
 	var can_pick := not Visitor.pick_days(state, now).is_empty()
@@ -582,6 +603,8 @@ func _process(delta: float) -> void:
 		_center(persona)
 	if odds.visible:
 		_center(odds)
+	if ask.visible:
+		_refresh_ask()
 	_show_guide()
 	if _measuring:
 		_measure_seconds += delta
@@ -663,17 +686,6 @@ static func merge_stops(events: Array) -> Array:
 					at = -1
 				out.append(e)
 	return out
-
-
-## 구석 "장거리 배송 중": 이번 바퀴가 장거리이고 물류센터를 떠난(싣기 끝난) 트럭 수 + 그중 가장 빨리 돌아오는 남은 초
-func _show_long() -> void:
-	var away := 0
-	var soonest := INF
-	for i in state.trucks.size():
-		if Trip.route_id(state, i, balance) == "long" and Trip.lap_progress(balance, state, i) > 0.0:
-			away += 1
-			soonest = minf(soonest, Trip.lap_seconds_left(balance, state, i))
-	town.set_long(away, soonest)
 
 
 # ---------------- 저장 · 꺼둔 동안 수익 ----------------
@@ -799,6 +811,17 @@ func _show_events(events: Array) -> void:
 			"chapter_advance":   # [도시 진출]을 누름 → 축하 알림 (새 라이벌 수 = 그 장 라이벌)
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_CHAPTER_ADVANCE") % Company.rival_names(balance, state).size() }
+			"long_call":   # U25 장거리 의뢰 전화가 옴 (벨은 전화 아이콘 막대)
+				_notify(cur)
+				cur = { "head": func(): return tr("NOTICE_LONG_CALL") }
+			"long_call_missed":
+				_notify(cur)
+				cur = { "head": func(): return tr("NOTICE_LONG_MISSED") }
+			"long_done":
+				_notify(cur)
+				cur = { "head": func(): return tr("NOTICE_LONG_DONE") % Fmt.money(e.get("pay", e["bonus"])) }   # 받은 돈 (세금 뗀 배수 몫)
+			"long_failed":   # 돈이 걸린 일이라 알림 끄기여도 띄움
+				town.notify(func(): return tr("NOTICE_LONG_FAILED") % Fmt.money(e.get("lost", 0)), true)
 			"long_unlocked":   # 대리점 + 어느 트럭이 처음 +10 (계산 쪽이 한 번만 보냄)
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LONG_UNLOCKED") }
@@ -861,8 +884,11 @@ func _save() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		_save()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:   # 창 닫기·메뉴 [끝내기] (U25: 의뢰 중이면 끄기를 붙잡아 둠 → 묻는 창)
+		if LongJob.active(state):
+			_ask_fail("quit")
+		else:
+			_save()
 	elif what == NOTIFICATION_WM_MOUSE_EXIT and village != null:
 		village.set_hover("")   # 마우스가 창 밖으로 나가면 빛남·이름표 끔
 	elif what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and state != null:
@@ -882,6 +908,10 @@ func retranslate() -> void:
 		npc_dialog.open(balance, _visitor_info())
 	if call_dialog.visible:
 		call_dialog.open(call_dialog.who, Visitor.pick_days(state, now_local()))
+	if ask.visible and ask.reason == "call":
+		_open_long_call()
+	elif ask.visible:
+		_ask_fail(ask.reason)
 
 
 # ---------------- 설정 (큰 화면) ----------------
@@ -937,9 +967,64 @@ func _on_defaults_pressed() -> void:
 	open_settings()
 
 
-## 급송 전화 [받기] → Rush.accept (벨이 울릴 때만) → 저장
+## 급송 전화 [받기] → Rush.accept (벨이 울릴 때만) → 저장. U25: 장거리 의뢰 벨이면 묻는 창
 func _on_rush_accept() -> void:
 	if Rush.accept(state, balance):
+		_save()
+	elif LongJob.ringing(state):
+		_open_long_call()
+
+
+## U25 장거리 의뢰 전화 창: 시간·배수는 balance (long_hours·long_income_mult), 남은 벨 시간은 매 프레임 _refresh_ask. 작은 창이면 큰 화면으로
+func _open_long_call() -> void:
+	ask.open("call", tr("LONG_CALL_TITLE"), tr("LONG_CALL_TEXT") % [Fmt.away(balance.long_hours * 3600.0), Fmt.num(balance.long_income_mult)],
+			tr("LONG_ACCEPT"), tr("LONG_DECLINE"), Feel.COLOR_LONG)
+	_show_ask()
+
+
+## U25 의뢰 실패 경고 (why = "quit" 창 닫기·[끝내기] / "leave" [도시 진출]). 작은 창이면 큰 화면으로
+func _ask_fail(why: String) -> void:
+	ask.open(why, tr("LONG_WARN_TITLE"), tr("LONG_WARN_TEXT"), tr("LONG_WARN_GO"), tr("LONG_WARN_CANCEL"), Feel.COLOR_DANGER)
+	_show_ask()
+
+
+func _show_ask() -> void:
+	_refresh_ask()
+	if not is_full():
+		screen.enter_full()
+
+
+## 보이는 동안 매 프레임: 전화면 남은 벨 시간 (벨이 끝나면 닫음), 경고는 의뢰가 끝났으면 닫음
+func _refresh_ask() -> void:
+	if ask.reason == "call":
+		ask.visible = LongJob.ringing(state)
+		ask.set_note(tr("LONG_CALL_LEFT") % Fmt.duration(LongJob.ring_left(state, balance)))
+	else:
+		ask.visible = LongJob.active(state)
+	if ask.visible:
+		_center(ask)
+
+
+## [받기] / [계속]: 전화 → LongJob.accept → 저장, 끄기 → LongJob.fail("quit") → 저장 → 끔, [도시 진출] → 확인 칸 (실패는 [진출하기]에서)
+func _on_ask_yes() -> void:
+	ask.visible = false
+	match ask.reason:
+		"call":
+			if LongJob.accept(state, balance):
+				_save()
+		"quit":
+			LongJob.fail(state, balance, "quit")
+			_save()
+			get_tree().quit()
+		"leave":
+			panel.office.advance_box.visible = true
+
+
+## [거절] / [취소]: 전화면 LongJob.decline → 저장 (경고는 닫기만)
+func _on_ask_no() -> void:
+	ask.visible = false
+	if ask.reason == "call" and LongJob.ringing(state):
+		LongJob.decline(state)
 		_save()
 
 
@@ -1091,7 +1176,7 @@ func _show_guide() -> void:
 		guide_village = true
 		ScreenMode.save_value(HINT_SECTION, GUIDE_VILLAGE_KEY, true)
 	var st := guide_step()
-	var busy := not is_full() or (view == View.SHOP and panel.intro) or [popup, ending, persona, odds, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
+	var busy := not is_full() or (view == View.SHOP and panel.intro) or [ask, popup, ending, persona, odds, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
 	var r := Rect2()
 	if st != "" and not busy:
 		var shop := { "enhance": "car_center", "setting": "tuning", "ability": "depot" }
@@ -1371,16 +1456,11 @@ func _on_helper_buy_pressed() -> void:
 
 ## U20 사무실 [도시 진출] → 확인 칸 [진출하기] → Company.advance (못 하면 그대로) → 다음 할 일 바로 확인 → 저장. 축하는 chapter_advance 알림
 func _on_advance_pressed() -> void:
+	if LongJob.blocks_advance(state):   # U25 [도시 진출]에서 묻는 창 [계속]을 거쳐 옴 → 의뢰 실패 (알림은 state로 다음 프레임) 뒤 진출
+		LongJob.fail(state, balance, "leave")
 	if Company.advance(balance, state):
 		panel.picture.bounce()
 		Quest.check(state, balance)
-		_save()
-	panel.refresh(balance, state)
-
-
-## 사무실 [시내] / [장거리] → set_route (못 고르면 그대로. 다음 바퀴부터 적용은 계산 쪽) → 저장
-func _on_route_pressed(i: int, id: String) -> void:
-	if Trip.set_route(balance, state, i, id):
 		_save()
 	panel.refresh(balance, state)
 
@@ -1465,7 +1545,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and is_full():   # Esc = 겹친 창부터 닫고, 없으면 한 단계 뒤로
 		get_viewport().set_input_as_handled()
-		for w: Control in [popup, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
+		for w: Control in [ask, popup, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
 			if w.visible:
 				w.visible = false
 				return

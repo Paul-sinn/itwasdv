@@ -394,7 +394,6 @@ func _city(b: Balance) -> void:
 	var before_ok: bool = Trip.route_id(s, 0) == "town"
 	s.money = b.agency_price
 	Company.found(b, s)   # 준비 (창업 클릭은 check_v7a ①). 게임 시간이 멈춰 있어서 첫 바퀴부터 시내
-	Trip.set_route(b, s, 0, "city")   # 준비: 시내 고정 (v9c 자동은 json 숫자에 따라 +30 트럭에 장거리를 고를 수 있어서)
 	await _frames(3)
 	var n := Trip.lap_cargo(b, s, 0)
 	_report(before_ok and Trip.route_id(s, 0) == "city" and n == roundi(b.base_cargo * b.routes["city"]["stops_mult"]),

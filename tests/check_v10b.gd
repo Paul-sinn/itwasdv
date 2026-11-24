@@ -636,7 +636,6 @@ func _round_trips() -> void:
 	_check(bad == 0, "200번 중 %d번 상태가 틀림" % bad)
 	var wrong := 0
 	for i in 100:
-		Trip.set_route(b, s, 0, ["city", "long", "auto"][i % 3])
 		s.truck(0).lap_route = "long" if i % 2 == 0 else ""
 		await _frames(2)
 		wrong += 0 if m.town.picture.route == Trip.route_id(s, 0) else 1

@@ -5,7 +5,7 @@
 ## ② 주택가 1위: [보조 트럭 사기] 클릭 → 잠김 이유 = Company.helper_lock. 힘을 채우면 계산 쪽 알림 → 작은 축하 "주택가 1위!" + 알림, 순위 맨 위 "주택가 1위!"
 ## ③ [도시 진출] (Company.can_advance): 누르면 확인 칸 (세금 지금 → 다음 장, 새 라이벌 N곳, 보조 트럭 N대까지 = balance), [취소]면 그대로,
 ##    [진출하기] → 3장, 알림 "도시 진출!", 저장, 버튼 사라짐
-## ④ 도시 순위: 제목 "도시 순위", 라이벌 = 지금 장 것, 잠긴 줄 = 전국·세계, 노선 = Trip.route_id "downtown" (옆 화면 구간도), 스위치 이름 "도시",
+## ④ 도시 순위: 제목 "도시 순위", 라이벌 = 지금 장 것, 잠긴 줄 = 전국·세계, 노선 = Trip.route_id "downtown" (옆 화면 구간도), (U25 노선 스위치는 지움)
 ##    [보조 트럭 사기] 클릭으로 4대까지 → 트럭 5대 (사무실 줄·운전 화면 트럭), 다 사면 잠김 이유
 ## ⑤ 도시 1위: 힘을 채우면 엔딩 창 "도시 1위!" (막대·날 = Company.ending, 사다리 도시·주택가·시골 완료) + 알림,
 ##    물류센터 [기사] [엔딩 다시 보기] → 같은 창
@@ -59,7 +59,7 @@ func _run() -> void:
 	await _advance()
 	_report("③ [도시 진출] → 확인 칸 (세금·새 라이벌·보조 트럭 수 = balance), [취소]는 그대로, [진출하기] → 3장·알림·저장")
 	await _downtown()
-	_report("④ 도시 순위 (제목·라이벌·잠긴 줄), 노선 downtown·옆 화면, 스위치 '도시', 보조 트럭 4대 → 트럭 5대, 잠김 이유")
+	_report("④ 도시 순위 (제목·라이벌·잠긴 줄), 노선 downtown·옆 화면, 보조 트럭 4대 → 트럭 5대, 잠김 이유")
 	await _downtown_first()
 	_report("⑤ 도시 1위 → 엔딩 창 (Company.ending 막대·날, 사다리) + 알림, [엔딩 다시 보기] → 같은 창")
 
@@ -238,9 +238,7 @@ func _downtown() -> void:
 			"트럭 %d대 (도시 보조 트럭 %d대까지), 사무실 줄 %d, 운전 화면 %d" % [s.trucks.size(), b.chapters[2]["helpers"], shown.size(), m.town.trucks.size()])
 	_check(Company.helper_price(b, s) < 0 and o._buy_note.text == tr(Company.helper_lock(b, s)) and Company.helper_lock(b, s) != "",
 			"다 산 뒤 안내 '%s' (helper_lock '%s')" % [o._buy_note.text, Company.helper_lock(b, s)])
-	var city_btn: Button = o.route_buttons[0]["city"]
-	_check(city_btn.text.begins_with("도시") and o.route_incomes[0].text.begins_with("시간당 도시"), "스위치 '%s' / '%s'" % [city_btn.text, o.route_incomes[0].text])
-	print("    도시 트럭 %d대, 안내 '%s', 스위치 '%s'" % [s.trucks.size(), o._buy_note.text, city_btn.text])
+	print("    도시 트럭 %d대, 안내 '%s'" % [s.trucks.size(), o._buy_note.text])
 	# 옆 화면: 운전 화면으로 가서 몇 프레임 → 지금 구간 노선이 도시
 	await Walk.to_drive(self, m)
 	m.town.pick_truck(0)

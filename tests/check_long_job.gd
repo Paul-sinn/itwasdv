@@ -1,0 +1,451 @@
+## v11 U25 장거리 의뢰 완료 기준 (docs/PROTOTYPE_V11.md "장거리 = 가끔 오는 의뢰 > U25"). 진짜 게임 화면(main.tscn)에 진짜 클릭.
+## 전화가 오게 하는 것(켜 둔 시간 돌리기 = LongJob.tick, Walk.ring_long)과 1위·단계는 준비로만, 받기·끄기·[도시 진출]은 진짜 클릭·진짜 프레임.
+## ① 사무실 [트럭]: 노선 스위치 없음 (화면 코드가 Trip.set_route·route_mode·best_route·route_income·can_long을 안 부름),
+##    내 트럭 줄 아래 "장거리 의뢰는 엔진 +10부터" (not LongJob.unlocked) / 열리면 "장거리 의뢰: 다음 전화를 기다리는 중".
+##    의뢰가 없으면 창 닫기 = 저장만 (묻는 창 없음, 끄기 안 붙잡음)
+## ② 전화: 벨 → 알림 "장거리 의뢰 전화가 왔어요!", 전화 아이콘 막대 (비율 = ring_left ÷ 벨 시간), 아이콘 → 묻는 창
+##    "장거리 의뢰 전화" / "장거리 의뢰가 들어왔어요. 약 4시간 · 수익 2배 · 게임을 끄면 실패" (balance 값) / "m:ss 안에 받아야 해요" (= ring_left) / [받기] [거절].
+##    [거절] → decline·저장, 창 닫힘. 다시 오면 작은 창에서 아이콘 → 큰 화면 + 창. 벨이 끝나면 창 닫힘 + "놓쳤어요"
+## ③ [받기] → accept·저장, 운전 화면 왼쪽 위 "장거리 의뢰 h:mm:ss 남음 · 보너스 +N원" (= left_seconds·bonus_so_far, 캔버스 안, 다른 글자와 안 겹침,
+##    마을·가게·작은 창은 숨김), 다음 바퀴부터 Trip.route_id "long" → 운전 화면·옆 화면 고속도로, 사무실 "장거리 의뢰: 진행 중 · h:mm:ss 남음"
+## ④ 끄기 경고: 창 닫기(WM_CLOSE_REQUEST)·메뉴 [끝내기](quit_game) → "의뢰가 실패합니다. 계속 진행하시겠습니까?" [계속] [취소], 끄지 않음 (끄기 붙잡음),
+##    작은 창이면 큰 화면으로. [취소] → 의뢰 그대로
+## ⑤ [도시 진출] → 같은 경고 → [취소] 그대로 / [계속] → 확인 칸 (의뢰는 아직 그대로) → [진출하기] → 실패 알림 "장거리 의뢰 실패: 보너스 +N원을 못 받았어요" + 도시
+## ⑥ 장거리 바퀴를 진짜 프레임으로 달리면 배수 몫이 쌓여 의뢰 줄 "보너스 +N원" (= bonus_so_far), 끝까지 → 완료 알림 한 번
+##    "장거리 의뢰 완료! 보너스 +N원" (N = long_done pay = 세금 뗀 받은 돈 = 늘어난 돈), 의뢰 줄 숨김·끄기 붙잡음 풀림
+## ⑦ ko·en 묻는 창 두 가지(전화·경고)가 2·3·5배에서 캔버스 안, en 글자에 한글·키 없음
+## ⑧ (맨 끝) 의뢰 중 메뉴 [끝내기] → [계속] → LongJob.fail → 저장 (저장 파일에 의뢰 없음) → 끔
+## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
+##
+## 실행:
+##   <GODOT_CONSOLE> --headless --path <프로젝트> -s tests/check_long_job.gd
+extends SceneTree
+
+const ErrorWatch = preload("res://tests/error_watch.gd")
+
+const MAIN_SCENE := "res://scenes/main.tscn"
+const Ability = preload("res://scripts/core/ability.gd")
+const Company = preload("res://scripts/core/company.gd")
+const Save = preload("res://scripts/core/save.gd")
+const Setting = preload("res://scripts/core/setting.gd")
+const Trip = preload("res://scripts/core/trip.gd")
+const LongJob = preload("res://scripts/core/long_job.gd")
+const Walk = preload("res://tests/ui_walk.gd")
+const Feel = preload("res://scripts/ui/feel.gd")
+const Fmt = preload("res://scripts/ui/fmt.gd")
+const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const TEST_SAVE := "user://test_long_job.json"
+const TEST_SETTINGS := "user://test_long_job_settings.cfg"
+const BIG_SIZE := Vector2i(1440, 810)
+const SIZES := { 2: Vector2i(960, 540), 3: Vector2i(1440, 810), 5: Vector2i(2400, 1350) }
+const OLD_SWITCH := ["set_route(", "route_mode(", "best_route(", "route_income(", "can_long("]
+
+var m: Node
+var checks := 0
+var fails := 0
+var en_texts := []
+var _now: PackedStringArray = []
+var _hangul := RegEx.create_from_string("[가-힣ㄱ-ㅎㅏ-ㅣ]")
+
+
+func _initialize() -> void:
+	OS.add_logger(ErrorWatch.new(self))
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await process_frame
+	TranslationServer.set_locale("ko")
+	(ScreenMode as Object).set("settings_path", TEST_SETTINGS)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
+	Save.delete_file(TEST_SAVE)
+	m = await _launch()
+
+	await _office()
+	_report("① 사무실 [트럭]: 노선 스위치 없음 (화면 코드도 안 부름), 잠김 '장거리 의뢰는 엔진 +N부터' / 열리면 '다음 전화를 기다리는 중', 의뢰가 없으면 창 닫기 = 저장만")
+	await _call()
+	_report("② 전화: 알림·아이콘 막대 (ring_left 비율) → 묻는 창 글 (balance 시간·배수)·남은 시간, [거절] → decline·저장, 작은 창 아이콘 → 큰 화면 + 창, 벨이 끝나면 닫힘 + 놓침 알림")
+	await _accept()
+	_report("③ [받기] → accept·저장, 왼쪽 위 '장거리 의뢰 … 남음 · 보너스 +N원' (캔버스 안·안 겹침, 운전 화면에서만), 다음 바퀴 고속도로, 사무실 '진행 중'")
+	await _quit_warn()
+	_report("④ 창 닫기·메뉴 [끝내기] → '의뢰가 실패합니다…' [계속] [취소] (안 끔, 작은 창이면 큰 화면), [취소] → 의뢰 그대로")
+	await _leave()
+	_report("⑤ [도시 진출] → 경고 → [취소] 그대로 / [계속] → 확인 칸 → [진출하기] → 실패 알림 + 도시")
+	await _done()
+	_report("⑥ 장거리 바퀴를 달리면 보너스가 쌓여 줄에 보임, 끝까지 → 완료 알림 한 번 (받은 돈 = long_done pay = 늘어난 돈), 의뢰 줄 숨김, 끄기 붙잡음 풀림")
+	for loc in ["ko", "en"]:
+		TranslationServer.set_locale(loc)
+		await _fit(loc == "en")
+	TranslationServer.set_locale("ko")
+	var bad := en_texts.filter(func(x): return _untranslated(String(x)))
+	_check(bad.is_empty() and en_texts.size() >= 8, "en 글자 %d개 중 한글·키 %s" % [en_texts.size(), bad])
+	print("    en: %s" % [en_texts])
+	_report("⑦ ko·en 묻는 창 (전화·경고) 2·3·5배에서 캔버스 안, en 글자에 한글·키 없음")
+	# ⑧ 맨 끝 (기다림 없이): [계속]이 진짜 quit()를 부름 → 이 스크립트의 quit()가 나중이라 이 종료 코드가 남음 (check_v10a ④와 같은 길)
+	_check(await Walk.take_long(self, m), "의뢰를 못 받음")
+	Save.delete_file(TEST_SAVE)
+	m.screen.quit_game()
+	_check(m.ask.visible and m.ask.reason == "quit", "[끝내기]에 묻는 창이 안 뜸")
+	_click(m.ask.yes_button.get_global_rect().get_center())
+	var saved = _saved_state()
+	_check(saved != null and not LongJob.active(saved) and not LongJob.active(m.state), "저장 %s, 저장 파일 의뢰 %s" % [saved != null, saved != null and LongJob.active(saved)])
+	_report("⑧ 의뢰 중 [끝내기] → [계속] → LongJob.fail → 저장 (의뢰 없음) → 끔")
+	_finish()
+
+
+func _finish() -> void:
+	Save.delete_file(TEST_SAVE)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
+	print("확인 %d개 중 %d개 통과" % [checks, checks - fails])
+	quit(1 if fails > 0 else 0)
+
+
+func _launch() -> Node:
+	root.size = Feel.BACK_SMALL_CANVAS
+	var main: Node = load(MAIN_SCENE).instantiate()
+	main.save_path = TEST_SAVE
+	root.add_child(main)
+	main.screen.mode_changed.connect(func(mode): root.size = Feel.BACK_SMALL_CANVAS * main.screen.small_scale if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
+	main.state.rush_enabled = false   # 급송 벨이 의뢰 전화 시계를 멈추지 않게
+	await _frames(3)
+	Engine.time_scale = 0.0   # 게임 시간 멈춤 (켜 둔 시간은 준비에서만 돌림)
+	return main
+
+
+# ---------------- ① ----------------
+
+func _office() -> void:
+	var b = m.balance
+	var s = m.state
+	s.money = Company.agency_price(b)   # 준비: 창업 (사무실 건물)
+	Company.found(b, s)
+	await _frames(2)
+	await Walk.open_tab(self, m, "office", "trucks")
+	var o = m.panel.office
+	await _frames(2)
+	var lock: String = "장거리 의뢰는 엔진 +%d부터" % b.routes["long"]["unlock_star"]
+	_check(not LongJob.unlocked(b, s) and o.long_line.is_visible_in_tree() and o.long_line.text == lock, "잠김 줄 '%s' (기대 '%s')" % [o.long_line.text, lock])
+	var buttons: Array = o._pages[o.Page.TRUCKS].find_children("*", "Button", true, false)
+	_check(not "route_buttons" in o and buttons.size() == 1 and buttons[0] == o.buy_button,
+			"사무실 [트럭]에 구매 말고 버튼이 있음 (노선 스위치)")
+	var found := []
+	for f in DirAccess.get_files_at("res://scripts/ui"):
+		if f.ends_with(".gd"):
+			var text := FileAccess.get_file_as_string("res://scripts/ui/" + f)
+			for w: String in OLD_SWITCH:
+				if text.contains("Trip." + w):
+					found.append("%s: Trip.%s" % [f, w])
+	_check(found.is_empty(), "화면 코드가 노선 스위치를 부름 %s" % [found])
+	# 의뢰가 없으면 창 닫기 = 저장만
+	Save.delete_file(TEST_SAVE)
+	m.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	_check(FileAccess.file_exists(TEST_SAVE) and not m.ask.visible and not m.screen.quit_held, "의뢰 없이 창 닫기: 저장 %s, 묻는 창 %s, 붙잡음 %s" % [
+			FileAccess.file_exists(TEST_SAVE), m.ask.visible, m.screen.quit_held])
+	s.truck(0).star = b.routes["long"]["unlock_star"]   # 준비: 열림
+	await _frames(2)
+	_check(LongJob.unlocked(b, s) and o.long_line.text == "장거리 의뢰: 다음 전화를 기다리는 중", "엔진 +%d 열림 %s, 줄 '%s'" % [
+			s.truck(0).star, LongJob.unlocked(b, s), o.long_line.text])
+
+
+# ---------------- ② ----------------
+
+func _call() -> void:
+	var b = m.balance
+	var s = m.state
+	var town = m.town
+	await _drive()
+	var log0: int = town.notices_shown.size() + town._notice_queue.size()
+	_check(Walk.ring_long(m), "전화가 안 옴")
+	await _frames(2)
+	var got: Array = (town.notices_shown + town._notice_queue).slice(log0)
+	_check(got.has("장거리 의뢰 전화가 왔어요!"), "전화 알림이 없음 %s" % [got])
+	var ratio: float = LongJob.ring_left(s, b) / b.long_ring_seconds
+	_check(town.rush_button.is_visible_in_tree() and town.rush_button.bar and is_equal_approx(town.rush_button.ratio, ratio),
+			"전화 아이콘 보임 %s 막대 %s 비율 %s (기대 %s)" % [town.rush_button.is_visible_in_tree(), town.rush_button.bar, town.rush_button.ratio, ratio])
+	_click(town.rush_button.get_global_rect().get_center())
+	await _frames(2)
+	var a = m.ask
+	var text := "장거리 의뢰가 들어왔어요. 약 %s · 수익 %s배 · 게임을 끄면 실패" % [Fmt.away(b.long_hours * 3600.0), Fmt.num(b.long_income_mult)]
+	var note := "%s 안에 받아야 해요" % Fmt.duration(LongJob.ring_left(s, b))
+	_check(a.visible and a.reason == "call" and a._title.text == "장거리 의뢰 전화" and a._text.text == text and a._note.text == note and a._note.visible
+			and a.yes_button.text == "받기" and a.no_button.text == "거절" and m.canvas_rect.encloses(a.get_global_rect()),
+			"전화 창 %s '%s' / '%s' / '%s' [%s] [%s]\n        (기대 '%s' / '%s')" % [a.visible, a._title.text, a._text.text, a._note.text, a.yes_button.text, a.no_button.text, text, note])
+	print("    전화 창: '%s' / '%s'" % [a._text.text, a._note.text])
+	# [거절]
+	Save.delete_file(TEST_SAVE)
+	_click(a.no_button.get_global_rect().get_center())
+	await _frames(2)
+	var saved = _saved_state()
+	_check(not a.visible and not LongJob.ringing(s) and not LongJob.active(s) and saved != null and not LongJob.ringing(saved) and not town.rush_button.bar,
+			"[거절] 뒤 창 %s 벨 %s 저장 %s" % [a.visible, LongJob.ringing(s), saved != null])
+	# 작은 창에서 아이콘 → 큰 화면 + 창
+	_check(Walk.ring_long(m), "두 번째 전화가 안 옴")
+	await Walk.to_small(self, m)
+	await _frames(2)
+	_check(town.rush_button.is_visible_in_tree(), "작은 창에 전화 아이콘이 안 보임")
+	_click(town.rush_button.get_global_rect().get_center())
+	await _frames(4)
+	_check(m.is_full() and a.visible and a.reason == "call", "작은 창 아이콘 → 큰 화면 %s 창 %s" % [m.is_full(), a.visible])
+	# 벨이 끝남 → 창 닫힘 + 놓침 알림
+	log0 = town.notices_shown.size() + town._notice_queue.size()
+	LongJob.tick(s, b, LongJob.ring_left(s, b) + 1.0, m.rng)   # 준비: 벨 시간이 지남 (알림은 state → main이 다음 프레임에)
+	await _frames(2)
+	got = (town.notices_shown + town._notice_queue).slice(log0)
+	_check(not a.visible and not LongJob.ringing(s) and got.has("장거리 의뢰 전화를 놓쳤어요"), "벨 끝: 창 %s 벨 %s 알림 %s" % [a.visible, LongJob.ringing(s), got])
+
+
+# ---------------- ③ ----------------
+
+func _accept() -> void:
+	var b = m.balance
+	var s = m.state
+	var town = m.town
+	await _drive()
+	Save.delete_file(TEST_SAVE)
+	_check(await Walk.take_long(self, m), "[받기] 뒤 의뢰가 시작 안 됨")
+	var saved = _saved_state()
+	_check(saved != null and LongJob.active(saved), "[받기] 뒤 저장에 의뢰 없음")
+	_check(m.screen.quit_held, "의뢰 중인데 끄기를 안 붙잡음")
+	await _frames(2)
+	var line: Label = town._long_label
+	var want := "장거리 의뢰 %s 남음 · 보너스 +%s원" % [Fmt.duration(LongJob.left_seconds(s, b)), Fmt.money(LongJob.bonus_so_far(s))]
+	var lr := line.get_global_rect()
+	_check(line.is_visible_in_tree() and line.text == want and m.canvas_rect.encloses(lr), "의뢰 줄 '%s' (기대 '%s') %s" % [line.text, want, lr])
+	for x in [["왼쪽 위 줄", town._hud], ["시간당", town._hourly_label], ["배수", town._speed_label], ["기름값", town._fuel_label],
+			["보너스", town._buff_label], ["다음 할 일", town._quest_label], ["트럭 탭", town._tab_row], ["[마을로 가기]", m.to_village_button]]:
+		if x[1].is_visible_in_tree() and lr.intersects(x[1].get_global_rect()):
+			_check(false, "의뢰 줄 %s ↔ %s %s" % [lr, x[0], x[1].get_global_rect()])
+	print("    의뢰 줄: '%s'" % line.text)
+	# 다음 바퀴: 고속도로
+	s.truck(0).lap_clock = Trip.lap_seconds(b, s, 0)   # 준비: 이번 바퀴를 끝냄
+	Trip.advance(s, b, 0, 0.001, m.rng)
+	await _frames(3)
+	_check(Trip.route_id(s, 0, b) == "long" and town.picture.route == "long", "다음 바퀴 노선 '%s', 운전 화면 맵 '%s'" % [Trip.route_id(s, 0, b), town.picture.route])
+	if town.side:
+		_check(town.side.route_now == "long", "옆 화면 노선 '%s'" % town.side.route_now)
+	# 마을·가게·작은 창은 숨김
+	await Walk.to_village(self, m)
+	_check(not line.is_visible_in_tree(), "마을에 의뢰 줄이 보임")
+	await Walk.open_tab(self, m, "office", "trucks")
+	var o = m.panel.office
+	_check(not line.is_visible_in_tree(), "가게에 의뢰 줄이 보임")
+	var office_want := "장거리 의뢰: 진행 중 · %s 남음" % Fmt.duration(LongJob.left_seconds(s, b))
+	_check(o.long_line.text == office_want, "사무실 '%s' (기대 '%s')" % [o.long_line.text, office_want])
+	await Walk.to_small(self, m)
+	_check(not line.is_visible_in_tree(), "작은 창에 의뢰 줄이 보임")
+
+
+# ---------------- ④ ----------------
+
+func _quit_warn() -> void:
+	var s = m.state
+	var a = m.ask
+	await _drive()
+	m.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	await _frames(2)
+	_warn_shows("quit", "창 닫기")
+	_click(a.no_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(not a.visible and LongJob.active(s), "[취소] 뒤 창 %s 의뢰 %s" % [a.visible, LongJob.active(s)])
+	m.screen.quit_game()   # 메뉴 [끝내기]와 같은 길
+	await _frames(2)
+	_warn_shows("quit", "메뉴 [끝내기]")
+	_click(a.no_button.get_global_rect().get_center())
+	await _frames(2)
+	await Walk.to_small(self, m)
+	m.screen.quit_game()
+	await _frames(4)
+	_check(m.is_full(), "작은 창에서 [끝내기] → 큰 화면이 안 됨")
+	_warn_shows("quit", "작은 창 [끝내기]")
+	_click(a.no_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(not a.visible and LongJob.active(s), "작은 창 [취소] 뒤 창 %s 의뢰 %s" % [a.visible, LongJob.active(s)])
+
+
+func _warn_shows(why: String, what: String) -> void:
+	var a = m.ask
+	_check(a.visible and a.reason == why and a._title.text == "장거리 의뢰 중" and a._text.text == "의뢰가 실패합니다. 계속 진행하시겠습니까?"
+			and a.yes_button.text == "계속" and a.no_button.text == "취소" and m.canvas_rect.encloses(a.get_global_rect()) and LongJob.active(m.state),
+			"%s: 창 %s (%s) '%s' / '%s' [%s] [%s], 의뢰 %s" % [what, a.visible, a.reason, a._title.text, a._text.text, a.yes_button.text, a.no_button.text, LongJob.active(m.state)])
+
+
+# ---------------- ⑤ ----------------
+
+func _leave() -> void:
+	var b = m.balance
+	var s = m.state
+	var a = m.ask
+	await _win()
+	await Walk.open_tab(self, m, "office", "trucks")
+	var o = m.panel.office
+	await _frames(2)
+	_check(Company.can_advance(b, s) and o.advance_button.is_visible_in_tree() and LongJob.blocks_advance(s),
+			"[도시 진출] can_advance %s 보임 %s 막힘 %s" % [Company.can_advance(b, s), o.advance_button.is_visible_in_tree(), LongJob.blocks_advance(s)])
+	_click(o.advance_button.get_global_rect().get_center())
+	await _frames(2)
+	_warn_shows("leave", "[도시 진출]")
+	_check(not o.advance_box.visible, "경고와 같이 확인 칸이 열림")
+	_click(a.no_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(not a.visible and not o.advance_box.visible and LongJob.active(s) and Company.chapter(s) == 2, "[취소] 뒤 창 %s 칸 %s 의뢰 %s 장 %d" % [
+			a.visible, o.advance_box.visible, LongJob.active(s), Company.chapter(s)])
+	_click(o.advance_button.get_global_rect().get_center())
+	await _frames(2)
+	_click(a.yes_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(o.advance_box.is_visible_in_tree() and LongJob.active(s), "[계속] 뒤 확인 칸 %s 의뢰 %s" % [o.advance_box.visible, LongJob.active(s)])
+	var town = m.town
+	var log0: int = town.notices_shown.size() + town._notice_queue.size()
+	var lost: int = LongJob.bonus_so_far(s)
+	_click(o.advance_yes.get_global_rect().get_center())
+	await _frames(3)
+	var got: Array = (town.notices_shown + town._notice_queue).slice(log0)
+	var want := "장거리 의뢰 실패: 보너스 +%s원을 못 받았어요" % Fmt.money(lost)
+	_check(not LongJob.active(s) and Company.chapter(s) == 3 and got.has(want), "[진출하기] 뒤 의뢰 %s 장 %d 알림 %s (기대 '%s')" % [LongJob.active(s), Company.chapter(s), got, want])
+	await _frames(2)
+	if m.ending.visible:   # 도시 1위 엔딩이 바로 뜨면 닫음
+		_click(m.ending.close_button.get_global_rect().get_center())
+		await _frames(2)
+
+
+## 준비: 모든 트럭 최대 단계·부품 최고 등급·매출 능력치 최대 (check_chapter _win과 같음) → 계산 쪽이 1위 판정 (몇 프레임)
+func _win() -> void:
+	var b = m.balance
+	var s = m.state
+	for id in ["unload", "kind", "nego"]:
+		s.abilities[id] = Ability.max_points(b, id)
+	for i in s.trucks.size():
+		s.truck(i).star = b.max_star
+		for part: String in Setting.part_ids(b):
+			var pt: Dictionary = s.truck(i).part(part)
+			pt["grade"] = Setting.max_grade(b)
+			var line: String = { "cargo_box": "cargo", "side_step": "unload_speed" }.get(part, "speed")
+			pt["lines"] = []
+			for k in Setting.line_count(b, Setting.max_grade(b)):
+				pt["lines"].append(line)
+	for i in 10:
+		await _frames(2)
+		if m.ending.visible:   # 주택가 1위 작은 축하 → [계속하기]
+			_click(m.ending.close_button.get_global_rect().get_center())
+		if Company.can_advance(b, s) and not m.ending.visible:
+			break
+
+
+# ---------------- ⑥ ----------------
+
+func _done() -> void:
+	var b = m.balance
+	var s = m.state
+	var town = m.town
+	await _drive()
+	_check(await Walk.take_long(self, m), "도시에서 의뢰를 못 받음")
+	# 진짜 프레임으로 달림 (한 바퀴 약 3초): 이번 바퀴가 끝나고 장거리 바퀴에서 배송해 배수 몫이 쌓이고 의뢰 시간이 흐를 때까지
+	Engine.time_scale = Trip.lap_seconds(b, s, 0) / 3.0
+	var t0 := Time.get_ticks_msec()
+	var hours: float = b.long_hours * 3600.0
+	while not (Trip.route_id(s, 0, b) == "long" and LongJob.bonus_so_far(s) > 0 and LongJob.left_seconds(s, b) < hours - 60.0) 			and Time.get_ticks_msec() - t0 < 20000:
+		await process_frame
+	Engine.time_scale = 0.0
+	await _frames(2)
+	var bonus: int = LongJob.bonus_so_far(s)
+	var line_want := "장거리 의뢰 %s 남음 · 보너스 +%s원" % [Fmt.duration(LongJob.left_seconds(s, b)), Fmt.money(bonus)]
+	_check(bonus > 0 and Trip.route_id(s, 0, b) == "long" and town._long_label.is_visible_in_tree() and town._long_label.text == line_want,
+			"달린 뒤 보너스 %d 노선 '%s', 줄 보임 %s (화면 %s, 창 %s) '%s' (기대 '%s')" % [bonus, Trip.route_id(s, 0, b), town._long_label.is_visible_in_tree(),
+			town.view, [m.ending.visible, m.ask.visible, m.popup.visible], town._long_label.text, line_want])
+	print("    달린 뒤 의뢰 줄: '%s'" % town._long_label.text)
+	var log0: int = town.notices_shown.size() + town._notice_queue.size()
+	var money0: int = s.money
+	var events: Array = LongJob.tick(s, b, LongJob.left_seconds(s, b) + 1.0, m.rng)   # 준비: 남은 켜 둔 시간이 지남 (알림은 state → main이 띄움)
+	await _frames(2)
+	var done: Array = events.filter(func(e): return e["type"] == "long_done")
+	var pay: int = done[0]["pay"] if not done.is_empty() else -1
+	var want := "장거리 의뢰 완료! 보너스 +%s원" % Fmt.money(pay)
+	var got: Array = (town.notices_shown + town._notice_queue).slice(log0)
+	_check(not done.is_empty() and done[0]["bonus"] == bonus and s.money - money0 == pay and got.count(want) == 1,
+			"완료: 알림 %s (기대 '%s' 한 번), 쌓인 몫 %s → 받은 돈 %s (돈 +%s)" % [got, want, bonus, pay, s.money - money0])
+	_check(not LongJob.active(s) and not town._long_label.visible and not m.screen.quit_held,
+			"완료 뒤 의뢰 %s 줄 %s 붙잡음 %s" % [LongJob.active(s), town._long_label.visible, m.screen.quit_held])
+	print("    완료: 쌓인 몫 %s원 → 세금 떼고 %s원 '%s'" % [Fmt.money(bonus), Fmt.money(pay), want])
+
+
+# ---------------- ⑦ ----------------
+
+func _fit(en: bool) -> void:
+	var a = m.ask
+	await _drive()
+	_check(Walk.ring_long(m), "크기 확인: 전화가 안 옴")
+	await _frames(2)
+	_click(m.town.rush_button.get_global_rect().get_center())
+	await _frames(2)
+	for k: int in SIZES:
+		root.size = SIZES[k]
+		await _frames(3)
+		_check(a.visible and m.canvas_rect.encloses(a.get_global_rect()), "%s 전화 창 %d배 %s 캔버스 %s" % ["en" if en else "ko", k, a.get_global_rect(), m.canvas_rect])
+	if en:
+		en_texts.append_array([a._title.text, a._text.text, a._note.text, a.yes_button.text, a.no_button.text])
+	_click(a.yes_button.get_global_rect().get_center())
+	await _frames(2)
+	m.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	for k: int in SIZES:
+		root.size = SIZES[k]
+		await _frames(3)
+		_check(a.visible and a.reason == "quit" and m.canvas_rect.encloses(a.get_global_rect()), "%s 경고 창 %d배 %s" % ["en" if en else "ko", k, a.get_global_rect()])
+	if en:
+		en_texts.append_array([a._title.text, a._text.text, a.yes_button.text, a.no_button.text, m.town._long_label.text])
+	root.size = BIG_SIZE
+	_click(a.no_button.get_global_rect().get_center())
+	await _frames(2)
+	var log0: int = m.town.notices_shown.size() + m.town._notice_queue.size()
+	LongJob.tick(m.state, m.balance, LongJob.left_seconds(m.state, m.balance) + 1.0, m.rng)   # 준비: 의뢰를 끝냄
+	await _frames(2)
+	if en:   # 이 언어로 뜬 알림만 (완료 알림)
+		en_texts.append_array((m.town.notices_shown + m.town._notice_queue).slice(log0))
+
+
+# ---------------- 도우미 ----------------
+
+## 큰 운전 화면으로 (Walk.to_drive는 가게에서 마을까지만 → 마을이면 [뒤로] 한 번 더)
+func _drive() -> void:
+	await Walk.to_drive(self, m)
+	if m.view == m.View.VILLAGE:
+		_click(m.back_button.get_global_rect().get_center())
+		await _frames(2)
+	_check(m.view == m.View.DRIVE and m.is_full(), "운전 화면으로 못 감 (화면 %s)" % m.view)
+
+
+func _saved_state():
+	var r := Save.read_file(TEST_SAVE, m.balance)
+	return r["state"] if r["status"] == Save.Status.OK else null
+
+
+func _untranslated(x: String) -> bool:
+	for prefix in ["LONG_", "NOTICE_", "TOWN_", "OFFICE_"]:
+		if x.contains(prefix):
+			return true
+	return _hangul.search(x) != null
+
+
+func _click(pos: Vector2) -> void:
+	Walk.click(self, pos)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		_now.append(what)
+
+
+func _report(name: String) -> void:
+	checks += 1
+	if _now.is_empty():
+		print("[통과] " + name)
+	else:
+		fails += 1
+		print("[실패] " + name)
+		for f in _now:
+			print("      - " + f)
+	_now = []
