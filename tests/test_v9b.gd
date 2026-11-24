@@ -38,7 +38,7 @@ func _events(s: GameState, type: String) -> Array:
 	return s.take_events().filter(func(e): return e["type"] == type)
 
 
-## 대리점, 트럭마다 단계 (트럭 0만 장거리 스위치), 퀘스트·주간 목표 끝 (보상이 안 섞이게)
+## 대리점, 트럭마다 단계 (long이면 내 트럭이 장거리 의뢰 중 = v11 C15 long_left > 0, 이번 바퀴도 장거리), 퀘스트·주간 목표 끝 (보상이 안 섞이게)
 func _agency(stars: Array, long := true) -> GameState:
 	var s := GameState.new_game()
 	s.trucks.clear()
@@ -50,7 +50,7 @@ func _agency(stars: Array, long := true) -> GameState:
 	s.quest_index = Quest.count(b)
 	s.weekly_done = true
 	if long:
-		s.truck(0).route = "long"
+		s.long_left = 1e9   # LongJob.tick을 안 불러서 안 끝남
 		s.truck(0).lap_route = "long"
 	return s
 
@@ -134,7 +134,7 @@ func test_lap_events() -> void:
 	check_eq([s.long_laps, s.truck(0).lap_delivered], [2, 0], "바퀴 끝 → 다음 장거리 바퀴")
 
 
-## 건수로 세는 것은 상자 기준: 한 바퀴 40건 → 배송 수·주간 목표·경험치(30 × 40)·급송 50건 중 40건·스페어(드랍 확률 1이면 40개)·퀘스트
+## 건수로 세는 것은 상자 기준: 한 바퀴 40건 → 배송 수·주간 목표·경험치(장거리 1건 경험치 × 40, v11 C15 = 시내 15 × 배수)·급송 50건 중 40건·스페어(드랍 확률 1이면 40개)·퀘스트
 func test_box_counts() -> void:
 	var bd := _with(func(x): x["engine"]["spare_drop_chance"] = 1.0)
 	var s := _agency([10])
@@ -149,19 +149,19 @@ func test_box_counts() -> void:
 			n += 1
 			rush += 1 if e["rush"] else 0
 	check_eq([n, rush, s.rush_left], [40, 40, 10], "40건 배송, 급송 40건 쓰고 10건 남음")
-	check_eq([s.parcels_total - before[0], s.weekly_parcels - before[1], s.reputation - before[2], s.spares - before[3]], [40, 40, 1200, 40],
-			"배송 수 +40, 주간 +40, 경험치 30 × 40, 스페어 +40 (상자마다)")
+	var xp := Trip._xp_per_parcel(bd, s, 0)
+	check_eq([s.parcels_total - before[0], s.weekly_parcels - before[1], s.reputation - before[2], s.spares - before[3]], [40, 40, 40 * xp, 40],
+			"배송 수 +40, 주간 +40, 경험치 %d × 40, 스페어 +40 (상자마다)" % xp)
 	# 배송 수 퀘스트도 상자 기준 (parcels_total)
 	var q := _agency([10])
 	q.quest_index = 0
 	q.parcels_total = 0
 	Trip.advance(q, b, 0, 428.0 - 0.001, _rng(3))
 	check_eq(q.parcels_total, 40, "퀘스트가 보는 배송 수 = 상자 40")
-	# 꺼둔 동안도 상자 기준: 시간당 상자 = 40 × 3600 ÷ 평균 한 바퀴
+	# 꺼둔 동안은 주 노선 (v11 C15: 의뢰 중이어도 장거리 아님): 시내 40건 72초 바퀴
 	var off := _agency([10])
 	var r := Trip.apply_offline(off, b, 3 * 3600.0)
-	var delay: float = b.routes["long"]["incidents"].values().reduce(func(acc, x): return acc + x["chance"] * x["seconds"], 0.0)
-	check_eq(r["parcels"], floori(40 * 3600.0 / (428.0 + delay) * 3.0 * b.night_rates[0]), "꺼둔 3시간 (야간팀 Lv1) 배송 = 상자 (v9c 돌발 상황 평균 %.0f초)" % delay)
+	check_eq(r["parcels"], floori(40 * 3600.0 / 72.0 * 3.0 * b.night_rates[0]), "꺼둔 3시간 (야간팀 Lv1) 배송 = 시내 바퀴")
 
 
 ## 평균 서는 곳: 소수 적재량(40.6건)이면 40건(8곳) 40% · 41건(9곳) 60% → 8.6곳. 1시간 켜 둔 배송이 평균과 맞음

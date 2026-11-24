@@ -168,20 +168,21 @@ func test_today_rolls() -> void:
 	check_eq(Company.today(s), { "sales": 0, "staff": 0, "tax": 0, "profit": 0, "contract": 0 }, "다음 날 0")
 
 
-## 퀘스트 3개 (목록 끝): 장거리 처음 보내기 → 터보 처음 돌리기 → 기업 계약 1개
+## 퀘스트 3개 (목록 끝): 장거리 의뢰 1번 완료 (v11 C15) → 터보 처음 돌리기 → 기업 계약 1개
 func test_quests() -> void:
 	var n := Quest.index_of(b, "contract_first") + 1   # v11 C9: 그 뒤는 장 할 일 (test_company test_chapters)
 	var tail := b.quests.slice(n - 3, n)
 	check_eq(tail.map(func(q): return [q["id"], q["kind"], q["target"], q["part"], q["xp"], q["money"]]), [
-		["long_first", "long_laps", 1, "", 800, 3000000],
+		["long_first", "long_jobs", 1, "", 800, 3000000],
 		["turbo_first", "part_rolled", 1, "turbo", 600, 2000000],
 		["contract_first", "contracts", 1, "", 1000, 5000000]], "끝 3개 (보상 = 창업 뒤 3개와 같은 크기)")
 	var s := _game([10], true)
 	s.quest_index = n - 3
-	check(not Quest.check(s, b), "장거리 안 갔는데 끝남")
-	s.truck(0).route = "long"
-	Trip.advance(s, b, 0, 1.0, RandomNumberGenerator.new())   # 첫 바퀴가 장거리로 출발 → long_laps 1 → 그 안에서 Quest.check
-	check_eq(s.quest_index, n - 2, "장거리 첫 바퀴 → 끝")
+	s.long_laps = 3
+	check(not Quest.check(s, b), "장거리 바퀴만 돌고 의뢰를 안 끝냈는데 끝남")
+	s.long_jobs = 1   # LongJob 의뢰 끝 (test_long_job.gd)
+	Trip.advance(s, b, 0, 1.0, RandomNumberGenerator.new())   # 진행 안에서 Quest.check
+	check_eq(s.quest_index, n - 2, "장거리 의뢰 1번 완료 → 끝")
 	check(not Quest.check(s, b), "터보 안 돌렸는데 끝남")
 	s.parts_rolled["turbo"] = true
 	check(Quest.check(s, b), "터보 돌림 → 끝")

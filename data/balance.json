@@ -1,5 +1,5 @@
 {
-  "version": "0.37",
+  "version": "0.38",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -74,7 +74,7 @@
     "town": { "price_mult": 1.0, "road_mult": 1.0, "stops_mult": 1.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
     "city": { "price_mult": 1.2, "road_mult": 0.4, "stops_mult": 2.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
     "downtown": { "price_mult": 1.5, "road_mult": 0.4, "stops_mult": 2.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
-    "long": { "price_mult": 3.6, "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "xp_per_parcel": 30, "unlock_star": 10,
+    "long": { "price_mult": 3.6, "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "unlock_star": 10,
       "incidents": { "flat": { "chance": 0.3, "seconds": 120 }, "drowsy": { "chance": 0.3, "seconds": 80 } } }
   },
   "contracts": {
@@ -297,7 +297,7 @@
     { "id": "found_agency", "kind": "agency", "target": 1, "xp": 1000, "money": 5000000 },
     { "id": "first_helper", "kind": "helpers", "target": 1, "xp": 800, "money": 3000000 },
     { "id": "tire_first", "kind": "part_rolled", "target": 1, "part": "tire", "xp": 600, "money": 2000000 },
-    { "id": "long_first", "kind": "long_laps", "target": 1, "xp": 800, "money": 3000000 },
+    { "id": "long_first", "kind": "long_jobs", "target": 1, "xp": 800, "money": 3000000 },
     { "id": "turbo_first", "kind": "part_rolled", "target": 1, "part": "turbo", "xp": 600, "money": 2000000 },
     { "id": "contract_first", "kind": "contracts", "target": 1, "xp": 1000, "money": 5000000 },
     { "id": "suburb_rank3", "kind": "rank", "part": "suburb", "target": 3, "xp": 1000, "money": 5000000 },

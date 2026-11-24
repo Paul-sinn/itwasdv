@@ -90,9 +90,9 @@ static func can_advance(b: Balance, state: GameState) -> bool:
 
 
 ## v11 C9 다음 장으로 (돈 안 받음, 자동으로 안 넘김): 장 +1, chapter_week = 이번 주, 알림 { "type": "chapter_advance", "chapter": 새 장 }.
-## 못 하면 아무것도 안 하고 false
+## 못 하면 아무것도 안 하고 false. v11 C15: 장거리 의뢰 중(LongJob.blocks_advance = state.long_left > 0)이면 못 함 → 화면이 LongJob.fail("leave") 먼저
 static func advance(b: Balance, state: GameState) -> bool:
-	if not can_advance(b, state):
+	if not can_advance(b, state) or state.long_left > 0.0:
 		return false
 	state.company_stage += 1
 	state.chapter_week = state.weekly_week

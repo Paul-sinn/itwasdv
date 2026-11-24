@@ -23,8 +23,9 @@
 ##   모든 트럭) 또는 장거리. 도시 바퀴는 주택가 노선 옵션(city_fare·연속 배송)을 그대로 씀.
 ##   단가 × price_mult (협상·팁·대형·VIP·급송은 그 단가 기준), 도로 길이 × road_mult,
 ##   한 바퀴 싣는 수 = 적재량 × stops_mult (소수는 바퀴마다 확률), 싣는 시간 × stops_mult (집이 는 만큼), 정차는 실은 건수만큼
-## v7b 장거리: 대리점 + 그 트럭 +10이면 스위치(TruckState.route)로 "long". 바꾸면 다음 바퀴부터 (바퀴 출발 때 lap_route로 옮김).
-##   장거리 바퀴는 routes.long 숫자 + 경험치 xp_per_parcel. 꺼둔 동안은 스위치 노선으로 (v11 C13: 장거리 속도·장거리 운임·휴게소 패스 옵션은 지움)
+## v11 C15 장거리 = 의뢰 (long_job.gd): 의뢰 중(state.long_left > 0)인 내 트럭만 다음 바퀴부터 "long" (바퀴 출발 때 lap_route로). 보조 트럭은 늘 주 노선.
+##   장거리 바퀴의 시간(도로·건수·서는 곳·정차·돌발)은 routes.long 숫자, 돈·경험치는 주 노선 시간당에 맞춤 (_long_scale: 단가·경험치 × 주 노선 시간당 배송 수
+##   ÷ 장거리 시간당 배송 수 → 시간당 = 주 노선 ×1). 배수 몫은 state.long_bonus에 쌓임. 꺼둔 동안은 주 노선으로 (v11 C13: 장거리 옵션 3개는 지움)
 ## v9b 서는 곳 (stops): 한 곳에서 노선 boxes_per_stop개(장거리 5)를 내림 → 서는 곳 = ceil(실은 건수 ÷ 그것), 한 곳 정차 × stop_time_mult(장거리 2).
 ##   마지막 곳은 남은 것만. 한 바퀴 = 싣기 + 달리기 + 서는 곳 × 정차. 곳 j(1~m) 도착 = 싣기 + 달리기 × j/(m+1) + (j−1) × 정차, 그 곳 상자는
 ##   정차가 끝날 때(+ 정차) 한꺼번에 배송. 건수로 세는 것(돈·경험치·주간·급송·스페어·퀘스트)은 상자 1개 = 1건. 동네·시내는 1개·1배라 예전과 같음
@@ -37,7 +38,7 @@
 ## v9c 돌발 상황 (routes.<노선>.incidents, 장거리): 바퀴 출발 때 하나씩 따로 굴림 (v11 C13 휴게소 패스는 지움).
 ##   걸리면 그 바퀴가 그 초만큼 길어짐 (TruckState.lap_delay, 복귀 길 한가운데에서 섬. 속도·오버부스트·상하차와 상관없음). 돈은 그대로.
 ##   평균 계산은 평균 늦어지는 초 (확률 × 초의 합)
-## v9c 노선 스위치 "auto"(기본) / "city" / "long": 자동이면 바퀴 출발 때 route_income이 큰 노선 (장거리가 잠겼으면 시내)
+## v9c 노선 스위치는 v11 C15에서 계산에서 뺌 (함수는 화면이 지울 때까지 남김)
 ## v7a 회사: 번 돈(배송 1건 돈·팁)마다 직원 몫(보조 트럭만, × staff_share)·세금(× 세율)을 반올림해 떼고 나머지가 내 돈 (_split).
 ##   오늘 집계(state.today_*)에 번 돈·직원 몫·세금을 더함. 배송 경험치는 내 트럭만 (대리점이면 시내 경험치), 보조 트럭 0
 ## v11 C13 큐브 새 옵션: 전체 운임 fare_all = 단가에 (노선 운임과 더해서), 팁 확률 tip_chance = 팁 확률에 더함 (모든 트럭),
@@ -112,23 +113,21 @@ static func route_id(s: GameState, i: int, b: Balance = null) -> String:
 	return b.chapters[s.company_stage]["route"]
 
 
-## 트럭 i의 노선 스위치 "auto" / "city" / "long" (v9c. 새 트럭·옛 저장은 "auto". 스위치는 대리점부터)
+## v11 C15: 노선 스위치는 없어짐 (장거리는 의뢰로만, long_job.gd). route_mode·route·best_route·set_route·route_income은
+## 화면(사무실 스위치 줄)이 아직 불러서 남겨 둠 — 계산에는 안 닿음. 화면이 U25에서 지우면 지움
+## 트럭 i의 옛 노선 스위치 값 (저장 안 함, 늘 "auto"부터)
 static func route_mode(s: GameState, i: int) -> String:
 	return s.truck(i).route
 
 
-## 트럭 i의 다음 바퀴 노선 "city" / "long": 수동이면 스위치 값, 자동이면 이번 바퀴에 고른 노선 (자동은 바퀴 출발마다 다시 고름.
-## 지금 더 버는 쪽은 best_route). 개인 기사면 "city" (실제로는 동네)
+## 트럭 i의 다음 바퀴 노선 "city" / "long" (v11 C15: 의뢰 중인 내 트럭만 "long". 개인 기사면 "city" = 실제로는 동네)
 static func route(s: GameState, i: int) -> String:
-	var mode := s.truck(i).route
-	if mode == "auto":
-		return "long" if s.truck(i).lap_route == "long" else "city"
-	return "long" if mode == "long" else "city"
+	return "long" if _next_lap_route(s, i) == "long" else "city"
 
 
-## 트럭 i가 지금 더 버는 노선 "city" / "long" ("추천". route_income 비교, 같으면 시내). 장거리가 잠겼으면 "city"
+## v11 C15: 늘 "city" (장거리는 고르는 노선이 아님)
 static func best_route(b: Balance, s: GameState, i: int) -> String:
-	return "long" if can_long(b, s, i) and route_income(b, s, i, "long") > route_income(b, s, i, "city") else "city"
+	return "city"
 
 
 ## 트럭 i가 장거리를 갈 수 있나: 대리점 + 그 트럭 지금 단계 ≥ routes.long.unlock_star
@@ -136,7 +135,7 @@ static func can_long(b: Balance, s: GameState, i: int) -> bool:
 	return s.company_stage >= GameState.AGENCY and s.truck(i).star >= b.routes["long"].get("unlock_star", 0)
 
 
-## 스위치를 "auto" / "city" / "long"으로 (다음 바퀴부터). 개인 기사이거나 장거리가 잠겼거나 모르는 id면 false (안 바꿈)
+## 옛 스위치 값만 바꿈 (v11 C15: 노선에는 안 닿음). 개인 기사이거나 장거리가 잠겼거나 모르는 id면 false (안 바꿈)
 static func set_route(b: Balance, s: GameState, i: int, id: String) -> bool:
 	if s.company_stage < GameState.AGENCY or not (id == "auto" or id == "city" or (id == "long" and can_long(b, s, i))):
 		return false
@@ -144,7 +143,7 @@ static func set_route(b: Balance, s: GameState, i: int, id: String) -> bool:
 	return true
 
 
-## 트럭 i가 노선 id로 돌 때 시간당 번 돈 (hourly_income과 같은 식: 노선 옵션·연속 배송·돌발 상황 평균 포함. 스위치 옆 표시·자동 고르기).
+## 트럭 i가 노선 id로 돌 때 시간당 번 돈 (hourly_income과 같은 식). v11 C15: 장거리 바퀴는 주 노선 시간당과 같음 (배수 몫은 LongJob)
 ## "long" 말고는 기본 노선 (대리점이면 시내). 상태는 안 바꿈
 static func route_income(b: Balance, s: GameState, i: int, id: String) -> float:
 	return _as_route(s, i, "long" if id == "long" else "", func(): return hourly_income(b, s, i))
@@ -298,7 +297,9 @@ static func hourly_net_at(b: Balance, s: GameState, i: int, star: int) -> float:
 ## 바퀴 중간에 단계·세팅이 바뀌면 남은 집은 새 속도로 계산한다 (이미 지난 집은 바로 배송). 실은 건수는 다음 바퀴부터.
 ## 배송마다 parcels_total +1, 기사 경험치. 부를 때마다 끝에 Quest.check 한 번, 트럭 0이면 Company.check_first 한 번 (알림은 state.take_events)
 ## v9b: 트럭 0이면 켜 둔 dt초로 Visitor.on_time (놓친 주 명함. 놓친 주가 아니면 난수를 안 씀. 트럭 수만큼 굴리지 않게 트럭 0만)
-## 새 바퀴는 스위치 노선으로 출발 (장거리면 long_laps +1). 대리점 + 어느 트럭이 처음 장거리를 갈 수 있게 되면 알림 { "type": "long_unlocked" } 한 번
+## 새 바퀴는 _next_lap_route로 출발 (장거리면 long_laps +1). 대리점 + 내 트럭이 처음 장거리를 갈 수 있게 되면(= 의뢰 전화가 올 수 있음)
+## 알림 { "type": "long_unlocked" } 한 번 (v11 C15: 보조 트럭은 장거리를 안 감)
+## v11 C15 의뢰 중(state.long_left > 0) 내 트럭 배송·팁마다 번 돈 × (long_job.income_mult − 1)을 state.long_bonus에 쌓음 (받는 것은 LongJob)
 static func advance(state: GameState, b: Balance, i: int, dt: float, rng: RandomNumberGenerator) -> Array:
 	var events := []
 	if dt > 0.0:
@@ -306,7 +307,7 @@ static func advance(state: GameState, b: Balance, i: int, dt: float, rng: Random
 		if i == 0:
 			Visitor.on_time(state, b, dt, rng)
 	Quest.check(state, b)
-	if not state.long_unlocked and can_long(b, state, i):
+	if i == 0 and not state.long_unlocked and can_long(b, state, 0):
 		state.long_unlocked = true
 		state.add_event({ "type": "long_unlocked" })
 	if i == 0:   # 순위는 모든 트럭 시간당 매출을 다시 계산해서, 프레임마다 트럭 수만큼 하지 않게 내 트럭 진행 때만
@@ -360,6 +361,8 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 				money_of[mult] = [pay_g, _split(b, state, i, pay_g), tip_g, _split(b, state, i, tip_g), _fuel(b, state, i, mult)]
 			var m: Array = money_of[mult]
 			var repaid := _earn(state, m[0], m[1], m[4])
+			if i == 0 and state.long_left > 0.0:
+				state.long_bonus += roundi(m[0] * (b.long_income_mult - 1.0))
 			state.parcels_total += 1
 			Driver.add_xp(state, b, xp)
 			var e := { "type": "parcel", "pay": m[1][2] + m[4], "fuel": m[4], "gross": m[0], "house": k - 1, "kind": kind, "rush": rush }
@@ -377,6 +380,8 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 				events.append({ "type": "spare" })
 			if tip_p > 0.0 and Enhance.random01(rng) < tip_p:
 				var tip_repaid := _earn(state, m[2], m[3])
+				if i == 0 and state.long_left > 0.0:
+					state.long_bonus += roundi(m[2] * (b.long_income_mult - 1.0))
 				Stats.add(state, "tips", 1)
 				var te := { "type": "tip", "pay": m[3][2], "gross": m[2] }
 				if tip_repaid > 0:
@@ -417,7 +422,7 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 ##   경험치 = floor(트럭 0 배송 × 배송 1건 경험치(노선 경험치) × 노하우) → Driver.add_xp (만렙이면 평판으로). 노하우 0이면 0
 ##   기업 계약 (v7b) = floor(Contract.hourly × 시간 × 야간팀 비율) = "contract" (번 돈). 세금을 떼고 money에, 뗀 세금은 tax에 (Contract.offline)
 ##   주간 배송 목표에 배송 합을 더함 (Weekly.add_parcels. 주가 바뀐 뒤 켰으면 Master.tick을 먼저 불러 새 주에)
-##   노선은 트럭마다 다음 바퀴 노선 (v7b: 장거리로 바꿔 두고 껐으면 장거리 숫자로. 이번 바퀴가 무엇이었든. v9c 자동이면 지금 더 버는 쪽)
+##   노선은 트럭마다 지금 장의 주 노선 (v11 C15: 장거리 의뢰는 꺼 둔 동안 안 흐름. 이번 바퀴가 장거리여도)
 ## 트럭의 바퀴 진행(lap_clock·이번 바퀴 노선)은 그대로 둔다.
 static func apply_offline(state: GameState, b: Balance, seconds_away: float) -> Dictionary:
 	if seconds_away < b.offline_ignore_under_seconds:
@@ -433,7 +438,7 @@ static func apply_offline(state: GameState, b: Balance, seconds_away: float) -> 
 	var xp := 0
 	var debt_paid := 0
 	for i in state.trucks.size():
-		var v: Array = _as_route(state, i, _next_lap_route(b, state, i), func(): return [hourly_income(b, state, i),
+		var v: Array = _as_route(state, i, "", func(): return [hourly_income(b, state, i),
 				cargo(b, state, i) * Economy.SECONDS_PER_HOUR / avg_lap_seconds(b, state, i), _xp_per_parcel(b, state, i)])
 		var gross := floori(v[0] * hours * rate)
 		var parts := _split(b, state, i, gross)
@@ -518,11 +523,21 @@ static func unload_left(b: Balance, s: GameState, i: int) -> float:
 
 
 ## 트럭 i의 배송 단가 = round(unit_price × 노선 price_mult × (1 + 노선 운임 + 전체 운임) × (1 + 협상) × (1 + 배송 구역))
-## 노선 운임(v9c) = 옵션 "<노선 id>_fare" 줄 합 (주택가 city_fare, 도시 downtown_fare: v11 C13. 동네·장거리는 그런 옵션이 없어 0)
+## 노선 운임(v9c) = 옵션 "<노선 id>_fare" 줄 합 (주택가 city_fare, 도시 downtown_fare: v11 C13. 동네는 그런 옵션이 없어 0)
+## v11 C15 장거리 바퀴 = round(주 노선 단가 × _long_scale) → 장거리 바퀴 시간당 = 주 노선 시간당 (routes.long.price_mult는 안 씀)
 static func _unit(b: Balance, s: GameState, i: int) -> int:
 	var t := s.truck(i)
+	if t.lap_route == "long":
+		return roundi(_as_route(s, i, "", func(): return _unit(b, s, i)) * _long_scale(b, s, i))
 	var fare := Setting.total(b, t, route_id(s, i, b) + "_fare") + Setting.total(b, t, "fare_all")
 	return roundi(b.unit_price * _route(b, s, i)["price_mult"] * (1.0 + fare) * (1.0 + _ability(b, s, i, "nego")) * (1.0 + Upgrade.value(b, s, "zone")))
+
+
+## v11 C15 장거리 바퀴 단가·경험치 배수 = 주 노선 시간당 배송 수 ÷ 장거리 시간당 배송 수 (둘 다 평균: 적재량 ÷ 평균 한 바퀴 초.
+## 장거리 평균 한 바퀴에 돌발 상황 평균 초가 들어가서 돌발로 손해 없음). 상태는 안 바꿈
+static func _long_scale(b: Balance, s: GameState, i: int) -> float:
+	var per_s := func(): return cargo(b, s, i) / avg_lap_seconds(b, s, i)
+	return _as_route(s, i, "", per_s) / _as_route(s, i, "long", per_s)
 
 
 ## 트럭 i의 노선 숫자 { price_mult, road_mult, stops_mult, boxes_per_stop, stop_time_mult, incidents }
@@ -608,21 +623,17 @@ static func _earn(s: GameState, gross: int, parts: Array, fuel := 0) -> int:
 	return repaid
 
 
-## 배송 1건 경험치: 내 트럭만 (보조 트럭 0). 노선에 xp_per_parcel이 있으면 그것 (장거리), 없으면 대리점이면 시내 경험치
+## 배송 1건 경험치: 내 트럭만 (보조 트럭 0). 대리점이면 시내 경험치. v11 C15 장거리 바퀴는 round(그것 × _long_scale) (시간당 경험치 = 주 노선)
 static func _xp_per_parcel(b: Balance, s: GameState, i: int) -> int:
 	if i > 0:
 		return 0
-	var r := _route(b, s, i)
-	if r.has("xp_per_parcel"):
-		return r["xp_per_parcel"]
-	return b.city_xp_per_parcel if s.company_stage >= GameState.AGENCY else b.driver_xp_per_parcel
+	var xp := b.city_xp_per_parcel if s.company_stage >= GameState.AGENCY else b.driver_xp_per_parcel
+	return roundi(xp * _long_scale(b, s, i)) if s.truck(i).lap_route == "long" else xp
 
 
-## 다음 바퀴가 탈 lap_route: 스위치(자동이면 best_route)가 장거리이고 갈 수 있으면 "long", 아니면 "" (기본)
-static func _next_lap_route(b: Balance, s: GameState, i: int) -> String:
-	var mode := s.truck(i).route
-	var r := best_route(b, s, i) if mode == "auto" else mode
-	return "long" if r == "long" and can_long(b, s, i) else ""
+## 다음 바퀴가 탈 lap_route: 장거리 의뢰 중(state.long_left > 0, LongJob)인 내 트럭이면 "long", 아니면 "" (기본) (v11 C15)
+static func _next_lap_route(s: GameState, i: int) -> String:
+	return "long" if i == 0 and s.long_left > 0.0 else ""
 
 
 ## 새 바퀴 출발: 이번 바퀴 노선을 정하고(장거리면 long_laps +1) 실을 건수를 굴림 (건수는 노선 stops_mult를 따름).
@@ -630,7 +641,7 @@ static func _next_lap_route(b: Balance, s: GameState, i: int) -> String:
 ## v11 C13 연쇄 배송: 건너뛴 곳 다음 곳도 chain_again 확률로 다시 판정 (아니면 그 곳에 섬)
 static func _start_lap(s: GameState, b: Balance, i: int, rng: RandomNumberGenerator, events: Array) -> void:
 	var t := s.truck(i)
-	t.lap_route = _next_lap_route(b, s, i)
+	t.lap_route = _next_lap_route(s, i)
 	if t.lap_route == "long":
 		s.long_laps += 1
 	t.lap_cargo = _roll_cargo(b, s, i, rng)
@@ -693,6 +704,8 @@ static func _as_route(s: GameState, i: int, lap_route: String, f: Callable) -> V
 ## v11 C13 잭팟(배송마다 확률)·니트로(오버부스트 바퀴의 배송 = 오버부스트 확률 몫)는 배수마다 몫으로 나눠 평균
 static func _hourly(b: Balance, s: GameState, i: int, star: int, net: bool) -> float:
 	var t := s.truck(i)
+	if t.lap_route == "long":   # v11 C15 장거리 바퀴 시간당 = 주 노선 (_long_scale. 반올림 찌꺼기 없이 그대로)
+		return _as_route(s, i, "", func(): return _hourly(b, s, i, star, net))
 	var tip_p := tip_chance(b, s, i)
 	var shares := _kind_shares(b, star)
 	var jp := minf(Setting.total(b, t, "jackpot"), 1.0)

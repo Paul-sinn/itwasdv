@@ -63,7 +63,7 @@ func test_all_in_order_one_per_check() -> void:
 	s.company_stage = GameState.AGENCY
 	s.trucks.append(TruckState.new())
 	s.parts_rolled["tire"] = true
-	s.long_laps = 1
+	s.long_jobs = 1   # v11 C15 장거리 의뢰 1번 완료
 	s.parts_rolled["turbo"] = true
 	s.contracts = [1]
 	s.company_stage = 2   # v11 C9: 도시 진출, 주택가·도시 1위를 한 적 있음
