@@ -137,6 +137,8 @@ const GUIDE_STEPS := { "parcel": "parcels", "village": "", "enhance": "star", "s
 
 ## 저장 파일 위치. 확인 스크립트는 진짜 저장을 건드리지 않게 add_child 전에 바꾼다.
 var save_path := Save.DEFAULT_PATH
+## 게임 숫자 파일 위치 (확인 스크립트가 시험용 json을 쓸 때 add_child 전에 바꿈. 진짜 게임은 data/balance.json)
+var balance_path := Balance.DEFAULT_PATH
 ## 현지 시각을 바꿔 넣기 (확인 스크립트용. 0 이상이면 now_local()이 이 값). 켤 때부터 쓰려면 add_child 전에
 var now_local_override := -1
 ## v11 운전 화면 모양: "side" 옆 화면 / "back" 뒤에서 보는 옛 화면 (Feel.DRIVE_VIEW). 옛 화면 확인 스크립트는 add_child 전에 "back"으로
@@ -235,7 +237,7 @@ func _ready() -> void:
 	if Prefs.get_value("ui/locale") != "":   # 안 골랐으면 Godot이 이미 PC 언어 (한국어가 아니면 en)
 		TranslationServer.set_locale(Prefs.locale())
 	rng.randomize()
-	balance = Balance.load_file()
+	balance = Balance.load_file(balance_path)
 	if not balance.is_ok():
 		_show_fatal(balance.errors)
 		return

@@ -5,6 +5,8 @@
 ## v6-bal U1 ②: 오버부스트가 걸린 바퀴 내내 트럭 뒤 불꽃 (10초가 아니라), 다음 안 걸린 바퀴에서 꺼짐
 ## v6b: +15부터는 대형·VIP 배송이 섞여 배송 1건 돈이 1875 / 5625 / 9375원으로 갈림 → 1시간 돈이 한 바퀴치 안에 들어올 수 없음.
 ##      그래서 +15 이상 경우는 대형·VIP 몫을 0으로 바꾼 balance로 돌린다 (보통 배송만). 대형·VIP 평균은 계산 쪽 50시간 테스트가 봄
+## v11 C18: 택배 보관함이 배송마다 같은 rng로 상자를 굴려 오버부스트·팁 굴림 순서가 바뀜 → 보관함을 끈 json
+##      (계산 테스트와 같은 test_base.no_box(real_balance_dict()), user:// 시험 파일)을 main.balance_path로 처음부터 읽힘. 허용 폭은 그대로
 ## 진짜 게임 화면(main.tscn)을 작은 창 크기로 띄우고, F2와 같은 60배속 측정을 켠 뒤 1시간치를 돌린다.
 ##
 ## 실행 (--fixed-fps 60 + 60배속 = 한 프레임에 게임 1초 → 몇 초 만에 끝남):
@@ -20,6 +22,8 @@ const Trip = preload("res://scripts/core/trip.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_town_hour.json"
+const TEST_BALANCE := "user://test_town_hour_balance.json"   ## 보관함을 끈 json (위 v11 C18)
+const TestBase = preload("res://tests/test_base.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const TEST_SETTINGS := "user://test_town_hour_settings.cfg"   ## 진짜 설정 파일 말고 (읽기만 하지만 따로)
 ## switch = 몇 프레임마다 작은 ↔ 큰 화면을 오가나 (0 = 안 오감, 진짜 클릭: 작은 창 짧게 누름 / [작게]),
@@ -57,6 +61,8 @@ var _was_boost := false
 func _initialize() -> void:
 	OS.add_logger(ErrorWatch.new(self))
 	process_frame.connect(_on_frame)
+	var t = TestBase.new()
+	FileAccess.open(TEST_BALANCE, FileAccess.WRITE).store_string(JSON.stringify(t.no_box(t.real_balance_dict())))
 	# 트리가 돌기 시작한 뒤에 띄워야 main의 _ready가 바로 불린다
 	_start.call_deferred()
 
@@ -68,6 +74,7 @@ func _start() -> void:
 	_main = load(MAIN_SCENE).instantiate()
 	Save.delete_file(TEST_SAVE)
 	_main.save_path = TEST_SAVE   # 진짜 저장 파일은 건드리지 않음
+	_main.balance_path = TEST_BALANCE   # 보관함을 끈 json (위 v11 C18)
 	root.add_child(_main)
 	if _main.state == null:
 		print("[실패] main을 띄웠는데 상태가 없음 (balance.json 문제?)")
@@ -91,10 +98,6 @@ func _start() -> void:
 	# 급송 전화(v6b)는 이 확인과 상관없음 (받는 사람이 없음). 켜 두면 벨 간격 굴리기가 같은 rng를 써서
 	# 오버부스트·팁 굴림 순서가 seed마다 달라짐 → 꺼서 이 확인의 굴림을 v6b 전과 같게
 	_main.state.rush_enabled = false
-	# v11 C18 택배 보관함도 배송마다 같은 rng로 상자·분실물을 굴림 → 시험 안에서만 확률 0 (0이면 난수를 안 씀, 굴림 순서를 C18 전과 같게)
-	for k in _main.balance.box_kinds:
-		_main.balance.box_kinds[k]["per_hour"] = 0.0
-	_main.balance.box_lost["per_hour"] = 0.0
 	if c.get("overboost", false):
 		var ecu: Dictionary = _main.state.truck(0).part("ecu")
 		ecu["grade"] = 4
@@ -202,6 +205,7 @@ func _on_frame() -> void:
 		_start.call_deferred()
 	else:
 		Save.delete_file(TEST_SAVE)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_BALANCE))
 		print("전부 통과" if _all_ok else "실패 있음")
 		quit(0 if _all_ok else 1)
 
