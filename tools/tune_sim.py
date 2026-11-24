@@ -301,7 +301,9 @@ class Bal:
                     else:
                         out[t] += q * mid("amount")
                 return out
+            bk = bx.get("book")   # v11 C22 택배 도감 (steps, 앞 단계마다 상자 +, 맥스마다 황금 +). 없으면 None (옛 규칙: 처음만 도감, 나머지 돈)
             self.box = {"first": bx["first"], "cap": int(bx["cap"]), "junk_n": len(bx["junk"]),
+                        "book": (list(bk["steps"]), float(bk["drop_per_step"]), float(bk["gold_per_max"])) if bk else None,
                         "kinds": {k: (float(v["per_hour"]), ev(v["items"])) for k, v in bx["kinds"].items()},
                         "lost": (float(bx["lost"]["per_hour"]), float(bx["lost"]["return_minutes"]), int(bx["lost"]["return_xp"]))}
         lj = d["long_job"]   # v11 C15 장거리 의뢰 (페르소나만 씀: PersonaPlayer._long_job)
@@ -788,6 +790,10 @@ class Player:
         self.box_spares = 0.0
         self.box_calls = 0.0
         self.box_junk = 0.0
+        self.book = [0] * (b.box["junk_n"] if b.box else 0)   # v11 C22 물건마다 모은 수
+        self.book_acc = 0.0       # 물건 기대 수의 소수 나머지 (1이 되면 하나 들어옴)
+        self.book_rng = random.Random(hash(rng.getstate()[1][4:8]))   # 어느 물건인지 (다른 굴림이 안 밀리게)
+        self.book_all = {}        # 단계 k → (켜 둔 시간, 날): 물건 전부가 그 단계에 닿은 때
         self.box_money = 0.0
         self.box_2h = 0.0
         self.junk_triples = set()
@@ -1426,7 +1432,40 @@ class Player:
         """Box._mult: 모든 트럭 줄 합 — 갈색 × (1 + 반송 택배), 분실물 × (1 + 분실물), 보물이 있으면 황금 말고 × 2"""
         tot = lambda op: sum(t.tot.get(op, 0.0) for t in self.trucks)
         m = 1.0 + (tot("return_box") if kind == "brown" else tot("lost_find") if kind == "lost" else 0.0)
+        if kind != "lost" and BOOK_BONUS:   # v11 C22 Box.book_bonus: 상자 × drop, 황금은 × gold도
+            drop, gold = self._book_bonus()
+            m *= drop * (gold if kind == "gold" else 1.0)
         return m * (2.0 if kind != "gold" and tot("treasure") >= 1.0 else 1.0)
+
+    def _book_step(self, n):
+        return sum(1 for need in self.b0.box["book"][0] if n >= need)
+
+    def _book_bonus(self):
+        """Box.book_bonus: (1 + 앞 단계 수 × drop_per_step, 1 + 맥스 수 × gold_per_max)"""
+        bk = self.b0.box["book"] if self.b0.box else None
+        if bk is None:
+            return 1.0, 1.0
+        top = len(bk[0])
+        st = [self._book_step(n) for n in self.book]
+        return 1.0 + sum(min(x, top - 1) for x in st) * bk[1], 1.0 + sum(1 for x in st if x == top) * bk[2]
+
+    def _book_add(self, n_junk, hourly, junk_minutes):
+        """v11 C22 Box._book_add: 물건 기대 수 n_junk를 이어서 정수로 → 하나마다 20종 중 고르게, 맥스 전이면 +1, 맥스면 돈 (그 분).
+        물건 전부가 단계 k에 처음 닿은 때를 book_all[k]에"""
+        bk = self.b0.box["book"]
+        self.book_acc += n_junk
+        whole = math.floor(self.book_acc + 1e-9)
+        self.book_acc -= whole
+        top = bk[0][-1]
+        for _ in range(whole):
+            i = self.book_rng.randrange(len(self.book))
+            if self.book[i] >= top:
+                self._box_give(hourly * junk_minutes / 60.0, 0.0, 0.0, 0.0)
+                continue
+            self.book[i] += 1
+            low = min(self._book_step(n) for n in self.book)
+            for k in range(1, low + 1):
+                self.book_all.setdefault(k, (self.on_hours, self.t_day))
 
     def _boxes(self, hours, offline=False):
         """v11 C18 택배 보관함 (box.gd 기대값): 배송 hours시간 (켜 둔 1시간 = 1, 꺼 둔 동안 = 창고 시간까지 × 야간팀 비율)에 오는 상자를 바로 엶.
@@ -1457,9 +1496,13 @@ class Player:
             n = rate[k] * self._box_mult(k) * hours
             self.box_n[k] += n
             self.box_opened += n
-            junk_new = (bx["junk_n"] - self.box_junk) / bx["junk_n"] if bx["junk_n"] else 0.0
-            self.box_junk += n * ev["junk"] * junk_new
-            minutes = ev["money"] + ev["junk"] * (1.0 - junk_new) * ev["junk_minutes"]
+            if bx["book"] is not None and ev["junk"] > 0.0:   # v11 C22 도감: 맥스 전 물건은 돈 아님
+                self._book_add(n * ev["junk"], hourly, ev["junk_minutes"])
+                minutes = ev["money"]
+            else:
+                junk_new = (bx["junk_n"] - self.box_junk) / bx["junk_n"] if bx["junk_n"] else 0.0
+                self.box_junk += n * ev["junk"] * junk_new
+                minutes = ev["money"] + ev["junk"] * (1.0 - junk_new) * ev["junk_minutes"]
             self._box_give(hourly * minutes / 60.0 * n, ev["ticket"] * n, ev["spare"] * n, n)
             self.box_calls += ev["master_call"] * n
         _, ret_min, ret_xp = bx["lost"]
@@ -2596,6 +2639,7 @@ LONG_MODE = "stay"   # v11 C17 받은 날은 끝까지 켜 둠 (CLI --long-job �
 # v11 C18b 집마다 드롭률 비교 (json 구조는 안 바꿈, _reports/c18b_tools가 채움). None = json per_hour 그대로.
 # { "p": { 노선 id: 서는 집마다 상자 확률 }, "w": { brown·blue·gold·lost: 무게 }, "off": 꺼 둔 동안 = 켜 둔 확률 × 이것 (야간팀 비율 대신) }
 STOP_BOX = None
+BOOK_BONUS = True   # v11 C22 도감 보너스 (False = 도감은 모으되 상자·황금 배수 없음, 비교용)
 BOX_ON = True   # v11 C18 택배 보관함 (--box off = 보관함 없음 비교: 보관함 옵션도 안 뜸)
 COOL = [(7, 1.0), (21, 0.8), (10 ** 9, 0.65)]
 PERSONAS = {
@@ -2907,9 +2951,11 @@ def box_row(ps):
     n = len(ps)
     days = [max(p.t_day, 1e-9) for p in ps]
     per_day = {k: sum(p.box_n[k] / d for p, d in zip(ps, days)) / n for k in ("brown", "blue", "gold", "lost")}
+    book = {k: [p.book_all.get(k) for p in ps] for k in (1, 2, 3, 4)}   # v11 C22 물건 전부 단계 k (날)
     return (per_day, st.median(p.box_money / max(p.all_earned, 1.0) for p in ps), sum(p.tickets_got for p in ps) / n,
             sum(p.tickets_used for p in ps) / n, sum(p.box_spares for p in ps) / n, sum(p.box_calls for p in ps) / n,
-            st.median(p.box_2h for p in ps), st.median(p.t_day for p in ps))
+            st.median(p.box_2h for p in ps), st.median(p.t_day for p in ps),
+            book, st.median(p._book_bonus()[0] for p in ps), st.median(p._book_bonus()[1] for p in ps), st.median(sum(p.book) for p in ps))
 
 
 def long_row(ps):
@@ -2966,10 +3012,16 @@ def report_persona(b, key, n, seed, after_end=False):
 
 
 def print_box(row):
-    pd, share, got, used, spares, calls, first2h, days = row
+    pd, share, got, used, spares, calls, first2h, days, book, drop, gold, things = row
     print(f"  보관함 ({'on' if BOX_ON else 'off'}): 하루 갈색 {pd['brown']:.1f} · 파랑 {pd['blue']:.2f} · 황금 {pd['gold']:.2f} · 분실물 {pd['lost']:.2f} | "
           f"상자 돈 = 번 돈의 {share * 100:.1f}% | 1인 무료권 {got:.0f}장 (씀 {used:.0f}) · 스페어 {spares:.1f}개 · 명장 호출권 {calls:.2f}장 "
           f"({days:.0f}일 동안: 스페어 {days / max(spares, 1e-9):.0f}일에 1개 · 호출권 {days / 7 / max(calls, 1e-9):.1f}주에 1장) | 처음 켜 둔 2시간에 연 상자 {first2h:.1f}개")
+    if things:   # v11 C22 도감
+        cell = []
+        for k, need in zip((1, 2, 3, 4), (1, 5, 10, 30)):
+            got_k = [x for x in book[k] if x is not None]
+            cell.append(f"전부 {need}개 " + (f"{st.median(int(x[1]) + 1 for x in got_k):g}일째 (닿은 {len(got_k) / len(book[k]) * 100:.0f}%)" if got_k else "못 감"))
+        print(f"  도감 ({'보너스 on' if BOOK_BONUS else '보너스 off'}): 끝날 때 1인 물건 {things:.0f}개, 보너스 상자 ×{drop:.3f} · 황금 ×{gold:.2f} | " + " · ".join(cell))
 
 
 def print_long(cfg, row):
