@@ -3,7 +3,9 @@
 ##   연 동네 = seal_<id> (없으면 그 색 원), 안 연 동네 = seal_locked (없으면 회색 원 + 자물쇠), 구름 "?" = seal_unknown (다음 지역 예고),
 ##   보는 동네 씰 위 트럭 (seal_here, 없으면 도형). 씰에 마우스를 올리거나 누르면 아래 줄: 안 연 곳 = 여는 조건 (+ 창업 돈 막대), 이동 안 됨 /
 ##   연 곳 = 이름 + [여기로 가기] (go_pressed) / 구름 = "다음 지역은 준비 중이에요". 처음 열 때 말풍선 한 줄 (show_hint). Esc·[닫기]
-extends PanelContainer
+## U30 고침 (지도 창 크게): 큰 화면 캔버스 전체 = 지도 (480×270 그림을 캔버스 정수배 그대로 1:1, 씰 32×32도 1:1, place()).
+##   제목·처음 말풍선은 그림 위 왼쪽 위 띠, 조건 줄·[여기로 가기]·[닫기]는 그림 위 아래쪽 띠 (반투명 바탕)
+extends Control
 
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
@@ -22,45 +24,89 @@ var go_button: Button     ## [여기로 가기]
 var hint: Label           ## 처음 말풍선
 var close_button: Button
 
-var _style: StyleBoxFlat
-var _box: VBoxContainer
+var _band_style: StyleBoxFlat
+var _top: PanelContainer      ## 왼쪽 위 띠: 제목 + 처음 말풍선
+var _bottom: PanelContainer   ## 아래 띠: 조건 줄 (+ 돈 막대) + [여기로 가기] [닫기]
+var _top_box: VBoxContainer
+var _row: HBoxContainer
+var _info_box: VBoxContainer
 var _title: Label
+var _canvas_k := 1             ## 캔버스 정수배 (place)
 var _tex := {}
 var _font_sizes := {}
 var _scale := 1.0
 
 
 func _ready() -> void:
-	_style = StyleBoxFlat.new()
-	_style.bg_color = Feel.COLOR_PANEL_BG
-	_style.border_color = Feel.COLOR_PANEL_BORDER
-	add_theme_stylebox_override("panel", _style)
-	_box = VBoxContainer.new()
-	add_child(_box)
-	_title = _label(Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
-	hint = _label(Feel.PANEL_SMALL_SIZE, Feel.COLOR_STAR)
-	hint.visible = false
+	mouse_filter = Control.MOUSE_FILTER_STOP   # 띠 사이를 눌러도 뒤 화면으로 안 감
 	map = Control.new()
 	map.clip_contents = true
 	map.mouse_filter = Control.MOUSE_FILTER_STOP
-	map.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	map.draw.connect(_draw_map)
 	map.gui_input.connect(_on_map_input)
 	map.mouse_exited.connect(func():
 		hovered = ""
 		_show_info())
-	_box.add_child(map)
-	info = _label(Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	add_child(map)
+	_band_style = StyleBoxFlat.new()
+	_band_style.bg_color = Feel.COLOR_MAP_BAND
+	_top = PanelContainer.new()
+	_top.add_theme_stylebox_override("panel", _band_style)
+	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_top)
+	_top_box = VBoxContainer.new()
+	_top_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top.add_child(_top_box)
+	_title = _label(_top_box, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
+	hint = _label(_top_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_STAR)
+	hint.visible = false
+	_bottom = PanelContainer.new()
+	_bottom.add_theme_stylebox_override("panel", _band_style)
+	_bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN   # 글이 길어지면 위로 커짐
+	add_child(_bottom)
+	_row = HBoxContainer.new()
+	_bottom.add_child(_row)
+	_info_box = VBoxContainer.new()
+	_info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_info_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_row.add_child(_info_box)
+	info = _label(_info_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	bar = ProgressBar.new()
 	bar.show_percentage = false
 	bar.visible = false
-	_box.add_child(bar)
-	go_button = _button()
+	_info_box.add_child(bar)
+	go_button = _button(_row)
 	go_button.pressed.connect(func(): go_pressed.emit(picked))
-	close_button = _button()
+	close_button = _button(_row)
 	close_button.pressed.connect(close_pressed.emit)
 	retranslate()
 	set_ui_scale(_scale)
+
+
+## 캔버스 전체에 (main.gd가 화면 크기가 바뀔 때·열 때): rect = 캔버스, k = 캔버스 정수배 → 지도 그림 1:1
+func place(rect: Rect2, k: int) -> void:
+	_canvas_k = maxi(1, k)
+	position = rect.position
+	size = rect.size
+	map.position = Vector2.ZERO
+	map.size = Feel.MAP_CANVAS * _canvas_k
+	_layout_bands()
+	map.queue_redraw()
+
+
+func _layout_bands() -> void:
+	if _top == null:
+		return
+	var m := Feel.MAP_BAND_MARGIN * _canvas_k
+	_top.position = Vector2(m, m)
+	_top.custom_minimum_size.x = size.x * Feel.MAP_TOP_BAND_WIDTH
+	_top.size = Vector2.ZERO
+	_top.reset_size()
+	_bottom.offset_left = m
+	_bottom.offset_right = -m
+	_bottom.offset_bottom = -m
+	_bottom.offset_top = -m
 
 
 func retranslate() -> void:
@@ -79,7 +125,6 @@ func open(list: Array) -> void:
 	visible = true
 	_show_info()
 	map.queue_redraw()
-	reset_size()
 
 
 ## 보이는 동안 매 프레임 (돈·순위가 바뀌면 조건 줄도)
@@ -93,7 +138,7 @@ func refresh(list: Array) -> void:
 ## 처음 말풍선 (main.gd: 설정 파일에 한 번)
 func show_hint(on: bool) -> void:
 	hint.visible = on
-	reset_size()
+	_layout_bands()
 
 
 func entry(id: String) -> Dictionary:
@@ -119,7 +164,7 @@ func seal_global(id: String) -> Vector2:
 
 
 func _k() -> float:
-	return map.size.x / Feel.MAP_CANVAS.x if map.size.x > 0.0 else _scale
+	return map.size.x / Feel.MAP_CANVAS.x if map.size.x > 0.0 else float(_canvas_k)
 
 
 func _on_map_input(event: InputEvent) -> void:
@@ -169,7 +214,6 @@ func _show_info() -> void:
 		else:
 			info.text = tr("MAP_OPEN") % name
 			go_button.visible = id == picked   # 누른 연 동네만 [여기로 가기]
-	reset_size()
 
 
 func _draw_map() -> void:
@@ -234,36 +278,35 @@ func _art(path: String) -> Texture2D:
 	return _tex[path]
 
 
+## 글자·띠 배수 (main.gd _ui_scale). 지도 크기는 place (캔버스 정수배)
 func set_ui_scale(s: float) -> void:
 	_scale = s
-	if _box == null:
+	if _top == null:
 		return
-	map.custom_minimum_size = Feel.MAP_CANVAS * s
-	custom_minimum_size.x = Feel.MAP_CANVAS.x * s + Feel.PANEL_PADDING * s * 2.0
-	_style.set_border_width_all(maxi(1, int(roundf(Feel.PANEL_BORDER * s))))
-	_style.set_corner_radius_all(int(roundf(Feel.PANEL_RADIUS * s)))
-	_style.set_content_margin_all(Feel.PANEL_PADDING * s)
-	_box.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP * s)))
+	_band_style.set_corner_radius_all(int(roundf(Feel.PANEL_RADIUS * s)))
+	_band_style.set_content_margin_all(Feel.PANEL_PADDING * s * 0.6)
+	_top_box.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
+	_row.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP * s)))
 	bar.custom_minimum_size.y = Feel.XP_BAR_HEIGHT * s
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", maxi(1, int(roundf(_font_sizes[c] * s))))
+	_layout_bands()
 	map.queue_redraw()
-	reset_size()
 
 
-func _label(font_size: int, color: Color) -> Label:
+func _label(parent: Node, font_size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_font_sizes[l] = font_size
-	_box.add_child(l)
+	parent.add_child(l)
 	return l
 
 
-func _button() -> Button:
+func _button(parent: Node) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE   # 스페이스/엔터로 실수로 눌리지 않게
 	_font_sizes[b] = Feel.PANEL_BUTTON_SIZE
-	_box.add_child(b)
+	parent.add_child(b)
 	return b

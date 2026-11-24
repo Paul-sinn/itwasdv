@@ -744,6 +744,13 @@ BOX_HEAD,상자 %d개 · 돌리기 무료권 %d장,%d boxes · %d free setting r
 BOX_COUNT,×%d,×%d
 BOX_PICK,상자를 눌러 열어 보세요,Tap a box to open it
 BOX_EMPTY,보관함이 비었어요,The locker is empty
+BOX_CELL_BROWN,반송 택배 상자 · 눌러서 열기,Returned parcel box · tap to open
+BOX_CELL_BLUE,파란 테이프 상자 · 눌러서 열기 (스페어 엔진이 잘 나와요),Blue-tape box · tap to open (often a spare engine)
+BOX_CELL_GOLD,황금 상자 · 눌러서 열기 (좋은 게 들어 있어요),Golden box · tap to open (something good inside)
+BOX_CELL_LOST,분실물 · 눌러서 돌려주기 / 가지기,Lost item · tap to return or keep
+BOX_STACK_TICKET,돌리기 무료권 ×%d · 튜닝숍 [세팅 돌리기]에서 돈 대신 먼저 써요,Free setting roll ×%d · used before money at the tuning shop
+BOX_STACK_SPARE,스페어 엔진 ×%d · 엔진이 퍼지면 정비소에서 써요,Spare engine ×%d · used at the garage when an engine blows
+BOX_STACK_CALL,명장 호출권 ×%d · 쓰는 곳은 곧 열려요,Master call ticket ×%d · coming soon
 BOX_OPEN_ALL,한 번에 다 열기,Open all
 BOX_AUTO_ON,자동 열기: 켜짐,Auto-open: on
 BOX_AUTO_OFF,자동 열기: 꺼짐,Auto-open: off

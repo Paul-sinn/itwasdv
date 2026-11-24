@@ -795,6 +795,17 @@ const BOX_SHAKE_PX := 3.0                      ##   흔들림 폭 (그림 칸)
 const BOX_SHAKE_HZ := 14.0                     ##   흔들림 빠르기
 const BOX_LID_SECONDS := 0.3                   ## ②: 뚜껑이 열림
 const BOX_ITEM_SECONDS := 0.15                 ## ③: 내용 줄이 하나씩 나오는 간격
+const BOX_GRID := Vector2i(10, 10)             ## U30 보관함 인벤토리 칸 (가로 × 세로 = 상자 100칸)
+const BOX_CELL := 13.0                         ## U30 칸 한 변 (캔버스 칸, 캔버스 정수배만큼 키움 → 2배 화면에서도 창이 캔버스 안)
+const BOX_CELL_GAP := 1.0                      ##   칸 사이
+const BOX_CELL_PAD := 1.5                      ##   칸 안 여백 (상자·묶음 그림)
+const BOX_STACK_GAP := 4.0                     ##   위 "가진 것" 묶음 줄과 상자 칸 사이
+const BOX_STACKS := ["ticket", "spare", "call"]   ## U30 묶음 칸 차례: 돌리기 무료권·스페어 엔진·명장 호출권
+const BOX_COUNT_SIZE := 6                      ##   묶음 칸 오른쪽 아래 수 글자 (캔버스 칸)
+const BOX_FLY_WAIT := 0.5                      ## U30 내용 줄이 다 나온 뒤 묶음 칸으로 날아가기까지 (진짜 초)
+const BOX_FLY_SECONDS := 0.45                  ##   날아가는 시간
+const COLOR_BOX_CELL := Color(0.16, 0.16, 0.20)   ## U30 칸 바탕
+const COLOR_BOX_STACK := { "ticket": Color(0.98, 0.84, 0.36), "spare": Color(0.62, 0.66, 0.72), "call": Color(0.88, 0.30, 0.28) }   ## 묶음 그림
 const COLOR_BOX := { "brown": Color(0.72, 0.52, 0.32), "blue": Color(0.78, 0.62, 0.42), "gold": Color(0.95, 0.76, 0.22), "lost": Color(0.70, 0.66, 0.78) }   ## 상자 몸
 const COLOR_BOX_TAPE := { "brown": Color(0.86, 0.74, 0.52), "blue": Color(0.25, 0.52, 0.95), "gold": Color(1.0, 0.95, 0.70), "lost": Color(0.92, 0.92, 0.95) }   ## 테이프 띠
 const COLOR_BOX_EMPTY := Color(0.36, 0.36, 0.40)   ## 그 종류가 0개면 상자 그림을 이 색으로 (흐리게)
@@ -813,3 +824,6 @@ const COLOR_MAP_LAND := [Color(0.55, 0.74, 0.38), Color(0.86, 0.80, 0.62), Color
 const COLOR_MAP_SEA := Color(0.36, 0.62, 0.86)
 const COLOR_MAP_CLOUD := Color(0.95, 0.96, 0.98, 0.9)
 const COLOR_MAP_ROAD := Color(0.82, 0.74, 0.58)
+const COLOR_MAP_BAND := Color(0.08, 0.08, 0.11, 0.82)   ## U30 지도 창 위·아래 띠 바탕 (그림이 비치게)
+const MAP_BAND_MARGIN := 4.0                   ## U30 띠와 캔버스 끝 사이 (캔버스 칸, 정수배만큼)
+const MAP_TOP_BAND_WIDTH := 0.62               ## U30 왼쪽 위 띠 (제목·처음 말풍선) 폭 = 캔버스 폭의 이 비율 (오른쪽 위 구름 씰을 안 가리게)

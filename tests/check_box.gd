@@ -1,16 +1,19 @@
-## v11 U27 택배 보관함 완료 기준 (docs/PROTOTYPE_V11.md "택배 보관함 > U27"). 진짜 게임 화면(main.tscn)에 진짜 클릭.
+## v11 U27 택배 보관함 완료 기준 (docs/PROTOTYPE_V11.md "택배 보관함 > U27"), U30 인벤토리 10×10 (같은 문서 "택배 보관함 = 인벤토리 10×10 > U30").
+## 진짜 게임 화면(main.tscn)에 진짜 클릭 (칸은 진짜 마우스 누름·움직임).
 ## 상자·분실물이 들어오게 하는 것(배송 1건마다 Box.tick_parcel을 여러 번 = 준비. 첫 상자는 배송 box_first.parcels건 뒤라 그 수를 채움)만 준비,
 ## 열기·다 열기·자동 열기·분실물·[돌리기]는 진짜 클릭.
 ## ① 보관함 아이콘: 큰 운전 화면·마을엔 늘 (0개면 수 없음), 작은 창엔 상자가 있을 때만. 아이콘 → 큰 화면 가운데 보관함 창
-##    "택배 보관함" / "상자 0개 · 돌리기 무료권 0장" / 상자 3종 그림 (0개면 흐림) "×0" / "보관함이 비었어요" / [한 번에 다 열기] 꺼짐 / [자동 열기: 꺼짐] / [닫기],
-##    2·3·5배 캔버스 안, Esc로 닫힘
-## ② 물류센터 [보관함] 탭 = 같은 칸 (머리 줄·상자 3종·버튼)
-## ③ 여는 연출 (보관함 칸 show_opened, 진짜 프레임): 흔들림 → 뚜껑 → 열림, 내용 줄이 그 뒤 하나씩 (움직임 줄이기면 흔들림 없이 뚜껑부터)
+##    "택배 보관함" / "상자 0개 · 돌리기 무료권 0장" / U30 인벤토리: 묶음 줄 3칸 (무료권·스페어·명장 호출권 0) + 상자 칸 10×10 (빈 칸, 칸 한 변 캔버스 약 10~20칸) /
+##    "보관함이 비었어요" / [한 번에 다 열기] 꺼짐 / [자동 열기: 꺼짐] / [닫기], 2·3·5배 캔버스 안 (칸 100개 다), Esc로 닫힘
+## ② 물류센터 [보관함] 탭 = 같은 칸 (머리 줄·인벤토리·버튼, 칸이 메뉴 판 안)
+## ③ 여는 연출 (show_opened, 진짜 프레임): 칸 위 가운데에 흔들림 → 뚜껑 → 열림, 내용 줄이 그 뒤 하나씩 (움직임 줄이기면 흔들림 없이 뚜껑부터)
+##    → 잠깐 뒤 칸 위 상자가 닫히고 내용이 묶음 칸으로 날아감 (U30)
 ## ④ 내용 줄 글 (main.box_lines): 돈·무료권·스페어·도감·랩핑·명장 호출권, 다 열기는 돈·무료권·스페어·호출권을 합친 한 줄씩
 ## ⑤ 상자가 들어오면 알림 "…상자가 들어왔어요" + 아이콘 수·색 점 (황금 > 파랑)·커졌다 돌아옴, 작은 창에도 아이콘
-## ⑥ 상자 그림 클릭 → Box.open → 그 종류 수 −1, 내용 줄 = box_lines(결과), 저장 / [한 번에 다 열기] → 0개, "상자 N개를 열었어요" / [자동 열기] → Box.auto_open·저장,
+## ⑥ U30 인벤토리 칸 = Box.list 차례, 칸에 마우스를 올리면 이름·설명 줄, 묶음 칸을 누르면 쓰는 곳 안내 (수 그대로) /
+##    상자 칸 클릭 → Box.open_at → 칸 −1·그 종류 −1, 내용 줄 = box_lines(결과), 저장 / [한 번에 다 열기] → 0개, "상자 N개를 열었어요" / [자동 열기] → Box.auto_open·저장,
 ##    켠 동안 들어온 상자는 바로 열려 알림 "보관함 자동 열기: …" (보관함 0개)
-## ⑦ 분실물: 알림, 보관함 창 [분실물 보기] → 묻는 창 [돌려주기] → 돈·경험치 알림 / 다음 분실물 [가지기] → 도감 알림
+## ⑦ 분실물: 알림, 보관함 창 분실물 칸 (U30: 머리 줄 묶음 뒤, 상자 100개가 차도 칸이 있게, 올리면 안내) → 묻는 창 [돌려주기] → 돈·경험치 알림 / 다음 분실물 [가지기] → 도감 알림
 ## ⑧ 꺼 둔 동안 상자 (Box.apply_offline) → 돌아왔을 때 요약 "택배 보관함에 상자 N개 (황금 N · 파란 테이프 N)"
 ## ⑨ ko·en 보관함 창·탭·내용 줄에 한글·키 없음 (en)
 ## ⑩ 돌리기 무료권이 있으면 튜닝숍 비용 줄 "돌리기 무료권 1장 사용 (남은 N장)" (Setting.try_roll이 무료권 먼저), [돌리기] 진짜 클릭 → 무료권 −1·돈 그대로
@@ -60,20 +63,20 @@ func _run() -> void:
 	m = await _launch()
 
 	await _icon_dialog()
-	_report("① 보관함 아이콘 (큰 화면 늘·작은 창은 상자 있을 때만) → 보관함 창: 제목·머리 줄·상자 3종 흐림 ×0·비었어요·[다 열기] 꺼짐·[자동 열기]·[닫기], 2·3·5배 캔버스 안, Esc")
+	_report("① 보관함 아이콘 (큰 화면 늘·작은 창은 상자 있을 때만) → 보관함 창: 제목·머리 줄·인벤토리 (묶음 3칸 + 10×10)·비었어요·[다 열기] 꺼짐·[자동 열기]·[닫기], 2·3·5배 캔버스 안, Esc")
 	await _depot_tab()
-	_report("② 물류센터 [보관함] 탭 = 같은 칸 (머리 줄·상자 3종·버튼)")
+	_report("② 물류센터 [보관함] 탭 = 같은 칸 (머리 줄·인벤토리·버튼, 메뉴 판 안)")
 	await _animation()
-	_report("③ 여는 연출: 흔들림 → 뚜껑 → 열림 → 내용 줄 하나씩 (움직임 줄이기면 뚜껑부터)")
+	_report("③ 여는 연출: 칸 위 흔들림 → 뚜껑 → 열림 → 내용 줄 하나씩 (움직임 줄이기면 뚜껑부터) → 묶음 칸으로 날아감")
 	_lines()
 	_report("④ 내용 줄 글: 돈·무료권·스페어·도감·랩핑·명장 호출권, 다 열기는 같은 것 합침")
 	_check(await _fill(), "Box.tick_parcel %d번 뒤에도 상자가 안 들어옴" % FILL_PARCELS)
 	await _arrive()
 	_report("⑤ 새 상자 알림·아이콘 수·색 점 (황금 > 파랑)·커졌다 돌아옴, 작은 창 아이콘")
 	await _open()
-	_report("⑥ 상자 클릭 → Box.open (수 −1, 내용 줄 = box_lines, 저장) / [한 번에 다 열기] → 0개 / [자동 열기] → Box.auto_open·저장, 켠 동안 자동으로 열림 알림")
+	_report("⑥ 인벤토리 칸 = 칸 목록 차례, 올리면 이름·설명, 묶음 칸 안내 / 상자 칸 클릭 → open_at (칸 −1, 내용 줄 = box_lines, 저장) / [한 번에 다 열기] → 0개 / [자동 열기] → Box.auto_open·저장, 켠 동안 자동으로 열림 알림")
 	await _lost()
-	_report("⑦ 분실물: 알림, [분실물 보기] → [돌려주기] 돈·경험치 알림 / [가지기] 도감 알림")
+	_report("⑦ 분실물: 알림, 분실물 칸 → [돌려주기] 돈·경험치 알림 / [가지기] 도감 알림")
 	await _offline()
 	_report("⑧ 꺼 둔 동안 상자 (Box.apply_offline) → 돌아왔을 때 요약 줄")
 	await _ticket_cost()
@@ -119,15 +122,20 @@ func _icon_dialog() -> void:
 	await _frames(3)
 	var d = m.box_dialog
 	var t = d.tab
+	var stacks_ok: bool = t.grid.stacks.map(func(st): return st[0]) == Feel.BOX_STACKS and t.grid.stacks.all(func(st): return st[1] == 0)
 	_check(d.visible and d._title.text == "택배 보관함" and t.head.text == "상자 0개 · 돌리기 무료권 0장" and t.hint.text == "보관함이 비었어요"
-			and Feel.BOX_KINDS.all(func(k): return t.boxes[k].dim and t.count_labels[k].text == "×0") and t.open_all_button.disabled
-			and t.auto_button.text == "자동 열기: 꺼짐" and not t.lost_button.visible and d.close_button.text == "닫기",
-			"보관함 창 %s '%s' / '%s' / '%s' / %s / [%s] 꺼짐 %s / [%s]" % [d.visible, d._title.text, t.head.text, t.hint.text,
-			Feel.BOX_KINDS.map(func(k): return t.count_labels[k].text), t.open_all_button.text, t.open_all_button.disabled, t.auto_button.text])
+			and t.cells.is_empty() and stacks_ok and t.open_all_button.disabled
+			and t.auto_button.text == "자동 열기: 꺼짐" and d.close_button.text == "닫기",
+			"보관함 창 %s '%s' / '%s' / '%s' / 칸 %d 묶음 %s / [%s] 꺼짐 %s / [%s]" % [d.visible, d._title.text, t.head.text, t.hint.text,
+			t.cells.size(), t.grid.stacks, t.open_all_button.text, t.open_all_button.disabled, t.auto_button.text])
 	for k: int in SIZES:
 		root.size = SIZES[k]
 		await _frames(3)
-		_check(d.visible and m.canvas_rect.encloses(d.get_global_rect()), "보관함 창 %d배 %s 캔버스 %s" % [k, d.get_global_rect(), m.canvas_rect])
+		var last: Rect2 = t.grid.cell_rect({ "where": "box", "index": Feel.BOX_GRID.x * Feel.BOX_GRID.y - 1 })
+		var cell_px: float = last.size.x / m.canvas_scale   # 칸 한 변 (캔버스 칸)
+		_check(d.visible and m.canvas_rect.encloses(d.get_global_rect()) and d.get_global_rect().encloses(t.grid.get_global_rect())
+				and t.grid.get_global_rect().has_point(t.grid.get_global_rect().position + last.end - Vector2.ONE) and cell_px >= 10.0 and cell_px <= 20.0,
+				"보관함 창 %d배 %s 캔버스 %s, 칸 %s (캔버스 %.1f칸)" % [k, d.get_global_rect(), m.canvas_rect, t.grid.get_global_rect(), cell_px])
 	root.size = BIG_SIZE
 	await _frames(2)
 	Walk.key(self, KEY_ESCAPE)
@@ -146,9 +154,10 @@ func _depot_tab() -> void:
 	await Walk.open_tab(self, m, "depot", "box")
 	await _frames(2)
 	var t = m.panel.driver.box
-	_check(t.is_visible_in_tree() and t.head.text == "상자 0개 · 돌리기 무료권 0장" and Feel.BOX_KINDS.all(func(k): return t.boxes[k].is_visible_in_tree())
-			and t.open_all_button.is_visible_in_tree() and t.auto_button.is_visible_in_tree() and m.canvas_rect.encloses(m.panel.get_global_rect()),
-			"물류센터 [보관함] 탭 보임 %s '%s'" % [t.is_visible_in_tree(), t.head.text])
+	_check(t.is_visible_in_tree() and t.head.text == "상자 0개 · 돌리기 무료권 0장" and t.grid.is_visible_in_tree() and t.grid.stacks.size() == Feel.BOX_STACKS.size()
+			and t.open_all_button.is_visible_in_tree() and t.auto_button.is_visible_in_tree() and m.canvas_rect.encloses(m.panel.get_global_rect())
+			and m.panel.get_global_rect().grow(1.0).encloses(t.grid.get_global_rect()),
+			"물류센터 [보관함] 탭 보임 %s '%s', 칸 %s 메뉴 판 %s" % [t.is_visible_in_tree(), t.head.text, t.grid.get_global_rect(), m.panel.get_global_rect()])
 
 
 # ---------------- ③ ----------------
@@ -156,7 +165,7 @@ func _depot_tab() -> void:
 func _animation() -> void:
 	var t = m.panel.driver.box
 	var lines := ["+1.2만원", "돌리기 무료권 1장"]
-	t.show_opened("gold", lines)   # 연출 틀만 (내용은 ⑥에서 진짜 Box.open)
+	t.show_opened("gold", lines, ["ticket"])   # 연출 틀만 (내용은 ⑥에서 진짜 Box.open_at)
 	var seen := []
 	var t0 := Time.get_ticks_msec()
 	while not t.revealed() and Time.get_ticks_msec() - t0 < 3000:
@@ -165,9 +174,17 @@ func _animation() -> void:
 		await process_frame
 	seen.append(t.stage.phase)
 	var texts: Array = t.item_lines.map(func(l): return l.text)
-	_check(seen.slice(0, 3) == ["shake", "lid", "open"] and t.revealed() and texts == lines and t.stage.kind == "gold" and t.stage.is_visible_in_tree(),
-			"연출 차례 %s, 내용 줄 %s (기대 %s)" % [seen, texts, lines])
+	_check(seen.slice(0, 3) == ["shake", "lid", "open"] and t.revealed() and texts == lines and t.stage.kind == "gold" and t.stage.is_visible_in_tree()
+			and t.grid.get_global_rect().encloses(t.overlay.get_global_rect()),
+			"연출 차례 %s, 내용 줄 %s (기대 %s), 칸 위 %s / 칸 %s" % [seen, texts, lines, t.overlay.get_global_rect(), t.grid.get_global_rect()])
 	print("    연출 차례: %s" % [seen])
+	var flew := false   # 다 보인 뒤 잠깐 → 칸 위 상자 닫힘 + 묶음 칸으로 날아감
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 3000 and not flew:
+		flew = not t.overlay.visible and t.grid.flying()
+		await process_frame
+	_check(flew and t.hint.text == " · ".join(lines), "날아감 %s (칸 위 %s), 안내 줄 '%s'" % [flew, t.overlay.visible, t.hint.text])
+	await _frames(40)
 	Prefs.set_value("ui/reduce_motion", true)
 	t.show_opened("brown", ["+1원"])
 	_check(t.stage.phase == "lid", "움직임 줄이기인데 흔들림부터 (%s)" % t.stage.phase)
@@ -238,16 +255,29 @@ func _open() -> void:
 	_click(m.town.box_button.get_global_rect().get_center())
 	await _frames(3)
 	var t = m.box_dialog.tab
-	var kind := ""
-	for k: String in Feel.BOX_KINDS:
-		if Box.count(s).get(k, 0) > 0:
-			kind = k
-	var before: int = Box.count(s).get(kind, 0)
-	Save.delete_file(TEST_SAVE)
-	_click(t.boxes[kind].get_global_rect().get_center())
+	var p0: Array = Box.parcel_chances(m.balance, s)
+	while _total() < 4:   # 준비: 칸이 몇 개 있게
+		Box.tick_parcel(s, m.balance, 0, m.rng, p0)
 	await _frames(2)
-	_check(Box.count(s).get(kind, 0) == before - 1 and t.stage.is_visible_in_tree() and t.stage.kind == kind and FileAccess.file_exists(TEST_SAVE),
-			"%s 클릭 뒤 수 %d → %d, 연출 %s, 저장 %s" % [kind, before, Box.count(s).get(kind, 0), t.stage.kind, FileAccess.file_exists(TEST_SAVE)])
+	_check(t.cells == Box.list(s) and t.cells.size() == _total() + int(Box.lost_pending(s)), "칸 %s ≠ 칸 목록 %s" % [t.cells, Box.list(s)])
+	var at: int = t.cells.size() - 1   # 가장 뒤 상자 칸 (분실물 말고)
+	while at > 0 and t.cells[at]["kind"] == "lost":
+		at -= 1
+	var kind := String(t.cells[at]["kind"])
+	_move(t.grid.cell_global({ "where": "box", "index": at }))
+	await _frames(2)
+	_check(t.hint.text == tr("BOX_CELL_" + kind.to_upper()), "%s 칸에 올렸는데 안내 줄 '%s'" % [kind, t.hint.text])
+	_click(t.grid.cell_global({ "where": "stack", "index": 0 }))
+	await _frames(2)
+	var tickets0 := Box.tickets(s)
+	_check(t.hint.text == "돌리기 무료권 ×%d · 튜닝숍 [세팅 돌리기]에서 돈 대신 먼저 써요" % tickets0 and Box.tickets(s) == tickets0, "무료권 칸 안내 '%s'" % t.hint.text)
+	var before: int = Box.count(s).get(kind, 0)
+	var cells0: int = t.cells.size()
+	Save.delete_file(TEST_SAVE)
+	_click(t.grid.cell_global({ "where": "box", "index": at }))
+	await _frames(2)
+	_check(Box.count(s).get(kind, 0) == before - 1 and t.cells.size() == cells0 - 1 and t.stage.is_visible_in_tree() and t.stage.kind == kind and FileAccess.file_exists(TEST_SAVE),
+			"%s 칸 클릭 뒤 수 %d → %d, 칸 %d → %d, 연출 %s, 저장 %s" % [kind, before, Box.count(s).get(kind, 0), cells0, t.cells.size(), t.stage.kind, FileAccess.file_exists(TEST_SAVE)])
 	var t0 := Time.get_ticks_msec()
 	while not t.revealed() and Time.get_ticks_msec() - t0 < 3000:
 		await process_frame
@@ -297,8 +327,12 @@ func _lost() -> void:
 		if not m.box_dialog.visible:
 			_click(town.box_button.get_global_rect().get_center())
 			await _frames(2)
-		_check(t.lost_button.is_visible_in_tree(), "[분실물 보기]가 안 보임")
-		_click(t.lost_button.get_global_rect().get_center())
+		await _frames(2)
+		_check(t.grid.lost and t.cells[-1]["kind"] == "lost", "분실물 칸이 없음 (상자 %d개) %s" % [t.grid.cells.size(), t.cells.slice(-2)])
+		_move(t.grid.cell_global(t.grid.lost_cell()))
+		await _frames(2)
+		_check(t.hint.text == "분실물 · 눌러서 돌려주기 / 가지기", "분실물 칸 안내 '%s'" % t.hint.text)
+		_click(t.grid.cell_global(t.grid.lost_cell()))
 		await _frames(2)
 		var a = m.ask
 		_check(a.visible and a.reason == "lost" and a.yes_button.text == "돌려주기" and a.no_button.text == "가지기", "분실물 창 %s (%s) [%s] [%s]" % [a.visible, a.reason, a.yes_button.text, a.no_button.text])
@@ -365,7 +399,8 @@ func _en() -> void:
 	await _frames(3)
 	var t = m.box_dialog.tab
 	en_texts.append_array([m.box_dialog._title.text, t.head.text, t.hint.text, t.open_all_button.text, t.auto_button.text, m.box_dialog.close_button.text])
-	en_texts.append_array(Feel.BOX_KINDS.map(func(k): return t.count_labels[k].text))
+	en_texts.append_array(["brown", "blue", "gold", "lost"].map(func(k): return tr("BOX_CELL_" + k.to_upper())))
+	en_texts.append_array(Feel.BOX_STACKS.map(func(id): return tr("BOX_STACK_" + id.to_upper()) % 2))
 	en_texts.append_array(m.box_lines([{ "type": "money", "amount": 12000, "id": "" }, { "type": "ticket", "amount": 2, "id": "" }, { "type": "spare", "amount": 1, "id": "" },
 			{ "type": "junk", "amount": 0, "id": "rubber_duck" }, { "type": "master_call", "amount": 1, "id": "" }]))
 	en_texts.append_array([tr("NOTICE_BOX_BROWN"), tr("NOTICE_BOX_BLUE"), tr("NOTICE_BOX_GOLD"), tr("NOTICE_LOST"), tr("LOST_TEXT"), tr("RETURN_BOX") % [3, 1, 1]])
@@ -398,6 +433,14 @@ func _untranslated(x: String) -> bool:
 
 func _click(pos: Vector2) -> void:
 	Walk.click(self, pos)
+
+
+## 마우스만 움직임 (누르지 않음)
+func _move(pos: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = pos
+	e.global_position = pos
+	root.push_input(e)
 
 
 func _frames(n: int) -> void:

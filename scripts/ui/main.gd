@@ -63,7 +63,7 @@
 ##      연 동네 [여기로 가기] → Company.set_view_map → 저장 → 창 닫고 운전 화면. 운전 장면 노선 = 보는 동네 (Company.view_map → Feel.MAP_VIEW_ROUTES, 보기만.
 ##      장거리 의뢰 바퀴는 의뢰 지역이 먼저). 돈·순위 글은 그대로
 ## v11 U29 할 일 글 (box_first·map_open·upgrade_3·minigame_first·box_5·roll_10·junk_5·small_10), 작은 창인 동안 진짜 초를 Quest.note_small
-##      C20 고침 튜토리얼 (Quest.tutorial_progress, 계산 전 임시 TutorialTemp): 튜토리얼 동안 할 일 줄 "튜토리얼 3/10 · 다음 할 일: …",
+##      C20 고침 튜토리얼 (Quest.tutorial_progress): 튜토리얼 동안 할 일 줄 "튜토리얼 3/10 · 다음 할 일: …",
 ##      튜토리얼을 끝낸 할 일 알림에 축하 한 줄 (켤 때 이미 끝났으면 안 띄움). 랩핑은 업적 알림 (rookie)
 ## v11 U26 의뢰마다 지역 (LongJob.offer·job_id): 전화 창 = 지역 이름·작은 그림(town.side.thumb)·시간·배수·예상 보너스, 의뢰 줄·사무실 줄에 지역 이름 (Fmt.job_name),
 ##      옆 화면 장거리 바퀴 = 그 지역 맵 (town.long_map ← Feel.SIDE_LONG_JOBS)
@@ -113,7 +113,6 @@ const BoxDialog = preload("res://scripts/ui/box_dialog.gd")
 const BoxTab = preload("res://scripts/ui/box_tab.gd")
 const MapDialog = preload("res://scripts/ui/map_dialog.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
-const TutorialTemp = preload("res://scripts/ui/tutorial_temp.gd")   ## U29 [임시] C20 고침 전 (Quest.tutorial_progress와 같은 이름)
 const Guide = preload("res://scripts/ui/guide.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
@@ -414,7 +413,7 @@ func _ready() -> void:
 	box_dialog.close_pressed.connect(func(): box_dialog.visible = false)
 	town.box_pressed.connect(_open_box)
 	for bt: BoxTab in [box_dialog.tab, panel.driver.box]:   # 보관함 창과 물류센터 [보관함] 탭이 같은 칸
-		bt.open_pressed.connect(_on_box_open.bind(bt))
+		bt.open_at_pressed.connect(_on_box_open_at.bind(bt))
 		bt.open_all_pressed.connect(_on_box_open_all.bind(bt))
 		bt.auto_toggled.connect(_on_box_auto)
 		bt.lost_pressed.connect(_open_lost)
@@ -548,7 +547,10 @@ func _layout() -> void:
 	npc_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	ask.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	box_dialog.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
-	map_dialog.set_ui_scale(_ui_scale)   # 지도 칸 = 480 × 배수
+	for bt: BoxTab in [box_dialog.tab, panel.driver.box]:   # U30 인벤토리 칸 = 캔버스 칸 × 정수배
+		bt.set_canvas_scale(canvas_scale)
+	map_dialog.set_ui_scale(_ui_scale)
+	map_dialog.place(canvas_rect, canvas_scale)   # U30 지도 = 캔버스 전체 (그림 1:1 정수배)
 	_fit(minigame)
 	_fit(ending)
 	_debug_label.add_theme_font_size_override("font_size", int(roundf(Feel.DEBUG_FONT_SIZE * _ui_scale)))
@@ -628,7 +630,7 @@ func _process(delta: float) -> void:
 			Feel.COLOR_BOX["gold"] if boxes.get("gold", 0) > 0 else (Feel.COLOR_BOX_TAPE["blue"] if boxes.get("blue", 0) > 0 else Color.TRANSPARENT))
 	for bt: BoxTab in [box_dialog.tab, panel.driver.box]:
 		if bt.is_visible_in_tree():
-			bt.show_state(boxes, Box.tickets(state), Box.auto_open(state), Box.lost_pending(state))
+			bt.show_state(Box.list(state), _box_stacks(), Box.auto_open(state))
 	village.set_guest(Visitor.today(state))   # 명장 → 정비소, 마술사 → 튜닝숍 테두리 (가게 안 도형은 shop.refresh)
 	var can_pick := not Visitor.pick_days(state, now).is_empty()
 	town.set_call(can_pick)
@@ -669,7 +671,6 @@ func _process(delta: float) -> void:
 		_center(box_dialog)
 	if map_dialog.visible:
 		map_dialog.refresh(Company.map_list(state, balance))
-		_center(map_dialog)
 	if ask.visible:
 		_refresh_ask()
 	_show_guide()
@@ -834,7 +835,7 @@ func _quest_line() -> String:
 	if q.is_empty():
 		return tr("QUEST_NONE")
 	var pr := Quest.progress(balance, state)
-	var tp := TutorialTemp.tutorial_progress(state, balance)
+	var tp := Quest.tutorial_progress(state, balance)
 	if tp["done"] < tp["total"]:
 		return tr("TOWN_QUEST_TUTORIAL") % [tp["done"], tp["total"], Fmt.quest_name(q["id"]), mini(pr[0], pr[1]), pr[1]]
 	return tr("TOWN_QUEST") % [Fmt.quest_name(q["id"]), mini(pr[0], pr[1]), pr[1]]
@@ -842,7 +843,7 @@ func _quest_line() -> String:
 
 ## 튜토리얼 할 일을 다 끝냈나
 func _tutorial_done() -> bool:
-	var tp := TutorialTemp.tutorial_progress(state, balance)
+	var tp := Quest.tutorial_progress(state, balance)
 	return tp["done"] >= tp["total"]
 
 
@@ -1152,7 +1153,7 @@ func _open_map() -> void:
 		ScreenMode.save_value(HINT_SECTION, MAP_HINT_KEY, true)
 	Quest.note_map_open(state)
 	_save()
-	_center(map_dialog)
+	map_dialog.place(canvas_rect, canvas_scale)
 
 
 ## 연 동네 [여기로 가기] → Company.set_view_map (보기만) → 저장 → 창 닫고 운전 화면
@@ -1169,18 +1170,30 @@ func _on_map_go(id: String) -> void:
 ## 보관함 아이콘 → 큰 화면 가운데 보관함 창 (작은 창이면 큰 화면으로)
 func _open_box() -> void:
 	box_dialog.visible = true
-	box_dialog.tab.show_state(Box.count(state), Box.tickets(state), Box.auto_open(state), Box.lost_pending(state))
+	box_dialog.tab.show_state(Box.list(state), _box_stacks(), Box.auto_open(state))
 	_center(box_dialog)
 	if not is_full():
 		screen.enter_full()
 
 
-## 상자 그림 → Box.open (그 종류 가장 오래된 것) → 그 칸에 여는 연출 + 내용 줄 → 저장
-func _on_box_open(kind: String, bt: BoxTab) -> void:
-	var r := Box.open(state, balance, kind, rng)
+## U30 보관함 묶음 칸 [[id, 수], …] (Feel.BOX_STACKS 차례): 돌리기 무료권·스페어 엔진·명장 호출권
+func _box_stacks() -> Array:
+	return [["ticket", Box.tickets(state)], ["spare", state.spares], ["call", state.box_calls]]
+
+
+## 연 내용 → 묶음 칸으로 날아갈 id (무료권·스페어·명장 호출권만)
+func _box_fly(items: Array) -> Array:
+	var to := { "ticket": "ticket", "spare": "spare", "master_call": "call" }
+	return items.map(func(it): return to.get(String(it["type"]), "")).filter(func(id): return id != "")
+
+
+## U30 상자 칸 → Box.open_at (그 칸) → 칸 위에 여는 연출 + 내용 줄 → 묶음 칸으로 날아감 → 저장
+func _on_box_open_at(index: int, bt: BoxTab) -> void:
+	var kind := String(bt.cells[index]["kind"]) if index < bt.cells.size() else "brown"
+	var r := Box.open_at(state, balance, index, rng)
 	if r.is_empty():
 		return
-	bt.show_opened(kind, box_lines(r["items"]))
+	bt.show_opened(kind, box_lines(r["items"]), _box_fly(r["items"]))
 	_save()
 
 
@@ -1194,7 +1207,7 @@ func _on_box_open_all(bt: BoxTab) -> void:
 	for r: Dictionary in rs:
 		items.append_array(r["items"])
 		best = maxi(best, Feel.BOX_KINDS.find(String(r.get("kind", "brown"))))
-	bt.show_opened(Feel.BOX_KINDS[best], [tr("BOX_OPENED_ALL") % rs.size()] + box_lines(items, true))
+	bt.show_opened(Feel.BOX_KINDS[best], [tr("BOX_OPENED_ALL") % rs.size()] + box_lines(items, true), _box_fly(items))
 	_save()
 
 

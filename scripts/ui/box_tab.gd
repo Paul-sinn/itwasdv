@@ -1,64 +1,71 @@
-## v11 U27 택배 보관함 칸 (보관함 창 box_dialog.gd와 물류센터 [보관함] 탭이 같이 씀). 그리기만: 값은 main.gd가 show_state·show_opened로 (Box 값),
-## 버튼은 신호만 (main.gd가 Box.open·open_all·set_auto_open·분실물 창).
-##   머리 "상자 12개 · 돌리기 무료권 3장" / 상자 줄 (반송·파란 테이프·황금 그림 + "×N", 0개면 흐림) / 여는 상자 (가운데, 흔들림 → 뚜껑 → 내용 줄이 하나씩) /
-##   안내 ("상자를 눌러 열어 보세요" / "보관함이 비었어요") / [분실물 보기] (있을 때만) / [한 번에 다 열기] [자동 열기: 켜짐·꺼짐]
+## v11 U30 택배 보관함 = 인벤토리 (보관함 창 box_dialog.gd와 물류센터 [보관함] 탭이 같이 씀). 그리기만: 값은 main.gd가 show_state·show_opened로,
+## 버튼은 신호만 (main.gd가 Box.open_at·open_all·set_auto_open·분실물 창).
+##   머리 "상자 12개 · 돌리기 무료권 3장" / 칸 (box_grid.gd: 위 묶음 줄 + 10×10 상자 칸) — 여는 동안 칸 위 가운데에 여는 상자
+##   (흔들림 → 뚜껑 → 내용 줄이 하나씩, U27 연출 그대로) → 내용이 묶음 칸으로 날아감 / 안내 줄 (올린 칸 이름·설명, 누른 묶음 설명,
+##   연 결과, "상자를 눌러 열어 보세요" / "보관함이 비었어요") / [한 번에 다 열기] [자동 열기: 켜짐·꺼짐]
 extends VBoxContainer
 
 const Feel = preload("res://scripts/ui/feel.gd")
 const BoxPicture = preload("res://scripts/ui/box_picture.gd")
+const BoxGrid = preload("res://scripts/ui/box_grid.gd")
 
-signal open_pressed(kind: String)   ## 상자 줄 그림 (그 종류가 1개 이상일 때만)
+signal open_at_pressed(index: int)   ## 상자 칸 (분실물 칸은 lost_pressed)
 signal open_all_pressed
 signal auto_toggled(on: bool)
 signal lost_pressed
 
 var head: Label
-var boxes := {}           ## 종류 → BoxPicture (상자 줄)
-var count_labels := {}    ## 종류 → "×N"
-var stage: BoxPicture     ## 여는 상자
+var grid: BoxGrid
+var overlay: PanelContainer   ## 여는 동안 칸 위 가운데
+var stage: BoxPicture         ## 여는 상자
 var item_lines: Array[Label] = []   ## 지금 열린 상자 내용 줄 (보이는 차례대로)
-var hint: Label
-var lost_button: Button
+var hint: Label               ## 안내 줄
 var open_all_button: Button
 var auto_button: Button
-var counts := {}          ## 마지막 show_state 값 (종류 → 수)
+var cells: Array = []         ## 마지막 show_state 칸 목록 (Box.list: 상자 차례 + 분실물은 맨 끝). 상자 칸 i = cells[i]
 
 var _items: VBoxContainer
-var _row: HBoxContainer
-var _reveal := -1        ## 뚜껑이 열린 진짜 시각 usec (-1 = 안 셈. 연출은 진짜 초)
+var _overlay_style: StyleBoxFlat
+var _fly_ids: Array = []      ## 연 내용 중 묶음 칸으로 날아갈 것
+var _reveal := -1             ## 뚜껑이 열린 진짜 시각 usec (-1 = 안 셈. 연출은 진짜 초)
+var _result := ""             ## 마지막으로 연 결과 (안내 줄)
+var _picked := ""             ## 누른 묶음 칸 설명 (안내 줄, 다른 칸을 올리면 지움)
 var _font_sizes := {}
 var _scale := 1.0
 
 
 func _ready() -> void:
 	head = _label(self, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
-	_row = HBoxContainer.new()
-	_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	add_child(_row)
-	for k: String in Feel.BOX_KINDS:
-		var col := VBoxContainer.new()
-		_row.add_child(col)
-		var pic := BoxPicture.new(k, Feel.BOX_ROW_SIZE)
-		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		pic.pressed.connect(func():
-			if counts.get(k, 0) > 0:
-				open_pressed.emit(k))
-		col.add_child(pic)
-		boxes[k] = pic
-		var c := _label(col, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
-		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		count_labels[k] = c
+	var holder := MarginContainer.new()   # 칸 위에 여는 상자를 겹침
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	add_child(holder)
+	grid = BoxGrid.new()
+	grid.hovered.connect(_on_hover)
+	grid.pressed.connect(_on_cell)
+	holder.add_child(grid)
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(center)
+	overlay = PanelContainer.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay_style = StyleBoxFlat.new()
+	_overlay_style.bg_color = Feel.COLOR_PANEL_BG
+	_overlay_style.border_color = Feel.COLOR_BOX["gold"]
+	overlay.add_theme_stylebox_override("panel", _overlay_style)
+	overlay.visible = false
+	center.add_child(overlay)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(col)
 	stage = BoxPicture.new("brown", Feel.BOX_STAGE_SIZE)
 	stage.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.visible = false
 	stage.opened.connect(func(): _reveal = Time.get_ticks_usec())
-	add_child(stage)
+	col.add_child(stage)
 	_items = VBoxContainer.new()
-	add_child(_items)
+	_items.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(_items)
 	hint = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
-	lost_button = _button(self)
-	lost_button.pressed.connect(lost_pressed.emit)
 	var buttons := HBoxContainer.new()
 	add_child(buttons)
 	open_all_button = _button(buttons)
@@ -78,36 +85,82 @@ func _ready() -> void:
 ## 한 번만 넣는 글자 (언어를 바꾸면 다시)
 func retranslate() -> void:
 	open_all_button.text = tr("BOX_OPEN_ALL")
-	lost_button.text = tr("LOST_BUTTON")
 	_auto_text()
+	_result = ""   # 연 결과 줄은 그때 언어 글이라 지움
+	_picked = ""
 
 
 func _auto_text() -> void:
 	auto_button.text = tr("BOX_AUTO_ON" if auto_button.button_pressed else "BOX_AUTO_OFF")
 
 
-## 보관함 상태 (보이는 동안 매 프레임): n = 종류 → 수 (Box.count), tickets = 돌리기 무료권 (Box.tickets), auto = 자동 열기, lost = 분실물이 기다림
-func show_state(n: Dictionary, tickets: int, auto: bool, lost: bool) -> void:
-	counts = n
-	var total := 0
-	for k: String in Feel.BOX_KINDS:
-		var c: int = n.get(k, 0)
-		total += c
-		count_labels[k].text = tr("BOX_COUNT") % c
-		if boxes[k].dim != (c == 0):
-			boxes[k].dim = c == 0
-			boxes[k].queue_redraw()
-	head.text = tr("BOX_HEAD") % [total, tickets]
-	hint.text = tr("BOX_PICK" if total > 0 else "BOX_EMPTY")
-	hint.visible = not stage.visible
-	open_all_button.disabled = total == 0
+## 보관함 상태 (보이는 동안 매 프레임): list = 칸 (Box.list), stacks = [[묶음 id, 수], …] (Feel.BOX_STACKS 차례), auto = 자동 열기
+func show_state(list: Array, stacks: Array, auto: bool) -> void:
+	if list != cells or stacks != grid.stacks:
+		cells = list
+		grid.cells = list.filter(func(c): return c["kind"] != "lost")
+		grid.lost = grid.cells.size() < list.size()
+		grid.stacks = stacks
+		grid.queue_redraw()
+	var boxes := grid.cells.size()
+	head.text = tr("BOX_HEAD") % [boxes, _stack_n("ticket")]
+	open_all_button.disabled = boxes == 0
 	auto_button.set_pressed_no_signal(auto)
 	_auto_text()
-	lost_button.visible = lost
+	_show_hint()
 
 
-## 상자 하나(또는 다 열기)를 연 결과: 가운데 상자 그림이 흔들리고 뚜껑이 열린 뒤 lines가 하나씩 (main.gd가 글로 만든 내용 줄)
-func show_opened(kind: String, lines: Array) -> void:
+func _stack_n(id: String) -> int:
+	for st: Array in grid.stacks:
+		if st[0] == id:
+			return int(st[1])
+	return 0
+
+
+## 안내 줄: 올린 칸 > 누른 묶음 > 연 결과 > 기본
+func _show_hint() -> void:
+	var t := _cell_text(grid.hover)
+	if t == "":
+		t = _picked
+	if t == "":
+		t = _result
+	if t == "":
+		t = tr("BOX_PICK" if not cells.is_empty() else "BOX_EMPTY")
+	hint.text = t
+
+
+## 칸 이름·설명 (빈 칸·칸 밖은 "")
+func _cell_text(c: Dictionary) -> String:
+	if c.is_empty():
+		return ""
+	var i: int = c["index"]
+	if c == grid.lost_cell():
+		return tr("BOX_CELL_LOST") if grid.lost else ""
+	if c["where"] == "stack":
+		return tr("BOX_STACK_" + String(grid.stacks[i][0]).to_upper()) % int(grid.stacks[i][1]) if i < grid.stacks.size() else ""
+	return tr("BOX_CELL_" + String(grid.cells[i]["kind"]).to_upper()) if i < grid.cells.size() else ""
+
+
+func _on_hover(_c: Dictionary) -> void:
+	_picked = ""
+	_show_hint()
+
+
+func _on_cell(c: Dictionary) -> void:
+	var i: int = c["index"]
+	if c == grid.lost_cell():
+		if grid.lost:
+			lost_pressed.emit()
+	elif c["where"] == "stack":
+		_picked = _cell_text(c)   # 쓰는 곳 안내 (여기서 쓰지는 않음)
+		_show_hint()
+	elif i < grid.cells.size():
+		open_at_pressed.emit(i)   # 상자 칸 i = Box.list i (분실물은 맨 끝이라 차례가 같음)
+
+
+## 상자 하나(또는 다 열기)를 연 결과: 칸 위 가운데 상자 그림이 흔들리고 뚜껑이 열린 뒤 lines가 하나씩 → 잠깐 뒤 fly_ids가 묶음 칸으로 날아감
+## (lines = main.gd가 글로 만든 내용 줄, fly_ids = 묶음 id "ticket"·"spare"·"call")
+func show_opened(kind: String, lines: Array, fly_ids: Array = []) -> void:
 	for l in item_lines:
 		_font_sizes.erase(l)
 		l.queue_free()
@@ -118,11 +171,13 @@ func show_opened(kind: String, lines: Array) -> void:
 		l.visible = false
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		item_lines.append(l)
-	stage.visible = true
-	hint.visible = false
+	_fly_ids = fly_ids
+	_result = " · ".join(lines)
+	overlay.visible = true
 	stage.reset(kind)
 	stage.play()
 	_reveal = -1
+	_show_hint()
 	set_process(true)
 
 
@@ -130,18 +185,24 @@ func _process(_delta: float) -> void:
 	if _reveal < 0:
 		return
 	var since := (Time.get_ticks_usec() - _reveal) / 1000000.0
-	var shown := 0
 	for i in item_lines.size():
-		var on := since >= i * Feel.BOX_ITEM_SECONDS
-		item_lines[i].visible = on
-		shown += int(on)
-	if shown == item_lines.size():
+		item_lines[i].visible = since >= i * Feel.BOX_ITEM_SECONDS
+	if since >= item_lines.size() * Feel.BOX_ITEM_SECONDS + Feel.BOX_FLY_WAIT:   # 다 보인 뒤 잠깐 → 묶음 칸으로 날아가고 칸 위 상자는 닫힘
+		overlay.visible = false
+		grid.fly(_fly_ids)
+		_reveal = -1
 		set_process(false)
 
 
-## 내용 줄이 다 보였나 (확인용)
+## 내용 줄이 다 보였나 (확인용. 날아간 뒤에도 true)
 func revealed() -> bool:
 	return stage.phase == "open" and item_lines.all(func(l): return l.visible)
+
+
+## 칸 크기 = 캔버스 칸 × 캔버스 정수배 (main.gd가 화면 크기가 바뀔 때)
+func set_canvas_scale(k: int) -> void:
+	if grid != null:
+		grid.set_scale_k(float(maxi(1, k)))
 
 
 func set_ui_scale(s: float) -> void:
@@ -149,10 +210,9 @@ func set_ui_scale(s: float) -> void:
 	if head == null:
 		return
 	add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
-	_row.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP * s)))
-	for k: String in boxes:
-		boxes[k].custom_minimum_size = Feel.BOX_ROW_SIZE * s
 	stage.custom_minimum_size = Feel.BOX_STAGE_SIZE * s
+	_overlay_style.set_border_width_all(maxi(1, int(roundf(Feel.PANEL_BORDER * s))))
+	_overlay_style.set_content_margin_all(Feel.PANEL_PADDING * s)
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", maxi(1, int(roundf(_font_sizes[c] * s))))
 

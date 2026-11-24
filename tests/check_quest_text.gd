@@ -5,7 +5,7 @@
 ## ② 할 일 "작은 창으로 10분": 작은 창인 동안만 진짜 초를 Quest.note_small로 (state.small_seconds). 큰 화면에서는 안 셈, 게임 배속과 상관없이 진짜 초.
 ##    small_10 차례면 10분 채웠을 때 할 일 끝 (보상). 튜토리얼 마지막이라 그 할 일 알림에 축하 한 줄 "튜토리얼 끝! …" (한 번),
 ##    json 업적 tutorial_done이 small_10이면 랩핑 알림 (아니면 [보류], C20 고침 전)
-## ③ C20 고침 튜토리얼 (Quest.tutorial_progress, 계산 전 임시 TutorialTemp): 튜토리얼 동안 큰 운전 화면 할 일 줄 = "튜토리얼 N/10 · 다음 할 일: 이름 n/m"
+## ③ C20 고침 튜토리얼 (Quest.tutorial_progress): 튜토리얼 동안 큰 운전 화면 할 일 줄 = "튜토리얼 N/10 · 다음 할 일: 이름 n/m"
 ##    (첫 배송 뒤 1/10, small_10 차례 9/10), 끝난 뒤는 "다음 할 일: …"만, en "Tutorial N/10 · Next: …", 축하는 다른 할 일이 끝나도 다시 안 뜸
 ## 출력: 기준마다 "[통과] …" / "[실패] …" / "[보류] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
@@ -22,7 +22,6 @@ const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Walk = preload("res://tests/ui_walk.gd")
-const TutorialTemp = preload("res://scripts/ui/tutorial_temp.gd")   ## main이 부르는 자리 (C20 고침이 오면 Quest.tutorial_progress)
 const TEST_SAVE := "user://test_quest_text.json"
 const TEST_SETTINGS := "user://test_quest_text_settings.cfg"
 const BIG_SIZE := Vector2i(1440, 810)
@@ -152,7 +151,7 @@ func _tutorial() -> void:
 	for step: Array in [["parcels_20", 1], ["small_10", 9]]:
 		m.state.quest_index = Quest.index_of(b, step[0])   # 준비: 그 할 일 차례
 		await _frames(2)
-		var tp := TutorialTemp.tutorial_progress(m.state, b)
+		var tp := Quest.tutorial_progress(m.state, b)
 		var want := "튜토리얼 %d/10 · 다음 할 일: %s " % [step[1], Fmt.quest_name(step[0])]
 		_check(tp["done"] == step[1] and tp["total"] == 10 and town._quest_label.text.begins_with(want), "%s 차례 줄 '%s' (기대 '%s…', 진행 %s)" % [step[0], town._quest_label.text, want, tp])
 		if step[0] == "parcels_20":

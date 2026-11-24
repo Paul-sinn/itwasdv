@@ -2,7 +2,9 @@
 ## 창업·1위·장거리 의뢰는 준비로만. 지도 값은 계산 쪽 Company.map_list·view_map 그대로 비교
 ## ① [지도] 버튼: 큰 화면 운전·마을에만 (가게·작은 창 없음), [설정] 왼쪽·캔버스 안·위 버튼과 안 겹침
 ## ② [지도] → 지도 창 (할 일 "지도 열어 보기" 값 1): 제목·지도 칸 (480 × 배수, 그림이 없으면 도형)·씰 4개 (시골·주택가·도시·구름, 서로 안 겹침), 처음만 말풍선 (설정 파일), [닫기]·Esc, 2·3·5배 캔버스 안.
-##    그림이 있으면 1:1 (world_map 480×270 = 지도 칸, 씰 32×32 = 반지름 × 2, seal_here 16×16)
+##    그림이 있으면 1:1 (world_map 480×270 = 지도 칸, 씰 32×32 = 반지름 × 2, seal_here 16×16).
+##    U30 지도 창 크게: 지도 칸 = 큰 화면 캔버스 전체 (480×270 × 캔버스 정수배 그대로 = 그림·씰 1:1), 제목·말풍선 띠와 조건 줄·[닫기] 띠가 캔버스 안,
+##    처음 말풍선 글이 잘리지 않음 (줄이 다 보임), 2·3·5배에서도
 ## ③ 새 게임: 시골 열림·보는 동네 (트럭), 주택가 자물쇠 → 누르면 "주택가: 대리점 창업 (N원 / M원)" + 돈 막대, [여기로 가기] 없음,
 ##    도시 자물쇠 → "도시: 주택가 1위가 되면 열려요", 구름 → "다음 지역은 준비 중이에요", 씰에 마우스만 올려도 같은 줄
 ## ④ 창업 (주택가 열림) → 보는 동네 자동으로 주택가 → 시골 [여기로 가기] → 보는 동네 시골·창 닫힘·운전 화면·저장 파일에도 시골, 운전 장면 노선 town (보기만: 시간당 수입 글·순위 그대로),
@@ -122,6 +124,7 @@ func _dialog() -> void:
 			and d.map.size.x > 0.0 and is_equal_approx(d.map.size.x / d.map.size.y, Feel.MAP_CANVAS.x / Feel.MAP_CANVAS.y) and d.info.text == "동네 도장을 눌러 보세요",
 			"지도 창 %s '%s' 말풍선 %s '%s' 칸 %s 줄 '%s'" % [d.visible, d._title.text, d.hint.visible, d.hint.text, d.map.size, d.info.text])
 	_check(Quest.value_of(m.state, { "kind": "map_open" }) == 1, "지도를 열었는데 할 일 '지도 열어 보기' 값 %d" % Quest.value_of(m.state, { "kind": "map_open" }))
+	_full_map(d, "3배")
 	for id: String in Feel.MAP_SEALS:
 		_check(d.map.get_global_rect().has_point(d.seal_global(id)), "씰 %s가 지도 칸 밖" % id)
 		for other: String in Feel.MAP_SEALS:
@@ -138,6 +141,7 @@ func _dialog() -> void:
 		root.size = SIZES[k]
 		await _frames(3)
 		_check(d.visible and m.canvas_rect.encloses(d.get_global_rect()), "지도 창 %d배 %s 캔버스 %s" % [k, d.get_global_rect(), m.canvas_rect])
+		_full_map(d, "%d배" % k)
 	root.size = BIG_SIZE
 	await _frames(2)
 	Walk.key(self, KEY_ESCAPE)
@@ -149,6 +153,19 @@ func _dialog() -> void:
 	_click(d.close_button.get_global_rect().get_center())
 	await _frames(2)
 	_check(not d.visible, "[닫기] 뒤에도 창이 보임")
+
+
+## U30: 지도 칸 = 캔버스 전체 1:1 (정수배), 띠·버튼·말풍선이 캔버스 안, 말풍선 줄이 다 보임
+func _full_map(d, at: String) -> void:
+	var mr: Rect2 = d.map.get_global_rect()
+	var k: int = m.canvas_scale
+	_check(mr.position.is_equal_approx(m.canvas_rect.position) and mr.size.is_equal_approx(Feel.MAP_CANVAS * k) and is_equal_approx(d._k(), float(k)),
+			"%s 지도 칸 %s ≠ 캔버스 %s (배수 %s, 캔버스 %d배)" % [at, mr, m.canvas_rect, d._k(), k])
+	for c: Control in [d._top, d._bottom, d.close_button, d.info]:
+		_check(m.canvas_rect.encloses(c.get_global_rect()), "%s %s %s가 캔버스 밖" % [at, c.name, c.get_global_rect()])
+	if d.hint.visible:
+		_check(d.hint.get_visible_line_count() >= d.hint.get_line_count() and m.canvas_rect.encloses(d.hint.get_global_rect()),
+				"%s 말풍선 잘림: 줄 %d 중 %d 보임, %s" % [at, d.hint.get_line_count(), d.hint.get_visible_line_count(), d.hint.get_global_rect()])
 
 
 # ---------------- ③ ----------------

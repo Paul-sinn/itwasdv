@@ -98,6 +98,8 @@ const BOX_OPEN := 0.8            ## --box: 보관함 아이콘을 누르는 초
 const BOX_PICK := 1.8            ## --box: 상자 그림을 누르는 초
 const BOX_ALL := 5.0             ## --box: [한 번에 다 열기]를 누르는 초
 const BOX_FILL := 20000          ## --box: 준비로 Box.tick_parcel을 부르는 최대 수
+const BOX_FILL_TARGET := 36      ## --box: 이만큼 차면 (황금·파랑 하나씩 있으면) 그만 (U30 인벤토리 칸이 넉넉히 보이게)
+const BOX_FILL_CHANCES := [0.5, 0.12, 0.08, 0.02]   ## --box: 준비 배송 1건마다 갈색·파랑·황금·분실물 확률 (녹화용으로 빨리 채움)
 const MAP_OPEN := 0.8            ## --map: [지도]를 누르는 초
 const MAP_LOCK := 2.0            ## --map: 도시 자물쇠를 누르는 초
 const MAP_PICK := 3.5            ## --map: 시골 씰을 누르는 초
@@ -673,13 +675,15 @@ func _persona_show(m: Node) -> void:
 			"뜸" if m.popup.visible else "[주의] 안 뜸", m.popup._main_label.text])
 
 
-## --box 녹화 전 상태: 보관함에 상자 (황금·파랑이 하나씩 올 때까지 또는 BOX_FILL번 배송). 준비 알림은 버림 (녹화 첫 장면을 가림)
+## --box 녹화 전 상태: 보관함에 상자 (BOX_FILL_TARGET개 + 황금·파랑이 하나씩 올 때까지 또는 BOX_FILL번 배송). 준비 알림은 버림 (녹화 첫 장면을 가림).
+## U30: 첫 상자 문턱 (배송 box_first.parcels건)을 먼저 넘김 — 안 그러면 Box.tick_parcel이 첫 상자만 기다려 늘 0개 (U27 녹화가 0개였던 까닭)
 func _box_setup(m: Node) -> String:
 	var s = m.state
+	s.parcels_total = maxi(s.parcels_total, int(m.balance.box_first["parcels"]))
 	for i in BOX_FILL:
-		Box.tick_parcel(s, m.balance, 0, m.rng)
+		Box.tick_parcel(s, m.balance, 0, m.rng, BOX_FILL_CHANCES)
 		var n := Box.count(s)
-		if n.get("gold", 0) > 0 and n.get("blue", 0) > 0:
+		if n.get("gold", 0) > 0 and n.get("blue", 0) > 0 and n.values().reduce(func(a, c): return a + c, 0) >= BOX_FILL_TARGET:
 			break
 	s.take_events()
 	var n := Box.count(s)
@@ -696,16 +700,18 @@ func _box_show(m: Node) -> void:
 	await process_frame
 	var t = m.box_dialog.tab
 	print("보관함 아이콘 (%.1f초쯤, 프레임 %d쯤): 창 %s '%s'" % [_now_s(), floori(_now_s() / every), "뜸" if m.box_dialog.visible else "[주의] 안 뜸", t.head.text])
-	var kind := ""
-	for k: String in Feel.BOX_KINDS:
-		if Box.count(m.state).get(k, 0) > 0:
-			kind = k
-	if kind == "":
+	var at := -1   # U30 가장 좋은 상자 칸 (황금 > 파랑 > 갈색)
+	for i in t.cells.size():
+		var k := Feel.BOX_KINDS.find(String(t.cells[i]["kind"]))
+		if k >= 0 and (at < 0 or k > Feel.BOX_KINDS.find(String(t.cells[at]["kind"]))):
+			at = i
+	if at < 0:
 		return
 	await _wait(BOX_PICK - _now_s())
-	_tap(t.boxes[kind].get_global_rect().get_center())
+	var kind := String(t.cells[at]["kind"])
+	_tap(t.grid.cell_global({ "where": "box", "index": at }))
 	await process_frame
-	print("%s 상자 (%.1f초쯤, 프레임 %d쯤) → 연출 %s" % [kind, _now_s(), floori(_now_s() / every), t.stage.phase])
+	print("%s 상자 칸 %d (%.1f초쯤, 프레임 %d쯤) → 연출 %s, 칸 %d개" % [kind, at, _now_s(), floori(_now_s() / every), t.stage.phase, t.cells.size()])
 	await _wait(BOX_ALL - _now_s())
 	_tap(t.open_all_button.get_global_rect().get_center())
 	await process_frame

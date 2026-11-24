@@ -65,21 +65,28 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	var s := design
-	draw_set_transform(Vector2.ZERO, 0.0, size / s)
-	var body: Color = Feel.COLOR_BOX_EMPTY if dim else Feel.COLOR_BOX[kind]
-	var tape: Color = Feel.COLOR_BOX_EMPTY.lightened(0.2) if dim else Feel.COLOR_BOX_TAPE[kind]
 	var dx := sin(_t * TAU * Feel.BOX_SHAKE_HZ) * Feel.BOX_SHAKE_PX if phase == "shake" else 0.0
+	var k := 0.0 if phase in ["closed", "shake"] else (1.0 if phase == "open" else clampf(_t / Feel.BOX_LID_SECONDS, 0.0, 1.0))
+	paint(self, Vector2.ZERO, size / design, design, kind, dim, k, dx)
+
+
+## 상자 하나를 ci에 그림 (U30 인벤토리 칸도 씀): at = 왼쪽 위, sc = 설계 크기 s → 그릴 크기 배수, k = 뚜껑 열린 정도 0~1, dx = 흔들림
+static func paint(ci: CanvasItem, at: Vector2, sc: Vector2, s: Vector2, k_kind: String, dim: bool, k := 0.0, dx := 0.0) -> void:
+	ci.draw_set_transform(at, 0.0, sc)
+	var body: Color = Feel.COLOR_BOX_EMPTY if dim else Feel.COLOR_BOX[k_kind]
+	var tape: Color = Feel.COLOR_BOX_EMPTY.lightened(0.2) if dim else Feel.COLOR_BOX_TAPE[k_kind]
 	var lid_h := s.y * 0.22
 	var box := Rect2(s.x * 0.1 + dx, s.y * 0.3, s.x * 0.8, s.y * 0.66)
-	draw_rect(box, body)
-	draw_rect(Rect2(box.position.x + box.size.x * 0.42, box.position.y, box.size.x * 0.16, box.size.y), tape)   # 세로 테이프
-	if kind == "gold" and not dim:   # 황금: 반짝 점 두 개
+	ci.draw_rect(box, body)
+	ci.draw_rect(Rect2(box.position.x + box.size.x * 0.42, box.position.y, box.size.x * 0.16, box.size.y), tape)   # 세로 테이프
+	if k_kind == "gold" and not dim:   # 황금: 반짝 점 두 개
 		for p: Vector2 in [Vector2(0.25, 0.5), Vector2(0.72, 0.72)]:
-			draw_rect(Rect2(box.position + box.size * p, Vector2.ONE * maxf(1.0, s.x * 0.05)), Color.WHITE)
+			ci.draw_rect(Rect2(box.position + box.size * p, Vector2.ONE * maxf(1.0, s.x * 0.05)), Color.WHITE)
+	if k_kind == "lost" and not dim:   # 분실물: 가운데 "?" 대신 흰 꼬리표
+		ci.draw_rect(Rect2(box.position + box.size * Vector2(0.62, 0.15), box.size * Vector2(0.26, 0.3)), Color(0.98, 0.96, 0.88))
 	# 뚜껑: 닫힘 = 상자 위에 얹힘, 열림 = 위로 들리며 기울어짐
-	var k := 0.0 if phase in ["closed", "shake"] else (1.0 if phase == "open" else clampf(_t / Feel.BOX_LID_SECONDS, 0.0, 1.0))
 	var lid := Rect2(-box.size.x * 0.52, -lid_h, box.size.x * 1.04, lid_h)
-	draw_set_transform(Vector2(box.position.x + box.size.x * 0.5, box.position.y - k * s.y * 0.18) * (size / s), -k * 0.6, size / s)
-	draw_rect(lid, body.lightened(0.12))
-	draw_rect(Rect2(-box.size.x * 0.08, -lid_h, box.size.x * 0.16, lid_h), tape)
+	ci.draw_set_transform(at + Vector2(box.position.x + box.size.x * 0.5, box.position.y - k * s.y * 0.18) * sc, -k * 0.6, sc)
+	ci.draw_rect(lid, body.lightened(0.12))
+	ci.draw_rect(Rect2(-box.size.x * 0.08, -lid_h, box.size.x * 0.16, lid_h), tape)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
