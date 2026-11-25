@@ -1,5 +1,5 @@
 ## v11 U29 처음 2시간 할 일 글 완료 기준 (docs/PROTOTYPE_V11.md "처음 2시간 할 일 다시 짜기 > U29"). 진짜 게임 화면(main.tscn).
-## ① 새 할 일 8개 (box_first·map_open·upgrade_3·minigame_first·box_5·roll_10·junk_5·small_10) 이름·설명이 ko·en에 있음 (번역 키 그대로 안 보임),
+## ① 새 할 일 8개 (box_first·map_open·upgrade_3·minigame_first·box_3·roll_10·junk_5·small_10) 이름·설명이 ko·en에 있음 (번역 키 그대로 안 보임),
 ##    손으로 하는 것(상자·지도·짐 싣기·작은 창)은 팀장 대사 ("팀장: " / "Manager: "), 한글 화면 글에 "큐브" 없음 (화면 말은 "세팅 돌리기"), en에 한글 없음.
 ##    json quests에 그 id가 있으면 (C20 뒤) 큰 운전 화면 "다음 할 일" 줄·물류센터 [퀘스트] 이름·설명이 그 글 (없으면 그 부분은 [보류])
 ## ② 할 일 "작은 창으로 10분": 작은 창인 동안만 진짜 초를 Quest.note_small로 (state.small_seconds). 큰 화면에서는 안 셈, 게임 배속과 상관없이 진짜 초.
@@ -25,7 +25,7 @@ const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_quest_text.json"
 const TEST_SETTINGS := "user://test_quest_text_settings.cfg"
 const BIG_SIZE := Vector2i(1440, 810)
-const NEW_IDS := ["box_first", "map_open", "upgrade_3", "minigame_first", "box_5", "roll_10", "junk_5", "small_10"]
+const NEW_IDS := ["box_first", "map_open", "upgrade_3", "minigame_first", "box_3", "roll_10", "junk_5", "small_10"]
 const MANAGER := ["box_first", "map_open", "minigame_first", "small_10"]   ## 팀장 대사로 쓴 것
 
 var m: Node

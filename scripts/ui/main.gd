@@ -62,7 +62,7 @@
 ## v11 U28 지도: 위 버튼 줄 [지도] (큰 화면 운전·마을, [설정] 왼쪽) → 지도 창 (map_dialog.gd, Company.map_list) + Quest.note_map_open → 저장, 처음이면 말풍선 (설정 파일).
 ##      연 동네 [여기로 가기] → Company.set_view_map → 저장 → 창 닫고 운전 화면. 운전 장면 노선 = 보는 동네 (Company.view_map → Feel.MAP_VIEW_ROUTES, 보기만.
 ##      장거리 의뢰 바퀴는 의뢰 지역이 먼저). 돈·순위 글은 그대로
-## v11 U29 할 일 글 (box_first·map_open·upgrade_3·minigame_first·box_5·roll_10·junk_5·small_10), 작은 창인 동안 진짜 초를 Quest.note_small
+## v11 U29 할 일 글 (box_first·map_open·upgrade_3·minigame_first·box_3·roll_10·junk_5·small_10), 작은 창인 동안 진짜 초를 Quest.note_small
 ##      C20 고침 튜토리얼 (Quest.tutorial_progress): 튜토리얼 동안 할 일 줄 "튜토리얼 3/10 · 다음 할 일: …",
 ##      튜토리얼을 끝낸 할 일 알림에 축하 한 줄 (켤 때 이미 끝났으면 안 띄움). 랩핑은 업적 알림 (rookie)
 ## v11 U26 의뢰마다 지역 (LongJob.offer·job_id): 전화 창 = 지역 이름·작은 그림(town.side.thumb)·시간·배수·예상 보너스, 의뢰 줄·사무실 줄에 지역 이름 (Fmt.job_name),
