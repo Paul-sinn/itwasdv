@@ -3,6 +3,8 @@
 ## 오는 빈도 = box.kinds.*.per_hour: 배송 1시간에 오는 평균 수. 켜 둔 동안은 내 트럭 배송 1건마다 그 확률 (per_hour × 배송 1건 시간),
 ##   꺼 둔 동안은 (꺼 둔 시간, 창고 시간까지) × 야간 배송팀 비율 시간만큼 (apply_offline). 큐브 줄(모든 트럭 합): 갈색 × (1 + return_box),
 ##   분실물 × (1 + lost_find), 특수 treasure가 있으면 길에서 줍는 것 (갈색·파랑·분실물) × 2 (황금 제외)
+## v11 C18b 집마다 드롭률 (json box.per_stop이 있을 때만, 없으면 위 옛 규칙): 내 트럭이 서는 집마다 한 번 굴려 지금 장 확률에 걸리면 종류를 무게로.
+##   꺼 둔 동안은 켜 둔 1시간에 서는 집 × 집마다 확률 × box.offline_rate (야간팀 비율 대신, 창고 시간 한도는 그대로). 빈도 배수는 같게 곱함
 ## 새 게임 첫 상자: 내 트럭 배송 box.first.parcels건에 갈색 1개 (그 전엔 다른 상자 없음). 열면 무료권 + 돈 (정해진 내용)
 ## 상자 하나에 내용 하나 (종류마다 무게표). 돈 = 회사 시간당 내 돈 (Company.hourly_net) × 분. 잡동사니는 이미 있으면, 랩핑은 줄 것이 없으면 그 분만큼 돈.
 ## 한도 box.cap: 차면 가장 오래된 갈색을 돈으로 (갈색 돈 무게표의 분). 분실물은 하나씩 (기다리는 동안은 안 주움).
@@ -32,7 +34,8 @@ static func count(state: GameState) -> Dictionary:
 ## 트럭 i 배송 1건마다 (Trip이 부름. 내 트럭만, 보조 트럭은 그냥 돌아감 = 빈도는 회사 하나 기준): 첫 상자 → 아니면 종류마다 확률로 상자, 분실물.
 ## 알림 { "type": "box", "kind" } (자동 열기면 "items"도) / { "type": "lost_found", "id" } (state).
 ## chances = parcel_chances 결과 (Trip이 진행 한 번에 한 번 계산해 넘김. 비었으면 여기서 계산). 확률 0이면 난수를 안 씀
-static func tick_parcel(state: GameState, b: Balance, i: int, rng: RandomNumberGenerator, chances: Array = []) -> void:
+## per_stop이면 new_stop (그 집의 첫 배송, Trip이 넘김)일 때만 _roll_stop
+static func tick_parcel(state: GameState, b: Balance, i: int, rng: RandomNumberGenerator, chances: Array = [], new_stop := true) -> void:
 	if i != 0:
 		return
 	if state.box_first == 0:
@@ -41,6 +44,10 @@ static func tick_parcel(state: GameState, b: Balance, i: int, rng: RandomNumberG
 			_add(state, b, "brown", rng, 1)
 		return
 	var p := chances if not chances.is_empty() else parcel_chances(b, state)
+	if not b.box_per_stop.is_empty():
+		if new_stop:
+			_roll_stop(state, b, p, rng)
+		return
 	for k in KINDS.size():
 		if p[k] > 0.0 and Enhance.random01(rng) < p[k]:
 			_add(state, b, KINDS[k], rng, 1)
@@ -48,8 +55,29 @@ static func tick_parcel(state: GameState, b: Balance, i: int, rng: RandomNumberG
 		_find_lost(state, b, rng)
 
 
-## 내 트럭 배송 1건마다 [갈색, 파랑, 황금, 분실물]이 올 확률 = per_hour × 빈도 배수 × 배송 1건 시간 (평균 한 바퀴 ÷ 적재량)
+## v11 C18b 서는 집 하나: 한 번 굴려 [갈색, 파랑, 황금, 분실물] 확률을 차례로 빼며 걸린 종류 하나 (합이 걸릴 확률, 종류는 무게대로).
+## 분실물이 걸렸는데 기다리는 분실물이 있으면 아무것도 안 옴. 확률이 다 0이면 난수를 안 씀
+static func _roll_stop(state: GameState, b: Balance, p: Array, rng: RandomNumberGenerator) -> void:
+	if p.all(func(x): return x <= 0.0):
+		return
+	var r := Enhance.random01(rng)
+	for k in p.size():
+		r -= p[k]
+		if r < 0.0:
+			if k < KINDS.size():
+				_add(state, b, KINDS[k], rng, 1)
+			elif state.box_lost == "":
+				_find_lost(state, b, rng)
+			return
+
+
+## 내 트럭 배송 1건마다 [갈색, 파랑, 황금, 분실물]이 올 확률 = per_hour × 빈도 배수 × 배송 1건 시간 (평균 한 바퀴 ÷ 적재량).
+## per_stop (v11 C18b)이면 서는 집마다 = 지금 장 (chapters[company_stage].id) 확률 × 무게 ÷ 무게 합 × 빈도 배수 (장거리 바퀴도 지금 장 확률)
 static func parcel_chances(b: Balance, state: GameState) -> Array:
+	if not b.box_per_stop.is_empty():
+		var w: Dictionary = b.box_per_stop["weights"]
+		var hit: float = b.box_per_stop[b.chapters[state.company_stage]["id"]] / (w["brown"] + w["blue"] + w["gold"] + w["lost"])
+		return (KINDS + ["lost"]).map(func(k): return hit * w[k] * _mult(b, state, k))
 	var per := Trip.avg_lap_seconds(b, state, 0) / maxf(Trip.cargo(b, state, 0), 1e-9) / 3600.0
 	var out := []
 	for k: String in KINDS:
@@ -59,19 +87,30 @@ static func parcel_chances(b: Balance, state: GameState) -> Array:
 
 
 ## 꺼 둔 seconds초 동안 들어온 상자·분실물: 배송 시간 = min(꺼 둔 시간, 창고 시간) × 야간팀 비율 (Trip.apply_offline과 같은 시간),
+## per_stop (v11 C18b)이면 min(꺼 둔 시간, 창고 시간) × box.offline_rate × 켜 둔 1시간에 서는 집 (적재량 ÷ boxes_per_stop × 3600 ÷ 평균 한 바퀴) × 집마다 확률.
 ## 종류마다 평균 수의 정수 + 소수는 확률로. 3분 미만·첫 상자 전이면 아무것도 안 옴. 화면이 Trip.apply_offline 뒤에 부름.
 ## 알림은 종류마다 하나 { "type": "box", "kind", "count" } (자동 열기면 "items"). 돌려줌 { "brown": n, "blue": n, "gold": n, "lost": 0/1 }
 static func apply_offline(state: GameState, b: Balance, seconds: float, rng: RandomNumberGenerator) -> Dictionary:
 	var out := { "brown": 0, "blue": 0, "gold": 0, "lost": 0 }
 	if seconds < b.offline_ignore_under_seconds or state.box_first == 0:
 		return out
-	var hours := minf(seconds / 3600.0, Depot.cap_hours(b, state)) * Depot.rate(b, state)
-	for k: String in KINDS:
-		var n := _whole(b.box_kinds[k]["per_hour"] * _mult(b, state, k) * hours, rng)
+	var hours := minf(seconds / 3600.0, Depot.cap_hours(b, state))
+	var per := []   # 꺼 둔 1시간 평균 수 [갈색, 파랑, 황금, 분실물] (빈도 배수 곱함)
+	if b.box_per_stop.is_empty():
+		hours *= Depot.rate(b, state)
+		for k: String in KINDS:
+			per.append(b.box_kinds[k]["per_hour"] * _mult(b, state, k))
+		per.append(b.box_lost["per_hour"] * _mult(b, state, "lost"))
+	else:
+		hours *= b.box_offline_rate
+		var stops_h := Trip.cargo(b, state, 0) / float(b.routes[Trip.route_id(state, 0, b)]["boxes_per_stop"]) * 3600.0 / Trip.avg_lap_seconds(b, state, 0)
+		per = parcel_chances(b, state).map(func(x): return x * stops_h)
+	for k in KINDS.size():
+		var n := _whole(per[k] * hours, rng)
 		if n > 0:
-			out[k] = n
-			_add(state, b, k, rng, n)
-	if state.box_lost == "" and _whole(b.box_lost["per_hour"] * _mult(b, state, "lost") * hours, rng) > 0:
+			out[KINDS[k]] = n
+			_add(state, b, KINDS[k], rng, n)
+	if state.box_lost == "" and _whole(per[3] * hours, rng) > 0:
 		out["lost"] = 1
 		_find_lost(state, b, rng)
 	return out

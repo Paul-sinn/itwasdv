@@ -1,5 +1,5 @@
 {
-  "version": "0.45",
+  "version": "0.46",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -58,22 +58,24 @@
     ] },
   "box": { "cap": 100,
     "first": { "parcels": 30, "tickets": 1, "minutes": 2 },
+    "per_stop": { "rural": 0.005, "suburb": 0.0006, "downtown": 0.0004, "weights": { "brown": 88, "blue": 8, "gold": 2, "lost": 2 } },
+    "offline_rate": 0.5,
     "kinds": {
       "brown": { "per_hour": 6, "items": [
         { "type": "money", "minutes": [0.2, 0.6], "weight": 5 },
         { "type": "junk", "minutes": [0.2, 0.6], "weight": 4 },
         { "type": "ticket", "amount": [1, 1], "weight": 0.3 } ] },
       "blue": { "per_hour": 0.1, "items": [
-        { "type": "spare", "amount": [1, 1], "weight": 15 },
-        { "type": "ticket", "amount": [1, 2], "weight": 60 },
+        { "type": "spare", "amount": [1, 1], "weight": 5 },
+        { "type": "ticket", "amount": [1, 2], "weight": 70 },
         { "type": "wrap", "minutes": [10, 20], "weight": 25 } ] },
       "gold": { "per_hour": 0.08, "items": [
-        { "type": "money", "minutes": [30, 60], "weight": 50 },
-        { "type": "ticket", "amount": [5, 5], "weight": 35 },
-        { "type": "wrap", "minutes": [30, 60], "weight": 10 },
-        { "type": "master_call", "amount": [1, 1], "weight": 5 } ] }
+        { "type": "money", "minutes": [20, 40], "weight": 50 },
+        { "type": "ticket", "amount": [5, 5], "weight": 37 },
+        { "type": "wrap", "minutes": [20, 40], "weight": 7 },
+        { "type": "master_call", "amount": [1, 1], "weight": 6 } ] }
     },
-    "lost": { "per_hour": 0.03, "return_minutes": 30, "return_xp": 500,
+    "lost": { "per_hour": 0.03, "return_minutes": 20, "return_xp": 500,
       "items": ["wallet", "teddy", "umbrella", "watch", "letter", "photo", "ring", "keys"] },
     "junk": ["rubber_duck", "old_map", "snow_globe", "toy_truck", "postcard", "cassette", "lucky_cat", "stamp", "keychain", "mug", "sticker", "marble",
       "paper_crane", "radio", "watch", "plant_pot", "baseball", "music_box", "camera", "teddy"],
@@ -300,7 +302,7 @@
     { "id": "upgrade_3", "kind": "upgrades_bought", "target": 3, "xp": 200, "money": 50000 },
     { "id": "minigame_first", "kind": "minigames", "target": 1, "xp": 200, "money": 50000 },
     { "id": "small_10", "kind": "small_minutes", "target": 10, "xp": 300, "money": 150000 },
-    { "id": "box_5", "kind": "boxes_opened", "target": 5, "xp": 300, "money": 100000 },
+    { "id": "box_3", "kind": "boxes_opened", "target": 3, "xp": 300, "money": 100000 },
     { "id": "star_3", "kind": "star", "target": 3, "xp": 200, "money": 50000 },
     { "id": "setting_street", "kind": "setting_grade", "target": 1, "xp": 300, "money": 100000 },
     { "id": "level_5", "kind": "level", "target": 5, "xp": 300, "money": 200000 },

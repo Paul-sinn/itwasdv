@@ -21,12 +21,12 @@ func test_kinds() -> void:
 	check_eq(Balance.from_dict(d).errors, PackedStringArray(), "새 종류 받음")
 
 
-## 순서 (지시서 C20 고침): 앞 10개 튜토리얼 (small_10까지) → box_5 … junk_5 → parcels_600부터 옛 순서, night_2는 옛 자리 (setting_sport 뒤).
+## 순서 (지시서 C20 고침): 앞 10개 튜토리얼 (small_10까지) → box_3 (C18b, 예전 box_5) … junk_5 → parcels_600부터 옛 순서, night_2는 옛 자리 (setting_sport 뒤).
 ## 겹치는 first_junk·first_upgrade·parcels_100·parcels_200은 빠짐
 func test_order() -> void:
 	var ids: Array = b.quests.map(func(q): return q["id"])
 	check_eq(ids.slice(0, 19), ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "map_open", "first_ability",
-			"upgrade_3", "minigame_first", "small_10", "box_5", "star_3", "setting_street", "level_5", "roll_10", "star_5", "ecu_first",
+			"upgrade_3", "minigame_first", "small_10", "box_3", "star_3", "setting_street", "level_5", "roll_10", "star_5", "ecu_first",
 			"junk_5", "parcels_600"], "앞 순서")
 	check_eq(ids.find("night_2"), ids.find("setting_sport") + 1, "night_2는 setting_sport 바로 뒤")
 	for gone in ["first_junk", "first_upgrade", "parcels_100", "parcels_200"]:
