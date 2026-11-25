@@ -417,3 +417,122 @@ func test_book() -> void:
 		s.boxes.append("brown")
 	var got := Box.open_all(s, jb, rng).filter(func(r): return r["items"][0]["type"] == "money").size()
 	check_eq(got, 0, "도감에 들어간 물건은 돈이 아님")
+
+
+## v11 C18b 집마다 드롭률: 테스트용 json에만 box.per_stop (진짜 json은 Q55 허락 전이라 옛 per_hour 그대로)
+const PER_STOP := { "rural": 0.02, "suburb": 0.002, "downtown": 0.001, "weights": { "brown": 70, "blue": 20, "gold": 5, "lost": 5 } }
+
+
+func _add_per_stop(d: Dictionary) -> void:
+	d["box"]["per_stop"] = PER_STOP.duplicate(true)
+	d["box"]["offline_rate"] = 0.5
+	d["box"]["cap"] = 1000000
+
+
+## 장마다 확률 1, 분실물 무게 0: 서는 집마다 상자가 딱 하나
+func _sure_stop(d: Dictionary) -> void:
+	_add_per_stop(d)
+	for id in ["rural", "suburb", "downtown"]:
+		d["box"]["per_stop"][id] = 1.0
+	d["box"]["per_stop"]["weights"]["lost"] = 0
+
+
+func _box_total(s: GameState) -> int:
+	return Box.count(s).values().reduce(func(a, x): return a + x, 0)
+
+
+## 읽기·검사, 서는 집마다 = 지금 장 확률 × 무게 ÷ 합 × 빈도 배수, 한 번 굴려 하나만 (집의 첫 배송에만)
+func test_per_stop() -> void:
+	check_eq([b.box_per_stop, b.box_offline_rate], [{}, 0.0], "진짜 json은 아직 옛 규칙 (box.per_stop 없음)")
+	check_eq([Balance.BOX_STOP_MAPS, Balance.BOX_STOP_MAPS], [b.chapters.map(func(c): return c["id"]), Company.MAP_IDS], "장 id = company.chapters = 지도")
+	var ps := _bal(_add_per_stop)
+	check_eq([ps.box_per_stop, ps.box_offline_rate], [{ "rural": 0.02, "suburb": 0.002, "downtown": 0.001,
+			"weights": { "brown": 70.0, "blue": 20.0, "gold": 5.0, "lost": 5.0 } }, 0.5], "읽기")
+	for c: Array in [[func(d): _add_per_stop(d); d["box"]["per_stop"]["suburb"] = 1.5, "box.per_stop.suburb"],
+			[func(d): _add_per_stop(d); d["box"]["per_stop"]["weights"].erase("lost"), "box.per_stop.weights.lost"],
+			[func(d): _add_per_stop(d); d["box"]["per_stop"]["weights"] = { "brown": 0, "blue": 0, "gold": 0, "lost": 0 }, "box.per_stop.weights 무게 합이 0"],
+			[func(d): _add_per_stop(d); d["box"].erase("offline_rate"), "box.offline_rate"],
+			[func(d): d["box"]["per_stop"] = [0.01], "box.per_stop 가"]]:
+		var errs := _errors_of(c[0])
+		check(Array(errs).any(func(e): return e.contains(c[1])), "%s 막힘 (%s)" % [c[1], errs])
+	var s := _game(10)
+	for st in 3:
+		s.company_stage = st
+		var hit: float = [0.02, 0.002, 0.001][st]
+		var p := Box.parcel_chances(ps, s)
+		for k in 4:
+			check_near(p[k], hit * [0.7, 0.2, 0.05, 0.05][k], 1e-12, "%s 집마다 %s" % [Balance.BOX_STOP_MAPS[st], ["갈색", "파랑", "황금", "분실물"][k]])
+	s.company_stage = 0
+	var cb := s.truck(0).part("cargo_box")
+	cb["grade"] = 4
+	cb["lines"] = [{ "option": "return_box", "grade": 4 }]
+	check_near(Box.parcel_chances(ps, s)[0], 0.02 * 0.7 * 1.3, 1e-12, "빈도 배수도 곱함 (반송 택배 30%)")
+	cb["lines"] = []
+	# 10만 집: 걸린 수 ≈ 2%, 종류 비율 ≈ 무게
+	var p := Box.parcel_chances(ps, s)
+	var rng := _rng(18)
+	var lost := 0
+	for k in 100000:
+		Box.tick_parcel(s, ps, 0, rng, p)
+		if s.box_lost != "":
+			lost += 1
+			s.box_lost = ""
+	var c := Box.count(s)
+	var hits := _box_total(s) + lost
+	check_near(hits / 2000.0, 1.0, 0.07, "걸린 집 %d ≈ 2000" % hits)
+	check_near(c["brown"] / float(hits), 0.7, 0.035, "갈색 70%")
+	check_near(c["blue"] / float(hits), 0.2, 0.03, "파랑 20%")
+	check_near((c["gold"] + lost) / float(hits), 0.1, 0.02, "황금 + 분실물 10%")
+	var before := [Box.count(s), rng.state]
+	for k in 1000:
+		Box.tick_parcel(s, ps, 0, rng, p, false)
+	check_eq([Box.count(s), rng.state], before, "그 집 첫 배송이 아니면 안 굴림 (난수도 안 씀)")
+	var one := _bal(_sure_stop)
+	var g := _game(10)
+	var pp := Box.parcel_chances(one, g)
+	for k in 500:
+		Box.tick_parcel(g, one, 0, rng, pp)
+	check_eq(_box_total(g), 500, "확률 1이면 집마다 딱 하나 (종류마다 따로 굴리지 않음)")
+	note("집마다 테스트 확률 2%%: 10만 집에 갈색 %d · 파랑 %d · 황금 %d · 분실물 %d" % [c["brown"], c["blue"], c["gold"], lost])
+
+
+## Trip: 서는 집의 첫 배송에만 굴림 (시골은 배송 1건 = 1곳, 장거리 의뢰 바퀴는 5건에 1곳)
+func test_per_stop_trip() -> void:
+	var one := _bal(_sure_stop)
+	var rng := _rng(19)
+	var s := _game(10)
+	var start := s.parcels_total
+	for k in 300:
+		Trip.advance(s, one, 0, 1.0, rng)
+	check(s.parcels_total - start > 20, "시골 배송 %d건" % (s.parcels_total - start))
+	check_eq(_box_total(s), s.parcels_total - start, "시골: 배송마다 (서는 집마다) 하나")
+	var g := _game(10)
+	g.company_stage = GameState.AGENCY
+	g.long_left = 1e9
+	var places := 0
+	var last := -1
+	for k in 600:
+		for e in Trip.advance(g, one, 0, 1.0, rng):
+			if e["type"] == "parcel":
+				places += 1 if e["house"] != last else 0
+				last = e["house"]
+	check(g.long_laps >= 1 and Trip.route_id(g, 0) == "long", "장거리 의뢰 바퀴")
+	check_eq(_box_total(g), places, "장거리: 서는 곳마다 하나 (%d곳, 배송 %d건)" % [places, g.parcels_total])
+	check(places * 5 >= g.parcels_total - 5 and places < g.parcels_total, "곳마다 5건")
+
+
+## 꺼 둔 동안: min(꺼 둔 시간, 창고 4시간) × 0.5 (야간팀 0.3 아님) × 켜 둔 1시간에 서는 집 × 집마다 확률. 황금·분실물도 뜸
+func test_per_stop_offline() -> void:
+	var ps := _bal(_add_per_stop)
+	var rng := _rng(20)
+	var s := _game(10)
+	var hours := 4.0 * 0.5
+	var stops_h := Trip.cargo(ps, s, 0) * 3600.0 / Trip.avg_lap_seconds(ps, s, 0)
+	var p := Box.parcel_chances(ps, s)
+	var r := Box.apply_offline(s, ps, 8 * 3600.0, rng)
+	for k in 3:
+		var x: float = p[k] * stops_h * hours
+		check(r[Box.KINDS[k]] in [floori(x), ceili(x)], "%s %d개 (평균 %.2f)" % [Box.KINDS[k], r[Box.KINDS[k]], x])
+	check(p[2] * stops_h * hours >= 1.0 and r["gold"] >= 1 and r["lost"] == 1, "황금·분실물도 옴")
+	note("집마다 테스트 확률 2%%, 시골 +10 서는 집 %.0f/시간 → 꺼 둔 8시간 (창고 4h × 0.5): %s" % [stops_h, r])
+	check_eq(Box.apply_offline(_game(10, false), ps, 8 * 3600.0, rng)["brown"], 0, "첫 상자 전이면 없음")

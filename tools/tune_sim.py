@@ -301,8 +301,11 @@ class Bal:
                     else:
                         out[t] += q * mid("amount")
                 return out
+            ps = bx.get("per_stop")   # v11 C18b 집마다 드롭률 (json에 있으면 STOP_BOX 모양으로: 장 id → 그 장 노선 id). 없으면 None (per_hour)
+            stop = {"p": {ch["route"]: float(ps[ch["id"]]) for ch in d["company"]["chapters"]}, "w": {k: float(v) for k, v in ps["weights"].items()},
+                    "off": float(bx["offline_rate"])} if ps else None
             bk = bx.get("book")   # v11 C22 택배 도감 (steps, 앞 단계마다 상자 +, 맥스마다 황금 +). 없으면 None (옛 규칙: 처음만 도감, 나머지 돈)
-            self.box = {"first": bx["first"], "cap": int(bx["cap"]), "junk_n": len(bx["junk"]),
+            self.box = {"first": bx["first"], "cap": int(bx["cap"]), "junk_n": len(bx["junk"]), "stop": stop,
                         "book": (list(bk["steps"]), float(bk["drop_per_step"]), float(bk["gold_per_max"])) if bk else None,
                         "kinds": {k: (float(v["per_hour"]), ev(v["items"])) for k, v in bx["kinds"].items()},
                         "lost": (float(bx["lost"]["per_hour"]), float(bx["lost"]["return_minutes"]), int(bx["lost"]["return_xp"]))}
@@ -1477,15 +1480,16 @@ class Player:
         if bx is None or not BOX_ON or hours <= 0:
             return
         hourly = self.hourly_net_all()
-        if STOP_BOX is None:
+        sb = STOP_BOX or bx["stop"]   # 모듈 값(비교용)이 json box.per_stop보다 먼저
+        if sb is None:
             rate = {k: per for k, (per, _) in bx["kinds"].items()} | {"lost": bx["lost"][0]}
             hours *= self.cap_rate()[1] if offline else 1.0
         else:
             t0 = self.trucks[0]
             bt = self.bt(t0)
-            hit = bt.stops(t0.tot) * 3600.0 / bt.avg_lap_seconds(t0.star, t0.tot, self.ab) * STOP_BOX["p"][bt.route]
-            rate = {k: hit * w / sum(STOP_BOX["w"].values()) for k, w in STOP_BOX["w"].items()}
-            hours *= STOP_BOX["off"] if offline else 1.0
+            hit = bt.stops(t0.tot) * 3600.0 / bt.avg_lap_seconds(t0.star, t0.tot, self.ab) * sb["p"][bt.route]
+            rate = {k: hit * w / sum(sb["w"].values()) for k, w in sb["w"].items()}
+            hours *= sb["off"] if offline else 1.0
         if not self.box_first:
             if self.parcels_total < bx["first"]["parcels"]:
                 return
@@ -2636,7 +2640,7 @@ def main():
 # LONG_MODE: "on" (기본) / "off" (의뢰 없음 = C14 비교) / "smart" (오늘 남은 켜 둔 시간이 의뢰 시간 이상일 때만 받음) /
 #   "pause" (제안 비교: 끄면 실패 대신 다음에 켜면 이어서). --long-job
 LONG_MODE = "stay"   # v11 C17 받은 날은 끝까지 켜 둠 (CLI --long-job 기본과 같게)
-# v11 C18b 집마다 드롭률 비교 (json 구조는 안 바꿈, _reports/c18b_tools가 채움). None = json per_hour 그대로.
+# v11 C18b 집마다 드롭률 비교 (_reports/c18b_tools가 채움). None = json 그대로 (box.per_stop이 있으면 그것, 없으면 per_hour).
 # { "p": { 노선 id: 서는 집마다 상자 확률 }, "w": { brown·blue·gold·lost: 무게 }, "off": 꺼 둔 동안 = 켜 둔 확률 × 이것 (야간팀 비율 대신) }
 STOP_BOX = None
 BOOK_BONUS = True   # v11 C22 도감 보너스 (False = 도감은 모으되 상자·황금 배수 없음, 비교용)

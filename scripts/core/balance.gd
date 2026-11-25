@@ -105,6 +105,7 @@ var long_income_mult: float     ## 그동안 내 트럭 시간당 수익 = 주 �
 # --- box (택배 보관함 v11 C18, box.gd) [초안] ---
 const BOX_KINDS := ["brown", "blue", "gold"]   ## 갈색(반송) / 파란 테이프(희귀) / 황금
 const BOX_ITEMS := ["money", "junk", "ticket", "spare", "wrap", "master_call"]   ## 상자 안 내용 종류
+const BOX_STOP_MAPS := ["rural", "suburb", "downtown"]   ## box.per_stop 장 id (company.chapters id = Company.MAP_IDS 순서)
 var box_cap: int                ## 보관함 한도 (넘치면 가장 오래된 갈색부터 열어 돈으로)
 var box_first: Dictionary = {}  ## 새 게임 첫 갈색 { "parcels": 내 트럭 배송 이 수에, "tickets": 무료권, "minutes": 돈 = 시간당 × 분 }
 ## 종류 → { "per_hour": 배송 1시간(켜 둔 1시간 = 1, 꺼 둔 1시간 = 야간팀 비율)에 오는 평균 수,
@@ -112,6 +113,10 @@ var box_first: Dictionary = {}  ## 새 게임 첫 갈색 { "parcels": 내 트럭
 ##   잡동사니·랩핑은 이미 있거나 없을 때 그 돈) }] }. 상자 하나에 내용 하나
 var box_kinds: Dictionary = {}
 var box_lost: Dictionary = {}   ## 분실물 { "per_hour", "return_minutes": 돌려주면 시간당 × 분, "return_xp": 경험치, "items": PackedStringArray }
+## v11 C18b 집마다 드롭률 [초안, 허락 전이라 json에 아직 없음]. json box.per_stop이 있으면 { "rural"/"suburb"/"downtown": 내 트럭이 서는 집마다
+##   상자가 걸릴 확률 (지금 장), "weights": { "brown", "blue", "gold", "lost": 걸리면 종류를 뽑는 무게 } }. 없으면 {} = 옛 규칙 (per_hour)
+var box_per_stop: Dictionary = {}
+var box_offline_rate: float = 0.0   ## per_stop일 때 꺼 둔 동안 = 켜 둔 × 이것 (야간팀 비율 대신, 사용자 2026-11-24: 0.5). json box.offline_rate
 var box_junk: PackedStringArray ## 도감 잡동사니 id (v11 C22 택배 도감 물건 20종)
 ## v11 C22 택배 도감 { "steps": [1, 5, 10, 30] 단계마다 모을 수 (오름차순), "drop_per_step": 앞 단계(맥스 말고) 하나마다 상자 드롭률 +,
 ##   "gold_per_max": 맥스 단계 하나마다 황금 상자 무게 +, "sets": [ { "step": 1~단계 수 (20종 전부 이 단계), "reward": 보상 id } ] } [초안]
@@ -333,6 +338,13 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.box_lost = { "per_hour": float(bx["lost"]["per_hour"]), "return_minutes": float(bx["lost"]["return_minutes"]),
 			"return_xp": int(bx["lost"]["return_xp"]), "items": PackedStringArray(bx["lost"]["items"]) }
 	b.box_junk = PackedStringArray(bx["junk"])
+	if bx.has("per_stop"):   # v11 C18b 집마다 드롭률 (없으면 옛 per_hour 규칙)
+		b.box_per_stop = { "weights": {} }
+		for id: String in BOX_STOP_MAPS:
+			b.box_per_stop[id] = float(bx["per_stop"][id])
+		for k: String in BOX_KINDS + ["lost"]:
+			b.box_per_stop["weights"][k] = float(bx["per_stop"]["weights"][k])
+		b.box_offline_rate = float(bx["offline_rate"])
 	var bk: Dictionary = bx["book"]
 	b.box_book_rule = { "steps": PackedInt64Array(bk["steps"]), "drop_per_step": float(bk["drop_per_step"]), "gold_per_max": float(bk["gold_per_max"]),
 			"sets": bk["sets"].map(func(x): return { "step": int(x["step"]), "reward": str(x["reward"]) }) }
@@ -1250,6 +1262,21 @@ static func _check_box(d: Dictionary, errs: PackedStringArray) -> void:
 		_check_number(lost, "box.lost", "return_xp", errs, "0 이상의 정수여야 함", whole)
 		_check_ids(lost.get("items"), "box.lost.items", errs, false)
 	_check_ids(bx.get("junk"), "box.junk", errs, false)
+	var ps = bx.get("per_stop")   # v11 C18b 집마다 드롭률: 있으면 장 3곳 확률 0~1 + 종류 무게 4개 + box.offline_rate
+	if ps != null:
+		if typeof(ps) != TYPE_DICTIONARY or typeof(ps.get("weights")) != TYPE_DICTIONARY:
+			errs.append("box.per_stop 가 { rural, suburb, downtown, weights { } } 묶음이 아님")
+		else:
+			var unit := func(v): return v >= 0.0 and v <= 1.0
+			for id: String in BOX_STOP_MAPS:
+				_check_number(ps, "box.per_stop", id, errs, "0~1 이어야 함", unit)
+			var wsum := 0.0
+			for k: String in BOX_KINDS + ["lost"]:
+				if _check_number(ps["weights"], "box.per_stop.weights", k, errs, "0 이상이어야 함", nonneg):
+					wsum += float(ps["weights"][k])
+			if wsum <= 0.0:
+				errs.append("box.per_stop.weights 무게 합이 0 (뽑을 종류가 없음)")
+			_check_number(bx, "box", "offline_rate", errs, "0~1 이어야 함 (per_stop일 때 꺼 둔 동안 배수)", unit)
 	var bk = bx.get("book")   # v11 C22 택배 도감
 	if typeof(bk) != TYPE_DICTIONARY:
 		errs.append("box.book 이 없거나 { } 묶음이 아님")
