@@ -49,6 +49,9 @@ func no_box(d: Dictionary) -> Dictionary:
 	for k in d["box"]["kinds"]:
 		d["box"]["kinds"][k]["per_hour"] = 0
 	d["box"]["lost"]["per_hour"] = 0
+	if d["box"].has("per_stop"):   # v11 C18b 집마다 드롭률 (확률 0이면 난수도 안 씀)
+		for id in ["rural", "suburb", "downtown"]:
+			d["box"]["per_stop"][id] = 0
 	return d
 
 
