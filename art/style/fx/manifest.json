@@ -1,0 +1,11 @@
+{
+  "source": "itwasdv-merge/art/inbox/fx_enhance (그림 담당 A1, _reports/art_v11_a1.md)",
+  "gauge_base": { "axis": [48.5, 46.5] },
+  "gauge_needle": { "note": "축 = 그림 가운데, 회전 0 = 위, 시계 방향 +. 0 = -135도, 8 = +135도" },
+  "gauge_crack": { "pattern": "gauge_crack_%d", "frames": 3 },
+  "burst_success": { "pattern": "burst_success_%02d", "frames": 11, "fps": 12, "pivot": [89, 72], "tint": true },
+  "puff_fail": { "pattern": "puff_fail_%02d", "frames": 7, "fps": 12, "pivot": [42, 50] },
+  "blow_destroy": { "pattern": "blow_destroy_%02d", "frames": 13, "fps": 12, "pivot": [103, 95] },
+  "warn_lamp": { "on": "warn_lamp_1", "off": "warn_lamp_2" },
+  "aura_tier": { "pattern": "aura_tier_%02d", "frames": 8, "fps": 12, "truck_at": [2, 22], "tint": true }
+}

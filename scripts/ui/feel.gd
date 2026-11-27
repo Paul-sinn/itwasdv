@@ -929,16 +929,18 @@ const TIER_FLASH_SECONDS := 0.7                 ##   그때 트럭이 한 번 �
 ## 굴리기는 조이기 + 긴장이 끝날 때 (예전 뜸 자리). 결과는 계산이 정한 것을 늦게 보여 줄 뿐
 const GAUGE_TIGHTEN := 0.5                      ##   1 조이기: 화면 살짝 어두워짐, 계기판이 올라오고 바늘이 오르기 시작
 const GAUGE_TENSION := [[0, 0.3], [10, 0.8], [18, 1.8]]   ##   2 긴장 [이 단계부터, 초]: 바늘이 빨간 구역 앞에서 떨림. 마지막 줄부터 둘레가 빨갛게 깜빡 (지시서 표)
-const GAUGE_HOLD := { "success": 0.9, "fail": 0.6, "destroy": 1.0 }   ##   3 결과를 보여 주는 초 (퍼짐은 이 뒤에 예전 퍼짐 연출)
+const GAUGE_HOLD := { "success": 0.9, "fail": 0.6, "destroy": 1.1 }   ##   3 결과를 보여 주는 초 (퍼짐은 이 뒤에 예전 퍼짐 연출)
 const GAUGE_FIRST_TIER_SLOW := 0.3              ##     구간을 처음 넘은 성공은 이만큼 더 (불꽃 2배 + 느린 화면)
 const GAUGE_SWING := 0.2                        ##     결과 때 바늘이 끝까지 가는 초 (유지는 1.5배 걸려 떨어짐)
 const GAUGE_FADE := 0.25                        ##     다 보여 준 뒤 사라지는 초
 const GAUGE_SHORT := 0.3                        ##   "강화 연출 짧게": 조이기·긴장·결과 각각 이 초
 const GAUGE_RADIUS := 0.24                      ##   계기판 반지름 = 큰 화면 왼쪽 그림(캔버스 왼쪽 절반) 짧은 변 × 이것
 const GAUGE_CENTER_Y := 0.40                    ##     가운데 높이 (왼쪽 그림 높이의 비율, 아래 사장 대화창을 안 가리게)
-const GAUGE_HOLD_AT := 0.72                     ##   긴장 때 바늘이 머무는 값 (빨간 구역 바로 앞)
-const GAUGE_RED_FROM := 0.8                     ##   빨간 구역 시작 (바늘 0~1)
-const GAUGE_OVER := 1.14                        ##   퍼짐: 바늘이 끝을 넘어가는 값
+const GAUGE_HOLD_AT := 0.83                     ##   긴장 때 바늘이 머무는 값 (빨간 구역 바로 앞)
+const GAUGE_RED_FROM := 0.875                   ##   빨간 구역 시작 (바늘 0~1 = 그림 눈금 0~8, 빨간 구역 7~8)
+const GAUGE_OVER := 1.08                        ##   퍼짐: 바늘이 끝을 넘어가는 값 (그림 담당: +150~+165도에서 금 → 1.08 = +157도)
+const GAUGE_CRACK_STEP := 0.12                  ##   퍼짐: 유리 금 1 → 2 → 3 사이 초
+const GAUGE_FIRST_TIER_PLAY := 1.6              ##   구간을 처음 넘은 성공: 불꽃 그림을 이 배로 느리게 (느린 화면)
 const GAUGE_TREMBLE := 0.025                    ##   긴장 바늘 떨림 크기 (움직임 줄이기면 안 떪)
 const GAUGE_DIM := 0.35                         ##   화면 어두워지는 알파
 const GAUGE_BURST := 20                         ##   성공 불꽃 점 수 (구간을 처음 넘으면 2배). rec50: 14개·작은 점은 거의 안 보임

@@ -2,11 +2,16 @@
 ## 결과는 main이 계산(Enhance.try_enhance)으로 정한 것을 받아 늦게 보여 줄 뿐. 굴리기는 긴장이 끝날 때 (예전 뜸 자리: 그동안 꺼도 돈이 안 빠짐).
 ## 조이기·긴장 중 아무 데나 누르면 바로 굴림 (built), 결과 중 누르면 바로 닫음. 시계는 벽시계 (뜸 동안 Engine.time_scale 0이어도 돎).
 ## 움직임 줄이기면 떨림·번쩍·불꽃·김·금·연기 없이 바늘과 글만. 설정 "강화 연출 짧게"면 단계마다 Feel.GAUGE_SHORT초.
-## shortcut: 도형 임시 그림 — 그림 담당 fx_enhance(gauge_base·needle·crack·burst·puff·blow·warn_lamp)가 art/style/fx/에 오면 _draw를 그림으로 갈아 끼움
+## 그림 = art/style/fx/ (그림 담당 A1: gauge_base·needle·crack·burst_success·puff_fail·blow_destroy·warn_lamp) + manifest.json 기준점.
+## 계기판은 정수배로 (픽셀 그림이 안 뭉개지게). 그림 파일이 없으면 같은 순서의 도형 임시 그림 (_draw 아래쪽)
 extends Control
 
 const Feel = preload("res://scripts/ui/feel.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
+const FX_DIR := "res://art/style/fx/"
+
+static var _tex := {}     ## 그림 이름 → Texture2D (없으면 null)
+static var _man = null    ## manifest.json
 
 signal built      ## 조이기·긴장이 끝남 (또는 눌러서 건너뜀) → main이 굴림
 signal revealed   ## 결과를 다 보여 줌 (또는 눌러서 닫음). 퍼짐은 main이 이걸 기다린 뒤 예전 퍼짐 연출
@@ -43,6 +48,56 @@ func _ready() -> void:
 
 func active() -> bool:
 	return phase != ""
+
+
+## fx 그림 (없으면 null)
+static func fx(name: String) -> Texture2D:
+	if not _tex.has(name):
+		var p := FX_DIR + name + ".png"
+		_tex[name] = load(p) as Texture2D if ResourceLoader.exists(p) else null
+	return _tex[name]
+
+
+static func man() -> Dictionary:
+	if _man == null:
+		var text := FileAccess.get_file_as_string(FX_DIR + "manifest.json")
+		_man = JSON.parse_string(text) if text != "" else {}
+		if not _man is Dictionary:
+			_man = {}
+	return _man
+
+
+## 그림 계기판 배수 (96칸 그림을 계기판 자리에 들어가는 가장 큰 정수배), 그림이 없으면 0 = 도형
+func art_scale() -> int:
+	var base := fx("gauge_base")
+	if base == null or fx("gauge_needle") == null:
+		return 0
+	return maxi(1, floori(dial.size.x / base.get_width()))
+
+
+func _radius() -> float:
+	var k := art_scale()
+	return dial.size.x / 2.0 if k == 0 else fx("gauge_base").get_width() * k / 2.0
+
+
+## 묶음 name(manifest pattern·frames·fps)의 t초 프레임. slow배 느리게, 다 돌았으면 null
+func _frame(name: String, t: float, slow := 1.0) -> Texture2D:
+	var m: Dictionary = man().get(name, {})
+	if m.is_empty() or t < 0.0:
+		return null
+	var i := floori(t * float(m.get("fps", 12)) / slow)
+	return fx(str(m["pattern"]) % (i + 1)) if i < int(m["frames"]) else null
+
+
+## 그림 tex의 pivot(그림 안 칸)을 at에 k배로 (rot = 돌림, flip = 좌우 뒤집기)
+func _blit(tex: Texture2D, at: Vector2, pivot: Vector2, k: float, color: Color, rot := 0.0, flip := false) -> void:
+	draw_set_transform(at, rot, Vector2(-k if flip else k, k))
+	draw_texture(tex, -pivot, color)
+	draw_set_transform(Vector2.ZERO)
+
+
+static func _v2(a: Variant, fallback: Vector2) -> Vector2:
+	return Vector2(a[0], a[1]) if a is Array and a.size() == 2 else fallback
 
 
 static func short() -> bool:
@@ -178,7 +233,7 @@ func _alpha() -> float:
 
 
 func _place_labels() -> void:
-	var r := dial.size.x / 2.0
+	var r := _radius()
 	var c := dial.get_center() - global_position
 	label.add_theme_font_size_override("font_size", maxi(1, roundi(r * Feel.GAUGE_TEXT_K)))
 	label.add_theme_constant_override("outline_size", maxi(1, roundi(r * 0.06)))
@@ -201,7 +256,7 @@ func _draw() -> void:
 	var still: bool = Prefs.get_value("ui/reduce_motion")
 	var a := _alpha()
 	var full := Rect2(Vector2.ZERO, size)
-	var r := dial.size.x / 2.0
+	var r := _radius()
 	var c := dial.get_center() - global_position
 	if phase == "build" or phase == "wait":   # 조이기: 화면 살짝 어두워짐, 계기판이 아래에서 올라옴
 		var k := clampf(t / maxf(_tighten, 0.001), 0.0, 1.0)
@@ -212,7 +267,10 @@ func _draw() -> void:
 			fx_shown.append(["shake"])
 	else:
 		draw_rect(full, Color(0, 0, 0, Feel.GAUGE_DIM * a))
-	# 몸통·눈금·빨간 구역
+	if art_scale() > 0:
+		_draw_art(c, r, t, still, a, full)
+		return
+	# (그림이 없을 때) 몸통·눈금·빨간 구역
 	draw_circle(c, r * 1.06, Color(Feel.COLOR_GAUGE_RIM, a))
 	draw_circle(c, r, Color(Feel.COLOR_GAUGE_FACE, a))
 	var rim := phase == "build" and t >= _tighten and star >= Feel.GAUGE_TENSION[-1][0] and fmod(t, 0.3) < 0.15 and not still
@@ -273,3 +331,63 @@ func _draw() -> void:
 				fx_shown.append(["smoke"])
 				draw_rect(full, Color(Feel.COLOR_GAUGE_RED, 0.35 * a * (1.0 - p * 0.5)))
 				fx_shown.append(["red"])
+
+
+## 그림 계기판 (도형과 같은 순서·같은 fx_shown): 몸통 → 깨진 유리 → 빨간 둘레 → 경고등 → 바늘 → 결과 그림 (불꽃·김·폭발)
+func _draw_art(c: Vector2, r: float, t: float, still: bool, a: float, full: Rect2) -> void:
+	var ak := art_scale()
+	var col := Color(1, 1, 1, a)
+	var axis := _v2(man().get("gauge_base", {}).get("axis"), Vector2(48, 48))
+	_blit(fx("gauge_base"), c, axis, ak, col)
+	if phase == "result" and result == "destroy" and not still and t >= Feel.GAUGE_SWING * 0.8:   # 바늘이 끝을 넘으면 유리 금 1 → 3
+		var cm: Dictionary = man().get("gauge_crack", {})
+		var ci := clampi(floori((t - Feel.GAUGE_SWING * 0.8) / Feel.GAUGE_CRACK_STEP), 0, int(cm.get("frames", 3)) - 1)
+		var crack := fx(str(cm.get("pattern", "gauge_crack_%d")) % (ci + 1))
+		if crack != null:
+			_blit(crack, c, axis, ak, col)
+			fx_shown.append(["crack"])
+	if phase == "build" and t >= _tighten and star >= Feel.GAUGE_TENSION[-1][0] and fmod(t, 0.3) < 0.15 and not still:   # 퍼질 수 있는 단계: 둘레 빨간 깜빡
+		draw_arc(c, r * 1.02, 0.0, TAU, 64, Color(Feel.COLOR_GAUGE_RED, a), maxf(2.0, r * 0.07))
+		fx_shown.append(["rim"])
+	if danger:   # 경고등 (긴장 중 깜빡, 퍼지면 켜짐, 움직임 줄이기면 켜진 채)
+		var on := (phase == "result" and result == "destroy") or still or fmod(t, 0.4) < 0.2
+		var lamp := fx(str(man().get("warn_lamp", {}).get("on" if on else "off", "")))
+		if lamp != null:
+			_blit(lamp, c + Vector2(r * 0.78, -r * 0.78), lamp.get_size() / 2.0, maxi(1, ak / 2), col)
+		fx_shown.append(["lamp"])
+	var v := needle()
+	var nd := fx("gauge_needle")
+	_blit(nd, c, nd.get_size() / 2.0, ak, col, angle(v) + PI / 2.0)   # 그림 바늘은 0 = 위
+	fx_shown.append(["needle", v])
+	if phase != "result" or still:
+		return
+	match result:
+		"success":   # 계기판 축에서 불꽃 터짐 (구간 색을 곱함, 처음 넘으면 1.5배 큰 것 하나 더 + 느리게) + 화면 흰 번쩍
+			var slow := Feel.GAUGE_FIRST_TIER_PLAY if first_tier else 1.0
+			var f := _frame("burst_success", t - Feel.GAUGE_SWING, slow)
+			if f != null:
+				var piv := _v2(man()["burst_success"].get("pivot"), f.get_size() / 2.0)
+				if first_tier:
+					_blit(f, c, piv, ak * 1.5, Color(tint, a * 0.8))
+				_blit(f, c, piv, ak, Color(tint, a))
+				fx_shown.append(["burst", 2 if first_tier else 1])
+			var fl := 1.0 - clampf((t - Feel.GAUGE_SWING) / 0.25, 0.0, 1.0)
+			if t >= Feel.GAUGE_SWING and fl > 0.0:
+				draw_rect(full, Color(1, 1, 1, 0.45 * fl))
+				fx_shown.append(["flash"])
+		"fail":   # 바늘이 툭 떨어지고 계기판 양옆에서 흰 김 (가운데 "그대로 +N" 글을 안 가리게)
+			var f := _frame("puff_fail", t - Feel.GAUGE_SWING * 0.5)
+			if f != null:
+				var piv := _v2(man()["puff_fail"].get("pivot"), f.get_size() / 2.0)
+				_blit(f, c + Vector2(r * 0.95, -r * 0.1), piv, ak, col)
+				_blit(f, c + Vector2(-r * 0.95, -r * 0.1), piv, ak, col, 0.0, true)
+				fx_shown.append(["puff"])
+		"destroy":   # 유리가 깨진 뒤 폭발·검은 연기 + 화면 빨갛게
+			if t >= Feel.GAUGE_SWING * 0.8:
+				var p := clampf((t - Feel.GAUGE_SWING) / maxf(_hold, 0.001), 0.0, 1.0)
+				draw_rect(full, Color(Feel.COLOR_GAUGE_RED, 0.35 * a * (1.0 - p * 0.5)))
+				fx_shown.append(["red"])
+				var f := _frame("blow_destroy", t - Feel.GAUGE_SWING)
+				if f != null:
+					_blit(f, c, _v2(man()["blow_destroy"].get("pivot"), f.get_size() / 2.0), ak, col)
+					fx_shown.append(["smoke"])
