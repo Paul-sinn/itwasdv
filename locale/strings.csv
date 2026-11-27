@@ -679,6 +679,8 @@ MINIGAME_PRIZE_MONEY,%s원,₩%s
 MINIGAME_PRIZE_SPARE,스페어 엔진 %s개,%s spare engine(s)
 TOWN_LOAD_BUFF,적재량 +%s · %d바퀴 남음,Load +%s · %d runs left
 SETTINGS_GUIDE,처음 안내,Starter tips
+SETTINGS_FX_SHORT,강화 연출 짧게,Short upgrade effect
+GAUGE_DESTROY,엔진 퍼짐… +%d,Engine blew… +%d
 ENDING_TITLE_1,시내 1위 대리점!,#1 agency in the city!
 ENDING_SUB_1,1장 끝 · 시내의 모든 라이벌 회사를 넘었어요,Chapter 1 complete · you passed every rival in the city
 ENDING_BAR_MINE,우리 대리점 · 시간당 %s원,Our agency · ₩%s/h

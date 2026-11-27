@@ -14,6 +14,7 @@ const DEFAULTS := {
 	"ui/notices": true,          ## 끄면 알림 글이 안 뜸 (아이콘·"+돈"은 그대로)
 	"ui/reduce_motion": false,   ## v10d 움직임 줄이기: 켜면 속도 단계 효과·흔들림·번쩍임 끔, 길 흐름 1배 (UI_PLAN 9.2)
 	"ui/guide": true,            ## v11 U19 처음 10분 안내 (끄면 안 가리킴)
+	"ui/fx_short": false,        ## v11 U50 강화 연출 짧게 (계기판 조이기·긴장·결과가 각각 Feel.GAUGE_SHORT초)
 }
 ## 고를 수 있는 값. 여기 없는 값(손으로 고친 파일)은 기본값으로 읽는다
 const CHOICES := {
@@ -22,6 +23,7 @@ const CHOICES := {
 	"ui/notices": [true, false],
 	"ui/reduce_motion": [true, false],
 	"ui/guide": [true, false],
+	"ui/fx_short": [true, false],
 }
 
 static var _values := {}   ## 파일에서 읽은 맞는 값만 (없으면 기본값)

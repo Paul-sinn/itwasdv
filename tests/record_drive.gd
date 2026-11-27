@@ -21,6 +21,7 @@
 ##   → big: [뒤로] 마을 → [뒤로] 운전 화면 (배수 글자 한 번 튐) / small: [작게] → 작은 창 (배수 글자 튐. 앞부분은 큰 화면 창 960×540이라 프레임 크기가 바뀜).
 ##   성공은 규칙을 안 바꾸고 씨앗으로: 뜸 동안만 Engine.time_scale 0 (바퀴·손님 굴리기가 m.rng를 안 씀, check_garage와 같은 방법) + 첫 난수가 성공인 씨앗.
 ##   강화 비용·스페어가 모자라면 시험 저장에 채움. 녹화 중 입력을 막아서 버튼은 pressed 신호로 누름. --speed는 최고 단계 아래
+##   --garage=fail (v11 U50): 실패(유지) 씨앗. 계기판(U50) 조이기·긴장·결과가 [강화] 뒤에 그대로 찍힘
 ##   --garage=destroy (U33): 성공 대신 퍼짐 씨앗, 스페어 GARAGE_DESTROY_SPARES개로 시작 → 위 줄 "스페어 1/10" → 퍼져서 줄며 깜빡 (--speed는 퍼질 수 있는 단계)
 ## --minigame=load|route|scratch (v11 U18): 그 미니게임 창을 진짜 클릭으로 열고 (녹화 MINI_START초) → MINI_SOLVE초에 걸쳐 진짜 끌기·클릭으로 풀어 결과 글자까지 (큰 화면).
 ##   load = 물류센터 [짐 싣기] 칸을 연 채 시작 → [짐 싣기 시작] → 상자를 하나씩 끌어 짐칸을 다 채움 → "다음 N바퀴 적재량 +M%"
@@ -148,6 +149,7 @@ var depot := false   ## U10: 녹화 시간 안에 바퀴 끝 물류센터 짐 �
 var fuel := ""       ## U13: "" / "paid" / "debt" (켜면 depot도 켬)
 var garage := false  ## U13: 정비소 [강화] 성공 → 운전 화면 배수 글자
 var garage_destroy := false   ## U33 --garage=destroy: 퍼짐
+var garage_fail := false      ## v11 U50 --garage=fail: 실패(유지) 씨앗 (계기판 바늘이 떨어짐)
 var minigame := ""   ## U18: "" / "load" / "route" / "scratch"
 var ending := false  ## U19: 1장 엔딩 창이 뜨는 장면
 var guide := false   ## U19: 새 게임 처음 안내
@@ -194,6 +196,9 @@ func _initialize() -> void:
 		elif a == "--garage=destroy":
 			garage = true
 			garage_destroy = true
+		elif a == "--garage=fail":
+			garage = true
+			garage_fail = true
 		elif a.begins_with("--minigame="):
 			minigame = a.trim_prefix("--minigame=")
 		elif a == "--ending":
@@ -360,7 +365,7 @@ func _run() -> void:
 		s.money = roundi((Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0)) * HOOK_START)
 		where += ", %.1f초 돈 다 참 → %.1f초 다음 강화 줄 → %.1f초 [강화] (성공) → %.1f초 [뒤로] ×2 → 트럭 위 글자 (녹화 중 마우스를 창 위에 두지 말 것)" % [
 				HOOK_READY, HOOK_CLICK, HOOK_ENHANCE, HOOK_BACK]
-	if aura or pass_show:   # 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
+	if aura or pass_show or garage:   # 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
 		Prefs.set_value("ui/guide", false)
 	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)
 		where += ", 대리점 + 보조 트럭 +최고, 내 트럭 꼴찌 → %.1f초 한 단계 (순위 오름) → %.1f초 강화 성공 글 (녹화 중 마우스를 창 위에 두지 말 것)" % [PASS_UP, PASS_SURGE]
@@ -376,7 +381,7 @@ func _run() -> void:
 		if m.panel._open_tween != null and m.panel._open_tween.is_valid():
 			m.panel._open_tween.custom_step(1.0)
 		m.panel.show_tab("enhance")
-		if seconds < GARAGE_SHOW + Feel.SUSPENSE_DANGER + GARAGE_RESULT + GARAGE_VILLAGE + 1.0:
+		if seconds < GARAGE_SHOW + Feel.GAUGE_TIGHTEN + Feel.GAUGE_TENSION[-1][1] + Feel.GAUGE_HOLD["destroy"] + GARAGE_RESULT + GARAGE_VILLAGE + 1.0:
 			print("[주의] --seconds %s초는 짧아서 운전 화면 배수 글자 튐이 안 찍힐 수 있음 (10초 권장)" % seconds)
 		where += ", 정비소 [강화] 성공 → %s" % ("[뒤로] 운전 화면" if mode == "big" else "[작게] 작은 창")
 	# 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음. 작은 창은 오른쪽 아래에 늘 위라, 그 밑 터미널 등을 누르면
@@ -470,7 +475,7 @@ func _garage_show(m: Node) -> void:
 	Engine.time_scale = 0.0   # 뜸 동안 진행 멈춤 → m.rng를 강화만 씀 (다른 굴리기는 delta 0이면 안 굴림)
 	await process_frame       # 이번 프레임 delta는 이미 1배로 정해져서 한 프레임 넘김
 	var star0: int = t.star
-	if not _seed_result(m, Enhance.Result.DESTROY if garage_destroy else Enhance.Result.SUCCESS):
+	if not _seed_result(m, Enhance.Result.DESTROY if garage_destroy else (Enhance.Result.FAIL if garage_fail else Enhance.Result.SUCCESS)):
 		print("[주의] +%d에서 원하는 결과가 나오는 씨앗을 못 찾음 (그대로 굴림)" % star0)
 	m.panel.engine._enhance_button.pressed.emit()
 	while m.enhancing:

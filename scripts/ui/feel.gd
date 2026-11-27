@@ -307,8 +307,7 @@ const COLOR_FAIL := Color(0.62, 0.62, 0.62)
 # 모든 연출은 진짜 시간 기준 (F2 배속을 켜도 같은 빠르기)
 # 픽셀 숫자는 v0 패널 크기 기준. 전체 화면에서는 차고 배수(GARAGE_SCALE × 화면 배수)를 곱한다.
 # 엔진 떨림은 트럭 자기 좌표라 트럭이 커지면 같이 커진다.
-const SUSPENSE_SAFE := 0.4            ## 결과 나오기 전 뜸: 퍼짐 확률 0인 강수 (초)
-const SUSPENSE_DANGER := 1.0          ## 결과 나오기 전 뜸: 퍼질 수 있는 강수 (초)
+## (v11 U50: 강화 뜸은 계기판 조이기 + 긴장 = GAUGE_TIGHTEN + GAUGE_TENSION. 예전 SUSPENSE_SAFE 0.4·DANGER 1.0은 지움)
 const ENGINE_SHAKE_PX := 2.5          ## 퍼짐 구간 뜸 동안 트럭(엔진) 떨림 세기 (픽셀)
 const ENGINE_SHAKE_GROW := 2.0        ## 떨림이 뜸 끝으로 갈수록 몇 배까지 세지나
 
@@ -926,5 +925,32 @@ const TIER_SECONDS := 2.5                       ##   구간을 처음 넘은 뒤
 const TIER_FONT_SIZE := 28                      ##   그 글자
 const TIER_TEXT_Y := 0.34                       ##   그 글 가운데 높이 (운전 장면 높이의 비율. rec46: 0.22는 ×배 팝업 아래 줄과 겹침)
 const TIER_FLASH_SECONDS := 0.7                 ##   그때 트럭이 한 번 번쩍 (둘레로 퍼지는 빛 테. 움직임 줄이기면 글만)
+## v11 U50 강화 연출 계기판 (정비소 [강화], 왼쪽 그림 위. 초는 진짜 시간 × main.suspense_scale, 설정 "강화 연출 짧게"면 단계마다 GAUGE_SHORT)
+## 굴리기는 조이기 + 긴장이 끝날 때 (예전 뜸 자리). 결과는 계산이 정한 것을 늦게 보여 줄 뿐
+const GAUGE_TIGHTEN := 0.5                      ##   1 조이기: 화면 살짝 어두워짐, 계기판이 올라오고 바늘이 오르기 시작
+const GAUGE_TENSION := [[0, 0.3], [10, 0.8], [18, 1.8]]   ##   2 긴장 [이 단계부터, 초]: 바늘이 빨간 구역 앞에서 떨림. 마지막 줄부터 둘레가 빨갛게 깜빡 (지시서 표)
+const GAUGE_HOLD := { "success": 0.9, "fail": 0.6, "destroy": 1.0 }   ##   3 결과를 보여 주는 초 (퍼짐은 이 뒤에 예전 퍼짐 연출)
+const GAUGE_FIRST_TIER_SLOW := 0.3              ##     구간을 처음 넘은 성공은 이만큼 더 (불꽃 2배 + 느린 화면)
+const GAUGE_SWING := 0.2                        ##     결과 때 바늘이 끝까지 가는 초 (유지는 1.5배 걸려 떨어짐)
+const GAUGE_FADE := 0.25                        ##     다 보여 준 뒤 사라지는 초
+const GAUGE_SHORT := 0.3                        ##   "강화 연출 짧게": 조이기·긴장·결과 각각 이 초
+const GAUGE_RADIUS := 0.24                      ##   계기판 반지름 = 큰 화면 왼쪽 그림(캔버스 왼쪽 절반) 짧은 변 × 이것
+const GAUGE_CENTER_Y := 0.40                    ##     가운데 높이 (왼쪽 그림 높이의 비율, 아래 사장 대화창을 안 가리게)
+const GAUGE_HOLD_AT := 0.72                     ##   긴장 때 바늘이 머무는 값 (빨간 구역 바로 앞)
+const GAUGE_RED_FROM := 0.8                     ##   빨간 구역 시작 (바늘 0~1)
+const GAUGE_OVER := 1.14                        ##   퍼짐: 바늘이 끝을 넘어가는 값
+const GAUGE_TREMBLE := 0.025                    ##   긴장 바늘 떨림 크기 (움직임 줄이기면 안 떪)
+const GAUGE_DIM := 0.35                         ##   화면 어두워지는 알파
+const GAUGE_BURST := 20                         ##   성공 불꽃 점 수 (구간을 처음 넘으면 2배). rec50: 14개·작은 점은 거의 안 보임
+const GAUGE_BURST_SECONDS := 0.5                ##     불꽃이 다 퍼지는 초 (구간을 처음 넘으면 1.6배 느리게 = 느린 화면)
+const GAUGE_SPARK_K := 0.11                     ##     불꽃 한 점 크기 = 반지름 × 이것
+const GAUGE_TEXT_K := 0.32                      ##   유리 위 큰 글 크기 = 반지름 × 이것 (rec50: 0.36은 아래 눈금까지 덮음)
+const GAUGE_NOTE_K := 0.15                      ##   그 아래 작은 글 (퍼짐: 스페어 쓴 글)
+const COLOR_GAUGE_FACE := Color(0.10, 0.11, 0.13)
+const COLOR_GAUGE_RIM := Color(0.62, 0.64, 0.68)
+const COLOR_GAUGE_TICK := Color(0.85, 0.87, 0.90)
+const COLOR_GAUGE_NEEDLE := Color(1.0, 0.45, 0.20)
+const COLOR_GAUGE_RED := Color(0.92, 0.18, 0.15)
+const COLOR_GAUGE_TEXT := { "success": Color(1.0, 0.85, 0.30), "fail": Color(0.85, 0.86, 0.90), "destroy": Color(1.0, 0.35, 0.30) }
 const SIDE_KICK_SECONDS := 0.9                 ## U40 강화 성공 뒤 트럭이 한 번 치고 나감 (앞으로 갔다 돌아옴, 잔상). 움직임 줄이기면 안 함
 const SIDE_KICK_PX := 14.0                     ##   가장 멀리 나가는 칸 (캔버스)

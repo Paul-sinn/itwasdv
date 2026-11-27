@@ -115,6 +115,7 @@ const BoxTab = preload("res://scripts/ui/box_tab.gd")
 const MapDialog = preload("res://scripts/ui/map_dialog.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const Guide = preload("res://scripts/ui/guide.gd")
+const Gauge = preload("res://scripts/ui/gauge.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 
@@ -184,6 +185,7 @@ var npc_dialog: NpcDialog    ## NPC 대화 창 (편지봉투를 누르면 큰 �
 var minigame: MinigameDialog ## v11 U17 미니게임 창 (짐 싣기·지름길·복권, 큰 화면 가운데)
 var ending: EndingDialog     ## v11 U19 1장 엔딩 창 (큰 화면 가운데)
 var guide: Guide             ## v11 U19 처음 10분 안내 (큰 화면 위, 클릭은 그대로 아래로)
+var gauge: Gauge             ## v11 U50 강화 연출 계기판 (정비소 [강화], 왼쪽 그림 위)
 var phone_seen := false      ## v11 U41 전화가 울렸거나 명함 알림이 뜬 적 있나 (설정 파일)
 var unlocks := {}            ## v11 U41 지난 프레임에 열려 있던 것 { "map", "box", "phone", "dot" } (처음 프레임은 그대로 보임, 그 뒤 새로 열리면 톡)
 var _pop_wait := {}          ## U41 새로 열렸는데 아직 화면에 안 보여 톡을 기다리는 것
@@ -350,6 +352,8 @@ func _ready() -> void:
 
 	guide = Guide.new()   # 가게·마을·운전 화면 위, 창들(설정·대화·미니게임·엔딩) 아래
 	add_child(guide)
+	gauge = Gauge.new()   # U50 안내 말풍선 위
+	add_child(gauge)
 
 	settings = SettingsPanel.new()
 	settings.visible = false
@@ -636,7 +640,12 @@ func _process(delta: float) -> void:
 	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state), Fmt.job_name(LongJob.job_id(state)))
 	town.set_hud(state.money, t.star, state.driver_level)
 	town.set_mult(Power.times_num(balance, state, v), Power.of(balance, state, v))   # v11 U49 보는 트럭 "×N배"·시간당
-	_watch_power()
+	if not gauge.active():   # U50 계기판이 다 보여 준 뒤에 U49 팝업 (지시서 "그 뒤")
+		_watch_power()
+	else:
+		var cr := canvas_rect   # 큰 화면 왼쪽 그림 = 캔버스 왼쪽 절반 (가게 팝업과 같은 자리 기준)
+		var rad := minf(cr.size.x / 2.0, cr.size.y) * Feel.GAUGE_RADIUS
+		gauge.dial = Rect2(Vector2(cr.position.x + cr.size.x / 4.0, cr.position.y + cr.size.y * Feel.GAUGE_CENTER_Y) - Vector2(rad, rad), Vector2(rad, rad) * 2.0)
 	_watch_rank()
 	var nb := Enhance.block_reason(state, balance, v)   # v11 U39 보는 트럭의 다음 강화 (비용 + 보험료, 막힌 까닭은 계산 쪽 그대로)
 	town.set_next_enhance(NEXT_KINDS[nb], vt.star, 0 if nb == Enhance.Block.MAX_STAR else Economy.enhance_cost(balance, vt.star, state) + Enhance.insure_fee(state, balance, v),
@@ -1651,8 +1660,8 @@ func _on_style_picked(style: ScreenMode.FullStyle) -> void:
 
 # ---------------- 강화 · 스페어 ----------------
 
-## 강화 버튼: 뜸 → 굴리기(enhance.gd) → 결과 연출 → 저장
-## 굴리기는 뜸이 끝난 뒤에 한다 (뜸 동안 꺼도 돈이 안 빠짐). 오늘 보험에 가입했으면 보험료·막기는 계산 쪽이 알아서
+## 강화 버튼: U50 계기판 조이기·긴장 (= 뜸) → 굴리기(enhance.gd) → 계기판 결과 reveal + 결과 연출 → 저장
+## 굴리기는 뜸이 끝난 뒤에 한다 (뜸 동안 꺼도 돈이 안 빠짐. 뜸 중 아무 데나 누르면 바로 굴림). 오늘 보험에 가입했으면 보험료·막기는 계산 쪽이 알아서
 func _on_enhance_pressed() -> void:
 	var i := panel.truck   # 누른 순간 고른 트럭 (뜸 동안 탭을 바꿔도 이 트럭에)
 	if enhancing or rolling or Enhance.block_reason(state, balance, i) != Enhance.Block.NONE:
@@ -1661,10 +1670,10 @@ func _on_enhance_pressed() -> void:
 	var star := state.truck(i).star
 	var danger := Enhance.needs_spare(balance, star) and not Economy.insured_at(balance, star, state)
 	panel.begin_suspense()
-	var wait := (Feel.SUSPENSE_DANGER if danger else Feel.SUSPENSE_SAFE) * suspense_scale
+	var wait := gauge.start(star, Enhance.chances_for(balance, state, i)["destroy"] > 0.0, suspense_scale)
 	if danger:
 		town.trucks[i].shake(wait, Feel.ENGINE_SHAKE_PX)   # 트럭 자기 좌표라 동네가 커지면 같이 커짐
-	await get_tree().create_timer(wait, true, false, true).timeout   # 배속과 상관없이 진짜 시간
+	await gauge.built   # 진짜 시간 (배속과 상관없이), 눌러서 건너뛰면 바로
 
 	i = mini(i, state.trucks.size() - 1)   # 뜸 동안 F3(처음부터)이면 트럭이 줄어듦
 	var t := state.truck(i)   # 뜸 동안 F3(처음부터)이면 상태가 바뀌어서 다시 읽음
@@ -1672,7 +1681,18 @@ func _on_enhance_pressed() -> void:
 	var best_before := Stats.best_star(state)   # v11 U46 구간을 처음 넘었나 (회사 전체 최고 단계)
 	var r := Enhance.try_enhance(state, balance, i, rng)
 	panel.end_suspense()
+	Quest.check(state, balance)   # 다음 할 일이 바로 반응하게 (알림은 다음 프레임에 동네로)
+	_save()   # 기획서 15.5: 강화 버튼 직후 저장 (퍼짐은 계기판을 다 본 뒤 연출이라 그 전에)
 	var fx := panel.ui_scale()   # 흔들림 세기: 차고 크기에 맞춰
+	match r["result"]:   # U50 계기판 reveal (유리 위 글은 U40 트럭 위 글과 같은 글)
+		Enhance.Result.SUCCESS:
+			var n := Power.tier(t.star)
+			gauge.reveal("success", tr("DRIVE_HOOK_UP") % [star_before, t.star], "", Power.tier_color(n) if n > 0 else Feel.COLOR_STAR,
+					n > Power.tier(best_before), suspense_scale)
+		Enhance.Result.FAIL:
+			gauge.reveal("fail", tr("DRIVE_HOOK_KEEP") % t.star, "", Color.WHITE, false, suspense_scale)
+		Enhance.Result.BLOCKED:
+			gauge.cancel()
 	match r["result"]:
 		Enhance.Result.SUCCESS:
 			# 명장 "2단계" 보너스로 두 단계 올랐으면 "+2!"
@@ -1701,14 +1721,14 @@ func _on_enhance_pressed() -> void:
 				note = tr("RESULT_DESTROY_PREMIUM") % [r["drop_to"], state.premium_spares]
 			elif r["drop_to"] > balance.broken_drop_to:   # 복구 보험 날 (보통 스페어를 쓰고도 덜 내려감)
 				note = tr("RESULT_DESTROY_RECOVERY") % [r["drop_to"], state.spares]
+			gauge.reveal("destroy", tr("GAUGE_DESTROY") % r["drop_to"], note, Color.WHITE, false, suspense_scale)
+			await gauge.revealed   # U50 계기판 유리가 깨지는 것을 다 본 뒤 예전 퍼짐 연출 그대로 (눌러서 건너뛰면 바로)
 			panel.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, note)
 			town.clear_hook()   # U40 퍼짐은 지금 연출 그대로 (트럭 위 글자 없음)
 			town.trucks[i].smoke_burst(Feel.DESTROY_SMOKE_BURST)
 			_shake(func(o): position = o, Feel.DESTROY_SHAKE_PX * fx, Feel.DESTROY_SHAKE_DURATION)
 		Enhance.Result.BLOCKED:
 			panel.clear_result()
-	Quest.check(state, balance)   # 다음 할 일이 바로 반응하게 (알림은 다음 프레임에 동네로)
-	_save()   # 기획서 15.5: 강화 버튼 직후 저장
 	panel.refresh(balance, state)
 	enhancing = false
 
