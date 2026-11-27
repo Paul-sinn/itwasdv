@@ -49,7 +49,7 @@
 ## --hook (v11 U39·U40): 큰 운전 화면, 내 트럭 --speed 단계, 돈 = 다음 강화 비용의 HOOK_START배 ("다음 강화" 줄 + 막대) → HOOK_READY초에 돈이 다 참
 ##   (모은 셈, 줄 금색 "강화 가능!" + 깜빡) → HOOK_CLICK초 진짜 클릭 줄 → 정비소 [강화] → HOOK_ENHANCE초 진짜 클릭 [강화] (성공 씨앗, 뜸 동안 진행 멈춤) →
 ##   HOOK_BACK초 진짜 클릭 [뒤로] 한 번 (U42: 줄로 왔으면 바로 운전 화면) → 트럭 위 "+N → +N+1"·"시간당 +N원 (+N%)" + 치고 나감 (3초).
-##   정비소 사장 설명은 본 것으로, 처음 안내는 그대로 (U41: 돈이 차면 말풍선이 다음 강화 줄을 가리킴). HOOK_BOX초에 첫 상자 → 보관함 아이콘이 톡 나타남 (U41). 12초 권장
+##   정비소 사장 설명은 본 것으로, 처음 안내는 그대로 (U41: 돈이 차면 말풍선이 다음 강화 줄을 가리킴). HOOK_NOTE초에 알림 한 줄 (U44), HOOK_BOX초에 첫 상자 → 보관함 아이콘이 톡 나타남 (U41). 12초 권장
 ## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook은 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
 ## 옵션이 틀리면 "[멈춤] 옵션"을 찍고 1. 옵션이 맞아도 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1 (화면 없이는 옵션 검사까지만)
@@ -120,6 +120,7 @@ const HOOK_READY := 1.5          ## --hook: 돈이 다 차는 초
 const HOOK_CLICK := 4.0          ## --hook: "다음 강화" 줄을 누르는 초
 const HOOK_ENHANCE := 5.2        ## --hook: [강화]를 누르는 초
 const HOOK_BACK := 7.0           ## --hook: [뒤로] (U42 한 번이면 운전 화면. 아니면 0.4초 뒤 한 번 더)
+const HOOK_NOTE := 8.2           ## --hook: 오른쪽 위 알림 한 줄 (v11 U44 어두운 판·글 14 보기. 보관함 아이콘이 톡 나올 때도 떠 있음)
 const HOOK_BOX := 9.5            ## --hook: 첫 상자가 들어옴 (U41 보관함 아이콘 톡)
 const HOLD_FRAMES := 6           ## --map: 사람 클릭처럼 마우스를 옮긴 뒤 누르고 이만큼 프레임 뒤에 뗌 (U32: 누름·뗌이 한 프레임이면 못 잡는 버그가 있었음)
 const Box = preload("res://scripts/core/box.gd")
@@ -625,6 +626,10 @@ func _hook_show(m: Node) -> void:
 	await process_frame
 	print("[뒤로] → 운전 화면 (%.1f초쯤, 프레임 %d쯤): 트럭 위 %s, 치고 나감 %s, 다음 강화 줄 '%s'" % [_now_s(), floori(_now_s() / every),
 			m.town.hooks_shown, m.town.side.kick_left if m.town.side else -1.0, nl.label.text])
+	await _until(HOOK_NOTE)
+	m.town.notify(tr("NOTICE_MILESTONE") % [t.star, 100])
+	await process_frame
+	print("알림 (%.1f초쯤, 프레임 %d쯤): '%s' 보임 %s 자리 %s" % [_now_s(), floori(_now_s() / every), m.town._notice.text, m.town._notice.visible, m.town._notice.get_global_rect()])
 	await _until(HOOK_BOX)
 	s.boxes.append("brown")
 	await process_frame

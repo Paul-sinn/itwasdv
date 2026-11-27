@@ -13,6 +13,8 @@
 ## ⑧ 안내 말풍선: 마을로 가기 단계는 첫 강화 돈이 될 때까지 없음 → 돈이 차면 "다음 강화" 줄을 가리킴 (GUIDE_NEXT), 세팅 단계여도 "강화 가능!"이면 강화가 먼저
 ## ⑨ U42 줄 클릭 → 정비소 판이 바로 (잡담 한 줄은 대화창에 그대로), [강화]까지 사람 클릭 2번, [뒤로] 한 번 → 운전 화면 (마을에서 걸어 들어오면 [뒤로] → 마을),
 ##    왼쪽 위 "+N"이 가장 크게 (배수 글자의 2배쯤), 돈이 그다음, 글 뒤 어두운 판이 왼쪽 위 글을 다 감쌈
+## ⑩ U44 정비소 [강화] 판의 안내 말풍선은 [강화] 아래 (비용·시도·누른 횟수 줄을 안 가림), 큰 운전 화면 오른쪽 위 알림 = 어두운 판 (알파 0.75 이상)·글 14 이상,
+##    알림이 떠 있을 때 보관함 아이콘이 새로 열려도 알림은 아이콘 왼쪽으로 비킴 (rec44 f_0025에서 가림)
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -74,6 +76,8 @@ func _run() -> void:
 	_report("⑧ U41 안내: 마을로 가기는 강화 돈이 될 때까지 없음 → 다음 강화 줄을 가리킴, 세팅 단계여도 강화 가능이면 강화 먼저")
 	await _u42()
 	_report("⑨ U42 줄 → 판이 바로 (잡담 그대로)·[강화]까지 2번·[뒤로] 한 번 → 운전 화면 (마을로 들어오면 마을), '+N' 가장 크게·돈 그다음·어두운 판")
+	await _u44()
+	_report("⑩ U44 정비소 안내 말풍선은 [강화] 아래 (비용·시도 줄을 안 가림), 운전 화면 알림 = 어두운 판 0.75·글 14 이상")
 	await _helper()
 	_report("④ 2호차 탭이면 2호차의 다음 강화, 줄 클릭 → 정비소 2호차")
 	await _hook()
@@ -365,6 +369,66 @@ func _u42() -> void:
 	m.state.truck(0).star = 0
 
 
+# ---------------- ⑩ U44 ----------------
+
+func _u44() -> void:
+	var p = m.panel
+	var g = m.guide
+	var town = m.town
+	var s = m.state
+	# ㉠ 마을로 가기 단계 + 강화 가능 → 안내는 강화. 줄 → 정비소 [강화] 판: 말풍선은 [강화] 아래, 글을 안 가림
+	s.truck(0).star = 0
+	m.guide_village = false
+	s.money = _cost(0) * 3
+	await _drive()
+	await _click_held(town.next_line.get_global_rect().get_center())
+	await _frames(2)
+	if p._open_tween != null and p._open_tween.is_valid():
+		p._open_tween.custom_step(1.0)
+	await _frames(2)
+	var e = p.engine
+	var btn: Rect2 = e._enhance_button.get_global_rect()
+	var bubble: Rect2 = g.label.get_global_rect()
+	var covered := []
+	for c: Label in [e._income, e._chances, e._cost, e._insure, e._tries, e._wait, e._stats]:
+		if c.is_visible_in_tree() and c.get_global_rect().intersects(bubble):
+			covered.append(c.text)
+	_check(m.view == m.View.SHOP and g.visible and g.step == "enhance" and g.target.is_equal_approx(btn) and bubble.position.y > btn.end.y and covered.is_empty()
+			and m.canvas_rect.encloses(bubble), "정비소 [강화] 말풍선 %s 단계 '%s' 자리 %s ([강화] %s) 가린 글 %s" % [bubble, g.step, g.target, btn, covered])
+	await _click_held(m.back_button.get_global_rect().get_center())
+	await _frames(2)
+	# ㉡ 큰 운전 화면 오른쪽 위 알림: 어두운 판, 글 14 이상 (캔버스 칸 × 글자 배수). 보관함 아이콘은 아직 안 열린 채로 띄움
+	var boxes_was: int = s.boxes_opened
+	var first_was: int = s.box_first
+	s.boxes_opened = 0
+	s.box_first = 0
+	await _frames(2)
+	var hidden_before: bool = not town.box_button.is_visible_in_tree()
+	town._notice_queue.clear()   # 앞에서 밀린 알림 (강화 성공 등)을 비움: 다음 알림이 뜨며 자리를 다시 잡으면 가림을 못 봄
+	town._notice_make.clear()
+	if town._busy():
+		(town._notice.get_meta(&"tween") as Tween).kill()
+	town.notify("알림 확인용 한 줄", true)
+	await _frames(2)
+	var bg := town._notice.get_theme_stylebox("normal") as StyleBoxFlat
+	var font: int = town._notice.get_theme_font_size("font_size")
+	_check(m.view == m.View.DRIVE and town._notice.is_visible_in_tree() and bg != null and bg.bg_color.a >= 0.75 and bg.bg_color.get_luminance() < 0.2
+			and font >= roundi(14 * town.text_scale) and m.canvas_rect.encloses(town._notice.get_global_rect()),
+			"운전 화면 알림 %s: 판 %s 글 %d (14 × %s 이상)" % [town._notice.get_global_rect(), bg.bg_color if bg != null else null, font, town.text_scale])
+	# 알림이 떠 있는 동안 보관함 아이콘이 새로 열림 → 알림이 그 왼쪽으로 비킴
+	s.boxes_opened = 1
+	await _frames(2)
+	await create_timer(Feel.STAR_POP_DURATION + 0.1, true, false, true).timeout   # 톡이 끝난 뒤 자리를 잼
+	var nr: Rect2 = town._notice.get_global_rect()
+	var br: Rect2 = town.box_button.get_global_rect()
+	_check(hidden_before and town.box_button.is_visible_in_tree() and town._notice.is_visible_in_tree() and not nr.intersects(br) and nr.end.x <= br.position.x,
+			"알림 중 보관함 아이콘이 열림: 전엔 숨김 %s, 알림 %s 아이콘 %s" % [hidden_before, nr, br])
+	s.boxes_opened = boxes_was
+	s.box_first = first_was
+	town._notice_queue.clear()
+	m.guide_village = true
+
+
 # ---------------- ④ ----------------
 
 func _helper() -> void:
@@ -491,7 +555,7 @@ func _en() -> void:
 	var nl = m.town.next_line
 	var texts := []
 	for k in ["money", "ready", "spare"]:
-		nl.show_next(k, 3, 214000, 120000)
+		nl.show_next(k, 3, Economy.enhance_cost(m.balance, 3, m.state), 120000)
 		texts.append(nl.label.text)
 	m.town.pend_hook(0, 3, 4, 42000, 0.043)
 	m.town._show_hook()

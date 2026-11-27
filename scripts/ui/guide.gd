@@ -29,7 +29,8 @@ func _ready() -> void:
 
 ## st 단계를 r 자리에 글 text로 가리킴 (k = 글자 배수). 빈 사각형이면 숨김
 ## below = 자리가 있어도 아래에 (v11 U41: 왼쪽 위 "다음 강화" 줄을 가리킬 때 위의 돈·배수 글을 안 가리게)
-func point(st: String, r: Rect2, text: String, k: float, below := false) -> void:
+## clear = 아래에 둘 때 이것까지 비켜 그 밑에 (U44: 정비소 [강화] 바로 아래 "누른 횟수" 줄). 아래에 자리가 없으면 위로
+func point(st: String, r: Rect2, text: String, k: float, below := false, clear := Rect2()) -> void:
 	step = st
 	visible = r.has_area()
 	if not visible:
@@ -41,8 +42,10 @@ func point(st: String, r: Rect2, text: String, k: float, below := false) -> void
 	label.reset_size()
 	var arrow := Feel.GUIDE_ARROW * k
 	var gap := Feel.GUIDE_GAP * k
-	var above := not below and r.position.y - gap - arrow.y - label.size.y >= 0.0
-	var y := r.position.y - gap - arrow.y - label.size.y if above else r.end.y + gap + arrow.y
+	var bottom := maxf(r.end.y, clear.end.y) if clear.has_area() else r.end.y
+	var room_below := bottom + gap + arrow.y + label.size.y <= size.y
+	var above := (not below or not room_below) and r.position.y - gap - arrow.y - label.size.y >= 0.0
+	var y := r.position.y - gap - arrow.y - label.size.y if above else bottom + gap + arrow.y
 	var x := clampf(r.get_center().x - label.size.x / 2.0, 0.0, maxf(0.0, size.x - label.size.x))
 	label.position = Vector2(x, y)
 	queue_redraw()
@@ -66,8 +69,7 @@ func _draw() -> void:
 	c.a *= pulse
 	draw_rect(target.grow(w * 1.5), c, false, w)
 	var arrow := Feel.GUIDE_ARROW * _k
-	var gap := Feel.GUIDE_GAP * _k
 	var above := label.position.y < target.position.y
-	var tip := Vector2(target.get_center().x, target.position.y - gap if above else target.end.y + gap)
-	var base := tip.y - arrow.y if above else tip.y + arrow.y
+	var base := label.position.y + label.size.y if above else label.position.y   # 세모는 글 판에 붙음 (clear로 비켜 내려가도)
+	var tip := Vector2(target.get_center().x, base + arrow.y if above else base - arrow.y)
 	draw_colored_polygon(PackedVector2Array([tip, Vector2(tip.x - arrow.x / 2.0, base), Vector2(tip.x + arrow.x / 2.0, base)]), c)

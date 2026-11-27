@@ -1532,6 +1532,8 @@ func _show_guide() -> void:
 		st = "enhance"
 	var busy := not is_full() or (view == View.SHOP and panel.intro) or [ask, popup, map_dialog, box_dialog, ending, persona, odds, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
 	var r := Rect2()
+	var below := view == View.DRIVE and st == "enhance"   # U41 줄 아래에 (위의 왼쪽 위 글을 안 가림)
+	var clear := Rect2()
 	if st != "" and not busy:
 		var shop := { "enhance": "car_center", "setting": "tuning", "ability": "depot" }
 		if st == "parcel" and view == View.DRIVE:
@@ -1543,9 +1545,13 @@ func _show_guide() -> void:
 			var c := guide_control(st)
 			if c != null and c.is_visible_in_tree():
 				r = c.get_global_rect()
+				if c == panel.engine._enhance_button:   # U44 [강화] 위 비용·시도 줄을 안 가리게 아래로, 바로 아래 "누른 횟수" 줄도 비킴
+					below = true
+					if panel.engine._stats.is_visible_in_tree():
+						clear = panel.engine._stats.get_global_rect()
 	guide.size = get_viewport_rect().size
 	var text := tr("GUIDE_NEXT" if st == "enhance" and view == View.DRIVE else "GUIDE_%s" % st.to_upper()) if st != "" else ""   # U41 줄을 가리킬 때
-	guide.point(st, r, text, Feel.GARAGE_SCALE * _ui_scale, view == View.DRIVE and st == "enhance")   # U41 줄 아래에 (위의 왼쪽 위 글을 안 가림)
+	guide.point(st, r, text, Feel.GARAGE_SCALE * _ui_scale, below, clear)
 
 
 ## 지금 현지 시각 = 현지 시각을 1970-01-01 0시(현지)부터 센 초 (Master가 요일·주를 셈). 확인 스크립트는 now_local_override

@@ -422,7 +422,7 @@ const QUEST_FONT_SIZE := 10              ## 큰 운전 화면 "다음 할 일" �
 const COLOR_LEVEL := Color(0.55, 0.80, 1.0)   ## "Lv.N"
 const COLOR_QUEST := Color(0.85, 0.88, 0.92)  ## "다음 할 일" 줄
 ## 알림 (할 일 끝·레벨업·만렙·강화 첫 달성): 큰 화면 오른쪽 위 아이콘 왼쪽에 작게, 하나씩 차례로 (기획서: 방해되지 않게)
-const NOTICE_FONT_SIZE := 11
+const NOTICE_FONT_SIZE := 14   ## v11 U44 11 → 14 (하늘 위에서도 읽히게)
 const NOTICE_SECONDS := 2.5       ## 알림 하나가 떠 있는 시간 (진짜 시간)
 const SPARE_BLINK_TIMES := 3      ## U33 정비소 [강화] 스페어 "필요/가진 수"가 줄면 깜빡이는 횟수
 const SPARE_BLINK_SECONDS := 0.15 ##   한 번 흐려지는 (또는 돌아오는) 진짜 초
@@ -430,7 +430,7 @@ const NOTICE_FADE := 0.25         ## 나타나기·사라지기 시간
 const NOTICE_BUSY_QUEUE := 3      ## 밀린 알림이 이만큼 넘으면 (예전 저장으로 켜서 할 일이 줄줄이 끝날 때) …
 const NOTICE_SECONDS_BUSY := 0.8  ## … 하나당 이 시간만 띄움
 const COLOR_NOTICE := Color(1.0, 0.85, 0.30)
-const COLOR_NOTICE_BG := Color(0.05, 0.06, 0.08, 0.65)   ## U7 가게 화면 알림 줄 바탕 (왼쪽 가게 그림 위에서 읽히게. 운전·마을은 바탕 없음)
+const COLOR_NOTICE_BG := Color(0.05, 0.06, 0.08, 0.75)   ## U7 알림 줄 바탕 (가게 그림 위에서 읽히게). v11 U44 운전·마을도, 알파 0.65 → 0.75
 const NOTICE_PAD := Vector2(4, 2)              ## U7 그 바탕 안 여백 (좌우, 위아래. 캔버스 칸 × 글자 배수)
 ## 차고 [기사·물류센터] 칸 (크기는 v0 패널 기준)
 const XP_BAR_HEIGHT := 10.0

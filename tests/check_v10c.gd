@@ -744,7 +744,7 @@ func _shop_hud() -> void:
 	_check(m.view == m.View.DRIVE and town._hud.is_visible_in_tree() and town._star_label.is_visible_in_tree(), "운전 화면인데 왼쪽 위 줄이 안 보임")
 
 
-## 가게 안 알림 줄: 반투명 어두운 바탕, [뒤로] 줄 아래, 왼쪽 절반 안. 운전·마을은 바탕 없음
+## 가게 안 알림 줄: 반투명 어두운 바탕, [뒤로] 줄 아래, 왼쪽 절반 안. 운전·마을도 같은 바탕 (v11 U44, 전엔 없음)
 func _shop_notice() -> void:
 	var town = m.town
 	for id: String in SHOPS:
@@ -764,7 +764,8 @@ func _shop_notice() -> void:
 			await _frames(2)
 		_check(m.view == (m.View.VILLAGE if where == "village" else m.View.DRIVE), "%s로 못 감 (화면 %s)" % [where, m.view])
 		await _show_notice(LONG_NOTICE)
-		_check(not (town._notice.get_theme_stylebox("normal") is StyleBoxFlat), "%s 알림 줄에 바탕이 생김 (운전·마을은 그대로)" % where)
+		var wbg := town._notice.get_theme_stylebox("normal") as StyleBoxFlat
+		_check(wbg != null and wbg.bg_color.a >= 0.75 and wbg.bg_color.get_luminance() < 0.2, "%s 알림 줄에 어두운 바탕(알파 0.75 이상)이 없음 (v11 U44) %s" % [where, wbg])
 	await Walk.to_small(self, m)
 
 

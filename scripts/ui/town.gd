@@ -719,18 +719,15 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 		bg.content_margin_bottom = bg.content_margin_top
 		l.add_theme_stylebox_override("normal", bg)
 	next_line.set_scale_k(text_scale)
-	# U7: 가게 화면 알림 줄은 왼쪽 가게 그림 위라 반투명 어두운 바탕 (운전·마을은 바탕 없음)
-	var notice_bg: StyleBox = StyleBoxEmpty.new()
-	if kind == "shop":
-		var dark := StyleBoxFlat.new()
-		dark.bg_color = Feel.COLOR_NOTICE_BG
-		dark.set_corner_radius_all(int(roundf(Feel.NOTICE_PAD.y * 2.0 * text_scale)))
-		dark.content_margin_left = Feel.NOTICE_PAD.x * text_scale
-		dark.content_margin_right = Feel.NOTICE_PAD.x * text_scale
-		dark.content_margin_top = Feel.NOTICE_PAD.y * text_scale
-		dark.content_margin_bottom = Feel.NOTICE_PAD.y * text_scale
-		notice_bg = dark
-	_notice.add_theme_stylebox_override("normal", notice_bg)
+	# U7: 알림 줄은 반투명 어두운 바탕 (가게 그림 위). v11 U44: 운전·마을도 (하늘 위에서 노란 글이 안 읽힘)
+	var dark := StyleBoxFlat.new()
+	dark.bg_color = Feel.COLOR_NOTICE_BG
+	dark.set_corner_radius_all(int(roundf(Feel.NOTICE_PAD.y * 2.0 * text_scale)))
+	dark.content_margin_left = Feel.NOTICE_PAD.x * text_scale
+	dark.content_margin_right = Feel.NOTICE_PAD.x * text_scale
+	dark.content_margin_top = Feel.NOTICE_PAD.y * text_scale
+	dark.content_margin_bottom = Feel.NOTICE_PAD.y * text_scale
+	_notice.add_theme_stylebox_override("normal", dark)
 	_bubble.add_theme_font_size_override("font_size", maxi(1, int(roundf(Feel.BUBBLE_FONT_SIZE * text_scale))))
 	hold_bar.custom_minimum_size.y = maxf(1.0, roundf(Feel.HOLD_BAR_HEIGHT * text_scale))
 	var d := Feel.POINT_DOT_SIZE * text_scale
@@ -1184,7 +1181,7 @@ func set_unlocks(box: bool, phone: bool) -> void:
 	if box != box_unlocked or phone != phone_unlocked:
 		box_unlocked = box
 		phone_unlocked = phone
-		_apply_visibility()
+		_show_icons()   # U44 아이콘 자리·그 왼쪽 알림 자리도 다시 (떠 있던 알림을 새 아이콘이 가리던 것)
 
 
 ## U41 전화 아이콘이 알릴 것이 있나 (급송·의뢰 벨, 주간 예고 전화, 새 명함): main이 "전화를 본 적 있음"으로 적음
