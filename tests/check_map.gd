@@ -11,6 +11,10 @@
 ##    (U30: 깔려 있던 주택가 조각도 바로 시골로 = 옆 화면 구간이 다 town) (보기만: 시간당 수입 글·순위 그대로),
 ##    도시 자물쇠 줄 "도시: 주택가 1위 (지금 N위)"
 ## ⑤ 장거리 의뢰 바퀴는 보는 동네가 시골이어도 의뢰 지역 맵 (의뢰가 먼저)
+## U32 (다듬기 1): 조건·이름·[여기로 가기]는 아래 줄이 아니라 씰 바로 옆 말풍선 (③④에서 씰마다: 씰 옆 꼬리 길이 안, 씰 높이에 걸침, 캔버스 안,
+##    구름은 오른쪽에 자리가 없어 왼쪽), 아래 띠는 [닫기]만, 빈 곳을 누르면 말풍선 닫힘.
+##    [여기로 가기]는 사람 클릭으로 (씰에 올리기만 → 말풍선 버튼으로 옮김 → 누르고 몇 프레임 뒤 뗌: 예전엔 매 프레임 버튼을 껐다 켜서 이게 먹통) →
+##    창 닫힘·시골 그림·알림 "시골로 왔어요 (보기만 바뀜)"
 ## ⑥ en 지도 글에 한글·키 없음
 ## ⑦ 진짜 그림 (그림 지시 12, --import 뒤): world_map 480×270·씰 5개 32×32·seal_here 16×16이 텍스처로 읽히고 지도 창이 그 그림으로 그림 (도형 아님),
 ##    씰·트럭 자리 = 그림 담당 확인 그림 _reports/pixel12_map.png (3배, 위 = 처음 상태, 아래 = 다 열림): 씰 그림 칸을 ±4칸 옮겨 가며 가장 잘 맞는 곳이
@@ -121,9 +125,9 @@ func _dialog() -> void:
 	await _drive()
 	_click(m.map_button.get_global_rect().get_center())
 	await _frames(3)
-	_check(d.visible and d._title.text == "지도" and d.hint.visible and d.hint.text == "자물쇠를 누르면 여는 조건이 보여요. 연 동네는 언제든 다시 갈 수 있어요."
-			and d.map.size.x > 0.0 and is_equal_approx(d.map.size.x / d.map.size.y, Feel.MAP_CANVAS.x / Feel.MAP_CANVAS.y) and d.info.text == "동네 도장을 눌러 보세요",
-			"지도 창 %s '%s' 말풍선 %s '%s' 칸 %s 줄 '%s'" % [d.visible, d._title.text, d.hint.visible, d.hint.text, d.map.size, d.info.text])
+	_check(d.visible and d._title.text == "지도" and d.hint.visible and d.hint.text == "도장에 마우스를 올리면 바로 옆에 설명이 떠요. 연 동네는 언제든 다시 갈 수 있어요."
+			and d.map.size.x > 0.0 and is_equal_approx(d.map.size.x / d.map.size.y, Feel.MAP_CANVAS.x / Feel.MAP_CANVAS.y) and not d.bubble.visible,
+			"지도 창 %s '%s' 말풍선 %s '%s' 칸 %s 씰 말풍선 %s" % [d.visible, d._title.text, d.hint.visible, d.hint.text, d.map.size, d.bubble.visible])
 	_check(Quest.value_of(m.state, { "kind": "map_open" }) == 1, "지도를 열었는데 할 일 '지도 열어 보기' 값 %d" % Quest.value_of(m.state, { "kind": "map_open" }))
 	_full_map(d, "3배")
 	for id: String in Feel.MAP_SEALS:
@@ -162,8 +166,9 @@ func _full_map(d, at: String) -> void:
 	var k: int = m.canvas_scale
 	_check(mr.position.is_equal_approx(m.canvas_rect.position) and mr.size.is_equal_approx(Feel.MAP_CANVAS * k) and is_equal_approx(d._k(), float(k)),
 			"%s 지도 칸 %s ≠ 캔버스 %s (배수 %s, 캔버스 %d배)" % [at, mr, m.canvas_rect, d._k(), k])
-	for c: Control in [d._top, d._bottom, d.close_button, d.info]:
+	for c: Control in [d._top, d._bottom, d.close_button]:
 		_check(m.canvas_rect.encloses(c.get_global_rect()), "%s %s %s가 캔버스 밖" % [at, c.name, c.get_global_rect()])
+	_check(d._bottom.get_children() == [d.close_button], "%s 아래 띠에 [닫기] 말고 %s" % [at, d._bottom.get_children()])   # U32
 	var top: Rect2 = d._top.get_global_rect()   # 왼쪽 위 띠는 글 높이만큼 (지도를 덮지 않게: 캔버스 높이의 1/3 아래)
 	_check(top.size.y <= m.canvas_rect.size.y / 3.0 and top.end.x <= m.canvas_rect.position.x + m.canvas_rect.size.x * 0.7,
 			"%s 왼쪽 위 띠가 큼 %s (캔버스 %s)" % [at, top, m.canvas_rect])
@@ -183,18 +188,25 @@ func _locked() -> void:
 	_check(d.entry("rural").get("viewing", false) and d.entry("rural").get("unlocked", false) and not d.entry("suburb").get("unlocked", true), "처음 목록 %s" % [d.entries])
 	_click(d.seal_global("suburb"))
 	await _frames(2)
-	var want := "주택가: 대리점 창업 (%s원 / %s원)" % [Fmt.money(s.money), Fmt.money(Company.agency_price(b))]
+	var want := "주택가\n대리점을 차리면 열려요\n(%s원 / %s원)" % [Fmt.money(s.money), Fmt.money(Company.agency_price(b))]
 	_check(d.picked == "suburb" and d.info.text == want and d.bar.is_visible_in_tree() and is_equal_approx(d.bar.value, minf(s.money, Company.agency_price(b)))
 			and not d.go_button.visible, "주택가 '%s' (기대 '%s') 막대 %s %s [여기로 가기] %s" % [d.info.text, want, d.bar.visible, d.bar.value, d.go_button.visible])
+	_bubble_ok(d, "suburb")
 	_click(d.seal_global("downtown"))
 	await _frames(2)
-	_check(d.info.text == "도시: 주택가 1위가 되면 열려요" and not d.bar.visible and not d.go_button.visible, "도시 '%s'" % d.info.text)
+	_check(d.info.text == "도시\n주택가 1위 하면 열려요" and not d.bar.visible and not d.go_button.visible, "도시 '%s'" % d.info.text)
+	_bubble_ok(d, "downtown")
 	_click(d.seal_global("unknown"))
 	await _frames(2)
-	_check(d.info.text == "다음 지역은 준비 중이에요" and not d.go_button.visible, "구름 '%s'" % d.info.text)
+	_check(d.info.text == "아직 알 수 없는 곳" and not d.go_button.visible, "구름 '%s'" % d.info.text)
+	_bubble_ok(d, "unknown")
+	_click(d.map.get_global_rect().position + Vector2(60, 200) * d._k())   # 빈 곳 → 닫힘
+	await _frames(2)
+	_check(not d.bubble.visible and d.picked == "", "빈 곳을 눌렀는데 말풍선 %s ('%s')" % [d.bubble.visible, d.picked])
 	_move(d.seal_global("suburb"))   # 마우스만 올려도
 	await _frames(2)
 	_check(d.hovered == "suburb" and d.info.text == want, "올렸을 때 '%s'" % d.info.text)
+	_bubble_ok(d, "suburb")
 	_click(d.close_button.get_global_rect().get_center())
 	await _frames(2)
 
@@ -212,18 +224,23 @@ func _revisit() -> void:
 	_click(m.map_button.get_global_rect().get_center())
 	await _frames(2)
 	_check(d.entry("suburb").get("viewing", false) and d.entry("suburb").get("current", false), "창업 뒤 보는 동네가 주택가가 아님 %s" % [d.entries])
-	_check(d.info.text == "동네 도장을 눌러 보세요", "창업 뒤 처음 줄 '%s'" % d.info.text)
+	_check(not d.bubble.visible, "창업 뒤 처음부터 말풍선 '%s'" % d.info.text)
 	_click(d.seal_global("downtown"))
 	await _frames(2)
 	var rank := Company.rank(b, s)
-	_check(d.info.text == "도시: 주택가 1위 (지금 %d위)" % rank, "도시 '%s' (지금 %d위)" % [d.info.text, rank])
-	_click(d.seal_global("rural"))
+	_check(d.info.text == "도시\n주택가 1위 하면 열려요 (지금 %d위)" % rank, "도시 '%s' (지금 %d위)" % [d.info.text, rank])
+	_bubble_ok(d, "downtown")
+	_move(d.seal_global("rural"))   # 올리기만 (사람이 하듯)
 	await _frames(2)
-	_check(d.info.text == "시골 · 보기만 바뀌어요 (돈·순위는 그대로)" and d.go_button.is_visible_in_tree() and d.go_button.text == "여기로 가기", "시골 '%s' [%s] %s" % [
-			d.info.text, d.go_button.text, d.go_button.visible])
+	_check(d.info.text == "시골\n보기만 바뀌어요 (돈·순위는 그대로)" and d.go_button.is_visible_in_tree() and d.go_button.text == "여기로 가기"
+			and d.bubble.get_global_rect().encloses(d.go_button.get_global_rect()), "시골 '%s' [%s] %s" % [d.info.text, d.go_button.text, d.go_button.visible])
+	_bubble_ok(d, "rural")
 	Save.delete_file(TEST_SAVE)
-	_click(d.go_button.get_global_rect().get_center())
+	var log0: int = m.town.notices_shown.size() + m.town._notice_queue.size()
+	await _click_held(d.go_button.get_global_rect().get_center())   # 말풍선 버튼으로 옮겨 누르고 몇 프레임 뒤 뗌
 	await _frames(3)
+	var notes: Array = (m.town.notices_shown + m.town._notice_queue).slice(log0)
+	_check(notes.has("시골로 왔어요 (보기만 바뀜)"), "[여기로 가기] 뒤 알림 %s" % [notes])
 	var side = m.town.side
 	_check(not d.visible and m.view == m.View.DRIVE and Company.view_map(s) == "rural" and m.town.picture.route == "town"
 			and (side == null or (side.route_now == "town" and side.segs.all(func(sg): return sg[1] == "town"))) and Trip.route_id(s, 0, b) == "city",
@@ -238,7 +255,7 @@ func _revisit() -> void:
 	await _frames(2)
 	_click(d.seal_global("rural"))
 	await _frames(2)
-	_check(d.entry("rural").get("viewing", false) and d.info.text == "시골 · 지금 보고 있는 동네" and not d.go_button.visible, "다시 연 시골 '%s'" % d.info.text)
+	_check(d.entry("rural").get("viewing", false) and d.info.text == "시골\n지금 여기예요" and not d.go_button.visible and d.bubble.visible, "다시 연 시골 '%s'" % d.info.text)
 	_click(d.close_button.get_global_rect().get_center())
 	await _frames(2)
 
@@ -277,6 +294,7 @@ func _en() -> void:
 		await _frames(2)
 		en_texts.append(d.info.text)
 	en_texts.append(d.go_button.text)
+	en_texts.append(tr("NOTICE_MAP_GO") % tr("CHAPTER_RURAL"))
 	_click(d.close_button.get_global_rect().get_center())
 	await _frames(2)
 	TranslationServer.set_locale("ko")
@@ -385,6 +403,32 @@ func _drive() -> void:
 	if m.view == m.View.VILLAGE:
 		_click(m.back_button.get_global_rect().get_center())
 		await _frames(2)
+
+
+## U32 씰 옆 말풍선: 씰 오른쪽 (자리 없으면 왼쪽) 꼬리 길이 안, 씰 높이에 걸침, 캔버스 안. 구름은 오른쪽 끝이라 늘 왼쪽
+func _bubble_ok(d, id: String) -> void:
+	var br: Rect2 = d.bubble.get_global_rect()
+	var c: Vector2 = d.seal_global(id)
+	var r: float = Feel.MAP_SEAL_RADIUS * d._k()
+	var gap: float = (Feel.MAP_BUBBLE_GAP + 1.0) * d._k()
+	var beside: bool = (br.end.x <= c.x - r and br.end.x >= c.x - r - gap) if d.bubble_left else (br.position.x >= c.x + r and br.position.x <= c.x + r + gap)
+	_check(d.bubble.visible and d.picked == id and beside and br.position.y <= c.y + r and br.end.y >= c.y - r and m.canvas_rect.encloses(br)
+			and (id != "unknown" or d.bubble_left), "%s 말풍선 %s 왼쪽 %s / 씰 %s 반지름 %s 캔버스 %s" % [id, br, d.bubble_left, c, r, m.canvas_rect])
+
+
+## 사람 클릭: pos로 옮김 → 누름 → 몇 프레임 뒤 뗌 (화면이 그 사이에 몇 번 그려짐)
+func _click_held(pos: Vector2) -> void:
+	_move(pos)
+	await _frames(2)
+	for pressed in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = pressed
+		e.position = pos
+		e.global_position = pos
+		root.push_input(e)
+		if pressed:
+			await _frames(6)
 
 
 ## 마우스만 움직임 (누르지 않음)

@@ -842,3 +842,6 @@ const COLOR_MAP_ROAD := Color(0.82, 0.74, 0.58)
 const COLOR_MAP_BAND := Color(0.08, 0.08, 0.11, 0.82)   ## U30 지도 창 위·아래 띠 바탕 (그림이 비치게)
 const MAP_BAND_MARGIN := 4.0                   ## U30 띠와 캔버스 끝 사이 (캔버스 칸, 정수배만큼)
 const MAP_TOP_BAND_WIDTH := 0.62               ## U30 왼쪽 위 띠 (제목·처음 말풍선) 폭 = 캔버스 폭의 이 비율 (오른쪽 위 구름 씰을 안 가리게)
+const COLOR_MAP_BUBBLE := Color(0.08, 0.08, 0.11, 0.94)   ## U32 씰 옆 말풍선 바탕·꼬리
+const MAP_BUBBLE_GAP := 6.0                    ## U32 씰 끝과 말풍선 사이 (지도 칸, 꼬리 길이)
+const MAP_BUBBLE_TAIL := 4.0                   ##   꼬리 밑변 반 (지도 칸)

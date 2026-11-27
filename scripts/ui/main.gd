@@ -1164,7 +1164,7 @@ func _open_map() -> void:
 	map_dialog.place(canvas_rect, canvas_scale)
 
 
-## 연 동네 [여기로 가기] → Company.set_view_map (보기만) → 저장 → 창 닫고 운전 화면
+## 연 동네 [여기로 가기] → Company.set_view_map (보기만) → 저장 → 창 닫고 운전 화면 + 알림 "시골로 왔어요 (보기만 바뀜)" (U32)
 func _on_map_go(id: String) -> void:
 	if not Company.set_view_map(state, id):
 		return
@@ -1173,6 +1173,7 @@ func _on_map_go(id: String) -> void:
 	if town.side:
 		town.side.cut()   # 고른 동네 그림을 바로 (앞에 깔린 조각이 다 지나갈 때까지 안 기다림)
 	show_view(View.DRIVE)
+	_notify({ "head": func(): return tr("NOTICE_MAP_GO") % tr("CHAPTER_" + id.to_upper()) })
 
 
 # ---------------- U27 택배 보관함 ----------------

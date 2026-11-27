@@ -105,6 +105,7 @@ const MAP_OPEN := 0.8            ## --map: [지도]를 누르는 초
 const MAP_LOCK := 2.0            ## --map: 도시 자물쇠를 누르는 초
 const MAP_PICK := 3.5            ## --map: 시골 씰을 누르는 초
 const MAP_GO := 4.8              ## --map: [여기로 가기]를 누르는 초
+const HOLD_FRAMES := 6           ## --map: 사람 클릭처럼 마우스를 옮긴 뒤 누르고 이만큼 프레임 뒤에 뗌 (U32: 누름·뗌이 한 프레임이면 못 잡는 버그가 있었음)
 const Box = preload("res://scripts/core/box.gd")
 const PERSONA_PICK := 5.0        ## 날 버튼을 누르는 초
 const PERSONA_FILE := "p1_d7.json"   ## 누를 시작 저장 (없으면 첫 버튼)
@@ -741,12 +742,10 @@ func _map_show(m: Node) -> void:
 	print("[지도] (%.1f초쯤, 프레임 %d쯤): 창 %s, 말풍선 %s" % [_now_s(), floori(_now_s() / every), "뜸" if d.visible else "[주의] 안 뜸", d.hint.visible])
 	for step: Array in [[MAP_LOCK, "downtown"], [MAP_PICK, "rural"]]:
 		await _wait(step[0] - _now_s())
-		_tap(d.seal_global(step[1]))
-		await process_frame
+		await _tap_held(d.seal_global(step[1]))
 		print("%s 씰 (%.1f초쯤): '%s'" % [step[1], _now_s(), d.info.text])
 	await _wait(MAP_GO - _now_s())
-	_tap(d.go_button.get_global_rect().get_center())
-	await process_frame
+	await _tap_held(d.go_button.get_global_rect().get_center())
 	await process_frame
 	print("[여기로 가기] (%.1f초쯤, 프레임 %d쯤): 창 %s, 운전 맵 '%s'" % [_now_s(), floori(_now_s() / every), d.visible, m.town.picture.route])
 
@@ -760,6 +759,25 @@ func _tap(at: Vector2) -> void:
 		e.position = at
 		e.global_position = at
 		root.push_input(e)
+
+
+## 사람 클릭: at으로 마우스를 옮김 → 누름 → HOLD_FRAMES 프레임 뒤 뗌 (누름·뗌 사이에 화면이 몇 번 그려짐)
+func _tap_held(at: Vector2) -> void:
+	var mm := InputEventMouseMotion.new()
+	mm.position = at
+	mm.global_position = at
+	root.push_input(mm)
+	await process_frame
+	for pressed in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = pressed
+		e.position = at
+		e.global_position = at
+		root.push_input(e)
+		if pressed:
+			for i in HOLD_FRAMES:
+				await process_frame
 
 
 ## 진짜 끌기: from에서 누름 → secs의 80% 동안 프레임마다 움직임 → to에서 뗌 → 나머지 20% 쉼

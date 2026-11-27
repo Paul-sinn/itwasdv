@@ -1,8 +1,11 @@
 ## v11 U28 지도 창 (운전 화면·마을 [지도] 버튼 → 큰 화면 가운데). 그리기만: 동네 목록은 main.gd가 Company.map_list로 (open·refresh), 버튼은 신호만.
 ##   지도 그림 (Feel.MAP_ART 480x270, 없으면 도형: 시골·주택가·도시 땅 + 길 + 바다 + 구름) 위에 동네 씰 (Feel.MAP_SEALS):
 ##   연 동네 = seal_<id> (없으면 그 색 원), 안 연 동네 = seal_locked (없으면 회색 원 + 자물쇠), 구름 "?" = seal_unknown (다음 지역 예고),
-##   보는 동네 씰 위 트럭 (seal_here, 없으면 도형). 씰에 마우스를 올리거나 누르면 아래 줄: 안 연 곳 = 여는 조건 (+ 창업 돈 막대), 이동 안 됨 /
-##   연 곳 = 이름 + [여기로 가기] (go_pressed) / 구름 = "다음 지역은 준비 중이에요". 처음 열 때 말풍선 한 줄 (show_hint). Esc·[닫기]
+##   보는 동네 씰 위 트럭 (seal_here, 없으면 도형). Esc·[닫기]. 처음 열 때 위 띠에 안내 한 줄 (show_hint)
+## U32 씰에 마우스를 올리거나 누르면 씰 바로 옆 말풍선 (꼬리 달림, 오른쪽에 자리가 없으면 왼쪽): 잠긴 곳 = 이름 · 여는 조건 · 지금 값 (+ 창업 돈 막대) /
+##   연 곳 = 이름 + [여기로 가기] (go_pressed) / 보는 동네 = "지금 여기예요" / 구름 = "아직 알 수 없는 곳". 올린 씰이 곧 고른 씰 (말풍선으로 마우스를 옮겨도 남음),
+##   빈 곳을 누르면 닫힘. 아래 띠는 [닫기]만.
+##   (U32 고침: 예전엔 보이는 동안 매 프레임 [여기로 가기]를 숨겼다 다시 보여서 누르고 떼는 사이에 누름이 지워짐 → 사람 클릭은 먹통. 이제 값이 바뀔 때만)
 ## U30 고침 (지도 창 크게): 큰 화면 캔버스 전체 = 지도 (480×270 그림을 캔버스 정수배 그대로 1:1, 씰 32×32도 1:1, place()).
 ##   제목·처음 말풍선은 그림 위 왼쪽 위 띠, 조건 줄·[여기로 가기]·[닫기]는 그림 위 아래쪽 띠 (반투명 바탕)
 extends Control
@@ -18,17 +21,19 @@ var entries: Array = []   ## Company.map_list (open·refresh)
 var picked := ""          ## 누른 씰 ("" = 없음, "unknown" = 구름)
 var hovered := ""         ## 마우스가 올라간 씰
 var map: Control          ## 지도 칸
-var info: Label           ## 씰 줄 (조건 / 이름 / 준비 중)
+var bubble: PanelContainer   ## U32 씰 옆 말풍선 (info·bar·go_button)
+var bubble_left := false     ## 말풍선이 씰 왼쪽 (오른쪽에 자리가 없어서)
+var info: Label           ## 말풍선 글 (조건 / 이름 / 여기 / 알 수 없음)
 var bar: ProgressBar      ## 창업 돈 막대 (조건이 agency일 때)
 var go_button: Button     ## [여기로 가기]
 var hint: Label           ## 처음 말풍선
 var close_button: Button
 
 var _band_style: StyleBoxFlat
+var _bubble_style: StyleBoxFlat
 var _top: PanelContainer      ## 왼쪽 위 띠: 제목 + 처음 말풍선
-var _bottom: PanelContainer   ## 아래 띠: 조건 줄 (+ 돈 막대) + [여기로 가기] [닫기]
+var _bottom: PanelContainer   ## 오른쪽 아래: [닫기]
 var _top_box: VBoxContainer
-var _row: HBoxContainer
 var _info_box: VBoxContainer
 var _title: Label
 var _canvas_k := 1             ## 캔버스 정수배 (place)
@@ -45,9 +50,9 @@ func _ready() -> void:
 	map.mouse_filter = Control.MOUSE_FILTER_STOP
 	map.draw.connect(_draw_map)
 	map.gui_input.connect(_on_map_input)
-	map.mouse_exited.connect(func():
+	map.mouse_exited.connect(func():   # 말풍선 위로 옮겨도 고른 씰은 남음
 		hovered = ""
-		_show_info())
+		map.queue_redraw())
 	add_child(map)
 	_band_style = StyleBoxFlat.new()
 	_band_style.bg_color = Feel.COLOR_MAP_BAND
@@ -64,24 +69,31 @@ func _ready() -> void:
 	hint.visible = false
 	_bottom = PanelContainer.new()
 	_bottom.add_theme_stylebox_override("panel", _band_style)
-	_bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN   # 글이 길어지면 위로 커짐
+	_bottom.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_bottom.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_bottom)
-	_row = HBoxContainer.new()
-	_bottom.add_child(_row)
+	close_button = _button(_bottom)
+	close_button.pressed.connect(close_pressed.emit)
+	_bubble_style = StyleBoxFlat.new()
+	_bubble_style.bg_color = Feel.COLOR_MAP_BUBBLE
+	bubble = PanelContainer.new()   # 띠보다 위
+	bubble.add_theme_stylebox_override("panel", _bubble_style)
+	bubble.visible = false
+	bubble.minimum_size_changed.connect(_place_bubble)   # 글 줄 수가 정해지면 다시 자리
+	add_child(bubble)
 	_info_box = VBoxContainer.new()
-	_info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_info_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	_row.add_child(_info_box)
+	bubble.add_child(_info_box)
 	info = _label(_info_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	info.autowrap_mode = TextServer.AUTOWRAP_OFF   # 줄은 글에서 직접 나눔 (첫 줄 = 동네 이름. 자동 줄바꿈은 한글 낱말 가운데서 끊음)
 	bar = ProgressBar.new()
 	bar.show_percentage = false
 	bar.visible = false
 	_info_box.add_child(bar)
-	go_button = _button(_row)
+	go_button = _button(_info_box)
+	go_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	go_button.visible = false
 	go_button.pressed.connect(func(): go_pressed.emit(picked))
-	close_button = _button(_row)
-	close_button.pressed.connect(close_pressed.emit)
 	retranslate()
 	set_ui_scale(_scale)
 
@@ -104,10 +116,11 @@ func _layout_bands() -> void:
 	_top.position = Vector2(m, m)
 	_top.custom_minimum_size.x = size.x * Feel.MAP_TOP_BAND_WIDTH
 	_fit_top()
-	_bottom.offset_left = m
+	_bottom.offset_left = -m
 	_bottom.offset_right = -m
 	_bottom.offset_bottom = -m
 	_bottom.offset_top = -m
+	_place_bubble()
 
 
 func retranslate() -> void:
@@ -174,6 +187,8 @@ func _on_map_input(event: InputEvent) -> void:
 		var h := seal_at(mm.position / _k())
 		if h != hovered:
 			hovered = h
+			if h != "":   # 올린 씰 = 고른 씰 (말풍선의 [여기로 가기]까지 마우스를 옮길 수 있게)
+				picked = h
 			_show_info()
 			map.queue_redraw()
 	var mb := event as InputEventMouseButton
@@ -184,37 +199,56 @@ func _on_map_input(event: InputEvent) -> void:
 		accept_event()
 
 
-## 아래 줄: 올린 씰이 먼저, 없으면 누른 씰
+## 말풍선 (고른 씰). 보이기·숨기기는 다 정한 뒤 한 번만 (매 프레임 부르니 껐다 켜면 버튼 누름이 지워짐)
 func _show_info() -> void:
 	if info == null:
 		return
-	var id := hovered if hovered != "" else picked
-	bar.visible = false
-	go_button.visible = false
-	if id == "":
-		info.text = tr("MAP_PICK")
-	elif id == "unknown":
-		info.text = tr("MAP_UNKNOWN")
-	else:
+	var id := picked
+	var text := ""
+	var show_bar := false
+	var show_go := false
+	if id == "unknown":
+		text = tr("MAP_UNKNOWN")
+	elif id != "":
 		var e := entry(id)
 		var name := tr("CHAPTER_" + id.to_upper())
 		if not e.get("unlocked", false):
 			var need: Dictionary = e.get("need", {})
 			match String(need.get("kind", "")):
 				"agency":
-					info.text = tr("MAP_NEED_AGENCY") % [name, Fmt.money(int(need["have"])), Fmt.money(int(need["target"]))]
+					text = tr("MAP_NEED_AGENCY") % [name, Fmt.money(int(need["have"])), Fmt.money(int(need["target"]))]
 					bar.max_value = maxf(1.0, float(need["target"]))
 					bar.value = clampf(float(need["have"]), 0.0, bar.max_value)
-					bar.visible = true
+					show_bar = true
 				"rank1":
-					info.text = tr("MAP_NEED_RANK1") % [name, int(need["have"])] if int(need.get("have", 0)) > 0 else tr("MAP_NEED_RANK1_NONE") % name
+					text = tr("MAP_NEED_RANK1") % [name, int(need["have"])] if int(need.get("have", 0)) > 0 else tr("MAP_NEED_RANK1_NONE") % name
 				_:
-					info.text = tr("MAP_LOCKED") % name
+					text = tr("MAP_LOCKED") % name
 		elif e.get("viewing", false):
-			info.text = tr("MAP_HERE") % name
+			text = tr("MAP_HERE") % name
 		else:
-			info.text = tr("MAP_OPEN") % name
-			go_button.visible = id == picked   # 누른 연 동네만 [여기로 가기]
+			text = tr("MAP_OPEN") % name
+			show_go = true
+	info.text = text
+	bar.visible = show_bar
+	go_button.visible = show_go
+	bubble.visible = id != ""
+	_place_bubble()
+
+
+## 말풍선을 고른 씰 바로 옆에 (오른쪽, 캔버스 밖으로 나가면 왼쪽. 위아래는 씰 가운데에 맞추고 캔버스 안으로)
+func _place_bubble() -> void:
+	if bubble == null or not bubble.visible or not Feel.MAP_SEALS.has(picked):
+		return
+	bubble.size = Vector2.ZERO   # 내용 크기로
+	var k := _k()
+	var c: Vector2 = map.position + Feel.MAP_SEALS[picked] * k
+	var off := (Feel.MAP_SEAL_RADIUS + Feel.MAP_BUBBLE_GAP) * k
+	var m := Feel.MAP_BAND_MARGIN * _canvas_k
+	var bs := bubble.size
+	bubble_left = c.x + off + bs.x > size.x - m
+	bubble.position = Vector2(c.x - off - bs.x if bubble_left else c.x + off, clampf(c.y - bs.y / 2.0, m, maxf(m, size.y - m - bs.y)))
+	map.queue_redraw()
 
 
 func _draw_map() -> void:
@@ -247,6 +281,13 @@ func _draw_map() -> void:
 			elif id == "unknown":   # 구름 세 덩이
 				for o: Vector2 in [Vector2(-7, 2), Vector2(0, -3), Vector2(7, 2)]:
 					map.draw_circle(c + o, 6.0, Feel.COLOR_MAP_CLOUD)
+		if id == picked and bubble.visible:   # 말풍선 꼬리 (씰 끝 → 말풍선)
+			var sgn := -1.0 if bubble_left else 1.0
+			var top := (bubble.position.y - map.position.y) / k + Feel.MAP_BUBBLE_TAIL
+			var y := clampf(c.y, top, maxf(top, (bubble.position.y + bubble.size.y - map.position.y) / k - Feel.MAP_BUBBLE_TAIL))
+			var bx := c.x + sgn * (r + Feel.MAP_BUBBLE_GAP + 1.0)
+			map.draw_colored_polygon(PackedVector2Array([c + Vector2(sgn * (r + 1.0), 0.0), Vector2(bx, y - Feel.MAP_BUBBLE_TAIL), Vector2(bx, y + Feel.MAP_BUBBLE_TAIL)]),
+					Feel.COLOR_MAP_BUBBLE)
 		if e.get("viewing", false):   # 보는 동네: 씰 위 트럭
 			var here := _art(Feel.MAP_SEAL_DIR + "seal_here.png")
 			var hs := Feel.MAP_HERE_SIZE
@@ -289,10 +330,11 @@ func set_ui_scale(s: float) -> void:
 	_scale = s
 	if _top == null:
 		return
-	_band_style.set_corner_radius_all(int(roundf(Feel.PANEL_RADIUS * s)))
-	_band_style.set_content_margin_all(Feel.PANEL_PADDING * s * 0.6)
+	for st: StyleBoxFlat in [_band_style, _bubble_style]:
+		st.set_corner_radius_all(int(roundf(Feel.PANEL_RADIUS * s)))
+		st.set_content_margin_all(Feel.PANEL_PADDING * s * 0.6)
 	_top_box.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
-	_row.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP * s)))
+	_info_box.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
 	bar.custom_minimum_size.y = Feel.XP_BAR_HEIGHT * s
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", maxi(1, int(roundf(_font_sizes[c] * s))))
