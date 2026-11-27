@@ -14,6 +14,7 @@ var lap_route: String = ""     ## 이번 바퀴 노선 (바퀴 출발 때 route�
 var lap_chain: PackedByteArray = PackedByteArray()   ## [집 번호 − 1] = 1이면 연속 배송으로 앞 집에서 같이 배송 (그 집엔 안 섬). 비면 없음
 var lap_delay: float = 0.0     ## 돌발 상황으로 늦어지는 초 합 (장거리. 복귀 길 한가운데에서 섬)
 var wrap: String = ""          ## 입힌 랩핑 id (v8a, Wrap.wear). "" = 랩핑 없음
+var view_map: String = ""      ## v11 C25 이 트럭의 보이는 동네 id (그림만, Company.truck_view_map). "" = 돈 버는 동네. 트럭 0은 GameState.view_map
 
 # 통계 (강화 버튼을 눌러서 나온 결과만 센다)
 var success_count: int = 0

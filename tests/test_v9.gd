@@ -64,7 +64,7 @@ func _agency(trucks: int = 1) -> GameState:
 ## 지시서 "옮길 숫자" (C2) + C3 시뮬 숫자 (_reports/balance_v9.md)
 func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq(real_balance_dict()["version"], "0.48", "json 0.48 (v11 다듬기 1 할 일)")
+	check_eq(real_balance_dict()["version"], "0.49", "json 0.49 (v11 C26)")
 	check_eq(b.weekly_reward_hours, 6.0, "주간 보상 6시간치 (Q27-1)")
 	check_eq(b.setting_options["unload_speed"]["values"], PackedFloat64Array([0.05, 0.08, 0.12, 0.2, 0.3]), "상하차 속도 5~30% (Q27-3)")
 	check_eq(Upgrade.IDS.map(func(id): return b.depot_upgrades[id]["per_level"]), [0.02, 0.06, 1.0], "물류센터 효과 원래 세기 (Q30-1)")
@@ -235,7 +235,7 @@ func test_weekly_six_hours() -> void:
 
 ## 랩핑 5개: 튜토리얼 완료(퀘스트 X를 끝냄, X = json) → 업적 tutorial_done → 랩핑 rookie
 func test_rookie_wrap() -> void:
-	check_eq(Wrap.ids(b), ["stripe", "flame", "gold18", "bandage", "rookie"], "랩핑 5개")
+	check_eq(Wrap.ids(b), ["stripe", "flame", "gold18", "bandage", "rookie", "wrap_prototype"], "랩핑 6개 (v11 C26 wrap_prototype)")
 	check_eq([Wrap.price(b, "rookie"), Wrap.reward_of(b, "rookie"), Wrap.for_achievement(b, "tutorial_done")], [-1, "tutorial_done", "rookie"], "보상용")
 	var tut: Dictionary = Achievement.all(b).filter(func(a): return a["id"] == "tutorial_done")[0]
 	check_eq([tut["kind"], tut["target"]], ["quest_done", 1], "퀘스트 끝냄 업적")

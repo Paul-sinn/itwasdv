@@ -84,13 +84,17 @@ func _reach(s: GameState, kind: String, n: int, quest := "") -> void:
 				s.depot_upgrades = { "zone": n }
 		"quest_done":   # 그 퀘스트 바로 앞 차례 (n = 0) / 그 퀘스트를 끝낸 차례 (n = 1)
 			s.quest_index = Quest.index_of(b, quest) + n
+		"proto_set":   # v11 C26 내 트럭 부품 전부 프로토타입 (n = 1)
+			if n > 0:
+				for p in Setting.part_ids(b):
+					s.truck(0).part(p)["grade"] = Setting.max_grade(b)
 
 
 ## 랩핑: json 순서, 값·보상, 사기(돈·한 번만·보상용은 못 삼), 입히기(가진 것만, "" = 벗김, 없는 트럭)
 func test_wraps() -> void:
-	check_eq(Wrap.ids(b), ["stripe", "flame", "gold18", "bandage", "rookie"], "랩핑 5개 (json 순서, v9 rookie)")
-	check_eq(Wrap.ids(b).map(func(id): return Wrap.price(b, id)), [8000000, 30000000, -1, -1, -1], "값 (보상용 −1, v8a C4)")
-	check_eq(Wrap.ids(b).map(func(id): return Wrap.reward_of(b, id)), ["", "", "star_18", "first_destroy", "tutorial_done"], "보상 업적")
+	check_eq(Wrap.ids(b), ["stripe", "flame", "gold18", "bandage", "rookie", "wrap_prototype"], "랩핑 6개 (json 순서, v9 rookie, v11 C26 wrap_prototype)")
+	check_eq(Wrap.ids(b).map(func(id): return Wrap.price(b, id)), [8000000, 30000000, -1, -1, -1, -1], "값 (보상용 −1, v8a C4)")
+	check_eq(Wrap.ids(b).map(func(id): return Wrap.reward_of(b, id)), ["", "", "star_18", "first_destroy", "tutorial_done", "proto_set"], "보상 업적")
 	check_eq([Wrap.price(b, "nope"), Wrap.reward_of(b, "nope")], [-1, ""], "모르는 id")
 	var s := GameState.new_game()
 	s.money = 7999999
@@ -114,7 +118,7 @@ func test_wraps() -> void:
 
 ## 업적 20개 조건마다: 목표 −1이면 안 됨, 목표면 달성 + 알림 { achievement, id, wrap }. 한 번만
 func test_each_achievement() -> void:
-	check_eq(Achievement.all(b).size(), 26, "업적 26개 (v9: 첫 3시간용 6개)")
+	check_eq(Achievement.all(b).size(), 27, "업적 27개 (v9: 첫 3시간용 6개, v11 C26 proto_set)")
 	var kinds := {}
 	for a in Achievement.all(b):
 		kinds[a["kind"]] = true
@@ -292,7 +296,7 @@ func test_flow_and_old_progress() -> void:
 ## 숫자 검사: 랩핑·업적 목록
 func test_validation() -> void:
 	var cases := [
-		[func(d): d["wraps"].append({ "id": "stripe", "price": 5 }), "wraps[5].id = stripe"],
+		[func(d): d["wraps"].append({ "id": "stripe", "price": 5 }), "wraps[6].id = stripe"],
 		[func(d): d["wraps"][0]["achievement"] = "star_18", "wraps[0]: price(구매용)와 achievement(보상용) 중 하나만"],
 		[func(d): d["wraps"][1].erase("price"), "wraps[1]: price(구매용)와 achievement(보상용) 중 하나만"],
 		[func(d): d["wraps"][2]["achievement"] = "star_99", "wraps[2].achievement = star_99"],

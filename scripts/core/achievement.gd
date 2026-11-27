@@ -7,6 +7,7 @@ extends RefCounted
 const Balance = preload("res://scripts/core/balance.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Quest = preload("res://scripts/core/quest.gd")
+const Setting = preload("res://scripts/core/setting.gd")
 const Stats = preload("res://scripts/core/stats.gd")
 const Wrap = preload("res://scripts/core/wrap.gd")
 
@@ -55,6 +56,9 @@ static func _value(b, state: GameState, a: Dictionary) -> int:
 			return state.junk_triples.size()
 		"rank_first":
 			return 1 if state.rank_first_done else 0
+		"proto_set":   # v11 C26 한 트럭(보조 트럭도)의 부품이 전부 프로토타입 (최고 등급) → 보상 랩핑 wrap_prototype
+			var top := Setting.max_grade(b)
+			return 1 if state.trucks.any(func(t): return Setting.part_ids(b).all(func(p): return t.part(p)["grade"] >= top)) else 0
 		"quest_done":   # 퀘스트 목록에서 그 퀘스트가 지금 차례보다 앞이면 끝낸 것
 			var at := Quest.index_of(b, a["quest"])
 			return 1 if at >= 0 and at < state.quest_index else 0
