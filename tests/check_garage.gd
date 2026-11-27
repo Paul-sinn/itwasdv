@@ -391,13 +391,15 @@ func _success_then_drive() -> void:
 	var text_ok: bool = t.star > star0 and p.engine._speed.text == tr("GARAGE_SPEED_FROM") % Road.mult_text(pv["mult_now"]) \
 			and p.engine._speed_next.text == tr("DRIVE_SPEED") % Road.mult_text(pv["mult_next"]) and p.engine._bar.star == t.star
 	var pops0: int = town.speed_pops
+	var tw0: Variant = town._speed_label.get_meta(&"pop_tween") if town._speed_label.has_meta(&"pop_tween") else null
 	_click(m.back_button.get_global_rect().get_center())   # 가게 → 마을
 	await _frames(2)
 	var at_village: int = town.speed_pops
 	_click(m.back_button.get_global_rect().get_center())   # 마을 → 운전
 	await _frames(2)
 	var at_drive: int = town.speed_pops
-	var popped: bool = town._speed_label.scale.x > 1.0
+	# 튐이 시작됐나 = 새 커지기 트윈 (scale을 한 순간에 재면 TRANS_BACK이 1 아래로 내려가는 때에 걸려 프레임이 느린 PC에서 흔들림)
+	var popped: bool = town._speed_label.has_meta(&"pop_tween") and town._speed_label.get_meta(&"pop_tween") != tw0
 	_click(m.to_village_button.get_global_rect().get_center())
 	await _frames(2)
 	_click(m.back_button.get_global_rect().get_center())

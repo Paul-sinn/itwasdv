@@ -126,7 +126,7 @@ func _run() -> void:
 		await process_frame
 		lit = lit or m.town._speed_label.modulate != Color.WHITE
 	var boosted: String = m.town._speed_label.text
-	_check(plain == "×3.00" and boosted == "×6.00", "+20 '%s' → 오버부스트 바퀴 '%s' (기대 ×3.00 → ×6.00)" % [plain, boosted])
+	_check(plain == tr("DRIVE_SPEED_HUD") % "3.00" and boosted == tr("DRIVE_SPEED_HUD") % "6.00", "+20 '%s' → 오버부스트 바퀴 '%s' (기대 속도 ×3.00 → ×6.00)" % [plain, boosted])   # v11 U49 "속도 ×N"
 	_check(lit, "오버부스트 바퀴인데 배수 글자가 안 반짝임")
 	s.truck(0).boost_lap = false
 	await _frames(2)
@@ -490,7 +490,7 @@ func _any_exists(paths: Array) -> bool:
 
 func _speed_text(where: String) -> void:
 	await _frames(2)
-	var want: String = "×" + Road.mult_text(Trip.speed_mult(m.balance, m.state, m.town.view_truck))
+	var want: String = tr("DRIVE_SPEED_HUD") % Road.mult_text(Trip.speed_mult(m.balance, m.state, m.town.view_truck))   # v11 U49 "속도 ×N" (위 "×N배"와 헷갈리지 않게)
 	_check(m.town._speed_label.is_visible_in_tree() and m.town._speed_label.text == want,
 			"%s 배수 글자 '%s' (기대 '%s', 보임 %s)" % [where, m.town._speed_label.text, want, m.town._speed_label.is_visible_in_tree()])
 

@@ -178,7 +178,7 @@ func _small_window() -> void:
 	_check(m.canvas_scale == 1 and m.stage.size == Feel.SMALL_CANVAS, "작은 창 캔버스 %s × %d" % [m.stage.size, m.canvas_scale])
 	_check(not m.panel.visible and not m.small_button.visible and not m.settings_button.visible and not m.to_village_button.visible, "작은 창에 큰 화면 버튼·건물 화면이 보임")
 	_check(town._money_label.is_visible_in_tree() and win.encloses(town._money_label.get_global_rect()), "작은 창 돈이 창 안에 안 보임")
-	_check(town._speed_label.is_visible_in_tree() and town._speed_label.text == "×1.00" and win.encloses(town._speed_label.get_global_rect()),
+	_check(town._speed_label.is_visible_in_tree() and town._speed_label.text == tr("DRIVE_SPEED_HUD") % "1.00" and win.encloses(town._speed_label.get_global_rect()),
 			"속도 배수 자리 '%s'가 창 안에 안 보임" % town._speed_label.text)
 	_check(not town._quest_label.is_visible_in_tree() and not town._star_label.is_visible_in_tree() and not town._hourly_label.is_visible_in_tree(),
 			"작은 창에 돈·배수·아이콘 밖의 글자가 보임")
