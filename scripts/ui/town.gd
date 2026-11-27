@@ -491,6 +491,7 @@ var _hook_top: Label          ## U40 트럭 위 "+3 → +4" / "그대로 +3" (U4
 var mult_pop: Label            ## v11 U45·U49 화면 가운데 위 큰 줄 "×7.7배 → ×8.1배" (오르면 뒤 배수가 드르륵, 내려가면 회색)
 var hourly_pop: Label          ## U49 그 아래 "시간당 115만원 ▲ +4만원" (내려가면 회색 "▼ −N")
 var powers_shown: Array[String] = []   ## U45 띄운 팝업 (다 올라간 뒤 두 줄 "큰 줄\n아래 줄". 확인용)
+var star_tag: Label           ## v11 U51 작은 창 트럭 옆 "+N" (보는 트럭, 구간 색, 어두운 외곽선)
 var tier_label: Label         ## v11 U46 구간을 처음 넘은 뒤 그 트럭이 보이는 운전 화면에서 "+10 달성" (구간 색)
 var tiers_shown: Array[String] = []    ## U46 띄운 "+N 달성" (확인용)
 var passes_shown: Array[String] = []   ## v11 U48 띄운 "○○ 추월! N위" (같은 글 자리, 확인용)
@@ -616,6 +617,11 @@ func _ready() -> void:
 	mult_pop = make_label(Feel.MULT_POP_FONT_SIZE, Feel.COLOR_STAR)
 	hourly_pop = make_label(Feel.HOURLY_POP_FONT_SIZE, Feel.COLOR_TEXT)
 	tier_label = make_label(Feel.TIER_FONT_SIZE, Feel.COLOR_STAR)
+	star_tag = make_label(Feel.SMALL_STAR_FONT_SIZE, Color.WHITE)   # U51
+	star_tag.add_theme_color_override("font_outline_color", Feel.COLOR_SMALL_STAR_OUTLINE)
+	star_tag.add_theme_constant_override("outline_size", Feel.SMALL_STAR_OUTLINE)
+	star_tag.visible = false
+	add_child(star_tag)
 	for l: Label in [mult_pop, hourly_pop, tier_label]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.visible = false
@@ -732,6 +738,8 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	_set_font(_hook_top, Feel.HOOK_FONT_SIZE)
 	_set_font(mult_pop, Feel.MULT_POP_FONT_SIZE)
 	_set_font(hourly_pop, Feel.HOURLY_POP_FONT_SIZE)
+	_set_font(star_tag, Feel.SMALL_STAR_FONT_SIZE)
+	star_tag.add_theme_constant_override("outline_size", maxi(1, roundi(Feel.SMALL_STAR_OUTLINE * text_scale)))
 	_set_font(tier_label, Feel.TIER_FONT_SIZE)
 	for l in [_hook_top, mult_pop, hourly_pop, tier_label]:   # U40·U45·U46 그림 위에서 읽히게 어두운 바탕
 		var bg := StyleBoxFlat.new()
@@ -791,6 +799,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	if not _hook.is_empty() and (kind == "small" or kind == "drive") and view_truck == _hook["truck"]:   # U40
 		_show_hook()
 	_place_hook()
+	_place_star_tag()
 	if not _tier_pend.is_empty() and (kind == "small" or kind == "drive") and view_truck == _tier_pend["truck"]:   # U46
 		_show_tier()
 	_place_tier()
@@ -831,6 +840,7 @@ func _apply_visibility() -> void:
 	mult_pop.visible = _power_left > 0.0 and not small   # U45 큰 화면 (운전·마을·가게)
 	hourly_pop.visible = mult_pop.visible and hourly_pop.text != ""
 	tier_label.visible = _tier_left > 0.0 and (small or drive)   # U46
+	star_tag.visible = small   # U51
 	_tab_row.visible = drive and trucks.size() > 1
 	var icons := small or drive or view == "village"
 	letter_button.visible = _letter and icons
@@ -1046,6 +1056,11 @@ func set_truck_stars(stars: Array) -> void:
 		trucks[i].tier = Power.tier(stars[i])
 	if side:
 		side.aura_tier = Power.tier(stars[view_truck]) if view_truck < stars.size() else 0
+	var tag := "+%d" % int(stars[view_truck]) if view_truck < stars.size() else ""   # U51 작은 창 "+N"
+	if star_tag.text != tag:
+		star_tag.text = tag
+		star_tag.add_theme_color_override("font_color", Power.tier_color(Power.tier(int(stars[view_truck]))) if tag != "" else Color.WHITE)
+		_place_star_tag()
 	if stars == tab_stars:
 		return
 	tab_stars = stars.duplicate()
@@ -1410,6 +1425,13 @@ func _show_hook() -> void:
 
 
 ## U40 글자 자리: 보이는 트럭 가운데 위 (HOOK_LIFT칸 위)
+## U51 작은 창 "+N": 트럭 오른쪽, 트럭 몸 가운데 높이
+func _place_star_tag() -> void:
+	var r := _truck_rect()
+	star_tag.reset_size()
+	star_tag.position = (to_view(Vector2(r.end.x + Feel.SMALL_STAR_GAP, r.get_center().y)) - Vector2(0.0, star_tag.size.y / 2.0)).round()
+
+
 func _place_hook() -> void:
 	var r := _truck_rect()
 	var mid := to_view(Vector2(r.get_center().x, r.position.y - Feel.HOOK_LIFT))

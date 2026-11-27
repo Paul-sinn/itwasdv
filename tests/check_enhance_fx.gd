@@ -8,6 +8,7 @@
 ## ⑥ 여러 번 (씨앗 없이) 결과가 계산 결과와 늘 같음, 한 번 누를 때 돈·단계가 한 프레임에서만 바뀜
 ## ⑦ +0~+9는 결과가 뜨자마자 [강화]를 다시 누를 수 있음 (계기판이 다시 시작)
 ## ⑧ 계기판은 큰 화면 왼쪽 그림 안, U49 팝업은 계기판이 사라진 뒤
+## ⑨ U51 작은 창 트럭 오른쪽에 "+N" (구간 색, 어두운 외곽선, 창 안), 단계가 바뀌면 글·색도. 큰 화면엔 없음
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -19,6 +20,7 @@ const Enhance = preload("res://scripts/core/enhance.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Gauge = preload("res://scripts/ui/gauge.gd")
+const Power = preload("res://scripts/ui/power.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
@@ -78,6 +80,8 @@ func _run() -> void:
 	_report("⑦ +0~+9는 결과가 뜨자마자 [강화]를 다시 누를 수 있음")
 	await _place()
 	_report("⑧ 계기판은 큰 화면 왼쪽 그림 안, U49 팝업은 계기판이 사라진 뒤")
+	await _small_tag()
+	_report("⑨ U51 작은 창 트럭 오른쪽 '+N' (구간 색·어두운 외곽선·창 안), 단계가 바뀌면 글·색도, 큰 화면엔 없음")
 
 	Engine.time_scale = 1.0
 	Save.delete_file(TEST_SAVE)
@@ -316,6 +320,35 @@ func _place() -> void:
 		n += 1
 	await _frames(3)
 	_check(not early and m.town.powers_shown.size() == n0 + 1, "U49 팝업: 계기판 중에 뜸 %s, 뒤에 %d개" % [early, m.town.powers_shown.size() - n0])
+
+
+# ---------------- ⑨ U51 ----------------
+
+func _small_tag() -> void:
+	var town = m.town
+	var t = m.state.truck(0)
+	await Walk.to_drive(self, m)
+	if m.view == m.View.VILLAGE:
+		Walk.click(self, m.back_button.get_global_rect().get_center())
+	await _frames(3)
+	_check(not town.star_tag.is_visible_in_tree(), "큰 화면에 작은 창 '+N'이 보임")
+	m.screen.enter_small()
+	root.size = Feel.BACK_SMALL_CANVAS * m.screen.small_scale
+	await _frames(4)
+	for star: int in [3, 12, 20]:
+		t.star = star
+		await _frames(3)
+		var tag: Label = town.star_tag
+		var tr_view: Vector2 = town.to_view(town._truck_rect().end)
+		var tr_mid: Vector2 = town.to_view(town._truck_rect().get_center())
+		var r := tag.get_global_rect()
+		_check(tag.is_visible_in_tree() and tag.text == "+%d" % star and tag.get_theme_color("font_color") == Power.tier_color(Power.tier(star))
+				and tag.get_theme_constant("outline_size") > 0 and r.position.x >= tr_view.x - 1.0 and absf(r.get_center().y - tr_mid.y) <= r.size.y
+				and Rect2(Vector2.ZERO, Vector2(root.size)).encloses(r),
+				"작은 창 +%d: '%s' 보임 %s 색 %s 자리 %s (트럭 오른쪽 끝 %s, 창 %s)" % [star, tag.text, tag.is_visible_in_tree(), tag.get_theme_color("font_color"), r, tr_view, root.size])
+	m.screen.enter_full()
+	root.size = BIG_SIZE
+	await _frames(3)
 
 
 # ---------------- 공통 ----------------
