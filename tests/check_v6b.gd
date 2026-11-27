@@ -375,6 +375,7 @@ func _u2(b: Balance) -> void:
 	m.state.money = Economy.enhance_cost(b, t.star, m.state) * 100
 
 	# ① [방문] 칸 잠김 글 → 강화 버튼을 눌러 +10 → 주간 예고 전화 (마을 전화 아이콘, 첫 손님 = 명장). 창은 아직 안 뜸
+	m.phone_seen = true   # v11 U41 큰 화면 전화 아이콘은 첫 전화·명함 뒤부터 → 급송 전화를 받아 본 것으로 (잠긴 [방문] 칸을 열어 보려고)
 	await Walk.open_phone(self, m)
 	await _frames(2)
 	var locked_text: String = vt._locked.text

@@ -132,6 +132,7 @@ const INCIDENT_KEYS := { "flat": "NOTICE_INCIDENT_FLAT", "drowsy": "NOTICE_INCID
 const HINT_SECTION := "first_run"
 const HINT_KEY := "building_hint_seen"
 const MAP_HINT_KEY := "map_hint_seen"   ## v11 U28 지도 처음 말풍선을 봤나 (같은 [first_run] 묶음)
+const PHONE_SEEN_KEY := "phone_seen"   ## v11 U41 전화 아이콘을 연 적 있나 (첫 전화·명함 → 그 뒤 큰 화면엔 늘. 같은 [first_run] 묶음)
 const GUIDE_VILLAGE_KEY := "guide_village_seen"   ## v11 U19 처음 안내 "마을로 가기"를 했나 (같은 [first_run] 묶음)
 ## v11 U19 처음 10분 안내 차례 [지시서]: 첫 배달 → 마을로 가기 → 정비소 첫 강화 → 튜닝숍 첫 세팅 → 물류센터 능력치.
 ## 단계 → 끝났나 볼 할 일 종류 (Quest.value_of ≥ 1. 마을은 설정 파일 깃발)
@@ -182,6 +183,11 @@ var npc_dialog: NpcDialog    ## NPC 대화 창 (편지봉투를 누르면 큰 �
 var minigame: MinigameDialog ## v11 U17 미니게임 창 (짐 싣기·지름길·복권, 큰 화면 가운데)
 var ending: EndingDialog     ## v11 U19 1장 엔딩 창 (큰 화면 가운데)
 var guide: Guide             ## v11 U19 처음 10분 안내 (큰 화면 위, 클릭은 그대로 아래로)
+var phone_seen := false      ## v11 U41 전화가 울렸거나 명함 알림이 뜬 적 있나 (설정 파일)
+var unlocks := {}            ## v11 U41 지난 프레임에 열려 있던 것 { "map", "box", "phone", "dot" } (처음 프레임은 그대로 보임, 그 뒤 새로 열리면 톡)
+var _pop_wait := {}          ## U41 새로 열렸는데 아직 화면에 안 보여 톡을 기다리는 것
+var unlock_pops: Array[String] = []   ## U41 톡 튀며 나타난 것 (확인용)
+var _shop_from: View = View.VILLAGE   ## v11 U42 가게 [뒤로]·Esc로 갈 곳 (View.VILLAGE, "다음 강화" 줄로 왔으면 View.DRIVE). open_building이 마을로 되돌림
 var guide_village := false   ## 처음 안내 "마을로 가기"를 했나 (마을 화면을 한 번 보면 true, 설정 파일)
 var persona: PersonaDialog   ## v11 U21 디버그 F7 "페르소나로 시작" 창 (큰 화면 가운데)
 var odds: OddsDialog         ## v11 U22 세팅 [?] 확률 창 (큰 화면 가운데)
@@ -251,6 +257,7 @@ func _ready() -> void:
 	tutorial_seen = _tutorial_done()
 	hint_seen = ScreenMode.load_value(HINT_SECTION, HINT_KEY, false) == true
 	guide_village = ScreenMode.load_value(HINT_SECTION, GUIDE_VILLAGE_KEY, false) == true
+	phone_seen = ScreenMode.load_value(HINT_SECTION, PHONE_SEEN_KEY, false) == true
 
 	# 창: 작은 세로 창 ↔ 큰 가로 화면 (화면 없는 테스트는 값만)
 	screen = ScreenMode.new()
@@ -326,7 +333,7 @@ func _ready() -> void:
 	small_button = _top_button("SMALL_ESC", func(): screen.enter_small())
 	settings_button = _top_button("SETTINGS", func(): close_settings() if settings.visible else open_settings())
 	to_village_button = _top_button("DRIVE_TO_VILLAGE", func(): show_view(View.VILLAGE))
-	back_button = _top_button("VIEW_BACK", func(): show_view(View.VILLAGE if view == View.SHOP else View.DRIVE))
+	back_button = _top_button("VIEW_BACK", func(): show_view(_shop_from if view == View.SHOP else View.DRIVE))   # U42 줄로 왔으면 [뒤로] 한 번에 운전 화면
 	route_button = _top_button("MINIGAME_ROUTE_OPEN", _open_route)
 	map_button = _top_button("MAP_BUTTON", _open_map)
 	route_button.visible = false
@@ -502,7 +509,7 @@ func _layout() -> void:
 	small_button.visible = full
 	settings_button.visible = full
 	to_village_button.visible = full and view == View.DRIVE
-	map_button.visible = full and view != View.SHOP   # U28 운전·마을 (작은 창 없음)
+	map_button.visible = full and view != View.SHOP and map_unlocked()   # U28 운전·마을 (작은 창 없음), U41 갈 동네가 2개 이상이거나 할 일이 지도 차례부터
 	back_button.visible = full and view != View.DRIVE
 	if not full:
 		settings.visible = false
@@ -625,10 +632,11 @@ func _process(delta: float) -> void:
 	var nb := Enhance.block_reason(state, balance, v)   # v11 U39 보는 트럭의 다음 강화 (비용 + 보험료, 막힌 까닭은 계산 쪽 그대로)
 	town.set_next_enhance(NEXT_KINDS[nb], vt.star, 0 if nb == Enhance.Block.MAX_STAR else Economy.enhance_cost(balance, vt.star, state) + Enhance.insure_fee(state, balance, v),
 			state.money)
-	town.set_fuel_due(state.fuel_due)
+	town.set_fuel_due(state.fuel_due if Trip.laps_to_fuel(balance, state) == 1 or state.fuel_debt > 0 else 0)   # U41 다음 바퀴가 주유이거나 외상일 때만
 	var buff := Minigame.load_buff(state)   # v11 U17 짐 싣기 보너스 남은 바퀴
 	town.set_load_buff(buff["laps"], buff["bonus"])
-	town.set_point_dot(Ability.points_left(state) > 0)
+	_check_unlocks()
+	town.set_point_dot(Ability.points_left(state) > 0 and unlocks["dot"])   # U41 안내가 능력치 단계에 온 뒤부터
 	var long_ring: bool = LongJob.ringing(state) and not Rush.is_ringing(state)   # U25 의뢰 벨 (급송 벨이 먼저)
 	town.set_rush(Rush.is_ringing(state) or long_ring, LongJob.ring_left(state, balance) / balance.long_ring_seconds if long_ring
 			else state.rush_ring / balance.rush_ring_seconds, Rush.parcels_left(state))
@@ -1445,12 +1453,48 @@ func _open_ending(k := 0) -> void:
 		screen.enter_full()
 
 
-## 지금 안내 단계 ("" = 다 했거나 설정에서 끔)
+## v11 U41 처음엔 숨겼다가 열리면 보이는 것: 지도 = 갈 동네 2개 이상 (Company.map_list) 또는 할 일이 지도 차례 또는 연 적 있음 (튜토리얼 map_open이 안 막히게)
+func map_unlocked() -> bool:
+	return Company.map_list(state, balance).filter(func(e): return e["unlocked"]).size() >= 2 or state.map_opened \
+			or Quest.current(balance, state).get("id", "") == "map_open"
+
+
+## U41 지금 열린 것: 지도·보관함 (첫 상자 뒤)·전화 (첫 전화·명함 뒤)·레벨 옆 점 (안내가 능력치 단계 뒤, 안내를 껐으면 늘).
+## 지난 프레임에 닫혀 있다 열린 것은 처음 보일 때 한 번 톡 (움직임 줄이기면 그냥). 켜자마자(첫 프레임) 열려 있던 것은 톡 없이
+func _check_unlocks() -> void:
+	if town.phone_alert() and not phone_seen:   # 지금 벨·예고 전화·새 명함 → 그 뒤로 전화 아이콘은 늘
+		phone_seen = true
+		ScreenMode.save_value(HINT_SECTION, PHONE_SEEN_KEY, true)
+	var st := guide_step()
+	var now := {
+		"map": map_unlocked(),
+		"box": Box.count(state).values().reduce(func(a, c): return a + c, 0) > 0 or state.boxes_opened > 0 or state.box_first > 0,
+		"phone": phone_seen or not state.visit_cards.is_empty() or state.visit_weekday >= 0 or state.visit_status != "" or state.long_jobs > 0,
+		"dot": st == "" or GUIDE_STEPS.keys().find(st) >= GUIDE_STEPS.keys().find("ability"),
+	}
+	for k: String in now:
+		if now[k] and unlocks.has(k) and not unlocks[k]:
+			_pop_wait[k] = true
+	var map_changed: bool = unlocks.get("map", now["map"]) != now["map"]
+	unlocks = now
+	town.set_unlocks(now["box"], now["phone"])
+	if map_changed:
+		_layout()
+	for k: String in _pop_wait.keys():
+		var c: Control = { "map": map_button, "box": town.box_button, "phone": town.rush_button, "dot": town.point_dot }[k]
+		if c.is_visible_in_tree() and is_full():   # 새로 나타나는 곳은 큰 화면 (작은 창 전화·상자 아이콘은 예전부터 울릴 때·있을 때만 보임)
+			_pop_wait.erase(k)
+			unlock_pops.append(k)
+			if not Prefs.get_value("ui/reduce_motion"):
+				town.pop(c)
+
+
+## 지금 안내 단계 ("" = 다 했거나 설정에서 끔). U41: "마을로 가기"는 강화를 했으면 한 것으로 (U39 줄로 마을을 안 거쳐도 다음 안내로)
 func guide_step() -> String:
 	if not Prefs.get_value("ui/guide"):
 		return ""
 	for st: String in GUIDE_STEPS:
-		var done: bool = guide_village if st == "village" else Quest.value_of(state, { "kind": GUIDE_STEPS[st] }) >= 1
+		var done: bool = (guide_village or state.truck(TRUCK).star >= 1) if st == "village" else Quest.value_of(state, { "kind": GUIDE_STEPS[st] }) >= 1
 		if not done:
 			return st
 	return ""
@@ -1460,8 +1504,10 @@ func guide_step() -> String:
 func guide_control(st: String) -> Control:
 	var shop := { "enhance": "car_center", "setting": "tuning", "ability": "depot" }
 	match view:
-		View.DRIVE:
-			return null if st == "parcel" else to_village_button
+		View.DRIVE:   # U41 강화는 "다음 강화" 줄 (돈이 찼을 때만), 마을로 가기는 강화 돈이 될 때까지 말풍선 없음
+			if st == "enhance":
+				return town.next_line if town.next_line.kind == "ready" else null
+			return null if st == "parcel" or st == "village" else to_village_button
 		View.SHOP:
 			if not shop.has(st) or panel.building != shop[st]:
 				return back_button
@@ -1482,6 +1528,8 @@ func _show_guide() -> void:
 		guide_village = true
 		ScreenMode.save_value(HINT_SECTION, GUIDE_VILLAGE_KEY, true)
 	var st := guide_step()
+	if st in ["village", "setting", "ability"] and town.next_line.kind == "ready":   # U41 6·7: "강화 가능!"이면 안내는 강화가 먼저
+		st = "enhance"
 	var busy := not is_full() or (view == View.SHOP and panel.intro) or [ask, popup, map_dialog, box_dialog, ending, persona, odds, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
 	var r := Rect2()
 	if st != "" and not busy:
@@ -1496,7 +1544,8 @@ func _show_guide() -> void:
 			if c != null and c.is_visible_in_tree():
 				r = c.get_global_rect()
 	guide.size = get_viewport_rect().size
-	guide.point(st, r, tr("GUIDE_%s" % st.to_upper()) if st != "" else "", Feel.GARAGE_SCALE * _ui_scale)
+	var text := tr("GUIDE_NEXT" if st == "enhance" and view == View.DRIVE else "GUIDE_%s" % st.to_upper()) if st != "" else ""   # U41 줄을 가리킬 때
+	guide.point(st, r, text, Feel.GARAGE_SCALE * _ui_scale, view == View.DRIVE and st == "enhance")   # U41 줄 아래에 (위의 왼쪽 위 글을 안 가림)
 
 
 ## 지금 현지 시각 = 현지 시각을 1970-01-01 0시(현지)부터 센 초 (Master가 요일·주를 셈). 확인 스크립트는 now_local_override
@@ -1862,7 +1911,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				w.visible = false
 				return
 		match view:
-			View.SHOP: show_view(View.VILLAGE)
+			View.SHOP: show_view(_shop_from)
 			View.VILLAGE: show_view(View.DRIVE)
 			_: screen.enter_small()
 		return
@@ -1889,6 +1938,7 @@ func _screen_pos(p: Vector2) -> Vector2i:
 
 ## 큰 화면 그 가게로 ("car_center" / "tuning" / "wrap" / "depot" / "office"). 마지막에 본 탭으로. 작은 창이면 큰 화면으로
 func open_building(id: String) -> void:
+	_shop_from = View.VILLAGE
 	panel.talk_args = _garage_talk()
 	panel.show_building(id)
 	view = View.SHOP
@@ -1923,10 +1973,10 @@ func _garage_talk() -> Dictionary:
 func _go_enhance() -> void:
 	var i := town.view_truck
 	open_building("car_center")
+	_shop_from = View.DRIVE   # U42 [뒤로] 한 번이면 운전 화면
 	panel.pick_truck(i)
 	panel.show_tab("enhance")
-	if not panel.skip_button.visible:
-		panel.skip_talk()
+	panel.open_now()   # U42 잡담 한 줄은 대화창에 둔 채 메뉴 판이 바로 (처음 사장 설명 묶음이면 그대로)
 
 
 ## U34 [사장에게 다시 듣기] → 설명 묶음 처음부터

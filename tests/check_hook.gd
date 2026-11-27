@@ -7,6 +7,12 @@
 ## ⑤ 강화 성공 → 운전 화면으로 돌아오면 트럭 위 "+0 → +1" + "시간당 +N원 (+N%)" (누르기 전 preview 값) + 치고 나감, 3초 뒤 사라짐.
 ##    가게에서 두 번 성공이면 "+0 → +2" (시간당은 더함), 실패(유지)는 "그대로 +N"만 (가속 없음), 퍼짐은 글자 없음, 움직임 줄이기면 글만
 ## ⑥ en 글에 한글·키 없음
+## U41 고른 것 (1~7) + U42:
+## ⑦ 기름값 줄은 다음 바퀴가 주유이거나 외상일 때만, 레벨 옆 점은 안내가 능력치 단계부터, [지도]는 갈 동네 2개 이상·할 일 지도 차례부터, 보관함은 첫 상자 뒤,
+##    전화는 첫 전화·명함 뒤. 새로 열리면 처음 보일 때 한 번 톡 (unlock_pops), 켜자마자 열려 있던 것은 톡 없음
+## ⑧ 안내 말풍선: 마을로 가기 단계는 첫 강화 돈이 될 때까지 없음 → 돈이 차면 "다음 강화" 줄을 가리킴 (GUIDE_NEXT), 세팅 단계여도 "강화 가능!"이면 강화가 먼저
+## ⑨ U42 줄 클릭 → 정비소 판이 바로 (잡담 한 줄은 대화창에 그대로), [강화]까지 사람 클릭 2번, [뒤로] 한 번 → 운전 화면 (마을에서 걸어 들어오면 [뒤로] → 마을),
+##    왼쪽 위 "+N"이 가장 크게 (배수 글자의 2배쯤), 돈이 그다음, 글 뒤 어두운 판이 왼쪽 위 글을 다 감쌈
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -62,6 +68,12 @@ func _run() -> void:
 	_report("② 돈이 차면 '강화 가능!'·금색·깜빡 (움직임 줄이기면 색만), 스페어 없으면 '스페어 필요', 최고 단계면 숨김")
 	await _click_line()
 	_report("③ 줄 사람 클릭 → 정비소 [강화] (처음 사장 설명 → 다음부턴 바로 메뉴 판), [강화]까지 클릭 2번")
+	await _unlock()
+	_report("⑦ U41 기름값 줄·레벨 옆 점·[지도]·보관함·전화: 열릴 때만 보임 + 처음 보일 때 톡, 켜자마자 열린 것은 톡 없음")
+	await _guide()
+	_report("⑧ U41 안내: 마을로 가기는 강화 돈이 될 때까지 없음 → 다음 강화 줄을 가리킴, 세팅 단계여도 강화 가능이면 강화 먼저")
+	await _u42()
+	_report("⑨ U42 줄 → 판이 바로 (잡담 그대로)·[강화]까지 2번·[뒤로] 한 번 → 운전 화면 (마을로 들어오면 마을), '+N' 가장 크게·돈 그다음·어두운 판")
 	await _helper()
 	_report("④ 2호차 탭이면 2호차의 다음 강화, 줄 클릭 → 정비소 2호차")
 	await _hook()
@@ -170,8 +182,8 @@ func _click_line() -> void:
 		p._open_tween.custom_step(1.0)
 	await _frames(1)
 	var btn: Button = p.engine._enhance_button
-	_check(m.view == m.View.SHOP and not p.intro and p.current_tab() == "enhance" and btn.is_visible_in_tree() and not btn.disabled,
-			"두 번째 줄 클릭 → 잡담 %s 탭 %s [강화] %s/%s" % [p.intro, p.current_tab(), btn.is_visible_in_tree(), btn.disabled])
+	_check(m.view == m.View.SHOP and not p.intro and p._talk_key.begins_with("SHOP_TALK_") and p.current_tab() == "enhance" and btn.is_visible_in_tree() and not btn.disabled,
+			"두 번째 줄 클릭 → 잡담 중 %s 대화 '%s' 탭 %s [강화] %s/%s" % [p.intro, p._talk_key, p.current_tab(), btn.is_visible_in_tree(), btn.disabled])
 	var star0: int = m.state.truck(0).star
 	m.suspense_scale = 0.05
 	_seed_for(Enhance.Result.SUCCESS, star0)
@@ -179,6 +191,176 @@ func _click_line() -> void:
 	await _until_done()
 	_check(m.state.truck(0).star == star0 + 1, "[강화] 클릭 (2번째 클릭)으로 강화가 안 됨: +%d → +%d" % [star0, m.state.truck(0).star])
 	m.town.clear_hook()
+	await _drive()
+	m.state.truck(0).star = 0
+
+
+# ---------------- ⑦ U41 ----------------
+
+func _unlock() -> void:
+	var s = m.state
+	var b = m.balance
+	var town = m.town
+	await _drive()
+	# 1 기름값 줄
+	s.fuel_due = 5000
+	s.fuel_debt = 0
+	s.fuel_laps = 0
+	await _frames(2)
+	var hide_fuel: bool = Trip.laps_to_fuel(b, s) != 1 and not town._fuel_label.is_visible_in_tree()
+	s.fuel_laps = b.fuel_every_laps - 1
+	await _frames(2)
+	var show_lap: bool = Trip.laps_to_fuel(b, s) == 1 and town._fuel_label.is_visible_in_tree() and town._fuel_label.text.contains("5,000")
+	s.fuel_laps = 0
+	s.fuel_debt = 2000
+	await _frames(2)
+	_check(hide_fuel and show_lap and town._fuel_label.is_visible_in_tree(), "기름값 줄: 주유 아닌 바퀴 숨김 %s, 주유 바퀴 %s, 외상 %s" % [hide_fuel, show_lap, town._fuel_label.is_visible_in_tree()])
+	s.fuel_debt = 0
+	s.fuel_due = 0
+	# 처음 상태: 지도 (할 일이 지도 차례 아님, 개인 기사, 연 적 없음)·보관함·전화 닫힘, 안내는 세팅 단계 (점 없음)
+	s.quest_index = 0
+	s.map_opened = false
+	s.company_stage = 0
+	s.boxes = []
+	s.boxes_opened = 0
+	s.box_first = 0
+	s.visit_cards = []
+	s.visit_weekday = -1
+	s.visit_status = ""
+	s.long_jobs = 0
+	s.master_unlocked = false   # 주간 예고 전화가 안 울리게 (② 최고 단계에서 명장이 열림)
+	await _frames(2)   # 지난 프레임의 예고 전화 표시가 꺼진 뒤에 "본 적 없음"으로
+	m.phone_seen = false
+	s.parcels_total = 1
+	s.truck(0).star = 1
+	s.setting_rolls = 0
+	s.ability_points = 3
+	await _frames(3)
+	var icons_off: bool = not m.map_button.is_visible_in_tree() and not town.box_button.is_visible_in_tree() and not town.rush_button.is_visible_in_tree() \
+			and not town.point_dot.is_visible_in_tree() and m.guide_step() == "setting"
+	_check(icons_off, "처음: 지도 %s 보관함 %s 전화 %s (벨 %s 예고 %s 명함 %s 본 적 %s) 점 %s 안내 '%s'" % [m.map_button.is_visible_in_tree(), town.box_button.is_visible_in_tree(),
+			town.rush_button.is_visible_in_tree(), town._ringing, town._calling, town._book_alert, m.phone_seen, town.point_dot.is_visible_in_tree(), m.guide_step()])
+	m.unlock_pops.clear()
+	# 하나씩 열기 → 보이고 톡
+	s.quest_index = 0
+	while s.quest_index < b.quests.size() and b.quests[s.quest_index]["id"] != "map_open":
+		s.quest_index += 1
+	await _frames(3)
+	_check(m.map_button.is_visible_in_tree() and m.unlock_pops.has("map") and m.map_button.scale.x > 1.0, "할 일 지도 차례: [지도] %s 톡 %s %s" % [m.map_button.is_visible_in_tree(), m.unlock_pops, m.map_button.scale])
+	s.quest_index = 0
+	s.company_stage = GameState.AGENCY
+	await _frames(2)
+	_check(m.map_button.is_visible_in_tree(), "대리점 (동네 2개)인데 [지도]가 안 보임")
+	s.company_stage = 0
+	s.boxes.append("brown")
+	await _frames(3)
+	_check(town.box_button.is_visible_in_tree() and m.unlock_pops.has("box"), "첫 상자: 보관함 %s 톡 %s" % [town.box_button.is_visible_in_tree(), m.unlock_pops])
+	s.boxes = []
+	s.boxes_opened = 1
+	await _frames(2)
+	_check(town.box_button.is_visible_in_tree(), "상자를 다 열었는데 보관함 아이콘이 사라짐")
+	s.visit_cards = ["insurer"]
+	await _frames(3)
+	_check(town.rush_button.is_visible_in_tree() and m.unlock_pops.has("phone"), "첫 명함: 전화 %s 톡 %s" % [town.rush_button.is_visible_in_tree(), m.unlock_pops])
+	s.setting_rolls = 1
+	await _frames(3)
+	_check(m.guide_step() == "ability" and town.point_dot.is_visible_in_tree() and m.unlock_pops.has("dot"), "안내 능력치 단계: 점 %s 톡 %s ('%s')" % [
+			town.point_dot.is_visible_in_tree(), m.unlock_pops, m.guide_step()])
+	# 켜자마자 열려 있던 것 = 톡 없음 (지난 프레임 기록이 없는 첫 프레임)
+	var n: int = m.unlock_pops.size()
+	m.unlocks = {}
+	s.company_stage = GameState.AGENCY
+	await _frames(3)
+	_check(m.unlock_pops.size() == n, "첫 프레임에 열려 있던 것이 톡 %s" % [m.unlock_pops.slice(n)])
+	s.company_stage = 0
+	s.ability_points = 0
+	# 움직임 줄이기면 그냥 보임 (톡 없음. 보관함은 상자가 늘 때 커지는 U27 연출이 따로 있어 [지도]로 봄)
+	Prefs.set_value("ui/reduce_motion", true)
+	await create_timer(Feel.STAR_POP_DURATION + 0.1, true, false, true).timeout
+	n = m.unlock_pops.size()
+	s.quest_index = 0
+	while s.quest_index < m.balance.quests.size() and m.balance.quests[s.quest_index]["id"] != "map_open":
+		s.quest_index += 1
+	await _frames(3)
+	_check(m.map_button.is_visible_in_tree() and m.unlock_pops.size() == n + 1 and m.map_button.scale == Vector2.ONE, "움직임 줄이기: [지도] %s 톡 %s 크기 %s" % [
+			m.map_button.is_visible_in_tree(), m.unlock_pops.slice(n), m.map_button.scale])
+	Prefs.set_value("ui/reduce_motion", false)
+	s.quest_index = 0
+
+
+# ---------------- ⑧ U41 안내 ----------------
+
+func _guide() -> void:
+	var s = m.state
+	var t = s.truck(0)
+	var g = m.guide
+	# 6: 마을로 가기 단계 (강화 전, 마을 안 봄) → 돈이 모자라면 말풍선 없음, 차면 다음 강화 줄
+	t.star = 0
+	m.guide_village = false
+	s.parcels_total = 1
+	s.money = _cost(0) / 2
+	await _frames(3)
+	_check(m.guide_step() == "village" and not g.visible, "마을로 가기 단계 돈 모자람: '%s' 말풍선 %s %s" % [m.guide_step(), g.visible, g.target])
+	s.money = _cost(0)
+	await _frames(3)
+	var nl: Rect2 = m.town.next_line.get_global_rect()
+	_check(g.visible and g.step == "enhance" and g.target == nl and g.label.text == "강화할 돈이 모였어요! 눌러서 강화해 보세요", "돈이 참: 단계 '%s' 자리 %s (줄 %s) '%s'" % [g.step, g.target, nl, g.label.text])
+	# 7: 세팅 단계 + 강화 가능 → 강화가 먼저, 모자라면 세팅 ([마을로 가기])
+	t.star = 1
+	s.setting_rolls = 0
+	s.money = _cost(0)
+	await _frames(3)
+	_check(m.guide_step() == "setting" and g.step == "enhance" and g.target == m.town.next_line.get_global_rect(), "세팅 단계 + 강화 가능: '%s' %s" % [g.step, g.target])
+	s.money = 0
+	await _frames(3)
+	_check(g.step == "setting" and g.target == m.to_village_button.get_global_rect(), "세팅 단계 돈 없음: '%s' %s" % [g.step, g.target])
+	s.setting_rolls = 1
+	s.money = _cost(0) * 3
+	t.star = 0
+
+
+# ---------------- ⑨ U42 ----------------
+
+func _u42() -> void:
+	var p = m.panel
+	var town = m.town
+	await _drive()
+	# 왼쪽 위 글 크기·판
+	var star_h: float = town._star_label.get_theme_font_size("font_size")
+	var money_h: float = town._money_label.get_theme_font_size("font_size")
+	var speed_h: float = town._speed_label.get_theme_font_size("font_size")
+	var plate: Rect2 = town.hud_plate.get_global_rect()
+	var inside: bool = [town._hud, town._hourly_label, town._speed_label, town.next_line].all(func(c): return not c.visible or plate.encloses(c.get_global_rect()))
+	_check(star_h >= speed_h * 1.8 and money_h > speed_h and star_h > money_h and town.hud_plate.is_visible_in_tree() and inside,
+			"글 크기 +N %s 돈 %s 배수 %s, 판 %s 감쌈 %s" % [star_h, money_h, speed_h, plate, inside])
+	# 줄 → 판이 바로, 잡담 그대로 → [강화] → [뒤로] 한 번 → 운전 화면
+	var clicks := 0
+	await _click_held(town.next_line.get_global_rect().get_center())
+	clicks += 1
+	await _frames(2)
+	_check(m.view == m.View.SHOP and p.visible and not p.intro and p._talk_key.begins_with("SHOP_TALK_") and p.current_tab() == "enhance",
+			"줄 클릭: 판 %s 잡담 중 %s 대화 '%s' 탭 %s" % [p.visible, p.intro, p._talk_key, p.current_tab()])
+	if p._open_tween != null and p._open_tween.is_valid():
+		p._open_tween.custom_step(1.0)
+	await _frames(1)
+	var star0: int = m.state.truck(0).star
+	m.suspense_scale = 0.05
+	_seed_for(Enhance.Result.SUCCESS, star0)
+	await _click_held(p.engine._enhance_button.get_global_rect().get_center())
+	clicks += 1
+	await _until_done()
+	_check(clicks == 2 and m.state.truck(0).star == star0 + 1, "[강화]까지 클릭 %d번, +%d → +%d" % [clicks, star0, m.state.truck(0).star])
+	await create_timer(Feel.DESTROY_SHAKE_DURATION, true, false, true).timeout
+	await _click_held(m.back_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(m.view == m.View.DRIVE, "[뒤로] 한 번 → 화면 %s (운전 화면이어야 함)" % m.view)
+	town.clear_hook()
+	town._hook_left = 0.0
+	# 마을에서 걸어 들어오면 [뒤로] → 마을 (지금처럼)
+	await Walk.open_building(self, m, "car_center")
+	await _click_held(m.back_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(m.view == m.View.VILLAGE, "마을에서 들어온 정비소 [뒤로] → 화면 %s (마을이어야 함)" % m.view)
 	await _drive()
 	m.state.truck(0).star = 0
 

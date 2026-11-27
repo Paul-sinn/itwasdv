@@ -488,6 +488,9 @@ var hooks_shown: Array[String] = []   ## v11 U40 지금까지 띄운 강화 뒤 
 var _hook := {}               ## U40 가게에서 강화한 결과 (운전 화면이 뜰 때 보여 줌) { truck, from, to, won, gain } (빈 것 = 없음)
 var _hook_top: Label          ## U40 트럭 위 "+3 → +4" / "그대로 +3"
 var _hook_sub: Label          ## U40 그 아래 "시간당 +4만원 (+4.3%)"
+var box_unlocked := true      ## v11 U41 큰 화면 보관함 아이콘: 첫 상자 뒤부터 (main.set_unlocks. 작은 창은 상자가 있을 때만 그대로)
+var phone_unlocked := true    ## v11 U41 큰 화면 전화 아이콘: 첫 전화·명함 뒤부터 (울리는 중·예고 전화·새 명함이면 늘 보임 그대로)
+var hud_plate: Panel          ## v11 U42 왼쪽 위 글 뒤 어두운 반투명 판 (밝은 하늘·구름 위에서도 읽히게. 큰 운전 화면·마을)
 var _hook_left := 0.0         ## U40 트럭 위 글자가 떠 있을 남은 진짜 초
 var _speed_pop_truck := -1    ## U12: 가게에서 강화에 성공한 트럭 → 그 트럭이 보이는 운전 화면(작은 창·큰 화면)이 처음 뜰 때 배수 글자 pop 한 번
 
@@ -544,6 +547,10 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	hud_plate = Panel.new()   # U42 글보다 먼저 (= 뒤에) 그림
+	hud_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_plate.visible = false
+	add_child(hud_plate)
 	_hud = HBoxContainer.new()
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud)
@@ -553,6 +560,8 @@ func _ready() -> void:
 	_hud.add_child(_star_label)
 	_hud.add_child(_money_label)
 	_hud.add_child(_level_label)
+	for l in [_money_label, _level_label]:   # U42 큰 "+N" 옆 작은 글은 아랫줄에 맞춤
+		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	point_dot = Panel.new()   # 둥근 바탕 = 점 (글꼴에 ● 가 없어도 보이게)
 	point_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	point_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -685,6 +694,15 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	_hud.add_theme_constant_override("separation", int(roundf(8.0 * text_scale)))
 	for l in [_star_label, _money_label, _level_label, _rush_left, _rank_label, _speed_label]:
 		_set_font(l, Feel.HUD_FONT_SIZE)
+	if kind != "small":   # U42 강화 단계 "+N"이 가장 크게 (주인공 숫자), 돈이 그다음. 작은 창은 돈·배수만 지금 크기
+		_set_font(_star_label, Feel.HUD_STAR_FONT_SIZE)
+		_set_font(_money_label, Feel.HUD_MONEY_FONT_SIZE)
+	for l in [_level_label, _rush_left, _rank_label]:
+		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Feel.COLOR_HUD_PLATE
+	plate.set_corner_radius_all(int(roundf(Feel.HUD_PLATE_PAD * text_scale)))
+	hud_plate.add_theme_stylebox_override("panel", plate)
 	for l in [_hourly_label, _quest_label, _long_label, _fuel_label, _buff_label]:
 		_set_font(l, Feel.QUEST_FONT_SIZE)
 	_set_font(_notice, Feel.NOTICE_FONT_SIZE)
@@ -693,7 +711,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	_set_font(_hook_sub, Feel.HOOK_SUB_FONT_SIZE)
 	for l in [_hook_top, _hook_sub]:   # U40 그림 위에서 읽히게 어두운 바탕
 		var bg := StyleBoxFlat.new()
-		bg.bg_color = Feel.COLOR_NEXT_BG
+		bg.bg_color = Feel.COLOR_HOOK_BG
 		bg.set_corner_radius_all(int(roundf(Feel.NEXT_PAD * text_scale)))
 		bg.content_margin_left = roundf(Feel.HOOK_PAD.x * text_scale)
 		bg.content_margin_right = bg.content_margin_left
@@ -787,8 +805,9 @@ func _apply_visibility() -> void:
 	_tab_row.visible = drive and trucks.size() > 1
 	var icons := small or drive or view == "village"
 	letter_button.visible = _letter and icons
-	rush_button.visible = (_ringing or _calling or _book_alert or not small) and icons   # 큰 화면은 늘 (전화번호부)
-	box_button.visible = (box_button.count > 0 or not small) and icons   # U27 큰 화면은 늘 (보관함 창)
+	rush_button.visible = (_ringing or _calling or _book_alert or (not small and phone_unlocked)) and icons   # 큰 화면은 늘 (전화번호부), U41 첫 전화·명함 뒤부터
+	box_button.visible = (box_button.count > 0 or (not small and box_unlocked)) and icons   # U27 큰 화면은 늘 (보관함 창), U41 첫 상자 뒤부터
+	hud_plate.visible = _hud.visible and (drive or view == "village")   # U42
 	_notice.visible = _busy() and not small   # 작은 창은 글자를 줄임 (알림은 차례대로 지나감)
 
 
@@ -965,6 +984,7 @@ func banner_step(real: float) -> void:
 ## 오버부스트 바퀴: 배수 글자 반짝임 (진짜 시간)
 func _process(delta: float) -> void:
 	_place_sign()
+	_place_plate()
 	if _hook_left > 0.0:   # U40 트럭 위 글자 (진짜 초)
 		_hook_left -= delta / Engine.time_scale if Engine.time_scale > 0.0 else delta
 		if _hook_left <= 0.0:
@@ -1159,6 +1179,32 @@ func _place_left() -> void:
 
 ## v11 U39 "다음 강화" 줄 (main.gd가 매 프레임, 보는 트럭): kind "" = 숨김 (최고 단계) / "money" / "ready" / "spare", star = 지금 단계,
 ## cost = Economy.enhance_cost + Enhance.insure_fee, have = 가진 돈
+## v11 U41 큰 화면 보관함·전화 아이콘을 보일지 (main: 첫 상자 뒤 / 첫 전화·명함 뒤)
+func set_unlocks(box: bool, phone: bool) -> void:
+	if box != box_unlocked or phone != phone_unlocked:
+		box_unlocked = box
+		phone_unlocked = phone
+		_apply_visibility()
+
+
+## U41 전화 아이콘이 알릴 것이 있나 (급송·의뢰 벨, 주간 예고 전화, 새 명함): main이 "전화를 본 적 있음"으로 적음
+func phone_alert() -> bool:
+	return _ringing or _calling or _book_alert
+
+
+## U42 왼쪽 위 판: 보이는 왼쪽 위 글 전부를 감쌈 (글이 바뀌면 크기도. town._process가 매 프레임)
+func _place_plate() -> void:
+	if not hud_plate.visible:
+		return
+	var r := _hud.get_global_rect()
+	for c: Control in [_hourly_label, _speed_label, next_line, _fuel_label, _buff_label, _long_label]:
+		if c.visible:
+			r = r.merge(c.get_global_rect())
+	var pad := roundf(Feel.HUD_PLATE_PAD * text_scale)
+	hud_plate.position = r.position - Vector2(pad, pad) - global_position
+	hud_plate.size = r.size + Vector2(pad, pad) * 2.0
+
+
 func set_next_enhance(kind: String, star: int, cost: int, have: int) -> void:
 	next_line.show_next(kind, star, cost, have)
 	if (kind != "") != _next_on:

@@ -25,6 +25,7 @@ const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
 const TEST_SAVE := "user://test_ability.json"
 const TEST_SETTINGS := "user://test_ability_settings.cfg"
 const HOUR := 3600
@@ -57,8 +58,12 @@ func _run() -> void:
 	await _frames(2)
 	var dot_small_hidden: bool = not town.point_dot.is_visible_in_tree()
 	await Walk.to_drive(self, m)
+	var dot_wait: bool = not town.point_dot.is_visible_in_tree()   # v11 U41 안내가 첫 배달 단계면 점 없음 (능력치 단계부터)
+	Prefs.set_value("ui/guide", false)   # 안내를 끄면 점은 늘 (지금 규칙)
+	await _frames(2)
+	await create_timer(Feel.STAR_POP_DURATION + 0.1, true, false, true).timeout   # 처음 보일 때 톡이 끝난 뒤 자리를 잼
 	var dot_rect: Rect2 = town.point_dot.get_global_rect()
-	var dot_on: bool = dot_small_hidden and town.point_dot.is_visible_in_tree() and dot_rect.has_area() and m.canvas_rect.encloses(dot_rect) \
+	var dot_on: bool = dot_wait and dot_small_hidden and town.point_dot.is_visible_in_tree() and dot_rect.has_area() and m.canvas_rect.encloses(dot_rect) \
 			and dot_rect.position.x >= town._level_label.get_global_rect().end.x
 
 	# ① 운전 → 마을 → 물류센터 건물 클릭 → [기사] 탭 (v10c U2): 능력치 5줄 + 남은 포인트 + 예시 빌드

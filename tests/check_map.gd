@@ -110,6 +110,12 @@ func _button() -> void:
 	var mb: Button = m.map_button
 	_check(m.screen.mode == ScreenMode.Mode.SMALL and not mb.is_visible_in_tree(), "작은 창에 [지도]가 보임")
 	await _drive()
+	_check(not mb.is_visible_in_tree(), "U41 새 게임 (갈 동네 하나, 할 일이 지도 차례 아님)인데 [지도]가 보임")
+	while m.state.quest_index < m.balance.quests.size() and m.balance.quests[m.state.quest_index]["id"] != "map_open":   # U41 할 일이 지도 차례 → [지도] 나타남
+		m.state.quest_index += 1
+	await _frames(2)
+	await create_timer(Feel.STAR_POP_DURATION + 0.1, true, false, true).timeout   # 처음 보일 때 톡이 끝난 뒤 자리를 잼
+	_check(m.unlock_pops.has("map"), "U41 [지도]가 나타날 때 톡이 없음 %s" % [m.unlock_pops])
 	var r := mb.get_global_rect()
 	_check(mb.is_visible_in_tree() and mb.text == "지도" and m.canvas_rect.encloses(r) and r.end.x <= m.settings_button.get_global_rect().position.x
 			and not r.intersects(m.settings_button.get_global_rect()) and not r.intersects(m.small_button.get_global_rect()),

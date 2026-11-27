@@ -68,6 +68,7 @@ func _run() -> void:
 
 	await _icon_dialog()
 	_report("① 보관함 아이콘 (큰 화면 늘·작은 창은 상자 있을 때만) → 보관함 창: 제목·머리 줄·인벤토리 (묶음 3칸 + 10×10)·비었어요·[다 열기] 꺼짐·[자동 열기]·[닫기], 2·3·5배 캔버스 안, Esc")
+	m.state.boxes_opened = 0
 	await _depot_tab()
 	_report("② 물류센터 [보관함] 탭 = 같은 칸 (머리 줄·인벤토리·버튼, 메뉴 판 안)")
 	await _animation()
@@ -120,6 +121,10 @@ func _icon_dialog() -> void:
 	var icon = town.box_button
 	_check(m.screen.mode == ScreenMode.Mode.SMALL and not icon.is_visible_in_tree(), "작은 창·상자 0개인데 보관함 아이콘이 보임")
 	await _drive()
+	_check(not icon.is_visible_in_tree(), "U41 상자를 받은 적 없는데 큰 화면 보관함 아이콘이 보임")
+	m.state.boxes_opened = 1   # U41 상자를 연 적 있음 → 큰 화면엔 늘 (지금 0개). ② 앞에서 0으로 되돌림 (⑫ 첫 상자 안내)
+	await _frames(2)
+	await create_timer(Feel.STAR_POP_DURATION + 0.1, true, false, true).timeout   # 처음 보일 때 톡이 끝난 뒤 자리를 잼
 	_check(icon.is_visible_in_tree() and icon.count == 0 and m.canvas_rect.encloses(icon.get_global_rect()), "큰 운전 화면 보관함 아이콘 %s 수 %d" % [icon.is_visible_in_tree(), icon.count])
 	for other in [town.letter_button, town.rush_button]:
 		if other.is_visible_in_tree() and other.get_global_rect().intersects(icon.get_global_rect()):

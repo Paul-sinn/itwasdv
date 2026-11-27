@@ -1,4 +1,4 @@
-## 처음 10분 안내 (v11 U19): 지금 할 일 자리를 빛나는 테두리 + 아래로 가리키는 세모로 가리키고, 그 위(자리가 없으면 아래)에 글 한 줄.
+## 처음 10분 안내 (v11 U19): 지금 할 일 자리를 빛나는 테두리 + 세모로 가리키고, 그 위(자리가 없거나 below면 아래)에 글 한 줄.
 ## 무엇을 어디에 가리킬지는 main.gd (_guide_step·_guide_target). 클릭은 그대로 아래로 (mouse_filter IGNORE). 큰 화면에서만
 extends Control
 
@@ -28,7 +28,8 @@ func _ready() -> void:
 
 
 ## st 단계를 r 자리에 글 text로 가리킴 (k = 글자 배수). 빈 사각형이면 숨김
-func point(st: String, r: Rect2, text: String, k: float) -> void:
+## below = 자리가 있어도 아래에 (v11 U41: 왼쪽 위 "다음 강화" 줄을 가리킬 때 위의 돈·배수 글을 안 가리게)
+func point(st: String, r: Rect2, text: String, k: float, below := false) -> void:
 	step = st
 	visible = r.has_area()
 	if not visible:
@@ -40,7 +41,7 @@ func point(st: String, r: Rect2, text: String, k: float) -> void:
 	label.reset_size()
 	var arrow := Feel.GUIDE_ARROW * k
 	var gap := Feel.GUIDE_GAP * k
-	var above := r.position.y - gap - arrow.y - label.size.y >= 0.0
+	var above := not below and r.position.y - gap - arrow.y - label.size.y >= 0.0
 	var y := r.position.y - gap - arrow.y - label.size.y if above else r.end.y + gap + arrow.y
 	var x := clampf(r.get_center().x - label.size.x / 2.0, 0.0, maxf(0.0, size.x - label.size.x))
 	label.position = Vector2(x, y)

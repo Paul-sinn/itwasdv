@@ -48,7 +48,8 @@
 ## --proto=N (v11 U37): 내 트럭 부품 앞 N개를 프로토타입 등급으로 (3개 이상이면 운전 화면 빛 꼬리, --tuning이면 그 부품 탭 금 테두리·반짝임. --tuning의 적재함은 그대로)
 ## --hook (v11 U39·U40): 큰 운전 화면, 내 트럭 --speed 단계, 돈 = 다음 강화 비용의 HOOK_START배 ("다음 강화" 줄 + 막대) → HOOK_READY초에 돈이 다 참
 ##   (모은 셈, 줄 금색 "강화 가능!" + 깜빡) → HOOK_CLICK초 진짜 클릭 줄 → 정비소 [강화] → HOOK_ENHANCE초 진짜 클릭 [강화] (성공 씨앗, 뜸 동안 진행 멈춤) →
-##   HOOK_BACK초 진짜 클릭 [뒤로] 두 번 → 운전 화면 트럭 위 "+N → +N+1"·"시간당 +N원 (+N%)" + 치고 나감 (3초). 정비소 사장 설명은 본 것으로. 12초 권장
+##   HOOK_BACK초 진짜 클릭 [뒤로] 한 번 (U42: 줄로 왔으면 바로 운전 화면) → 트럭 위 "+N → +N+1"·"시간당 +N원 (+N%)" + 치고 나감 (3초).
+##   정비소 사장 설명은 본 것으로, 처음 안내는 그대로 (U41: 돈이 차면 말풍선이 다음 강화 줄을 가리킴). HOOK_BOX초에 첫 상자 → 보관함 아이콘이 톡 나타남 (U41). 12초 권장
 ## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook은 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
 ## 옵션이 틀리면 "[멈춤] 옵션"을 찍고 1. 옵션이 맞아도 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1 (화면 없이는 옵션 검사까지만)
@@ -118,7 +119,8 @@ const HOOK_START := 0.7          ## --hook: 처음 돈 = 다음 강화 비용 ×
 const HOOK_READY := 1.5          ## --hook: 돈이 다 차는 초
 const HOOK_CLICK := 4.0          ## --hook: "다음 강화" 줄을 누르는 초
 const HOOK_ENHANCE := 5.2        ## --hook: [강화]를 누르는 초
-const HOOK_BACK := 7.0           ## --hook: [뒤로] (가게 → 마을), 0.4초 뒤 [뒤로] (마을 → 운전)
+const HOOK_BACK := 7.0           ## --hook: [뒤로] (U42 한 번이면 운전 화면. 아니면 0.4초 뒤 한 번 더)
+const HOOK_BOX := 9.5            ## --hook: 첫 상자가 들어옴 (U41 보관함 아이콘 톡)
 const HOLD_FRAMES := 6           ## --map: 사람 클릭처럼 마우스를 옮긴 뒤 누르고 이만큼 프레임 뒤에 뗌 (U32: 누름·뗌이 한 프레임이면 못 잡는 버그가 있었음)
 const Box = preload("res://scripts/core/box.gd")
 const PERSONA_PICK := 5.0        ## 날 버튼을 누르는 초
@@ -337,9 +339,8 @@ func _run() -> void:
 		where += _box_setup(m)
 	if map:
 		where += ", 대리점 → %.1f초 [지도], %.1f초 도시 자물쇠, %.1f초 시골, %.1f초 [여기로 가기] (녹화 중 마우스를 창 위에 두지 말 것)" % [MAP_OPEN, MAP_LOCK, MAP_PICK, MAP_GO]
-	if hook:   # U39·U40 (정비소 사장 설명·처음 안내 마을 단계는 본 것으로, 첫 배달도 한 것으로)
+	if hook:   # U39·U40 (정비소 사장 설명은 본 것으로, 첫 배달도 한 것으로. 처음 안내는 그대로)
 		ScreenMode.save_value(m.panel.INTRO_SECTION, m.panel.GARAGE_INTRO_KEY, true)
-		m.guide_village = true
 		s.parcels_total = maxi(s.parcels_total, 1)
 		s.money = roundi((Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0)) * HOOK_START)
 		where += ", %.1f초 돈 다 참 → %.1f초 다음 강화 줄 → %.1f초 [강화] (성공) → %.1f초 [뒤로] ×2 → 트럭 위 글자 (녹화 중 마우스를 창 위에 두지 말 것)" % [
@@ -596,7 +597,8 @@ func _hook_show(m: Node) -> void:
 	await _until(HOOK_READY)
 	s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))
 	await process_frame
-	print("돈 다 참 (%.1f초쯤, 프레임 %d쯤): '%s' 깜빡 %s" % [_now_s(), floori(_now_s() / every), nl.label.text, nl.pulsing()])
+	await process_frame
+	print("돈 다 참 (%.1f초쯤, 프레임 %d쯤): '%s' 깜빡 %s, 안내 '%s' %s" % [_now_s(), floori(_now_s() / every), nl.label.text, nl.pulsing(), m.guide.step, m.guide.label.text if m.guide.visible else "(없음)"])
 	await _until(HOOK_CLICK)
 	await _tap_held(nl.get_global_rect().get_center())
 	await process_frame
@@ -614,12 +616,20 @@ func _hook_show(m: Node) -> void:
 	print("[강화] 클릭 +%d → +%d (%.1f초쯤, 프레임 %d쯤)" % [star0, t.star, _now_s(), floori(_now_s() / every)])
 	await _until(HOOK_BACK)
 	await _tap_held(m.back_button.get_global_rect().get_center())
-	await _wait(0.4)
-	await _tap_held(m.back_button.get_global_rect().get_center())
+	await process_frame
+	if m.view != m.View.DRIVE:
+		print("[주의] [뒤로] 한 번에 운전 화면이 아님 (화면 %s) → 한 번 더" % m.view)
+		await _wait(0.4)
+		await _tap_held(m.back_button.get_global_rect().get_center())
 	await process_frame
 	await process_frame
-	print("[뒤로] ×2 → 운전 화면 (%.1f초쯤, 프레임 %d쯤): 트럭 위 %s, 치고 나감 %s, 다음 강화 줄 '%s'" % [_now_s(), floori(_now_s() / every),
+	print("[뒤로] → 운전 화면 (%.1f초쯤, 프레임 %d쯤): 트럭 위 %s, 치고 나감 %s, 다음 강화 줄 '%s'" % [_now_s(), floori(_now_s() / every),
 			m.town.hooks_shown, m.town.side.kick_left if m.town.side else -1.0, nl.label.text])
+	await _until(HOOK_BOX)
+	s.boxes.append("brown")
+	await process_frame
+	await process_frame
+	print("첫 상자 (%.1f초쯤, 프레임 %d쯤): 보관함 아이콘 %s 톡 %s" % [_now_s(), floori(_now_s() / every), m.town.box_button.is_visible_in_tree(), m.unlock_pops])
 
 
 ## --tuning 녹화 전 상태: 튜닝숍 적재함 레이싱, 줄 TUNING_LINES (줄마다 등급), 돌리기 돈. 잡담은 넘기고 판이 튀어나오는 움직임은 끝까지 (--garage와 같은 길)

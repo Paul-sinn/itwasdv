@@ -422,6 +422,23 @@ func skip_talk() -> void:
 	visible = true
 	_show_small_buttons()
 	_say("SHOP_ASK_" + ART_NAMES[building].to_upper())
+	_open_menu()
+
+
+## v11 U42 운전 화면 "다음 강화" 줄로 들어옴: 들어올 때 잡담 한 줄은 대화창에 둔 채 메뉴 판을 바로 (잡담이 안 막음).
+## 설명 묶음(튜닝숍 큐브·정비소 사장 처음)이면 아무것도 안 함 (한 줄씩 넘기는 지금 규칙 그대로)
+func open_now() -> void:
+	if not intro or _cube_intro or _garage_intro:
+		return
+	_lines.clear()
+	intro = false
+	visible = true
+	_show_small_buttons()
+	_open_menu()
+
+
+## 메뉴 판이 튀어나오고 그림·대화창은 왼쪽 절반으로 (움직임 줄이기면 바로)
+func _open_menu() -> void:
 	if Prefs.get_value("ui/reduce_motion"):
 		_set_open(1.0)
 		return

@@ -1685,7 +1685,15 @@ func _guide() -> void:
 	var t: Rect2 = g.town._truck_rect()
 	await expect.call("parcel", Rect2(g.town.to_view(t.position), t.size * g.town.zoom), "운전 트럭")
 	s.parcels_total = 1   # 첫 배달 끝 (계산 쪽 값)
-	await expect.call("village", g.to_village_button.get_global_rect(), "[마을로 가기]")
+	s.money = 0
+	await hidden.call("마을로 가기 단계, 첫 강화 돈 전 (v11 U41)")
+	s.money = 1000000000000   # U41 첫 강화 돈이 됨 → 운전 화면 "다음 강화" 줄을 가리킴 (GUIDE_NEXT)
+	await _frames(2)
+	seen.append("enhance=다음 강화 줄")
+	if gd.step != "enhance" or not gd.visible or not gd.target.is_equal_approx(g.town.next_line.get_global_rect()) or gd.label.text != tr("GUIDE_NEXT"):
+		bad.append("돈이 참: 단계 %s 보임 %s 자리 %s (줄 %s) '%s'" % [gd.step, gd.visible, gd.target, g.town.next_line.get_global_rect(), gd.label.text])
+	s.money = 0
+	await hidden.call("마을로 가기 단계, 돈을 다시 씀")
 	Walk.click(self, g.to_village_button.get_global_rect().get_center())   # 안내 위를 누름 → 아래 버튼으로 감
 	await _frames(3)
 	if g.view != g.View.VILLAGE:
