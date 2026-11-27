@@ -14,7 +14,7 @@ func test_enhance_cost_formula() -> void:
 		check_eq(typeof(cost), TYPE_INT, "+%d 비용이 정수가 아님" % star)
 		check_eq(cost, b.cost[star], "+%d 비용 = 표 값" % star)
 	# 표 값 (v11 C5 메이플 안 P2): +0~+9 예전 값(95,000 × 1.5^단계)을 유효숫자 3자리로, 중반 약 1/3, +18 = 1.40억
-	check_eq([Economy.base_enhance_cost(b, 0), Economy.base_enhance_cost(b, 1), Economy.base_enhance_cost(b, 5)], [95000, 142000, 721000], "+0·+1·+5 (예전 95,000·142,500·721,406)")
+	check_eq([Economy.base_enhance_cost(b, 0), Economy.base_enhance_cost(b, 1), Economy.base_enhance_cost(b, 5)], [95000, 119000, 409000], "+0·+1·+5 (v11 C28 ㉯, 예전 95,000·142,000·721,000)")
 	check_eq([Economy.base_enhance_cost(b, 10), Economy.base_enhance_cost(b, 17)], [3830000, 31200000], "+10·+17 (예전 548만·9,360만)")
 	check_eq([Economy.base_enhance_cost(b, 18), Economy.base_enhance_cost(b, 22), Economy.base_enhance_cost(b, 29)], [140000000, 342000000, 1630000000], "+18·+22·+29 (1.40억 × 1.25^단계, 유효숫자 3자리)")
 	for star in [0, 10, 17, 18, 29]:

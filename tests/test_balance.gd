@@ -22,8 +22,8 @@ func test_real_file_is_ok() -> void:
 	check_eq([b.unit_price, b.base_cargo, b.road_length, b.load_seconds, b.stop_seconds],
 			[2500, 20, 12000.0, 10.0, 0.5], "trip 숫자 (v4에서 고침)")
 	check_eq([b.fuel_rate, b.maint_rate], [0.2, 0.05], "기름값·정비비 비율 (v6-bal: 기름값 20%)")
-	check_eq(b.cost, PackedInt64Array([95000, 142000, 214000, 321000, 481000, 721000, 1080000, 1620000, 2430000, 3650000, 3830000, 4020000, 4220000, 6160000, 9240000, 13900000, 20800000, 31200000, 140000000, 175000000, 219000000, 273000000, 342000000, 427000000, 534000000, 668000000, 834000000, 1040000000, 1300000000, 1630000000]),
-			"강화 1회 비용 표 engine.cost (v11 C5 메이플 안 P2: +0~+9 예전 값을 유효숫자 3자리로, +10~+17 약 1/3, +18 위 1.40억 × 1.25)")
+	check_eq(b.cost, PackedInt64Array([95000, 119000, 154000, 206000, 286000, 409000, 603000, 917000, 1440000, 2310000, 3830000, 4020000, 4220000, 6160000, 9240000, 13900000, 20800000, 31200000, 140000000, 175000000, 219000000, 273000000, 342000000, 427000000, 534000000, 668000000, 834000000, 1040000000, 1300000000, 1630000000]),
+			"강화 1회 비용 표 engine.cost (v11 C28 ㉯: +0~+9 = 9.5만에서 오름폭 1.25배부터 고르게 키워 +10 383만에 이음, v11 C5: +10~+17 약 1/3, +18 위 1.40억 × 1.25)")
 	check_eq(b.spare_drop_chance, 0.0, "스페어 드랍 0 (v11 C18: 스페어는 파란 상자에서)")
 	var eng: Dictionary = real_balance_dict()["engine"]
 	check(not eng.has("cost_base") and not eng.has("cost_mult"), "옛 키 cost_base·cost_mult가 json에 남아 있음 (v11 C5에서 표로 바꿈)")
@@ -40,7 +40,7 @@ func test_real_file_shape() -> void:
 	keys.sort()
 	check_eq(keys, ["abilities", "achievements", "box", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "long_job", "master", "minigame", "offline", "quests", "routes", "rush", "setting", "special",
 			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements, v11 C7: minigame, v11 C15: long_job, v11 C18: box)")
-	check_eq(d["version"], "0.50", "version (v11 C27 배송 N건 할 일 자리·목표·돈)")
+	check_eq(d["version"], "0.51", "version (v11 C28 극초반 강화 값·창업 1,350만)")
 	check_eq(d["trip"]["unload_zero_at"], 0.8, "v11 C14 상하차 합 80%면 0초")
 	check_eq(d["setting"]["parts"]["side_step"]["weights"], { "unload_speed": 20.0 }, "v11 C14 사이드 스텝 상하차 가중치 20")
 	check(not d["engine"].has("cost_hours"), "engine.cost_hours 가 남아 있음")
