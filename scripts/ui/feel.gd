@@ -862,3 +862,26 @@ const MAP_TOP_BAND_WIDTH := 0.62               ## U30 왼쪽 위 띠 (제목·�
 const COLOR_MAP_BUBBLE := Color(0.08, 0.08, 0.11, 0.94)   ## U32 씰 옆 말풍선 바탕·꼬리
 const MAP_BUBBLE_GAP := 6.0                    ## U32 씰 끝과 말풍선 사이 (지도 칸, 꼬리 길이)
 const MAP_BUBBLE_TAIL := 4.0                   ##   꼬리 밑변 반 (지도 칸)
+
+# ---------------- v11 다듬기 2 (U39 다음 강화 줄, U40 강화 성공 표시) ----------------
+const NEXT_FONT_SIZE := 12                    ## U39 "다음 강화" 줄 글자 (녹화: 10이면 시간당 줄처럼 묻힘)
+const NEXT_MIN_WIDTH := 170.0                  ## U39 큰 운전 화면 "다음 강화" 줄 가장 좁은 폭 (글자 배수 1 기준 픽셀, 막대 길이)
+const NEXT_PAD := 3.0                          ##   줄 바탕 안쪽 여백
+const NEXT_BAR_HEIGHT := 4.0                   ##   막대 굵기
+const NEXT_BAR_GAP := 2.0                      ##   글자와 막대 사이
+const NEXT_GAP := 2.0                          ##   배수 글자와 줄 사이, 줄과 그 아래 기름값 줄 사이
+const COLOR_NEXT_BG := Color(0.05, 0.06, 0.08, 0.55)       ##   바탕 (누를 수 있는 줄이라 바탕을 깔아 둠)
+const COLOR_NEXT_BG_HOVER := Color(0.12, 0.13, 0.17, 0.75) ##   마우스를 올렸을 때
+const COLOR_NEXT_BAR_BG := Color(1, 1, 1, 0.15)            ##   막대 빈 칸
+const COLOR_NEXT_BAR := Color(0.55, 0.95, 0.55)            ##   모으는 중 (시간당 글자와 같은 초록)
+const COLOR_NEXT_READY := Color(1.0, 0.80, 0.25)           ##   돈이 차면 막대·글자 금색
+const COLOR_NEXT_READY_HI := Color(1.0, 0.95, 0.65)        ##   은은한 깜빡: 금색 ↔ 밝은 금색
+const NEXT_BLINK_SECONDS := 1.4                ##   깜빡 한 번 (움직임 줄이기면 색만)
+const HOOK_SECONDS := 3.0                      ## U40 강화 뒤 운전 화면으로 돌아온 첫 몇 초 트럭 위 글자
+const HOOK_FONT_SIZE := 22                     ##   "+3 → +4" 글자 (글자 배수 1 기준. 녹화: 16은 배경 그림에 묻힘)
+const HOOK_SUB_FONT_SIZE := 13                 ##   "시간당 +N원 (+N%)" 글자
+const HOOK_PAD := Vector2(5.0, 1.0)            ##   글자 바탕 안쪽 여백 (바탕 색 = COLOR_NEXT_BG)
+const HOOK_LIFT := 26.0                        ##   트럭 위로 띄우는 칸 (캔버스, "+금액"이 떠오르는 자리보다 위)
+const COLOR_HOOK_KEEP := Color(0.80, 0.80, 0.84)           ##   실패(유지) "그대로 +3" (조용히)
+const SIDE_KICK_SECONDS := 0.9                 ## U40 강화 성공 뒤 트럭이 한 번 치고 나감 (앞으로 갔다 돌아옴, 잔상). 움직임 줄이기면 안 함
+const SIDE_KICK_PX := 14.0                     ##   가장 멀리 나가는 칸 (캔버스)

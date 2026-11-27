@@ -135,6 +135,7 @@ const MAP_HINT_KEY := "map_hint_seen"   ## v11 U28 지도 처음 말풍선을 �
 const GUIDE_VILLAGE_KEY := "guide_village_seen"   ## v11 U19 처음 안내 "마을로 가기"를 했나 (같은 [first_run] 묶음)
 ## v11 U19 처음 10분 안내 차례 [지시서]: 첫 배달 → 마을로 가기 → 정비소 첫 강화 → 튜닝숍 첫 세팅 → 물류센터 능력치.
 ## 단계 → 끝났나 볼 할 일 종류 (Quest.value_of ≥ 1. 마을은 설정 파일 깃발)
+const NEXT_KINDS := { Enhance.Block.NONE: "ready", Enhance.Block.NO_MONEY: "money", Enhance.Block.NO_SPARE: "spare", Enhance.Block.MAX_STAR: "" }   ## v11 U39 "다음 강화" 줄 모양 (Enhance.block_reason → town.set_next_enhance)
 const GUIDE_STEPS := { "parcel": "parcels", "village": "", "enhance": "star", "setting": "setting_rolls", "ability": "abilities" }
 
 ## 저장 파일 위치. 확인 스크립트는 진짜 저장을 건드리지 않게 add_child 전에 바꾼다.
@@ -413,6 +414,7 @@ func _ready() -> void:
 	add_child(box_dialog)
 	box_dialog.close_pressed.connect(func(): box_dialog.visible = false)
 	town.box_pressed.connect(_open_box)
+	town.next_line.pressed.connect(_go_enhance)   # v11 U39 "다음 강화" 줄 → 정비소 [강화]
 	for bt: BoxTab in [box_dialog.tab, panel.driver.box]:   # 보관함 창과 물류센터 [보관함] 탭이 같은 칸
 		bt.open_at_pressed.connect(_on_box_open_at.bind(bt))
 		bt.open_all_pressed.connect(_on_box_open_all.bind(bt))
@@ -620,6 +622,9 @@ func _process(delta: float) -> void:
 	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state), Fmt.job_name(LongJob.job_id(state)))
 	town.set_hud(state.money, t.star, state.driver_level)
 	town.set_hourly(int(Company.hourly_net(balance, state)))
+	var nb := Enhance.block_reason(state, balance, v)   # v11 U39 보는 트럭의 다음 강화 (비용 + 보험료, 막힌 까닭은 계산 쪽 그대로)
+	town.set_next_enhance(NEXT_KINDS[nb], vt.star, 0 if nb == Enhance.Block.MAX_STAR else Economy.enhance_cost(balance, vt.star, state) + Enhance.insure_fee(state, balance, v),
+			state.money)
 	town.set_fuel_due(state.fuel_due)
 	var buff := Minigame.load_buff(state)   # v11 U17 짐 싣기 보너스 남은 바퀴
 	town.set_load_buff(buff["laps"], buff["bonus"])
@@ -1561,6 +1566,8 @@ func _on_enhance_pressed() -> void:
 	i = mini(i, state.trucks.size() - 1)   # 뜸 동안 F3(처음부터)이면 트럭이 줄어듦
 	var t := state.truck(i)   # 뜸 동안 F3(처음부터)이면 상태가 바뀌어서 다시 읽음
 	var star_before := t.star
+	var gain: float = Enhance.preview(state, balance, i)["income_gain"]   # v11 U40 누르기 전에 받아 둔 값 (운전 화면 "시간당 +N원 (+N%)")
+	var hourly := Trip.hourly_net(balance, state, i)
 	var r := Enhance.try_enhance(state, balance, i, rng)
 	panel.end_suspense()
 	var fx := panel.ui_scale()   # 흔들림 세기: 차고 크기에 맞춰
@@ -1572,11 +1579,14 @@ func _on_enhance_pressed() -> void:
 			if i == TRUCK:   # 구석 줄 "+N"은 내 트럭 단계
 				town.pop_star()
 			town.pend_speed_pop(i)   # v11 U12: 운전 화면으로 돌아오면 배수 글자가 한 번 튐
+			town.pend_hook(i, star_before, t.star, roundi(hourly * gain), gain)   # v11 U40 트럭 위 "+3 → +4" (명장 2단계도 +1 값 그대로)
 			town.trucks[i].flash(Feel.FLASH_DURATION)
 			town.trucks[i].boost(Feel.BOOST_DURATION)
 		Enhance.Result.FAIL when r["insured"]:   # 퍼짐이 떴지만 보험이 막음 (단계 그대로, 스페어 안 씀)
 			panel.show_result(tr("RESULT_INSURED") % t.star, Feel.COLOR_INSURED)
+			town.pend_hook(i, star_before, t.star, 0, 0.0)   # U40 "그대로 +N"
 		Enhance.Result.FAIL:
+			town.pend_hook(i, star_before, t.star, 0, 0.0)   # U40 "그대로 +N" (앞서 오른 게 있으면 그 글자 그대로)
 			panel.show_result(tr("RESULT_FAIL"), Feel.COLOR_FAIL)
 			panel.picture.shake()
 			_shake(func(o): panel.position = panel.home + o, Feel.FAIL_SHAKE_PX * fx, Feel.FAIL_SHAKE_DURATION)
@@ -1588,6 +1598,7 @@ func _on_enhance_pressed() -> void:
 			elif r["drop_to"] > balance.broken_drop_to:   # 복구 보험 날 (보통 스페어를 쓰고도 덜 내려감)
 				note = tr("RESULT_DESTROY_RECOVERY") % [r["drop_to"], state.spares]
 			panel.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, note)
+			town.clear_hook()   # U40 퍼짐은 지금 연출 그대로 (트럭 위 글자 없음)
 			town.trucks[i].smoke_burst(Feel.DESTROY_SMOKE_BURST)
 			_shake(func(o): position = o, Feel.DESTROY_SHAKE_PX * fx, Feel.DESTROY_SHAKE_DURATION)
 		Enhance.Result.BLOCKED:
@@ -1905,6 +1916,17 @@ func _garage_talk() -> Dictionary:
 			var cost := Economy.enhance_cost(balance, star, state)
 			return tr("SHOP_INTRO_GARAGE_6" + ("_NEXT" if star > 0 else "") + ("_READY" if state.money >= cost else "")) % Fmt.money(cost),
 	}
+
+
+## v11 U39 운전 화면 "다음 강화" 줄 → 정비소 [강화] 탭, 보는 트럭으로 (클릭 한 번). 메뉴 판이 튀어나오는 들어가는 연출은 그대로,
+## 들어갈 때마다 나오는 잡담 한 줄만 넘김. 처음이면 사장 설명 묶음(U34)부터 ([건너뛰기]가 보이는 동안 = 설명 묶음)
+func _go_enhance() -> void:
+	var i := town.view_truck
+	open_building("car_center")
+	panel.pick_truck(i)
+	panel.show_tab("enhance")
+	if not panel.skip_button.visible:
+		panel.skip_talk()
 
 
 ## U34 [사장에게 다시 듣기] → 설명 묶음 처음부터

@@ -727,6 +727,12 @@ CHAPTER_DOWNTOWN,도시,Downtown
 GUIDE_PARCEL,트럭이 첫 배달을 가요. 잠깐 지켜보세요,Your truck is making its first delivery. Watch for a moment
 GUIDE_VILLAGE,[마을로 가기]를 눌러 마을로 가 보세요,Press [To the village] to visit the village
 GUIDE_ENHANCE,정비소에서 엔진을 강화해 보세요,Upgrade your engine at the garage
+DRIVE_NEXT_ENHANCE,다음 강화 +%d → +%d · %s원 중 %s원,Next upgrade +%d → +%d · need ₩%s; have ₩%s
+DRIVE_NEXT_READY,다음 강화 +%d → +%d · 강화 가능!,Next upgrade +%d → +%d · Ready!
+DRIVE_NEXT_SPARE,다음 강화 +%d → +%d · 스페어 필요,Next upgrade +%d → +%d · Spare engine needed
+DRIVE_HOOK_UP,+%d → +%d,+%d → +%d
+DRIVE_HOOK_GAIN,시간당 +%s원 (+%s),+₩%s per hour (+%s)
+DRIVE_HOOK_KEEP,그대로 +%d,Still +%d
 GUIDE_SETTING,튜닝숍에서 세팅을 돌려 보세요,Roll a setting at the tuning shop
 GUIDE_ABILITY,물류센터 [기사]에서 능력치를 찍어 보세요,Spend an ability point under [Driver] at the depot
 RANK_NEXT_FIRST,1위까지 시간당 %s원,₩%s/h more to reach #1

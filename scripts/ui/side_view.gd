@@ -108,6 +108,7 @@ var sign_board := Rect2()      ## 화면 속 표지판 초록 판 (캔버스, �
 var sign_village := -1         ## 그 표지판이 알리는 다음 마을 (SIDE_VILLAGES 번호)
 var posters_shown: Array = []  ## 게시판 포스터 [회사, 그림 이름, Rect2], 그린 순서 (뒤가 위) (확인)
 var logos_shown: Array = []    ## 로고 [회사, Rect2, 그림 경로 또는 "color"] (확인)
+var kick_left := 0.0           ## U40 강화 성공 뒤 치고 나감 남은 진짜 초 (kick)
 var proto_trail := false       ## U37 보이는 트럭의 프로토타입 부품이 Feel.PROTO_TRAIL_PARTS개 이상 → 트럭 뒤 금빛 꼬리 (main이 넣음)
 var stickers: Array = []       ## U23 졸업 스티커 (보이는 트럭 TruckState.stickers 차례, main이 넣음) [졸업 종류, perfect]
 var stickers_shown: Array = [] ## 이번 그림의 스티커 [종류, perfect, Rect2] (확인)
@@ -586,6 +587,7 @@ func prop_size(name: String) -> Vector2:
 func _process(delta: float) -> void:
 	var real := delta / Engine.time_scale if Engine.time_scale > 0.0 else delta
 	_t += real
+	kick_left = maxf(0.0, kick_left - real)
 	if cruise > 0.0:   # 녹화 도우미: 땅은 이 빠르기로만 (U10: 사이 구간 정차에서 아래처럼 또 더해 2배가 됐음)
 		travel += cruise * real
 		plan = []
@@ -1013,9 +1015,17 @@ func _toss_to() -> Vector2:
 	return Vector2(at + signf(near.x - at) * Feel.SIDE_TOSS_REACH, curb)
 
 
-## 이번에 그릴 트럭 자리 = truck_rect + 달리는 동안 1칸 통통 (움직임 줄이기면 안 함)
+## v11 U40 강화 성공: 트럭이 한 번 앞으로 치고 나갔다 돌아옴 (잔상과 같이). 움직임 줄이기면 town이 안 부름
+func kick() -> void:
+	kick_left = Feel.SIDE_KICK_SECONDS
+
+
+## 이번에 그릴 트럭 자리 = truck_rect + 달리는 동안 1칸 통통 (움직임 줄이기면 안 함) + U40 치고 나감
 func _truck_at() -> Rect2:
 	var r := truck_rect()
+	if kick_left > 0.0:
+		r.position.x += roundf(Feel.SIDE_KICK_PX * sin(PI * (1.0 - kick_left / Feel.SIDE_KICK_SECONDS)))
+		fx_shown.append(["kick", r.position.x - truck_rect().position.x])
 	if acts.has("exhaust") and not Prefs.get_value("ui/reduce_motion") and fmod(_t, Feel.SIDE_BOUNCE_SECONDS) >= Feel.SIDE_BOUNCE_SECONDS / 2.0:
 		r.position.y -= 1.0
 		fx_shown.append(["bounce"])
@@ -1097,7 +1107,7 @@ func _draw_behind(r: Rect2) -> void:
 		var y := ground + Feel.SIDE_TAIL_LIGHT.y
 		_rect(Rect2(0.0, y - Feel.LIGHT_STREAK_WIDTH / 2.0, r.position.x + Feel.SIDE_TAIL_LIGHT.x, Feel.LIGHT_STREAK_WIDTH), Feel.COLOR_LIGHT_STREAK)
 		fx_shown.append(["light_streak"])
-	if acts.has("afterimage"):   # 단계 2+: 뒤(왼쪽)로 흐린 잔상
+	if acts.has("afterimage") or kick_left > 0.0:   # 단계 2+: 뒤(왼쪽)로 흐린 잔상 (U40 치고 나가는 동안에도)
 		for k in range(Feel.AFTERIMAGES, 0, -1):
 			_draw_truck(Rect2(r.position - Vector2(Feel.AFTERIMAGE_GAP * 2.0 * k, 0.0), r.size), Color(1, 1, 1, Feel.AFTERIMAGE_ALPHA / k))
 		fx_shown.append(["afterimage"])
