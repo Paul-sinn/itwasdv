@@ -21,17 +21,21 @@ func test_kinds() -> void:
 	check_eq(Balance.from_dict(d).errors, PackedStringArray(), "새 종류 받음")
 
 
-## 순서 (지시서 C20 고침, C24 ticket_first): 앞 11개 튜토리얼 (small_10까지) → box_3 (C18b, 예전 box_5) … junk_5 → parcels_600부터 옛 순서, night_2는 옛 자리 (setting_sport 뒤).
+## 순서 (지시서 C20 고침, C24 ticket_first): 앞 11개 튜토리얼 (small_10까지) → star_3 … roll_10 → box_3 (C18b 예전 box_5, 2026-11-26 roll_10 뒤로) … junk_5
+## → parcels_600부터 옛 순서, night_2는 옛 자리 (setting_sport 뒤). 배송 N건 할 일(600~3750) 돈 보상 50만 (사용자 2026-11-26)
 ## 겹치는 first_junk·first_upgrade·parcels_100·parcels_200은 빠짐
 func test_order() -> void:
 	var ids: Array = b.quests.map(func(q): return q["id"])
 	check_eq(ids.slice(0, 20), ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "ticket_first", "map_open", "first_ability",
-			"upgrade_3", "minigame_first", "small_10", "box_3", "star_3", "setting_street", "level_5", "roll_10", "star_5", "ecu_first",
+			"upgrade_3", "minigame_first", "small_10", "star_3", "setting_street", "level_5", "roll_10", "box_3", "star_5", "ecu_first",
 			"junk_5", "parcels_600"], "앞 순서")
 	check_eq(ids.find("night_2"), ids.find("setting_sport") + 1, "night_2는 setting_sport 바로 뒤")
 	for gone in ["first_junk", "first_upgrade", "parcels_100", "parcels_200"]:
 		check(not ids.has(gone), "%s 빠짐" % gone)
 	check_eq(ids.back(), "long_first", "장거리 의뢰는 맨 끝 그대로")
+	var big := b.quests.filter(func(q): return q["kind"] == "parcels" and q["target"] >= 600 and q["target"] <= 3750)
+	check_eq(big.map(func(q): return [q["target"], q["money"]]), [600, 800, 1200, 1400, 1700, 2000, 3500, 3750].map(func(t): return [t, 500000]),
+			"배송 600~3750건 할 일 돈 50만 (사용자 2026-11-26)")
 
 
 ## 세는 곳: 상자를 열면 (자동 열기·한도 넘침에 열린 것도) +1, 미니게임은 끝냈을 때만 +1 (쿨타임 중 거절은 안 셈),
