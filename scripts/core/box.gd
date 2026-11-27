@@ -193,11 +193,11 @@ static func open_at(state: GameState, b: Balance, index: int, rng: RandomNumberG
 		return {}
 	var kind: String = state.boxes[index]
 	state.boxes.remove_at(index)
+	var first := state.boxes_opened == 0   # v11 C24 처음 여는 상자 = 돌리기 무료권만 (종류와 상관없이, 굴리지 않음)
 	state.boxes_opened += 1   # v11 C20 할 일 boxes_opened
-	if kind == "brown" and state.box_first == 1:   # 새 게임 첫 상자 (정해진 내용)
+	if first:
 		state.box_first = 2
-		var f: Dictionary = b.box_first
-		return { "kind": kind, "items": [_give(state, "ticket", f["tickets"], ""), _give(state, "money", _money(b, state, [f["minutes"], f["minutes"]], rng), "")] }
+		return { "kind": kind, "items": [_give(state, "ticket", b.box_first["tickets"], "")] }
 	return { "kind": kind, "items": [_roll_item(state, b, _pick(b.box_kinds[kind]["items"], rng), rng)] }
 
 

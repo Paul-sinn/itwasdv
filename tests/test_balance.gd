@@ -40,7 +40,7 @@ func test_real_file_shape() -> void:
 	keys.sort()
 	check_eq(keys, ["abilities", "achievements", "box", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "long_job", "master", "minigame", "offline", "quests", "routes", "rush", "setting", "special",
 			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements, v11 C7: minigame, v11 C15: long_job, v11 C18: box)")
-	check_eq(d["version"], "0.46", "version (v11 C18b 집마다 드롭률 ㉰)")
+	check_eq(d["version"], "0.47", "version (v11 C24 첫 상자 무료권만 + ticket_first)")
 	check_eq(d["trip"]["unload_zero_at"], 0.8, "v11 C14 상하차 합 80%면 0초")
 	check_eq(d["setting"]["parts"]["side_step"]["weights"], { "unload_speed": 20.0 }, "v11 C14 사이드 스텝 상하차 가중치 20")
 	check(not d["engine"].has("cost_hours"), "engine.cost_hours 가 남아 있음")
@@ -217,7 +217,7 @@ func test_v5_numbers_match_spec() -> void:
 		["star_18", "star", 18, "", 1000, 1500000],
 	]
 	var got := []
-	var v9 := ["first_ability", "box_first", "map_open", "upgrade_3", "minigame_first", "box_3", "roll_10", "junk_5", "small_10"]   # v9·v11 C20 첫 2시간용 (test_quest_v20.gd)
+	var v9 := ["first_ability", "box_first", "map_open", "upgrade_3", "minigame_first", "box_3", "roll_10", "ticket_first", "junk_5", "small_10"]   # v9·v11 C20 첫 2시간용 (test_quest_v20.gd)
 	v9.append_array([200, 600, 800, 1200, 1400, 1700, 2000, 3500, 3750].map(func(n): return "parcels_%d" % n))
 	for q in b.quests.filter(func(q): return not v9.has(q["id"])).slice(0, 22):   # v7a 3개는 test_company
 		got.append([q["id"], q["kind"], q["target"], q["part"], q["xp"], q["money"]])

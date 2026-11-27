@@ -66,6 +66,7 @@ var map_opened: bool = false      ## 지도를 연 적 있나 (Quest.note_map_op
 
 # --- v11 C20 처음 2시간 할 일에 쓰는 기록. 전부 저장 ---
 var boxes_opened: int = 0         ## 연 상자 수 (Box.open, 자동 열기 포함)
+var tickets_used: int = 0         ## 돌리기 무료권으로 돌린 수 (Setting.try_roll, v11 C24 할 일 tickets_used)
 var minigames: int = 0            ## 끝낸 미니게임 수 (짐 싣기·지름길·복권, Minigame.apply_*)
 var small_seconds: float = 0.0    ## 작은 창으로 켜 둔 초 (화면이 Quest.note_small로 알림)
 

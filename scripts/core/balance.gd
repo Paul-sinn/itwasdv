@@ -23,7 +23,7 @@ const OPTION_KINDS := ["common", "own", "junk", "special"]   ## v11 C13 special 
 const OPTION_NEEDS := ["boxes"]   ## v11 C13 옵션 "needs": 붙는 시스템 (boxes = 택배 보관함). v11 C18부터 뽑기에 들어감 (효과는 box.gd)
 const QUEST_KINDS := ["parcels", "star", "setting_rolls", "setting_grade", "part_rolled", "spares_bought", "warehouse", "night", "level",
 		"agency", "helpers", "long_jobs", "contracts", "abilities", "upgrades", "junk_book", "chapter", "rank", "map_open",
-		"boxes_opened", "upgrades_bought", "minigames", "rolls", "small_minutes"]
+		"boxes_opened", "upgrades_bought", "minigames", "rolls", "small_minutes", "tickets_used"]
 ## 회사 단계 앞 두 개 (코드가 번호로 씀: GameState.company_stage 0 = 개인 기사, 1 = 대리점). 그 뒤 단계는 세율표 공개용
 const STAGES_START := ["solo", "agency"]
 ## 기사 능력치 id (v5b). trip.gd가 이 id로 효과를 읽어서 json에 다 있어야 하고, 모르는 id는 막는다 (효과 없이 포인트만 먹지 않게)
@@ -107,7 +107,7 @@ const BOX_KINDS := ["brown", "blue", "gold"]   ## 갈색(반송) / 파란 테이
 const BOX_ITEMS := ["money", "junk", "ticket", "spare", "wrap", "master_call"]   ## 상자 안 내용 종류
 const BOX_STOP_MAPS := ["rural", "suburb", "downtown"]   ## box.per_stop 장 id (company.chapters id = Company.MAP_IDS 순서)
 var box_cap: int                ## 보관함 한도 (넘치면 가장 오래된 갈색부터 열어 돈으로)
-var box_first: Dictionary = {}  ## 새 게임 첫 갈색 { "parcels": 내 트럭 배송 이 수에, "tickets": 무료권, "minutes": 돈 = 시간당 × 분 }
+var box_first: Dictionary = {}  ## 새 게임 첫 갈색 { "parcels": 내 트럭 배송 이 수에, "tickets": 처음 여는 상자의 무료권 수 (v11 C24 내용은 이것만) }
 ## 종류 → { "per_hour": 배송 1시간(켜 둔 1시간 = 1, 꺼 둔 1시간 = 야간팀 비율)에 오는 평균 수,
 ##   "items": [{ "type": BOX_ITEMS, "weight": 뽑힐 무게, "amount": [최소, 최대] (무료권·스페어·호출권 수), "minutes": [최소, 최대] (돈 = 시간당 × 분,
 ##   잡동사니·랩핑은 이미 있거나 없을 때 그 돈) }] }. 상자 하나에 내용 하나
@@ -326,7 +326,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 		b.long_jobs.append({ "id": str(j["id"]), "hours": float(j["hours"]), "mult": float(j["mult"]), "weight": float(j["weight"]) })
 	var bx: Dictionary = d["box"]
 	b.box_cap = int(bx["cap"])
-	b.box_first = { "parcels": int(bx["first"]["parcels"]), "tickets": int(bx["first"]["tickets"]), "minutes": float(bx["first"]["minutes"]) }
+	b.box_first = { "parcels": int(bx["first"]["parcels"]), "tickets": int(bx["first"]["tickets"]) }
 	for k: String in BOX_KINDS:
 		var items := []
 		for it: Dictionary in bx["kinds"][k]["items"]:
@@ -1035,7 +1035,7 @@ static func _validate_quests(list: Array, max_star: int, max_level: int, setting
 		"abilities": -1, "junk_book": -1,
 		"upgrades": -1 if has_upgrades else 0,
 		"map_open": 1,
-		"boxes_opened": -1, "minigames": -1, "rolls": -1, "small_minutes": -1,
+		"boxes_opened": -1, "minigames": -1, "rolls": -1, "small_minutes": -1, "tickets_used": -1,
 		"upgrades_bought": -1 if has_upgrades else 0,
 	}
 	var seen := {}
@@ -1226,7 +1226,6 @@ static func _check_box(d: Dictionary, errs: PackedStringArray) -> void:
 	else:
 		for key in ["parcels", "tickets"]:
 			_check_number(first, "box.first", key, errs, "0 이상의 정수여야 함", whole)
-		_check_number(first, "box.first", "minutes", errs, "0 이상이어야 함", nonneg)
 	var kinds = bx.get("kinds")
 	if typeof(kinds) != TYPE_DICTIONARY or kinds.size() != BOX_KINDS.size() or not BOX_KINDS.all(func(k): return kinds.has(k)):
 		errs.append("box.kinds 가 %s 묶음이 아님" % "/".join(BOX_KINDS))
