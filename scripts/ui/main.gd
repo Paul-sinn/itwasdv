@@ -304,6 +304,7 @@ func _ready() -> void:
 	stage.add_child(panel.picture)
 	panel.engine.enhance_pressed.connect(_on_enhance_pressed)
 	panel.engine.spare_pressed.connect(_on_spare_pressed)
+	panel.replay_pressed.connect(_replay_garage)   # U34
 	panel.engine.premium_toggled.connect(_on_premium_toggled)
 	panel.setting.roll_pressed.connect(_on_roll_pressed)
 	panel.setting.choose_pressed.connect(_on_choose_pressed)
@@ -1855,6 +1856,7 @@ func _screen_pos(p: Vector2) -> Vector2i:
 
 ## 큰 화면 그 가게로 ("car_center" / "tuning" / "wrap" / "depot" / "office"). 마지막에 본 탭으로. 작은 창이면 큰 화면으로
 func open_building(id: String) -> void:
+	panel.talk_args = _garage_talk()
 	panel.show_building(id)
 	view = View.SHOP
 	phone.visible = false
@@ -1862,6 +1864,24 @@ func open_building(id: String) -> void:
 		_layout()
 	else:
 		screen.enter_full()
+
+
+## U34 정비소 사장 설명 묶음의 숫자 줄 (json 값, 말할 때 다시 셈): 4 = 퍼지기 시작하는 단계·퍼지면 내려가는 단계,
+##   6 = 내 트럭 지금 강화 비용 (첫 강화면 "첫", 아니면 "다음" / 돈이 모자라면 "돈이 모이면 다시 와", 충분하면 "지금 바로 해 볼래?")
+func _garage_talk() -> Dictionary:
+	return {
+		"SHOP_INTRO_GARAGE_4": func(): return tr("SHOP_INTRO_GARAGE_4") % [panel.engine.first_spare_star(balance), balance.broken_drop_to],
+		"SHOP_INTRO_GARAGE_6": func():
+			var star := mini(state.truck(0).star, balance.max_star - 1)
+			var cost := Economy.enhance_cost(balance, star, state)
+			return tr("SHOP_INTRO_GARAGE_6" + ("_NEXT" if star > 0 else "") + ("_READY" if state.money >= cost else "")) % Fmt.money(cost),
+	}
+
+
+## U34 [사장에게 다시 듣기] → 설명 묶음 처음부터
+func _replay_garage() -> void:
+	panel.talk_args = _garage_talk()
+	panel.show_building("car_center", true)
 
 
 ## U22 튜닝숍 [?] → 그 트럭·부품 확률 창

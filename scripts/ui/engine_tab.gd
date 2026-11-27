@@ -297,7 +297,7 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	# [상점]: 스페어 엔진
 	var price := Economy.spare_price(b)
 	_car_spares.text = tr("GARAGE_SPARES") % s.spares
-	_car_note.text = tr("CAR_NOTE") % _first_spare_star(b)
+	_car_note.text = tr("CAR_NOTE") % first_spare_star(b)
 	_spare_button.text = tr("GARAGE_BUY_SPARE") % Fmt.money(price)
 	_spare_button.disabled = not s.can_buy_spare(b)
 	_car_wait.visible = _spare_button.disabled
@@ -329,7 +329,7 @@ func _show_spares(b: Balance, s: GameState, star: int, at_max: bool) -> void:
 
 
 ## 스페어가 있어야 강화할 수 있는 첫 단계 (Enhance.needs_spare를 단계마다 물어봄. 설명 글 "+18부터")
-func _first_spare_star(b: Balance) -> int:
+static func first_spare_star(b: Balance) -> int:
 	for star in b.max_star:
 		if Enhance.needs_spare(b, star):
 			return star

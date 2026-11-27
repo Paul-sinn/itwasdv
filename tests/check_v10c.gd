@@ -24,6 +24,9 @@
 ## ⑳ 고르지 않고 10번 다시 돌리기: 왼쪽 그대로·오른쪽만 새 결과, 돈·천장 카운터·결과가 "왼쪽 박스 고르고 돌리기" 10번과 같음 (같은 난수)
 ## U10: ㉑ 사무실 NPC = npc_agency_normal ㉒ 웃음 그림 있는 가게는 말풍선 4번째 웃는 얼굴 ㉓ [웃음] 줄 = 바로 웃음, 표시 안 보임
 ## ㉔ 튜닝숍 처음 큐브 설명 묶음 한 줄씩 (Enter·Space·클릭), 끝난 뒤에만 메뉴 판, 두 번째엔 잡담 ㉕㉖ NPC 몸 아래 끝 y=226, 카운터가 NPC 위 층
+## ㉔b (v11 U34) 정비소 처음: 사장 설명 6줄 한 줄씩 ([건너뛰기] 보임, 판 숨김), 4번째 줄 숫자 = json (+퍼지기 시작 단계 → +내려가는 단계),
+##    6번째 줄 = 첫 강화 비용 (돈이 모자라면 "돈이 모이면 다시 와"), 끝 → 용건 + 메뉴 판 + 봤다고 저장 + [사장에게 다시 듣기], 두 번째엔 잡담,
+##    [사장에게 다시 듣기] 진짜 클릭 → 처음부터 (돈이 충분하면 6번째 "지금 바로 해 볼래?"), [건너뛰기] 진짜 클릭 → 바로 메뉴 판, 대화창이 캔버스 안
 ## ㉗ 숨쉬기·튐·흔들림, 움직임 줄이기면 0 ㉘ 길가 거리별 그림 (배율 → 100·50·25, 진짜 props 파일로 먼 나무·집·덤불, 레일은 원본, 가리면 원본) ㉙ 그림 층에 글자 0
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
@@ -49,6 +52,7 @@ const Trip = preload("res://scripts/core/trip.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 const Wrap = preload("res://scripts/core/wrap.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
+const Fmt = preload("res://scripts/ui/fmt.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const Road = preload("res://scripts/ui/road.gd")
 const Shop = preload("res://scripts/ui/shop.gd")
@@ -130,6 +134,8 @@ func _run() -> void:
 	_report("㉓ (U10) [웃음] 줄은 바로 웃는 얼굴, 글자에 표시가 안 보이고 말풍선 세기에 안 넣음")
 	await _cube_intro()
 	_report("㉔ (U10) 튜닝숍 처음: 큐브 설명 묶음을 Enter·Space·클릭으로 한 줄씩, 끝난 뒤에만 용건 + 메뉴 판 (넷째 줄 웃음 차례 = 웃는 그림 없는 가게는 기본), 두 번째엔 잡담")
+	await _garage_intro()
+	_report("㉔b (U34) 정비소 처음: 사장 설명 6줄 (숫자 = json, 돈에 따라 6번째 줄), 끝나면 판·저장·[사장에게 다시 듣기], 다시 듣기·[건너뛰기] 진짜 클릭")
 	await _npc_place()
 	_report("㉕㉖ (U10) 가게 5곳: NPC 몸 아래 끝 y=226·왼쪽 판 가운데 (그림 있는 곳), 카운터(배경 아래 50칸)가 NPC 위 층 (잡담 화면 가운데에서도), 배경 그림 없으면 카운터 안 그림")
 	await _npc_motion()
@@ -1087,6 +1093,76 @@ func _cube_intro() -> void:
 	await _enter("tuning")
 	_check(p._talk_key.begins_with("SHOP_TALK_TUNING_"), "튜닝숍 두 번째: 잡담이어야 하는데 %s" % p._talk_key)
 	print("    큐브 설명 묶음: %s" % [lines])
+
+
+## ㉔b U34 정비소 처음 사장 설명
+func _garage_intro() -> void:
+	var p = m.panel
+	var b = m.balance
+	var s = m.state
+	ScreenMode.save_value(Shop.INTRO_SECTION, Shop.GARAGE_INTRO_KEY, false)   # 준비: 처음 온 것처럼
+	var money0: int = s.money
+	s.truck(0).star = 0
+	s.money = 0   # 준비: 첫 강화 돈이 모자람
+	await _enter("car_center")
+	var first := -1
+	for star in b.max_star:
+		if Enhance.needs_spare(b, star):
+			first = star
+			break
+	var cost := Economy.enhance_cost(b, 0, s)
+	var want := {
+		"SHOP_INTRO_GARAGE_4": "다만 +%d부터는 엔진이 퍼질 수 있어. 퍼지면 +%d로 내려가." % [first, b.broken_drop_to],
+		"SHOP_INTRO_GARAGE_6": "첫 강화는 %s원이야. 돈이 모이면 다시 와. 그동안 마을 구경이나 해." % Fmt.money(cost),
+	}
+	var steps_ok := true
+	var bad := []
+	for i in Shop.GARAGE_INTRO.size():
+		var key: String = Shop.GARAGE_INTRO[i]
+		var ok: bool = p.intro and not p.is_visible_in_tree() and p._talk_key == key and p._talk.text == want.get(key, tr(key)) \
+				and p.skip_button.is_visible_in_tree() and not p.replay_button.visible and m.canvas_rect.encloses(p.dialog.get_global_rect())
+		if not ok:
+			bad.append("%d '%s'" % [i + 1, p._talk.text])
+		steps_ok = steps_ok and ok
+		_key(KEY_ENTER)
+		await _frames(2)
+	_finish_open()
+	await _frames(2)
+	var seen = ScreenMode.load_value(Shop.INTRO_SECTION, Shop.GARAGE_INTRO_KEY, false)
+	_check(steps_ok and not p.intro and p.is_visible_in_tree() and p._talk_key == "SHOP_ASK_GARAGE" and seen == true and p.replay_button.is_visible_in_tree()
+			and not p.skip_button.visible and p.replay_button.text == "사장에게 다시 듣기",
+			"정비소 처음 묶음: 줄마다 %s (틀린 줄 %s), 끝 → 잡담 %s·판 %s·멘트 %s·봤다 %s·[다시 듣기] %s" % [steps_ok, bad, p.intro, p.is_visible_in_tree(), p._talk_key, seen,
+			p.replay_button.is_visible_in_tree()])
+	await _enter("car_center")
+	_check(p._talk_key.begins_with("SHOP_TALK_GARAGE_"), "정비소 두 번째: 잡담이어야 하는데 %s" % p._talk_key)
+	await Walk.skip_talk(self, m)
+	s.money = cost   # 이제 첫 강화 돈이 있음
+	_click(p.replay_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(p.intro and p._talk_key == Shop.GARAGE_INTRO[0] and p.skip_button.is_visible_in_tree(), "[사장에게 다시 듣기] 뒤 %s '%s'" % [p.intro, p._talk_key])
+	for i in Shop.GARAGE_INTRO.size() - 1:
+		_key(KEY_ENTER)
+		await _frames(1)
+	var ready_text := "첫 강화는 %s원이야. 지금 바로 해 볼래?" % Fmt.money(cost)
+	_check(p._talk_key == "SHOP_INTRO_GARAGE_6" and p._talk.text == ready_text, "돈이 있을 때 6번째 '%s' (기대 '%s')" % [p._talk.text, ready_text])
+	await Walk.skip_talk(self, m)
+	_click(p.replay_button.get_global_rect().get_center())
+	await _frames(2)
+	_key(KEY_ENTER)   # 2번째 줄에서
+	await _frames(1)
+	_click(p.skip_button.get_global_rect().get_center())
+	await _frames(2)
+	_finish_open()
+	_check(not p.intro and p.is_visible_in_tree() and p._talk_key == "SHOP_ASK_GARAGE" and p.replay_button.is_visible_in_tree(),
+			"[건너뛰기] 뒤 잡담 %s 판 %s 멘트 %s" % [p.intro, p.is_visible_in_tree(), p._talk_key])
+	print("    정비소 설명 4·6번째: '%s' / '%s'" % [want["SHOP_INTRO_GARAGE_4"], want["SHOP_INTRO_GARAGE_6"]])
+	s.money = money0
+
+
+## 메뉴 판이 튀어나오는 움직임을 끝까지 (판 자리가 바로 제자리)
+func _finish_open() -> void:
+	if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+		m.panel._open_tween.custom_step(1.0)
 
 
 ## ㉕㉖ 가게 5곳: NPC 몸 아래 끝 y=226·가로 가운데 (그림 있는 곳), 카운터(배경 아래 50칸)가 NPC 위 층. 잡담 화면(가운데)에서도

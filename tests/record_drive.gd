@@ -88,6 +88,7 @@ const ENDING_SALES_X := 1.04  ## 꾸민 1위 순간 내 매출 = 1위 라이벌 
 const ENDING_DAYS := 63       ## 꾸민 걸린 날
 const GUIDE_PARCEL_WAIT := 3.5   ## --guide: 첫 배달을 기다리는 가장 긴 초
 const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그다음 진짜 클릭)
+const GUIDE_TALK := 0.8          ## 정비소 대화 한 줄을 보여 주는 초 (U34 처음엔 사장 설명 6줄 + 용건)
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TUNING_ODDS := 4.0         ## [?]를 누르는 초
 const TUNING_CLOSE := 7.0        ## 확률 창 [닫기]를 누르는 초
@@ -535,10 +536,11 @@ func _guide_show(m: Node) -> void:
 	print("마을 → 안내 %s (%.1f초쯤, 프레임 %d쯤)" % [m.guide.step, _now_s(), floori(_now_s() / every)])
 	await _wait(GUIDE_STEP)
 	_tap(m.village.building_rects()["car_center"].get_center())
-	for i in 6:   # 잡담 넘기기 (클릭 한 번에 한 줄)
-		await _wait(0.35)
+	for i in 10:   # 잡담 넘기기 (클릭 한 번에 한 줄. U34 처음엔 사장 설명 6줄)
+		await _wait(GUIDE_TALK)
 		if not m.panel.intro:
 			break
+		print("  정비소 대화 %d (%.1f초쯤, 프레임 %d쯤): '%s'" % [i + 1, _now_s(), floori(_now_s() / every), m.panel._talk.text])
 		_tap(m.canvas_rect.get_center())
 	await process_frame
 	print("정비소 → 안내 %s %s (%.1f초쯤, 프레임 %d쯤)" % [m.guide.step, m.guide.target, _now_s(), floori(_now_s() / every)])

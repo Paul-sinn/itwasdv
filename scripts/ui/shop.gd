@@ -10,6 +10,8 @@
 ##   이벤트 NPC (U2): 명장이 온 날은 정비소, 마술사가 온 날은 튜닝숍 왼쪽에 가게 NPC 옆 (GUEST_SHOPS). v11 U9: 그림(npc_<손님>_normal.png)이 있을 때만, 없으면 안 그림
 ##   U10 (UI_PLAN 6장): NPC 얼굴 기본 + 웃음 (npc_<이름>_laugh.png, 없으면 기본). 말풍선 기본 3개 → 웃음 1개, [웃음] 줄은 바로 웃음.
 ##      잡담은 여러 줄 묶음 (넘길 때마다 한 줄, 튜닝숍 처음엔 큐브 설명). NPC 몸 아래 끝 y=226, 카운터를 NPC 위에, 숨쉬기·튐·흔들림
+##   v11 U34 정비소 처음: 잡담 대신 사장 설명 6줄 (GARAGE_INTRO, 숫자 줄은 main.gd가 json 값으로 = talk_args). 대화창에 [건너뛰기],
+##      다 넘기거나 건너뛰면 settings.cfg에 봤다고 적음 (한 번만). 메뉴 판이 열린 뒤 대화창에 작은 [사장에게 다시 듣기] (replay_pressed)
 ## 배치는 rects() 순수 함수 (캔버스 정수배 k, 위 버튼 줄 높이 → 네모들). 보여주기만 한다. 버튼은 신호만 → main.gd → scripts/core
 extends PanelContainer
 
@@ -41,6 +43,8 @@ const LAUGH_MARK := "TALK_LAUGH_MARK"         ## U10: 번역 글이 이 키의 �
 const CUBE_INTRO := ["SHOP_INTRO_SETTING_1", "SHOP_INTRO_SETTING_2", "SHOP_INTRO_SETTING_3", "SHOP_INTRO_SETTING_4"]
 const INTRO_SECTION := "first_run"
 const INTRO_KEY := "cube_intro_seen"
+const GARAGE_INTRO := ["SHOP_INTRO_GARAGE_1", "SHOP_INTRO_GARAGE_2", "SHOP_INTRO_GARAGE_3", "SHOP_INTRO_GARAGE_4", "SHOP_INTRO_GARAGE_5", "SHOP_INTRO_GARAGE_6"]
+const GARAGE_INTRO_KEY := "garage_intro_seen"
 ## 가게 → 탭 id (순서 = 탭 줄 순서 = 그 내용 파일의 Page 순서). 튜닝숍 탭은 부품 id (balance), 랩핑샵은 탭 없음
 const TABS := { "car_center": ["enhance", "store"], "depot": ["quest", "weekly", "upgrade", "driver", "load", "box"], "office": ["trucks", "rank", "books"] }
 const TAB_NAMES := { "enhance": "SHOP_TAB_ENHANCE", "store": "SHOP_TAB_STORE", "quest": "SHOP_TAB_QUEST", "weekly": "SHOP_TAB_WEEKLY",
@@ -149,7 +153,12 @@ class Picture extends Node2D:
 			layers.append("counter")
 
 
+signal replay_pressed           ## U34 [사장에게 다시 듣기] (main.gd가 숫자 줄을 새로 넣고 show_building(.., true))
+
 var picture := Picture.new()   ## 왼쪽 그림 (main.gd가 그림 캔버스에 넣음)
+var talk_args := {}            ## U34 번역 키 → 그 줄 글을 돌려주는 Callable (숫자가 든 줄. 언어를 바꾸면 다시 부름)
+var skip_button: Button        ## U34 [건너뛰기] (설명 묶음 중)
+var replay_button: Button      ## U34 정비소 [사장에게 다시 듣기] (메뉴 판이 열린 뒤)
 var dialog: PanelContainer     ## 왼쪽 아래 대화창 (main.gd가 글자 층에 넣음. 보임은 main._layout: 가게 화면이면 늘)
 var intro := true              ## U9 잡담 중 (메뉴 판 숨김, 그림·대화창 가운데). main이 Enter·Space·클릭에 skip_talk
 var building := "car_center"   ## 지금 가게 (마을 건물 id)
@@ -183,6 +192,7 @@ var _result_note: Label        ## 결과 아래 작은 설명 ("스페어 엔진
 var _talk_key := ""            ## 지금 대화창 멘트 번역 키
 var _lines: Array = []         ## U10 아직 안 보여 준 잡담 묶음 줄 (번역 키). 비어야 넘길 때 용건 멘트 + 메뉴 판
 var _cube_intro := false       ## U10 지금 묶음이 큐브 설명 (다 넘기면 봤다고 적음)
+var _garage_intro := false     ## U34 지금 묶음이 정비소 사장 설명
 var _bubbles := 0              ## U10 이 가게에 들어온 뒤 말풍선 수 ([웃음] 줄 빼고). SHOP_LAUGH_EVERY번째마다 웃는 얼굴
 var _open := 0.0               ## U9 0 = 잡담 화면 (가운데), 1 = 메뉴 판 열림 (왼쪽 절반). 그 사이 = 미끄러지는 중
 var _open_tween: Tween
@@ -270,6 +280,14 @@ func _ready() -> void:
 	_talk = _label(words, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_result = _label(words, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_result_note = _label(words, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
+	var row := HBoxContainer.new()   # U34 작은 버튼 줄 (오른쪽)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_child(row)
+	skip_button = _small_button(row, "SHOP_INTRO_SKIP")
+	skip_button.pressed.connect(skip_all)
+	replay_button = _small_button(row, "SHOP_GARAGE_REPLAY")
+	replay_button.pressed.connect(replay_pressed.emit)
 	clear_result()
 	show_building(building)
 	set_ui_scale(_scale)
@@ -283,6 +301,8 @@ func retranslate() -> void:
 		truck_buttons[i].text = _truck_tab_name(i)
 	_npc_name.text = tr(NPC_NAMES[building])
 	_talk.text = _line(_talk_key)[0]
+	skip_button.text = tr("SHOP_INTRO_SKIP")
+	replay_button.text = tr("SHOP_GARAGE_REPLAY")
 
 
 func _tab_text(id: String) -> String:
@@ -361,16 +381,22 @@ func _set_open(v: float) -> void:
 
 ## 가게 들어가기 (마을 건물 id). U9: 잡담 화면부터 (메뉴 판 숨김, 마지막에 본 탭은 기억). 대화창은 랜덤 잡담
 ## U10: 튜닝숍에 처음이면 잡담 대신 큐브 설명 묶음 (한 줄씩 넘김). 말풍선 세기는 들어올 때마다 처음부터
-func show_building(id: String) -> void:
+## U34: 정비소에 처음이면 (또는 again = [사장에게 다시 듣기]) 사장 설명 묶음
+func show_building(id: String, again := false) -> void:
 	building = id
 	picture.set_shop(id)
 	_npc_name.text = tr(NPC_NAMES[id])
 	_bubbles = 0
 	clear_result()
 	_cube_intro = id == "tuning" and ScreenMode.load_value(INTRO_SECTION, INTRO_KEY, false) != true
-	_lines = CUBE_INTRO.duplicate() if _cube_intro else ["SHOP_TALK_%s_%d" % [ART_NAMES[id].to_upper(), randi_range(1, TALK_COUNT)]]   # 연출용 난수 (결과와 상관없음)
+	_garage_intro = id == "car_center" and (again or ScreenMode.load_value(INTRO_SECTION, GARAGE_INTRO_KEY, false) != true)
+	if _cube_intro or _garage_intro:
+		_lines = (CUBE_INTRO if _cube_intro else GARAGE_INTRO).duplicate()
+	else:
+		_lines = ["SHOP_TALK_%s_%d" % [ART_NAMES[id].to_upper(), randi_range(1, TALK_COUNT)]]   # 연출용 난수 (결과와 상관없음)
 	_say(_lines.pop_front())
 	intro = true
+	_show_small_buttons()
 	visible = false
 	if _open_tween != null:
 		_open_tween.kill()
@@ -389,14 +415,29 @@ func skip_talk() -> void:
 	if _cube_intro:
 		_cube_intro = false
 		ScreenMode.save_value(INTRO_SECTION, INTRO_KEY, true)
+	if _garage_intro:
+		_garage_intro = false
+		ScreenMode.save_value(INTRO_SECTION, GARAGE_INTRO_KEY, true)
 	intro = false
 	visible = true
+	_show_small_buttons()
 	_say("SHOP_ASK_" + ART_NAMES[building].to_upper())
 	if Prefs.get_value("ui/reduce_motion"):
 		_set_open(1.0)
 		return
 	_open_tween = create_tween().set_ignore_time_scale(true)
 	_open_tween.tween_method(_set_open, 0.0, 1.0, Feel.SHOP_OPEN_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+## U34 [건너뛰기]: 남은 설명 줄을 버리고 바로 용건 멘트 + 메뉴 판 (봤다고 적음)
+func skip_all() -> void:
+	_lines.clear()
+	skip_talk()
+
+
+func _show_small_buttons() -> void:
+	skip_button.visible = intro and (_cube_intro or _garage_intro)
+	replay_button.visible = not intro and building == "car_center"
 
 
 func _say(key: String) -> void:
@@ -408,7 +449,7 @@ func _say(key: String) -> void:
 
 ## 번역 글 → [보이는 글, [웃음] 표시가 있었나]
 func _line(key: String) -> Array:
-	var text := tr(key)
+	var text: String = talk_args[key].call() if talk_args.has(key) else tr(key)
 	var mark := tr(LAUGH_MARK)
 	return [text.trim_prefix(mark).strip_edges(), true] if text.begins_with(mark) else [text, false]
 
@@ -596,6 +637,16 @@ func _toggle(parent: Node, text: String, group: ButtonGroup) -> Button:
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_color_override("font_pressed_color", Feel.COLOR_STAR)
 	b.add_theme_color_override("font_hover_pressed_color", Feel.COLOR_STAR)
+	parent.add_child(b)
+	return b
+
+
+func _small_button(parent: Node, key: String) -> Button:
+	var b := Button.new()
+	b.text = tr(key)
+	b.focus_mode = Control.FOCUS_NONE   # Enter·Space는 대화 넘기기 (main)
+	b.visible = false
+	_font_sizes[b] = Feel.PANEL_SMALL_SIZE
 	parent.add_child(b)
 	return b
 
