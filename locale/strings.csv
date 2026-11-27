@@ -418,6 +418,9 @@ NPC_INSURED,가입됨 · 오늘 퍼질 수 있는 강화마다 보험료가 같�
 NPC_YES,예,Yes
 NPC_NO,아니오,No
 GARAGE_SPARES_BOTH,스페어 엔진 %d개 · 고급 %d개,Spare engines: %d · premium %d
+GARAGE_SPARE_NEED,스페어 %d/%d,Spares %d/%d
+GARAGE_SPARE_NEED_BOTH,스페어 %d/%d · 고급 %d개,Spares %d/%d · premium %d
+GARAGE_SPARE_SAFE,스페어 0/%d · 이 단계는 안 퍼져요,Spares 0/%d · this level can't blow up
 GARAGE_USE_PREMIUM,고급 스페어 쓰기,Use premium
 GARAGE_DANGER_NOTE_PREMIUM,"퍼지면 고급 스페어 엔진(%d개 있음)을 먼저 써서 +%d로 (트럭은 계속 달림)","If it blows up, a premium spare (you have %d) is used first and it drops only to +%d (the truck keeps running)"
 GARAGE_RECOVERY_NOTE,오늘은 복구 보험: 가입 안 해도 퍼지면 +%d에서 다시,Recovery cover today: a blow-up restarts at +%d

@@ -4,6 +4,8 @@
 ##   [상점]: 들고 있는 스페어 개수, 설명, [스페어 엔진 사기], 모자란 금액, 산 결과
 ## v11 U12: 제목 아래 "속도 ×지금 → ×성공하면" (크게, 오르는 쪽 강조색) + "시간당 수익 +N.N%" (튜닝숍과 같은 글자) + 엔진 힘 막대.
 ##   값은 Enhance.preview 그대로 (화면에서 배수·수익 계산 안 함). 최고 단계면 지금 배수만
+## v11 U33 위 줄 스페어 = "필요/가진 수" ("스페어 1/10", 모자라면 빨강 + [상점으로], 안 퍼지는 단계 "스페어 0/10 · 이 단계는 안 퍼져요"), 줄면 깜빡.
+##   스페어 값을 미리 떼어 두는 계산은 없음 (횟수·이유 줄은 Economy.tries·Enhance.block_reason 그대로)
 ## 확률·비용·보험료·횟수는 Enhance·Economy 값을 그대로. 버튼은 신호만 → shop.gd → main.gd → scripts/core
 ## 강화 결과 한마디는 가게 대화창(shop.gd show_result)에 뜬다
 extends VBoxContainer
@@ -61,6 +63,8 @@ var _spare_button: Button
 var _car_wait: Label             ## 모자란 금액
 var _car_result: Label
 var _busy := false               ## 강화 결과를 기다리는 중 (뜸)
+var blink: Tween                 ## U33 스페어 수가 줄 때 깜빡임 (확인용)
+var _last_have := -1             ## 지난 refresh의 쓸 수 있는 스페어 수
 var _scale := 1.0
 var _font_sizes := {}            ## 글자 → 배수 곱하기 전 크기
 var _bar: PowerBar               ## v11 U12 엔진 힘 막대
@@ -225,7 +229,7 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	_master_line.visible = s.active_bonus != ""   # 방문 중에만 (Master.tick이 채움)
 	if _master_line.visible:
 		_master_line.text = tr("GARAGE_MASTER_VISIT") % Fmt.master_bonus(b.master_bonuses, s.active_bonus)
-	_spares.text = tr("GARAGE_SPARES") % s.spares if s.premium_spares == 0 else tr("GARAGE_SPARES_BOTH") % [s.spares, s.premium_spares]
+	_show_spares(b, s, t.star, at_max)
 	var pv := Enhance.preview(s, b, truck)   # U12: 배수·수익은 계산 쪽 값 그대로
 	_speed.text = tr("GARAGE_SPEED" if at_max else "GARAGE_SPEED_FROM") % Road.mult_text(pv["mult_now"])   # 운전 화면 배수 글자와 같은 숫자
 	_speed_next.text = tr("DRIVE_SPEED") % Road.mult_text(pv["mult_next"])
@@ -299,6 +303,29 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	_car_wait.visible = _spare_button.disabled
 	if _car_wait.visible:
 		_car_wait.text = tr("CAR_SHORT") % [Fmt.money(price - s.money), Fmt.wait_text(Economy.seconds_to_afford(price, s.money, mine))]
+
+
+## U33 위 줄 스페어 "필요/가진 수". 가진 수 = 쓸 수 있는 스페어 (보통 + 켜 둔 고급, Enhance.block_reason과 같음).
+##   필요 = 퍼질 수 있는 단계이고 오늘 보험이 안 덮으면 1. 최고 단계는 개수만
+func _show_spares(b: Balance, s: GameState, star: int, at_max: bool) -> void:
+	var have := s.usable_spares()
+	var need := 1 if not at_max and Enhance.needs_spare(b, star) and not Economy.insured_at(b, star, s) else 0
+	if at_max:
+		_spares.text = tr("GARAGE_SPARES") % s.spares if s.premium_spares == 0 else tr("GARAGE_SPARES_BOTH") % [s.spares, s.premium_spares]
+	elif not Enhance.needs_spare(b, star):
+		_spares.text = tr("GARAGE_SPARE_SAFE") % have
+	elif s.premium_spares > 0:
+		_spares.text = tr("GARAGE_SPARE_NEED_BOTH") % [need, have, s.premium_spares]
+	else:
+		_spares.text = tr("GARAGE_SPARE_NEED") % [need, have]
+	_spares.add_theme_color_override("font_color", Feel.COLOR_DANGER if need > have else Feel.COLOR_TEXT)
+	if have < _last_have and not Prefs.get_value("ui/reduce_motion"):   # 퍼져서 1개 씀 → "1/10" → "1/9"가 눈에 띄게
+		if blink != null and blink.is_valid():
+			blink.kill()
+		blink = _spares.create_tween().set_ignore_time_scale(true).set_loops(Feel.SPARE_BLINK_TIMES)
+		blink.tween_property(_spares, "modulate:a", 0.2, Feel.SPARE_BLINK_SECONDS)
+		blink.tween_property(_spares, "modulate:a", 1.0, Feel.SPARE_BLINK_SECONDS)
+	_last_have = have
 
 
 ## 스페어가 있어야 강화할 수 있는 첫 단계 (Enhance.needs_spare를 단계마다 물어봄. 설명 글 "+18부터")

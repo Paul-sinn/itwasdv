@@ -414,6 +414,8 @@ const COLOR_QUEST := Color(0.85, 0.88, 0.92)  ## "다음 할 일" 줄
 ## 알림 (할 일 끝·레벨업·만렙·강화 첫 달성): 큰 화면 오른쪽 위 아이콘 왼쪽에 작게, 하나씩 차례로 (기획서: 방해되지 않게)
 const NOTICE_FONT_SIZE := 11
 const NOTICE_SECONDS := 2.5       ## 알림 하나가 떠 있는 시간 (진짜 시간)
+const SPARE_BLINK_TIMES := 3      ## U33 정비소 [강화] 스페어 "필요/가진 수"가 줄면 깜빡이는 횟수
+const SPARE_BLINK_SECONDS := 0.15 ##   한 번 흐려지는 (또는 돌아오는) 진짜 초
 const NOTICE_FADE := 0.25         ## 나타나기·사라지기 시간
 const NOTICE_BUSY_QUEUE := 3      ## 밀린 알림이 이만큼 넘으면 (예전 저장으로 켜서 할 일이 줄줄이 끝날 때) …
 const NOTICE_SECONDS_BUSY := 0.8  ## … 하나당 이 시간만 띄움

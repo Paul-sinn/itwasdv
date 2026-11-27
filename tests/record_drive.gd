@@ -21,6 +21,7 @@
 ##   → big: [뒤로] 마을 → [뒤로] 운전 화면 (배수 글자 한 번 튐) / small: [작게] → 작은 창 (배수 글자 튐. 앞부분은 큰 화면 창 960×540이라 프레임 크기가 바뀜).
 ##   성공은 규칙을 안 바꾸고 씨앗으로: 뜸 동안만 Engine.time_scale 0 (바퀴·손님 굴리기가 m.rng를 안 씀, check_garage와 같은 방법) + 첫 난수가 성공인 씨앗.
 ##   강화 비용·스페어가 모자라면 시험 저장에 채움. 녹화 중 입력을 막아서 버튼은 pressed 신호로 누름. --speed는 최고 단계 아래
+##   --garage=destroy (U33): 성공 대신 퍼짐 씨앗, 스페어 GARAGE_DESTROY_SPARES개로 시작 → 위 줄 "스페어 1/10" → 퍼져서 줄며 깜빡 (--speed는 퍼질 수 있는 단계)
 ## --minigame=load|route|scratch (v11 U18): 그 미니게임 창을 진짜 클릭으로 열고 (녹화 MINI_START초) → MINI_SOLVE초에 걸쳐 진짜 끌기·클릭으로 풀어 결과 글자까지 (큰 화면).
 ##   load = 물류센터 [짐 싣기] 칸을 연 채 시작 → [짐 싣기 시작] → 상자를 하나씩 끌어 짐칸을 다 채움 → "다음 N바퀴 적재량 +M%"
 ##   route = 급송을 받은 운전 화면에서 시작 → [지름길 찾기] → 가장 짧은 순서로 집을 하나씩 누름 → "급송 보상 ×N"
@@ -77,6 +78,7 @@ const FUEL_DEBT := [10000, 30000]    ## --fuel=debt → "-1만원" / "외상 2�
 const GARAGE_SHOW := 2.0      ## --garage [강화]를 누르기 전 보여 주는 초
 const GARAGE_RESULT := 1.5    ## 성공 뒤 새 단계 글자를 보여 주는 초
 const GARAGE_VILLAGE := 0.5   ## big: [뒤로] 마을에 머무는 초 (그다음 [뒤로] 운전 화면)
+const GARAGE_DESTROY_SPARES := 10   ## --garage=destroy: 시작 스페어 수
 const MINI_START := 0.5       ## --minigame: 녹화 시작 뒤 여는 버튼을 누르는 초
 const MINI_PAUSE := 0.4       ## 창이 뜨고 풀기 시작할 때까지 (복권: 편지봉투 → [복권 긁기] 사이도)
 const MINI_SOLVE := 2.5       ## 푸는 데 쓰는 초 (사용자 지시 2~3초)
@@ -122,6 +124,7 @@ var gap := false   ## v11: 사이 구간을 녹화 시간 안에
 var depot := false   ## U10: 녹화 시간 안에 바퀴 끝 물류센터 짐 싣기
 var fuel := ""       ## U13: "" / "paid" / "debt" (켜면 depot도 켬)
 var garage := false  ## U13: 정비소 [강화] 성공 → 운전 화면 배수 글자
+var garage_destroy := false   ## U33 --garage=destroy: 퍼짐
 var minigame := ""   ## U18: "" / "load" / "route" / "scratch"
 var ending := false  ## U19: 1장 엔딩 창이 뜨는 장면
 var guide := false   ## U19: 새 게임 처음 안내
@@ -160,6 +163,9 @@ func _initialize() -> void:
 			job = a.trim_prefix("--job=")
 		elif a == "--garage":
 			garage = true
+		elif a == "--garage=destroy":
+			garage = true
+			garage_destroy = true
 		elif a.begins_with("--minigame="):
 			minigame = a.trim_prefix("--minigame=")
 		elif a == "--ending":
@@ -240,6 +246,10 @@ func _run() -> void:
 		print("[멈춤] --garage는 --speed가 최고 단계 +%d 아래여야 함 (강화할 게 없음)" % b.max_star)
 		_finish(m, 1)
 		return
+	if garage_destroy and not Enhance.needs_spare(b, speed):
+		print("[멈춤] --garage=destroy는 --speed가 퍼질 수 있는 단계여야 함")
+		_finish(m, 1)
+		return
 	# 1번 집까지 구간 한가운데에서 시작 (곧 배달 정차가 들어옴)
 	var start := _first(m, "drive", 0.0)
 	t.lap_clock = (start + _first(m, "stop", start)) / 2.0
@@ -300,7 +310,7 @@ func _run() -> void:
 	if garage:   # 정비소 [강화]를 연 채로 녹화 시작 (잡담은 넘기고 판이 튀어나오는 움직임은 끝까지 = ui_walk.skip_talk와 같게)
 		s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))
 		if Enhance.needs_spare(b, t.star):
-			s.spares = maxi(s.spares, 1)
+			s.spares = maxi(s.spares, GARAGE_DESTROY_SPARES if garage_destroy else 1)
 		m.open_building("car_center")
 		while m.panel.intro:
 			m.panel.skip_talk()
@@ -395,13 +405,13 @@ func _garage_show(m: Node) -> void:
 	Engine.time_scale = 0.0   # 뜸 동안 진행 멈춤 → m.rng를 강화만 씀 (다른 굴리기는 delta 0이면 안 굴림)
 	await process_frame       # 이번 프레임 delta는 이미 1배로 정해져서 한 프레임 넘김
 	var star0: int = t.star
-	if not _seed_success(m):
-		print("[주의] +%d에서 성공이 나오는 씨앗을 못 찾음 (그대로 굴림)" % star0)
+	if not _seed_result(m, Enhance.Result.DESTROY if garage_destroy else Enhance.Result.SUCCESS):
+		print("[주의] +%d에서 원하는 결과가 나오는 씨앗을 못 찾음 (그대로 굴림)" % star0)
 	m.panel.engine._enhance_button.pressed.emit()
 	while m.enhancing:
 		await process_frame
 	Engine.time_scale = 1.0
-	print("강화 +%d → +%d (%.1f초쯤, 프레임 %d쯤)" % [star0, t.star, _now_s(), floori(_now_s() / every)])
+	print("강화 +%d → +%d (%.1f초쯤, 프레임 %d쯤), 위 줄 '%s'" % [star0, t.star, _now_s(), floori(_now_s() / every), m.panel.engine._spares.text])
 	await create_timer(GARAGE_RESULT, true, false, true).timeout
 	var pops0: int = m.town.speed_pops
 	if mode == "big":
@@ -815,12 +825,12 @@ func _wait(secs: float) -> void:
 
 
 ## 다음 강화 굴리기(try_enhance의 첫 난수)가 성공이 나오는 씨앗을 m.rng에 (굴리는 확률 = Enhance.chances_for의 성공 몫 그대로)
-func _seed_success(m: Node) -> bool:
+func _seed_result(m: Node, want_result: Enhance.Result) -> bool:
 	var c := Enhance.chances_for(m.balance, m.state, 0)
 	var probe := RandomNumberGenerator.new()
 	for k in 100000:
 		probe.seed = k
-		if Enhance.decide_chances(c, Enhance.random01(probe)) == Enhance.Result.SUCCESS:
+		if Enhance.decide_chances(c, Enhance.random01(probe)) == want_result:
 			m.rng.seed = k
 			return true
 	return false

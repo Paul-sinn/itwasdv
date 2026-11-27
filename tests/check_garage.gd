@@ -1,7 +1,8 @@
 ## 큰 화면 차고 자동 확인 (v1 3단계 → v3 U2 ② → v10a 창 틀): 진짜 게임 화면(main.tscn)에 진짜 키·마우스 입력을 넣어서 확인한다.
 ## - 작은 창: 차고 안 보임, 치트 F1~F6, "+돈"·"스페어 엔진 +1" 글자가 180x270 안, 복귀 팝업은 큰 화면을 열 때
 ## - 작은 창 → 마을 → 정비소 클릭 → 큰 화면 가게 (v10c 정비소 [강화]·[상점] + [설정] + [작게])
-## - ② +0~+29 강화 비용이 Economy.enhance_cost와 같음, 스페어 개수 표시,
+## - ② +0~+29 강화 비용이 Economy.enhance_cost와 같음, 스페어 표시 (U33 "필요/가진 수": +18 스페어 0 = 빨간 "스페어 1/0", 사면 "1/1",
+##   퍼지면 줄면서 깜빡, +15 = "스페어 0/0 · 이 단계는 안 퍼져요"),
 ##   +18에서 스페어 0이면 강화 버튼 꺼짐 + 이유 글, 스페어를 사면(진짜 클릭) 켜짐,
 ##   퍼지면 스페어 −1·+15·통계 +1·트럭 계속 달림, 강화 직후 저장
 ## - 강화 뜸·결과·통계, 큰 화면 3배 이상(1440x810 / 1920x1080 / 2560x1440 / 3440x1440) + 창 모드에서 아무렇게나 바꾼 크기에서
@@ -198,7 +199,8 @@ func _run() -> void:
 	_click(p.engine._enhance_button.get_global_rect().get_center())
 	await _frames(2)
 	blocked = blocked and not m.enhancing and t.success_count + t.fail_count + t.destroy_count == before_block
-	_report(blocked and p.engine._spares.text == "스페어 엔진 0개",
+	_report(blocked and p.engine._spares.text == "스페어 1/0" and p.engine._spares.get_theme_color("font_color") == Feel.COLOR_DANGER
+			and p.engine.to_car_button.is_visible_in_tree(),
 			"② +18 스페어 0개: 강화 버튼 꺼짐 + 이유 글 '%s', 눌러도 강화 안 됨, 개수 표시 '%s'" % [p.engine._wait.text, p.engine._spares.text])
 
 	# 5) 정비소 [상점]에서 스페어 사기 버튼을 진짜로 클릭 → 스페어 1개, [강화] 버튼 켜짐
@@ -209,8 +211,8 @@ func _run() -> void:
 	var car_result: String = p.engine._car_result.text
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	var cost18 := Economy.enhance_cost(b, 18, m.state)
-	_report(m.state.spares == 1 and m.state.money >= cost18 and m.state.money < cost18 + Economy.spare_price(b) and p.engine._spares.text == "스페어 엔진 1개"
-			and not p.engine._enhance_button.disabled and not p.engine._wait.visible and car_result.contains("스페어"),
+	_report(m.state.spares == 1 and m.state.money >= cost18 and m.state.money < cost18 + Economy.spare_price(b) and p.engine._spares.text == "스페어 1/1"
+			and p.engine._spares.get_theme_color("font_color") == Feel.COLOR_TEXT and not p.engine._enhance_button.disabled and not p.engine._wait.visible and car_result.contains("스페어"),
 			"② 정비소 [상점] 스페어 사기 클릭 → 스페어 %d개 ('%s'), 돈 −%s, [강화] 버튼 켜짐, 결과 '%s'" % [
 			m.state.spares, p.engine._spares.text, Fmt.money(Economy.spare_price(b)), car_result])
 	_check(Save.read_file(TEST_SAVE, b)["state"].spares == 1, "스페어를 산 뒤 바로 저장이 안 됨")
@@ -225,9 +227,12 @@ func _run() -> void:
 	Engine.time_scale = 1.0
 	await _frames(1)
 	var saved = Save.read_file(TEST_SAVE, b)["state"]
-	_report(m.state.spares == 0 and t.star == b.broken_drop_to and t.destroy_count == 1 and p.engine._spares.text == "스페어 엔진 0개"
+	var want15 := "스페어 1/0" if Enhance.needs_spare(b, b.broken_drop_to) else "스페어 0/0 · 이 단계는 안 퍼져요"
+	_report(m.state.spares == 0 and t.star == b.broken_drop_to and t.destroy_count == 1 and p.engine._spares.text == want15
+			and p.engine.blink != null and p.engine.blink.is_valid()
 			and p._result.text == tr("RESULT_DESTROY") and p._result_note.text == tr("RESULT_DESTROY_NOTE") % [b.broken_drop_to, 0],
-			"② 퍼짐 → 스페어 %d개, +%d, 퍼짐 %d번, 결과 '%s' / '%s'" % [m.state.spares, t.star, t.destroy_count, p._result.text, p._result_note.text])
+			"② 퍼짐 → 스페어 %d개 ('%s', 기대 '%s', 깜빡 %s), +%d, 퍼짐 %d번, 결과 '%s' / '%s'" % [m.state.spares, p.engine._spares.text, want15,
+			p.engine.blink != null and p.engine.blink.is_valid(), t.star, t.destroy_count, p._result.text, p._result_note.text])
 	_report(saved.truck(0).star == b.broken_drop_to and saved.spares == 0, "강화 직후 저장 (저장 파일: +%d, 스페어 %d개)" % [saved.truck(0).star, saved.spares])
 	var parcels1: int = m.parcels_total
 	Engine.time_scale = Feel.CHEAT_TIME_SCALE

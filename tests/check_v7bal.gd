@@ -259,7 +259,7 @@ func _visitors(b: Balance) -> void:
 	m.state.money = cost * 3
 	await _frames(2)
 	var pb = p.engine.premium_button
-	var before_ok: bool = p.engine._spares.text == "스페어 엔진 0개 · 고급 1개" and pb.is_visible_in_tree() and not pb.button_pressed \
+	var before_ok: bool = p.engine._spares.text == "스페어 1/0 · 고급 1개" and pb.is_visible_in_tree() and not pb.button_pressed \
 			and p.engine._enhance_button.disabled and p.engine._wait.text == tr("GARAGE_NEED_SPARE")
 	_click(pb.get_global_rect().get_center())
 	var saved_p = _saved_state(b)
@@ -272,7 +272,7 @@ func _visitors(b: Balance) -> void:
 	_report(gift_ok and dealer_dialog and before_ok and on_ok and prem_result == "고급 스페어 엔진 1개 사용 → +%d에서 다시 (남은 고급 0개)" % b.premium_drop_to
 			and t.star == b.premium_drop_to and m.state.premium_spares == 0 and not pb.visible,
 			"④ 부품상: 알림·고급 스페어 +%d, 대화 창 '%s', 강화 칸 '%s' [%s] → 켬·저장, 퍼짐 → '%s'" % [
-			b.dealer_premium_spares, d._effect.text, "스페어 엔진 0개 · 고급 1개", pb.text, prem_result])
+			b.dealer_premium_spares, d._effect.text, p.engine._spares.text, pb.text, prem_result])
 
 	# ⑤ 다음 날 마술사: 알림 → 대화 창 → 세팅 칸 "(마술사 ×2)" → 다음 날 없음
 	m.now_local_override = now + 3 * DAY
