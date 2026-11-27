@@ -145,7 +145,7 @@ func test_format_14_dict() -> void:
 	var tk: Array = d["trucks"][0].keys()
 	tk.sort()
 	check_eq(tk, ["boost_lap", "destroy_count", "fail_count", "lap_cargo", "lap_clock", "lap_delivered", "lap_route", "settings", "star",
-			"stickers", "success_count", "wrap"], "트럭 칸 (v11 C15: 노선 스위치 route 지움)")
+			"stickers", "success_count", "view_map", "wrap"], "트럭 칸 (v11 C15: 노선 스위치 route 지움, C25: view_map)")
 
 
 ## v9 C3: 저장에 지금 퀘스트 id → 퀘스트 순서가 바뀐 json으로 읽어도 그 퀘스트부터 (번호가 안 밀림).
