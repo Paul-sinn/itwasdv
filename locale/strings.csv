@@ -770,6 +770,7 @@ BOX_AUTO_ON,자동 열기: 켜짐,Auto-open: on
 BOX_AUTO_OFF,자동 열기: 꺼짐,Auto-open: off
 BOX_OPENED_ALL,상자 %d개를 열었어요,Opened %d boxes
 BOX_MORE,…외 %d개,…and %d more
+BOX_FIRST_TICKET_TIP,돌리기 무료권: 튜닝숍에서 돈 없이 한 번 돌릴 수 있어요,Free roll ticket: roll once at the Tuning Shop without paying
 BOX_TAB_BOX,보관함,Locker
 BOX_TAB_BOOK,도감,Collection
 BOOK_BONUS,지금 보너스: 상자 +%s%% · 황금 +%s%%,Bonus now: boxes +%s%% · golden +%s%%
@@ -849,6 +850,8 @@ MAP_GO,여기로 가기,Go here
 NOTICE_MAP_GO,%s로 왔어요 (보기만 바뀜),Now viewing %s (view only)
 QUEST_BOX_FIRST,첫 상자 열기,Open your first box
 QUEST_BOX_FIRST_DESC,팀장: 반송 택배가 쌓였네. 운전 화면 보관함 아이콘을 눌러 하나 열어 봐!,Manager: Returned parcels are piling up. Tap the locker icon on the drive screen and open one!
+QUEST_TICKET_FIRST,튜닝숍에서 무료권으로 돌려 보기,Roll with a free ticket at the Tuning Shop
+QUEST_TICKET_FIRST_DESC,상자에서 나온 돌리기 무료권은 튜닝숍에서 돈 대신 쓸 수 있어요.,Free roll tickets from boxes can be used at the Tuning Shop instead of money.
 QUEST_MAP_OPEN,지도 열어 보기,Open the map
 QUEST_MAP_OPEN_DESC,팀장: [지도]를 열어 봐. 다음 동네랑 여는 조건이 다 나와 있어.,Manager: Open the Map. It shows the next districts and how to open them.
 QUEST_UPGRADE_3,물류센터 업그레이드 3번,3 depot upgrades

@@ -5,8 +5,8 @@
 ## ② 할 일 "작은 창으로 10분": 작은 창인 동안만 진짜 초를 Quest.note_small로 (state.small_seconds). 큰 화면에서는 안 셈, 게임 배속과 상관없이 진짜 초.
 ##    small_10 차례면 10분 채웠을 때 할 일 끝 (보상). 튜토리얼 마지막이라 그 할 일 알림에 축하 한 줄 "튜토리얼 끝! …" (한 번),
 ##    json 업적 tutorial_done이 small_10이면 랩핑 알림 (아니면 [보류], C20 고침 전)
-## ③ C20 고침 튜토리얼 (Quest.tutorial_progress): 튜토리얼 동안 큰 운전 화면 할 일 줄 = "튜토리얼 N/10 · 다음 할 일: 이름 n/m"
-##    (첫 배송 뒤 1/10, small_10 차례 9/10), 끝난 뒤는 "다음 할 일: …"만, en "Tutorial N/10 · Next: …", 축하는 다른 할 일이 끝나도 다시 안 뜸
+## ③ C20 고침 튜토리얼 (Quest.tutorial_progress): 튜토리얼 동안 큰 운전 화면 할 일 줄 = "튜토리얼 N/11 · 다음 할 일: 이름 n/m"
+##    (C24 ticket_first로 11개: 첫 배송 뒤 1/11, small_10 차례 10/11), 끝난 뒤는 "다음 할 일: …"만, en "Tutorial N/11 · Next: …", 축하는 다른 할 일이 끝나도 다시 안 뜸
 ## 출력: 기준마다 "[통과] …" / "[실패] …" / "[보류] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -25,7 +25,7 @@ const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_quest_text.json"
 const TEST_SETTINGS := "user://test_quest_text_settings.cfg"
 const BIG_SIZE := Vector2i(1440, 810)
-const NEW_IDS := ["box_first", "map_open", "upgrade_3", "minigame_first", "box_3", "roll_10", "junk_5", "small_10"]
+const NEW_IDS := ["box_first", "ticket_first", "map_open", "upgrade_3", "minigame_first", "box_3", "roll_10", "junk_5", "small_10"]
 const MANAGER := ["box_first", "map_open", "minigame_first", "small_10"]   ## 팀장 대사로 쓴 것
 
 var m: Node
@@ -52,7 +52,7 @@ func _run() -> void:
 	await _small()
 	_report("② 작은 창인 동안만 진짜 초를 note_small (큰 화면은 안 셈, 배속과 상관없이), small_10 끝 = 튜토리얼 끝 축하 한 줄")
 	await _tutorial()
-	_report("③ 튜토리얼 동안 할 일 줄 '튜토리얼 N/10 · 다음 할 일: …', 끝난 뒤는 없음, en, 축하는 한 번만")
+	_report("③ 튜토리얼 동안 할 일 줄 '튜토리얼 N/11 · 다음 할 일: …', 끝난 뒤는 없음, en, 축하는 한 번만")
 
 	Save.delete_file(TEST_SAVE)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
@@ -148,16 +148,16 @@ func _tutorial() -> void:
 	var town = m.town
 	await Walk.to_drive(self, m)
 	m.state.small_seconds = 0.0   # 준비: ②에서 채운 10분을 비움 (small_10 차례로 돌려도 바로 안 끝나게)
-	for step: Array in [["parcels_20", 1], ["small_10", 9]]:
+	for step: Array in [["parcels_20", 1], ["small_10", 10]]:
 		m.state.quest_index = Quest.index_of(b, step[0])   # 준비: 그 할 일 차례
 		await _frames(2)
 		var tp := Quest.tutorial_progress(m.state, b)
-		var want := "튜토리얼 %d/10 · 다음 할 일: %s " % [step[1], Fmt.quest_name(step[0])]
-		_check(tp["done"] == step[1] and tp["total"] == 10 and town._quest_label.text.begins_with(want), "%s 차례 줄 '%s' (기대 '%s…', 진행 %s)" % [step[0], town._quest_label.text, want, tp])
+		var want := "튜토리얼 %d/11 · 다음 할 일: %s " % [step[1], Fmt.quest_name(step[0])]
+		_check(tp["done"] == step[1] and tp["total"] == 11 and town._quest_label.text.begins_with(want), "%s 차례 줄 '%s' (기대 '%s…', 진행 %s)" % [step[0], town._quest_label.text, want, tp])
 		if step[0] == "parcels_20":
 			TranslationServer.set_locale("en")
 			await _frames(2)
-			_check(town._quest_label.text.begins_with("Tutorial 1/10 · Next: ") and _hangul.search(town._quest_label.text) == null, "en 줄 '%s'" % town._quest_label.text)
+			_check(town._quest_label.text.begins_with("Tutorial 1/11 · Next: ") and _hangul.search(town._quest_label.text) == null, "en 줄 '%s'" % town._quest_label.text)
 			TranslationServer.set_locale("ko")
 			await _frames(2)
 		print("    %s 차례: '%s'" % [step[0], town._quest_label.text])

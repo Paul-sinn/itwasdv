@@ -32,6 +32,7 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 const Box = preload("res://scripts/core/box.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
+const Quest = preload("res://scripts/core/quest.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
@@ -83,7 +84,9 @@ func _run() -> void:
 	await _offline()
 	_report("⑧ 꺼 둔 동안 상자 (Box.apply_offline) → 돌아왔을 때 요약 줄")
 	await _ticket_cost()
-	_report("⑩ 돌리기 무료권: 튜닝숍 비용 줄 '돌리기 무료권 1장 사용 (남은 N장)', [돌리기] → 무료권 −1·돈 그대로")
+	_report("⑩ 돌리기 무료권: 튜닝숍 비용 줄 '돌리기 무료권 1장 사용 (남은 N장)', [돌리기] → 무료권 −1·돈 그대로 (U35: 할 일 ticket_first 값 +1)")
+	await _first_tip()
+	_report("⑫ U35 첫 상자 (C24 = 돌리기 무료권 1장): 칸 위 결과 아래 '돌리기 무료권: 튜닝숍에서 돈 없이 한 번 돌릴 수 있어요', 닫힌 뒤 안내 줄에도, 두 번째 상자엔 없음")
 	await _book()
 	_report("⑪ [도감] 탭: 5×4 = Box.book 20개, 보너스 줄·세트 3줄, 올리면 이름·수·다음 단계 / ???, 2·3·5배 캔버스 안, '도감 +1', 단계·세트 알림, 물류센터 탭도")
 	await _en()
@@ -392,6 +395,7 @@ func _ticket_cost() -> void:
 	var want := "돌리기 무료권 1장 사용 (남은 %d장)" % tickets
 	_check(st._cost.is_visible_in_tree() and st._cost.text == want and not st.roll_button.disabled, "비용 줄 '%s' (기대 '%s'), [돌리기] 꺼짐 %s" % [st._cost.text, want, st.roll_button.disabled])
 	var money0: int = s.money
+	var used0: int = Quest.value_of(s, { "kind": "tickets_used" })
 	m.suspense_scale = 0.1
 	var at: Rect2 = st.roll_button.get_global_rect()
 	_click(at.get_center())
@@ -404,7 +408,50 @@ func _ticket_cost() -> void:
 	m.suspense_scale = 1.0
 	_check(Box.tickets(s) == tickets - 1 and s.money == money0, "[돌리기] 뒤 무료권 %d → %d, 돈 %d → %d (돌림 %s, 버튼 %s 화면 %s 가게 %s)" % [
 			tickets, Box.tickets(s), money0, s.money, rolled, at, m.view, m.panel.building])
+	_check(Quest.value_of(s, { "kind": "tickets_used" }) == used0 + 1, "무료권으로 돌렸는데 할 일 tickets_used %d → %d" % [used0, Quest.value_of(s, { "kind": "tickets_used" })])
 	print("    튜닝숍 비용 줄: '%s'" % want)
+
+
+# ---------------- ⑫ U35 첫 상자 안내 ----------------
+
+func _first_tip() -> void:
+	var s = m.state
+	var tip := "돌리기 무료권: 튜닝숍에서 돈 없이 한 번 돌릴 수 있어요"
+	await _drive()
+	while _total() < 2:   # 준비: 상자 2개 이상
+		Box.tick_parcel(s, m.balance, 0, m.rng, Box.parcel_chances(m.balance, s))
+	s.boxes_opened = 0   # 준비: 처음 여는 것처럼
+	s.take_events()
+	_click(m.town.box_button.get_global_rect().get_center())
+	await _frames(2)
+	var t = m.box_dialog.tab
+	var tickets0 := Box.tickets(s)
+	_click(t.grid.cell_global({ "where": "box", "index": 0 }))
+	var t0 := Time.get_ticks_msec()
+	while not t.tip_label.visible and Time.get_ticks_msec() - t0 < 4000:
+		await process_frame
+	var texts: Array = t.item_lines.map(func(l): return l.text)
+	_check(t.tip_label.visible and t.tip_label.text == tip and t.revealed() and texts == ["돌리기 무료권 1장"] and Box.tickets(s) == tickets0 + 1
+			and t.overlay.get_global_rect().encloses(t.tip_label.get_global_rect()) and m.canvas_rect.encloses(t.overlay.get_global_rect()),
+			"첫 상자: 안내 %s '%s', 내용 %s, 무료권 %d → %d, 칸 위 %s" % [t.tip_label.visible, t.tip_label.text, texts, tickets0, Box.tickets(s), t.overlay.get_global_rect()])
+	await create_timer(Feel.BOX_TIP_SECONDS * 0.5, true, false, true).timeout
+	_check(t.overlay.visible and t.tip_label.visible, "안내가 있는데 칸 위 결과가 금방 닫힘")
+	t0 = Time.get_ticks_msec()
+	while t.overlay.visible and Time.get_ticks_msec() - t0 < 6000:
+		await process_frame
+	_move(t.get_global_rect().position + Vector2(1, 1))   # 칸 밖 → 안내 줄 = 연 결과
+	await _frames(2)
+	_check(not t.overlay.visible and t.hint.text.ends_with(tip), "닫힌 뒤 안내 줄 '%s'" % t.hint.text)
+	_click(t.grid.cell_global({ "where": "box", "index": 0 }))   # 두 번째 상자
+	t0 = Time.get_ticks_msec()
+	while not t.revealed() and Time.get_ticks_msec() - t0 < 4000:
+		await process_frame
+	await _frames(2)
+	_check(not t.tip_label.visible and t._tip == "", "두 번째 상자에도 안내 '%s'" % t.tip_label.text)
+	await _frames(90)
+	_click(m.box_dialog.close_button.get_global_rect().get_center())
+	await _frames(2)
+	print("    첫 상자 안내: '%s'" % tip)
 
 
 # ---------------- ⑪ U31 도감 ----------------

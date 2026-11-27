@@ -44,6 +44,8 @@ var _overlay_style: StyleBoxFlat
 var _fly: Dictionary = {}     ## 연 내용 중 묶음 칸으로 날아갈 것 { 묶음 id: 수 }
 var _reveal := -1             ## 뚜껑이 열린 진짜 시각 usec (-1 = 안 셈. 연출은 진짜 초)
 var _result := ""             ## 마지막으로 연 결과 (안내 줄)
+var tip_label: Label          ## U35 칸 위 결과 아래 안내 한 줄 (첫 상자: 무료권 쓰는 곳)
+var _tip := ""
 var _picked := ""             ## 누른 묶음 칸 설명 (안내 줄, 다른 칸을 올리면 지움)
 var _font_sizes := {}
 var _scale := 1.0
@@ -91,6 +93,9 @@ func _ready() -> void:
 	_items = VBoxContainer.new()
 	_items.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_items)
+	tip_label = _label(col, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
+	tip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip_label.visible = false
 	_book_page = VBoxContainer.new()
 	_book_page.visible = false
 	add_child(_book_page)
@@ -278,7 +283,8 @@ func _on_cell(c: Dictionary) -> void:
 ## 상자 하나(또는 다 열기)를 연 결과: 칸 위 가운데 상자 그림이 흔들리고 뚜껑이 열린 뒤 lines가 하나씩 → 잠깐 뒤 fly가 묶음 칸으로 날아감
 ## (lines = main.gd가 글로 만든 내용 줄, Feel.BOX_SHOW_LINES줄까지 + "…외 N개". fly = { 묶음 id "ticket"·"spare"·"call": 수 },
 ##  날아올 때까지 묶음 칸 수는 그만큼 빼고 보임)
-func show_opened(kind: String, lines: Array, fly: Dictionary = {}) -> void:
+## tip = 결과 아래 안내 한 줄 (U35 첫 상자. 있으면 결과를 BOX_TIP_SECONDS 더 띄우고, 닫힌 뒤 안내 줄에도 남김)
+func show_opened(kind: String, lines: Array, fly: Dictionary = {}, tip := "") -> void:
 	if lines.size() > Feel.BOX_SHOW_LINES:
 		lines = lines.slice(0, Feel.BOX_SHOW_LINES - 1) + [tr("BOX_MORE") % (lines.size() - Feel.BOX_SHOW_LINES + 1)]
 	for l in item_lines:
@@ -295,7 +301,10 @@ func show_opened(kind: String, lines: Array, fly: Dictionary = {}) -> void:
 	_fly = fly
 	grid.held = fly.duplicate()
 	grid.queue_redraw()
-	_result = " · ".join(lines)
+	_result = " · ".join(lines) + ("\n" + tip if tip != "" else "")
+	_tip = tip
+	tip_label.text = tip
+	tip_label.visible = false
 	overlay.visible = true
 	stage.reset(kind)
 	stage.play()
@@ -310,7 +319,8 @@ func _process(_delta: float) -> void:
 	var since := (Time.get_ticks_usec() - _reveal) / 1000000.0
 	for i in item_lines.size():
 		item_lines[i].visible = since >= i * Feel.BOX_ITEM_SECONDS
-	if since >= item_lines.size() * Feel.BOX_ITEM_SECONDS + Feel.BOX_FLY_WAIT:   # 다 보인 뒤 잠깐 → 묶음 칸으로 날아가고 칸 위 상자는 닫힘
+	tip_label.visible = _tip != "" and since >= item_lines.size() * Feel.BOX_ITEM_SECONDS   # 내용 줄 다음
+	if since >= item_lines.size() * Feel.BOX_ITEM_SECONDS + Feel.BOX_FLY_WAIT + (Feel.BOX_TIP_SECONDS if _tip != "" else 0.0):   # 다 보인 뒤 잠깐 → 묶음 칸으로 날아가고 칸 위 상자는 닫힘
 		overlay.visible = false
 		grid.fly(_fly.keys())
 		_reveal = -1
@@ -335,6 +345,7 @@ func set_ui_scale(s: float) -> void:
 		return
 	add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
 	stage.custom_minimum_size = Feel.BOX_STAGE_SIZE * s
+	tip_label.custom_minimum_size.x = Feel.BOX_TIP_WIDTH * s
 	_overlay_style.set_border_width_all(maxi(1, int(roundf(Feel.PANEL_BORDER * s))))
 	_overlay_style.set_content_margin_all(Feel.PANEL_PADDING * s)
 	for c: Control in _font_sizes:

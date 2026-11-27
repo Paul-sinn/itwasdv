@@ -1231,16 +1231,23 @@ func _book_set_notice(e: Dictionary) -> String:
 ## U30 상자 칸 → Box.open_at (그 칸) → 칸 위에 여는 연출 + 내용 줄 → 묶음 칸으로 날아감 → 저장
 func _on_box_open_at(index: int, bt: BoxTab) -> void:
 	var kind := String(bt.cells[index]["kind"]) if index < bt.cells.size() else "brown"
+	var tip := _first_box_tip()
 	var r := Box.open_at(state, balance, index, rng)
 	if r.is_empty():
 		return
-	bt.show_opened(kind, box_lines(r["items"]), _box_fly(r["items"]))
+	bt.show_opened(kind, box_lines(r["items"]), _box_fly(r["items"]), tip)
 	bt.book_bump(_book_n(r["items"]))
 	_save()
 
 
+## U35 처음 여는 상자면 (C24: 내용 = 돌리기 무료권) 결과 아래 안내 "돌리기 무료권: 튜닝숍에서 돈 없이 한 번 돌릴 수 있어요" (열기 전에 물어봄)
+func _first_box_tip() -> String:
+	return tr("BOX_FIRST_TICKET_TIP") if state.boxes_opened == 0 else ""
+
+
 ## [한 번에 다 열기] → Box.open_all → "상자 N개를 열었어요" + 합친 내용 줄 (가장 좋은 상자 그림으로 연출) → 저장
 func _on_box_open_all(bt: BoxTab) -> void:
+	var tip := _first_box_tip()
 	var rs: Array = Box.open_all(state, balance, rng)
 	if rs.is_empty():
 		return
@@ -1249,7 +1256,7 @@ func _on_box_open_all(bt: BoxTab) -> void:
 	for r: Dictionary in rs:
 		items.append_array(r["items"])
 		best = maxi(best, Feel.BOX_KINDS.find(String(r.get("kind", "brown"))))
-	bt.show_opened(Feel.BOX_KINDS[best], [tr("BOX_OPENED_ALL") % rs.size()] + box_lines(items, true), _box_fly(items))
+	bt.show_opened(Feel.BOX_KINDS[best], [tr("BOX_OPENED_ALL") % rs.size()] + box_lines(items, true), _box_fly(items), tip)
 	bt.book_bump(_book_n(items))
 	_save()
 
