@@ -41,7 +41,7 @@ const UPGRADE_IDS := ["zone", "sort", "box"]
 ## 업적 조건 종류 (v8a). achievement.gd가 이 kind로 지금 값을 읽음
 ## v9: setting_rolls·abilities·upgrades (퀘스트와 같은 값), quest_done (그 업적의 "quest" 퀘스트를 끝냈나: 튜토리얼 완료)
 const ACHIEVEMENT_KINDS := ["parcels", "best_star", "destroys", "insured_saves", "setting_grade", "junk_triples", "junk_book", "level",
-		"agency", "helpers", "contracts", "master_visits", "rank_first", "setting_rolls", "abilities", "upgrades", "quest_done"]
+		"agency", "helpers", "contracts", "master_visits", "rank_first", "setting_rolls", "abilities", "upgrades", "quest_done", "proto_set"]
 
 ## 읽기/검사에서 나온 문제들. 비어 있으면 정상.
 var errors: PackedStringArray = PackedStringArray()

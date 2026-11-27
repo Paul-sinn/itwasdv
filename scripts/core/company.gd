@@ -277,6 +277,19 @@ static func view_map(state: GameState) -> String:
 	return state.view_map if state.view_map != "" else MAP_IDS[mini(state.company_stage, MAP_IDS.size() - 1)]
 
 
+## v11 C25 트럭 i의 보이는 동네 id (그림만: 돈·순위·집 수·단가는 모든 트럭이 회사 동네에서 그대로). i = 0은 view_map과 같음.
+## 고른 적 없거나 새 동네를 열면 돈 버는 동네. 없는 트럭 번호면 트럭 0과 같음
+static func truck_view_map(state: GameState, i: int) -> String:
+	return view_map(state)   # [껍데기] 트럭마다 고르기는 다음 커밋
+
+
+## v11 C25 트럭 i의 보이는 동네를 id로 (연 동네만). i = 0은 set_view_map과 같음. 안 연 곳·모르는 id·없는 트럭이면 false (그대로)
+static func set_truck_view_map(state: GameState, i: int, id: String) -> bool:
+	if i == 0:
+		return set_view_map(state, id)
+	return false   # [껍데기]
+
+
 ## 순위표에서 가장 큰 라이벌 시간당 매출 (자란 값. 라이벌이 없으면 0)
 static func _top_rival(b: Balance, state: GameState) -> float:
 	var top := 0.0

@@ -1,5 +1,5 @@
 {
-  "version": "0.48",
+  "version": "0.49",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -124,7 +124,8 @@
     { "id": "flame", "price": 30000000 },
     { "id": "gold18", "achievement": "star_18" },
     { "id": "bandage", "achievement": "first_destroy" },
-    { "id": "rookie", "achievement": "tutorial_done" }
+    { "id": "rookie", "achievement": "tutorial_done" },
+    { "id": "wrap_prototype", "achievement": "proto_set" }
   ],
   "achievements": [
     { "id": "first_parcel", "kind": "parcels", "target": 1 },
@@ -145,6 +146,7 @@
     { "id": "insured_save", "kind": "insured_saves", "target": 1 },
     { "id": "setting_racing", "kind": "setting_grade", "target": 3 },
     { "id": "setting_prototype", "kind": "setting_grade", "target": 4 },
+    { "id": "proto_set", "kind": "proto_set", "target": 1 },
     { "id": "junk_triple", "kind": "junk_triples", "target": 1 },
     { "id": "junk_book_15", "kind": "junk_book", "target": 15 },
     { "id": "level_max", "kind": "level", "target": 50 },

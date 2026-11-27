@@ -1114,6 +1114,8 @@ class Player:
     def _ach_value(self, a):
         """Achievement._value (업적 kind별 지금 값)"""
         kind = a["kind"]
+        if kind == "proto_set":   # v11 C26 한 트럭의 부품이 전부 프로토타입 (최고 등급)
+            return 1 if any(all(t.parts[p]["grade"] >= self.b0.max_grade for p in self.b0.parts) for t in self.trucks) else 0
         if kind == "quest_done":   # v9: 그 퀘스트가 지금 차례보다 앞이면 끝낸 것
             at = next((k for k, q in enumerate(self.b0.quests) if q["id"] == a["quest"]), -1)
             return 1 if 0 <= at < self.quest_index else 0
