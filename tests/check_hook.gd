@@ -4,8 +4,8 @@
 ## ② 돈이 차면 "강화 가능!"·막대·글자 금색·깜빡 (움직임 줄이기면 색만), 스페어가 없어 막히면 "스페어 필요", 최고 단계면 줄 숨김 (기름값 줄이 그 자리로)
 ## ③ 줄 사람 클릭 → 정비소 [강화] 탭 (처음이면 사장 설명 묶음부터, 그다음엔 잡담 없이 메뉴 판) → [강화]까지 클릭 2번
 ## ④ 2호차 탭이면 2호차의 다음 강화 (글·비용), 줄 클릭 → 정비소 2호차
-## ⑤ 강화 성공 → 운전 화면으로 돌아오면 트럭 위 "+0 → +1" + "시간당 +N원 (+N%)" (누르기 전 preview 값) + 치고 나감, 3초 뒤 사라짐.
-##    가게에서 두 번 성공이면 "+0 → +2" (시간당은 더함), 실패(유지)는 "그대로 +N"만 (가속 없음), 퍼짐은 글자 없음, 움직임 줄이기면 글만
+## ⑤ 강화 성공 → 운전 화면으로 돌아오면 트럭 위 "+0 → +1" + 치고 나감, 3초 뒤 사라짐 (U45: "시간당 +N원" 줄은 배송력 팝업으로 → check_power).
+##    가게에서 두 번 성공이면 "+0 → +2", 실패(유지)는 "그대로 +N"만 (가속 없음), 퍼짐은 글자 없음, 움직임 줄이기면 글만
 ## ⑥ en 글에 한글·키 없음
 ## U41 고른 것 (1~7) + U42:
 ## ⑦ 기름값 줄은 다음 바퀴가 주유이거나 외상일 때만, 레벨 옆 점은 안내가 능력치 단계부터, [지도]는 갈 동네 2개 이상·할 일 지도 차례부터, 보관함은 첫 상자 뒤,
@@ -81,7 +81,7 @@ func _run() -> void:
 	await _helper()
 	_report("④ 2호차 탭이면 2호차의 다음 강화, 줄 클릭 → 정비소 2호차")
 	await _hook()
-	_report("⑤ 성공 → 운전 화면 트럭 위 '+2 → +3'·'시간당 +N원 (+N%)'·치고 나감·3초 뒤 사라짐, 두 번 성공 '+3 → +5', 실패 '그대로 +N', 퍼짐 없음, 움직임 줄이기면 글만")
+	_report("⑤ 성공 → 운전 화면 트럭 위 '+2 → +3'·치고 나감·3초 뒤 사라짐, 두 번 성공 '+3 → +5', 실패 '그대로 +N', 퍼짐 없음, 움직임 줄이기면 글만")
 	await _en()
 	_report("⑥ en 글에 한글·키 없음")
 
@@ -465,24 +465,19 @@ func _hook() -> void:
 	t.star = 2
 	s.money = 1000000000000
 	await _frames(2)
-	# 성공 한 번
-	var gain: float = Enhance.preview(s, m.balance, 0)["income_gain"]
-	var won := roundi(Trip.hourly_net(m.balance, s, 0) * gain)
+	# 성공 한 번 (U45: 아래 "시간당 +N원 (+N%)" 줄은 배송력 팝업으로 바뀜 → check_power)
 	await _enhance(Enhance.Result.SUCCESS)
 	_check(not town._hook_top.is_visible_in_tree(), "가게에서 트럭 위 글자가 보임")
 	Engine.time_scale = 1.0   # 글자 시간은 진짜 초 (time_scale 0이면 town이 delta 0을 받음)
 	await _drive()
 	var top: Label = town._hook_top
-	var sub: Label = town._hook_sub
-	var want_sub := "시간당 +%s원 (+%.1f%%)" % [Fmt.money(won), gain * 100.0]
 	var tr_: Rect2 = town._truck_rect()
 	var truck_top: Vector2 = town.to_view(tr_.position)
 	var truck_mid: float = town.to_view(tr_.get_center()).x
-	_check(top.is_visible_in_tree() and top.text == "+2 → +3" and sub.is_visible_in_tree() and sub.text == want_sub and top.get_theme_color("font_color") == Feel.COLOR_STAR,
-			"성공 뒤 글자 %s '%s' / %s '%s' (기대 '%s')" % [top.is_visible_in_tree(), top.text, sub.is_visible_in_tree(), sub.text, want_sub])
-	_check(sub.get_global_rect().end.y <= truck_top.y and top.get_global_rect().end.y <= sub.get_global_rect().position.y + 1
-			and absf(top.get_global_rect().get_center().x - truck_mid) <= 2 and m.canvas_rect.encloses(top.get_global_rect()),
-			"자리: 위 %s 아래 %s 트럭 위 %s 가운데 %.0f" % [top.get_global_rect(), sub.get_global_rect(), truck_top, truck_mid])
+	_check(top.is_visible_in_tree() and top.text == "+2 → +3" and town.hooks_shown.back() == "+2 → +3" and top.get_theme_color("font_color") == Feel.COLOR_STAR,
+			"성공 뒤 글자 %s '%s'" % [top.is_visible_in_tree(), top.text])
+	_check(top.get_global_rect().end.y <= truck_top.y and absf(top.get_global_rect().get_center().x - truck_mid) <= 2 and m.canvas_rect.encloses(top.get_global_rect()),
+			"자리: %s 트럭 위 %s 가운데 %.0f" % [top.get_global_rect(), truck_top, truck_mid])
 	_check(town.side == null or town.side.kick_left > 0.0, "치고 나감이 없음 (kick %s)" % [town.side.kick_left if town.side else -1])
 	await _frames(3)
 	_check(town.side == null or town.side.fx_shown.any(func(f): return f[0] == "kick" and f[1] > 0.0), "치고 나가는 그림이 없음 %s" % [town.side.fx_shown if town.side else []])
@@ -490,25 +485,21 @@ func _hook() -> void:
 	_check(top.is_visible_in_tree(), "3초 전에 사라짐")
 	await create_timer(0.8, true, false, true).timeout
 	await _frames(1)
-	_check(not top.is_visible_in_tree() and not sub.is_visible_in_tree(), "3초 뒤에도 남음")
+	_check(not top.is_visible_in_tree(), "3초 뒤에도 남음")
 	Engine.time_scale = 0.0
-	# 가게에서 두 번 성공 → "+3 → +5", 시간당은 더함
-	var g1: float = Enhance.preview(s, m.balance, 0)["income_gain"]
-	var h1 := Trip.hourly_net(m.balance, s, 0)
+	# 가게에서 두 번 성공 → "+3 → +5"
 	await _enhance(Enhance.Result.SUCCESS)
-	var g2: float = Enhance.preview(s, m.balance, 0)["income_gain"]
-	var h2 := Trip.hourly_net(m.balance, s, 0)
 	await _enhance(Enhance.Result.SUCCESS, false)
 	await _drive()
-	var want2 := "+3 → +5 / 시간당 +%s원 (+%.1f%%)" % [Fmt.money(roundi(h1 * g1) + roundi(h2 * g2)), ((1.0 + g1) * (1.0 + g2) - 1.0) * 100.0]
+	var want2 := "+3 → +5"
 	_check(town.hooks_shown.back() == want2, "두 번 성공 '%s' (기대 '%s')" % [town.hooks_shown.back(), want2])
 	town._hook_left = 0.0
 	# 실패(유지) → "그대로 +5"만, 가속 없음
 	town.side.kick_left = 0.0 if town.side else 0.0
 	await _enhance(Enhance.Result.FAIL)
 	await _drive()
-	_check(town.hooks_shown.back() == "그대로 +5" and top.is_visible_in_tree() and not sub.is_visible_in_tree() and top.get_theme_color("font_color") == Feel.COLOR_HOOK_KEEP
-			and (town.side == null or town.side.kick_left == 0.0), "실패 '%s' 아래 줄 %s 가속 %s" % [town.hooks_shown.back(), sub.is_visible_in_tree(), town.side.kick_left if town.side else 0.0])
+	_check(town.hooks_shown.back() == "그대로 +5" and top.is_visible_in_tree() and top.get_theme_color("font_color") == Feel.COLOR_HOOK_KEEP
+			and (town.side == null or town.side.kick_left == 0.0), "실패 '%s' 가속 %s" % [town.hooks_shown.back(), town.side.kick_left if town.side else 0.0])
 	town._hook_left = 0.0
 	# 퍼짐 → 글자 없음
 	var n: int = town.hooks_shown.size()
@@ -557,11 +548,10 @@ func _en() -> void:
 	for k in ["money", "ready", "spare"]:
 		nl.show_next(k, 3, Economy.enhance_cost(m.balance, 3, m.state), 120000)
 		texts.append(nl.label.text)
-	m.town.pend_hook(0, 3, 4, 42000, 0.043)
+	m.town.pend_hook(0, 3, 4)
 	m.town._show_hook()
 	texts.append(m.town._hook_top.text)
-	texts.append(m.town._hook_sub.text)
-	m.town.pend_hook(0, 4, 4, 0, 0.0)
+	m.town.pend_hook(0, 4, 4)
 	m.town._show_hook()
 	texts.append(m.town._hook_top.text)
 	m.town._hook_left = 0.0

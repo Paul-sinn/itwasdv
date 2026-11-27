@@ -484,10 +484,16 @@ var notices_shown: Array[String] = []   ## 지금까지 띄운 알림 글자, �
 var speed_pops := 0           ## v11 U12: 강화 성공 뒤 운전 화면에서 배수 글자가 튀어 오른 수 (확인용)
 var next_line: NextLine       ## v11 U39 큰 운전 화면 "다음 강화" 줄 (배수 글자 아래, 누르면 main이 정비소 [강화]로). set_next_enhance
 var _next_on := false         ## U39 줄을 보일 때 (최고 단계면 숨김)
-var hooks_shown: Array[String] = []   ## v11 U40 지금까지 띄운 강화 뒤 트럭 위 글자 ("+3 → +4 / 시간당 …", "그대로 +3") (확인용)
-var _hook := {}               ## U40 가게에서 강화한 결과 (운전 화면이 뜰 때 보여 줌) { truck, from, to, won, gain } (빈 것 = 없음)
-var _hook_top: Label          ## U40 트럭 위 "+3 → +4" / "그대로 +3"
-var _hook_sub: Label          ## U40 그 아래 "시간당 +4만원 (+4.3%)"
+var hooks_shown: Array[String] = []   ## v11 U40 지금까지 띄운 강화 뒤 트럭 위 글자 ("+3 → +4", "그대로 +3") (확인용)
+var _hook := {}               ## U40 가게에서 강화한 결과 (운전 화면이 뜰 때 보여 줌) { truck, from, to } (빈 것 = 없음)
+var _hook_top: Label          ## U40 트럭 위 "+3 → +4" / "그대로 +3" (U45: 아래 "시간당 +N원" 줄은 배송력 팝업으로 바뀜)
+var power_pop: Label          ## v11 U45 화면 가운데 위 "배송력 1,030,000 ▲ +42,000" (오르면 숫자가 드르륵, 내려가면 회색 "▼ −N")
+var power_times: Label        ## U47 그 아래 "처음보다 ×37.2배"
+var powers_shown: Array[String] = []   ## U45 띄운 팝업 (다 올라간 뒤 글. 확인용)
+var _power := {}              ## U45 지금 팝업 { from (차이 기준), start (드르륵 시작), to, up }
+var _power_t := 0.0           ## U45 팝업이 뜬 뒤 진짜 초 (드르륵. 벽시계라 배속·멈춤과 상관없음)
+var _power_left := 0.0        ## U45 팝업 남은 진짜 초
+var _power_at := 0            ## U45 팝업이 뜬 벽시계 (Time.get_ticks_msec)
 var box_unlocked := true      ## v11 U41 큰 화면 보관함 아이콘: 첫 상자 뒤부터 (main.set_unlocks. 작은 창은 상자가 있을 때만 그대로)
 var phone_unlocked := true    ## v11 U41 큰 화면 전화 아이콘: 첫 전화·명함 뒤부터 (울리는 중·예고 전화·새 명함이면 늘 보임 그대로)
 var hud_plate: Panel          ## v11 U42 왼쪽 위 글 뒤 어두운 반투명 판 (밝은 하늘·구름 위에서도 읽히게. 큰 운전 화면·마을)
@@ -507,7 +513,7 @@ var _hud: HBoxContainer
 var _star_label: Label
 var _money_label: Label
 var _level_label: Label
-var _hourly_label: Label  ## "시간당 +N" (큰 운전 화면)
+var _hourly_label: Label  ## v11 U45 "배송력 N" (큰 운전 화면, 보는 트럭. 예전 "시간당 +N" 자리)
 var _speed_label: Label   ## 속도 배수 "×3.64" / "×24" (보이는 트럭의 Trip.speed_mult. set_drive)
 var _mult := 1.0          ## 보이는 트럭의 진짜 배수 (글자용)
 var _boosting := false    ## 보이는 트럭이 오버부스트 바퀴 (배수 글자 반짝임)
@@ -596,10 +602,12 @@ func _ready() -> void:
 	_hook_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hook_top.visible = false
 	add_child(_hook_top)
-	_hook_sub = make_label(Feel.HOOK_SUB_FONT_SIZE, Feel.COLOR_PAYOUT)
-	_hook_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hook_sub.visible = false
-	add_child(_hook_sub)
+	power_pop = make_label(Feel.POWER_FONT_SIZE, Feel.COLOR_STAR)
+	power_times = make_label(Feel.POWER_TIMES_FONT_SIZE, Feel.COLOR_TEXT)
+	for l: Label in [power_pop, power_times]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.visible = false
+		add_child(l)
 	_bubble = Label.new()
 	_bubble.add_theme_color_override("font_color", Feel.COLOR_BUBBLE_TEXT)
 	var bubble_bg := StyleBoxFlat.new()
@@ -708,8 +716,9 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	_set_font(_notice, Feel.NOTICE_FONT_SIZE)
 	_set_font(_banner, Feel.SIDE_BANNER_FONT)
 	_set_font(_hook_top, Feel.HOOK_FONT_SIZE)
-	_set_font(_hook_sub, Feel.HOOK_SUB_FONT_SIZE)
-	for l in [_hook_top, _hook_sub]:   # U40 그림 위에서 읽히게 어두운 바탕
+	_set_font(power_pop, Feel.POWER_FONT_SIZE)
+	_set_font(power_times, Feel.POWER_TIMES_FONT_SIZE)
+	for l in [_hook_top, power_pop, power_times]:   # U40·U45 그림 위에서 읽히게 어두운 바탕
 		var bg := StyleBoxFlat.new()
 		bg.bg_color = Feel.COLOR_HOOK_BG
 		bg.set_corner_radius_all(int(roundf(Feel.NEXT_PAD * text_scale)))
@@ -798,7 +807,8 @@ func _apply_visibility() -> void:
 	_long_label.visible = _long_on and drive
 	next_line.visible = _next_on and drive   # U39
 	_hook_top.visible = _hook_left > 0.0 and (small or drive)   # U40
-	_hook_sub.visible = _hook_top.visible and _hook_sub.text != ""
+	power_pop.visible = _power_left > 0.0 and not small   # U45 큰 화면 (운전·마을·가게)
+	power_times.visible = power_pop.visible and power_times.text != ""
 	_tab_row.visible = drive and trucks.size() > 1
 	var icons := small or drive or view == "village"
 	letter_button.visible = _letter and icons
@@ -986,6 +996,13 @@ func _process(delta: float) -> void:
 		_hook_left -= delta / Engine.time_scale if Engine.time_scale > 0.0 else delta
 		if _hook_left <= 0.0:
 			_apply_visibility()
+	if _power_left > 0.0:   # U45 배송력 팝업 (벽시계 초: 강화 뜸 동안 진행을 멈춰도 드르륵·사라짐은 그대로)
+		var gone := (Time.get_ticks_msec() - _power_at) / 1000.0
+		_power_t = maxf(_power_t, gone)
+		_power_left = Feel.POWER_SECONDS - gone
+		_power_text()
+		if _power_left <= 0.0:
+			_apply_visibility()
 	banner_step(delta / Engine.time_scale if Engine.time_scale > 0.0 else 0.0)
 	var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * Feel.MULT_SPARKLE_HZ) if _boosting and not Prefs.get_value("ui/reduce_motion") else 0.0
 	_speed_label.modulate = Color.WHITE.lerp(Feel.COLOR_FLAME, k)
@@ -1117,9 +1134,55 @@ func set_hud(money: int, star: int, level: int) -> void:
 	_level_label.text = tr("TOWN_LEVEL") % level
 
 
-## 큰 운전 화면 "시간당 +N" (모든 트럭, 내 돈 기준. 값은 main.gd가 Company.hourly_net으로)
-func set_hourly(amount: int) -> void:
-	_hourly_label.text = tr("DRIVE_HOURLY") % Fmt.money(amount)
+## v11 U45 큰 운전 화면 "배송력 N" (보는 트럭. 값은 main.gd가 Power.of = Trip.hourly_net 반올림)
+func set_power(n: int) -> void:
+	_hourly_label.text = tr("DRIVE_POWER") % Fmt.count(n)
+
+
+## v11 U45 배송력이 바뀜 (main: 보는 트럭, 가게면 고른 트럭의 배송력이 지난 프레임과 다를 때). 큰 화면 가운데 위에 POWER_SECONDS초.
+## 오르면 금색 "배송력 N ▲ +차이", 숫자가 POWER_ROLL_SECONDS 동안 from → to로 드르륵 (움직임 줄이기면 바로). 내려가면 회색 "▼ −차이", 드르륵 없음.
+## 떠 있는 동안 같은 쪽으로 또 바뀌면 처음 값부터 이어서 (차이도 합침). times = U47 "처음보다 ×N배" 줄
+func show_power(from: int, to: int, times: String) -> void:
+	var up := to > from
+	var same: bool = _power_left > 0.0 and _power["up"] == up
+	_power = { "from": _power["from"] if same else from, "start": _power_value() if same else from, "to": to, "up": up }
+	_power_t = 0.0 if up and not Prefs.get_value("ui/reduce_motion") else Feel.POWER_ROLL_SECONDS
+	_power_left = Feel.POWER_SECONDS
+	_power_at = Time.get_ticks_msec()
+	power_pop.add_theme_color_override("font_color", Feel.COLOR_STAR if up else Feel.COLOR_POWER_DOWN)
+	power_times.text = times
+	_power_text()
+	powers_shown.append(tr("POWER_UP" if up else "POWER_DOWN") % [Fmt.count(to), Fmt.count(absi(to - int(_power["from"])))])
+	_apply_visibility()
+
+
+## U45 드르륵 중 지금 보이는 숫자 (앞은 빠르게, 끝은 천천히)
+func _power_value() -> int:
+	if _power.is_empty():
+		return 0
+	var k := clampf(_power_t / Feel.POWER_ROLL_SECONDS, 0.0, 1.0)
+	return roundi(lerpf(float(_power["start"]), float(_power["to"]), 1.0 - pow(1.0 - k, 3.0)))
+
+
+func _power_text() -> void:
+	power_pop.text = tr("POWER_UP" if _power["up"] else "POWER_DOWN") % [Fmt.count(_power_value()), Fmt.count(absi(int(_power["to"]) - int(_power["from"])))]
+	_place_power()
+
+
+## U45 자리: 큰 화면 위 버튼 줄 아래 가운데 (가게는 왼쪽 그림 가운데, POWER_SHOP_Y 높이: 위쪽은 [뒤로]를 가리키는 안내 말풍선·알림 자리). 알림 줄과 겹치면 그 아래로
+func _place_power() -> void:
+	power_pop.reset_size()
+	power_times.reset_size()
+	var cx := origin.x + Feel.BIG_CANVAS.x * zoom * (0.25 if view == "shop" else 0.5)
+	var top := _icons_right_top().y
+	if view == "shop":
+		top = maxf(top, origin.y + roundf(Feel.BIG_CANVAS.y * zoom * Feel.POWER_SHOP_Y))
+	var w := maxf(power_pop.size.x, power_times.size.x)
+	var r := Rect2(cx - w / 2.0, top, w, power_pop.size.y + power_times.size.y)
+	if _notice.visible and r.intersects(_notice.get_rect()):
+		top = _notice.get_rect().end.y + roundf(Feel.NEXT_GAP * text_scale)
+	power_pop.position = Vector2(cx - power_pop.size.x / 2.0, top).round()
+	power_times.position = Vector2(cx - power_times.size.x / 2.0, top + power_pop.size.y).round()
 
 
 ## "장거리 배송 중 · N분 N초": count = 나가 있는 장거리 트럭 수 (0 = 숨김), seconds = 가장 빨리 돌아오는 트럭의 남은 초
@@ -1211,27 +1274,23 @@ func set_next_enhance(kind: String, star: int, cost: int, have: int) -> void:
 
 
 ## v11 U40 가게에서 트럭 which 강화 결과 → 그 트럭이 보이는 운전 화면(큰 화면·작은 창)이 다음에 뜰 때 트럭 위에 HOOK_SECONDS초.
-## from → to 단계, won = 늘어난 시간당 (누르기 전 Trip.hourly_net × Enhance.preview income_gain), gain = income_gain. 실패(유지)는 to == from.
-## 가게에서 여러 번 눌렀으면 처음 단계 → 마지막 단계, 늘어난 시간당은 더하고 비율은 곱함 (퍼지면 main이 clear_hook)
-func pend_hook(which: int, from: int, to: int, won: int, gain: float) -> void:
+## from → to 단계. 실패(유지)는 to == from. 가게에서 여러 번 눌렀으면 처음 단계 → 마지막 단계 (퍼지면 main이 clear_hook)
+func pend_hook(which: int, from: int, to: int) -> void:
 	if _hook.get("truck", -1) == which:
 		from = _hook["from"]
-		won += int(_hook["won"])
-		gain = (1.0 + float(_hook["gain"])) * (1.0 + gain) - 1.0
-	_hook = { "truck": which, "from": from, "to": to, "won": won, "gain": gain }
+	_hook = { "truck": which, "from": from, "to": to }
 
 
 func clear_hook() -> void:
 	_hook = {}
 
 
-## U40 트럭 위 글자: 올랐으면 "+3 → +4" + "시간당 +N원 (+N%)" + 트럭이 한 번 치고 나감 (움직임 줄이기면 글만), 그대로면 조용히 "그대로 +3"
+## U40 트럭 위 글자: 올랐으면 "+3 → +4" + 트럭이 한 번 치고 나감 (움직임 줄이기면 글만), 그대로면 조용히 "그대로 +3". 오른 배송력은 U45 팝업
 func _show_hook() -> void:
 	var up: bool = _hook["to"] > _hook["from"]
 	_hook_top.text = tr("DRIVE_HOOK_UP") % [_hook["from"], _hook["to"]] if up else tr("DRIVE_HOOK_KEEP") % _hook["to"]
 	_hook_top.add_theme_color_override("font_color", Feel.COLOR_STAR if up else Feel.COLOR_HOOK_KEEP)
-	_hook_sub.text = tr("DRIVE_HOOK_GAIN") % [Fmt.money(_hook["won"]), "%.1f%%" % (float(_hook["gain"]) * 100.0)] if up else ""   # 정비소 "시간당 수익 +4.3%"와 같은 소수 한 자리
-	hooks_shown.append(_hook_top.text + (" / " + _hook_sub.text if up else ""))
+	hooks_shown.append(_hook_top.text)
 	if up and side and not Prefs.get_value("ui/reduce_motion"):
 		side.kick()
 	_hook = {}
@@ -1239,15 +1298,12 @@ func _show_hook() -> void:
 	_apply_visibility()
 
 
-## U40 글자 자리: 보이는 트럭 가운데 위 (HOOK_LIFT칸 위에 아래 줄, 그 위에 큰 줄)
+## U40 글자 자리: 보이는 트럭 가운데 위 (HOOK_LIFT칸 위)
 func _place_hook() -> void:
 	var r := _truck_rect()
 	var mid := to_view(Vector2(r.get_center().x, r.position.y - Feel.HOOK_LIFT))
-	_hook_sub.reset_size()
 	_hook_top.reset_size()
-	var sub_h := _hook_sub.size.y if _hook_sub.text != "" else 0.0
-	_hook_sub.position = (mid - Vector2(_hook_sub.size.x / 2.0, sub_h)).round()
-	_hook_top.position = (mid - Vector2(_hook_top.size.x / 2.0, sub_h + _hook_top.size.y + roundf(Feel.NEXT_GAP * text_scale))).round()
+	_hook_top.position = (mid - Vector2(_hook_top.size.x / 2.0, _hook_top.size.y)).round()
 
 
 ## 보너스 줄: 기름값 줄 아래 (기름값 줄이 없으면 그 자리), U25 장거리 의뢰 줄은 그 아래

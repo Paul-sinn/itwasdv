@@ -124,7 +124,7 @@ func _run() -> void:
 	_click(p.truck_buttons[1].get_global_rect().get_center())
 	await _frames(2)
 	var title1: String = p.engine._title.text
-	var hourly_ok: bool = p.engine._income.text.begins_with("시간당 %s원" % Fmt.money(int(Trip.hourly_income(b, m.state, 1))))
+	var hourly_ok: bool = p.engine._income.text.begins_with("배송력 %s" % Fmt.count(roundi(Trip.hourly_net(b, m.state, 1))))   # v11 U45
 	var money0: int = m.state.money
 	var cost1 := Economy.enhance_cost(b, 3, m.state)
 	m.suspense_scale = 0.01

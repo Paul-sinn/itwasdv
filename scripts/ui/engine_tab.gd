@@ -20,6 +20,7 @@ const Visitor = preload("res://scripts/core/visitor.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
+const Power = preload("res://scripts/ui/power.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const Road = preload("res://scripts/ui/road.gd")
 const Town = preload("res://scripts/ui/town.gd")
@@ -46,6 +47,7 @@ var _speed: Label
 var _speed_next: Label           ## 오르는 쪽 (강조색). 최고 단계면 숨김
 var _gain: Label                 ## U12 "시간당 수익 +5.3%" (성공했을 때)
 var _income: Label
+var times_label: Label           ## v11 U47 "처음보다 ×37.2배" (배송력 줄 아래)
 var _chances: Label
 var _danger: Label
 var _danger_note: Label          ## "퍼지면 스페어 엔진 1개를 써서 +15로"
@@ -124,6 +126,7 @@ func _ready() -> void:
 	e.add_child(_bar)
 	_master_line = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_MASTER)
 	_income = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	times_label = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)   # v11 U47 "처음보다 ×N배" (늘 보임)
 	_chances = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_danger = _label(e, Feel.PANEL_DANGER_SIZE, Feel.COLOR_DANGER)
 	_danger_note = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
@@ -243,12 +246,13 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 		if b.power_gain[k] != b.power_gain[k - 1]:
 			_bar.ticks.append(k)
 	_bar.queue_redraw()   # 다음 칸 깜빡임 (보이는 동안 매 프레임)
-	var now := Trip.hourly_income(b, s, truck)
+	var now := Power.of(b, s, truck)   # v11 U45 배송력 = Trip.hourly_net 반올림
+	times_label.text = tr("POWER_TIMES") % Power.times_num(b, s, truck)
 	var mine := Company.hourly_net(b, s)   # "약 N분 뒤": 모든 트럭 시간당 내 돈 (직원 몫·세금 뗀 뒤)
 	premium_button.set_pressed_no_signal(s.use_premium)
 	premium_button.disabled = _busy or locked
 	if at_max:
-		_income.text = tr("GARAGE_HOURLY") % Fmt.money(int(now))
+		_income.text = tr("GARAGE_POWER") % Fmt.count(now)
 		_set_visible([_income], [_chances, _danger, _danger_note, _cost, _insure, _tries, _wait, _enhance_row, _enhance_button, to_car_button])
 	else:
 		var c := Enhance.chances_for(b, s, truck)   # 오늘 보험이 덮으면 퍼짐 0 (그만큼 실패)
@@ -256,7 +260,7 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 		var cost := Economy.enhance_cost(b, t.star, s)
 		var fee := Enhance.insure_fee(s, b, truck)
 		var block := Enhance.block_reason(s, b, truck)
-		_income.text = tr("GARAGE_HOURLY_NEXT") % [Fmt.money(int(now)), Fmt.money(int(Trip.hourly_income_at(b, s, truck, t.star + 1)))]
+		_income.text = tr("GARAGE_POWER_NEXT") % [Fmt.count(now), Fmt.count(roundi(Trip.hourly_net_at(b, s, truck, t.star + 1)))]
 		_chances.text = tr("GARAGE_CHANCES") % [
 			Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])]
 		danger = c["destroy"] > 0.0

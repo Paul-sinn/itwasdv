@@ -93,6 +93,7 @@ const Stats = preload("res://scripts/core/stats.gd")
 const Achievement = preload("res://scripts/core/achievement.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
+const Power = preload("res://scripts/ui/power.gd")
 const Town = preload("res://scripts/ui/town.gd")
 const Village = preload("res://scripts/ui/village.gd")
 const DesktopWindow = preload("res://scripts/ui/desktop_window.gd")
@@ -187,6 +188,9 @@ var phone_seen := false      ## v11 U41 전화가 울렸거나 명함 알림이 
 var unlocks := {}            ## v11 U41 지난 프레임에 열려 있던 것 { "map", "box", "phone", "dot" } (처음 프레임은 그대로 보임, 그 뒤 새로 열리면 톡)
 var _pop_wait := {}          ## U41 새로 열렸는데 아직 화면에 안 보여 톡을 기다리는 것
 var unlock_pops: Array[String] = []   ## U41 톡 튀며 나타난 것 (확인용)
+var _power_last := -1         ## v11 U45 지난 프레임 배송력 (_power_truck의, _power_state 기준). 바뀌면 팝업
+var _power_truck := -1
+var _power_state: GameState = null
 var _shop_from: View = View.VILLAGE   ## v11 U42 가게 [뒤로]·Esc로 갈 곳 (View.VILLAGE, "다음 강화" 줄로 왔으면 View.DRIVE). open_building이 마을로 되돌림
 var guide_village := false   ## 처음 안내 "마을로 가기"를 했나 (마을 화면을 한 번 보면 true, 설정 파일)
 var persona: PersonaDialog   ## v11 U21 디버그 F7 "페르소나로 시작" 창 (큰 화면 가운데)
@@ -628,7 +632,8 @@ func _process(delta: float) -> void:
 	screen.hold_quit(LongJob.active(state))
 	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state), Fmt.job_name(LongJob.job_id(state)))
 	town.set_hud(state.money, t.star, state.driver_level)
-	town.set_hourly(int(Company.hourly_net(balance, state)))
+	town.set_power(Power.of(balance, state, v))   # v11 U45 보는 트럭 배송력
+	_watch_power()
 	var nb := Enhance.block_reason(state, balance, v)   # v11 U39 보는 트럭의 다음 강화 (비용 + 보험료, 막힌 까닭은 계산 쪽 그대로)
 	town.set_next_enhance(NEXT_KINDS[nb], vt.star, 0 if nb == Enhance.Block.MAX_STAR else Economy.enhance_cost(balance, vt.star, state) + Enhance.insure_fee(state, balance, v),
 			state.money)
@@ -1453,6 +1458,18 @@ func _open_ending(k := 0) -> void:
 		screen.enter_full()
 
 
+## v11 U45 배송력 팝업: 보는 트럭 (가게면 고른 트럭)의 배송력이 지난 프레임과 다르면 town.show_power (같은 트럭·같은 저장일 때만,
+## 트럭을 바꾸거나 새 게임·불러오기면 값만 받음). 강화·세팅·능력치·업그레이드 등 무엇으로 바뀌었든 Trip.hourly_net 그대로. 작은 창은 값만 따라감
+func _watch_power() -> void:
+	var i: int = panel.truck if view == View.SHOP else town.view_truck
+	var now := Power.of(balance, state, i)
+	if i == _power_truck and state == _power_state and now != _power_last and is_full():
+		town.show_power(_power_last, now, tr("POWER_TIMES") % Power.times_num(balance, state, i))
+	_power_truck = i
+	_power_state = state
+	_power_last = now
+
+
 ## v11 U41 처음엔 숨겼다가 열리면 보이는 것: 지도 = 갈 동네 2개 이상 (Company.map_list) 또는 할 일이 지도 차례 또는 연 적 있음 (튜토리얼 map_open이 안 막히게)
 func map_unlocked() -> bool:
 	return Company.map_list(state, balance).filter(func(e): return e["unlocked"]).size() >= 2 or state.map_opened \
@@ -1621,8 +1638,6 @@ func _on_enhance_pressed() -> void:
 	i = mini(i, state.trucks.size() - 1)   # 뜸 동안 F3(처음부터)이면 트럭이 줄어듦
 	var t := state.truck(i)   # 뜸 동안 F3(처음부터)이면 상태가 바뀌어서 다시 읽음
 	var star_before := t.star
-	var gain: float = Enhance.preview(state, balance, i)["income_gain"]   # v11 U40 누르기 전에 받아 둔 값 (운전 화면 "시간당 +N원 (+N%)")
-	var hourly := Trip.hourly_net(balance, state, i)
 	var r := Enhance.try_enhance(state, balance, i, rng)
 	panel.end_suspense()
 	var fx := panel.ui_scale()   # 흔들림 세기: 차고 크기에 맞춰
@@ -1634,14 +1649,14 @@ func _on_enhance_pressed() -> void:
 			if i == TRUCK:   # 구석 줄 "+N"은 내 트럭 단계
 				town.pop_star()
 			town.pend_speed_pop(i)   # v11 U12: 운전 화면으로 돌아오면 배수 글자가 한 번 튐
-			town.pend_hook(i, star_before, t.star, roundi(hourly * gain), gain)   # v11 U40 트럭 위 "+3 → +4" (명장 2단계도 +1 값 그대로)
+			town.pend_hook(i, star_before, t.star)   # v11 U40 트럭 위 "+3 → +4" (오른 배송력은 U45 팝업이 바로)
 			town.trucks[i].flash(Feel.FLASH_DURATION)
 			town.trucks[i].boost(Feel.BOOST_DURATION)
 		Enhance.Result.FAIL when r["insured"]:   # 퍼짐이 떴지만 보험이 막음 (단계 그대로, 스페어 안 씀)
 			panel.show_result(tr("RESULT_INSURED") % t.star, Feel.COLOR_INSURED)
-			town.pend_hook(i, star_before, t.star, 0, 0.0)   # U40 "그대로 +N"
+			town.pend_hook(i, star_before, t.star)   # U40 "그대로 +N"
 		Enhance.Result.FAIL:
-			town.pend_hook(i, star_before, t.star, 0, 0.0)   # U40 "그대로 +N" (앞서 오른 게 있으면 그 글자 그대로)
+			town.pend_hook(i, star_before, t.star)   # U40 "그대로 +N" (앞서 오른 게 있으면 그 글자 그대로)
 			panel.show_result(tr("RESULT_FAIL"), Feel.COLOR_FAIL)
 			panel.picture.shake()
 			_shake(func(o): panel.position = panel.home + o, Feel.FAIL_SHAKE_PX * fx, Feel.FAIL_SHAKE_DURATION)
