@@ -493,6 +493,8 @@ var power_times: Label        ## U47 그 아래 "처음보다 ×37.2배"
 var powers_shown: Array[String] = []   ## U45 띄운 팝업 (다 올라간 뒤 글. 확인용)
 var tier_label: Label         ## v11 U46 구간을 처음 넘은 뒤 그 트럭이 보이는 운전 화면에서 "+10 달성" (구간 색)
 var tiers_shown: Array[String] = []    ## U46 띄운 "+N 달성" (확인용)
+var passes_shown: Array[String] = []   ## v11 U48 띄운 "○○ 추월! N위" (같은 글 자리, 확인용)
+var _overtake := {}           ## U48 순위를 올린 순간 넘은 회사 (옆 화면이 생기면 넘김)
 var _tier_pend := {}          ## U46 { truck, star } 가게에서 구간을 처음 넘음 (운전 화면이 뜰 때 보여 줌)
 var _tier_left := 0.0         ## U46 글 남은 진짜 초
 var _tier_at := 0             ## U46 글이 뜬 벽시계 (Time.get_ticks_msec)
@@ -672,6 +674,7 @@ func make_side(seed: int) -> void:
 	side_stage.snap_2d_vertices_to_pixel = true
 	side_stage.add_child(side)
 	side.sign_passed.connect(show_village_banner)
+	side.overtook.connect(_on_overtook)
 	side_show = SideShow.new()
 	side_show.stage = side_stage
 
@@ -1316,6 +1319,37 @@ func pend_tier(which: int, star: int) -> void:
 	_tier_pend = { "truck": which, "star": star }
 
 
+## v11 U48 길 라이벌 회사 (main이 매 프레임, Company 순위·rival_sales). 넘은 회사가 생기면 pend_overtake
+func set_road_rival(r: Dictionary) -> void:
+	if side:
+		side.road_rival = r
+		if not _overtake.is_empty():
+			side.overtake = _overtake
+			_overtake = {}
+			if side.passer.is_empty():
+				side._pass_wait = minf(side._pass_wait if side._pass_wait >= 0.0 else Feel.SIDE_OVERTAKE_WAIT, Feel.SIDE_OVERTAKE_WAIT)
+
+
+## U48 순위를 하나 올린 순간 넘은 회사 { name, logo, rank } → 다음 라이벌 트럭이 그 회사, 내가 휙 지나가면 "○○ 추월! N위"
+func pend_overtake(o: Dictionary) -> void:
+	_overtake = o
+
+
+func _on_overtook(name: String, rank: int) -> void:
+	_show_big(tr("DRIVE_OVERTAKE") % [name, rank], Feel.COLOR_STAR)
+	passes_shown.append(tier_label.text)
+
+
+## U46·U48 운전 장면 가운데 큰 글 (구간 달성·추월) TIER_SECONDS초
+func _show_big(text: String, c: Color) -> void:
+	tier_label.text = text
+	tier_label.add_theme_color_override("font_color", c)
+	_tier_at = Time.get_ticks_msec()
+	_tier_left = Feel.TIER_SECONDS
+	_apply_visibility()
+	_place_tier()
+
+
 ## U46 "+10 달성" (넘은 구간의 첫 단계, 구간 색) TIER_SECONDS초 + 트럭이 한 번 번쩍 (큰 화면 = 옆모습 빛 테, 작은 창 = 뒷모습 하얗게). 움직임 줄이기면 글만
 func _show_tier() -> void:
 	var n := Power.tier(int(_tier_pend["star"]))
@@ -1324,17 +1358,13 @@ func _show_tier() -> void:
 	if n <= 0:
 		return
 	var c := Power.tier_color(n)
-	tier_label.text = tr("DRIVE_TIER") % int(Feel.STAR_TIERS[n - 1][0])
-	tier_label.add_theme_color_override("font_color", c)
+	_show_big(tr("DRIVE_TIER") % int(Feel.STAR_TIERS[n - 1][0]), c)
 	tiers_shown.append(tier_label.text)
 	if not Prefs.get_value("ui/reduce_motion"):
 		if side:
 			side.tier_flash(c)
 		elif which < trucks.size():
 			trucks[which].flash(Feel.TIER_FLASH_SECONDS)
-	_tier_at = Time.get_ticks_msec()
-	_tier_left = Feel.TIER_SECONDS
-	_apply_visibility()
 
 
 ## U46 글 자리: 운전 장면 가운데, 위에서 TIER_TEXT_Y
@@ -1350,6 +1380,8 @@ func _show_hook() -> void:
 	_hook_top.text = tr("DRIVE_HOOK_UP") % [_hook["from"], _hook["to"]] if up else tr("DRIVE_HOOK_KEEP") % _hook["to"]
 	_hook_top.add_theme_color_override("font_color", Feel.COLOR_STAR if up else Feel.COLOR_HOOK_KEEP)
 	hooks_shown.append(_hook_top.text)
+	if up and side:   # U48 길 라이벌 트럭과 거리가 눈에 띄게 좁혀짐 (움직임 줄이기여도: 그림 속 빠르기)
+		side.surge()
 	if up and side and not Prefs.get_value("ui/reduce_motion"):
 		side.kick()
 	_hook = {}

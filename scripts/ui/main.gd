@@ -191,6 +191,9 @@ var unlock_pops: Array[String] = []   ## U41 톡 튀며 나타난 것 (확인용
 var _power_last := -1         ## v11 U45 지난 프레임 배송력 (_power_truck의, _power_state 기준). 바뀌면 팝업
 var _power_truck := -1
 var _power_state: GameState = null
+var _rank_last := 0           ## v11 U48 지난 프레임 순위 (_rank_state·_rank_chapter 기준). 좋아지면 넘은 회사 트럭을 길에
+var _rank_state: GameState = null
+var _rank_chapter := ""
 var _shop_from: View = View.VILLAGE   ## v11 U42 가게 [뒤로]·Esc로 갈 곳 (View.VILLAGE, "다음 강화" 줄로 왔으면 View.DRIVE). open_building이 마을로 되돌림
 var guide_village := false   ## 처음 안내 "마을로 가기"를 했나 (마을 화면을 한 번 보면 true, 설정 파일)
 var persona: PersonaDialog   ## v11 U21 디버그 F7 "페르소나로 시작" 창 (큰 화면 가운데)
@@ -634,6 +637,7 @@ func _process(delta: float) -> void:
 	town.set_hud(state.money, t.star, state.driver_level)
 	town.set_power(Power.of(balance, state, v))   # v11 U45 보는 트럭 배송력
 	_watch_power()
+	_watch_rank()
 	var nb := Enhance.block_reason(state, balance, v)   # v11 U39 보는 트럭의 다음 강화 (비용 + 보험료, 막힌 까닭은 계산 쪽 그대로)
 	town.set_next_enhance(NEXT_KINDS[nb], vt.star, 0 if nb == Enhance.Block.MAX_STAR else Economy.enhance_cost(balance, vt.star, state) + Enhance.insure_fee(state, balance, v),
 			state.money)
@@ -1468,6 +1472,33 @@ func _watch_power() -> void:
 	_power_truck = i
 	_power_state = state
 	_power_last = now
+
+
+## v11 U48 길 라이벌 트럭 = 지금 장 순위표 내 바로 위 회사 (1위면 바로 아래): 이름·로고 (Feel.CHAPTER_RIVAL_LOGOS)·빠르기 비율
+## (그 회사 Company.rival_sales ÷ 내 Company.hourly_sales, SIDE_RIVAL_RATIO로 자름. 그림만). Company.rank가 좋아진 순간 (같은 저장·같은 장)
+## 넘은 회사 (이제 내 바로 아래)를 town.pend_overtake. 1장(순위 없음)은 빈 것 = 예전 라이벌 트럭
+func _watch_rank() -> void:
+	var rk := Company.rank(balance, state)
+	var sales := Company.rival_sales(balance, state)
+	var names := Company.rival_names(balance, state)
+	var ch := Company.chapter_id(balance, state)
+	var n := sales.size()
+	var road := {}
+	if rk > 0 and n > 0:
+		var k := n - rk + 1 if rk >= 2 else n - 1   # 오름차순 = 위 회사가 뒤쪽
+		road = { "name": tr(names[k]), "logo": _rival_logo(ch, k),
+				"ratio": clampf(sales[k] / maxf(Company.hourly_sales(balance, state), 1.0), Feel.SIDE_RIVAL_RATIO.x, Feel.SIDE_RIVAL_RATIO.y) }
+	town.set_road_rival(road)
+	if state == _rank_state and ch == _rank_chapter and _rank_last > 0 and rk > 0 and rk < _rank_last:
+		town.pend_overtake({ "name": tr(names[n - rk]), "logo": _rival_logo(ch, n - rk), "rank": rk })
+	_rank_state = state
+	_rank_chapter = ch
+	_rank_last = rk
+
+
+func _rival_logo(chapter: String, k: int) -> int:
+	var logos: Array = Feel.CHAPTER_RIVAL_LOGOS.get(chapter, [])
+	return logos[k] if k < logos.size() else -1
 
 
 ## v11 U41 처음엔 숨겼다가 열리면 보이는 것: 지도 = 갈 동네 2개 이상 (Company.map_list) 또는 할 일이 지도 차례 또는 연 적 있음 (튜토리얼 map_open이 안 막히게)

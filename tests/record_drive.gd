@@ -52,7 +52,9 @@
 ##   정비소 사장 설명은 본 것으로, 처음 안내는 그대로 (U41: 돈이 차면 말풍선이 다음 강화 줄을 가리킴). HOOK_NOTE초에 알림 한 줄 (U44), HOOK_BOX초에 첫 상자 → 보관함 아이콘이 톡 나타남 (U41). 12초 권장
 ## --aura (v11 U46): 큰 운전 화면, AURA_STEP초마다 내 트럭 강화 단계를 다음 구간 (+5 → +10 → +15 → +18 → +20 → +25)으로 + 그 구간을 처음 넘은 것처럼
 ##   번쩍 + "+N 달성" (가게에서 강화로 넘는 진짜 길은 --hook --speed=9). 두 트럭이면 탭 글자 색도 (--helper)
-## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook·--aura는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
+## --pass (v11 U48): 큰 운전 화면, 대리점 (보조 트럭 +최고로 늘림 = 준비), 내 트럭은 가장 낮은 라이벌 바로 아래 → PASS_UP초에 한 단계 올림 = 순위가 오름
+##   → 넘은 회사 트럭이 나오고 내가 휙 지나감 + "○○ 추월! N위" → PASS_SURGE초에 길 라이벌 (바로 위 회사, 더 빠름)을 앞에 두고 강화 성공 글 (거리가 좁혀짐)
+## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook·--aura·--pass는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
 ## 옵션이 틀리면 "[멈춤] 옵션"을 찍고 1. 옵션이 맞아도 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1 (화면 없이는 옵션 검사까지만)
 ## 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음 (창을 눌러도 큰 화면이 안 열림). 그래도 화면 모드가 바뀌면 되돌리고 "[주의]" 줄을 찍음 (= 게임 버그)
@@ -125,6 +127,8 @@ const HOOK_BACK := 7.0           ## --hook: [뒤로] (U42 한 번이면 운전 �
 const HOOK_NOTE := 8.2           ## --hook: 오른쪽 위 알림 한 줄 (v11 U44 어두운 판·글 14 보기. 보관함 아이콘이 톡 나올 때도 떠 있음)
 const HOOK_BOX := 9.5            ## --hook: 첫 상자가 들어옴 (U41 보관함 아이콘 톡)
 const AURA_STEP := 2.0           ## --aura: 다음 구간으로 바꾸는 간격 (진짜 초, 0.5초부터)
+const PASS_UP := 1.0             ## --pass: 내 트럭 단계를 올려 순위가 오르는 초
+const PASS_SURGE := 7.0          ## --pass: 길 라이벌을 앞에 두고 강화 성공 (트럭 위 글 + 거리 좁혀짐)
 const HOLD_FRAMES := 6           ## --map: 사람 클릭처럼 마우스를 옮긴 뒤 누르고 이만큼 프레임 뒤에 뗌 (U32: 누름·뗌이 한 프레임이면 못 잡는 버그가 있었음)
 const Box = preload("res://scripts/core/box.gd")
 const PERSONA_PICK := 5.0        ## 날 버튼을 누르는 초
@@ -153,6 +157,7 @@ var map := false     ## U28: 지도 창 → 시골 다시 가 보기
 var helper := false  ## U36: 2호차
 var proto := 0       ## U37: 프로토타입 부품 수
 var aura := false    ## v11 U46: 구간마다 트럭 겉모습
+var pass_show := false   ## v11 U48: 라이벌 트럭 추월
 var hook := false    ## U39·U40: 다음 강화 줄 → 정비소 → 성공 → 운전 화면 트럭 위 글자
 var want: ScreenMode.Mode = ScreenMode.Mode.FULL   ## 녹화 중 있어야 할 화면 모드 (--garage small은 [작게] 때 바꿈)
 var _t0 := 0         ## 녹화 시작 (ticks usec)
@@ -210,13 +215,15 @@ func _initialize() -> void:
 			hook = true
 		elif a == "--aura":
 			aura = true
+		elif a == "--pass":
+			pass_show = true
 		else:   # 모르는 옵션 (오타) → 아래에서 멈춤
 			print("[멈춤] 모르는 옵션: %s" % a)
 			out_dir = ""
 	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 or not _job_ok() \
 			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)) \
 			or not minigame in ["", "load", "route", "scratch"] or (minigame != "" and (garage or depot)) \
-			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) + int(box) + int(map) + int(hook) + int(aura) > 1 or ((ending or guide or tuning or persona or box or map or hook or aura) and (garage or depot)):
+			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) + int(box) + int(map) + int(hook) + int(aura) + int(pass_show) > 1 or ((ending or guide or tuning or persona or box or map or hook or aura or pass_show) and (garage or depot)):
 		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --job=highway|coast|desert|snow (--route=long만) --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch --ending --guide --tuning --persona --box --map (--depot·--fuel은 --gap·--garage와, --minigame·--ending·--guide·--tuning·--persona·--box·--map은 서로·--garage·--depot·--fuel과 같이 못 씀)")
 		quit(1)
 		return
@@ -319,7 +326,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(BIG_SCALE)
 		m.screen.enter_full()
@@ -352,6 +359,8 @@ func _run() -> void:
 		s.money = roundi((Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0)) * HOOK_START)
 		where += ", %.1f초 돈 다 참 → %.1f초 다음 강화 줄 → %.1f초 [강화] (성공) → %.1f초 [뒤로] ×2 → 트럭 위 글자 (녹화 중 마우스를 창 위에 두지 말 것)" % [
 				HOOK_READY, HOOK_CLICK, HOOK_ENHANCE, HOOK_BACK]
+	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)
+		where += ", 대리점 + 보조 트럭 +최고, 내 트럭 꼴찌 → %.1f초 한 단계 (순위 오름) → %.1f초 강화 성공 글 (녹화 중 마우스를 창 위에 두지 말 것)" % [PASS_UP, PASS_SURGE]
 	if guide:
 		where += ", 새 게임 처음 안내 (첫 배달 → [마을로 가기] → 정비소 → [강화], 녹화 중 마우스를 창 위에 두지 말 것)"
 	if garage:   # 정비소 [강화]를 연 채로 녹화 시작 (잡담은 넘기고 판이 튀어나오는 움직임은 끝까지 = ui_walk.skip_talk와 같게)
@@ -409,6 +418,8 @@ func _run() -> void:
 		_hook_show(m)
 	if aura:
 		_aura_show(m)
+	if pass_show:
+		_pass_show(m)
 	while true:
 		var next := t0 + int(shots * every * 1000000.0)
 		if next >= end:
@@ -594,6 +605,63 @@ func _guide_show(m: Node) -> void:
 		_tap(m.canvas_rect.get_center())
 	await process_frame
 	print("정비소 → 안내 %s %s (%.1f초쯤, 프레임 %d쯤)" % [m.guide.step, m.guide.target, _now_s(), floori(_now_s() / every)])
+
+
+## v11 U48 준비 (확인·녹화만): 대리점 + 보조 트럭을 +최고로 늘려, 내 트럭 단계만 올리면 가장 낮은 라이벌을 넘게 함.
+## 넘는 내 트럭 단계를 돌려줌 (그 아래 단계면 꼴찌). 못 맞추면 −1
+static func rank_prep(b, s) -> int:
+	s.company_stage = 1   # GameState.AGENCY
+	if s.chapter_week < 0 and s.weekly_week >= 0:
+		s.chapter_week = s.weekly_week   # 창업한 주 (Company.found와 같게. 모르면 Master.tick이 채워 라이벌 값이 바뀜)
+	while s.trucks.size() > 1:
+		s.trucks.pop_back()
+	var low: float = Company.rival_sales(b, s)[0]
+	for extra in 40:
+		s.truck(0).star = b.max_star
+		if Company.hourly_sales(b, s) > low:
+			break
+		var tk = s.truck(0).get_script().new()
+		tk.star = b.max_star
+		s.trucks.append(tk)
+	s.truck(0).star = 0   # 내 트럭 +0이면 low 아래가 되게 마지막 보조 트럭 단계를 내림
+	var last = s.truck(s.trucks.size() - 1)
+	while s.trucks.size() > 1 and last.star > 0 and Company.hourly_sales(b, s) > low:
+		last.star -= 1
+	for st in b.max_star + 1:
+		s.truck(0).star = st
+		if Company.hourly_sales(b, s) > low:
+			return st if st > 0 else -1
+	return -1
+
+
+## --pass: PASS_UP초 순위 오름 → 넘은 회사 트럭 추월, PASS_SURGE초 길 라이벌을 앞에 두고 강화 성공 글
+func _pass_show(m: Node) -> void:
+	var s = m.state
+	var side = m.town.side
+	var th := rank_prep(m.balance, s)
+	s.truck(0).star = maxi(0, th - 1)
+	await process_frame
+	await process_frame
+	print("시작 (%.1f초쯤): 트럭 %d대, 내 트럭 +%d, %d위, 길 라이벌 %s" % [_now_s(), s.trucks.size(), s.truck(0).star, Company.rank(m.balance, s), side.road_rival if side else {}])
+	await _until(PASS_UP)
+	if side:
+		side.passer = {}   # 길을 비워 넘은 회사 트럭이 바로 나오게 (녹화만)
+	s.truck(0).star += 1
+	await process_frame
+	await process_frame
+	print("순위 오름 (%.1f초쯤, 프레임 %d쯤): %d위, 넘은 회사 %s" % [_now_s(), floori(_now_s() / every), Company.rank(m.balance, s), side.overtake if side else {}])
+	var n0: int = m.town.passes_shown.size()
+	while m.town.passes_shown.size() == n0 and _now_s() < PASS_SURGE - 0.2:
+		await process_frame
+	print("추월 (%.1f초쯤, 프레임 %d쯤): %s 치고 나감 %.2f" % [_now_s(), floori(_now_s() / every), m.town.passes_shown.slice(n0), side.kick_left if side else -1.0])
+	await _until(PASS_SURGE)
+	if side:
+		side.spawn_passer("rival_truck")
+		side.passer["x"] = float(Feel.BIG_CANVAS.x) * 0.62   # 길 라이벌을 내 앞에 (녹화만)
+		var before: float = side.passer_speed("rival_truck")
+		m.town.pend_hook(0, s.truck(0).star - 1, s.truck(0).star)
+		m.town._show_hook()
+		print("강화 성공 글 (%.1f초쯤, 프레임 %d쯤): 길 라이벌 %s 빠르기 %.1f → %.1f 칸/초" % [_now_s(), floori(_now_s() / every), side.road_rival.get("name", ""), before, side.passer_speed("rival_truck")])
 
 
 ## --aura: AURA_STEP초마다 다음 구간 + 처음 넘은 것처럼 번쩍·"+N 달성"

@@ -11,6 +11,9 @@
 ## ⑧ en 글에 한글·키 없음
 ## ⑨ U46 구간 (+5·+10·+15·+18·+20·+25)마다 옆모습 겹 (둘레 빛 +10, 잔상 +18, 불티 +20, 무지개 +25가 돎, 달리면 김 +5·불꽃 +15), 색 = 구간 색,
 ##    트럭 탭 글자 색 = 구간 색, 작은 창 뒷모습 겹, 가게에서 구간을 처음 넘으면 운전 화면에 "+10 달성" + 번쩍 (다시 넘으면 없음, 움직임 줄이기면 글만)
+## ⑩ U48 길 라이벌 트럭 = 순위표 내 바로 위 회사 (1위면 바로 아래): 이름·로고 (Feel.CHAPTER_RIVAL_LOGOS)·빠르기 = 우리 배수 × 매출 비율 (0.6~1.6),
+##    위 회사는 뒤에서 와서 나를 지나침, 1위면 아래 회사를 내가 따라잡음, 1장(순위 없음)은 예전 그대로. 순위가 오른 순간 넘은 회사 트럭이 나오고
+##    내가 휙 지나가면 "○○ 추월! N위" + 치고 나감. 강화 성공 글이 뜨면 길 라이벌과 거리가 더 좁혀짐. en 글
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -80,6 +83,8 @@ func _run() -> void:
 	_report("⑧ en 글에 한글·키 없음")
 	await _aura()
 	_report("⑨ U46 구간마다 옆모습·뒷모습 겹·색, 탭 글자 색, 처음 넘으면 '+10 달성' + 번쩍 (한 번만, 움직임 줄이기면 글만)")
+	await _rivals()
+	_report("⑩ U48 길 라이벌 = 바로 위 회사 (1위면 아래)·로고·빠르기, 순위 오른 순간 넘은 회사 추월 '○○ 추월! N위', 강화 성공 뒤 거리 좁혀짐, 1장은 그대로")
 
 	Engine.time_scale = 1.0
 	Save.delete_file(TEST_SAVE)
@@ -402,6 +407,117 @@ func _enhance_in_shop(want: int) -> void:
 	_seed_for(want, m.state.truck(0).star)
 	await _click_held(p.engine._enhance_button.get_global_rect().get_center())
 	await _until_done()
+
+
+# ---------------- ⑩ U48 ----------------
+
+func _rivals() -> void:
+	var s = m.state
+	var b = m.balance
+	var town = m.town
+	await _drive()
+	var side = town.side
+	# 1장 (순위 없음): 예전 라이벌 트럭
+	s.company_stage = 0   # 개인 기사 (1장)
+	await _frames(2)
+	_check(side.road_rival.is_empty(), "1장인데 길 라이벌 %s" % [side.road_rival])
+	# 대리점: 내 트럭이 꼴찌 → 바로 위 회사 = 가장 낮은 라이벌, 나보다 빠름
+	var th := rank_prep(b, s)
+	_check(th > 0, "준비: 내 트럭 단계로 라이벌을 넘게 못 맞춤 (트럭 %d대)" % s.trucks.size())
+	if th <= 0:
+		return
+	s.truck(0).star = th - 1
+	await _frames(3)
+	var names := Company.rival_names(b, s)
+	var sales := Company.rival_sales(b, s)
+	var n := sales.size()
+	var rk0 := Company.rank(b, s)
+	var k := n - rk0 + 1
+	var mine := Company.hourly_sales(b, s)
+	var want_ratio := clampf(sales[k] / mine, Feel.SIDE_RIVAL_RATIO.x, Feel.SIDE_RIVAL_RATIO.y)
+	var rr: Dictionary = side.road_rival
+	_check(rk0 == n + 1 and rr.get("name", "") == tr(names[k]) and rr.get("logo", -9) == Feel.CHAPTER_RIVAL_LOGOS["suburb"][k] and is_equal_approx(float(rr.get("ratio", 0.0)), want_ratio)
+			and sales[k] > mine, "꼴찌 %d위: 길 라이벌 %s (기대 '%s' 비율 %.3f)" % [rk0, rr, tr(names[k]), want_ratio])
+	side._ours = side.mult   # 준비: 우리 트럭이 달리는 중
+	side.surge_until = 0     # 앞 기준의 강화 성공 글 뒤 좁혀짐은 끝난 것으로
+	side.passer = {}
+	side.spawn_passer("rival_truck")
+	_check(side.passer["v"] > 0.0 and side.passer["x"] < 0.0 and is_equal_approx(side.passer["v"], maxf(side.mult * want_ratio - side.mult, Feel.SIDE_PASS_MIN) * Feel.SIDE_PASS_PX),
+			"위 회사 트럭이 뒤에서 와서 지나쳐야 함: %s (우리 배수 %.2f)" % [side.passer, side.mult])
+	side.passer["x"] = 200.0
+	await _frames(2)
+	var logo_path: String = Feel.LOGO_DIR + "%d.png" % Feel.CHAPTER_RIVAL_LOGOS["suburb"][k]
+	_check(side.logos_shown.any(func(l): return l[2] == logo_path), "그 회사 로고 %s가 안 그려짐 %s" % [logo_path, side.logos_shown])
+	# 강화 성공 글 → 길 라이벌과 거리가 더 좁혀짐
+	var v0: float = side.passer_speed("rival_truck")
+	town.pend_hook(0, th - 2, th - 1)
+	town._show_hook()
+	_check(side.surging() and is_equal_approx(side.passer_speed("rival_truck"), v0 - Feel.SIDE_SURGE_PX), "강화 성공 뒤 빠르기 %.1f → %.1f (surge %s)" % [v0, side.passer_speed("rival_truck"), side.surging()])
+	side.surge_until = 0
+	town._hook_left = 0.0
+	# 순위 오름 → 넘은 회사 트럭이 나오고 내가 휙 지나감 → "○○ 추월! N위"
+	side.passer = {}
+	s.truck(0).star = th
+	await _frames(2)
+	var rk1 := Company.rank(b, s)
+	var passed: String = tr(names[n - rk1])
+	_check(rk1 == rk0 - 1 and side.overtake.get("name", "") == passed and side.overtake.get("rank", 0) == rk1, "순위 %d → %d, 넘은 회사 %s (기대 '%s')" % [rk0, rk1, side.overtake, passed])
+	var p0: int = town.passes_shown.size()
+	Engine.time_scale = 1.0   # 옆 화면 차는 진짜 초로 움직임
+	var t0 := Time.get_ticks_msec()
+	while town.passes_shown.size() == p0 and Time.get_ticks_msec() - t0 < 8000:
+		await process_frame
+	var kicked: bool = side.kick_left > 0.0
+	var want := "%s 추월! %d위" % [passed, rk1]
+	_check(town.passes_shown.slice(p0) == [want] and town.tier_label.is_visible_in_tree() and town.tier_label.text == want and kicked,
+			"추월 글 %s (기대 '%s') 보임 %s 치고 나감 %s" % [town.passes_shown.slice(p0), want, town.tier_label.is_visible_in_tree(), kicked])
+	Engine.time_scale = 0.0
+	# 1위 → 길 라이벌 = 바로 아래 회사, 내가 따라잡음
+	for extra in 40:
+		if Company.rank(b, s) == 1:
+			break
+		var tk = s.truck(0).get_script().new()
+		tk.star = b.max_star
+		s.trucks.append(tk)
+	await _frames(3)
+	rr = side.road_rival
+	var below := n - 1
+	_check(Company.rank(b, s) == 1 and rr.get("name", "") == tr(names[below]) and float(rr.get("ratio", 9.0)) <= 1.0, "1위: 길 라이벌 %s (기대 '%s')" % [rr, tr(names[below])])
+	side._ours = side.mult
+	side.passer = {}
+	side.spawn_passer("rival_truck")
+	_check(side.passer["v"] < 0.0, "1위인데 아래 회사 트럭이 더 빠름 %s" % [side.passer])
+	side.passer = {}
+	TranslationServer.set_locale("en")
+	var en := tr("DRIVE_OVERTAKE") % ["Alley Parcel", 4]
+	TranslationServer.set_locale("ko")
+	_check(not _hangul.search(en) and not en.begins_with("DRIVE_"), "en '%s'" % en)
+
+## v11 U48 준비 (확인·녹화만): 대리점 + 보조 트럭을 +최고로 늘려, 내 트럭 단계만 올리면 가장 낮은 라이벌을 넘게 함.
+## 넘는 내 트럭 단계를 돌려줌 (그 아래 단계면 꼴찌). 못 맞추면 −1
+static func rank_prep(b, s) -> int:
+	s.company_stage = 1   # GameState.AGENCY
+	if s.chapter_week < 0 and s.weekly_week >= 0:
+		s.chapter_week = s.weekly_week   # 창업한 주 (Company.found와 같게. 모르면 Master.tick이 채워 라이벌 값이 바뀜)
+	while s.trucks.size() > 1:
+		s.trucks.pop_back()
+	var low: float = Company.rival_sales(b, s)[0]
+	for extra in 40:
+		s.truck(0).star = b.max_star
+		if Company.hourly_sales(b, s) > low:
+			break
+		var tk = s.truck(0).get_script().new()
+		tk.star = b.max_star
+		s.trucks.append(tk)
+	s.truck(0).star = 0   # 내 트럭 +0이면 low 아래가 되게 마지막 보조 트럭 단계를 내림
+	var last = s.truck(s.trucks.size() - 1)
+	while s.trucks.size() > 1 and last.star > 0 and Company.hourly_sales(b, s) > low:
+		last.star -= 1
+	for st in b.max_star + 1:
+		s.truck(0).star = st
+		if Company.hourly_sales(b, s) > low:
+			return st if st > 0 else -1
+	return -1
 
 
 # ---------------- 도우미 ----------------

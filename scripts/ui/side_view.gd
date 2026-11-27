@@ -36,6 +36,7 @@
 ## 그리기만 한다. 계산은 town.set_drive가 넘긴 값(Trip)만 씀
 extends Node2D
 
+signal overtook(name: String, rank: int)   ## v11 U48 순위를 올린 순간 넘은 회사 트럭을 내가 지나감 (town이 "○○ 추월! N위")
 signal sign_passed(village: int)   ## 사이 구간 표지판 가운데가 트럭 옆(door_x)을 지남 → 다음 마을 (SIDE_VILLAGES 번호)
 
 const Feel = preload("res://scripts/ui/feel.gd")
@@ -110,6 +111,9 @@ var sign_village := -1         ## 그 표지판이 알리는 다음 마을 (SIDE
 var posters_shown: Array = []  ## 게시판 포스터 [회사, 그림 이름, Rect2], 그린 순서 (뒤가 위) (확인)
 var logos_shown: Array = []    ## 로고 [회사, Rect2, 그림 경로 또는 "color"] (확인)
 var kick_left := 0.0           ## U40 강화 성공 뒤 치고 나감 남은 진짜 초 (kick)
+var road_rival := {}          ## v11 U48 길 라이벌 트럭 = 순위표 내 바로 위 회사 (1위면 바로 아래) { name, logo (그림 번호, −1 = 없음), ratio } (main → town). 비면 예전 (시골 라이벌 고정 배수)
+var overtake := {}            ## U48 순위를 올린 순간 넘은 회사 { name, logo, rank }: 다음 라이벌 트럭 = 그 회사, 내가 휙 지나감
+var surge_until := 0          ## U48 강화 성공 뒤 이 벽시계까지 (Time.get_ticks_msec) 길 라이벌 트럭과 거리가 눈에 띄게 좁혀짐 (surge)
 var aura_tier := 0            ## v11 U46 보이는 트럭의 강화 단계 구간 (0~6, town.set_truck_stars)
 var _flash_at := -1            ## U46 구간을 처음 넘은 번쩍임이 시작된 벽시계 (Time.get_ticks_msec, −1 = 없음. 배속·멈춤과 상관없이)
 var _flash_color := Color.WHITE
@@ -1020,6 +1024,15 @@ func _toss_to() -> Vector2:
 
 
 ## v11 U40 강화 성공: 트럭이 한 번 앞으로 치고 나갔다 돌아옴 (잔상과 같이). 움직임 줄이기면 town이 안 부름
+## v11 U48 강화 성공 글이 뜸 → HOOK_SECONDS초 동안 길 라이벌과 거리가 좁혀짐 (벽시계)
+func surge() -> void:
+	surge_until = Time.get_ticks_msec() + int(Feel.HOOK_SECONDS * 1000.0)
+
+
+func surging() -> bool:
+	return Time.get_ticks_msec() < surge_until
+
+
 ## v11 U46 구간을 처음 넘음: 트럭 둘레로 빛 테가 한 번 퍼짐 (town이 움직임 줄이기면 안 부름)
 func tier_flash(c: Color) -> void:
 	_flash_at = Time.get_ticks_msec()
@@ -1353,8 +1366,9 @@ func _logo_spot(img: String, r: Rect2, flip: bool) -> Rect2:
 
 
 ## 회사 로고 그림 (company −1 = 우리, 0~9 = 라이벌). Feel.COMPANY_LOGOS 번호가 쓸 16장(LOGOS_USABLE)에 있고 파일이 있을 때만, 아니면 null
-func logo_tex(company: int) -> Texture2D:
-	var n: int = Feel.COMPANY_LOGOS.get(company, -1)
+func logo_tex(company: int, n := -2) -> Texture2D:   ## n = 그림 번호를 바로 (v11 U48 장 라이벌), −2면 회사 표 COMPANY_LOGOS
+	if n == -2:
+		n = Feel.COMPANY_LOGOS.get(company, -1)
 	if not Feel.LOGOS_USABLE.has(n):
 		return null
 	var key := "logo:%d" % n
@@ -1371,8 +1385,8 @@ static func logo_scale(size: Vector2, room: Vector2) -> float:
 
 ## 회사 로고를 spot 가운데에 (logo_scale배, 정수 칸). 배수·가운데는 그림의 보이는 칸(투명 테두리 뺌)으로 (U4: 24x24 판은 트럭 옆면 21칸에 안 들어가
 ## 1/2로 뭉개졌는데, 보이는 칸은 16장 다 21x19 이하라 1배로 들어감). 로고 기록(logos_shown)도 보이는 칸. 그림이 없으면 회사 색 네모 (24칸을 같은 배수로)
-func _draw_logo(company: int, spot: Rect2, flip := false) -> void:
-	var t := logo_tex(company)
+func _draw_logo(company: int, spot: Rect2, flip := false, n := -2) -> void:
+	var t := logo_tex(company, n)
 	var full := Vector2(t.get_size()) if t != null else Vector2(24, 24)
 	if t != null and not _used.has(t):
 		_used[t] = Rect2(t.get_image().get_used_rect())
@@ -1384,7 +1398,7 @@ func _draw_logo(company: int, spot: Rect2, flip := false) -> void:
 	var seen := Rect2(r.position + (used.position * k).floor(), (used.size * k).floor())
 	if t != null:
 		_texture(t, r, Color.WHITE, flip)
-		logos_shown.append([company, seen, Feel.LOGO_DIR + "%d.png" % Feel.COMPANY_LOGOS[company]])
+		logos_shown.append([company, seen, Feel.LOGO_DIR + "%d.png" % (n if n >= 0 else Feel.COMPANY_LOGOS[company])])
 	else:
 		_rect(r, Feel.COMPANY_COLORS.get(company, Feel.COLOR_COMPANY_OTHER))
 		logos_shown.append([company, seen, "color"])
@@ -1408,27 +1422,49 @@ func pick_passer() -> Array:
 
 
 ## 차 하나 내보냄: 우리보다 빠르면 (화면 빠르기 +) 왼쪽 밖에서, 느리면 오른쪽 밖에서. 보조 트럭은 오른쪽 밖에서 왼쪽으로 (뒤집은 그림)
+## v11 U48 라이벌 트럭: 넘은 회사가 있으면 그 회사 (pass, 내가 휙 지나감), 아니면 길 라이벌 회사 (로고)
 func spawn_passer(kind: String, helper := false) -> void:
-	var v := passer_speed(kind, helper)
-	passer = { "kind": kind, "helper": helper, "v": v, "x": -_passer_size(kind).x if v > 0.0 else float(Feel.BIG_CANVAS.x) }
+	var p := { "kind": kind, "helper": helper }
+	if kind == "rival_truck" and not overtake.is_empty():
+		p["pass"] = overtake
+		p["logo"] = overtake["logo"]
+		overtake = {}
+	elif kind == "rival_truck" and not road_rival.is_empty():
+		p["logo"] = road_rival["logo"]
+	var v := passer_speed(kind, helper, p.has("pass"))
+	p["v"] = v
+	p["x"] = -_passer_size(kind).x if v > 0.0 else float(Feel.BIG_CANVAS.x)
+	passer = p
 
 
 ## 지나가는 차 화면 빠르기 (칸/초, + = 오른쪽 = 우리를 추월): (그 차 배수 − 우리 진짜 배수) × SIDE_PASS_PX, 3배 상한 없음 (섰으면 우리 배수 0).
 ## 차이가 SIDE_PASS_MIN보다 작으면 그만큼 (나란히 가다 천천히). 보조 트럭은 반대 방향 = −(그 배수 + 우리 배수) × SIDE_PASS_PX
-func passer_speed(kind: String, helper := false) -> float:
+## v11 U48 라이벌 트럭: 길 라이벌이 있으면 그 배수 = 우리 배수(선 동안도 달리는 배수) × 매출 비율 (위 회사면 빠름, 넘은 회사면 느림),
+## 넘은 회사 (overtaking)는 −SIDE_OVERTAKE_PX (휙), 강화 성공 뒤 surge 동안은 SIDE_SURGE_PX만큼 더 좁혀짐
+func passer_speed(kind: String, helper := false, overtaking := false) -> float:
 	if helper:
 		return -(Feel.SIDE_HELPER_MULT + _ours) * Feel.SIDE_PASS_PX
-	var d: float = Feel.SIDE_PASSERS[kind][0] - _ours
+	if kind == "rival_truck" and overtaking:
+		return -Feel.SIDE_OVERTAKE_PX
+	var own: float = Feel.SIDE_PASSERS[kind][0]
+	if kind == "rival_truck" and not road_rival.is_empty():
+		own = mult * float(road_rival["ratio"])
+	var d: float = own - _ours
 	if absf(d) < Feel.SIDE_PASS_MIN:
 		d = Feel.SIDE_PASS_MIN if d >= 0.0 else -Feel.SIDE_PASS_MIN
-	return d * Feel.SIDE_PASS_PX
+	return d * Feel.SIDE_PASS_PX - (Feel.SIDE_SURGE_PX if kind == "rival_truck" and surging() else 0.0)
 
 
 ## 진짜 초 real만큼: 지나가는 차를 지금 빠르기로 옮기고, 화면 밖으로 나가면 지움. 없으면 SIDE_PASS_EVERY 사이 무작위 초 뒤 다음 차
 func _move_passer(real: float) -> void:
 	if not passer.is_empty():
-		passer["v"] = passer_speed(passer["kind"], passer["helper"])
+		passer["v"] = passer_speed(passer["kind"], passer["helper"], passer.has("pass"))
 		passer["x"] += passer["v"] * real
+		if passer.has("pass") and not passer.has("passed") and passer["x"] + _passer_size(passer["kind"]).x / 2.0 < truck_rect().get_center().x:   # U48 내가 지나감
+			passer["passed"] = true
+			if not Prefs.get_value("ui/reduce_motion"):
+				kick()
+			overtook.emit(passer["pass"]["name"], passer["pass"]["rank"])
 		if passer["x"] > Feel.BIG_CANVAS.x + 1.0 or passer["x"] < -_passer_size(passer["kind"]).x - 1.0:
 			passer = {}
 		return
@@ -1439,7 +1475,7 @@ func _move_passer(real: float) -> void:
 	_pass_wait -= real
 	if _pass_wait <= 0.0:
 		_pass_wait = -1.0
-		var pick := pick_passer()
+		var pick := pick_passer() if overtake.is_empty() else ["rival_truck", false]   # U48 넘은 회사가 있으면 그 트럭부터
 		spawn_passer(pick[0], pick[1])
 
 
@@ -1478,7 +1514,10 @@ func _draw_passer() -> void:
 			_:   # 라이벌 트럭·보조 트럭 = 옆모습 도형 트럭 (색만)
 				var color: Color = Truck.base_color(1) if flip else Feel.SIDE_PASSERS.get(kind, [0, 0, 0, box_color])[3]
 				_truck_shape(r, color, "", flip)
-	if kind == "rival_truck" or flip:
+	if kind == "rival_truck" and passer.has("logo"):   # U48 장 라이벌 = 그 회사 로고 (표에 없으면 로고 없이)
+		if passer["logo"] >= 0:
+			_draw_logo(-2, _logo_spot(kind, r, flip), flip, passer["logo"])
+	elif kind == "rival_truck" or flip:
 		_draw_logo(-1 if flip else Feel.SIDE_RIVAL, _logo_spot(kind, r, flip), flip)
 	passers_shown.append([kind, r, wheel, flip])
 
