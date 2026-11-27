@@ -890,7 +890,8 @@ const COLOR_HOOK_BG := Color(0.05, 0.06, 0.08, 0.75)       ##   글자 바탕 (�
 const HOOK_LIFT := 26.0                        ##   트럭 위로 띄우는 칸 (캔버스, "+금액"이 떠오르는 자리보다 위)
 const COLOR_HOOK_KEEP := Color(0.80, 0.80, 0.84)           ##   실패(유지) "그대로 +3" (조용히)
 const HUD_STAR_FONT_SIZE := 26                ## U42 큰 화면 왼쪽 위 강화 단계 "+N" (HUD_FONT_SIZE의 2배, 게임의 주인공 숫자)
-const HUD_MONEY_FONT_SIZE := 18               ## U42 그 옆 돈 (그다음 크기). 레벨·시간당·배수는 그대로
+const HUD_MONEY_FONT_SIZE := 15               ## U42 그 옆 돈 (배송력 다음 크기. 조율자 rec45: 배송력이 주인공 숫자라 돈은 그 아래로). 레벨·배수는 그대로
+const HUD_POWER_FONT_SIZE := 18               ## v11 U45 그 아래 "배송력 N" (금색 COLOR_STAR, "+N" 다음으로 큼. 조율자 rec45: 판에서 가장 작았음)
 const COLOR_HUD_PLATE := Color(0.05, 0.06, 0.08, 0.45)   ## U42 왼쪽 위 글 뒤 어두운 반투명 판 (구름 위에서도 읽히게)
 const HUD_PLATE_PAD := 4.0                    ##   판 여백·둥근 정도
 const POWER_SECONDS := 2.5                     ## v11 U45 배송력 팝업 떠 있는 진짜 초
@@ -903,15 +904,21 @@ const COLOR_POWER_DOWN := Color(0.70, 0.72, 0.76)          ##   내려갈 때 "�
 ## 겹 색은 모두 지금 구간 색 (+25는 무지개로 돎, 움직임 줄이기면 표의 색 그대로)
 const STAR_TIERS := [[5, Color(0.92, 0.95, 1.00)], [10, Color(0.35, 0.65, 1.00)], [15, Color(0.72, 0.42, 1.00)],
 		[18, Color(1.00, 0.32, 0.26)], [20, Color(1.00, 0.82, 0.25)], [25, Color(1.00, 0.55, 0.90)]]
-const AURA_LAYERS := ["steam", "glow", "flame", "afterimage", "sparks", "rainbow"]   ##   구간 n이면 앞에서 n개 ("glow" = 차 밑 네온 빛)
-const AURA_GLOW := [[0.0, 2.0, 0.85], [4.0, 3.0, 0.40], [9.0, 3.0, 0.18]]   ##   차 밑 네온 빛 줄 [양옆으로 더 뻗는 칸, 두께, 알파] (위 → 아래로 쌓음. rec46: 트럭 둘레 네모는 고르는 칸처럼 보여서 바꿈)
-const AURA_ECHO := [[-4.0, 0.30], [4.0, 0.30]]  ##   작은 창 뒷모습 잔상 [옆으로 비키는 칸, 알파] (구간 색으로 물든 트럭 그림)
+const AURA_LAYERS := ["steam", "glow", "flame", "afterimage", "sparks", "rainbow"]   ##   구간 n이면 앞에서 n개 ("glow" = 차 밑 네온 빛). 윤곽 테두리 빛은 구간 1부터 늘
+## 조율자 rec46: 겹이 트럭 밑 몇 칸이라 거의 안 보임 → 한눈에 구간이 다르게 (아래 숫자는 캔버스 칸, 옆모습 트럭 그림 73×43)
+const AURA_OUTLINE := [[1.0, 1.0, 1], [2.0, 0.50, 3], [3.0, 0.25, 5]]   ##   트럭 윤곽 테두리 빛 [바깥으로 칸, 알파, 이 구간부터] (구간이 오를수록 두꺼워짐)
+const AURA_GLOW := [[0.0, 2.0, 1.0], [3.0, 3.0, 0.85], [8.0, 3.0, 0.50], [14.0, 3.0, 0.22]]   ##   차 밑 네온 빛 줄 [트럭 길이에서 양옆으로 더 뻗는 칸, 두께, 알파] (위 → 아래로 쌓음)
+const AURA_ECHO := [[14.0, 0.50], [28.0, 0.32], [42.0, 0.16]]   ##   잔상 = 구간 색 트럭 실루엣 3겹 [뒤로 비키는 칸, 알파] (작은 창 뒷모습은 양옆으로 반만. rec46 다시: 10칸 간격은 한 덩어리로 보임)
+const AURA_FLAME := Vector2(0.9, 1.0 / 3.0)    ##   배기 불꽃 [길이, 두께] × 트럭 높이 (안쪽은 흰빛 섞은 반 크기 심)
 const TIER_BURST := 12                          ##   구간 번쩍: 트럭 가운데서 퍼지는 빛 점 수 (rec46: 흰 네모는 고르는 칸처럼 보여서 바꿈)
 const TIER_BURST_PX := 70.0                     ##     가장 멀리 퍼지는 칸
-const AURA_STEAM_PUFFS := 3                     ##   흰 김 덩이 수
+const AURA_STEAM_PUFFS := 4                     ##   흰 김 덩이 수
+const AURA_STEAM_SIZE := Vector2(3.0, 9.0)      ##     김 덩이 반지름 (나올 때 → 사라질 때)
+const AURA_STEAM_DRIFT := Vector2(-24.0, -16.0) ##     김이 뒤·위로 퍼지는 칸
 const AURA_STEAM_SECONDS := 1.2                 ##   김 한 덩이가 올라가 사라지는 진짜 초
-const AURA_FLAME_LENGTH := 9.0                  ##   배기 불꽃 길이 (캔버스 칸)
-const AURA_SPARKS := 4                          ##   불티 수 (트럭 뒤로 흐름)
+const AURA_SPARKS := 8                          ##   불티 수 (트럭 뒤로 흐름)
+const AURA_SPARK_SIZE := 4.0                    ##     불티 한 변 (칸)
+const AURA_SPARK_TRAVEL := 56.0                 ##     뒤로 흘러가는 칸
 const AURA_SPARK_SECONDS := 0.9                 ##   불티 하나가 흘러 사라지는 진짜 초
 const AURA_RAINBOW_HZ := 0.35                   ##   +25 무지개 한 바퀴 빠르기
 const TIER_SECONDS := 2.5                       ##   구간을 처음 넘은 뒤 운전 화면 "+10 달성" 글 진짜 초

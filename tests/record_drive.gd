@@ -79,6 +79,7 @@ const Walk = preload("res://tests/ui_walk.gd")
 const LongJob = preload("res://scripts/core/long_job.gd")
 const Company = preload("res://scripts/core/company.gd")
 const Setting = preload("res://scripts/core/setting.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
 const TEST_SAVE := "user://test_rec.json"
 const TEST_SETTINGS := "user://test_rec_settings.cfg"
 const BIG_SCALE := 2      ## 큰 화면 창 모드 배수 (960×540)
@@ -359,6 +360,8 @@ func _run() -> void:
 		s.money = roundi((Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0)) * HOOK_START)
 		where += ", %.1f초 돈 다 참 → %.1f초 다음 강화 줄 → %.1f초 [강화] (성공) → %.1f초 [뒤로] ×2 → 트럭 위 글자 (녹화 중 마우스를 창 위에 두지 말 것)" % [
 				HOOK_READY, HOOK_CLICK, HOOK_ENHANCE, HOOK_BACK]
+	if aura or pass_show:   # 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
+		Prefs.set_value("ui/guide", false)
 	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)
 		where += ", 대리점 + 보조 트럭 +최고, 내 트럭 꼴찌 → %.1f초 한 단계 (순위 오름) → %.1f초 강화 성공 글 (녹화 중 마우스를 창 위에 두지 말 것)" % [PASS_UP, PASS_SURGE]
 	if guide:

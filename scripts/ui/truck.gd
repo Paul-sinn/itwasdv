@@ -277,14 +277,22 @@ func _draw() -> void:
 	var secs := Time.get_ticks_msec() / 1000.0
 	var c := Power.tier_color(tier, -1.0 if still else secs)
 	var body := Rect2(_art_at() + _used.position, _used.size) if art != null and _used_of == art else box
-	if layers.has("afterimage") and art != null:   # U46 잔상: 구간 색으로 물든 트럭 그림을 양옆으로 (몸보다 먼저 = 뒤에. 도형이면 없음)
-		for e: Array in Feel.AURA_ECHO:
-			draw_texture(art, _art_at() + Vector2(e[0], 0.0), Color(c.r, c.g, c.b, e[1]))
-	if layers.has("glow"):   # U46 차 밑 네온 빛 (옆모습과 같은 줄, 바닥에서 아래로)
-		var y := body.end.y - 2.0
+	var sil: Texture2D = Power.silhouette(art) if tier > 0 and art != null else null
+	if layers.has("afterimage") and sil != null:   # U46 잔상: 구간 색 실루엣 3겹을 양옆으로 (몸보다 먼저 = 뒤에. 도형이면 없음)
+		for k in range(Feel.AURA_ECHO.size() - 1, -1, -1):
+			var ec := Power.tier_color(tier, -1.0 if still else secs + k * 0.5)
+			ec.a = Feel.AURA_ECHO[k][1]
+			for side: float in [-0.5, 0.5]:
+				draw_texture(sil, _art_at() + Vector2(Feel.AURA_ECHO[k][0] * side, 0.0), ec)
+	if layers.has("glow"):   # U46 차 밑 네온 빛 (옆모습과 같은 줄, 트럭 폭만큼 바닥에서 아래로)
+		var y := body.end.y - 3.0
 		for g: Array in Feel.AURA_GLOW:
-			draw_rect(Rect2(body.position.x + 2.0 - g[0], y, body.size.x - 4.0 + g[0] * 2.0, g[1]), Color(c.r, c.g, c.b, g[2]))
+			draw_rect(Rect2(body.position.x - g[0], y, body.size.x + g[0] * 2.0, g[1]), Color(c.r, c.g, c.b, g[2]))
 			y += g[1]
+	if sil != null:   # U46 윤곽 테두리 빛 (옆모습과 같음)
+		for o: Array in Power.outline_rings(tier):
+			for d: Vector2 in Power.ring_offsets(o[0]):
+				draw_texture(sil, _art_at() + d, Color(c.r, c.g, c.b, o[1]))
 	if art != null:   # 그림 하나 (랩핑·발판·브레이크등 층은 그림이 나뉜 뒤에)
 		draw_texture(art, _art_at())
 	else:
@@ -300,14 +308,18 @@ func _draw() -> void:
 		var steam := c.lerp(Color.WHITE, 0.5)
 		for k in Feel.AURA_STEAM_PUFFS:
 			var f := float(k) / Feel.AURA_STEAM_PUFFS if still else fmod(secs / Feel.AURA_STEAM_SECONDS + float(k) / Feel.AURA_STEAM_PUFFS, 1.0)
-			draw_circle(ex + Vector2(-7.0 * f, -4.0 - 6.0 * f), 1.5 + 2.5 * f, Color(steam.r, steam.g, steam.b, 0.55 * (1.0 - f)))
-		if layers.has("flame"):
-			var len := Feel.AURA_FLAME_LENGTH * (1.0 if still else 0.8 + 0.2 * sin(secs * 31.0))
-			draw_colored_polygon(PackedVector2Array([ex + Vector2(-2.5, 0), ex + Vector2(0, len), ex + Vector2(2.5, 0)]), c)
+			draw_circle(ex + Vector2(Feel.AURA_STEAM_DRIFT.x * 0.5 * f, -4.0 + Feel.AURA_STEAM_DRIFT.y * 0.6 * f), lerpf(Feel.AURA_STEAM_SIZE.x, Feel.AURA_STEAM_SIZE.y, f) * 0.7, Color(steam.r, steam.g, steam.b, 0.8 * (1.0 - f)))
+		if layers.has("flame"):   # 트럭 높이 1/3 길이로 아래로 (안쪽 흰빛 심)
+			var len := body.size.y * Feel.AURA_FLAME.y * (1.0 if still else 0.85 + 0.15 * sin(secs * 31.0))
+			draw_colored_polygon(PackedVector2Array([ex + Vector2(-4.0, 0), ex + Vector2(0, len), ex + Vector2(4.0, 0)]), c)
+			draw_colored_polygon(PackedVector2Array([ex + Vector2(-2.0, 0), ex + Vector2(0, len * 0.5), ex + Vector2(2.0, 0)]), c.lerp(Color.WHITE, 0.65))
 		if layers.has("sparks"):
-			for k in Feel.AURA_SPARKS:
-				var f := float(k) / Feel.AURA_SPARKS if still else fmod(secs / Feel.AURA_SPARK_SECONDS + float(k) / Feel.AURA_SPARKS, 1.0)
-				draw_rect(Rect2(box.position.x + box.size.x * (0.15 + 0.23 * k), box.position.y - 3.0 - 14.0 * f, 2.0, 2.0), Color(c.r, c.g, c.b, 1.0 - f))
+			var n := Feel.AURA_SPARKS
+			for k in n:
+				var f := float(k) / n if still else fmod(secs / Feel.AURA_SPARK_SECONDS + float(k) / n, 1.0)
+				var spc := Power.tier_color(tier, -1.0 if still else secs + k * 0.3).lerp(Color.WHITE, 0.35 if k % 2 == 0 else 0.0)
+				spc.a = 1.0 - f
+				draw_rect(Rect2(body.position.x + body.size.x * k / (n - 1.0) - Feel.AURA_SPARK_SIZE / 2.0, body.position.y - 3.0 - 24.0 * f, Feel.AURA_SPARK_SIZE, Feel.AURA_SPARK_SIZE), spc)
 	var origin := _smoke_origin()
 	for puff in _smoke:   # 연기: 짐칸 위에서 올라가며 커지고 흐려짐
 		var t := puff.y / Feel.SMOKE_LIFE

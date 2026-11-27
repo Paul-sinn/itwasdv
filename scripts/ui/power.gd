@@ -8,6 +8,7 @@ const Feel = preload("res://scripts/ui/feel.gd")
 
 static var _base_for = null   ## 처음 배송력을 구한 Balance (json을 다시 읽으면 다시 구함)
 static var _base := 0
+static var _sil := {}         ## U46 그림 → 실루엣 (그림마다 한 번)
 
 
 static func of(b, s: GameState, i: int) -> int:
@@ -37,6 +38,35 @@ static func tier_color(n: int, t := -1.0) -> Color:
 	if n >= Feel.STAR_TIERS.size() and t >= 0.0:
 		return Color.from_hsv(fmod(t * Feel.AURA_RAINBOW_HZ, 1.0), 0.5, 1.0)
 	return Feel.STAR_TIERS[n - 1][1]
+
+
+## U46 그림 t의 실루엣: 투명하지 않은 칸 = 흰색. 구간 색으로 물들여 윤곽 테두리 빛·잔상에 씀
+static func silhouette(t: Texture2D) -> Texture2D:
+	if not _sil.has(t):
+		var img := t.get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		for y in img.get_height():
+			for x in img.get_width():
+				img.set_pixel(x, y, Color(1, 1, 1, 1.0 if img.get_pixel(x, y).a > 0.5 else 0.0))
+		_sil[t] = ImageTexture.create_from_image(img)
+	return _sil[t]
+
+
+## U46 윤곽 테두리 빛 [바깥으로 칸, 알파] (구간 n에서 쓰는 Feel.AURA_OUTLINE 줄, 두꺼운 것부터 = 먼저 그림)
+static func outline_rings(n: int) -> Array:
+	var out: Array = Feel.AURA_OUTLINE.filter(func(o): return n >= o[2])
+	out.reverse()
+	return out
+
+
+## U46 실루엣을 px칸 둘레 8방향으로 = 윤곽 밖 테두리가 되는 위치 차이 8개
+static func ring_offsets(px: float) -> Array:
+	var out: Array = []
+	for d: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		out.append(d * px)
+	return out
 
 
 ## "37.2" (소수 한 자리), 100배부터 정수 "137"

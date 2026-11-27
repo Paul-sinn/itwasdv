@@ -324,6 +324,7 @@ func _aura() -> void:
 	var town = m.town
 	await _drive()
 	var want := { 0: 0, 4: 0, 5: 1, 10: 2, 15: 3, 18: 4, 20: 5, 25: 6 }   # 단계 → 구간 (지시서 표)
+	var outlines: Array = []   # 구간마다 윤곽 테두리 빛 두께 (구간이 오를수록 두꺼워짐)
 	for star: int in want:
 		if star > b.max_star:
 			continue
@@ -338,9 +339,17 @@ func _aura() -> void:
 		var ok: bool = not fx.is_empty() and fx[0][1] == n and layers.has("glow") == (n >= 2) and layers.has("afterimage") == (n >= 4) \
 				and layers.has("sparks") == (n >= 5) and layers.has("rainbow") == (n >= 6) and (not layers.has("steam") or layers.has("flame") == (n >= 3))
 		_check(ok, "+%d 옆모습 구간 %s 겹 %s (기대 구간 %d)" % [star, fx[0][1] if not fx.is_empty() else -1, layers, n])
+		# 조율자 rec46 뒤: 한눈에 보이는 크기 (윤곽 빛, 차 밑 빛 = 트럭 길이·알파 0.8+, 불꽃 두께 = 트럭 높이 1/3, 잔상 실루엣 3겹, 불티 8개·4칸)
+		var sz: Dictionary = fx[0][4] if not fx.is_empty() else {}
+		var tr_size: Vector2 = town.side.truck_rect().size
+		var big: bool = sz.get("outline", 0.0) >= 1.0 and (n < 2 or (sz.has("glow") and sz["glow"][0] >= tr_size.x and sz["glow"][1] >= 0.8)) 				and (n < 3 or not sz.has("flame") or sz["flame"].y >= tr_size.y / 3.0 - 0.01) and (n < 4 or sz.get("echo", 0) == 3) 				and (n < 5 or sz.get("sparks", Vector2.ZERO) == Vector2(8, 4))
+		_check(big, "+%d 겹 크기 %s (트럭 %s)" % [star, sz, tr_size])
+		outlines.append(sz.get("outline", 0.0))
 		if n < 6:
 			_check(not fx.is_empty() and fx[0][3] == Feel.STAR_TIERS[n - 1][1], "+%d 겹 색 %s" % [star, fx[0][3] if not fx.is_empty() else null])
 		_check(town.truck_tabs[0].get_theme_color("font_color") == Power.tier_color(n), "+%d 탭 글자 색 %s" % [star, town.truck_tabs[0].get_theme_color("font_color")])
+	_check(outlines.size() >= 2 and outlines.back() > outlines[0] and range(1, outlines.size()).all(func(k): return outlines[k] >= outlines[k - 1]),
+			"윤곽 빛이 구간 따라 안 두꺼워짐 %s" % [outlines])
 	if b.max_star >= 25:   # +25 무지개는 돎 (움직임 줄이기면 그대로). 옆 화면 연출 시계는 게임 배속을 따라서 이때만 1배로
 		var c0: Color = town.side.fx_shown.filter(func(f): return f[0] == "aura")[0][3]
 		Engine.time_scale = 1.0

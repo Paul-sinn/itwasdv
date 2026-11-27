@@ -1129,20 +1129,31 @@ func _draw_behind(r: Rect2) -> void:
 	var still: bool = Prefs.get_value("ui/reduce_motion")
 	var aura_c := Power.tier_color(aura_tier, -1.0 if still else _t)
 	var aura: Array[String] = []   # U46 이번에 그린 겹 (확인용 fx_shown "aura")
-	if aura_tier >= 2:   # 차 밑 네온 빛 (트럭보다 먼저 = 뒤에): 바퀴 사이 아래로 줄이 쌓이며 넓어지고 흐려짐
-		var y := ground - 2.0
+	var sizes := {}   # 조율자 rec46 뒤: 겹 크기 (확인용 fx_shown "aura" 5번째)
+	var sil: Texture2D = Power.silhouette(tex(Feel.SIDE_TRUCK)) if aura_tier > 0 and tex(Feel.SIDE_TRUCK) != null else null
+	if aura_tier >= 2:   # 차 밑 네온 빛 (트럭보다 먼저 = 뒤에): 트럭 길이만큼, 아래로 줄이 쌓이며 넓어지고 흐려짐
+		var y := ground - 3.0
 		for g: Array in Feel.AURA_GLOW:
 			var gc := aura_c
 			gc.a = g[2]
-			_rect(Rect2(r.position.x + 6.0 - g[0], y, r.size.x - 12.0 + g[0] * 2.0, g[1]), gc)
+			_rect(Rect2(r.position.x - g[0], y, r.size.x + g[0] * 2.0, g[1]), gc)
 			y += g[1]
 		aura.append("glow")
+		sizes["glow"] = [r.size.x, Feel.AURA_GLOW[1][2]]
 	if acts.has("light_streak"):   # 단계 3: 미등에서 화면 왼쪽 끝으로
 		var y := ground + Feel.SIDE_TAIL_LIGHT.y
 		_rect(Rect2(0.0, y - Feel.LIGHT_STREAK_WIDTH / 2.0, r.position.x + Feel.SIDE_TAIL_LIGHT.x, Feel.LIGHT_STREAK_WIDTH), Feel.COLOR_LIGHT_STREAK)
 		fx_shown.append(["light_streak"])
 	var tinted := aura_tier >= 4 and not proto_trail   # U46 +18부터 늘 구간 색 잔상 (U37 금빛 꼬리가 있으면 그 자리라 안 그림)
-	if acts.has("afterimage") or kick_left > 0.0 or tinted:   # 단계 2+: 뒤(왼쪽)로 흐린 잔상 (U40 치고 나가는 동안에도)
+	if tinted and sil != null:   # 구간 색 트럭 실루엣 3겹 (먼 것부터. +25는 겹마다 무지개 색이 어긋남)
+		for k in range(Feel.AURA_ECHO.size() - 1, -1, -1):
+			var ec := Power.tier_color(aura_tier, -1.0 if still else _t + k * 0.5)
+			ec.a = Feel.AURA_ECHO[k][1]
+			_texture(sil, Rect2(r.position - Vector2(Feel.AURA_ECHO[k][0], 0.0), r.size), ec)
+		fx_shown.append(["afterimage"])
+		aura.append("afterimage")
+		sizes["echo"] = Feel.AURA_ECHO.size()
+	elif acts.has("afterimage") or kick_left > 0.0 or tinted:   # 단계 2+: 뒤(왼쪽)로 흐린 잔상 (U40 치고 나가는 동안에도)
 		var ac := aura_c if tinted else Color.WHITE
 		for k in range(Feel.AFTERIMAGES, 0, -1):
 			_draw_truck(Rect2(r.position - Vector2(Feel.AFTERIMAGE_GAP * 2.0 * k, 0.0), r.size), Color(ac.r, ac.g, ac.b, Feel.AFTERIMAGE_ALPHA / k))
@@ -1155,24 +1166,38 @@ func _draw_behind(r: Rect2) -> void:
 		for k in Feel.AURA_STEAM_PUFFS:
 			var f := float(k) / Feel.AURA_STEAM_PUFFS if still else fmod(_t / Feel.AURA_STEAM_SECONDS + float(k) / Feel.AURA_STEAM_PUFFS, 1.0)
 			var sc := steam
-			sc.a = 0.55 * (1.0 - f)
-			_circle(at + Vector2(-12.0 * f, -9.0 * f), 2.0 + 3.0 * f, sc)
+			sc.a = 0.8 * (1.0 - f)
+			_circle(at + Feel.AURA_STEAM_DRIFT * f, lerpf(Feel.AURA_STEAM_SIZE.x, Feel.AURA_STEAM_SIZE.y, f), sc)
 		aura.append("steam")
-		if aura_tier >= 3:
-			var len := Feel.AURA_FLAME_LENGTH * (1.0 if still else 0.8 + 0.2 * sin(_t * 31.0))
-			_poly(PackedVector2Array([at + Vector2(0, -2.5), at + Vector2(-len, 0), at + Vector2(0, 2.5)]), aura_c)
+		if aura_tier >= 3:   # 트럭 높이 1/3 두께로 뒤로 길게 (안쪽 흰빛 심)
+			var len := r.size.y * Feel.AURA_FLAME.x * (1.0 if still else 0.85 + 0.15 * sin(_t * 31.0))
+			var half := r.size.y * Feel.AURA_FLAME.y / 2.0
+			_poly(PackedVector2Array([at + Vector2(0, -half), at + Vector2(-len * 0.35, -half * 0.8), at + Vector2(-len, 0), at + Vector2(-len * 0.35, half * 0.8), at + Vector2(0, half)]), aura_c)
+			_poly(PackedVector2Array([at + Vector2(0, -half / 2.0), at + Vector2(-len / 2.0, 0), at + Vector2(0, half / 2.0)]), aura_c.lerp(Color.WHITE, 0.65))
 			aura.append("flame")
-	if aura_tier >= 5 and not proto_trail:   # U46 불티: 트럭 뒤로 흘러 사라지는 작은 점
-		for k in Feel.AURA_SPARKS:
-			var f := float(k) / Feel.AURA_SPARKS if still else fmod(_t / Feel.AURA_SPARK_SECONDS + float(k) / Feel.AURA_SPARKS, 1.0)
-			var spc := aura_c
+			sizes["flame"] = Vector2(len, half * 2.0)
+	if aura_tier >= 5 and not proto_trail:   # U46 불티: 트럭 뒤로 흘러 사라지는 네모 (트럭 높이 전체에서, 겹마다 흰빛 섞음)
+		var n := Feel.AURA_SPARKS
+		for k in n:
+			var f := float(k) / n if still else fmod(_t / Feel.AURA_SPARK_SECONDS + float(k) / n, 1.0)
+			var spc := Power.tier_color(aura_tier, -1.0 if still else _t + k * 0.3).lerp(Color.WHITE, 0.35 if k % 2 == 0 else 0.0)
 			spc.a = 1.0 - f
-			_rect(Rect2(r.position.x - 4.0 - 34.0 * f, r.position.y + r.size.y * (0.15 + 0.2 * k) - 5.0 * f, 2.0, 2.0), spc)
+			var at := Vector2(r.position.x - 4.0 - Feel.AURA_SPARK_TRAVEL * f, r.position.y + r.size.y * (0.08 + 0.84 * k / (n - 1.0)) - 8.0 * f * (1.0 if k % 2 == 0 else -0.5))
+			_rect(Rect2(at, Vector2.ONE * Feel.AURA_SPARK_SIZE), spc)
 		aura.append("sparks")
+		sizes["sparks"] = Vector2(n, Feel.AURA_SPARK_SIZE)
 	if aura_tier >= 6:
 		aura.append("rainbow")
+	if sil != null:   # 윤곽 테두리 빛: 구간 색 실루엣을 둘레 8방향으로 (트럭 바로 뒤 = 다른 겹보다 나중. 구간이 오르면 두꺼워짐)
+		for o: Array in Power.outline_rings(aura_tier):
+			var oc := aura_c
+			oc.a = o[1]
+			for d: Vector2 in Power.ring_offsets(o[0]):
+				_texture(sil, Rect2(r.position + d, r.size), oc)
+		aura.append("outline")
+		sizes["outline"] = Power.outline_rings(aura_tier)[0][0]
 	if aura_tier > 0:
-		fx_shown.append(["aura", aura_tier, aura, aura_c])
+		fx_shown.append(["aura", aura_tier, aura, aura_c, sizes])
 	if acts.has("exhaust") and not Prefs.get_value("ui/reduce_motion"):   # 배기구에서 뒤·위로 퍼지는 연기
 		for k in Feel.EXHAUST_PUFFS:
 			var f := fmod(_t / Feel.EXHAUST_SECONDS + float(k) / Feel.EXHAUST_PUFFS, 1.0)

@@ -587,7 +587,7 @@ func _ready() -> void:
 	_hud.add_child(_rank_label)
 	_rush_left = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_RUSH_LEFT)
 	_hud.add_child(_rush_left)
-	_hourly_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_PAYOUT)
+	_hourly_label = make_label(Feel.HUD_POWER_FONT_SIZE, Feel.COLOR_STAR)
 	add_child(_hourly_label)
 	_speed_label = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_TEXT)
 	add_child(_speed_label)
@@ -721,8 +721,9 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	plate.bg_color = Feel.COLOR_HUD_PLATE
 	plate.set_corner_radius_all(int(roundf(Feel.HUD_PLATE_PAD * text_scale)))
 	hud_plate.add_theme_stylebox_override("panel", plate)
-	for l in [_hourly_label, _quest_label, _long_label, _fuel_label, _buff_label]:
+	for l in [_quest_label, _long_label, _fuel_label, _buff_label]:
 		_set_font(l, Feel.QUEST_FONT_SIZE)
+	_set_font(_hourly_label, Feel.HUD_POWER_FONT_SIZE)
 	_set_font(_notice, Feel.NOTICE_FONT_SIZE)
 	_set_font(_banner, Feel.SIDE_BANNER_FONT)
 	_set_font(_hook_top, Feel.HOOK_FONT_SIZE)
