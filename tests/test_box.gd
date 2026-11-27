@@ -32,8 +32,9 @@ func _game(star := 10, first := true) -> GameState:
 	s.truck(0).star = star
 	s.quest_index = Quest.count(b)
 	s.weekly_done = true
-	if first:
+	if first:   # 첫 상자는 이미 엶 (v11 C24 처음 여는 상자 = 무료권만)
 		s.box_first = 2
+		s.boxes_opened = 1
 	return s
 
 
@@ -58,7 +59,7 @@ func _old_rule(d: Dictionary) -> void:
 ## json box 숫자 [초안] 읽기
 func test_numbers() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq([b.box_cap, b.box_first], [100, { "parcels": 30, "tickets": 1, "minutes": 2.0 }], "한도 100 (v11 C21 칸 10×10), 첫 상자 = 배송 30건에 무료권 1장 + 2분치 [초안]")
+	check_eq([b.box_cap, b.box_first], [100, { "parcels": 30, "tickets": 1 }], "한도 100 (v11 C21 칸 10×10), 첫 상자 = 배송 30건, 처음 여는 상자는 무료권 1장 (v11 C24)")
 	check_eq(Box.KINDS.map(func(k): return b.box_kinds[k]["per_hour"]), [6.0, 0.1, 0.08], "배송 1시간에 갈색 6 · 파랑 0.1 · 황금 0.08 [초안]")
 	check_eq(b.box_kinds["brown"]["items"][0], { "type": "money", "weight": 5.0, "amount": [0, 0], "minutes": [0.2, 0.6] }, "갈색 돈 0.2~0.6분치 (안 P 허락 2026-11-24)")
 	check_eq(b.box_kinds["blue"]["items"][0], { "type": "spare", "weight": 5.0, "amount": [1, 1], "minutes": [0.0, 0.0] }, "파랑 스페어 5% (㉰ 2026-11-24)")
@@ -100,7 +101,7 @@ func test_validation() -> void:
 	check(Balance.from_dict(d).is_ok(), "box.wraps 에 있는 랩핑 id는 됨")
 
 
-## 새 게임 첫 상자: 내 트럭 배송 30건에 갈색 1개 (그 전엔 상자 없음), 열면 무료권 1장 + 2분치 (정해진 내용)
+## 새 게임 첫 상자: 내 트럭 배송 30건에 갈색 1개 (그 전엔 상자 없음). v11 C24 처음 여는 상자는 종류와 상관없이 돌리기 무료권 1장만 (돈 없음, 굴리지 않음), 두 번째부터 보통
 func test_first_box() -> void:
 	var s := _game(0, false)
 	var rng := _rng(1)
@@ -113,11 +114,17 @@ func test_first_box() -> void:
 	check_eq([s.boxes, s.box_first], [["brown"], 1], "30건째 갈색 1개")
 	check_eq(_types(s.take_events(), "box"), [{ "type": "box", "kind": "brown" }], "알림")
 	var money := s.money
-	var want := roundi(Company.hourly_net(b, s) * 2.0 / 60.0)
 	var got := Box.open(s, b, "brown", rng)
-	check_eq(got, { "kind": "brown", "items": [{ "type": "ticket", "amount": 1, "id": "" }, { "type": "money", "amount": want, "id": "" }] }, "무료권 1장 + 2분치")
-	check_eq([s.box_tickets, s.money - money, s.box_first, Box.count(s)], [1, want, 2, { "brown": 0, "blue": 0, "gold": 0 }], "상태에 들어감")
+	check_eq(got, { "kind": "brown", "items": [{ "type": "ticket", "amount": 1, "id": "" }] }, "무료권 1장만")
+	check_eq([s.box_tickets, s.money - money, s.box_first, s.boxes_opened, Box.count(s)], [1, 0, 2, 1, { "brown": 0, "blue": 0, "gold": 0 }], "상태에 들어감")
 	check_eq(Box.open(s, b, "brown", rng), {}, "없는 상자")
+	# 처음 여는 것이 파랑이어도 무료권 1장, 두 번째 파랑은 파랑 내용
+	var g := _game(10)
+	g.boxes_opened = 0
+	g.boxes = ["blue", "blue"]
+	check_eq(Box.open(g, b, "blue", rng), { "kind": "blue", "items": [{ "type": "ticket", "amount": 1, "id": "" }] }, "처음 여는 파랑도 무료권 1장")
+	var second: Dictionary = Box.open(g, b, "blue", rng)
+	check(["spare", "ticket", "money", "wrap"].has(second["items"][0]["type"]) and g.boxes_opened == 2, "두 번째는 보통 (%s)" % [second])
 
 
 ## (옛 규칙) 배송 1건마다 확률 = per_hour × 배송 1건 시간 (평균 한 바퀴 ÷ 적재량). 20만 건 굴려 갈색 수가 기대와 맞음 (±4%). 보조 트럭 배송은 안 굴림
@@ -316,12 +323,16 @@ func test_ticket_roll() -> void:
 	s.box_tickets = 1
 	check_eq(Setting.block_reason(s, b, 0, "cargo_box"), Setting.Block.NONE, "무료권 있으면 됨")
 	check(Setting.try_roll(s, b, 0, "cargo_box", rng)["ok"], "돌아감")
-	check_eq([s.box_tickets, s.money, Box.tickets(s)], [0, 0, 0], "무료권 1장 씀, 돈 그대로")
+	check_eq([s.box_tickets, s.money, Box.tickets(s), s.tickets_used], [0, 0, 0, 1], "무료권 1장 씀, 돈 그대로, 무료권으로 돌린 수 1 (v11 C24)")
 	Setting.choose(s, 0, "cargo_box", false)
 	s.money = 1000000000
 	s.box_tickets = 2
 	Setting.try_roll(s, b, 0, "cargo_box", rng)
-	check_eq([s.box_tickets, s.money], [1, 1000000000], "돈이 있어도 무료권 먼저")
+	check_eq([s.box_tickets, s.money, s.tickets_used], [1, 1000000000, 2], "돈이 있어도 무료권 먼저")
+	s.box_tickets = 0
+	Setting.choose(s, 0, "cargo_box", false)
+	Setting.try_roll(s, b, 0, "cargo_box", rng)
+	check_eq(s.tickets_used, 2, "돈으로 돌리면 안 셈")
 
 
 ## 저장 형식 23: 왕복, 모르는 종류·id는 버림, 상자는 한도까지, 범위로 자름, 틀린 모양은 깨진 저장, 형식 22는 처음 값
@@ -376,9 +387,9 @@ func test_list_open_at() -> void:
 	check_eq(Box.list(s), [{ "kind": "brown", "id": "" }, { "kind": "blue", "id": "" }, { "kind": "brown", "id": "" },
 			{ "kind": "gold", "id": "" }, { "kind": "lost", "id": "watch" }], "칸 목록")
 	var r := Box.open_at(s, b, 2, rng)
-	check_eq([r["kind"], r["items"].size(), s.boxes, s.boxes_opened], ["brown", 1, ["brown", "blue", "gold"], 1], "3번째 칸(갈색)이 빠짐")
+	check_eq([r["kind"], r["items"].size(), s.boxes, s.boxes_opened], ["brown", 1, ["brown", "blue", "gold"], 2], "3번째 칸(갈색)이 빠짐 (_game은 첫 상자를 연 뒤라 1부터)")
 	check_eq([Box.open_at(s, b, 3, rng), Box.open_at(s, b, -1, rng), Box.open_at(s, b, 9, rng)], [{}, {}, {}], "분실물 칸·범위 밖")
-	check_eq([s.boxes.size(), s.box_lost, s.boxes_opened], [3, "watch", 1], "그대로")
+	check_eq([s.boxes.size(), s.box_lost, s.boxes_opened], [3, "watch", 2], "그대로")
 	check_eq(Box.open(s, b, "gold", rng)["kind"], "gold", "open(종류)도 그대로")
 
 

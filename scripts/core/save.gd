@@ -52,6 +52,7 @@
 ##   (형식 24) v11 C17 장거리 의뢰 지역: long_offer (울리는 의뢰 id), long_job (진행 중 의뢰 id), long_mult (그 배수). 글자·숫자가 아니면 깨진 저장.
 ##            모르는 id는 "" (울리는 중이면 목록 첫 의뢰로 받게 됨), 배수는 1 이상. 형식 23까지 진행 중이던 의뢰는 옛 long_job.income_mult로 (id "")
 ##   (형식 25) v11 C19 지도: view_map (보는 동네 id, "" = 돈 버는 동네), map_opened (true/false). 틀린 모양이면 깨진 저장, 안 연 동네·모르는 id는 ""
+##   (형식 28) v11 C24 tickets_used (돌리기 무료권으로 돌린 수, 0 이상 정수). 숫자가 아니면 깨진 저장, 형식 27까지는 0
 ##   (형식 27) v11 C22 택배 도감: box_book = { 물건 id: 모은 수 } (형식 26까지는 [id] 목록 = 1개씩). 모르는 id는 버리고 수는 0~맥스(steps 끝)로 자름
 ##   (형식 26) v11 C20 할 일 기록: boxes_opened·minigames (0 이상 정수), small_seconds (0 이상 초). 숫자가 아니면 깨진 저장, 형식 25까지는 0
 ## 모르는 키는 버리고 범위 밖 값은 자른다. 음수 돈·스페어, 빠진 칸, 틀린 모양은 깨진 저장.
@@ -100,7 +101,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 27  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 28  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -115,6 +116,7 @@ const FORMAT_VERSION := 27  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 25: 지도 view_map·map_opened (v11 C19)
                             ## 26: 할 일 기록 boxes_opened·minigames·small_seconds (v11 C20)
                             ## 27: 택배 도감 box_book = { id: 수 } (v11 C22)
+                            ## 28: 할 일 기록 tickets_used (v11 C24)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -148,7 +150,7 @@ const BOX_FIELDS := ["boxes", "box_tickets", "box_calls", "box_book", "box_lost"
 ## 형식 25 지도 칸 (v11 C19). 읽기는 _v25_from
 const MAP_FIELDS := ["view_map", "map_opened"]
 ## 형식 26 할 일 기록 칸 (v11 C20, 숫자). 읽기는 _v25_from 끝에서
-const QUEST_LOG_FIELDS := ["boxes_opened", "minigames", "small_seconds"]
+const QUEST_LOG_FIELDS := ["boxes_opened", "minigames", "small_seconds", "tickets_used"]
 ## 형식 14 주간 방문 칸 (GameState 변수 이름 그대로). 읽기는 _v14_from
 const WEEKLY_VISIT_FIELDS := ["visit_week", "visit_who", "visit_weekday", "visit_status", "visit_cooldown", "visit_cards"]
 ## 형식 12에 더한 트럭 칸 (TruckState 변수 이름 그대로, 글자. 이번 바퀴 lap_route는 ""/"long". 옛 스위치 route는 형식 22부터 안 씀: 글자인지만 봄)
@@ -672,6 +674,7 @@ static func _v25_from(d: Dictionary, s: GameState) -> String:
 	s.boxes_opened = clampi(floori(d.get("boxes_opened", 0)), 0, MAX_WHOLE)
 	s.minigames = clampi(floori(d.get("minigames", 0)), 0, MAX_WHOLE)
 	s.small_seconds = clampf(float(d.get("small_seconds", 0.0)), 0.0, float(MAX_WHOLE))
+	s.tickets_used = clampi(floori(d.get("tickets_used", 0)), 0, MAX_WHOLE)   # 형식 28 (v11 C24)
 	return ""
 
 

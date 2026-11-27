@@ -1,5 +1,5 @@
 {
-  "version": "0.46",
+  "version": "0.47",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -57,7 +57,7 @@
       { "id": "snow", "hours": 4, "mult": 2.5, "weight": 1 }
     ] },
   "box": { "cap": 100,
-    "first": { "parcels": 30, "tickets": 1, "minutes": 2 },
+    "first": { "parcels": 30, "tickets": 1 },
     "per_stop": { "rural": 0.005, "suburb": 0.0006, "downtown": 0.0004, "weights": { "brown": 88, "blue": 8, "gold": 2, "lost": 2 } },
     "offline_rate": 0.5,
     "kinds": {
@@ -297,6 +297,7 @@
     { "id": "first_enhance", "kind": "star", "target": 1, "xp": 200, "money": 30000 },
     { "id": "first_setting", "kind": "setting_rolls", "target": 1, "xp": 200, "money": 40000 },
     { "id": "box_first", "kind": "boxes_opened", "target": 1, "xp": 200, "money": 40000 },
+    { "id": "ticket_first", "kind": "tickets_used", "target": 1, "xp": 200, "money": 40000 },
     { "id": "map_open", "kind": "map_open", "target": 1, "xp": 200, "money": 40000 },
     { "id": "first_ability", "kind": "abilities", "target": 1, "xp": 200, "money": 30000 },
     { "id": "upgrade_3", "kind": "upgrades_bought", "target": 3, "xp": 200, "money": 50000 },

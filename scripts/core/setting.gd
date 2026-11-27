@@ -166,6 +166,7 @@ static func try_roll(state: GameState, b: Balance, i: int, part: String, rng: Ra
 	var grade: int = p["grade"]
 	if state.box_tickets > 0:   # v11 C18 큐브 무료권 먼저 (등급과 상관없이 1장)
 		state.box_tickets -= 1
+		state.tickets_used += 1
 	else:
 		state.money -= roll_cost(b, grade, state)
 	var up := false

@@ -1350,6 +1350,8 @@ class Player:
             return max(t.star for t in self.trucks)
         if k in ("setting_rolls", "rolls"):   # rolls = v11 C20 이름
             return self.rolls
+        if k == "tickets_used":   # v11 C24 무료권으로 돌린 수
+            return self.tickets_used
         if k == "setting_grade":
             return max(p["grade"] for t in self.trucks for p in t.parts.values())
         if k == "part_rolled":
@@ -1495,7 +1497,7 @@ class Player:
                 return
             self.box_first = True
             self.box_opened += 1.0
-            self._box_give(hourly * float(bx["first"]["minutes"]) / 60.0, float(bx["first"]["tickets"]), 0.0, 1.0)
+            self._box_give(0.0, float(bx["first"]["tickets"]), 0.0, 1.0)   # v11 C24 처음 여는 상자 = 무료권만
         for k, (_, ev) in bx["kinds"].items():
             n = rate[k] * self._box_mult(k) * hours
             self.box_n[k] += n
@@ -2662,7 +2664,7 @@ PERSONAS = {
 }
 JUDGE_PERSONA = {name: j[2:] for name, j in zip(("창업", "주택가 1위", "도시 1위"), CHAPTER_JUDGE)}   # A 판정 (켜 둔 시간 중앙값)
 FIRST_MARKS = ["첫 강화 성공 (+1)", "첫 세팅 돌리기", "첫 퍼짐", "+5", "+10", "창업 (= 주택가 진입)"]
-GUIDED_KINDS = ("setting_rolls", "setting_grade", "part_rolled", "rolls", "junk_book")   # v11 C20 rolls·junk_book (잡옵 도감)도 큐브로
+GUIDED_KINDS = ("setting_rolls", "setting_grade", "part_rolled", "rolls", "junk_book", "tickets_used")   # v11 C20 rolls·junk_book (잡옵 도감)도 큐브로, C24 무료권
 UL = "unload_speed"
 
 

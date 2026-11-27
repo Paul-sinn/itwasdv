@@ -126,6 +126,8 @@ static func value_of(state: GameState, q: Dictionary, b: Balance = null) -> int:
 			return 1 if state.map_opened else 0
 		"boxes_opened":   # 연 상자 수 (v11 C20)
 			return state.boxes_opened
+		"tickets_used":   # 돌리기 무료권으로 돌린 수 (v11 C24)
+			return state.tickets_used
 		"minigames":   # 끝낸 미니게임 수 (v11 C20)
 			return state.minigames
 		"small_minutes":   # 작은 창으로 켜 둔 분 (v11 C20, Quest.note_small)

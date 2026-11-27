@@ -16,8 +16,8 @@ var b: Balance = Balance.load_file()
 ## v9 C3: 첫 3시간 빈 구간 20분 이하로 순서를 바꾸고 배송 N건 9개를 더함 (tune_sim --first3h)
 ## v11 C15: long_first (장거리 의뢰 1번 완료)는 맨 끝으로 (전화가 와야 해서 끝내지 못하는 유저가 장 할 일을 못 보지 않게)
 ## v11 C20: 손으로 하는 할 일 (상자·지도·업그레이드 3·미니게임·상자 5·돌리기 10·잡옵 5·작은 창 10분), first_junk·parcels_100·
-##   first_upgrade·parcels_200 뺌. C20 고침: 앞 10개 = 튜토리얼 (small_10까지), level_5 앞으로, night_2 옛 자리 (test_quest_v20)
-const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "map_open", "first_ability", "upgrade_3",
+##   first_upgrade·parcels_200 뺌. C20 고침: 앞 10개 = 튜토리얼 (small_10까지), level_5 앞으로, night_2 옛 자리 (test_quest_v20). C24: box_first 뒤 ticket_first (튜토리얼 11개)
+const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "ticket_first", "map_open", "first_ability", "upgrade_3",
 		"minigame_first", "small_10", "box_3", "star_3", "setting_street", "level_5", "roll_10", "star_5", "ecu_first", "junk_5",
 		"parcels_600", "parcels_800", "parcels_1200", "parcels_1400",
 		"parcels_1700", "parcels_2000", "parcels_3500", "parcels_3750", "warehouse_2", "star_8", "setting_sport", "night_2", "star_10", "level_10", "warehouse_3",
@@ -31,7 +31,7 @@ func _quest_ids(events: Array) -> Array:
 
 ## v5 C1 ⑨: 목록 22개 (v7a +3, v7b +3, v9 +4 +9 = 41, v11 C9 장 +5 = 46, v11 C20 +8 −4 = 50), 처음 차례·진행, 조건이 안 찼으면 아무 일 없음
 func test_list_and_first() -> void:
-	check_eq(Quest.count(b), 50, "퀘스트 수")
+	check_eq(Quest.count(b), 51, "퀘스트 수 (v11 C24 ticket_first)")
 	var ids := []
 	for q in b.quests:
 		ids.append(q["id"])
@@ -61,6 +61,7 @@ func test_all_in_order_one_per_check() -> void:
 	for g in 5:   # v11 C20: 잡옵 도감 5칸, 상자 5개, 지도, 미니게임, 작은 창 10분
 		s.junk_seen[Stats.cell("junk_ride", g)] = 1
 	s.boxes_opened = 5
+	s.tickets_used = 1   # v11 C24
 	s.map_opened = true
 	s.minigames = 1
 	s.small_seconds = 600.0
@@ -114,6 +115,7 @@ func test_conditions_by_kind() -> void:
 		["junk_5", func(s): for g in 5: s.junk_seen[Stats.cell("junk_gloss", g)] = 3, [0, 5], [5, 5]],   # v11 C20
 		["upgrade_3", func(s): s.depot_upgrades = { "box": 2, "zone": 1 }, [0, 3], [3, 3]],
 		["box_first", func(s): s.boxes_opened = 1, [0, 1], [1, 1]],
+		["ticket_first", func(s): s.tickets_used = 1, [0, 1], [1, 1]],   # v11 C24
 		["box_3", func(s): s.boxes_opened = 4, [0, 3], [4, 3]],   # v11 C18b box_5 → box_3
 		["map_open", func(s): Quest.note_map_open(s), [0, 1], [1, 1]],
 		["minigame_first", func(s): s.minigames = 1, [0, 1], [1, 1]],

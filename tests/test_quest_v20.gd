@@ -16,16 +16,16 @@ var b: Balance = Balance.load_file()
 ## 새 종류를 json이 받음
 func test_kinds() -> void:
 	var d := real_balance_dict()
-	for k in ["boxes_opened", "upgrades_bought", "minigames", "rolls", "small_minutes"]:
+	for k in ["boxes_opened", "upgrades_bought", "minigames", "rolls", "small_minutes", "tickets_used"]:
 		d["quests"].append({ "id": "t_" + k, "kind": k, "target": 3, "xp": 0, "money": 0 })
 	check_eq(Balance.from_dict(d).errors, PackedStringArray(), "새 종류 받음")
 
 
-## 순서 (지시서 C20 고침): 앞 10개 튜토리얼 (small_10까지) → box_3 (C18b, 예전 box_5) … junk_5 → parcels_600부터 옛 순서, night_2는 옛 자리 (setting_sport 뒤).
+## 순서 (지시서 C20 고침, C24 ticket_first): 앞 11개 튜토리얼 (small_10까지) → box_3 (C18b, 예전 box_5) … junk_5 → parcels_600부터 옛 순서, night_2는 옛 자리 (setting_sport 뒤).
 ## 겹치는 first_junk·first_upgrade·parcels_100·parcels_200은 빠짐
 func test_order() -> void:
 	var ids: Array = b.quests.map(func(q): return q["id"])
-	check_eq(ids.slice(0, 19), ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "map_open", "first_ability",
+	check_eq(ids.slice(0, 20), ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "ticket_first", "map_open", "first_ability",
 			"upgrade_3", "minigame_first", "small_10", "box_3", "star_3", "setting_street", "level_5", "roll_10", "star_5", "ecu_first",
 			"junk_5", "parcels_600"], "앞 순서")
 	check_eq(ids.find("night_2"), ids.find("setting_sport") + 1, "night_2는 setting_sport 바로 뒤")
@@ -56,6 +56,8 @@ func test_counts() -> void:
 	s.setting_rolls = 7
 	s.depot_upgrades = { "a": 2, "b": 1 }
 	check_eq([Quest.value_of(s, { "kind": "rolls" }), Quest.value_of(s, { "kind": "upgrades_bought" })], [7, 3], "rolls·upgrades_bought")
+	s.tickets_used = 2
+	check_eq(Quest.value_of(s, { "kind": "tickets_used" }), 2, "tickets_used (v11 C24)")
 
 
 ## 저장 형식 26: 할 일 기록 왕복, 형식 25까지는 0, 숫자가 아니면 깨진 저장
@@ -64,10 +66,15 @@ func test_save26() -> void:
 	s.boxes_opened = 5
 	s.minigames = 2
 	s.small_seconds = 612.5
+	s.tickets_used = 3
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
-	check(d["version"] >= 26.0, "형식 26 이상")
+	check(d["version"] >= 28.0, "형식 28 이상 (v11 C24 tickets_used)")
 	var g: GameState = Save.from_dict(d, b)["state"]
-	check_eq([g.boxes_opened, g.minigames, g.small_seconds], [5, 2, 612.5], "왕복")
+	check_eq([g.boxes_opened, g.minigames, g.small_seconds, g.tickets_used], [5, 2, 612.5, 3], "왕복")
+	var d27 := d.duplicate(true)
+	d27["version"] = 27
+	d27.erase("tickets_used")
+	check_eq((Save.from_dict(d27, b)["state"] as GameState).tickets_used, 0, "형식 27: tickets_used 0")
 	var d25 := d.duplicate(true)
 	d25["version"] = 25
 	for key in Save.QUEST_LOG_FIELDS:
@@ -80,17 +87,17 @@ func test_save26() -> void:
 		check_eq(Save.from_dict(db, b)["status"], Save.Status.BROKEN, "%s = x 를 못 걸러냄" % key)
 
 
-## 튜토리얼 진행 = 앞에서부터 업적 tutorial_done의 할 일(small_10)까지 10개. 끝나면 done == total, 그 할 일을 끝내면 rookie 랩핑
+## 튜토리얼 진행 = 앞에서부터 업적 tutorial_done의 할 일(small_10)까지 11개 (v11 C24 ticket_first). 끝나면 done == total, 그 할 일을 끝내면 rookie 랩핑
 func test_tutorial() -> void:
 	var s := GameState.new_game()
-	check_eq(Quest.tutorial_progress(s, b), { "done": 0, "total": 10 }, "새 게임 0/10")
+	check_eq(Quest.tutorial_progress(s, b), { "done": 0, "total": 11 }, "새 게임 0/11")
 	s.quest_index = 3
-	check_eq(Quest.tutorial_progress(s, b), { "done": 3, "total": 10 }, "3/10")
+	check_eq(Quest.tutorial_progress(s, b), { "done": 3, "total": 11 }, "3/11")
 	s.quest_index = Quest.index_of(b, "small_10")
 	Quest.note_small(s, 600.0)
 	check(Quest.check(s, b), "small_10 끝")
-	check_eq(Quest.tutorial_progress(s, b), { "done": 10, "total": 10 }, "끝: 10/10")
+	check_eq(Quest.tutorial_progress(s, b), { "done": 11, "total": 11 }, "끝: 11/11")
 	Achievement.check(s, b)
 	check(Wrap.owned(s, "rookie"), "튜토리얼 끝 → rookie 랩핑")
 	s.quest_index = Quest.count(b)
-	check_eq(Quest.tutorial_progress(s, b), { "done": 10, "total": 10 }, "다 끝나도 10/10")
+	check_eq(Quest.tutorial_progress(s, b), { "done": 11, "total": 11 }, "다 끝나도 11/11")
