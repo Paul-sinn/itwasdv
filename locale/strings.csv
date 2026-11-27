@@ -198,14 +198,12 @@ QUEST_FIRST_UPGRADE,첫 물류센터 업그레이드,First depot upgrade
 QUEST_FIRST_UPGRADE_DESC,물류센터 [업그레이드]에서 하나 사기,Buy one upgrade in the Depot's Upgrades tab
 QUEST_PARCELS_200,배송 200건,200 deliveries
 QUEST_PARCELS_200_DESC,팀장: 양봉장 꿀단지 200건이야. 살살 다뤄 줘!,Manager: 200 jars from the bee farm. Handle them gently!
-QUEST_PARCELS_600,배송 600건,600 deliveries
-QUEST_PARCELS_600_DESC,팀장: 과수원에서 사과 상자 600건 들어왔어!,Manager: The orchard just sent in 600 boxes of apples!
-QUEST_PARCELS_800,배송 800건,800 deliveries
-QUEST_PARCELS_800_DESC,팀장: 이번 주 마을회관 행사 물량 800건 부탁해,"Manager: Village hall event this week. 800 parcels, please!"
+QUEST_PARCELS_250,배송 250건,250 deliveries
+QUEST_PARCELS_250_DESC,팀장: 읍내 빵집에서 갓 구운 빵 250건 주문 들어왔어!,Manager: The town bakery just ordered 250 boxes of fresh bread!
+QUEST_PARCELS_550,배송 550건,550 deliveries
+QUEST_PARCELS_550_DESC,팀장: 수박밭에서 수박 550건이야. 무거우니 조심해!,Manager: 550 watermelons from the melon field. Careful with those!
 QUEST_PARCELS_1200,"배송 1,200건","1,200 deliveries"
 QUEST_PARCELS_1200_DESC,"팀장: 김장철이야! 절임배추 1,200건 들어왔어","Manager: Kimchi season! 1,200 boxes of salted cabbage just came in"
-QUEST_PARCELS_1400,"배송 1,400건","1,400 deliveries"
-QUEST_PARCELS_1400_DESC,"팀장: 오일장 날이라 장터 물건이 1,400건이나 돼","Manager: It's market day. The stalls sent us 1,400 parcels!"
 QUEST_PARCELS_1700,"배송 1,700건","1,700 deliveries"
 QUEST_PARCELS_1700_DESC,"팀장: 고구마 축제 끝나고 주문이 1,700건 밀렸어","Manager: After the sweet potato festival, 1,700 orders piled up"
 QUEST_PARCELS_2000,"배송 2,000건","2,000 deliveries"

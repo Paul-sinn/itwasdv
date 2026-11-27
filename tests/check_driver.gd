@@ -62,7 +62,7 @@ func _run() -> void:
 	m.state.quest_index = _qi(b, "parcels_20")
 	m.state.parcels_total = 3
 	await _frames(2)
-	var line_ok: bool = town._level_label.is_visible_in_tree() and town._level_label.text == "Lv.1" and town._quest_label.text == "튜토리얼 1/11 · 다음 할 일: 배송 20건 3/20"   # v11 C20 고침: 튜토리얼 동안 앞에 진행
+	var line_ok: bool = town._level_label.is_visible_in_tree() and town._level_label.text == "Lv.1" and town._quest_label.text == "튜토리얼 1/12 · 다음 할 일: 배송 20건 3/20"   # v11 C20 고침: 튜토리얼 동안 앞에 진행 (C28 12개)
 	var first_line: String = town._quest_label.text
 	_report(small_hidden and m.is_full() and m.view == m.View.DRIVE and line_ok and bad_lines.is_empty(),
 			"① 큰 운전 화면 '%s' + '%s' (작은 창은 숨김 %s), 할 일 전부 줄이 캔버스 안·[마을로 가기]와 안 겹침 %s" % [town._level_label.text, first_line, small_hidden, bad_lines])
