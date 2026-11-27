@@ -64,7 +64,7 @@ func _agency(trucks: int = 1) -> GameState:
 ## 지시서 "옮길 숫자" (C2) + C3 시뮬 숫자 (_reports/balance_v9.md)
 func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq(real_balance_dict()["version"], "0.49", "json 0.49 (v11 C26)")
+	check_eq(real_balance_dict()["version"], "0.50", "json 0.50 (v11 C27)")
 	check_eq(b.weekly_reward_hours, 6.0, "주간 보상 6시간치 (Q27-1)")
 	check_eq(b.setting_options["unload_speed"]["values"], PackedFloat64Array([0.05, 0.08, 0.12, 0.2, 0.3]), "상하차 속도 5~30% (Q27-3)")
 	check_eq(Upgrade.IDS.map(func(id): return b.depot_upgrades[id]["per_level"]), [0.02, 0.06, 1.0], "물류센터 효과 원래 세기 (Q30-1)")
@@ -276,7 +276,7 @@ func test_rookie_wrap() -> void:
 func test_first_hours_quests() -> void:
 	for id in V9_QUESTS:
 		var at := Quest.index_of(b, id)
-		check(at >= 0 and at < Quest.index_of(b, "parcels_600"), "%s: 초반(앞 2시간)에 있음 (%d)" % [id, at])
+		check(at >= 0 and at < Quest.index_of(b, "parcels_1200"), "%s: 초반(앞 2시간)에 있음 (%d)" % [id, at])
 	var by_id := {}
 	for q in b.quests:
 		by_id[q["id"]] = [q["kind"], q["target"]]
