@@ -395,6 +395,7 @@ func _aura() -> void:
 		var big: bool = sz.get("outline", 0.0) >= 1.0 and (n < 2 or (sz.has("glow") and sz["glow"][0] >= tr_size.x and sz["glow"][1] >= 0.8)) 				and (n < 3 or not sz.has("flame") or sz["flame"].y >= tr_size.y / 3.0 - 0.01) and (n < 4 or sz.get("echo", 0) == 3) 				and (n < 5 or sz.get("sparks", Vector2.ZERO) == Vector2(8, 4))
 		_check(big, "+%d 겹 크기 %s (트럭 %s)" % [star, sz, tr_size])
 		outlines.append(sz.get("outline", 0.0))
+		_check(not ResourceLoader.exists("res://art/style/fx/aura_tier_01.png") or layers.has("aura_art"), "+%d 그림 오라(aura_tier)가 없음 %s" % [star, layers])   # U46 그림 (A1)
 		if n < 6:
 			_check(not fx.is_empty() and fx[0][3] == Feel.STAR_TIERS[n - 1][1], "+%d 겹 색 %s" % [star, fx[0][3] if not fx.is_empty() else null])
 		_check(town.truck_tabs[0].get_theme_color("font_color") == Power.tier_color(n), "+%d 탭 글자 색 %s" % [star, town.truck_tabs[0].get_theme_color("font_color")])

@@ -44,6 +44,7 @@ const Prefs = preload("res://scripts/ui/prefs.gd")
 const Road = preload("res://scripts/ui/road.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
 const Power = preload("res://scripts/ui/power.gd")
+const Gauge = preload("res://scripts/ui/gauge.gd")   # U46 오라 그림도 art/style/fx (같은 manifest·그림 읽기)
 
 var travel := 0.0        ## 화면 땅 거리 (길 층 칸). 서는 곳마다 문에 맞춘 계획(plan) 위
 var ideal := 0.0         ## U14b 땅 거리 그대로 (진행이 는 만큼 × 구간 길이. 확인 ⑤의 흐름 배수는 이걸로)
@@ -1189,7 +1190,14 @@ func _draw_behind(r: Rect2) -> void:
 	if aura_tier >= 6:
 		aura.append("rainbow")
 	if sil != null:   # 윤곽 테두리 빛: 구간 색 실루엣을 둘레 8방향으로 (트럭 바로 뒤 = 다른 겹보다 나중. 구간이 오르면 두꺼워짐)
+		var art := _aura_art(still)
+		if art != null:   # 그림 오라 (그림 담당 A1 aura_tier: 윤곽 빛선 + 지붕에서 오르는 불꽃 + 불티, 밝은 톤에 구간 색을 곱함). 1칸 테는 그림에 있어 두꺼운 테만 더함
+			var at := Gauge._v2(Gauge.man().get("aura_tier", {}).get("truck_at"), Vector2(2, 22))
+			_texture(art, Rect2(r.position - at, art.get_size()), Color(aura_c, 1.0))
+			aura.append("aura_art")
 		for o: Array in Power.outline_rings(aura_tier):
+			if art != null and o[0] <= 1.0:
+				continue
 			var oc := aura_c
 			oc.a = o[1]
 			for d: Vector2 in Power.ring_offsets(o[0]):
@@ -1219,6 +1227,15 @@ func _draw_behind(r: Rect2) -> void:
 	if acts.has("flat"):   # 펑크: 뒷바퀴 뒤에 타이어
 		_circle(Vector2(r.position.x - 8.0, ground - Feel.SPARE_TIRE_RADIUS), Feel.SPARE_TIRE_RADIUS, Feel.COLOR_WHEEL)
 		fx_shown.append(["flat"])
+
+
+## U46 그림 오라 이번 프레임 (art/style/fx aura_tier, 옆 화면 시계로 돎. 움직임 줄이기면 첫 장). 그림이 없으면 null = 도형 테만
+func _aura_art(still: bool) -> Texture2D:
+	var m: Dictionary = Gauge.man().get("aura_tier", {})
+	if m.is_empty():
+		return null
+	var i := 0 if still else int(_t * float(m.get("fps", 12))) % int(m["frames"])
+	return Gauge.fx(str(m["pattern"]) % (i + 1))
 
 
 ## 트럭 위에: 뿌리는 상자 (U7 빠른 배달), 바람선 (단계 1+), 터보 불꽃 (단계 2+), U46 구간 번쩍임 (트럭 둘레로 퍼지는 빛 테)
