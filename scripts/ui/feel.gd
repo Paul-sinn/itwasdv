@@ -893,5 +893,24 @@ const POWER_FONT_SIZE := 20                    ##   "배송력 1,030,000 ▲ +42
 const POWER_TIMES_FONT_SIZE := 13              ##   U47 그 아래 "처음보다 ×37.2배"
 const POWER_SHOP_Y := 0.2                      ##   가게에서는 왼쪽 그림의 이 높이부터 (rec45: 위쪽은 [뒤로] 안내 말풍선이 가림)
 const COLOR_POWER_DOWN := Color(0.70, 0.72, 0.76)          ##   내려갈 때 "▼ −N" (회색. 오를 때는 COLOR_STAR 금색)
+## v11 U46 강화 단계 구간마다 트럭 겉모습 [이 단계부터, 색]. 구간 n(1~6)이면 겹 n개: 흰 김 → 둘레 빛 → 배기 불꽃 → 잔상 → 불티 → 무지개빛 일렁임.
+## 겹 색은 모두 지금 구간 색 (+25는 무지개로 돎, 움직임 줄이기면 표의 색 그대로)
+const STAR_TIERS := [[5, Color(0.92, 0.95, 1.00)], [10, Color(0.35, 0.65, 1.00)], [15, Color(0.72, 0.42, 1.00)],
+		[18, Color(1.00, 0.32, 0.26)], [20, Color(1.00, 0.82, 0.25)], [25, Color(1.00, 0.55, 0.90)]]
+const AURA_LAYERS := ["steam", "glow", "flame", "afterimage", "sparks", "rainbow"]   ##   구간 n이면 앞에서 n개 ("glow" = 차 밑 네온 빛)
+const AURA_GLOW := [[0.0, 2.0, 0.85], [4.0, 3.0, 0.40], [9.0, 3.0, 0.18]]   ##   차 밑 네온 빛 줄 [양옆으로 더 뻗는 칸, 두께, 알파] (위 → 아래로 쌓음. rec46: 트럭 둘레 네모는 고르는 칸처럼 보여서 바꿈)
+const AURA_ECHO := [[-4.0, 0.30], [4.0, 0.30]]  ##   작은 창 뒷모습 잔상 [옆으로 비키는 칸, 알파] (구간 색으로 물든 트럭 그림)
+const TIER_BURST := 12                          ##   구간 번쩍: 트럭 가운데서 퍼지는 빛 점 수 (rec46: 흰 네모는 고르는 칸처럼 보여서 바꿈)
+const TIER_BURST_PX := 70.0                     ##     가장 멀리 퍼지는 칸
+const AURA_STEAM_PUFFS := 3                     ##   흰 김 덩이 수
+const AURA_STEAM_SECONDS := 1.2                 ##   김 한 덩이가 올라가 사라지는 진짜 초
+const AURA_FLAME_LENGTH := 9.0                  ##   배기 불꽃 길이 (캔버스 칸)
+const AURA_SPARKS := 4                          ##   불티 수 (트럭 뒤로 흐름)
+const AURA_SPARK_SECONDS := 0.9                 ##   불티 하나가 흘러 사라지는 진짜 초
+const AURA_RAINBOW_HZ := 0.35                   ##   +25 무지개 한 바퀴 빠르기
+const TIER_SECONDS := 2.5                       ##   구간을 처음 넘은 뒤 운전 화면 "+10 달성" 글 진짜 초
+const TIER_FONT_SIZE := 28                      ##   그 글자
+const TIER_TEXT_Y := 0.34                       ##   그 글 가운데 높이 (운전 장면 높이의 비율. rec46: 0.22는 배송력 팝업 아래 줄과 겹침)
+const TIER_FLASH_SECONDS := 0.7                 ##   그때 트럭이 한 번 번쩍 (둘레로 퍼지는 빛 테. 움직임 줄이기면 글만)
 const SIDE_KICK_SECONDS := 0.9                 ## U40 강화 성공 뒤 트럭이 한 번 치고 나감 (앞으로 갔다 돌아옴, 잔상). 움직임 줄이기면 안 함
 const SIDE_KICK_PX := 14.0                     ##   가장 멀리 나가는 칸 (캔버스)

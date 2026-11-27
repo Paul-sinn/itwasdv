@@ -50,7 +50,9 @@
 ##   (모은 셈, 줄 금색 "강화 가능!" + 깜빡) → HOOK_CLICK초 진짜 클릭 줄 → 정비소 [강화] → HOOK_ENHANCE초 진짜 클릭 [강화] (성공 씨앗, 뜸 동안 진행 멈춤) →
 ##   HOOK_BACK초 진짜 클릭 [뒤로] 한 번 (U42: 줄로 왔으면 바로 운전 화면) → 트럭 위 "+N → +N+1"·"시간당 +N원 (+N%)" + 치고 나감 (3초).
 ##   정비소 사장 설명은 본 것으로, 처음 안내는 그대로 (U41: 돈이 차면 말풍선이 다음 강화 줄을 가리킴). HOOK_NOTE초에 알림 한 줄 (U44), HOOK_BOX초에 첫 상자 → 보관함 아이콘이 톡 나타남 (U41). 12초 권장
-## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook은 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
+## --aura (v11 U46): 큰 운전 화면, AURA_STEP초마다 내 트럭 강화 단계를 다음 구간 (+5 → +10 → +15 → +18 → +20 → +25)으로 + 그 구간을 처음 넘은 것처럼
+##   번쩍 + "+N 달성" (가게에서 강화로 넘는 진짜 길은 --hook --speed=9). 두 트럭이면 탭 글자 색도 (--helper)
+## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook·--aura는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
 ## 옵션이 틀리면 "[멈춤] 옵션"을 찍고 1. 옵션이 맞아도 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1 (화면 없이는 옵션 검사까지만)
 ## 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음 (창을 눌러도 큰 화면이 안 열림). 그래도 화면 모드가 바뀌면 되돌리고 "[주의]" 줄을 찍음 (= 게임 버그)
@@ -122,6 +124,7 @@ const HOOK_ENHANCE := 5.2        ## --hook: [강화]를 누르는 초
 const HOOK_BACK := 7.0           ## --hook: [뒤로] (U42 한 번이면 운전 화면. 아니면 0.4초 뒤 한 번 더)
 const HOOK_NOTE := 8.2           ## --hook: 오른쪽 위 알림 한 줄 (v11 U44 어두운 판·글 14 보기. 보관함 아이콘이 톡 나올 때도 떠 있음)
 const HOOK_BOX := 9.5            ## --hook: 첫 상자가 들어옴 (U41 보관함 아이콘 톡)
+const AURA_STEP := 2.0           ## --aura: 다음 구간으로 바꾸는 간격 (진짜 초, 0.5초부터)
 const HOLD_FRAMES := 6           ## --map: 사람 클릭처럼 마우스를 옮긴 뒤 누르고 이만큼 프레임 뒤에 뗌 (U32: 누름·뗌이 한 프레임이면 못 잡는 버그가 있었음)
 const Box = preload("res://scripts/core/box.gd")
 const PERSONA_PICK := 5.0        ## 날 버튼을 누르는 초
@@ -149,6 +152,7 @@ var box := false     ## U27: 택배 보관함 창·여는 연출
 var map := false     ## U28: 지도 창 → 시골 다시 가 보기
 var helper := false  ## U36: 2호차
 var proto := 0       ## U37: 프로토타입 부품 수
+var aura := false    ## v11 U46: 구간마다 트럭 겉모습
 var hook := false    ## U39·U40: 다음 강화 줄 → 정비소 → 성공 → 운전 화면 트럭 위 글자
 var want: ScreenMode.Mode = ScreenMode.Mode.FULL   ## 녹화 중 있어야 할 화면 모드 (--garage small은 [작게] 때 바꿈)
 var _t0 := 0         ## 녹화 시작 (ticks usec)
@@ -204,13 +208,15 @@ func _initialize() -> void:
 			proto = int(a.trim_prefix("--proto="))
 		elif a == "--hook":
 			hook = true
+		elif a == "--aura":
+			aura = true
 		else:   # 모르는 옵션 (오타) → 아래에서 멈춤
 			print("[멈춤] 모르는 옵션: %s" % a)
 			out_dir = ""
 	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 or not _job_ok() \
 			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)) \
 			or not minigame in ["", "load", "route", "scratch"] or (minigame != "" and (garage or depot)) \
-			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) + int(box) + int(map) + int(hook) > 1 or ((ending or guide or tuning or persona or box or map or hook) and (garage or depot)):
+			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) + int(box) + int(map) + int(hook) + int(aura) > 1 or ((ending or guide or tuning or persona or box or map or hook or aura) and (garage or depot)):
 		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --job=highway|coast|desert|snow (--route=long만) --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch --ending --guide --tuning --persona --box --map (--depot·--fuel은 --gap·--garage와, --minigame·--ending·--guide·--tuning·--persona·--box·--map은 서로·--garage·--depot·--fuel과 같이 못 씀)")
 		quit(1)
 		return
@@ -313,7 +319,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(BIG_SCALE)
 		m.screen.enter_full()
@@ -401,6 +407,8 @@ func _run() -> void:
 		_map_show(m)
 	if hook:
 		_hook_show(m)
+	if aura:
+		_aura_show(m)
 	while true:
 		var next := t0 + int(shots * every * 1000000.0)
 		if next >= end:
@@ -586,6 +594,22 @@ func _guide_show(m: Node) -> void:
 		_tap(m.canvas_rect.get_center())
 	await process_frame
 	print("정비소 → 안내 %s %s (%.1f초쯤, 프레임 %d쯤)" % [m.guide.step, m.guide.target, _now_s(), floori(_now_s() / every)])
+
+
+## --aura: AURA_STEP초마다 다음 구간 + 처음 넘은 것처럼 번쩍·"+N 달성"
+func _aura_show(m: Node) -> void:
+	var t = m.state.truck(0)
+	var at := 0.5
+	for k in Feel.STAR_TIERS.size():
+		await _until(at)
+		t.star = mini(int(Feel.STAR_TIERS[k][0]), m.balance.max_star)
+		await process_frame
+		m.town.pend_tier(0, t.star)
+		m.town._show_tier()
+		await process_frame
+		var fx: Array = m.town.side.fx_shown.filter(func(f): return f[0] == "aura") if m.town.side else []
+		print("+%d (%.1f초쯤, 프레임 %d쯤): '%s', 겹 %s" % [t.star, _now_s(), floori(_now_s() / every), m.town.tier_label.text, fx[0][2] if not fx.is_empty() else []])
+		at += AURA_STEP
 
 
 ## --hook: 돈이 참 → 다음 강화 줄 진짜 클릭 → 정비소 [강화] 진짜 클릭 (성공 씨앗) → [뒤로] 두 번 진짜 클릭 → 운전 화면 트럭 위 글자

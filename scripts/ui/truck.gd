@@ -7,6 +7,7 @@ extends Node2D
 
 const Feel = preload("res://scripts/ui/feel.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
+const Power = preload("res://scripts/ui/power.gd")
 
 const CAB_RATIO := 0.32      ## 옆모습 운전석 폭 / 트럭 폭
 ## v10b 뒷모습 그림 (UI_PLAN 8.1: 64x64 캔버스, 바닥 가운데 정렬, 늘리지 않음). Godot는 .aseprite를 못 읽어서 PNG만.
@@ -14,6 +15,7 @@ const CAB_RATIO := 0.32      ## 옆모습 운전석 폭 / 트럭 폭
 const ART_PATH := "res://art/style/truck_back_base.png"
 const SMOKE_SPREAD := 10.0   ## 퍼짐 연기가 처음 옆으로 흩어지는 폭 (캔버스 픽셀)
 
+var tier := 0          ## v11 U46 강화 단계 구간 (0~6, town.set_truck_stars): 둘레 빛·김·불꽃·잔상 테·불티·무지개 (옆모습과 같은 겹, 뒷모습에 맞게)
 var boosting := false  ## 오버부스트가 걸린 바퀴 (트럭 뒤 불꽃)
 var turbo := false     ## v10b 속도 단계 2+ 터보 불꽃 (town.set_drive가 보이는 트럭만)
 var box_color := Feel.COLOR_TRUCK_BOX   ## 짐칸 색 (v7a: 보조 트럭은 색만 다름. base_color)
@@ -258,10 +260,31 @@ func _update_smoke(delta: float) -> void:
 			_smoke.remove_at(i)
 
 
+## v11 U46 지금 그리는 겹 (Feel.AURA_LAYERS 앞에서 구간 수만큼. 오버부스트 불꽃이 나오는 동안 구간 불꽃은 빼고). _draw가 이 목록대로 그림
+func aura_layers() -> Array:
+	var out: Array = Feel.AURA_LAYERS.slice(0, clampi(tier, 0, Feel.AURA_LAYERS.size()))
+	if flaming():
+		out.erase("flame")
+	return out
+
+
 ## 뒷모습: 그림 파일(art) 또는 도형(_draw_shapes) → 불꽃 → 연기
 func _draw() -> void:
 	draw_set_transform(_shake_offset)
 	var box := rear_box()
+	var layers := aura_layers()
+	var still: bool = Prefs.get_value("ui/reduce_motion")
+	var secs := Time.get_ticks_msec() / 1000.0
+	var c := Power.tier_color(tier, -1.0 if still else secs)
+	var body := Rect2(_art_at() + _used.position, _used.size) if art != null and _used_of == art else box
+	if layers.has("afterimage") and art != null:   # U46 잔상: 구간 색으로 물든 트럭 그림을 양옆으로 (몸보다 먼저 = 뒤에. 도형이면 없음)
+		for e: Array in Feel.AURA_ECHO:
+			draw_texture(art, _art_at() + Vector2(e[0], 0.0), Color(c.r, c.g, c.b, e[1]))
+	if layers.has("glow"):   # U46 차 밑 네온 빛 (옆모습과 같은 줄, 바닥에서 아래로)
+		var y := body.end.y - 2.0
+		for g: Array in Feel.AURA_GLOW:
+			draw_rect(Rect2(body.position.x + 2.0 - g[0], y, body.size.x - 4.0 + g[0] * 2.0, g[1]), Color(c.r, c.g, c.b, g[2]))
+			y += g[1]
 	if art != null:   # 그림 하나 (랩핑·발판·브레이크등 층은 그림이 나뉜 뒤에)
 		draw_texture(art, _art_at())
 	else:
@@ -272,6 +295,19 @@ func _draw() -> void:
 		for k: Array in [[1.0, 1.0, Feel.COLOR_FLAME], [Feel.FLAME_CORE_LENGTH, Feel.FLAME_CORE_WIDTH, Feel.COLOR_FLAME_CORE]]:
 			var half: float = Feel.FLAME_WIDTH * k[1] / 2.0
 			draw_colored_polygon(PackedVector2Array([at + Vector2(-half, 0), at + Vector2(-half * 0.3, len * k[0] * 0.5), at + Vector2(half, 0)]), k[2])
+	if layers.has("steam"):   # U46 배기구(왼쪽 아래)에서 흰 김 (+5), 구간 색 불꽃 (+15, 오버부스트 불꽃이 나오는 동안은 그것만), 불티 (+20)
+		var ex := Vector2(box.position.x + 6.0, box.end.y)
+		var steam := c.lerp(Color.WHITE, 0.5)
+		for k in Feel.AURA_STEAM_PUFFS:
+			var f := float(k) / Feel.AURA_STEAM_PUFFS if still else fmod(secs / Feel.AURA_STEAM_SECONDS + float(k) / Feel.AURA_STEAM_PUFFS, 1.0)
+			draw_circle(ex + Vector2(-7.0 * f, -4.0 - 6.0 * f), 1.5 + 2.5 * f, Color(steam.r, steam.g, steam.b, 0.55 * (1.0 - f)))
+		if layers.has("flame"):
+			var len := Feel.AURA_FLAME_LENGTH * (1.0 if still else 0.8 + 0.2 * sin(secs * 31.0))
+			draw_colored_polygon(PackedVector2Array([ex + Vector2(-2.5, 0), ex + Vector2(0, len), ex + Vector2(2.5, 0)]), c)
+		if layers.has("sparks"):
+			for k in Feel.AURA_SPARKS:
+				var f := float(k) / Feel.AURA_SPARKS if still else fmod(secs / Feel.AURA_SPARK_SECONDS + float(k) / Feel.AURA_SPARKS, 1.0)
+				draw_rect(Rect2(box.position.x + box.size.x * (0.15 + 0.23 * k), box.position.y - 3.0 - 14.0 * f, 2.0, 2.0), Color(c.r, c.g, c.b, 1.0 - f))
 	var origin := _smoke_origin()
 	for puff in _smoke:   # 연기: 짐칸 위에서 올라가며 커지고 흐려짐
 		var t := puff.y / Feel.SMOKE_LIFE

@@ -9,6 +9,8 @@
 ## ⑥ 트럭 탭을 바꾸면 그 트럭 배송력 (팝업 없음), 작은 창에서 바뀐 것은 팝업 없음 (큰 화면으로 와도)
 ## ⑦ U47 "처음보다 ×N배" = 지금 배송력 ÷ 새 게임 내 트럭 배송력, 소수 한 자리·100배부터 정수, 팝업 아래 줄·정비소 [강화] 줄
 ## ⑧ en 글에 한글·키 없음
+## ⑨ U46 구간 (+5·+10·+15·+18·+20·+25)마다 옆모습 겹 (둘레 빛 +10, 잔상 +18, 불티 +20, 무지개 +25가 돎, 달리면 김 +5·불꽃 +15), 색 = 구간 색,
+##    트럭 탭 글자 색 = 구간 색, 작은 창 뒷모습 겹, 가게에서 구간을 처음 넘으면 운전 화면에 "+10 달성" + 번쩍 (다시 넘으면 없음, 움직임 줄이기면 글만)
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -76,6 +78,8 @@ func _run() -> void:
 	_report("⑦ U47 '처음보다 ×N배' = 배송력 ÷ 새 게임 내 트럭 배송력 (소수 한 자리, 100배부터 정수), 팝업 아래·정비소 [강화]")
 	await _en()
 	_report("⑧ en 글에 한글·키 없음")
+	await _aura()
+	_report("⑨ U46 구간마다 옆모습·뒷모습 겹·색, 탭 글자 색, 처음 넘으면 '+10 달성' + 번쩍 (한 번만, 움직임 줄이기면 글만)")
 
 	Engine.time_scale = 1.0
 	Save.delete_file(TEST_SAVE)
@@ -304,6 +308,100 @@ func _en() -> void:
 	TranslationServer.set_locale("ko")
 	await _drive()
 	_clear()
+
+
+# ---------------- ⑨ U46 ----------------
+
+func _aura() -> void:
+	var s = m.state
+	var b = m.balance
+	var t = s.truck(0)
+	var town = m.town
+	await _drive()
+	var want := { 0: 0, 4: 0, 5: 1, 10: 2, 15: 3, 18: 4, 20: 5, 25: 6 }   # 단계 → 구간 (지시서 표)
+	for star: int in want:
+		if star > b.max_star:
+			continue
+		t.star = star
+		await _frames(3)
+		var n: int = want[star]
+		var fx: Array = town.side.fx_shown.filter(func(f): return f[0] == "aura")
+		if n == 0:
+			_check(fx.is_empty() and not town.truck_tabs[0].has_theme_color_override("font_color"), "+%d 겹이 있음 %s" % [star, fx])
+			continue
+		var layers: Array = fx[0][2] if not fx.is_empty() else []
+		var ok: bool = not fx.is_empty() and fx[0][1] == n and layers.has("glow") == (n >= 2) and layers.has("afterimage") == (n >= 4) \
+				and layers.has("sparks") == (n >= 5) and layers.has("rainbow") == (n >= 6) and (not layers.has("steam") or layers.has("flame") == (n >= 3))
+		_check(ok, "+%d 옆모습 구간 %s 겹 %s (기대 구간 %d)" % [star, fx[0][1] if not fx.is_empty() else -1, layers, n])
+		if n < 6:
+			_check(not fx.is_empty() and fx[0][3] == Feel.STAR_TIERS[n - 1][1], "+%d 겹 색 %s" % [star, fx[0][3] if not fx.is_empty() else null])
+		_check(town.truck_tabs[0].get_theme_color("font_color") == Power.tier_color(n), "+%d 탭 글자 색 %s" % [star, town.truck_tabs[0].get_theme_color("font_color")])
+	if b.max_star >= 25:   # +25 무지개는 돎 (움직임 줄이기면 그대로). 옆 화면 연출 시계는 게임 배속을 따라서 이때만 1배로
+		var c0: Color = town.side.fx_shown.filter(func(f): return f[0] == "aura")[0][3]
+		Engine.time_scale = 1.0
+		await create_timer(0.4, true, false, true).timeout
+		await _frames(1)
+		Engine.time_scale = 0.0
+		var c1: Color = town.side.fx_shown.filter(func(f): return f[0] == "aura")[0][3]
+		_check(c0 != c1, "+25 무지개가 안 돎 %s %s" % [c0, c1])
+	# 작은 창 뒷모습
+	t.star = 18
+	await Walk.to_small(self, m)
+	await _frames(3)
+	var rear = town.trucks[0]
+	var rear_want: Array = ["steam", "glow", "afterimage"] if rear.flaming() else ["steam", "glow", "flame", "afterimage"]   # 오버부스트·성공 불꽃 중이면 그 불꽃만
+	_check(rear.tier == 4 and rear.aura_layers() == rear_want, "작은 창 +18 뒷모습 구간 %d 겹 %s (기대 %s, 그림은 진짜 창 녹화)" % [rear.tier, rear.aura_layers(), rear_want])
+	await _drive()
+	# 가게에서 +9 → +10 (구간을 처음 넘음) → 운전 화면 "+10 달성" + 번쩍
+	t.star = 9
+	s.stats["best_star"] = 9   # 준비: 회사 최고 단계 +9 (Stats.best_star)
+	for i in range(1, s.trucks.size()):
+		s.truck(i).star = 0
+	var n0: int = town.tiers_shown.size()
+	await _enhance_in_shop(Enhance.Result.SUCCESS)
+	_check(t.star == 10 and town.tiers_shown.size() == n0 and not town.tier_label.is_visible_in_tree(), "가게에서 글이 먼저 뜸 (+%d) %s" % [t.star, town.tiers_shown.slice(n0)])
+	await _drive()
+	await _frames(1)
+	var flashed: bool = town.side.fx_shown.any(func(f): return f[0] == "tier_flash")
+	var lr: Rect2 = town.tier_label.get_global_rect()
+	_check(town.tier_label.is_visible_in_tree() and town.tiers_shown.slice(n0) == ["+10 달성"] and town.tier_label.get_theme_color("font_color") == Feel.STAR_TIERS[1][1]
+			and flashed and m.canvas_rect.encloses(lr) and absf(lr.get_center().x - m.canvas_rect.get_center().x) <= 2.0 and not lr.intersects(town._hook_top.get_global_rect()),
+			"처음 넘음: 글 %s %s 번쩍 %s 자리 %s (트럭 위 글 %s)" % [town.tier_label.is_visible_in_tree(), town.tiers_shown.slice(n0), flashed, lr, town._hook_top.get_global_rect()])
+	await create_timer(Feel.TIER_SECONDS + 0.2, true, false, true).timeout
+	await _frames(1)
+	_check(not town.tier_label.is_visible_in_tree(), "%s초 뒤에도 남음" % Feel.TIER_SECONDS)
+	# +10 → +11: 같은 구간 → 글 없음
+	await _enhance_in_shop(Enhance.Result.SUCCESS)
+	await _drive()
+	_check(town.tiers_shown.size() == n0 + 1, "같은 구간인데 글 %s" % [town.tiers_shown.slice(n0)])
+	# 움직임 줄이기: +14 → +15 글만 (번쩍 없음)
+	Prefs.set_value("ui/reduce_motion", true)
+	t.star = 14
+	await _enhance_in_shop(Enhance.Result.SUCCESS)
+	await _drive()
+	await _frames(1)
+	_check(t.star != 15 or (town.tiers_shown.back() == "+15 달성" and not town.side.fx_shown.any(func(f): return f[0] == "tier_flash")),
+			"움직임 줄이기: +%d 글 %s 번쩍 %s" % [t.star, town.tiers_shown.slice(n0), town.side.fx_shown.filter(func(f): return f[0] == "tier_flash")])
+	Prefs.set_value("ui/reduce_motion", false)
+	town._hook_left = 0.0
+	town._tier_left = 0.0
+	_clear()
+
+
+## 정비소 [강화]를 want 씨앗으로 진짜 클릭 (돈은 넉넉히)
+func _enhance_in_shop(want: int) -> void:
+	var p = m.panel
+	m.state.money = 1000000000000
+	m.state.spares = 5
+	await Walk.open_tab(self, m, "car_center", "enhance")
+	await _frames(2)
+	if p._open_tween != null and p._open_tween.is_valid():
+		p._open_tween.custom_step(1.0)
+	await _frames(1)
+	m.suspense_scale = 0.05
+	_seed_for(want, m.state.truck(0).star)
+	await _click_held(p.engine._enhance_button.get_global_rect().get_center())
+	await _until_done()
 
 
 # ---------------- 도우미 ----------------

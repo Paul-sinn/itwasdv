@@ -733,6 +733,7 @@ DRIVE_HOOK_UP,+%d → +%d,+%d → +%d
 POWER_UP,배송력 %s ▲ +%s,Delivery power %s ▲ +%s
 POWER_DOWN,배송력 %s ▼ −%s,Delivery power %s ▼ −%s
 POWER_TIMES,처음보다 ×%s배,×%s since day one
+DRIVE_TIER,+%d 달성,+%d reached
 DRIVE_HOOK_KEEP,그대로 +%d,Still +%d
 GUIDE_SETTING,튜닝숍에서 세팅을 돌려 보세요,Roll a setting at the tuning shop
 GUIDE_ABILITY,물류센터 [기사]에서 능력치를 찍어 보세요,Spend an ability point under [Driver] at the depot

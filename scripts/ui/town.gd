@@ -20,6 +20,7 @@ extends Control
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
+const Power = preload("res://scripts/ui/power.gd")
 const TownIcon = preload("res://scripts/ui/town_icon.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const Road = preload("res://scripts/ui/road.gd")
@@ -490,6 +491,11 @@ var _hook_top: Label          ## U40 트럭 위 "+3 → +4" / "그대로 +3" (U4
 var power_pop: Label          ## v11 U45 화면 가운데 위 "배송력 1,030,000 ▲ +42,000" (오르면 숫자가 드르륵, 내려가면 회색 "▼ −N")
 var power_times: Label        ## U47 그 아래 "처음보다 ×37.2배"
 var powers_shown: Array[String] = []   ## U45 띄운 팝업 (다 올라간 뒤 글. 확인용)
+var tier_label: Label         ## v11 U46 구간을 처음 넘은 뒤 그 트럭이 보이는 운전 화면에서 "+10 달성" (구간 색)
+var tiers_shown: Array[String] = []    ## U46 띄운 "+N 달성" (확인용)
+var _tier_pend := {}          ## U46 { truck, star } 가게에서 구간을 처음 넘음 (운전 화면이 뜰 때 보여 줌)
+var _tier_left := 0.0         ## U46 글 남은 진짜 초
+var _tier_at := 0             ## U46 글이 뜬 벽시계 (Time.get_ticks_msec)
 var _power := {}              ## U45 지금 팝업 { from (차이 기준), start (드르륵 시작), to, up }
 var _power_t := 0.0           ## U45 팝업이 뜬 뒤 진짜 초 (드르륵. 벽시계라 배속·멈춤과 상관없음)
 var _power_left := 0.0        ## U45 팝업 남은 진짜 초
@@ -604,7 +610,8 @@ func _ready() -> void:
 	add_child(_hook_top)
 	power_pop = make_label(Feel.POWER_FONT_SIZE, Feel.COLOR_STAR)
 	power_times = make_label(Feel.POWER_TIMES_FONT_SIZE, Feel.COLOR_TEXT)
-	for l: Label in [power_pop, power_times]:
+	tier_label = make_label(Feel.TIER_FONT_SIZE, Feel.COLOR_STAR)
+	for l: Label in [power_pop, power_times, tier_label]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.visible = false
 		add_child(l)
@@ -718,7 +725,8 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	_set_font(_hook_top, Feel.HOOK_FONT_SIZE)
 	_set_font(power_pop, Feel.POWER_FONT_SIZE)
 	_set_font(power_times, Feel.POWER_TIMES_FONT_SIZE)
-	for l in [_hook_top, power_pop, power_times]:   # U40·U45 그림 위에서 읽히게 어두운 바탕
+	_set_font(tier_label, Feel.TIER_FONT_SIZE)
+	for l in [_hook_top, power_pop, power_times, tier_label]:   # U40·U45·U46 그림 위에서 읽히게 어두운 바탕
 		var bg := StyleBoxFlat.new()
 		bg.bg_color = Feel.COLOR_HOOK_BG
 		bg.set_corner_radius_all(int(roundf(Feel.NEXT_PAD * text_scale)))
@@ -774,6 +782,9 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	if not _hook.is_empty() and (kind == "small" or kind == "drive") and view_truck == _hook["truck"]:   # U40
 		_show_hook()
 	_place_hook()
+	if not _tier_pend.is_empty() and (kind == "small" or kind == "drive") and view_truck == _tier_pend["truck"]:   # U46
+		_show_tier()
+	_place_tier()
 
 	# 떠오르던 "+금액"은 자리가 안 맞게 되니 지운다
 	for p in _payouts:
@@ -809,6 +820,7 @@ func _apply_visibility() -> void:
 	_hook_top.visible = _hook_left > 0.0 and (small or drive)   # U40
 	power_pop.visible = _power_left > 0.0 and not small   # U45 큰 화면 (운전·마을·가게)
 	power_times.visible = power_pop.visible and power_times.text != ""
+	tier_label.visible = _tier_left > 0.0 and (small or drive)   # U46
 	_tab_row.visible = drive and trucks.size() > 1
 	var icons := small or drive or view == "village"
 	letter_button.visible = _letter and icons
@@ -996,6 +1008,10 @@ func _process(delta: float) -> void:
 		_hook_left -= delta / Engine.time_scale if Engine.time_scale > 0.0 else delta
 		if _hook_left <= 0.0:
 			_apply_visibility()
+	if _tier_left > 0.0:   # U46 "+N 달성" (벽시계 초)
+		_tier_left = Feel.TIER_SECONDS - (Time.get_ticks_msec() - _tier_at) / 1000.0
+		if _tier_left <= 0.0:
+			_apply_visibility()
 	if _power_left > 0.0:   # U45 배송력 팝업 (벽시계 초: 강화 뜸 동안 진행을 멈춰도 드르륵·사라짐은 그대로)
 		var gone := (Time.get_ticks_msec() - _power_at) / 1000.0
 		_power_t = maxf(_power_t, gone)
@@ -1016,11 +1032,21 @@ func _tab_text(i: int) -> String:
 
 ## U36 트럭마다 강화 단계 (main.gd가 매 프레임, 바뀔 때만 글을 고침)
 func set_truck_stars(stars: Array) -> void:
+	for i in mini(stars.size(), trucks.size()):   # v11 U46 작은 창 뒷모습 겹, 옆모습은 보는 트럭 (탭·화면이 바뀌어도 매 프레임)
+		trucks[i].tier = Power.tier(stars[i])
+	if side:
+		side.aura_tier = Power.tier(stars[view_truck]) if view_truck < stars.size() else 0
 	if stars == tab_stars:
 		return
 	tab_stars = stars.duplicate()
 	for i in truck_tabs.size():
 		truck_tabs[i].text = _tab_text(i)
+		var n := Power.tier(int(stars[i])) if i < stars.size() else 0   # U46 탭 글자 색 = 구간 색
+		for key: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+			if n > 0:
+				truck_tabs[i].add_theme_color_override(key, Power.tier_color(n))
+			else:
+				truck_tabs[i].remove_theme_color_override(key)
 
 
 ## 큰 운전 화면 트럭 탭: 그 트럭을 운전 장면에 (작은 창은 늘 본차)
@@ -1283,6 +1309,39 @@ func pend_hook(which: int, from: int, to: int) -> void:
 
 func clear_hook() -> void:
 	_hook = {}
+
+
+## v11 U46 가게에서 트럭 which가 강화 단계 구간을 처음 넘음 (main: 성공 전 Stats.best_star의 구간보다 높아짐) → 그 트럭이 보이는 운전 화면이 다음에 뜰 때
+func pend_tier(which: int, star: int) -> void:
+	_tier_pend = { "truck": which, "star": star }
+
+
+## U46 "+10 달성" (넘은 구간의 첫 단계, 구간 색) TIER_SECONDS초 + 트럭이 한 번 번쩍 (큰 화면 = 옆모습 빛 테, 작은 창 = 뒷모습 하얗게). 움직임 줄이기면 글만
+func _show_tier() -> void:
+	var n := Power.tier(int(_tier_pend["star"]))
+	var which: int = _tier_pend["truck"]
+	_tier_pend = {}
+	if n <= 0:
+		return
+	var c := Power.tier_color(n)
+	tier_label.text = tr("DRIVE_TIER") % int(Feel.STAR_TIERS[n - 1][0])
+	tier_label.add_theme_color_override("font_color", c)
+	tiers_shown.append(tier_label.text)
+	if not Prefs.get_value("ui/reduce_motion"):
+		if side:
+			side.tier_flash(c)
+		elif which < trucks.size():
+			trucks[which].flash(Feel.TIER_FLASH_SECONDS)
+	_tier_at = Time.get_ticks_msec()
+	_tier_left = Feel.TIER_SECONDS
+	_apply_visibility()
+
+
+## U46 글 자리: 운전 장면 가운데, 위에서 TIER_TEXT_Y
+func _place_tier() -> void:
+	tier_label.reset_size()
+	var a := area()
+	tier_label.position = (Vector2(a.get_center().x, a.position.y + a.size.y * Feel.TIER_TEXT_Y) - tier_label.size / 2.0).round()
 
 
 ## U40 트럭 위 글자: 올랐으면 "+3 → +4" + 트럭이 한 번 치고 나감 (움직임 줄이기면 글만), 그대로면 조용히 "그대로 +3". 오른 배송력은 U45 팝업

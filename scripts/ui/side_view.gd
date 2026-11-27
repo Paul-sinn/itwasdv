@@ -42,6 +42,7 @@ const Feel = preload("res://scripts/ui/feel.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const Road = preload("res://scripts/ui/road.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
+const Power = preload("res://scripts/ui/power.gd")
 
 var travel := 0.0        ## 화면 땅 거리 (길 층 칸). 서는 곳마다 문에 맞춘 계획(plan) 위
 var ideal := 0.0         ## U14b 땅 거리 그대로 (진행이 는 만큼 × 구간 길이. 확인 ⑤의 흐름 배수는 이걸로)
@@ -109,6 +110,9 @@ var sign_village := -1         ## 그 표지판이 알리는 다음 마을 (SIDE
 var posters_shown: Array = []  ## 게시판 포스터 [회사, 그림 이름, Rect2], 그린 순서 (뒤가 위) (확인)
 var logos_shown: Array = []    ## 로고 [회사, Rect2, 그림 경로 또는 "color"] (확인)
 var kick_left := 0.0           ## U40 강화 성공 뒤 치고 나감 남은 진짜 초 (kick)
+var aura_tier := 0            ## v11 U46 보이는 트럭의 강화 단계 구간 (0~6, town.set_truck_stars)
+var _flash_at := -1            ## U46 구간을 처음 넘은 번쩍임이 시작된 벽시계 (Time.get_ticks_msec, −1 = 없음. 배속·멈춤과 상관없이)
+var _flash_color := Color.WHITE
 var proto_trail := false       ## U37 보이는 트럭의 프로토타입 부품이 Feel.PROTO_TRAIL_PARTS개 이상 → 트럭 뒤 금빛 꼬리 (main이 넣음)
 var stickers: Array = []       ## U23 졸업 스티커 (보이는 트럭 TruckState.stickers 차례, main이 넣음) [졸업 종류, perfect]
 var stickers_shown: Array = [] ## 이번 그림의 스티커 [종류, perfect, Rect2] (확인)
@@ -1016,6 +1020,12 @@ func _toss_to() -> Vector2:
 
 
 ## v11 U40 강화 성공: 트럭이 한 번 앞으로 치고 나갔다 돌아옴 (잔상과 같이). 움직임 줄이기면 town이 안 부름
+## v11 U46 구간을 처음 넘음: 트럭 둘레로 빛 테가 한 번 퍼짐 (town이 움직임 줄이기면 안 부름)
+func tier_flash(c: Color) -> void:
+	_flash_at = Time.get_ticks_msec()
+	_flash_color = c
+
+
 func kick() -> void:
 	kick_left = Feel.SIDE_KICK_SECONDS
 
@@ -1103,14 +1113,53 @@ func _truck_shape(r: Rect2, color: Color, wrap_id: String, flip: bool) -> void:
 ## 트럭보다 먼저 (= 뒤에): 잔상·배기 연기·빛줄기, 펑크 타이어 (U7: 기사 없음. 졸음은 트럭만 서고 말풍선은 town)
 func _draw_behind(r: Rect2) -> void:
 	var ground: float = road["wheel_y_own"] + 1.0   # 바퀴 맨 아래 줄 바로 아래
+	var still: bool = Prefs.get_value("ui/reduce_motion")
+	var aura_c := Power.tier_color(aura_tier, -1.0 if still else _t)
+	var aura: Array[String] = []   # U46 이번에 그린 겹 (확인용 fx_shown "aura")
+	if aura_tier >= 2:   # 차 밑 네온 빛 (트럭보다 먼저 = 뒤에): 바퀴 사이 아래로 줄이 쌓이며 넓어지고 흐려짐
+		var y := ground - 2.0
+		for g: Array in Feel.AURA_GLOW:
+			var gc := aura_c
+			gc.a = g[2]
+			_rect(Rect2(r.position.x + 6.0 - g[0], y, r.size.x - 12.0 + g[0] * 2.0, g[1]), gc)
+			y += g[1]
+		aura.append("glow")
 	if acts.has("light_streak"):   # 단계 3: 미등에서 화면 왼쪽 끝으로
 		var y := ground + Feel.SIDE_TAIL_LIGHT.y
 		_rect(Rect2(0.0, y - Feel.LIGHT_STREAK_WIDTH / 2.0, r.position.x + Feel.SIDE_TAIL_LIGHT.x, Feel.LIGHT_STREAK_WIDTH), Feel.COLOR_LIGHT_STREAK)
 		fx_shown.append(["light_streak"])
-	if acts.has("afterimage") or kick_left > 0.0:   # 단계 2+: 뒤(왼쪽)로 흐린 잔상 (U40 치고 나가는 동안에도)
+	var tinted := aura_tier >= 4 and not proto_trail   # U46 +18부터 늘 구간 색 잔상 (U37 금빛 꼬리가 있으면 그 자리라 안 그림)
+	if acts.has("afterimage") or kick_left > 0.0 or tinted:   # 단계 2+: 뒤(왼쪽)로 흐린 잔상 (U40 치고 나가는 동안에도)
+		var ac := aura_c if tinted else Color.WHITE
 		for k in range(Feel.AFTERIMAGES, 0, -1):
-			_draw_truck(Rect2(r.position - Vector2(Feel.AFTERIMAGE_GAP * 2.0 * k, 0.0), r.size), Color(1, 1, 1, Feel.AFTERIMAGE_ALPHA / k))
+			_draw_truck(Rect2(r.position - Vector2(Feel.AFTERIMAGE_GAP * 2.0 * k, 0.0), r.size), Color(ac.r, ac.g, ac.b, Feel.AFTERIMAGE_ALPHA / k))
 		fx_shown.append(["afterimage"])
+		if tinted:
+			aura.append("afterimage")
+	if aura_tier >= 1 and acts.has("exhaust"):   # U46 달리는 동안 배기구: 흰 김 (+5), 구간 색 불꽃 (+15)
+		var at := Vector2(r.position.x + Feel.SIDE_EXHAUST.x, ground + Feel.SIDE_EXHAUST.y)
+		var steam := aura_c.lerp(Color.WHITE, 0.5)
+		for k in Feel.AURA_STEAM_PUFFS:
+			var f := float(k) / Feel.AURA_STEAM_PUFFS if still else fmod(_t / Feel.AURA_STEAM_SECONDS + float(k) / Feel.AURA_STEAM_PUFFS, 1.0)
+			var sc := steam
+			sc.a = 0.55 * (1.0 - f)
+			_circle(at + Vector2(-12.0 * f, -9.0 * f), 2.0 + 3.0 * f, sc)
+		aura.append("steam")
+		if aura_tier >= 3:
+			var len := Feel.AURA_FLAME_LENGTH * (1.0 if still else 0.8 + 0.2 * sin(_t * 31.0))
+			_poly(PackedVector2Array([at + Vector2(0, -2.5), at + Vector2(-len, 0), at + Vector2(0, 2.5)]), aura_c)
+			aura.append("flame")
+	if aura_tier >= 5 and not proto_trail:   # U46 불티: 트럭 뒤로 흘러 사라지는 작은 점
+		for k in Feel.AURA_SPARKS:
+			var f := float(k) / Feel.AURA_SPARKS if still else fmod(_t / Feel.AURA_SPARK_SECONDS + float(k) / Feel.AURA_SPARKS, 1.0)
+			var spc := aura_c
+			spc.a = 1.0 - f
+			_rect(Rect2(r.position.x - 4.0 - 34.0 * f, r.position.y + r.size.y * (0.15 + 0.2 * k) - 5.0 * f, 2.0, 2.0), spc)
+		aura.append("sparks")
+	if aura_tier >= 6:
+		aura.append("rainbow")
+	if aura_tier > 0:
+		fx_shown.append(["aura", aura_tier, aura, aura_c])
 	if acts.has("exhaust") and not Prefs.get_value("ui/reduce_motion"):   # 배기구에서 뒤·위로 퍼지는 연기
 		for k in Feel.EXHAUST_PUFFS:
 			var f := fmod(_t / Feel.EXHAUST_SECONDS + float(k) / Feel.EXHAUST_PUFFS, 1.0)
@@ -1119,8 +1168,7 @@ func _draw_behind(r: Rect2) -> void:
 			var at := Vector2(r.position.x + Feel.SIDE_EXHAUST.x - 14.0 * f, ground + Feel.SIDE_EXHAUST.y - 6.0 * f)
 			_circle(at, 1.5 + 3.0 * f, c)
 			fx_shown.append(["smoke", at])
-	if proto_trail and acts.has("exhaust"):   # U37 달리는 동안 트럭 뒤 금빛 꼬리 (세 줄, 뒤로 갈수록 흐림·일렁임. 움직임 줄이기면 안 일렁임)
-		var still: bool = Prefs.get_value("ui/reduce_motion")
+	if proto_trail and acts.has("exhaust"):   # U37 달리는 동안 트럭 뒤 금빛 꼬리 (세 줄, 뒤로 갈수록 흐림·일렁임. 움직임 줄이기면 안 일렁임 = 위 still)
 		var w := Feel.PROTO_TRAIL_LENGTH / Feel.PROTO_TRAIL_STEPS
 		for row in Feel.PROTO_TRAIL_ROWS.size():
 			var y := r.position.y + roundf(r.size.y * Feel.PROTO_TRAIL_ROWS[row][0])
@@ -1135,8 +1183,19 @@ func _draw_behind(r: Rect2) -> void:
 		fx_shown.append(["flat"])
 
 
-## 트럭 위에: 뿌리는 상자 (U7 빠른 배달), 바람선 (단계 1+), 터보 불꽃 (단계 2+)
+## 트럭 위에: 뿌리는 상자 (U7 빠른 배달), 바람선 (단계 1+), 터보 불꽃 (단계 2+), U46 구간 번쩍임 (트럭 둘레로 퍼지는 빛 테)
 func _draw_over(r: Rect2) -> void:
+	var fk := (Time.get_ticks_msec() - _flash_at) / 1000.0 / Feel.TIER_FLASH_SECONDS if _flash_at >= 0 else 1.0   # 0 → 1
+	if fk < 1.0:   # 트럭 가운데서 구간 색 빛 점이 사방으로 퍼지며 흐려짐 (안쪽 점은 흰빛)
+		var mid := r.get_center()
+		for k in Feel.TIER_BURST:
+			var dir := Vector2.from_angle(TAU * k / Feel.TIER_BURST)
+			for ring: float in [0.55, 1.0]:
+				var fc := _flash_color.lerp(Color.WHITE, 0.6 if ring < 1.0 else 0.0)
+				fc.a = 1.0 - fk
+				var at := mid + dir * Vector2(1.0, 0.6) * Feel.TIER_BURST_PX * ring * (0.3 + 0.7 * fk)
+				_rect(Rect2(at - Vector2(1.5, 1.5), Vector2(3, 3)), fc)
+		fx_shown.append(["tier_flash"])
 	var cycle := Feel.FX_CYCLE / maxf(Road.flow(mult, look, delivery), 0.001)
 	var from := Vector2(r.end.x - r.size.x * 0.3, r.position.y + 6.0)
 	var row_off := floorf(travel * _layer("row")[1])   # 집 줄 흐른 칸 (목표 문이 집과 같이 흐르게)

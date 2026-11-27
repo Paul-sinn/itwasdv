@@ -4,6 +4,7 @@ extends RefCounted
 
 const GameState = preload("res://scripts/core/game_state.gd")
 const Trip = preload("res://scripts/core/trip.gd")
+const Feel = preload("res://scripts/ui/feel.gd")
 
 static var _base_for = null   ## 처음 배송력을 구한 Balance (json을 다시 읽으면 다시 구함)
 static var _base := 0
@@ -18,6 +19,24 @@ static func base(b) -> int:
 		_base_for = b
 		_base = of(b, GameState.new_game(), 0)
 	return _base
+
+
+## v11 U46 강화 단계 구간: 0 = 없음, 1~6 = Feel.STAR_TIERS (+5, +10, +15, +18, +20, +25)
+static func tier(star: int) -> int:
+	var n := 0
+	for k in Feel.STAR_TIERS.size():
+		if star >= Feel.STAR_TIERS[k][0]:
+			n = k + 1
+	return n
+
+
+## U46 구간 n 색. t = 진짜 초 (+25 무지개가 돎), 음수면 돌지 않음 (움직임 줄이기·탭 글자)
+static func tier_color(n: int, t := -1.0) -> Color:
+	if n <= 0:
+		return Color.WHITE
+	if n >= Feel.STAR_TIERS.size() and t >= 0.0:
+		return Color.from_hsv(fmod(t * Feel.AURA_RAINBOW_HZ, 1.0), 0.5, 1.0)
+	return Feel.STAR_TIERS[n - 1][1]
 
 
 ## "37.2" (소수 한 자리), 100배부터 정수 "137"

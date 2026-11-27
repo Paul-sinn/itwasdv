@@ -1638,6 +1638,7 @@ func _on_enhance_pressed() -> void:
 	i = mini(i, state.trucks.size() - 1)   # 뜸 동안 F3(처음부터)이면 트럭이 줄어듦
 	var t := state.truck(i)   # 뜸 동안 F3(처음부터)이면 상태가 바뀌어서 다시 읽음
 	var star_before := t.star
+	var best_before := Stats.best_star(state)   # v11 U46 구간을 처음 넘었나 (회사 전체 최고 단계)
 	var r := Enhance.try_enhance(state, balance, i, rng)
 	panel.end_suspense()
 	var fx := panel.ui_scale()   # 흔들림 세기: 차고 크기에 맞춰
@@ -1650,6 +1651,8 @@ func _on_enhance_pressed() -> void:
 				town.pop_star()
 			town.pend_speed_pop(i)   # v11 U12: 운전 화면으로 돌아오면 배수 글자가 한 번 튐
 			town.pend_hook(i, star_before, t.star)   # v11 U40 트럭 위 "+3 → +4" (오른 배송력은 U45 팝업이 바로)
+			if Power.tier(t.star) > Power.tier(best_before):   # v11 U46 구간을 처음 넘음 → 운전 화면에서 번쩍 + "+10 달성"
+				town.pend_tier(i, t.star)
 			town.trucks[i].flash(Feel.FLASH_DURATION)
 			town.trucks[i].boost(Feel.BOOST_DURATION)
 		Enhance.Result.FAIL when r["insured"]:   # 퍼짐이 떴지만 보험이 막음 (단계 그대로, 스페어 안 씀)
