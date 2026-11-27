@@ -598,6 +598,7 @@ func _process(delta: float) -> void:
 		Quest.note_small(state, delta / Engine.time_scale if Engine.time_scale > 0.0 else delta)
 	Achievement.check(state, balance)
 	town.set_truck_count(state.trucks.size())
+	town.set_truck_stars(state.trucks.map(func(t): return t.star))   # U36 탭 "+12"
 	for i in state.trucks.size():
 		_advance_truck(i, delta)
 	# 운전 장면 (v10b): 보이는 트럭의 노선·진짜 배수·하는 일·남는 정차 몫·오버부스트·돌발 종류 (여기서만 넣음).
@@ -606,13 +607,14 @@ func _process(delta: float) -> void:
 	var vt := state.truck(v)
 	var route := Trip.route_id(state, v, balance)
 	if route != "long":   # U28 보기만: 보는 동네 그림 (장거리 바퀴는 의뢰 지역이 먼저)
-		route = Feel.MAP_VIEW_ROUTES.get(Company.view_map(state), route)
+		route = Feel.MAP_VIEW_ROUTES.get(Company.truck_view_map(state, v), route)   # U36 트럭마다 보이는 동네
 	town.set_drive(route, Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
 			Trip.unload_left(balance, state, v), vt.boost_lap, incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
 			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_chain, vt.lap_clock, vt.lap_delay,
 			v == TRUCK and Trip.laps_to_fuel(balance, state) == 1)   # v11 U11: 이번 바퀴 끝에 주유 → 옆 화면 물류센터 앞 주유소
 	if town.side:   # v11 U23 보이는 트럭 짐칸 옆 졸업 스티커 (TruckState.stickers 차례)
 		town.side.stickers = vt.stickers.map(func(k): return [k["kind"], k["perfect"]])
+		town.side.proto_trail = proto_parts(v) >= Feel.PROTO_TRAIL_PARTS   # U37 빛 꼬리
 	_show_events(state.take_events())
 	screen.hold_quit(LongJob.active(state))
 	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state), Fmt.job_name(LongJob.job_id(state)))
@@ -673,7 +675,7 @@ func _process(delta: float) -> void:
 	if box_dialog.visible:
 		_center(box_dialog)
 	if map_dialog.visible:
-		map_dialog.refresh(Company.map_list(state, balance))
+		map_dialog.refresh(Company.map_list(state, balance), _truck_maps(), town.view_truck)
 	if ask.visible:
 		_refresh_ask()
 	_show_guide()
@@ -1155,7 +1157,7 @@ func _on_ask_no() -> void:
 
 ## [지도] → 지도 창 (Company.map_list) + 할 일 "지도 열어 보기" (Quest.note_map_open) → 저장. 처음이면 말풍선 (설정 파일에 봤다고)
 func _open_map() -> void:
-	map_dialog.open(Company.map_list(state, balance))
+	map_dialog.open(Company.map_list(state, balance), _truck_maps(), town.view_truck)
 	var first: bool = ScreenMode.load_value(HINT_SECTION, MAP_HINT_KEY, false) != true
 	map_dialog.show_hint(first)
 	if first:
@@ -1165,16 +1167,29 @@ func _open_map() -> void:
 	map_dialog.place(canvas_rect, canvas_scale)
 
 
-## 연 동네 [여기로 가기] → Company.set_view_map (보기만) → 저장 → 창 닫고 운전 화면 + 알림 "시골로 왔어요 (보기만 바뀜)" (U32)
+## U36 트럭마다 보이는 동네 (트럭 차례)
+func _truck_maps() -> Array:
+	return range(state.trucks.size()).map(func(i): return Company.truck_view_map(state, i))
+
+
+## 연 동네 [여기로 가기] → 지금 운전 화면 트럭의 보이는 동네 (U36 Company.set_truck_view_map, 보기만) → 저장 → 창 닫고 운전 화면 +
+##   알림 "시골로 왔어요 (보기만 바뀜)" / 보조 트럭이면 "2호차가 시골로 갔어요 (보기만 바뀜)" (U32)
 func _on_map_go(id: String) -> void:
-	if not Company.set_view_map(state, id):
+	var i := town.view_truck
+	if not Company.set_truck_view_map(state, i, id):
 		return
 	_save()
 	map_dialog.visible = false
 	if town.side:
 		town.side.cut()   # 고른 동네 그림을 바로 (앞에 깔린 조각이 다 지나갈 때까지 안 기다림)
 	show_view(View.DRIVE)
-	_notify({ "head": func(): return tr("NOTICE_MAP_GO") % tr("CHAPTER_" + id.to_upper()) })
+	_notify({ "head": _map_go_text.bind(i, id) })
+
+
+## U32/U36 [여기로 가기] 알림 글 (언어를 바꾸면 다시 부름)
+func _map_go_text(i: int, id: String) -> String:
+	var where := tr("CHAPTER_" + id.to_upper())
+	return tr("NOTICE_MAP_GO") % where if i == 0 else tr("NOTICE_MAP_GO_TRUCK") % [tr("TRUCK_TAB_HELPER") % (i + 1), where]
 
 
 # ---------------- U27 택배 보관함 ----------------
@@ -1871,6 +1886,13 @@ func open_building(id: String) -> void:
 		_layout()
 	else:
 		screen.enter_full()
+
+
+## U37 트럭 i의 프로토타입 등급 (Setting.max_grade) 부품 수
+func proto_parts(i: int) -> int:
+	var top := Setting.max_grade(balance)
+	var t = state.truck(i)
+	return Setting.part_ids(balance).filter(func(id): return int(t.part(id)["grade"]) >= top).size()
 
 
 ## U34 정비소 사장 설명 묶음의 숫자 줄 (json 값, 말할 때 다시 셈): 4 = 퍼지기 시작하는 단계·퍼지면 내려가는 단계,

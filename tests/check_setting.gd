@@ -769,6 +769,56 @@ func _u24(m: Node, b: Balance) -> void:
 		await Walk.open_setting(self, m)
 		await _frames(3)
 	t.stickers = []
+
+	# v11 U37 프로토타입 티: 프로토타입 등급 부품 탭 = 금 테두리 + 반짝임 (그 부품만), 프로토타입 부품 PROTO_TRAIL_PARTS개부터 운전 화면 트럭 뒤 빛 꼬리
+	var pb := []
+	var top := Setting.max_grade(b)
+	var ids: Array = Setting.part_ids(b)
+	var keep_grades := {}
+	for id: String in ids:
+		keep_grades[id] = t.part(id)["grade"]
+		t.part(id)["grade"] = 0
+	t.part(ids[0])["grade"] = top
+	await _frames(2)
+	var pf = st._proto_frame(st.part_buttons[ids[0]])
+	var other = st._proto_frame(st.part_buttons[ids[1]])
+	if not pf.visible or other.visible or not pf.is_processing():
+		pb.append("탭 테두리 %s %s (반짝임 %s), %s %s" % [ids[0], pf.visible, pf.is_processing(), ids[1], other.visible])
+	var trail_side = m.town.side
+	if trail_side == null:
+		print("[보류] U37 빛 꼬리: 옆 화면이 아님")
+	else:
+		var seen := {}
+		for n: int in [Feel.PROTO_TRAIL_PARTS - 1, Feel.PROTO_TRAIL_PARTS]:
+			for k in ids.size():
+				t.part(ids[k])["grade"] = top if k < n else 0
+			await Walk.to_drive(self, m)
+			_key(KEY_ESCAPE)
+			var trail := false
+			for i in 240:   # 달리는 동안만 (멈춘 동안은 꼬리 없음)
+				await process_frame
+				if trail_side.acts.has("exhaust"):
+					trail = trail_side.fx_shown.any(func(f): return f[0] == "proto_trail")
+					break
+			seen[n] = trail
+			await Walk.open_setting(self, m)
+			await _frames(2)
+		if seen.get(Feel.PROTO_TRAIL_PARTS - 1, true) or not seen.get(Feel.PROTO_TRAIL_PARTS, false):
+			pb.append("빛 꼬리 (프로토 부품 수 → 보임) %s" % [seen])
+		print("    빛 꼬리: %s" % [seen])
+	# C26 세트: 부품 전부 프로토타입 → 업적 proto_set + 랩핑 wrap_prototype 알림 한 번 (업적 알림 길)
+	var log0: int = m.town.notices_shown.size() + m.town._notice_queue.size()
+	for id: String in ids:
+		t.part(id)["grade"] = top
+	await _frames(3)
+	var notes: Array = (m.town.notices_shown + m.town._notice_queue).slice(log0)
+	var got_wrap: bool = s.wraps.has("wrap_prototype")
+	if not got_wrap or not notes.any(func(x): return String(x).contains("랩핑 '프로토타입' 받음")):
+		pb.append("세트: 랩핑 %s 알림 %s" % [got_wrap, notes])
+	print("    세트 알림: %s" % [notes])
+	for id: String in ids:
+		t.part(id)["grade"] = keep_grades[id]
+	_report(pb.is_empty(), "U37 프로토타입 티: 그 부품 탭만 금 테두리 + 반짝임, 프로토 부품 %d개부터 운전 화면 빛 꼬리, 부품 전부면 랩핑 '프로토타입' 알림 %s" % [Feel.PROTO_TRAIL_PARTS, pb])
 	s.abilities = keep_abilities
 	s.company_stage = keep_stage
 

@@ -400,6 +400,16 @@ const SETTING_SPECIAL_FLASH_SECONDS := 0.6
 const COLOR_SETTING_GRAD_FLASH := Color(1.00, 0.82, 0.25, 0.6)   ## U23 졸업 축하 번쩍 (금색)
 const COLOR_SETTING_GRAD_BORDER := Color(1.00, 0.82, 0.25)      ## U23 졸업한 부품 탭 버튼 테두리 (외형 업그레이드 자리, 그림은 나중)
 const SETTING_GRAD_BORDER := 2.0                                ## 그 테두리 두께 (v0 패널 기준)
+const COLOR_PROTO_FRAME := Color(1.00, 0.86, 0.35)              ## U37 프로토타입 등급 부품 탭 테두리 (금색, 졸업 테두리 바깥에 한 겹 더)
+const PROTO_FRAME_BORDER := 1.5                                 ##   두께 (v0 패널 기준)
+const PROTO_SPARKLE_SECONDS := 1.6                              ##   오른쪽 위 반짝임 한 번 (진짜 초, 움직임 줄이기면 없음)
+const PROTO_SPARKLE_SIZE := 5.0                                 ##   반짝임 별 반지름 (v0 패널 기준)
+const PROTO_TRAIL_PARTS := 3                                    ## U37 보이는 트럭의 프로토타입 부품이 이만큼 이상이면 운전 화면 트럭 뒤 빛 꼬리
+const PROTO_TRAIL_LENGTH := 48.0                                ##   꼬리 길이 (캔버스 칸)
+const PROTO_TRAIL_STEPS := 6                                    ##   뒤로 갈수록 흐려지는 토막 수
+const PROTO_TRAIL_HZ := 1.5                                     ##   토막이 위아래로 1칸 일렁이는 빠르기 (움직임 줄이기면 안 일렁임)
+const COLOR_PROTO_TRAIL := Color(1.00, 0.97, 0.72, 0.95)        ##   꼬리 색 (밝은 금빛, 맨 앞 토막 알파, 뒤로 갈수록 0으로)
+const PROTO_TRAIL_ROWS := [[0.25, 2.0], [0.5, 3.0], [0.75, 2.0]]   ##   줄마다 [트럭 높이의 몇 배 자리, 굵기 (캔버스 칸)]
 const SETTING_LINE_MIN_FIT := 0.7      ## U24 옵션 줄은 한 줄에: 칸보다 길면 글자를 이 배까지 줄임 (그래도 길면 끝이 …)
 ## v11 U24 상하차 줄임 합계 줄 + 막대 (튜닝숍 사이드 스텝 탭·물류센터 [능력치] 상하차 줄, unload_bar.gd)
 const UNLOAD_BAR_HEIGHT := 6.0
@@ -540,6 +550,7 @@ const WRAP_BODY := {
 	"stripe": [Color(0.16, 0.32, 0.78), Color(0.16, 0.32, 0.78)],
 	"flame": [Color(0.13, 0.13, 0.15), Color(0.22, 0.22, 0.25)],
 	"gold18": [Color(0.95, 0.76, 0.22), Color(0.84, 0.60, 0.12)],
+	"wrap_prototype": [Color(0.16, 0.15, 0.20), Color(0.95, 0.80, 0.35)],   ## v11 U37 [임시] 그림 전: 짙은 회색 짐칸 + 금색 운전석
 }
 const WRAP_STRIPES := [0.30, 0.58]        ## 줄무늬 두 줄 위쪽 끝 (트럭 높이의 몇 배)
 const WRAP_STRIPE_HEIGHT := 0.14
@@ -837,6 +848,8 @@ const MAP_SEALS := { "rural": Vector2(132, 180), "suburb": Vector2(216, 125), "d
 const MAP_SEAL_RADIUS := 16.0                  ## 씰 반지름 (지도 칸, 씰 그림 32×32를 1:1로). 누르기·올리기 판정도 이 원
 const MAP_HERE_SIZE := Vector2(16, 16)         ## 보는 동네 트럭 (seal_here.png 16×16)
 const MAP_HERE_LIFT := 2.0                     ## 트럭 아래 끝이 씰 위 끝에 겹치는 칸 (build_map.lua와 같음)
+const MAP_HERE_DIM := 0.55                     ## U36 트럭이 여럿이면 지금 안 보는 트럭 표시 알파
+const MAP_HERE_NUM_SIZE := 7                   ##   트럭 번호 글자 (지도 칸 × 캔버스 배수, 글자 층 Label을 어두운 배지 위에, 트럭 표시 오른쪽 위)
 const MAP_VIEW_ROUTES := { "rural": "town", "suburb": "city", "downtown": "downtown" }   ## 보는 동네 → 운전 장면 노선 키 (Trip.route_id와 같은 이름)
 const COLOR_MAP_SEAL := { "rural": Color(0.45, 0.72, 0.32), "suburb": Color(0.95, 0.55, 0.25), "downtown": Color(0.35, 0.55, 0.92), "locked": Color(0.55, 0.55, 0.58), "unknown": Color(0.28, 0.28, 0.34) }
 const COLOR_MAP_LAND := [Color(0.55, 0.74, 0.38), Color(0.86, 0.80, 0.62), Color(0.62, 0.66, 0.72)]   ## 도형 지도: 시골·주택가·도시 땅

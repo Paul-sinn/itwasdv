@@ -3,7 +3,7 @@
 ## ① 랩핑 그림: Truck.body_shapes 6가지(랩핑 없음 + 5개, v9 새내기 포함)가 서로 다르고, 점이 전부 트럭 몸통 안 (보이는 곳 그대로), 양쪽 방향, 반창고는 원래 색 위에
 ## ② 튜닝숍 [랩핑]: 카드 5개 (v9 새내기 포함. 미리 보기·이름), 구매용 [값] 클릭 → Wrap.buy (모자라면 꺼짐·눌러도 그대로), 보상용 "업적 '…' 달성하면 받아요"(버튼 없음),
 ##    [입히기] → 운전 화면 트럭 랩핑 (큰 화면·작은 창 같은 트럭), "입는 중" + [벗기기] → 랩핑 없음, 2호차 탭 → 보조 트럭에만
-## ③ 물류센터 [기록]: 통계 12줄 값, 도감 25칸 ("?"·본 횟수·3줄 별·채운 칸 수), 업적 줄 = json 업적 수 (v9: 26. 달성·진행·랩핑 보상·목표 수 설명), 휠로 스크롤
+## ③ 물류센터 [기록]: 통계 12줄 값, 도감 25칸 ("?"·본 횟수·3줄 별·채운 칸 수), 업적 줄 = json 업적 수 (v9: 26, v11 C26 proto_set: 27. 달성·진행·랩핑 보상·목표 수 설명), 휠로 스크롤
 ## ④ 물류센터 [창고·할 일] 업그레이드 3줄: "이름 Lv.N / 5", 지금 → 다음 효과, [값] 클릭 → Upgrade.buy·알림, 모자라면 꺼짐,
 ##    다 사면 "(최고 단계)", 대리점이면 버튼 대신 "시골에서만 살 수 있어요 (효과는 유지)", Upgrade.enabled 거짓이면 숨김
 ##    + 업그레이드 3개를 산 뒤 화면 한 바퀴 표시 = 계산: 튜닝숍 시간당 줄(Trip.hourly_income), [세팅] "한 바퀴 적재량 N건"(Trip.cargo)
@@ -134,12 +134,12 @@ func _wrap_tab(b: Balance) -> void:
 	await _frames(2)
 	var w = p.wrap
 	var names := []
-	var cards_ok: bool = w.is_visible_in_tree() and w.buttons.size() == Wrap.ids(b).size() and Wrap.ids(b).size() == 5 and p.building == "wrap"
+	var cards_ok: bool = w.is_visible_in_tree() and w.buttons.size() == Wrap.ids(b).size() and Wrap.ids(b).size() == 6 and p.building == "wrap"
 	for id: String in Wrap.ids(b):
 		names.append(w.names[id].text)
 		var pv: Control = w.previews[id]
 		cards_ok = cards_ok and pv.is_visible_in_tree() and pv.size.x > 0.0 and pv.size.y > 0.0
-	cards_ok = cards_ok and names == ["레이싱 줄무늬", "불꽃 무늬", "골드 +18", "반창고", "새내기"]   # v9: 새내기
+	cards_ok = cards_ok and names == ["레이싱 줄무늬", "불꽃 무늬", "골드 +18", "반창고", "새내기", "프로토타입"]   # v9: 새내기, v11 C26: 프로토타입
 	var stripe: Button = w.buttons["stripe"]
 	var flame: Button = w.buttons["flame"]
 	var gold_note: String = w.notes["gold18"].text
@@ -283,7 +283,7 @@ func _record_tab(b: Balance) -> void:
 		done += 1 if Achievement.is_done(s, id) else 0
 		rights_ok = rights_ok and r.ach_rights[id].text == ("달성" if Achievement.is_done(s, id) else "%s / %s" % [Fmt.count(mini(pr[0], pr[1])), Fmt.count(pr[1])])
 	var ach_n := Achievement.all(b).size()
-	var ach_ok: bool = rights_ok and r.ach_names.size() == ach_n and ach_n == 26 and ach_head == "업적 · %d / %d" % [done, ach_n] and done >= 4 \
+	var ach_ok: bool = rights_ok and r.ach_names.size() == ach_n and ach_n == 27 and ach_head == "업적 · %d / %d" % [done, ach_n] and done >= 4 \
 			and Achievement.is_done(s, "first_destroy") and r.ach_rights["first_destroy"].text == "달성" \
 			and r.ach_rights["parcels_10k"].text == "3,210 / 10,000" and r.ach_rights["star_15"].text == "12 / 15" \
 			and r.ach_names["first_parcel"].text == "첫 배달" and notes["parcels_10k"] == "택배 10,000건 배달" \

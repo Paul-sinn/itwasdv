@@ -6,6 +6,8 @@
 ##   연 곳 = 이름 + [여기로 가기] (go_pressed) / 보는 동네 = "지금 여기예요" / 구름 = "아직 알 수 없는 곳". 올린 씰이 곧 고른 씰 (말풍선으로 마우스를 옮겨도 남음),
 ##   빈 곳을 누르면 닫힘. 아래 띠는 [닫기]만.
 ##   (U32 고침: 예전엔 보이는 동안 매 프레임 [여기로 가기]를 숨겼다 다시 보여서 누르고 떼는 사이에 누름이 지워짐 → 사람 클릭은 먹통. 이제 값이 바뀔 때만)
+## U36 트럭마다 보이는 동네 (open·refresh의 maps = Company.truck_view_map 트럭 차례, truck = 지금 운전 화면 트럭): 트럭마다 그 동네 씰 위 트럭 표시
+##   (같은 씰이면 나란히, 2대 이상이면 번호, 지금 트럭 말고는 흐리게), "지금 여기예요"·[여기로 가기]는 지금 트럭 기준 (보조 트럭이면 "2호차를 시골로")
 ## U30 고침 (지도 창 크게): 큰 화면 캔버스 전체 = 지도 (480×270 그림을 캔버스 정수배 그대로 1:1, 씰 32×32도 1:1, place()).
 ##   제목·처음 말풍선은 그림 위 왼쪽 위 띠, 조건 줄·[여기로 가기]·[닫기]는 그림 위 아래쪽 띠 (반투명 바탕)
 extends Control
@@ -18,6 +20,9 @@ signal go_pressed(id: String)
 signal close_pressed
 
 var entries: Array = []   ## Company.map_list (open·refresh)
+var truck_maps: Array = []   ## U36 트럭마다 보이는 동네 id (비면 map_list의 viewing 하나)
+var truck := 0               ## U36 [여기로 가기]가 바꾸는 트럭 (지금 운전 화면 트럭)
+var nums: Array[Label] = []  ## U36 트럭 표시 번호 (2대 이상일 때, 글자 층)
 var picked := ""          ## 누른 씰 ("" = 없음, "unknown" = 구름)
 var hovered := ""         ## 마우스가 올라간 씰
 var map: Control          ## 지도 칸
@@ -132,21 +137,27 @@ func retranslate() -> void:
 
 
 ## 연다 (list = Company.map_list). 고른 씰은 지움
-func open(list: Array) -> void:
+func open(list: Array, maps: Array = [], t := 0) -> void:
 	entries = list
+	truck_maps = maps
+	truck = t
 	picked = ""
 	hovered = ""
 	visible = true
 	_show_info()
+	_place_nums()
 	map.queue_redraw()
 
 
 ## 보이는 동안 매 프레임 (돈·순위가 바뀌면 조건 줄도)
-func refresh(list: Array) -> void:
-	if list != entries:
+func refresh(list: Array, maps: Array = [], t := 0) -> void:
+	if list != entries or maps != truck_maps or t != truck:
 		entries = list
+		truck_maps = maps
+		truck = t
 		map.queue_redraw()
 	_show_info()
+	_place_nums()
 
 
 ## 처음 말풍선 (main.gd: 설정 파일에 한 번)
@@ -224,16 +235,22 @@ func _show_info() -> void:
 					text = tr("MAP_NEED_RANK1") % [name, int(need["have"])] if int(need.get("have", 0)) > 0 else tr("MAP_NEED_RANK1_NONE") % name
 				_:
 					text = tr("MAP_LOCKED") % name
-		elif e.get("viewing", false):
+		elif _viewing(id):
 			text = tr("MAP_HERE") % name
 		else:
 			text = tr("MAP_OPEN") % name
 			show_go = true
+			go_button.text = tr("MAP_GO") if truck == 0 else tr("MAP_GO_TRUCK") % [tr("TRUCK_TAB_HELPER") % (truck + 1), name]
 	info.text = text
 	bar.visible = show_bar
 	go_button.visible = show_go
 	bubble.visible = id != ""
 	_place_bubble()
+
+
+## U36 지금 트럭이 보는 동네인가 (트럭 목록이 없으면 map_list의 viewing)
+func _viewing(id: String) -> bool:
+	return truck_maps[truck] == id if truck < truck_maps.size() else entry(id).get("viewing", false)
 
 
 ## 말풍선을 고른 씰 바로 옆에 (오른쪽, 캔버스 밖으로 나가면 왼쪽. 위아래는 씰 가운데에 맞추고 캔버스 안으로)
@@ -288,17 +305,73 @@ func _draw_map() -> void:
 			var bx := c.x + sgn * (r + Feel.MAP_BUBBLE_GAP + 1.0)
 			map.draw_colored_polygon(PackedVector2Array([c + Vector2(sgn * (r + 1.0), 0.0), Vector2(bx, y - Feel.MAP_BUBBLE_TAIL), Vector2(bx, y + Feel.MAP_BUBBLE_TAIL)]),
 					Feel.COLOR_MAP_BUBBLE)
-		if e.get("viewing", false):   # 보는 동네: 씰 위 트럭
-			var here := _art(Feel.MAP_SEAL_DIR + "seal_here.png")
-			var hs := Feel.MAP_HERE_SIZE
-			var hr := Rect2(c + Vector2(-hs.x / 2.0, -r - hs.y + Feel.MAP_HERE_LIFT), hs)
-			if here != null:
-				map.draw_texture_rect(here, hr, false)
-			else:
-				map.draw_rect(Rect2(hr.position + Vector2(0, 3), Vector2(11, 8)), Color(0.95, 0.95, 0.95))
-				map.draw_rect(Rect2(hr.position + Vector2(11, 5), Vector2(5, 6)), Color(0.90, 0.35, 0.25))
-				for wx: float in [3.0, 12.0]:
-					map.draw_circle(hr.position + Vector2(wx, 12), 2.0, Color(0.15, 0.15, 0.18))
+	_draw_trucks()
+
+
+## U36 트럭 표시 자리 [[트럭 번호, 지도 칸 Rect2] …]: 보는 동네 씰 위 (같은 씰이면 나란히). 트럭 목록이 없으면 map_list의 viewing 하나
+func truck_marks() -> Array:
+	var maps := truck_maps.duplicate()
+	if maps.is_empty():
+		for e: Dictionary in entries:
+			if e.get("viewing", false):
+				maps.append(e["id"])
+	var hs := Feel.MAP_HERE_SIZE
+	var out := []
+	for i in maps.size():
+		if not Feel.MAP_SEALS.has(maps[i]):
+			continue
+		var same := range(maps.size()).filter(func(j): return maps[j] == maps[i])
+		var c: Vector2 = Feel.MAP_SEALS[maps[i]] + Vector2((same.find(i) - (same.size() - 1) / 2.0) * (hs.x + 1.0), 0.0)
+		out.append([i, Rect2(c + Vector2(-hs.x / 2.0, -Feel.MAP_SEAL_RADIUS - hs.y + Feel.MAP_HERE_LIFT), hs)])
+	return out
+
+
+## U36 트럭 번호 (2대 이상): 글자 층 Label을 트럭 표시 오른쪽 아래에 (지도 그림 위에는 글자를 안 그림)
+func _place_nums() -> void:
+	var marks := truck_marks()
+	var want := marks.size() if marks.size() > 1 else 0
+	var k := _k()
+	while nums.size() < want:
+		var l := Label.new()
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_stylebox_override("normal", StyleBoxFlat.new())
+		map.add_child(l)
+		nums.append(l)
+	for n in nums.size():
+		var l := nums[n]
+		l.visible = n < want
+		if not l.visible:
+			continue
+		var i: int = marks[n][0]
+		var hr: Rect2 = marks[n][1]
+		l.text = str(i + 1)
+		l.add_theme_color_override("font_color", Feel.COLOR_STAR if i == truck else Feel.COLOR_TEXT)   # 지금 트럭 번호는 금색
+		l.add_theme_font_size_override("font_size", maxi(1, int(Feel.MAP_HERE_NUM_SIZE * k)))
+		var st := l.get_theme_stylebox("normal") as StyleBoxFlat
+		st.bg_color = Feel.COLOR_MAP_BUBBLE
+		st.set_corner_radius_all(int(2.0 * k))
+		st.content_margin_left = 1.5 * k
+		st.content_margin_right = 1.5 * k
+		l.reset_size()
+		l.position = (Vector2(hr.end.x * k - l.size.x * 0.5, hr.position.y * k - l.size.y * 0.35)).round()
+
+
+## U36 보는 동네 씰 위 트럭 (seal_here, 없으면 도형): 트럭마다 (truck_marks), 2대 이상이면 지금 트럭 말고는 흐리게. 번호는 _place_nums
+func _draw_trucks() -> void:
+	var here := _art(Feel.MAP_SEAL_DIR + "seal_here.png")
+	var marks := truck_marks()
+	for mk: Array in marks:
+		var i: int = mk[0]
+		var hr: Rect2 = mk[1]
+		var tint := Color(1, 1, 1, 1.0 if i == truck or marks.size() == 1 else Feel.MAP_HERE_DIM)
+		if here != null:
+			map.draw_texture_rect(here, hr, false, tint)
+		else:
+			map.draw_rect(Rect2(hr.position + Vector2(0, 3), Vector2(11, 8)), Color(0.95, 0.95, 0.95) * tint)
+			map.draw_rect(Rect2(hr.position + Vector2(11, 5), Vector2(5, 6)), Color(0.90, 0.35, 0.25) * tint)
+			for wx: float in [3.0, 12.0]:
+				map.draw_circle(hr.position + Vector2(wx, 12), 2.0, Color(0.15, 0.15, 0.18) * tint)
 
 
 ## 도형 지도: 시골(왼쪽 아래)·주택가(가운데)·도시(오른쪽 위) 땅, 이어지는 길, 왼쪽 바다, 오른쪽 위 구름

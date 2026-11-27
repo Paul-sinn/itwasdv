@@ -108,6 +108,7 @@ var sign_board := Rect2()      ## 화면 속 표지판 초록 판 (캔버스, �
 var sign_village := -1         ## 그 표지판이 알리는 다음 마을 (SIDE_VILLAGES 번호)
 var posters_shown: Array = []  ## 게시판 포스터 [회사, 그림 이름, Rect2], 그린 순서 (뒤가 위) (확인)
 var logos_shown: Array = []    ## 로고 [회사, Rect2, 그림 경로 또는 "color"] (확인)
+var proto_trail := false       ## U37 보이는 트럭의 프로토타입 부품이 Feel.PROTO_TRAIL_PARTS개 이상 → 트럭 뒤 금빛 꼬리 (main이 넣음)
 var stickers: Array = []       ## U23 졸업 스티커 (보이는 트럭 TruckState.stickers 차례, main이 넣음) [졸업 종류, perfect]
 var stickers_shown: Array = [] ## 이번 그림의 스티커 [종류, perfect, Rect2] (확인)
 var passers_shown: Array = []  ## 이번 그림의 지나가는 차 [그림 이름, Rect2, 바퀴 바닥 y, 뒤집음] (확인 ⑦)
@@ -1108,6 +1109,17 @@ func _draw_behind(r: Rect2) -> void:
 			var at := Vector2(r.position.x + Feel.SIDE_EXHAUST.x - 14.0 * f, ground + Feel.SIDE_EXHAUST.y - 6.0 * f)
 			_circle(at, 1.5 + 3.0 * f, c)
 			fx_shown.append(["smoke", at])
+	if proto_trail and acts.has("exhaust"):   # U37 달리는 동안 트럭 뒤 금빛 꼬리 (세 줄, 뒤로 갈수록 흐림·일렁임. 움직임 줄이기면 안 일렁임)
+		var still: bool = Prefs.get_value("ui/reduce_motion")
+		var w := Feel.PROTO_TRAIL_LENGTH / Feel.PROTO_TRAIL_STEPS
+		for row in Feel.PROTO_TRAIL_ROWS.size():
+			var y := r.position.y + roundf(r.size.y * Feel.PROTO_TRAIL_ROWS[row][0])
+			for k in Feel.PROTO_TRAIL_STEPS:
+				var c := Feel.COLOR_PROTO_TRAIL
+				c.a *= 1.0 - float(k) / Feel.PROTO_TRAIL_STEPS
+				var wob := 0.0 if still else roundf(sin(_t * TAU * Feel.PROTO_TRAIL_HZ + k * 0.9 + row * 1.7) * 0.6)
+				_rect(Rect2(r.position.x - w * (k + 1), y + wob, w, Feel.PROTO_TRAIL_ROWS[row][1]), c)
+		fx_shown.append(["proto_trail"])
 	if acts.has("flat"):   # 펑크: 뒷바퀴 뒤에 타이어
 		_circle(Vector2(r.position.x - 8.0, ground - Feel.SPARE_TIRE_RADIUS), Feel.SPARE_TIRE_RADIUS, Feel.COLOR_WHEEL)
 		fx_shown.append(["flat"])

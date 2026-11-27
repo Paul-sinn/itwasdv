@@ -523,7 +523,7 @@ func _wraps(b: Balance) -> void:
 	for id: String in Wrap.ids(b):
 		card_names.append(w.names[id].text)
 	var before_note: String = w.notes["rookie"].text
-	var cards_ok: bool = Wrap.ids(b).size() == 5 and w.buttons.size() == 5 and Wrap.ids(b).has("rookie") and w.names["rookie"].text == "새내기" \
+	var cards_ok: bool = Wrap.ids(b).size() == 6 and w.buttons.size() == 6 and Wrap.ids(b).has("rookie") and w.names["rookie"].text == "새내기" \
 			and w.previews["rookie"].is_visible_in_tree() and before_note == "업적 '이제 진짜 기사' 달성하면 받아요" and not w.buttons["rookie"].is_visible_in_tree()
 	s.quest_index = Quest.index_of(b, _tutorial_quest(b)) + 1   # 준비: 튜토리얼 완료로 정한 할 일까지 끝냄 (업적 확인은 진짜 프레임)
 	await _frames(3)
@@ -645,7 +645,7 @@ func _fits_u2(b: Balance) -> void:
 				match what:
 					"세팅": shown = p.setting.unload.is_visible_in_tree()   # 상하차 줄임 합계 줄 (U24)
 					"세팅 고르는 화면": shown = p.setting._choose.is_visible_in_tree()
-					_: shown = p.wrap.buttons.size() == 5 and p.wrap.is_visible_in_tree()
+					_: shown = p.wrap.buttons.size() == Wrap.ids(b).size() and p.wrap.is_visible_in_tree()   # v11 C26: 6장
 				var pr: Rect2 = p.get_global_rect()
 				if not shown or m.canvas_scale < 3 or not m.canvas_rect.encloses(pr) or pr.intersects(m.back_button.get_global_rect()) \
 						or pr.intersects(m.small_button.get_global_rect()) or pr.intersects(m.settings_button.get_global_rect()):

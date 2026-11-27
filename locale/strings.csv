@@ -336,6 +336,7 @@ AGENCY_DONE_DOWNTOWN,대리점 (도시),Agency (Downtown)
 NOTICE_AGENCY,대리점을 차렸어요! 보조 트럭·타이어·휠이 열렸어요,You opened an agency! Extra trucks and tires & wheels are unlocked
 TRUCK_TAB_MINE,내 트럭,My truck
 TRUCK_TAB_HELPER,%d호차,Truck %d
+TRUCK_TAB_STAR,%s +%d,%s +%d
 RETURN_STAFF_TAX,직원 몫 −%s원 · 세금 −%s원,Staff share −₩%s · tax −₩%s
 AGENCY_SHORT,%s원 모자람,₩%s short
 BUILDING_OFFICE,사무실,Office
@@ -476,6 +477,7 @@ WRAP_FLAME,불꽃 무늬,Flames
 WRAP_GOLD18,골드 +18,Gold +18
 WRAP_BANDAGE,반창고,Bandages
 WRAP_ROOKIE,새내기,Rookie
+WRAP_WRAP_PROTOTYPE,프로토타입,Prototype
 RECORD_STATS,통계,Stats
 RECORD_PARCELS,%s건,%s
 RECORD_MONEY,%s원,₩%s
@@ -535,6 +537,8 @@ ACH_SETTING_RACING,레이싱 세팅,Racing setup
 ACH_SETTING_RACING_DESC,세팅 등급 %s 달성,Get a %s-grade setup
 ACH_SETTING_PROTOTYPE,프로토타입 세팅,Prototype setup
 ACH_SETTING_PROTOTYPE_DESC,세팅 등급 %s 달성,Get a %s-grade setup
+ACH_PROTO_SET,프로토타입 세트,Prototype set
+ACH_PROTO_SET_DESC,한 트럭의 부품을 전부 프로토타입으로,Get every part of one truck to Prototype
 ACH_JUNK_TRIPLE,쓸데없이 완벽,Perfectly pointless
 ACH_JUNK_TRIPLE_DESC,세팅 3줄이 전부 같은 잡옵,All 3 setup lines roll the same junk option
 ACH_JUNK_BOOK_15,잡옵 수집가,Junk collector
@@ -848,6 +852,8 @@ MAP_HERE,%s\n지금 여기예요,%s\nYou are here
 MAP_OPEN,%s\n보기만 바뀌어요 (돈·순위는 그대로),%s\nOnly the view changes\n(money and rank stay)
 MAP_GO,여기로 가기,Go here
 NOTICE_MAP_GO,%s로 왔어요 (보기만 바뀜),Now viewing %s (view only)
+NOTICE_MAP_GO_TRUCK,%s가 %s로 갔어요 (보기만 바뀜),%s now shows %s (view only)
+MAP_GO_TRUCK,%s를 %s로,Send %s to %s
 QUEST_BOX_FIRST,첫 상자 열기,Open your first box
 QUEST_BOX_FIRST_DESC,팀장: 반송 택배가 쌓였네. 운전 화면 보관함 아이콘을 눌러 하나 열어 봐!,Manager: Returned parcels are piling up. Tap the locker icon on the drive screen and open one!
 QUEST_TICKET_FIRST,튜닝숍에서 무료권으로 돌려 보기,Roll with a free ticket at the Tuning Shop

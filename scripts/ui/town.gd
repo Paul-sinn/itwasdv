@@ -477,7 +477,8 @@ var rush_button: TownIcon     ## 전화 아이콘: 급송 벨(+ 남은 시간 �
 var letter_button: TownIcon   ## 편지봉투 + 느낌표 (NPC가 온 날. set_letter)
 var box_button: TownIcon      ## v11 U27 택배 보관함 (상자 수 + 황금·파랑 색 점. set_box). 큰 화면은 늘, 작은 창은 상자가 있을 때만. 늘면 커졌다 돌아옴
 var box_pops := 0             ## U27 상자가 늘어 아이콘이 커졌다 돌아온 수 (확인용)
-var truck_tabs: Array[Button] = []   ## 큰 운전 화면 위쪽 트럭 탭 ("내 트럭", "2호차" …)
+var truck_tabs: Array[Button] = []   ## 큰 운전 화면 위쪽 트럭 탭 ("내 트럭 +12", "2호차 +5" …)
+var tab_stars: Array = []     ## v11 U36 탭마다 강화 단계 (main이 set_truck_stars로)
 var notices_shown: Array[String] = []   ## 지금까지 띄운 알림 글자, 띄운 순서대로 (확인용)
 var speed_pops := 0           ## v11 U12: 강화 성공 뒤 운전 화면에서 배수 글자가 튀어 오른 수 (확인용)
 var _speed_pop_truck := -1    ## U12: 가게에서 강화에 성공한 트럭 → 그 트럭이 보이는 운전 화면(작은 창·큰 화면)이 처음 뜰 때 배수 글자 pop 한 번
@@ -637,7 +638,7 @@ func retranslate() -> void:
 	_speed_label.text = tr("DRIVE_SPEED") % Road.mult_text(_mult)
 	_bubble.text = tr("DRIVE_REST_BUBBLE")
 	for i in truck_tabs.size():
-		truck_tabs[i].text = tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)
+		truck_tabs[i].text = _tab_text(i)
 	for i in mini(_notice_queue.size(), _notice_make.size()):   # U11 [QA]: 줄 선·떠 있는 알림도 새 언어로
 		if _notice_make[i] is Callable:
 			_notice_queue[i] = _notice_make[i].call()
@@ -931,6 +932,21 @@ func _process(delta: float) -> void:
 	banner_step(delta / Engine.time_scale if Engine.time_scale > 0.0 else 0.0)
 	var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * Feel.MULT_SPARKLE_HZ) if _boosting and not Prefs.get_value("ui/reduce_motion") else 0.0
 	_speed_label.modulate = Color.WHITE.lerp(Feel.COLOR_FLAME, k)
+
+
+## U36 트럭 탭 글: "내 트럭 +12" / "2호차 +5" (단계를 모르면 이름만)
+func _tab_text(i: int) -> String:
+	var name := tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)
+	return tr("TRUCK_TAB_STAR") % [name, int(tab_stars[i])] if i < tab_stars.size() else name
+
+
+## U36 트럭마다 강화 단계 (main.gd가 매 프레임, 바뀔 때만 글을 고침)
+func set_truck_stars(stars: Array) -> void:
+	if stars == tab_stars:
+		return
+	tab_stars = stars.duplicate()
+	for i in truck_tabs.size():
+		truck_tabs[i].text = _tab_text(i)
 
 
 ## 큰 운전 화면 트럭 탭: 그 트럭을 운전 장면에 (작은 창은 늘 본차)

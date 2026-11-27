@@ -44,6 +44,8 @@
 ##   C18 껍데기면 상자가 안 들어와 [주의] 줄 (빈 보관함 창만)
 ## --map (v11 U28): 대리점(주택가) 큰 운전 화면 → MAP_OPEN초 진짜 클릭 [지도] → 창 (처음 말풍선) → MAP_LOCK초 도시 자물쇠 (조건 줄) →
 ##   MAP_PICK초 시골 씰 → MAP_GO초 [여기로 가기] → 운전 화면이 시골 그림 (보기만). 이때만 버튼·지도 입력을 켜 둠
+## --helper (v11 U36): 대리점 + 2호차 (큰 운전 화면 트럭 탭 "내 트럭 +N" "2호차 +N"). --map과 같이면 MAP_OPEN 전에 2호차 탭 → 지도는 2호차 동네를 바꿈 → MAP_BACK초 내 트럭 탭
+## --proto=N (v11 U37): 내 트럭 부품 앞 N개를 프로토타입 등급으로 (3개 이상이면 운전 화면 빛 꼬리, --tuning이면 그 부품 탭 금 테두리·반짝임. --tuning의 적재함은 그대로)
 ## --minigame·--ending·--guide·--tuning·--persona·--box·--map은 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
 ## 옵션이 틀리면 "[멈춤] 옵션"을 찍고 1. 옵션이 맞아도 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1 (화면 없이는 옵션 검사까지만)
@@ -108,6 +110,7 @@ const MAP_OPEN := 0.8            ## --map: [지도]를 누르는 초
 const MAP_LOCK := 2.0            ## --map: 도시 자물쇠를 누르는 초
 const MAP_PICK := 3.5            ## --map: 시골 씰을 누르는 초
 const MAP_GO := 4.8              ## --map: [여기로 가기]를 누르는 초
+const MAP_BACK := 7.0            ## --map --helper: 내 트럭 탭을 누르는 초
 const HOLD_FRAMES := 6           ## --map: 사람 클릭처럼 마우스를 옮긴 뒤 누르고 이만큼 프레임 뒤에 뗌 (U32: 누름·뗌이 한 프레임이면 못 잡는 버그가 있었음)
 const Box = preload("res://scripts/core/box.gd")
 const PERSONA_PICK := 5.0        ## 날 버튼을 누르는 초
@@ -133,6 +136,8 @@ var tuning := false  ## U22: 튜닝숍 돌리기 → 고르는 화면 → [?] �
 var persona := false ## U21: F7 페르소나로 시작 창
 var box := false     ## U27: 택배 보관함 창·여는 연출
 var map := false     ## U28: 지도 창 → 시골 다시 가 보기
+var helper := false  ## U36: 2호차
+var proto := 0       ## U37: 프로토타입 부품 수
 var want: ScreenMode.Mode = ScreenMode.Mode.FULL   ## 녹화 중 있어야 할 화면 모드 (--garage small은 [작게] 때 바꿈)
 var _t0 := 0         ## 녹화 시작 (ticks usec)
 
@@ -181,6 +186,10 @@ func _initialize() -> void:
 			box = true
 		elif a == "--map":
 			map = true
+		elif a == "--helper":
+			helper = true
+		elif a.begins_with("--proto="):
+			proto = int(a.trim_prefix("--proto="))
 		else:   # 모르는 옵션 (오타) → 아래에서 멈춤
 			print("[멈춤] 모르는 옵션: %s" % a)
 			out_dir = ""
@@ -211,7 +220,7 @@ func _run() -> void:
 	var t = s.truck(0)
 	if ending and route == "town":   # U19 엔딩은 대리점 (순위가 있는 단계) → 시내 노선
 		route = "city"
-	if map and route == "town":   # U28 지도는 대리점 (주택가가 열려 시골로 다시 가 볼 수 있게)
+	if (map or helper) and route == "town":   # U28 지도는 대리점 (주택가가 열려 시골로 다시 가 볼 수 있게), U36 2호차도 대리점
 		route = "city"
 	if route != "town":   # U15: 첫 프레임(첫 바퀴)부터 그 노선 (대리점이면 주택가, 장거리 스위치면 장거리 바퀴)
 		s.company_stage = GameState.AGENCY
@@ -298,8 +307,19 @@ func _run() -> void:
 		where += await _minigame_setup(m)
 	if ending:
 		where += ", %.1f초에 처음 시내 1위 → 1장 엔딩 창, %.1f초에 [계속하기] (1위 순간 값은 꾸민 값)" % [ENDING_AT, ENDING_CLOSE]
+	if helper:   # U36 2호차 (탭에 단계가 보이게 내 트럭과 다른 단계)
+		s.money = maxi(s.money, 1000000000000)
+		Company.buy_helper(b, s)
+		s.truck(1).star = maxi(0, speed - 3)
+		where += ", 2호차"
 	if tuning:
 		where += _tuning_setup(m)
+	if proto > 0:   # U37 내 트럭 부품 앞 N개 = 프로토타입 (--tuning 적재함은 그대로)
+		var ids: Array = Setting.part_ids(b)
+		for k in mini(proto, ids.size()):
+			if not (tuning and ids[k] == "cargo_box"):
+				t.part(ids[k])["grade"] = Setting.max_grade(b)
+		where += ", 프로토타입 부품 %d개 (메인 proto_parts %d)" % [proto, m.proto_parts(0)]
 	if persona:
 		where += ", %.1f초에 F7 → 페르소나로 시작 창, %.1f초에 %s 버튼 → 꺼 둔 동안 창 (녹화 중 마우스를 창 위에 두지 말 것)" % [PERSONA_OPEN, PERSONA_PICK, PERSONA_FILE]
 	if box:
@@ -746,7 +766,11 @@ func _job_ok() -> bool:
 
 ## --map: MAP_OPEN초 [지도] → MAP_LOCK초 도시 자물쇠 → MAP_PICK초 시골 → MAP_GO초 [여기로 가기]. 녹화 루프와 같이 돎
 func _map_show(m: Node) -> void:
-	await _wait(MAP_OPEN)
+	if helper:   # U36 2호차 탭 → 지도는 2호차 동네
+		await _wait(MAP_OPEN / 2.0)
+		await _tap_held(m.town.truck_tabs[1].get_global_rect().get_center())
+		print("2호차 탭 (%.1f초쯤): 보는 트럭 %d, 탭 %s" % [_now_s(), m.town.view_truck, m.town.truck_tabs.map(func(x): return x.text)])
+	await _wait(MAP_OPEN - _now_s())
 	_tap(m.map_button.get_global_rect().get_center())
 	await process_frame
 	await process_frame
@@ -760,6 +784,12 @@ func _map_show(m: Node) -> void:
 	await _tap_held(d.go_button.get_global_rect().get_center())
 	await process_frame
 	print("[여기로 가기] (%.1f초쯤, 프레임 %d쯤): 창 %s, 운전 맵 '%s'" % [_now_s(), floori(_now_s() / every), d.visible, m.town.picture.route])
+	if helper:   # U36 내 트럭 탭 → 내 트럭 동네 그림
+		await _wait(MAP_BACK - _now_s())
+		await _tap_held(m.town.truck_tabs[0].get_global_rect().get_center())
+		await process_frame
+		await process_frame
+		print("내 트럭 탭 (%.1f초쯤, 프레임 %d쯤): 운전 맵 '%s'" % [_now_s(), floori(_now_s() / every), m.town.picture.route])
 
 
 ## 진짜 클릭 (누름 + 뗌, 창 좌표)

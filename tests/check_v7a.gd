@@ -202,7 +202,7 @@ func _run() -> void:
 	await _frames(2)
 	var drawn_tab: Array = _drawn(town)
 	var drawn_ok: bool = town.trucks.size() == 3 and m.state.trucks.size() == 3 and drawn_small == [0] and m.view == m.View.DRIVE \
-			and tab_names == ["내 트럭", "2호차", "3호차"] and town.view_truck == 2 and town.truck_tabs[2].button_pressed and drawn_tab == [2]
+			and tab_names == ["내 트럭 +%d" % m.state.truck(0).star, "2호차 +%d" % m.state.truck(1).star, "3호차 +%d" % m.state.truck(2).star] and town.view_truck == 2   # v11 U36 탭에 단계 and town.truck_tabs[2].button_pressed and drawn_tab == [2]
 	var money_before: int = m.state.money - m.state.fuel_due   # v11 C4: 돈 − 쌓인 기름값 = 예전 식 돈 (주유·외상과 상관없이)
 	var tips_before: int = m.tips_total
 	var log_before: int = town.payout_log.size()

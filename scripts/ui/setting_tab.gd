@@ -87,6 +87,7 @@ var _reveal := -1           ## U23 새 박스에 보이는 줄 수 (돌린 직�
 var _reveal_key := []       ## 공개 중인 [트럭, 부품] (공개 중에 다른 부품을 골라도 그 부품 박스는 그대로)
 var revealed: Array[int] = []   ## 확인용: 줄이 나온 진짜 시각 (ms, 줄 순서)
 var grad_frames := {}       ## U23 부품 탭 버튼 → 졸업 금 테두리 Panel (보이면 졸업)
+var proto_frames := {}      ## U37 부품 탭 버튼 → 프로토타입 테두리 (보이면 프로토타입 등급)
 var _s: GameState           ## U23 줄 옆 실제 수익(line_income)용 (refresh가 넣음)
 var _choose_locked := false ## 뜸·강화 중엔 박스를 눌러도 아무 일 없음
 var _scale := 1.0
@@ -291,6 +292,7 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		btn.disabled = not open
 		btn.set_pressed_no_signal(id == selected)
 		_grad_frame(btn).visible = Setting.graduated(t, id)   # U23 졸업한 부품 = 탭 버튼 금 테두리 (외형 업그레이드 자리)
+		_proto_frame(btn).visible = int(t.part(id)["grade"]) >= Setting.max_grade(b)   # U37 프로토타입 등급 = 금 테두리 + 반짝임
 		if open:
 			continue
 		var star := Setting.unlock_star(b, id)
@@ -537,6 +539,42 @@ func _grad_frame(btn: Button) -> Panel:
 		grad_frames[btn] = f
 	(grad_frames[btn].get_theme_stylebox("panel") as StyleBoxFlat).set_border_width_all(_px(Feel.SETTING_GRAD_BORDER))
 	return grad_frames[btn]
+
+
+## U37 부품 탭 버튼 btn 위 프로토타입 테두리 (금색 + 오른쪽 위 은은한 반짝임, 움직임 줄이기면 테두리만). 처음 부를 때 만듦
+func _proto_frame(btn: Button) -> ProtoFrame:
+	if not proto_frames.has(btn):
+		var f := ProtoFrame.new()
+		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		f.set_anchors_preset(Control.PRESET_FULL_RECT)
+		btn.add_child(f)
+		proto_frames[btn] = f
+	proto_frames[btn].px = _px(Feel.PROTO_FRAME_BORDER)
+	proto_frames[btn].star = _px(Feel.PROTO_SPARKLE_SIZE)
+	return proto_frames[btn]
+
+
+## U37 프로토타입 테두리: 금 네모 테두리 + 오른쪽 위 네 갈래 별이 PROTO_SPARKLE_SECONDS마다 커졌다 사라짐 (보이는 동안만 다시 그림)
+class ProtoFrame extends Control:
+	var px := 2
+	var star := 5
+	func _process(_dt: float) -> void:
+		queue_redraw()
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_READY:   # 보일 때만 다시 그림
+			set_process(is_visible_in_tree() and not Prefs.get_value("ui/reduce_motion"))
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ONE * px / 2.0, size - Vector2.ONE * px), Feel.COLOR_PROTO_FRAME, false, px)
+		if Prefs.get_value("ui/reduce_motion"):
+			return
+		var f := fmod(Time.get_ticks_msec() / 1000.0 / Feel.PROTO_SPARKLE_SECONDS, 1.0)
+		var r := star * sin(f * PI)   # 0 → 커짐 → 0
+		var c := Vector2(size.x - px * 1.5, px * 1.5)
+		var k := r * 0.25
+		var col := Feel.COLOR_SETTING_SPARKLE
+		col.a = sin(f * PI)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(k, -k), c + Vector2(r, 0), c + Vector2(k, k),
+				c + Vector2(0, r), c + Vector2(-k, k), c + Vector2(-r, 0), c + Vector2(-k, -k)]), col)
 
 
 ## 고르는 박스 하나 (테두리 네모 + 안에 세로 줄). 안의 글자는 마우스를 안 받아서 박스 어디를 눌러도 됨
