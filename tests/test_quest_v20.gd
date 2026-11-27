@@ -21,21 +21,24 @@ func test_kinds() -> void:
 	check_eq(Balance.from_dict(d).errors, PackedStringArray(), "새 종류 받음")
 
 
-## 순서 (지시서 C20 고침, C24 ticket_first): 앞 11개 튜토리얼 (small_10까지) → star_3 … roll_10 → box_3 (C18b 예전 box_5, 2026-11-26 roll_10 뒤로) … junk_5
-## → parcels_600부터 옛 순서, night_2는 옛 자리 (setting_sport 뒤). 배송 N건 할 일(600~3750) 돈 보상 50만 (사용자 2026-11-26)
-## 겹치는 first_junk·first_upgrade·parcels_100·parcels_200은 빠짐
+## 순서 (지시서 C20 고침, C24 ticket_first): 앞 12개 튜토리얼 (small_10까지) → star_3 … roll_10 → box_3 (C18b 예전 box_5, 2026-11-26 roll_10 뒤로) … junk_5
+## → warehouse_2부터 옛 순서, night_2는 옛 자리 (setting_sport 뒤). 겹치는 first_junk·first_upgrade·parcels_200은 빠짐
+## C27 (사용자 2026-11-26): 배송 N건 할 일 8개를 사이사이로. 100 (minigame_first 뒤, 튜토리얼 안)·250 (level_5 뒤)·550 (box_3 뒤) = 50만,
+## 1200 (warehouse_2 뒤)·1700 (star_8 뒤)·2000 (night_2 뒤)·3500 (star_10 뒤)·3750 (star_12 뒤) = 5만 (_reports/core_v11_c27.md ㉰-5)
 func test_order() -> void:
 	var ids: Array = b.quests.map(func(q): return q["id"])
-	check_eq(ids.slice(0, 20), ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "ticket_first", "map_open", "first_ability",
-			"upgrade_3", "minigame_first", "small_10", "star_3", "setting_street", "level_5", "roll_10", "box_3", "star_5", "ecu_first",
-			"junk_5", "parcels_600"], "앞 순서")
+	check_eq(ids.slice(0, 23), ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "ticket_first", "map_open", "first_ability",
+			"upgrade_3", "minigame_first", "parcels_100", "small_10", "star_3", "setting_street", "level_5", "parcels_250", "roll_10", "box_3",
+			"parcels_550", "star_5", "ecu_first", "junk_5", "warehouse_2"], "앞 순서")
 	check_eq(ids.find("night_2"), ids.find("setting_sport") + 1, "night_2는 setting_sport 바로 뒤")
-	for gone in ["first_junk", "first_upgrade", "parcels_100", "parcels_200"]:
+	for gone in ["first_junk", "first_upgrade", "parcels_200", "parcels_600", "parcels_800", "parcels_1400"]:
 		check(not ids.has(gone), "%s 빠짐" % gone)
 	check_eq(ids.back(), "long_first", "장거리 의뢰는 맨 끝 그대로")
-	var big := b.quests.filter(func(q): return q["kind"] == "parcels" and q["target"] >= 600 and q["target"] <= 3750)
-	check_eq(big.map(func(q): return [q["target"], q["money"]]), [600, 800, 1200, 1400, 1700, 2000, 3500, 3750].map(func(t): return [t, 500000]),
-			"배송 600~3750건 할 일 돈 50만 (사용자 2026-11-26)")
+	var big := b.quests.filter(func(q): return q["kind"] == "parcels" and q["target"] >= 100)
+	check_eq(big.map(func(q): return [ids[ids.find(q["id"]) - 1], q["target"], q["money"], q["xp"]]),
+			[["minigame_first", 100, 500000, 200], ["level_5", 250, 500000, 200], ["box_3", 550, 500000, 200], ["warehouse_2", 1200, 50000, 200],
+			["star_8", 1700, 50000, 200], ["night_2", 2000, 50000, 200], ["star_10", 3500, 50000, 200], ["star_12", 3750, 50000, 200]],
+			"배송 N건 할 일 8개: 바로 앞 할 일·목표·돈·경험치 (C27 ㉰-5)")
 
 
 ## 세는 곳: 상자를 열면 (자동 열기·한도 넘침에 열린 것도) +1, 미니게임은 끝냈을 때만 +1 (쿨타임 중 거절은 안 셈),
@@ -91,17 +94,17 @@ func test_save26() -> void:
 		check_eq(Save.from_dict(db, b)["status"], Save.Status.BROKEN, "%s = x 를 못 걸러냄" % key)
 
 
-## 튜토리얼 진행 = 앞에서부터 업적 tutorial_done의 할 일(small_10)까지 11개 (v11 C24 ticket_first). 끝나면 done == total, 그 할 일을 끝내면 rookie 랩핑
+## 튜토리얼 진행 = 앞에서부터 업적 tutorial_done의 할 일(small_10)까지 12개 (v11 C24 ticket_first, C27 parcels_100). 끝나면 done == total, 그 할 일을 끝내면 rookie 랩핑
 func test_tutorial() -> void:
 	var s := GameState.new_game()
-	check_eq(Quest.tutorial_progress(s, b), { "done": 0, "total": 11 }, "새 게임 0/11")
+	check_eq(Quest.tutorial_progress(s, b), { "done": 0, "total": 12 }, "새 게임 0/12")
 	s.quest_index = 3
-	check_eq(Quest.tutorial_progress(s, b), { "done": 3, "total": 11 }, "3/11")
+	check_eq(Quest.tutorial_progress(s, b), { "done": 3, "total": 12 }, "3/12")
 	s.quest_index = Quest.index_of(b, "small_10")
 	Quest.note_small(s, 600.0)
 	check(Quest.check(s, b), "small_10 끝")
-	check_eq(Quest.tutorial_progress(s, b), { "done": 11, "total": 11 }, "끝: 11/11")
+	check_eq(Quest.tutorial_progress(s, b), { "done": 12, "total": 12 }, "끝: 12/12")
 	Achievement.check(s, b)
 	check(Wrap.owned(s, "rookie"), "튜토리얼 끝 → rookie 랩핑")
 	s.quest_index = Quest.count(b)
-	check_eq(Quest.tutorial_progress(s, b), { "done": 11, "total": 11 }, "다 끝나도 11/11")
+	check_eq(Quest.tutorial_progress(s, b), { "done": 12, "total": 12 }, "다 끝나도 12/12")
