@@ -28,8 +28,8 @@ GARAGE_TITLE_MAX,엔진 +%d (최대),Engine +%d (max)
 GARAGE_ENHANCE,강화,Upgrade
 GARAGE_ENHANCING,강화 중…,Upgrading…
 GARAGE_BUY_SPARE,스페어 엔진 사기 (%s원),Buy a spare engine (₩%s)
-GARAGE_POWER,배송력 %s,Delivery power %s
-GARAGE_POWER_NEXT,배송력 %s → %s,Delivery power %s → %s
+GARAGE_HOURLY,시간당 %s원,₩%s per hour
+GARAGE_HOURLY_NEXT,시간당 %s원 → 성공하면 %s원,₩%s per hour → ₩%s on success
 GARAGE_CHANCES,성공 %s · 실패(유지) %s · 퍼짐 %s,Success %s · Fail %s · Blow-up %s
 GARAGE_DANGER,퍼질 확률 %s,Blow-up chance %s
 GARAGE_COST,비용 %s원,Cost ₩%s
@@ -345,7 +345,9 @@ DRIVE_SPEED,×%s,×%s
 DRIVE_REST_BUBBLE,잠깐 쉬어갈게요,Taking a quick break
 DRIVE_LOAD_BUBBLE,짐 싣는 중,Loading up
 DRIVE_FLAT_BUBBLE,타이어 바꾸는 중,Changing a tire
-DRIVE_POWER,배송력 %s,Delivery power %s
+DRIVE_HOURLY,시간당 +%s원,+₩%s per hour
+DRIVE_MULT,×%s배,×%s
+DRIVE_SPEED_HUD,속도 ×%s,Speed ×%s
 NPC_OFFICE,사무실 실장,Office manager
 OFFICE_TRUCK_LINE,%s  +%d · 시간당 %s원,%s  +%d · ₩%s/h
 OFFICE_NO_HELPER,아직 보조 트럭이 없어요,No extra trucks yet
@@ -730,9 +732,11 @@ DRIVE_NEXT_ENHANCE,다음 강화 +%d → +%d · %s원 중 %s원,Next upgrade +%d
 DRIVE_NEXT_READY,다음 강화 +%d → +%d · 강화 가능!,Next upgrade +%d → +%d · Ready!
 DRIVE_NEXT_SPARE,다음 강화 +%d → +%d · 스페어 필요,Next upgrade +%d → +%d · Spare engine needed
 DRIVE_HOOK_UP,+%d → +%d,+%d → +%d
-POWER_UP,배송력 %s ▲ +%s,Delivery power %s ▲ +%s
-POWER_DOWN,배송력 %s ▼ −%s,Delivery power %s ▼ −%s
-POWER_TIMES,처음보다 ×%s배,×%s since day one
+MULT_CHANGE,×%s배 → ×%s배,×%s → ×%s
+HOURLY_UP,시간당 %s원 ▲ +%s원,₩%s per hour ▲ +₩%s
+HOURLY_DOWN,시간당 %s원 ▼ −%s원,₩%s per hour ▼ −₩%s
+GARAGE_TIMES,처음보다 ×%s배 → ×%s배,×%s → ×%s since day one
+GARAGE_TIMES_MAX,처음보다 ×%s배,×%s since day one
 DRIVE_TIER,+%d 달성,+%d reached
 DRIVE_OVERTAKE,%s 추월! %d위,Passed %s! Now #%d
 DRIVE_HOOK_KEEP,그대로 +%d,Still +%d

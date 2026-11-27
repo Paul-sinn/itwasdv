@@ -47,7 +47,7 @@ var _speed: Label
 var _speed_next: Label           ## 오르는 쪽 (강조색). 최고 단계면 숨김
 var _gain: Label                 ## U12 "시간당 수익 +5.3%" (성공했을 때)
 var _income: Label
-var times_label: Label           ## v11 U47 "처음보다 ×37.2배" (배송력 줄 아래)
+var times_label: Label           ## v11 U47 "처음보다 ×37.2배" (시간당 줄 아래)
 var _chances: Label
 var _danger: Label
 var _danger_note: Label          ## "퍼지면 스페어 엔진 1개를 써서 +15로"
@@ -246,13 +246,13 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 		if b.power_gain[k] != b.power_gain[k - 1]:
 			_bar.ticks.append(k)
 	_bar.queue_redraw()   # 다음 칸 깜빡임 (보이는 동안 매 프레임)
-	var now := Power.of(b, s, truck)   # v11 U45 배송력 = Trip.hourly_net 반올림
-	times_label.text = tr("POWER_TIMES") % Power.times_num(b, s, truck)
+	var now := Power.of(b, s, truck)   # v11 U45 시간당 내 돈 = Trip.hourly_net 반올림
 	var mine := Company.hourly_net(b, s)   # "약 N분 뒤": 모든 트럭 시간당 내 돈 (직원 몫·세금 뗀 뒤)
 	premium_button.set_pressed_no_signal(s.use_premium)
 	premium_button.disabled = _busy or locked
 	if at_max:
-		_income.text = tr("GARAGE_POWER") % Fmt.count(now)
+		_income.text = tr("GARAGE_HOURLY") % Fmt.money(now)
+		times_label.text = tr("GARAGE_TIMES_MAX") % Power.times_num(b, s, truck)
 		_set_visible([_income], [_chances, _danger, _danger_note, _cost, _insure, _tries, _wait, _enhance_row, _enhance_button, to_car_button])
 	else:
 		var c := Enhance.chances_for(b, s, truck)   # 오늘 보험이 덮으면 퍼짐 0 (그만큼 실패)
@@ -260,7 +260,9 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 		var cost := Economy.enhance_cost(b, t.star, s)
 		var fee := Enhance.insure_fee(s, b, truck)
 		var block := Enhance.block_reason(s, b, truck)
-		_income.text = tr("GARAGE_POWER_NEXT") % [Fmt.count(now), Fmt.count(roundi(Trip.hourly_net_at(b, s, truck, t.star + 1)))]
+		var nxt := roundi(Trip.hourly_net_at(b, s, truck, t.star + 1))
+		_income.text = tr("GARAGE_HOURLY_NEXT") % [Fmt.money(now), Fmt.money(nxt)]   # v11 U49 예전 글로 (값은 U45 그대로)
+		times_label.text = tr("GARAGE_TIMES") % Power.times_pair(now, nxt, Power.base(b))   # U49 "처음보다 ×1.0배 → ×1.04배"
 		_chances.text = tr("GARAGE_CHANCES") % [
 			Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])]
 		danger = c["destroy"] > 0.0

@@ -188,7 +188,7 @@ var phone_seen := false      ## v11 U41 전화가 울렸거나 명함 알림이 
 var unlocks := {}            ## v11 U41 지난 프레임에 열려 있던 것 { "map", "box", "phone", "dot" } (처음 프레임은 그대로 보임, 그 뒤 새로 열리면 톡)
 var _pop_wait := {}          ## U41 새로 열렸는데 아직 화면에 안 보여 톡을 기다리는 것
 var unlock_pops: Array[String] = []   ## U41 톡 튀며 나타난 것 (확인용)
-var _power_last := -1         ## v11 U45 지난 프레임 배송력 (_power_truck의, _power_state 기준). 바뀌면 팝업
+var _power_last := -1         ## v11 U45 지난 프레임 시간당 (_power_truck의, _power_state 기준). 바뀌면 팝업
 var _power_truck := -1
 var _power_state: GameState = null
 var _rank_last := 0           ## v11 U48 지난 프레임 순위 (_rank_state·_rank_chapter 기준). 좋아지면 넘은 회사 트럭을 길에
@@ -635,7 +635,7 @@ func _process(delta: float) -> void:
 	screen.hold_quit(LongJob.active(state))
 	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state), Fmt.job_name(LongJob.job_id(state)))
 	town.set_hud(state.money, t.star, state.driver_level)
-	town.set_power(Power.of(balance, state, v))   # v11 U45 보는 트럭 배송력
+	town.set_mult(Power.times_num(balance, state, v), Power.of(balance, state, v))   # v11 U49 보는 트럭 "×N배"·시간당
 	_watch_power()
 	_watch_rank()
 	var nb := Enhance.block_reason(state, balance, v)   # v11 U39 보는 트럭의 다음 강화 (비용 + 보험료, 막힌 까닭은 계산 쪽 그대로)
@@ -1462,13 +1462,13 @@ func _open_ending(k := 0) -> void:
 		screen.enter_full()
 
 
-## v11 U45 배송력 팝업: 보는 트럭 (가게면 고른 트럭)의 배송력이 지난 프레임과 다르면 town.show_power (같은 트럭·같은 저장일 때만,
+## v11 U45 ×배 팝업: 보는 트럭 (가게면 고른 트럭)의 시간당이 지난 프레임과 다르면 town.show_power (같은 트럭·같은 저장일 때만,
 ## 트럭을 바꾸거나 새 게임·불러오기면 값만 받음). 강화·세팅·능력치·업그레이드 등 무엇으로 바뀌었든 Trip.hourly_net 그대로. 작은 창은 값만 따라감
 func _watch_power() -> void:
 	var i: int = panel.truck if view == View.SHOP else town.view_truck
 	var now := Power.of(balance, state, i)
 	if i == _power_truck and state == _power_state and now != _power_last and is_full():
-		town.show_power(_power_last, now, tr("POWER_TIMES") % Power.times_num(balance, state, i))
+		town.show_power(_power_last, now, Power.base(balance))
 	_power_truck = i
 	_power_state = state
 	_power_last = now
@@ -1681,7 +1681,7 @@ func _on_enhance_pressed() -> void:
 			if i == TRUCK:   # 구석 줄 "+N"은 내 트럭 단계
 				town.pop_star()
 			town.pend_speed_pop(i)   # v11 U12: 운전 화면으로 돌아오면 배수 글자가 한 번 튐
-			town.pend_hook(i, star_before, t.star)   # v11 U40 트럭 위 "+3 → +4" (오른 배송력은 U45 팝업이 바로)
+			town.pend_hook(i, star_before, t.star)   # v11 U40 트럭 위 "+3 → +4" (오른 시간당은 U45 팝업이 바로)
 			if Power.tier(t.star) > Power.tier(best_before):   # v11 U46 구간을 처음 넘음 → 운전 화면에서 번쩍 + "+10 달성"
 				town.pend_tier(i, t.star)
 			town.trucks[i].flash(Feel.FLASH_DURATION)

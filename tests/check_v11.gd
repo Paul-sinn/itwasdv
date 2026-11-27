@@ -220,7 +220,7 @@ func _speed_fit(bad: Array, k: int) -> void:
 		var canvas: Rect2 = m.canvas_rect
 		var speed: Rect2 = t._speed_label.get_global_rect()
 		var money: Rect2 = t._money_label.get_global_rect()
-		if t._speed_label.text != tr("DRIVE_SPEED") % Road.mult_text(mm) or not Rect2(canvas.position, canvas.size / 2.0).encloses(speed) or speed.intersects(money):
+		if t._speed_label.text != tr("DRIVE_SPEED_HUD") % Road.mult_text(mm) or not Rect2(canvas.position, canvas.size / 2.0).encloses(speed) or speed.intersects(money):
 			bad.append("작은 창 %d배 배수 '%s' %s가 왼쪽 위 밖이거나 돈 %s과 겹침 (캔버스 %s)" % [k, t._speed_label.text, speed, money, canvas])
 	m.set_process(true)
 	await _frames(2)

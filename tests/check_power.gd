@@ -1,14 +1,16 @@
 ## v11 다듬기 3 "강해진 것이 눈에 보이게" 완료 기준 (docs/PROTOTYPE_V11.md "다듬기 3"). 진짜 게임 화면(main.tscn)에 진짜 클릭.
 ## 값은 계산 쪽 함수 그대로 비교 (Trip.hourly_net·hourly_net_at, GameState.new_game)
-## ① U45 배송력 글: 큰 운전 화면 왼쪽 위 "배송력 N" = 보는 트럭 Trip.hourly_net 반올림, 정비소 [강화] "배송력 N → M" (M = hourly_net_at 다음 단계), 최고 단계 "배송력 N"
-## ② 정비소 [강화] 성공 (진짜 클릭) → 가게 화면 가운데 위(왼쪽 그림 가운데) "배송력 N ▲ +차이" 금색, 숫자가 드르륵 올라감 (보이는 값이 늘기만 하고 끝 = 새 값),
-##    POWER_SECONDS 뒤 사라짐. 운전 화면으로 돌아오면 트럭 위 "+3 → +4"만 (시간당 줄 없음)
+## (U49: "배송력"이라는 말은 버림. 시간당 = 보는 트럭 Trip.hourly_net 반올림, ×N배 = 시간당 ÷ 새 게임 내 트럭 시간당 (GameState.new_game))
+## ① U49 큰 운전 화면 왼쪽 위 "+N" 아래 "×N배" (금색, "+N" 다음으로 크게), 그 아래 "시간당 +N원", 속도 배수는 "속도 ×N".
+##    정비소 [강화] "시간당 N원 → 성공하면 M원" (M = hourly_net_at 다음 단계) + "처음보다 ×a배 → ×b배" (초반 한 단계도 오른 게 보이게), 최고 단계는 한 값
+## ② 정비소 [강화] 성공 (진짜 클릭) → 가게 화면 가운데 위(왼쪽 그림 가운데) 큰 줄 "×a배 → ×b배" 금색 + 아래 줄 "시간당 N원 ▲ +차이원",
+##    값이 드르륵 올라감 (보이는 값이 늘기만 하고 끝 = 새 값), 두 줄 다 U45 팝업(20)보다 작지 않음, POWER_SECONDS 뒤 사라짐. 운전 화면 트럭 위는 "+3 → +4"만
 ## ③ 운전 화면에서 무엇으로든 오름 → 위 버튼 줄 아래 가운데, 왼쪽 위 판·알림과 안 겹침
-## ④ 내려감 → 회색 "배송력 N ▼ −차이", 드르륵 없음 (첫 프레임부터 끝 값)
+## ④ 내려감 → 두 줄 다 회색 "×b배 → ×a배" / "시간당 N원 ▼ −차이원", 드르륵 없음 (첫 프레임부터 끝 값)
 ## ⑤ 움직임 줄이기 → 오를 때도 첫 프레임부터 끝 값
-## ⑥ 트럭 탭을 바꾸면 그 트럭 배송력 (팝업 없음), 작은 창에서 바뀐 것은 팝업 없음 (큰 화면으로 와도)
-## ⑦ U47 "처음보다 ×N배" = 지금 배송력 ÷ 새 게임 내 트럭 배송력, 소수 한 자리·100배부터 정수, 팝업 아래 줄·정비소 [강화] 줄
-## ⑧ en 글에 한글·키 없음
+## ⑥ 트럭 탭을 바꾸면 그 트럭 ×배·시간당 (팝업 없음), 작은 창에서 바뀐 것은 팝업 없음 (큰 화면으로 와도)
+## ⑦ U47 ×N배 = 2배 미만 소수 두 자리 (U49 rec49: 한 자리면 ×1.00 → ×1.04가 그대로 보임)·그 위 한 자리·100배부터 정수, 왼쪽 위·정비소 [강화] 줄
+## ⑧ en 글에 한글·키·"power" 없음, strings.csv에 "배송력" 글·키 없음
 ## ⑨ U46 구간 (+5·+10·+15·+18·+20·+25)마다 옆모습 겹 (둘레 빛 +10, 잔상 +18, 불티 +20, 무지개 +25가 돎, 달리면 김 +5·불꽃 +15), 색 = 구간 색,
 ##    트럭 탭 글자 색 = 구간 색, 작은 창 뒷모습 겹, 가게에서 구간을 처음 넘으면 운전 화면에 "+10 달성" + 번쩍 (다시 넘으면 없음, 움직임 줄이기면 글만)
 ## ⑩ U48 길 라이벌 트럭 = 순위표 내 바로 위 회사 (1위면 바로 아래): 이름·로고 (Feel.CHAPTER_RIVAL_LOGOS)·빠르기 = 우리 배수 × 매출 비율 (0.6~1.6),
@@ -66,21 +68,21 @@ func _run() -> void:
 	Engine.time_scale = 0.0   # 배송으로 돈·값이 바뀌지 않게 (팝업 시간은 진짜 초)
 
 	await _text()
-	_report("① U45 (U47 새 게임 = ×1.0배) 왼쪽 위 '배송력 N' = 보는 트럭 Trip.hourly_net 반올림, 정비소 '배송력 N → M' (다음 단계 hourly_net_at), 최고 단계 '배송력 N'")
+	_report("① U49 (새 게임 = ×1.0배) 왼쪽 위 '×N배' (금색, +N 다음 크기)·'시간당 +N원'·'속도 ×N', 정비소 '시간당 N원 → 성공하면 M원' + '처음보다 ×a배 → ×b배' (+0도 오른 게 보임), 최고 단계 한 값")
 	await _shop_up()
-	_report("② 정비소 [강화] 성공 → 가게 왼쪽 그림 가운데 위 '배송력 N ▲ +차이' 금색·드르륵, 몇 초 뒤 사라짐, 운전 화면 트럭 위는 '+3 → +4'만")
+	_report("② 정비소 [강화] 성공 → 가게 왼쪽 그림 가운데 위 '×a배 → ×b배' 금색 + '시간당 N원 ▲ +차이원'·드르륵 (두 줄 다 20 이상), 몇 초 뒤 사라짐, 운전 화면 트럭 위는 '+3 → +4'만")
 	await _drive_up()
 	_report("③ 운전 화면에서 오름 → 위 가운데, 왼쪽 위 판·알림과 안 겹침")
 	await _down()
-	_report("④ 내려감 → 회색 '▼ −차이', 드르륵 없음")
+	_report("④ 내려감 → 두 줄 다 회색 '×b배 → ×a배' / '▼ −차이', 드르륵 없음")
 	await _calm()
 	_report("⑤ 움직임 줄이기 → 오를 때도 바로 끝 값")
 	await _quiet()
-	_report("⑥ 트럭 탭 바꾸기·작은 창에서 바뀐 것은 팝업 없음, 탭을 바꾸면 그 트럭 배송력")
+	_report("⑥ 트럭 탭 바꾸기·작은 창에서 바뀐 것은 팝업 없음, 탭을 바꾸면 그 트럭 ×배·시간당")
 	await _times()
-	_report("⑦ U47 '처음보다 ×N배' = 배송력 ÷ 새 게임 내 트럭 배송력 (소수 한 자리, 100배부터 정수), 팝업 아래·정비소 [강화]")
+	_report("⑦ U47 ×N배 = 시간당 ÷ 새 게임 내 트럭 시간당 (2배 미만 두 자리·그 위 한 자리·100배부터 정수), 왼쪽 위·정비소 [강화]")
 	await _en()
-	_report("⑧ en 글에 한글·키 없음")
+	_report("⑧ en 글에 한글·키·power 없음, strings.csv에 '배송력' 없음")
 	await _aura()
 	_report("⑨ U46 구간마다 옆모습·뒷모습 겹·색, 탭 글자 색, 처음 넘으면 '+10 달성' + 번쩍 (한 번만, 움직임 줄이기면 글만)")
 	await _rivals()
@@ -103,10 +105,30 @@ func _clear() -> void:
 	m.town._apply_visibility()
 
 
-func _times_want(i := 0) -> String:
-	var base := roundi(Trip.hourly_net(m.balance, GameState.new_game(), 0))
-	var r := float(_power(i)) / float(base)
-	return "처음보다 ×%s배" % ("%d" % roundi(r) if r >= 100.0 else "%.1f" % r)
+## U49 기대 글 (값은 계산 함수, 글 형식은 지시서대로 여기서 따로 맞춤)
+func _base() -> int:
+	return roundi(Trip.hourly_net(m.balance, GameState.new_game(), 0))
+
+
+## 시간당 v → 처음보다 배수 글 (100배부터 정수, 2배 미만은 소수 두 자리, 그 사이 한 자리. digits = 2면 두 자리)
+func _x(v: int, digits := 0) -> String:
+	var r := float(v) / float(_base())
+	return "%d" % roundi(r) if r >= 100.0 else ("%.2f" if digits == 2 or r < 2.0 else "%.1f") % r
+
+
+## "×a배 → ×b배" (같아 보이면 둘 다 두 자리)
+func _pair(a: int, b: int) -> String:
+	var d := 2 if _x(a) == _x(b) and a != b and float(b) / float(_base()) < 100.0 else 0
+	return "×%s배 → ×%s배" % [_x(a, d), _x(b, d)]
+
+
+## 팝업 두 줄 (다 올라간 뒤)
+func _pop_want(old: int, new: int) -> String:
+	return _pair(old, new) + "\n" + ("시간당 %s원 ▲ +%s원" if new > old else "시간당 %s원 ▼ −%s원") % [Fmt.money(new), Fmt.money(absi(new - old))]
+
+
+func _pop_text() -> String:
+	return m.town.mult_pop.text + "\n" + m.town.hourly_pop.text
 
 
 # ---------------- ① ----------------
@@ -117,18 +139,34 @@ func _text() -> void:
 	var t = s.truck(0)
 	var town = m.town
 	await _drive()
-	_check(t.star == 0 and _times_want() == "처음보다 ×1.0배", "U47 새 게임 +0인데 '%s'" % _times_want())   # 처음 상태 = 새 게임
+	_check(t.star == 0 and _x(_power()) == "1.00", "새 게임 +0인데 ×%s" % _x(_power()))   # 처음 상태 = 새 게임
 	t.star = 3
 	await _frames(2)
-	_check(town._hourly_label.is_visible_in_tree() and town._hourly_label.text == "배송력 %s" % Fmt.count(_power()),
-			"운전 화면 '%s' (기대 '배송력 %s')" % [town._hourly_label.text, Fmt.count(_power())])
+	var hud := [town._mult_label.text, town._hourly_label.text, town._speed_label.text]
+	var fs := func(l: Label) -> int: return l.get_theme_font_size("font_size")
+	_check(town._mult_label.is_visible_in_tree() and hud[0] == "×%s배" % _x(_power()) and hud[1] == "시간당 +%s원" % Fmt.money(_power()) and hud[2].begins_with("속도 ×")
+			and town._mult_label.get_global_rect().position.y >= town._hud.get_global_rect().end.y - 1.0
+			and town._hourly_label.get_global_rect().position.y >= town._mult_label.get_global_rect().end.y - 1.0
+			and fs.call(town._mult_label) > fs.call(town._money_label) and fs.call(town._mult_label) < fs.call(town._star_label)
+			and town._mult_label.get_theme_color("font_color") == Feel.COLOR_STAR,
+			"운전 화면 왼쪽 위 %s (기대 '×%s배', '시간당 +%s원', '속도 ×…'), 글 크기 +N %d ×배 %d 돈 %d" % [
+			hud, _x(_power()), Fmt.money(_power()), fs.call(town._star_label), fs.call(town._mult_label), fs.call(town._money_label)])
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
-	var want := "배송력 %s → %s" % [Fmt.count(_power()), Fmt.count(roundi(Trip.hourly_net_at(b, s, 0, 4)))]
-	_check(m.panel.engine._income.text == want, "정비소 '%s' (기대 '%s')" % [m.panel.engine._income.text, want])
+	var nxt := roundi(Trip.hourly_net_at(b, s, 0, 4))
+	var want := ["시간당 %s원 → 성공하면 %s원" % [Fmt.money(_power()), Fmt.money(nxt)], "처음보다 " + _pair(_power(), nxt)]
+	var got := [m.panel.engine._income.text, m.panel.engine.times_label.text]
+	_check(got == want, "정비소 %s (기대 %s)" % [got, want])
+	t.star = 0   # 초반 한 단계 (×1.00 → ×1.04쯤): 2배 미만은 두 자리라 오른 게 보임
+	await _frames(2)
+	var first: String = m.panel.engine.times_label.text
+	_check(first == "처음보다 " + _pair(_power(), roundi(Trip.hourly_net_at(b, s, 0, 1))) and first.get_slice(" → ", 0).trim_prefix("처음보다 ") != first.get_slice(" → ", 1),
+			"+0 정비소 '%s' (오른 게 보여야)" % first)
 	t.star = b.max_star
 	await _frames(2)
-	_check(m.panel.engine._income.text == "배송력 %s" % Fmt.count(_power()), "최고 단계 정비소 '%s'" % m.panel.engine._income.text)
+	got = [m.panel.engine._income.text, m.panel.engine.times_label.text]
+	want = ["시간당 %s원" % Fmt.money(_power()), "처음보다 ×%s배" % _x(_power())]
+	_check(got == want, "최고 단계 정비소 %s (기대 %s)" % [got, want])
 	t.star = 3
 	await _drive()
 	_clear()
@@ -156,26 +194,29 @@ func _shop_up() -> void:
 	var seen: Array[int] = []   # 팝업이 뜬 뒤 드르륵 동안 보인 값 (강화 결과 연출과 같이 돔)
 	var waited := 0
 	while waited < 2000 and (seen.is_empty() or town._power_t < Feel.POWER_ROLL_SECONDS):
-		if town.power_pop.visible and town.powers_shown.size() > n0:
+		if town.mult_pop.visible and town.powers_shown.size() > n0:
 			seen.append(town._power_value())
 		await process_frame
 		waited += 1
 	await _until_done()
 	await _frames(1)
 	var new := _power()
-	var want := "배송력 %s ▲ +%s" % [Fmt.count(new), Fmt.count(new - old)]
+	var want := _pop_want(old, new)
 	var rolled: bool = seen.size() >= 3 and seen[0] < new and range(1, seen.size()).all(func(k): return seen[k] >= seen[k - 1])
 	_check(t.star == 4 and town.powers_shown.size() == n0 + 1 and town.powers_shown.back() == want, "팝업 글 %s (기대 '%s', +%d)" % [town.powers_shown.slice(n0), want, t.star])
-	_check(rolled and seen.back() == new and town.power_pop.text == want, "드르륵: 본 값 %d개 %s…%s, 끝 '%s'" % [seen.size(), seen.slice(0, 3), seen.slice(-2), town.power_pop.text])
-	var pr: Rect2 = town.power_pop.get_global_rect()
+	_check(rolled and seen.back() == new and _pop_text() == want, "드르륵: 본 값 %d개 %s…%s, 끝 '%s'" % [seen.size(), seen.slice(0, 3), seen.slice(-2), _pop_text()])
+	var least := roundi(20 * town.text_scale)   # U45 팝업 글 20보다 작아지지 않게
+	_check(town.mult_pop.get_theme_font_size("font_size") >= least and town.hourly_pop.get_theme_font_size("font_size") >= least,
+			"팝업 글 크기 %d / %d (기대 %d 이상)" % [town.mult_pop.get_theme_font_size("font_size"), town.hourly_pop.get_theme_font_size("font_size"), least])
+	var pr: Rect2 = town.mult_pop.get_global_rect()
 	var left := Rect2(m.canvas_rect.position, Vector2(m.canvas_rect.size.x / 2.0, m.canvas_rect.size.y))
-	_check(m.view == m.View.SHOP and town.power_pop.is_visible_in_tree() and town.power_pop.get_theme_color("font_color") == Feel.COLOR_STAR
+	_check(m.view == m.View.SHOP and town.mult_pop.is_visible_in_tree() and town.mult_pop.get_theme_color("font_color") == Feel.COLOR_STAR
 			and left.encloses(pr) and absf(pr.get_center().x - left.get_center().x) <= 2.0 and pr.position.y >= m.back_button.get_global_rect().end.y - 1.0,
-			"가게 팝업 자리 %s (왼쪽 절반 %s) 색 %s" % [pr, left, town.power_pop.get_theme_color("font_color")])
-	_check(town.power_times.is_visible_in_tree() and town.power_times.get_global_rect().position.y >= pr.end.y - 1.0, "팝업 아래 ×배 줄 %s" % town.power_times.get_global_rect())
+			"가게 팝업 자리 %s (왼쪽 절반 %s) 색 %s" % [pr, left, town.mult_pop.get_theme_color("font_color")])
+	_check(town.hourly_pop.is_visible_in_tree() and town.hourly_pop.get_global_rect().position.y >= pr.end.y - 1.0, "팝업 아래 시간당 줄 %s" % town.hourly_pop.get_global_rect())
 	await create_timer(Feel.POWER_SECONDS - Feel.POWER_ROLL_SECONDS + 0.3, true, false, true).timeout
 	await _frames(1)
-	_check(not town.power_pop.is_visible_in_tree() and not town.power_times.is_visible_in_tree(), "%s초 뒤에도 남음" % Feel.POWER_SECONDS)
+	_check(not town.mult_pop.is_visible_in_tree() and not town.hourly_pop.is_visible_in_tree(), "%s초 뒤에도 남음" % Feel.POWER_SECONDS)
 	await _drive()
 	_check(town.hooks_shown.back() == "+3 → +4", "트럭 위 '%s' (기대 '+3 → +4'만)" % town.hooks_shown.back())
 	town._hook_left = 0.0
@@ -189,12 +230,12 @@ func _drive_up() -> void:
 	var t = m.state.truck(0)
 	town.notify("알림 확인용 한 줄입니다 조금 길게", true)
 	var old := _power()
-	t.star += 1   # 무엇으로 올랐든 (세팅·능력치·업그레이드도 같은 길: 배송력 값만 봄)
+	t.star += 1   # 무엇으로 올랐든 (세팅·능력치·업그레이드도 같은 길: 시간당 값만 봄)
 	await _frames(2)
-	var want := "배송력 %s ▲ +%s" % [Fmt.count(_power()), Fmt.count(_power() - old)]
-	var pr: Rect2 = town.power_pop.get_global_rect().merge(town.power_times.get_global_rect())
+	var want := _pop_want(old, _power())
+	var pr: Rect2 = town.mult_pop.get_global_rect().merge(town.hourly_pop.get_global_rect())
 	var top: float = m.settings_button.get_global_rect().end.y
-	_check(m.view == m.View.DRIVE and town.power_pop.is_visible_in_tree() and town.powers_shown.back() == want, "운전 화면 팝업 '%s' (기대 '%s')" % [town.powers_shown.back(), want])
+	_check(m.view == m.View.DRIVE and town.mult_pop.is_visible_in_tree() and town.powers_shown.back() == want, "운전 화면 팝업 '%s' (기대 '%s')" % [town.powers_shown.back(), want])
 	_check(m.canvas_rect.encloses(pr) and absf(pr.get_center().x - m.canvas_rect.get_center().x) <= 2.0 and pr.position.y >= top - 1.0
 			and not pr.intersects(town.hud_plate.get_global_rect()) and not (town._notice.visible and pr.intersects(town._notice.get_global_rect())),
 			"자리 %s 캔버스 %s 위 줄 %s 판 %s 알림 %s" % [pr, m.canvas_rect, top, town.hud_plate.get_global_rect(), town._notice.get_global_rect()])
@@ -211,10 +252,10 @@ func _down() -> void:
 	t.star -= 2
 	await _frames(1)
 	await _frames(1)
-	var want := "배송력 %s ▼ −%s" % [Fmt.count(_power()), Fmt.count(old - _power())]
-	_check(town.power_pop.is_visible_in_tree() and town.power_pop.text == want and town.powers_shown.back() == want
-			and town.power_pop.get_theme_color("font_color") == Feel.COLOR_POWER_DOWN,
-			"내려감 '%s' (기대 '%s') 색 %s" % [town.power_pop.text, want, town.power_pop.get_theme_color("font_color")])
+	var want := _pop_want(old, _power())
+	_check(town.mult_pop.is_visible_in_tree() and _pop_text() == want and town.powers_shown.back() == want
+			and town.mult_pop.get_theme_color("font_color") == Feel.COLOR_POWER_DOWN and town.hourly_pop.get_theme_color("font_color") == Feel.COLOR_POWER_DOWN,
+			"내려감 '%s' (기대 '%s') 색 %s" % [_pop_text(), want, town.mult_pop.get_theme_color("font_color")])
 	_clear()
 
 
@@ -228,8 +269,8 @@ func _calm() -> void:
 	t.star += 2
 	await _frames(1)
 	await _frames(1)
-	var want := "배송력 %s ▲ +%s" % [Fmt.count(_power()), Fmt.count(_power() - old)]
-	_check(town.power_pop.is_visible_in_tree() and town.power_pop.text == want, "움직임 줄이기 첫 프레임 '%s' (기대 '%s')" % [town.power_pop.text, want])
+	var want := _pop_want(old, _power())
+	_check(town.mult_pop.is_visible_in_tree() and _pop_text() == want, "움직임 줄이기 첫 프레임 '%s' (기대 '%s')" % [_pop_text(), want])
 	Prefs.set_value("ui/reduce_motion", false)
 	_clear()
 
@@ -247,8 +288,9 @@ func _quiet() -> void:
 	var n: int = town.powers_shown.size()
 	await _click_held(town.truck_tabs[1].get_global_rect().get_center())
 	await _frames(3)
-	_check(town.view_truck == 1 and town._hourly_label.text == "배송력 %s" % Fmt.count(_power(1)) and _power(1) != _power(0) and town.powers_shown.size() == n,
-			"2호차 탭: '%s' (기대 '배송력 %s', 내 트럭 %s), 팝업 %s" % [town._hourly_label.text, Fmt.count(_power(1)), Fmt.count(_power(0)), town.powers_shown.slice(n)])
+	_check(town.view_truck == 1 and town._mult_label.text == "×%s배" % _x(_power(1)) and town._hourly_label.text == "시간당 +%s원" % Fmt.money(_power(1))
+			and _power(1) != _power(0) and town.powers_shown.size() == n,
+			"2호차 탭: '%s' '%s' (기대 ×%s배, 내 트럭 ×%s배), 팝업 %s" % [town._mult_label.text, town._hourly_label.text, _x(_power(1)), _x(_power(0)), town.powers_shown.slice(n)])
 	await _click_held(town.truck_tabs[0].get_global_rect().get_center())
 	await _frames(3)
 	await Walk.to_small(self, m)
@@ -256,7 +298,7 @@ func _quiet() -> void:
 	await _frames(3)
 	await _drive()
 	await _frames(2)
-	_check(town.powers_shown.size() == n and not town.power_pop.is_visible_in_tree(), "작은 창에서 오른 것이 팝업 %s" % [town.powers_shown.slice(n)])
+	_check(town.powers_shown.size() == n and not town.mult_pop.is_visible_in_tree(), "작은 창에서 오른 것이 팝업 %s" % [town.powers_shown.slice(n)])
 
 
 # ---------------- ⑦ U47 ----------------
@@ -266,28 +308,33 @@ func _times() -> void:
 	var b = m.balance
 	var t = s.truck(0)
 	var town = m.town
-	var base := roundi(Trip.hourly_net(b, GameState.new_game(), 0))
-	_check(Power.base(b) == base and base > 0, "처음 배송력 %d (기대 %d)" % [Power.base(b), base])
+	var base := _base()
+	_check(Power.base(b) == base and base > 0, "처음 시간당 %d (기대 %d)" % [Power.base(b), base])
 	var hundred := -1   # 100배를 넘는 첫 단계 (정수 표기 확인용)
+	var two := -1       # 2배를 넘는 첫 단계 (한 자리 표기)
 	for k in b.max_star + 1:
 		t.star = k
+		if two < 0 and float(_power()) / float(base) >= 2.0:
+			two = k
 		if float(_power()) / float(base) >= 100.0:
 			hundred = k
 			break
-	for k: int in ([0, 7] + ([hundred] if hundred >= 0 else [])):
+	_check(two >= 0, "최고 단계까지 2배를 안 넘음")   # 이때 저장 (대리점·2호차)은 +0부터 2배 넘을 수 있음. 2배 미만 두 자리는 ① 새 게임에서
+	for k: int in ([0, 7, two] + ([hundred] if hundred >= 0 else [])):
 		t.star = k
 		await _frames(2)
-		var want := _times_want()
-		_check(town.power_times.text == want or not town.power_times.visible, "+%d 팝업 아래 '%s' (기대 '%s')" % [k, town.power_times.text, want])
+		var digits: int = town._mult_label.text.get_slice(".", 1).length() - 1 if town._mult_label.text.contains(".") else 0   # "×1.04배" → 2
+		_check(town._mult_label.text == "×%s배" % _x(_power()) and digits == (2 if k < two else 1), "+%d 왼쪽 위 '%s' (기대 '×%s배')" % [k, town._mult_label.text, _x(_power())])
 		await Walk.open_tab(self, m, "car_center", "enhance")
 		await _frames(2)
+		var want := "처음보다 " + (_pair(_power(), roundi(Trip.hourly_net_at(b, s, 0, k + 1))) if k < b.max_star else "×%s배" % _x(_power()))
 		_check(m.panel.engine.times_label.is_visible_in_tree() and m.panel.engine.times_label.text == want, "+%d 정비소 '%s' (기대 '%s')" % [k, m.panel.engine.times_label.text, want])
 		await _drive()
 		_clear()
 	if hundred < 0:
 		print("    [참고] 최고 단계까지 100배를 안 넘어 정수 표기는 못 봄")
 	else:
-		_check(not _times_want().contains("."), "100배 넘는데 소수 '%s'" % _times_want())
+		_check(not _x(_power()).contains("."), "100배 넘는데 소수 '%s'" % _x(_power()))
 	t.star = 0
 	await _frames(2)
 	_clear()
@@ -301,15 +348,18 @@ func _en() -> void:
 	var t = m.state.truck(0)
 	t.star += 1
 	await _frames(2)
-	var texts: Array = [town._hourly_label.text, town.power_pop.text, town.power_times.text]
+	var texts: Array = [town._mult_label.text, town._hourly_label.text, town._speed_label.text, town.mult_pop.text, town.hourly_pop.text]
 	t.star -= 1
 	await _frames(2)
-	texts.append(town.power_pop.text)
+	texts.append_array([town.mult_pop.text, town.hourly_pop.text])
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
 	texts.append_array([m.panel.engine._income.text, m.panel.engine.times_label.text])
 	print("    en: %s" % [texts])
-	_check(texts.all(func(x): return x != "" and not _hangul.search(x) and not x.begins_with("POWER_") and not x.contains("_POWER")), "en %s" % [texts])
+	var key := RegEx.create_from_string("[A-Z]+_[A-Z_]+")
+	_check(texts.all(func(x): return x != "" and not _hangul.search(x) and not key.search(x) and not x.to_lower().contains("power")), "en %s" % [texts])
+	var csv := FileAccess.get_file_as_string("res://locale/strings.csv")   # U49 "배송력"은 글 파일 어디에도 없음 (ko·en·키)
+	_check(csv.contains("DRIVE_MULT") and not csv.contains("배송력") and not csv.contains("POWER") and not csv.to_lower().contains("delivery power"), "strings.csv에 배송력 글이 남음")
 	TranslationServer.set_locale("ko")
 	await _drive()
 	_clear()

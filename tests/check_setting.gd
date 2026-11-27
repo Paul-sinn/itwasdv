@@ -277,10 +277,10 @@ func _run() -> void:
 	var c := Enhance.chances_for(b, m.state, 0)
 	var plain := GameState.new_game()   # 같은 단계, 세팅·능력치 없음
 	plain.truck(0).star = t.star
-	var hourly := Trip.hourly_net(b, m.state, 0)   # v11 U45 배송력
+	var hourly := Trip.hourly_net(b, m.state, 0)   # v11 U45 시간당
 	_report(p.engine._danger.text == tr("GARAGE_DANGER") % Fmt.percent(c["destroy"]) and c["destroy"] < Enhance.chances(b, 20)["destroy"]
 			and p.engine._chances.text == tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])]
-			and p.engine._income.text.begins_with(tr("GARAGE_POWER") % Fmt.count(roundi(hourly))) and hourly != Trip.hourly_net(b, plain, 0),
+			and p.engine._income.text.begins_with(tr("GARAGE_HOURLY") % Fmt.money(roundi(hourly))) and hourly != Trip.hourly_net(b, plain, 0),
 			"⑨ 강화 칸 '%s' / '%s' (엔진만이면 퍼짐 %s), '%s' (세팅 없으면 시간당 %s원)" % [
 			p.engine._danger.text, p.engine._chances.text, Fmt.percent(Enhance.chances(b, 20)["destroy"]), p.engine._income.text, Fmt.count(roundi(Trip.hourly_net(b, plain, 0)))])
 	await _close(m)

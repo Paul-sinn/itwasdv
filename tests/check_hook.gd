@@ -4,7 +4,7 @@
 ## ② 돈이 차면 "강화 가능!"·막대·글자 금색·깜빡 (움직임 줄이기면 색만), 스페어가 없어 막히면 "스페어 필요", 최고 단계면 줄 숨김 (기름값 줄이 그 자리로)
 ## ③ 줄 사람 클릭 → 정비소 [강화] 탭 (처음이면 사장 설명 묶음부터, 그다음엔 잡담 없이 메뉴 판) → [강화]까지 클릭 2번
 ## ④ 2호차 탭이면 2호차의 다음 강화 (글·비용), 줄 클릭 → 정비소 2호차
-## ⑤ 강화 성공 → 운전 화면으로 돌아오면 트럭 위 "+0 → +1" + 치고 나감, 3초 뒤 사라짐 (U45: "시간당 +N원" 줄은 배송력 팝업으로 → check_power).
+## ⑤ 강화 성공 → 운전 화면으로 돌아오면 트럭 위 "+0 → +1" + 치고 나감, 3초 뒤 사라짐 (U45: "시간당 +N원" 줄은 ×배 팝업으로 → check_power).
 ##    가게에서 두 번 성공이면 "+0 → +2", 실패(유지)는 "그대로 +N"만 (가속 없음), 퍼짐은 글자 없음, 움직임 줄이기면 글만
 ## ⑥ en 글에 한글·키 없음
 ## U41 고른 것 (1~7) + U42:
@@ -334,7 +334,7 @@ func _u42() -> void:
 	var money_h: float = town._money_label.get_theme_font_size("font_size")
 	var speed_h: float = town._speed_label.get_theme_font_size("font_size")
 	var plate: Rect2 = town.hud_plate.get_global_rect()
-	var inside: bool = [town._hud, town._hourly_label, town._speed_label, town.next_line].all(func(c): return not c.visible or plate.encloses(c.get_global_rect()))
+	var inside: bool = [town._hud, town._mult_label, town._hourly_label, town._speed_label, town.next_line].all(func(c): return not c.visible or plate.encloses(c.get_global_rect()))
 	_check(star_h >= speed_h * 1.8 and money_h > speed_h and star_h > money_h and town.hud_plate.is_visible_in_tree() and inside,
 			"글 크기 +N %s 돈 %s 배수 %s, 판 %s 감쌈 %s" % [star_h, money_h, speed_h, plate, inside])
 	# 줄 → 판이 바로, 잡담 그대로 → [강화] → [뒤로] 한 번 → 운전 화면
@@ -465,7 +465,7 @@ func _hook() -> void:
 	t.star = 2
 	s.money = 1000000000000
 	await _frames(2)
-	# 성공 한 번 (U45: 아래 "시간당 +N원 (+N%)" 줄은 배송력 팝업으로 바뀜 → check_power)
+	# 성공 한 번 (U45: 아래 "시간당 +N원 (+N%)" 줄은 ×배 팝업으로 바뀜 → check_power)
 	await _enhance(Enhance.Result.SUCCESS)
 	_check(not town._hook_top.is_visible_in_tree(), "가게에서 트럭 위 글자가 보임")
 	Engine.time_scale = 1.0   # 글자 시간은 진짜 초 (time_scale 0이면 town이 delta 0을 받음)

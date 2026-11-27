@@ -487,10 +487,10 @@ var next_line: NextLine       ## v11 U39 큰 운전 화면 "다음 강화" 줄 (
 var _next_on := false         ## U39 줄을 보일 때 (최고 단계면 숨김)
 var hooks_shown: Array[String] = []   ## v11 U40 지금까지 띄운 강화 뒤 트럭 위 글자 ("+3 → +4", "그대로 +3") (확인용)
 var _hook := {}               ## U40 가게에서 강화한 결과 (운전 화면이 뜰 때 보여 줌) { truck, from, to } (빈 것 = 없음)
-var _hook_top: Label          ## U40 트럭 위 "+3 → +4" / "그대로 +3" (U45: 아래 "시간당 +N원" 줄은 배송력 팝업으로 바뀜)
-var power_pop: Label          ## v11 U45 화면 가운데 위 "배송력 1,030,000 ▲ +42,000" (오르면 숫자가 드르륵, 내려가면 회색 "▼ −N")
-var power_times: Label        ## U47 그 아래 "처음보다 ×37.2배"
-var powers_shown: Array[String] = []   ## U45 띄운 팝업 (다 올라간 뒤 글. 확인용)
+var _hook_top: Label          ## U40 트럭 위 "+3 → +4" / "그대로 +3" (U45: 아래 "시간당 +N원" 줄은 ×배 팝업으로 바뀜)
+var mult_pop: Label            ## v11 U45·U49 화면 가운데 위 큰 줄 "×7.7배 → ×8.1배" (오르면 뒤 배수가 드르륵, 내려가면 회색)
+var hourly_pop: Label          ## U49 그 아래 "시간당 115만원 ▲ +4만원" (내려가면 회색 "▼ −N")
+var powers_shown: Array[String] = []   ## U45 띄운 팝업 (다 올라간 뒤 두 줄 "큰 줄\n아래 줄". 확인용)
 var tier_label: Label         ## v11 U46 구간을 처음 넘은 뒤 그 트럭이 보이는 운전 화면에서 "+10 달성" (구간 색)
 var tiers_shown: Array[String] = []    ## U46 띄운 "+N 달성" (확인용)
 var passes_shown: Array[String] = []   ## v11 U48 띄운 "○○ 추월! N위" (같은 글 자리, 확인용)
@@ -521,7 +521,8 @@ var _hud: HBoxContainer
 var _star_label: Label
 var _money_label: Label
 var _level_label: Label
-var _hourly_label: Label  ## v11 U45 "배송력 N" (큰 운전 화면, 보는 트럭. 예전 "시간당 +N" 자리)
+var _mult_label: Label    ## v11 U49 "×7.7배" = 처음보다 몇 배 (큰 운전 화면 왼쪽 위 "+N" 아래, 보는 트럭. 금색 크게)
+var _hourly_label: Label  ## U49 그 아래 "시간당 +N원" (보는 트럭 Trip.hourly_net)
 var _speed_label: Label   ## 속도 배수 "×3.64" / "×24" (보이는 트럭의 Trip.speed_mult. set_drive)
 var _mult := 1.0          ## 보이는 트럭의 진짜 배수 (글자용)
 var _boosting := false    ## 보이는 트럭이 오버부스트 바퀴 (배수 글자 반짝임)
@@ -587,7 +588,9 @@ func _ready() -> void:
 	_hud.add_child(_rank_label)
 	_rush_left = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_RUSH_LEFT)
 	_hud.add_child(_rush_left)
-	_hourly_label = make_label(Feel.HUD_POWER_FONT_SIZE, Feel.COLOR_STAR)
+	_mult_label = make_label(Feel.HUD_MULT_FONT_SIZE, Feel.COLOR_STAR)
+	add_child(_mult_label)
+	_hourly_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_PAYOUT)
 	add_child(_hourly_label)
 	_speed_label = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_TEXT)
 	add_child(_speed_label)
@@ -610,10 +613,10 @@ func _ready() -> void:
 	_hook_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hook_top.visible = false
 	add_child(_hook_top)
-	power_pop = make_label(Feel.POWER_FONT_SIZE, Feel.COLOR_STAR)
-	power_times = make_label(Feel.POWER_TIMES_FONT_SIZE, Feel.COLOR_TEXT)
+	mult_pop = make_label(Feel.MULT_POP_FONT_SIZE, Feel.COLOR_STAR)
+	hourly_pop = make_label(Feel.HOURLY_POP_FONT_SIZE, Feel.COLOR_TEXT)
 	tier_label = make_label(Feel.TIER_FONT_SIZE, Feel.COLOR_STAR)
-	for l: Label in [power_pop, power_times, tier_label]:
+	for l: Label in [mult_pop, hourly_pop, tier_label]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.visible = false
 		add_child(l)
@@ -681,7 +684,7 @@ func make_side(seed: int) -> void:
 
 ## 한 번만 넣는 글자 (언어를 바꾸면 main.gd가 다시 부름)
 func retranslate() -> void:
-	_speed_label.text = tr("DRIVE_SPEED") % Road.mult_text(_mult)
+	_speed_label.text = tr("DRIVE_SPEED_HUD") % Road.mult_text(_mult)
 	_bubble.text = tr("DRIVE_REST_BUBBLE")
 	for i in truck_tabs.size():
 		truck_tabs[i].text = _tab_text(i)
@@ -721,16 +724,16 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	plate.bg_color = Feel.COLOR_HUD_PLATE
 	plate.set_corner_radius_all(int(roundf(Feel.HUD_PLATE_PAD * text_scale)))
 	hud_plate.add_theme_stylebox_override("panel", plate)
-	for l in [_quest_label, _long_label, _fuel_label, _buff_label]:
+	for l in [_hourly_label, _quest_label, _long_label, _fuel_label, _buff_label]:
 		_set_font(l, Feel.QUEST_FONT_SIZE)
-	_set_font(_hourly_label, Feel.HUD_POWER_FONT_SIZE)
+	_set_font(_mult_label, Feel.HUD_MULT_FONT_SIZE)
 	_set_font(_notice, Feel.NOTICE_FONT_SIZE)
 	_set_font(_banner, Feel.SIDE_BANNER_FONT)
 	_set_font(_hook_top, Feel.HOOK_FONT_SIZE)
-	_set_font(power_pop, Feel.POWER_FONT_SIZE)
-	_set_font(power_times, Feel.POWER_TIMES_FONT_SIZE)
+	_set_font(mult_pop, Feel.MULT_POP_FONT_SIZE)
+	_set_font(hourly_pop, Feel.HOURLY_POP_FONT_SIZE)
 	_set_font(tier_label, Feel.TIER_FONT_SIZE)
-	for l in [_hook_top, power_pop, power_times, tier_label]:   # U40·U45·U46 그림 위에서 읽히게 어두운 바탕
+	for l in [_hook_top, mult_pop, hourly_pop, tier_label]:   # U40·U45·U46 그림 위에서 읽히게 어두운 바탕
 		var bg := StyleBoxFlat.new()
 		bg.bg_color = Feel.COLOR_HOOK_BG
 		bg.set_corner_radius_all(int(roundf(Feel.NEXT_PAD * text_scale)))
@@ -767,8 +770,10 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 		_speed_label.reset_size()
 		_speed_label.position = _hud.position + Vector2(0, _hud.get_combined_minimum_size().y)
 	else:
+		_mult_label.reset_size()   # U49 "×N배" → 그 아래 "시간당 +N원" → "속도 ×N"
+		_mult_label.position = _hud.position + Vector2(0, _hud.get_combined_minimum_size().y)
 		_hourly_label.reset_size()
-		_hourly_label.position = _hud.position + Vector2(0, _hud.get_combined_minimum_size().y)
+		_hourly_label.position = _mult_label.position + Vector2(0, _mult_label.get_combined_minimum_size().y)
 		_speed_label.reset_size()
 		_speed_label.position = _hourly_label.position + Vector2(0, _hourly_label.get_combined_minimum_size().y)
 		_fuel_label.reset_size()
@@ -814,6 +819,7 @@ func _apply_visibility() -> void:
 	point_dot.visible = _dot_on and not small
 	_rank_label.visible = _rank_on and not small
 	_rush_left.visible = _rush_left_on and not small
+	_mult_label.visible = drive
 	_hourly_label.visible = drive
 	_speed_label.visible = small or drive
 	_fuel_label.visible = _fuel_on and drive
@@ -822,8 +828,8 @@ func _apply_visibility() -> void:
 	_long_label.visible = _long_on and drive
 	next_line.visible = _next_on and drive   # U39
 	_hook_top.visible = _hook_left > 0.0 and (small or drive)   # U40
-	power_pop.visible = _power_left > 0.0 and not small   # U45 큰 화면 (운전·마을·가게)
-	power_times.visible = power_pop.visible and power_times.text != ""
+	mult_pop.visible = _power_left > 0.0 and not small   # U45 큰 화면 (운전·마을·가게)
+	hourly_pop.visible = mult_pop.visible and hourly_pop.text != ""
 	tier_label.visible = _tier_left > 0.0 and (small or drive)   # U46
 	_tab_row.visible = drive and trucks.size() > 1
 	var icons := small or drive or view == "village"
@@ -892,7 +898,7 @@ func set_drive(route: String, mult: float, phase: String, unload_left: float, bo
 		trucks[i].turbo = i == view_truck and picture.acts.has("turbo")
 	_mult = mult
 	_boosting = boost
-	var text := tr("DRIVE_SPEED") % Road.mult_text(mult)
+	var text := tr("DRIVE_SPEED_HUD") % Road.mult_text(mult)   # U49 "속도 ×1.05" (위 "×N배"와 헷갈리지 않게)
 	if _speed_label.text != text:
 		_speed_label.text = text
 		_speed_label.reset_size()
@@ -1016,7 +1022,7 @@ func _process(delta: float) -> void:
 		_tier_left = Feel.TIER_SECONDS - (Time.get_ticks_msec() - _tier_at) / 1000.0
 		if _tier_left <= 0.0:
 			_apply_visibility()
-	if _power_left > 0.0:   # U45 배송력 팝업 (벽시계 초: 강화 뜸 동안 진행을 멈춰도 드르륵·사라짐은 그대로)
+	if _power_left > 0.0:   # U45 ×배 팝업 (벽시계 초: 강화 뜸 동안 진행을 멈춰도 드르륵·사라짐은 그대로)
 		var gone := (Time.get_ticks_msec() - _power_at) / 1000.0
 		_power_t = maxf(_power_t, gone)
 		_power_left = Feel.POWER_SECONDS - gone
@@ -1164,26 +1170,37 @@ func set_hud(money: int, star: int, level: int) -> void:
 	_level_label.text = tr("TOWN_LEVEL") % level
 
 
-## v11 U45 큰 운전 화면 "배송력 N" (보는 트럭. 값은 main.gd가 Power.of = Trip.hourly_net 반올림)
-func set_power(n: int) -> void:
-	_hourly_label.text = tr("DRIVE_POWER") % Fmt.count(n)
+## v11 U49 큰 운전 화면 왼쪽 위 "×7.7배" (times = Power.times_num) + 그 아래 "시간당 +N원" (hourly = 보는 트럭 Trip.hourly_net 반올림, main.gd가)
+func set_mult(times: String, hourly: int) -> void:
+	_mult_label.text = tr("DRIVE_MULT") % times
+	_hourly_label.text = tr("DRIVE_HOURLY") % Fmt.money(hourly)
 
 
-## v11 U45 배송력이 바뀜 (main: 보는 트럭, 가게면 고른 트럭의 배송력이 지난 프레임과 다를 때). 큰 화면 가운데 위에 POWER_SECONDS초.
-## 오르면 금색 "배송력 N ▲ +차이", 숫자가 POWER_ROLL_SECONDS 동안 from → to로 드르륵 (움직임 줄이기면 바로). 내려가면 회색 "▼ −차이", 드르륵 없음.
-## 떠 있는 동안 같은 쪽으로 또 바뀌면 처음 값부터 이어서 (차이도 합침). times = U47 "처음보다 ×N배" 줄
-func show_power(from: int, to: int, times: String) -> void:
+## v11 U45·U49 시간당 내 돈이 바뀜 (main: 보는 트럭, 가게면 고른 트럭의 Trip.hourly_net 반올림이 지난 프레임과 다를 때). 큰 화면 가운데 위에 POWER_SECONDS초.
+## 큰 줄 "×a배 → ×b배" (base = Power.base, 처음 값) + 아래 줄 "시간당 N원 ▲ +차이원". 오르면 금색, b와 시간당이 POWER_ROLL_SECONDS 동안
+## from → to로 드르륵 (움직임 줄이기면 바로). 내려가면 두 줄 다 회색 "▼ −차이", 드르륵 없음. 떠 있는 동안 같은 쪽으로 또 바뀌면 처음 값부터 이어서
+func show_power(from: int, to: int, base_v: int) -> void:
 	var up := to > from
 	var same: bool = _power_left > 0.0 and _power["up"] == up
-	_power = { "from": _power["from"] if same else from, "start": _power_value() if same else from, "to": to, "up": up }
+	_power = { "from": _power["from"] if same else from, "start": _power_value() if same else from, "to": to, "up": up, "base": base_v }
+	_power["digits"] = Power.times_digits(float(_power["from"]) / maxf(1.0, float(base_v)), float(to) / maxf(1.0, float(base_v)))
 	_power_t = 0.0 if up and not Prefs.get_value("ui/reduce_motion") else Feel.POWER_ROLL_SECONDS
 	_power_left = Feel.POWER_SECONDS
 	_power_at = Time.get_ticks_msec()
-	power_pop.add_theme_color_override("font_color", Feel.COLOR_STAR if up else Feel.COLOR_POWER_DOWN)
-	power_times.text = times
+	mult_pop.add_theme_color_override("font_color", Feel.COLOR_STAR if up else Feel.COLOR_POWER_DOWN)
+	hourly_pop.add_theme_color_override("font_color", Feel.COLOR_TEXT if up else Feel.COLOR_POWER_DOWN)
 	_power_text()
-	powers_shown.append(tr("POWER_UP" if up else "POWER_DOWN") % [Fmt.count(to), Fmt.count(absi(to - int(_power["from"])))])
+	var end := _pop_lines(to)
+	powers_shown.append(end[0] + "\n" + end[1])
 	_apply_visibility()
+
+
+## U49 팝업 두 줄 (지금 보이는 시간당 v). 배수 소수 자리는 뜰 때 정한 것 (Power.times_digits: 같아 보이면 둘 다 두 자리)
+func _pop_lines(v: int) -> Array[String]:
+	var base_v := maxf(1.0, float(_power["base"]))
+	var out: Array[String] = [tr("MULT_CHANGE") % [Power.times_str(float(_power["from"]) / base_v, _power["digits"]), Power.times_str(v / base_v, _power["digits"])],
+			tr("HOURLY_UP" if _power["up"] else "HOURLY_DOWN") % [Fmt.money(v), Fmt.money(absi(int(_power["to"]) - int(_power["from"])))]]
+	return out
 
 
 ## U45 드르륵 중 지금 보이는 숫자 (앞은 빠르게, 끝은 천천히)
@@ -1195,24 +1212,26 @@ func _power_value() -> int:
 
 
 func _power_text() -> void:
-	power_pop.text = tr("POWER_UP" if _power["up"] else "POWER_DOWN") % [Fmt.count(_power_value()), Fmt.count(absi(int(_power["to"]) - int(_power["from"])))]
+	var lines := _pop_lines(_power_value())
+	mult_pop.text = lines[0]
+	hourly_pop.text = lines[1]
 	_place_power()
 
 
 ## U45 자리: 큰 화면 위 버튼 줄 아래 가운데 (가게는 왼쪽 그림 가운데, POWER_SHOP_Y 높이: 위쪽은 [뒤로]를 가리키는 안내 말풍선·알림 자리). 알림 줄과 겹치면 그 아래로
 func _place_power() -> void:
-	power_pop.reset_size()
-	power_times.reset_size()
+	mult_pop.reset_size()
+	hourly_pop.reset_size()
 	var cx := origin.x + Feel.BIG_CANVAS.x * zoom * (0.25 if view == "shop" else 0.5)
 	var top := _icons_right_top().y
 	if view == "shop":
 		top = maxf(top, origin.y + roundf(Feel.BIG_CANVAS.y * zoom * Feel.POWER_SHOP_Y))
-	var w := maxf(power_pop.size.x, power_times.size.x)
-	var r := Rect2(cx - w / 2.0, top, w, power_pop.size.y + power_times.size.y)
+	var w := maxf(mult_pop.size.x, hourly_pop.size.x)
+	var r := Rect2(cx - w / 2.0, top, w, mult_pop.size.y + hourly_pop.size.y)
 	if _notice.visible and r.intersects(_notice.get_rect()):
 		top = _notice.get_rect().end.y + roundf(Feel.NEXT_GAP * text_scale)
-	power_pop.position = Vector2(cx - power_pop.size.x / 2.0, top).round()
-	power_times.position = Vector2(cx - power_times.size.x / 2.0, top + power_pop.size.y).round()
+	mult_pop.position = Vector2(cx - mult_pop.size.x / 2.0, top).round()
+	hourly_pop.position = Vector2(cx - hourly_pop.size.x / 2.0, top + mult_pop.size.y).round()
 
 
 ## "장거리 배송 중 · N분 N초": count = 나가 있는 장거리 트럭 수 (0 = 숨김), seconds = 가장 빨리 돌아오는 트럭의 남은 초
@@ -1287,7 +1306,7 @@ func _place_plate() -> void:
 	if not hud_plate.visible:
 		return
 	var r := _hud.get_global_rect()
-	for c: Control in [_hourly_label, _speed_label, next_line, _fuel_label, _buff_label, _long_label]:
+	for c: Control in [_mult_label, _hourly_label, _speed_label, next_line, _fuel_label, _buff_label, _long_label]:
 		if c.visible:
 			r = r.merge(c.get_global_rect())
 	var pad := roundf(Feel.HUD_PLATE_PAD * text_scale)
@@ -1375,7 +1394,7 @@ func _place_tier() -> void:
 	tier_label.position = (Vector2(a.get_center().x, a.position.y + a.size.y * Feel.TIER_TEXT_Y) - tier_label.size / 2.0).round()
 
 
-## U40 트럭 위 글자: 올랐으면 "+3 → +4" + 트럭이 한 번 치고 나감 (움직임 줄이기면 글만), 그대로면 조용히 "그대로 +3". 오른 배송력은 U45 팝업
+## U40 트럭 위 글자: 올랐으면 "+3 → +4" + 트럭이 한 번 치고 나감 (움직임 줄이기면 글만), 그대로면 조용히 "그대로 +3". 오른 시간당은 U45 팝업
 func _show_hook() -> void:
 	var up: bool = _hook["to"] > _hook["from"]
 	_hook_top.text = tr("DRIVE_HOOK_UP") % [_hook["from"], _hook["to"]] if up else tr("DRIVE_HOOK_KEEP") % _hook["to"]

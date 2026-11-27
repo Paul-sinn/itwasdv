@@ -472,7 +472,7 @@ func _upgrade_lap(b: Balance) -> void:
 	await _frames(2)
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	var hour0: String = p.engine._income.text
-	var hourly0 := Trip.hourly_net(b, s, 0)   # v11 U45 배송력
+	var hourly0 := Trip.hourly_net(b, s, 0)   # v11 U45 시간당 내 돈
 	await Walk.open_setting(self, m)
 	await _frames(2)
 	_click(st.part_buttons["cargo_box"].get_global_rect().get_center())
@@ -503,7 +503,7 @@ func _upgrade_lap(b: Balance) -> void:
 	await _frames(2)
 	var hourly1 := Trip.hourly_net(b, s, 0)
 	var hour1: String = p.engine._income.text
-	var want1 := "배송력 %s → %s" % [Fmt.count(roundi(hourly1)), Fmt.count(roundi(Trip.hourly_net_at(b, s, 0, 1)))]
+	var want1 := "시간당 %s원 → 성공하면 %s원" % [Fmt.money(roundi(hourly1)), Fmt.money(roundi(Trip.hourly_net_at(b, s, 0, 1)))]   # v11 U49
 	var hour_ok: bool = hour1 == want1 and hour1 != hour0 and hourly1 > hourly0
 	_report(bought and cargo_ok and frac_ok and hour_ok,
 			"④ 업그레이드 3개 (클릭) 산 뒤 화면 = 계산: [세팅] 적재함 '%s' → '%s' (Trip.cargo %s → %s, 소수 한 자리), 튜닝숍 '%s' → '%s' (Trip.hourly_net)" % [

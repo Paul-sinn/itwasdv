@@ -143,7 +143,7 @@ func _run() -> void:
 			"④ [초기화] 한 번 → '%s' (찍은 %d개 그대로), 두 번 → 전부 0·저장, %s초 지나면 '초기화' (그 뒤 한 번은 다시 첫 번째)" % [
 			armed_text, spent_before, Fmt.num(Feel.ABILITY_RESET_ARM_SECONDS)])
 
-	# ⑤ 협상을 찍으면 정비소 [강화] 배송력이 커짐 (v11 U45 = Trip.hourly_net 반올림)
+	# ⑤ 협상을 찍으면 정비소 [강화] 시간당이 커짐 (v11 U45 = Trip.hourly_net 반올림)
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
 	var hourly0 := Trip.hourly_net(b, m.state, 0)
@@ -157,8 +157,8 @@ func _run() -> void:
 	await _frames(2)
 	var hourly1 := Trip.hourly_net(b, m.state, 0)
 	var income1: String = p.engine._income.text
-	_report(Ability.points(m.state, "nego") == 5 and hourly1 > hourly0 and income0.begins_with(tr("GARAGE_POWER") % Fmt.count(roundi(hourly0)))
-			and income1.begins_with(tr("GARAGE_POWER") % Fmt.count(roundi(hourly1))) and income1 != income0,
+	_report(Ability.points(m.state, "nego") == 5 and hourly1 > hourly0 and income0.begins_with(tr("GARAGE_HOURLY") % Fmt.money(roundi(hourly0)))
+			and income1.begins_with(tr("GARAGE_HOURLY") % Fmt.money(roundi(hourly1))) and income1 != income0,
 			"⑤ 협상 0 → 5: 강화 칸 '%s' → '%s'" % [income0, income1])
 
 	# ⑦ (뒤): 포인트를 다 찍으면 점 없음 (가게 [뒤로] → 마을 화면 돈 줄에서 봄)

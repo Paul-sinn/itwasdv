@@ -890,16 +890,17 @@ const COLOR_HOOK_BG := Color(0.05, 0.06, 0.08, 0.75)       ##   글자 바탕 (�
 const HOOK_LIFT := 26.0                        ##   트럭 위로 띄우는 칸 (캔버스, "+금액"이 떠오르는 자리보다 위)
 const COLOR_HOOK_KEEP := Color(0.80, 0.80, 0.84)           ##   실패(유지) "그대로 +3" (조용히)
 const HUD_STAR_FONT_SIZE := 26                ## U42 큰 화면 왼쪽 위 강화 단계 "+N" (HUD_FONT_SIZE의 2배, 게임의 주인공 숫자)
-const HUD_MONEY_FONT_SIZE := 15               ## U42 그 옆 돈 (배송력 다음 크기. 조율자 rec45: 배송력이 주인공 숫자라 돈은 그 아래로). 레벨·배수는 그대로
-const HUD_POWER_FONT_SIZE := 18               ## v11 U45 그 아래 "배송력 N" (금색 COLOR_STAR, "+N" 다음으로 큼. 조율자 rec45: 판에서 가장 작았음)
+const HUD_MONEY_FONT_SIZE := 15               ## U42 그 옆 돈 ("×N배" 다음 크기). 레벨·시간당·속도 배수는 그대로
+const MULT_TWO_DIGITS_BELOW := 2.0            ## v11 U49 처음보다 배수가 이것 미만이면 소수 두 자리 "×1.04배" (그 위 한 자리, 100배부터 정수)
+const HUD_MULT_FONT_SIZE := 18                ## v11 U49 그 아래 "×7.7배" = 처음보다 몇 배 (금색 COLOR_STAR, "+N" 다음으로 큼. 게임의 주인공 숫자)
 const COLOR_HUD_PLATE := Color(0.05, 0.06, 0.08, 0.45)   ## U42 왼쪽 위 글 뒤 어두운 반투명 판 (구름 위에서도 읽히게)
 const HUD_PLATE_PAD := 4.0                    ##   판 여백·둥근 정도
-const POWER_SECONDS := 2.5                     ## v11 U45 배송력 팝업 떠 있는 진짜 초
+const POWER_SECONDS := 2.5                     ## v11 U45 ×배 팝업 떠 있는 진짜 초
 const POWER_ROLL_SECONDS := 0.6                ##   오를 때 숫자가 드르륵 올라가는 초 (움직임 줄이기면 바로)
-const POWER_FONT_SIZE := 20                    ##   "배송력 1,030,000 ▲ +42,000" 글자
-const POWER_TIMES_FONT_SIZE := 13              ##   U47 그 아래 "처음보다 ×37.2배"
+const MULT_POP_FONT_SIZE := 24                 ##   U49 큰 줄 "×7.7배 → ×8.1배" (U45 팝업 20보다 작아지지 않게)
+const HOURLY_POP_FONT_SIZE := 20               ##   U49 그 아래 "시간당 115만원 ▲ +4만원" (〃)
 const POWER_SHOP_Y := 0.2                      ##   가게에서는 왼쪽 그림의 이 높이부터 (rec45: 위쪽은 [뒤로] 안내 말풍선이 가림)
-const COLOR_POWER_DOWN := Color(0.70, 0.72, 0.76)          ##   내려갈 때 "▼ −N" (회색. 오를 때는 COLOR_STAR 금색)
+const COLOR_POWER_DOWN := Color(0.70, 0.72, 0.76)          ##   내려갈 때 두 줄 다 회색 (오를 때 큰 줄은 COLOR_STAR 금색, 아래 줄은 COLOR_TEXT)
 ## v11 U46 강화 단계 구간마다 트럭 겉모습 [이 단계부터, 색]. 구간 n(1~6)이면 겹 n개: 흰 김 → 둘레 빛 → 배기 불꽃 → 잔상 → 불티 → 무지개빛 일렁임.
 ## 겹 색은 모두 지금 구간 색 (+25는 무지개로 돎, 움직임 줄이기면 표의 색 그대로)
 const STAR_TIERS := [[5, Color(0.92, 0.95, 1.00)], [10, Color(0.35, 0.65, 1.00)], [15, Color(0.72, 0.42, 1.00)],
@@ -923,7 +924,7 @@ const AURA_SPARK_SECONDS := 0.9                 ##   불티 하나가 흘러 사
 const AURA_RAINBOW_HZ := 0.35                   ##   +25 무지개 한 바퀴 빠르기
 const TIER_SECONDS := 2.5                       ##   구간을 처음 넘은 뒤 운전 화면 "+10 달성" 글 진짜 초
 const TIER_FONT_SIZE := 28                      ##   그 글자
-const TIER_TEXT_Y := 0.34                       ##   그 글 가운데 높이 (운전 장면 높이의 비율. rec46: 0.22는 배송력 팝업 아래 줄과 겹침)
+const TIER_TEXT_Y := 0.34                       ##   그 글 가운데 높이 (운전 장면 높이의 비율. rec46: 0.22는 ×배 팝업 아래 줄과 겹침)
 const TIER_FLASH_SECONDS := 0.7                 ##   그때 트럭이 한 번 번쩍 (둘레로 퍼지는 빛 테. 움직임 줄이기면 글만)
 const SIDE_KICK_SECONDS := 0.9                 ## U40 강화 성공 뒤 트럭이 한 번 치고 나감 (앞으로 갔다 돌아옴, 잔상). 움직임 줄이기면 안 함
 const SIDE_KICK_PX := 14.0                     ##   가장 멀리 나가는 칸 (캔버스)
