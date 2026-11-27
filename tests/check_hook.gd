@@ -250,7 +250,8 @@ func _unlock() -> void:
 	while s.quest_index < b.quests.size() and b.quests[s.quest_index]["id"] != "map_open":
 		s.quest_index += 1
 	await _frames(3)
-	_check(m.map_button.is_visible_in_tree() and m.unlock_pops.has("map") and m.map_button.scale.x > 1.0, "할 일 지도 차례: [지도] %s 톡 %s %s" % [m.map_button.is_visible_in_tree(), m.unlock_pops, m.map_button.scale])
+	var tok: bool = m.map_button.has_meta(&"pop_tween") and m.map_button.get_meta(&"pop_tween").is_valid()   # 톡이 도는 중 (scale을 한 순간에 재면 TRANS_BACK이 1 아래로 내려가는 때에 걸려 흔들림)
+	_check(m.map_button.is_visible_in_tree() and m.unlock_pops.has("map") and tok, "할 일 지도 차례: [지도] %s 톡 %s 도는 중 %s" % [m.map_button.is_visible_in_tree(), m.unlock_pops, tok])
 	s.quest_index = 0
 	s.company_stage = GameState.AGENCY
 	await _frames(2)
