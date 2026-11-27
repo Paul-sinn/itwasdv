@@ -18,7 +18,7 @@ var b: Balance = Balance.load_file()
 ## v11 C20: 손으로 하는 할 일 (상자·지도·업그레이드 3·미니게임·상자 5·돌리기 10·잡옵 5·작은 창 10분), first_junk·parcels_100·
 ##   first_upgrade·parcels_200 뺌. C20 고침: 앞 10개 = 튜토리얼 (small_10까지), level_5 앞으로, night_2 옛 자리 (test_quest_v20). C24: box_first 뒤 ticket_first (튜토리얼 11개)
 const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "ticket_first", "map_open", "first_ability", "upgrade_3",
-		"minigame_first", "small_10", "box_3", "star_3", "setting_street", "level_5", "roll_10", "star_5", "ecu_first", "junk_5",
+		"minigame_first", "small_10", "star_3", "setting_street", "level_5", "roll_10", "box_3", "star_5", "ecu_first", "junk_5",
 		"parcels_600", "parcels_800", "parcels_1200", "parcels_1400",
 		"parcels_1700", "parcels_2000", "parcels_3500", "parcels_3750", "warehouse_2", "star_8", "setting_sport", "night_2", "star_10", "level_10", "warehouse_3",
 		"star_12", "star_15", "level_20", "setting_racing", "first_spare", "star_18", "found_agency", "first_helper", "tire_first",
