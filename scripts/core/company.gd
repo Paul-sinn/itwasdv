@@ -82,7 +82,7 @@ static func found(b: Balance, state: GameState) -> bool:
 	state.money -= b.agency_price
 	state.company_stage = GameState.AGENCY
 	state.chapter_week = state.weekly_week   # tick 전이라 −1이면 다음 Master.tick이 그 주로
-	state.view_map = ""   # v11 C19 새 동네를 열면 보는 동네도 새 동네로
+	_reset_view_maps(state)   # v11 C19 새 동네를 열면 보는 동네도 새 동네로 (C25 트럭마다)
 	state.add_event({ "type": "agency_founded" })
 	return true
 
@@ -100,7 +100,7 @@ static func advance(b: Balance, state: GameState) -> bool:
 		return false
 	state.company_stage += 1
 	state.chapter_week = state.weekly_week
-	state.view_map = ""
+	_reset_view_maps(state)
 	state.add_event({ "type": "chapter_advance", "chapter": chapter(state) })
 	return true
 
@@ -280,14 +280,28 @@ static func view_map(state: GameState) -> String:
 ## v11 C25 트럭 i의 보이는 동네 id (그림만: 돈·순위·집 수·단가는 모든 트럭이 회사 동네에서 그대로). i = 0은 view_map과 같음.
 ## 고른 적 없거나 새 동네를 열면 돈 버는 동네. 없는 트럭 번호면 트럭 0과 같음
 static func truck_view_map(state: GameState, i: int) -> String:
-	return view_map(state)   # [껍데기] 트럭마다 고르기는 다음 커밋
+	if i <= 0 or i >= state.trucks.size():
+		return view_map(state)
+	var id: String = state.truck(i).view_map
+	return id if id != "" else MAP_IDS[mini(state.company_stage, MAP_IDS.size() - 1)]
 
 
 ## v11 C25 트럭 i의 보이는 동네를 id로 (연 동네만). i = 0은 set_view_map과 같음. 안 연 곳·모르는 id·없는 트럭이면 false (그대로)
 static func set_truck_view_map(state: GameState, i: int, id: String) -> bool:
 	if i == 0:
 		return set_view_map(state, id)
-	return false   # [껍데기]
+	var k := MAP_IDS.find(id)
+	if i < 0 or i >= state.trucks.size() or k < 0 or k > state.company_stage:
+		return false
+	state.truck(i).view_map = "" if k == state.company_stage else id
+	return true
+
+
+## 새 동네를 열면 모든 트럭의 보이는 동네도 새 동네로 (v11 C19, C25 트럭마다)
+static func _reset_view_maps(state: GameState) -> void:
+	state.view_map = ""
+	for t: TruckState in state.trucks:
+		t.view_map = ""
 
 
 ## 순위표에서 가장 큰 라이벌 시간당 매출 (자란 값. 라이벌이 없으면 0)
