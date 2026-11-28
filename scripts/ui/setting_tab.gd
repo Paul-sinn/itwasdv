@@ -194,9 +194,12 @@ func option_name(option: String) -> String:
 	return tr("SETTING_OPT_" + option.to_upper())
 
 
-## 옵션 한 줄: "이동 속도 +8%". 잡옵·특수(U23)는 이름만 (특수 값은 켜짐·확률이라 +%가 뜻이 안 맞음). 노선 옵션은 앞에 꼬리표 "[주택가] 주택가 운임 +4%"
+## 옵션 한 줄: "이동 속도 +8%". 특수(U23)는 이름만 (특수 값은 켜짐·확률이라 +%가 뜻이 안 맞음). 노선 옵션은 앞에 꼬리표 "[주택가] 주택가 운임 +4%".
+## v11 U66 잡옵은 짝 효과 값을 같이 (짧은 짝 이름, 고르는 화면 한 줄에 들게): "실내 방향제 향 개선 (상하차 +3%)" (Setting.option_value = 짝 값 × junk_share)
 func line_text(b: Balance, option: String, grade: int) -> String:
-	if Setting.option_kind(b, option) in ["junk", "special"]:
+	if Setting.option_kind(b, option) == "junk":
+		return tr("SETTING_JUNK_LINE") % [option_name(option), tr("SETTING_PAIR_" + Setting.junk_pair(b, option).to_upper()), Fmt.percent(Setting.option_value(b, option, grade))]
+	if Setting.option_kind(b, option) == "special":
 		return option_name(option)
 	var text := "%s +%s" % [option_name(option), Fmt.percent(Setting.option_value(b, option, grade))]
 	var route := Setting.option_route(b, option)

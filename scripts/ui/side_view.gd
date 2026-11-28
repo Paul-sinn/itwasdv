@@ -72,6 +72,7 @@ var doors_shown: Array = []    ## 이번 그림의 문 (캔버스 자리 = 문 �
 var props_shown: Array = []    ## 이번 그림의 낱개 [그림 이름, Rect2, 움직인 칸 Vector2] (확인)
 var fx_shown: Array = []       ## 이번 그림의 연출 [이름, 자리 …] ("parcel", "smoke", "bounce" …) (확인 ④)
 var truck_drawn := Rect2()     ## 이번에 그린 트럭 (통통 포함)
+var hover_truck := false       ## v11 U66 마우스가 트럭 위 (옅은 테두리, 누르면 스펙 판. main이 넣음)
 var log = null           ## 미리보기(tests/preview_side.gd)가 배열을 넣으면 그린 것을 ["tex"/"rect"/"poly"/"circle", …]로 적음
 var _p := -1.0           ## 지금 구간 진행도 (Trip.lap_stop_progress. −1 = 아직 안 받음)
 var _n := 0              ## 이번 바퀴 서는 곳 수 (Trip.stops)
@@ -1150,6 +1151,8 @@ func _draw_truck(r: Rect2, tint := Color.WHITE) -> void:
 		drawn["shape:truck"] = true
 	if tint == Color.WHITE:   # 화물칸 옆면에 우리 회사 로고
 		truck_drawn = r
+		if hover_truck:   # v11 U66 누를 수 있다는 옅은 테두리
+			draw_rect(r.grow(1.0), Feel.COLOR_SPEC_HOVER, false, 1.0)
 		var spot := _logo_spot(Feel.SIDE_TRUCK, r, false)
 		_draw_logo(-1, spot)
 		_draw_stickers(spot, logos_shown[-1][1])

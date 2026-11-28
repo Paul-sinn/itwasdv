@@ -123,6 +123,7 @@ const Prefs = preload("res://scripts/ui/prefs.gd")
 const Bgm = preload("res://scripts/ui/bgm.gd")
 const Radio = preload("res://scripts/ui/radio.gd")
 const VehiclePicker = preload("res://scripts/ui/vehicle_picker.gd")
+const SpecPanel = preload("res://scripts/ui/spec_panel.gd")
 
 const AUTOSAVE_SECONDS := 30.0        ## 30초마다 저장 (배속과 상관없이 진짜 30초)
 const TRUCK := 0   ## 내 트럭 번호 (구석 줄 "+N", 치트 키). 강화·세팅은 panel.truck (튜닝숍 트럭 탭)
@@ -217,6 +218,7 @@ var map_button: Button       ## v11 U28 위 버튼 줄 [지도] (큰 화면 운�
 var music_button: Button     ## v11 U64 위 버튼 줄 음표 아이콘 ([설정] 왼쪽) → 라디오 판. 배경음이 꺼지면 흐림
 var bgm: Bgm                 ## U64 배경음 (보는 맵 곡 목록, 작은 창·가게에서도 이어짐)
 var radio: Radio             ## U64 자동차 라디오 판 (오른쪽 위)
+var spec_panel: SpecPanel    ## v11 U66 트럭 스펙 판 (큰 운전 화면에서 트럭을 누르면 위 가운데)
 var picker: VehiclePicker    ## v11 U63 위쪽 가운데 탈것 고르기 (버튼 하나 + 펼침 목록, 큰 운전 화면·탈것 가게, 탈것이 둘 이상일 때)
 var specials_flashed := 0    ## v11 U23 특수 옵션 줄이 나와 번쩍인 수 (확인용)
 var graduations_shown: Array = []   ## v11 U23 축하를 띄운 졸업 스티커 (확인용)
@@ -376,6 +378,8 @@ func _ready() -> void:
 	radio.toggle_button = music_button
 	radio.visible = false
 	add_child(radio)
+	spec_panel = SpecPanel.new()   # U66
+	add_child(spec_panel)
 	picker = VehiclePicker.new()   # U63 라디오 판 다음 (창들은 그 위)
 	picker.picked.connect(_pick_vehicle)
 	picker.visible = false
@@ -674,6 +678,15 @@ func _process(delta: float) -> void:
 	town.set_truck_count(state.trucks.size())
 	town.set_logo(state.logo)   # v11 U55
 	town.set_truck_stars(state.trucks.map(func(t): return t.star))   # U36 구간 겹·작은 창 "+N"
+	if not (is_full() and view == View.DRIVE):   # U66 운전 화면을 떠나면 닫힘·손 모양 되돌림
+		spec_panel.visible = false
+		if town.side != null and town.side.hover_truck:
+			town.side.hover_truck = false
+			Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	if spec_panel.visible:
+		spec_panel.set_spec(_spec_data(_vehicle_now()))
+		spec_panel.keep = [_truck_window_rect(), picker.button.get_global_rect(), picker.list.get_global_rect() if picker.list.visible else Rect2()]   # 탈것 고르기는 판을 안 닫음
+		_place_spec()
 	picker.visible = _picker_on()   # U63 탈것 고르기 (보일 때만 목록 자료를 만듦)
 	if picker.visible:
 		picker.set_list(_vehicle_groups(), _vehicle_now())
@@ -2084,9 +2097,71 @@ func _pick_vehicle(i: int) -> void:
 		panel.pick_truck(i)
 
 
+## v11 U66 옆 화면 트럭 (그린 자리) 창 좌표
+func _truck_window_rect() -> Rect2:
+	var r: Rect2 = town.side.truck_drawn if town.side != null else Rect2()
+	return Rect2(town.to_view(r.position), r.size * town.zoom)
+
+
+## U66 스펙 판 자리: 캔버스 가운데, 위 버튼 줄 아래. 라디오 판이 열려 있으면 그 왼쪽으로 비킴 (960×540에서 겹침)
+func _place_spec() -> void:
+	var k := Feel.GARAGE_SCALE * _ui_scale
+	if not is_equal_approx(spec_panel._scale, k):
+		spec_panel.set_ui_scale(k)
+	spec_panel.reset_size()
+	var top := small_button.get_global_rect().end.y + Feel.FULL_MARGIN * _ui_scale * 0.5
+	var x := canvas_rect.get_center().x - spec_panel.size.x / 2.0
+	if radio.visible:
+		x = minf(x, radio.get_global_rect().position.x - Feel.FULL_MARGIN * _ui_scale * 0.5 - spec_panel.size.x)
+	spec_panel.position = Vector2(roundf(x), roundf(top))
+
+
+## U66 스펙 판 줄 (보는 탈것 i, 값은 계산 쪽 함수 그대로. 0인 합계는 뺌). 탈것 종류는 main이 정함 (지금은 트럭)
+func _spec_data(i: int) -> Dictionary:
+	var b := balance
+	var t := state.truck(i)
+	var cut := Trip.unload_cut(b, state, i)
+	var lines := Setting.total(b, t, "unload_speed")
+	var scent := 0.0   # 잡옵 방향제 (상하차 짝) 줄 합
+	for p: Dictionary in t.settings.values():
+		for line in p["lines"]:
+			if Setting.line_option(line) == "junk_scent":
+				scent += Setting.option_value(b, "junk_scent", Setting.line_grade(line, p["grade"]))
+	var zero := Trip.unload_zero(b, state, i)
+	var rows := [
+		{ "name": tr("SPEC_ENGINE"), "value": tr("SPEC_ENGINE_VALUE") % [t.star, Power.times_str(float(Trip.power(b, t.star)) / maxf(1.0, Trip.power(b, 0)))] },
+		{ "name": tr("SPEC_UNLOAD"), "value": tr("SPEC_UNLOAD_VALUE") % [Fmt.percent(cut), Fmt.percent(b.unload_zero_at)], "bar": cut / maxf(b.unload_zero_at, 0.0001),
+			"note": tr("SPEC_UNLOAD_ZERO") if zero else tr("SPEC_UNLOAD_NOTE") % [Fmt.percent(maxf(0.0, cut - lines)), Fmt.percent(lines - scent), Fmt.percent(scent)],
+			"color": Feel.COLOR_UNLOAD_ZERO if zero else null },
+		{ "name": tr("SPEC_SPEED"), "value": "+" + Fmt.percent(Setting.total(b, t, "speed")) },
+	]
+	var route := Trip.route_id(state, i, b)
+	var fare_all := Setting.total(b, t, "fare_all")
+	var fare_route := Setting.total(b, t, route + "_fare") if b.setting_options.has(route + "_fare") else 0.0
+	if fare_all + fare_route > 0.0:
+		rows.append({ "name": tr("SPEC_FARE"), "value": "+" + Fmt.percent(fare_all + fare_route), "note": tr("SPEC_FARE_NOTE") % [Fmt.percent(fare_all), Fmt.percent(fare_route)] })
+	rows.append({ "name": tr("SPEC_CARGO"), "value": tr("SPEC_CARGO_VALUE") % Trip.lap_cargo(b, state, i) })
+	for k: Array in [["overboost", "SPEC_BOOST"], ["fuel_cut", "SPEC_FUEL"], ["maint_cut", "SPEC_MAINT"]]:
+		var v := Setting.total(b, t, k[0])
+		if v > 0.0:
+			rows.append({ "name": tr(k[1]), "value": "+" + Fmt.percent(v) })
+	# shortcut: 한 바퀴 나눔은 Trip._avg_lap_at 안쪽 함수(_load·_drive_at·_avg_stops·_stop·_avg_delay)를 그대로 부름 (약속에 나눔 함수가 없어서). Trip에 생기면 그것으로
+	var boost := minf(Setting.total(b, t, "overboost"), 1.0)
+	var stop_n: float = Trip._avg_stops(b, state, i)
+	var parts := [Trip._load(b, state, i), Trip._drive_at(b, state, i, t.star, false) * (1.0 - boost) + Trip._drive_at(b, state, i, t.star, true) * boost,
+			stop_n * Trip._stop(b, state, i), Trip._avg_delay(b, state, i)]
+	var secs := parts.map(func(x): return tr("SPEC_SECONDS") % x)
+	var note := tr("SPEC_LAP_NOTE") % [secs[0], secs[1], secs[2], roundi(stop_n)]
+	rows.append({ "name": tr("SPEC_LAP"), "value": tr("SPEC_SECONDS") % Trip.avg_lap_seconds(b, state, i), "parts": parts,
+			"note": note + (" " + tr("SPEC_LAP_DELAY") % secs[3] if parts[3] >= 0.5 else "") })
+	rows.append({ "name": tr("SPEC_HOURLY"), "value": "+" + Fmt.money(Power.of(b, state, i)), "color": Feel.COLOR_STAR })
+	var who := tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)
+	return { "title": tr("VEHICLE_STAR") % [who, t.star], "rows": rows }
+
+
 ## 위에 뜨는 창 (자식 순서 거꾸로: Esc가 위에서부터 닫음)
 func _overlays() -> Array:
-	return [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings, radio, picker.list]
+	return [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings, radio, picker.list, spec_panel]
 
 
 # ---------------- 클릭 · 치트 키 ----------------
@@ -2125,6 +2200,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			panel.skip_talk()
 			get_viewport().set_input_as_handled()
 			return
+	elif view == View.DRIVE and town.side != null:   # v11 U66 트럭에 마우스 = 손 모양·옅은 테두리, 누르면 스펙 판 (다시 누르면 닫힘)
+		var tr_rect := _truck_window_rect()
+		if motion != null:
+			var on := tr_rect.has_point(motion.position)
+			if on != town.side.hover_truck:
+				town.side.hover_truck = on
+				Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if on else Input.CURSOR_ARROW)
+		elif mouse != null and mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT and tr_rect.has_point(mouse.position):
+			spec_panel.visible = not spec_panel.visible
+			if spec_panel.visible:
+				spec_panel.set_spec(_spec_data(_vehicle_now()))
+				_place_spec()
+			get_viewport().set_input_as_handled()
+			return
 	elif view == View.VILLAGE:
 		# 마을: 건물에 마우스 올리면 빛남 + 이름표, 누르면 그 건물 화면. 길·빈 곳은 눌러도 아무 일 없음
 		if mouse != null and mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT:
@@ -2144,7 +2233,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		town.toggle_fold()
 		return
-	if key != null and key.pressed and not key.echo and picker.visible and _vehicle_key(key) >= 0 			and not _overlays().any(func(w): return w.visible and w != radio and w != picker.list):   # v11 U63 숫자 1~9·←/→ = 탈것 (창이 떠 있으면 안 함)
+	if key != null and key.pressed and not key.echo and picker.visible and _vehicle_key(key) >= 0 			and not _overlays().any(func(w): return w.visible and w != radio and w != picker.list and w != spec_panel):   # v11 U63 숫자 1~9·←/→ = 탈것 (창이 떠 있으면 안 함)
 		get_viewport().set_input_as_handled()
 		_pick_vehicle(_vehicle_key(key))
 		return

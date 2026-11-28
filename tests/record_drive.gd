@@ -122,6 +122,11 @@ const ENDING_SALES_X := 1.04  ## 꾸민 1위 순간 내 매출 = 1위 라이벌 
 const ENDING_DAYS := 63       ## 꾸민 걸린 날
 const GUIDE_PARCEL_WAIT := 3.5   ## --guide: 첫 배달을 기다리는 가장 긴 초
 const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그다음 진짜 클릭)
+## --spec (v11 U66): 대리점 + 2호차, 내 트럭 +12 (능력치 상하차 10, 사이드 스텝 상하차·방향제, ECU 이동 속도·오버부스트, 적재함 전체 운임) 큰 운전 화면 →
+##   SPEC_STEPS 차례로 트럭에 마우스 (테두리) → 트럭 누르기 (스펙 판) → 탈것 고르기로 2호차 → 내 트럭 → 상하차 80% 넘김 ("싣기·정차 0초!") → 판 밖 누르기 →
+##   다시 열고 Esc → 튜닝숍 사이드 스텝 (잡옵 줄 "(상하차 +3%)"). 진짜 클릭·키. 16초 권장
+const SPEC_STEPS := [[1.0, "hover"], [2.0, "truck"], [5.0, "pick", 1], [7.5, "pick", 0], [9.0, "zero"], [11.0, "outside"], [12.0, "truck"], [13.2, "esc"], [13.8, "tune"]]   ## --spec
+const SPEC_LINES := [["side_step", [["unload_speed", 2], ["junk_scent", 2]]], ["ecu", [["speed", 3], ["overboost", 1]]], ["cargo_box", [["fare_all", 2]]]]   ## --spec 내 트럭 세팅 줄 (부품, [옵션, 등급])
 const GUIDE_TALK := 0.8          ## 정비소 대화 한 줄을 보여 주는 초 (U34 처음엔 사장 설명 6줄 + 용건)
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
@@ -203,6 +208,7 @@ var tuning := false  ## U22: 튜닝숍 돌리기 → 고르는 화면 → [?] �
 var talk := ""       ## U60: 가게 잡담 (가게 id)
 var radio := false   ## U64: 라디오 판
 var vehicle := false ## U63: 탈것 고르기
+var spec := false    ## U66: 트럭 스펙 판
 var rural := false   ## U61: 시골 순위·1위·창업 경고
 var rankup := false  ## U62: 순위 오름 연출
 var persona := false ## U21: F7 페르소나로 시작 창
@@ -276,6 +282,8 @@ func _initialize() -> void:
 			rankup = true
 		elif a == "--vehicle":
 			vehicle = true
+		elif a == "--spec":
+			spec = true
 		elif a.begins_with("--talk="):
 			talk = a.trim_prefix("--talk=")
 		elif a == "--persona":
@@ -333,7 +341,7 @@ func _run() -> void:
 	var t = s.truck(0)
 	if ending and route == "town":   # U19 엔딩은 대리점 (순위가 있는 단계) → 시내 노선
 		route = "city"
-	if (map or helper) and route == "town":   # U28 지도는 대리점 (주택가가 열려 시골로 다시 가 볼 수 있게), U36 2호차도 대리점
+	if (map or helper or spec) and route == "town":   # U28 지도는 대리점 (주택가가 열려 시골로 다시 가 볼 수 있게), U36 2호차도 대리점
 		route = "city"
 	if route != "town":   # U15: 첫 프레임(첫 바퀴)부터 그 노선 (대리점이면 주택가, 장거리 스위치면 장거리 바퀴)
 		s.company_stage = GameState.AGENCY
@@ -428,7 +436,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup or spec   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(big_scale)
 		m.screen.enter_full()
@@ -445,6 +453,18 @@ func _run() -> void:
 			s.truck(k).star = [12, 5, 18, 3, 0][k]
 		s.money = Economy.enhance_cost(b, 5, s) + Enhance.insure_fee(s, b, 1) + 1000
 		where += ", 트럭 %d대 (단계 %s, 돈 %s)" % [s.trucks.size(), s.trucks.map(func(x): return x.star), Fmt.money(s.money)]
+	if spec:   # U66 2호차 + 내 트럭 세팅 줄·능력치 (check_spec 준비와 같음)
+		s.money = maxi(s.money, 1000000000000)
+		Company.buy_helper(b, s)
+		s.money = 0
+		t.star = 12
+		s.truck(1).star = 5
+		s.abilities["unload"] = 10
+		for x: Array in SPEC_LINES:
+			var p: Dictionary = t.part(x[0])
+			p["grade"] = 4
+			p["lines"] = x[1].map(func(l): return { "option": l[0], "grade": l[1] })
+		where += ", 2호차, 내 트럭 +12 세팅 줄 %s" % [SPEC_LINES]
 	if helper:   # U36 2호차 (탭에 단계가 보이게 내 트럭과 다른 단계)
 		s.money = maxi(s.money, 1000000000000)
 		Company.buy_helper(b, s)
@@ -508,8 +528,8 @@ func _run() -> void:
 		where += ", 정비소 [강화] 성공 → %s" % ("[뒤로] 운전 화면" if mode == "big" else "[작게] 작은 창")
 	# 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음. 작은 창은 오른쪽 아래에 늘 위라, 그 밑 터미널 등을 누르면
 	# 게임 규칙대로 "작은 창 짧게 누름 = 큰 화면"이 됨 (2026-11-19 첫 rec_small: 프레임 10부터 큰 화면)
-	m.set_process_unhandled_input(guide or persona or vehicle)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에, U63 --vehicle은 숫자·화살표 키에 씀)
-	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook and not vehicle   # 버튼·아이콘 (진짜 클릭을 넣는 녹화는 켜 둠)
+	m.set_process_unhandled_input(guide or persona or vehicle or spec)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에, U63 --vehicle은 숫자·화살표 키에 씀)
+	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook and not vehicle and not spec   # 버튼·아이콘 (진짜 클릭을 넣는 녹화는 켜 둠)
 	if m.screen.tray != null:              # 알림 영역 아이콘 클릭·메뉴 (큰 화면·설정)
 		m.screen.tray.queue_free()
 		m.screen.tray = null
@@ -558,6 +578,8 @@ func _run() -> void:
 		_radio_show(m)
 	if vehicle:
 		_vehicle_show(m)
+	if spec:
+		_spec_show(m)
 	if rural:
 		_rural_show(m)
 	if rankup:
@@ -1085,6 +1107,43 @@ func _rankup_show(m: Node) -> void:
 
 
 ## --vehicle: VEHICLE_STEPS (탈것 고르기는 진짜 클릭·키, 가게·[뒤로]·라디오·언어는 함수)
+## --spec: SPEC_STEPS (진짜 마우스·키)
+func _spec_show(m: Node) -> void:
+	var p = m.picker
+	var t = m.state.truck(0)
+	for s: Array in SPEC_STEPS:
+		await _until(s[0])
+		match s[1]:
+			"hover":
+				var mm := InputEventMouseMotion.new()
+				mm.position = m._truck_window_rect().get_center()
+				mm.global_position = mm.position
+				root.push_input(mm)
+			"truck": await _tap_held(m._truck_window_rect().get_center())
+			"pick":
+				await _tap_held(p.button.get_global_rect().get_center())
+				await process_frame
+				await _tap_held(p.rows[s[2]].get_global_rect().get_center())
+			"zero": t.part("side_step")["lines"] = [{ "option": "unload_speed", "grade": 4 }, { "option": "unload_speed", "grade": 4 }, { "option": "unload_speed", "grade": 4 }]
+			"outside": await _tap_held(m.canvas_rect.position + Vector2(40, m.canvas_rect.size.y - 40))
+			"esc":
+				for pressed in [true, false]:
+					var e := InputEventKey.new()
+					e.keycode = KEY_ESCAPE
+					e.pressed = pressed
+					root.push_input(e)
+			"tune":
+				t.part("side_step")["lines"] = SPEC_LINES[0][1].map(func(l): return { "option": l[0], "grade": l[1] })
+				m.open_building("tuning")
+				while m.panel.intro:
+					m.panel.skip_talk()
+				if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+					m.panel._open_tween.custom_step(1.0)
+				m.panel.show_tab("side_step")
+		await process_frame
+		print("스펙 %s (%.1f초쯤, 프레임 %d쯤): 판 %s %s" % [s[1], _now_s(), floori(_now_s() / every), m.spec_panel.visible, m.spec_panel.title.text if m.spec_panel.title != null else ""])
+
+
 func _vehicle_show(m: Node) -> void:
 	var p = m.picker
 	for s: Array in VEHICLE_STEPS:

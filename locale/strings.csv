@@ -910,3 +910,28 @@ RANK_REWARD,넘으면 +%s,pass for +%s
 RANK_UP,%d위 달성!,Reached #%d!
 RANK_UP_BONUS,보너스 +%s,Bonus +%s
 TOWN_QUEST_RANK1,다음 할 일: %s · 시골 1위부터 (지금 %d위),Next: %s · be #1 in the countryside first (now #%d)
+SETTING_JUNK_LINE,%s (%s +%s),%s (%s +%s)
+SPEC_ENGINE,엔진,Engine
+SPEC_ENGINE_VALUE,+%d · 출력 ×%s,+%d · power ×%s
+SPEC_UNLOAD,상하차 줄임,Loading cut
+SPEC_UNLOAD_VALUE,%s / %s,%s / %s
+SPEC_UNLOAD_NOTE,능력치 %s · 상하차 줄 %s · 방향제 %s,Skill %s · loading lines %s · air freshener %s
+SPEC_UNLOAD_ZERO,싣기·정차 0초!,Loading and stops take 0 seconds!
+SPEC_SPEED,이동 속도,Travel speed
+SPEC_FARE,운임,Fares
+SPEC_FARE_NOTE,전체 %s · 노선 %s,All %s · route %s
+SPEC_CARGO,적재,Cargo
+SPEC_CARGO_VALUE,한 바퀴 %d건,%d per lap
+SPEC_BOOST,오버부스트,Overboost
+SPEC_FUEL,기름값 줄임,Fuel cost cut
+SPEC_MAINT,정비비 줄임,Upkeep cut
+SPEC_LAP,한 바퀴,One lap
+SPEC_SECONDS,%.0f초,%.0fs
+SPEC_LAP_NOTE,싣기 %s + 달리기 %s + 정차 %s (%d곳),Loading %s + driving %s + stops %s (%d)
+SPEC_HOURLY,시간당 수익,Hourly income
+SPEC_LAP_DELAY,+ 돌발 %s,+ incidents %s
+SETTING_PAIR_SPEED,속도,speed
+SETTING_PAIR_UNLOAD_SPEED,상하차,loading
+SETTING_PAIR_FUEL_CUT,기름값,fuel
+SETTING_PAIR_OVERBOOST,부스트,boost
+SETTING_PAIR_MAINT_CUT,정비비,upkeep

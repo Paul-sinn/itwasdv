@@ -463,7 +463,7 @@ const PROTO_TRAIL_STEPS := 6                                    ##   뒤로 갈�
 const PROTO_TRAIL_HZ := 1.5                                     ##   토막이 위아래로 1칸 일렁이는 빠르기 (움직임 줄이기면 안 일렁임)
 const COLOR_PROTO_TRAIL := Color(1.00, 0.97, 0.72, 0.95)        ##   꼬리 색 (밝은 금빛, 맨 앞 토막 알파, 뒤로 갈수록 0으로)
 const PROTO_TRAIL_ROWS := [[0.25, 2.0], [0.5, 3.0], [0.75, 2.0]]   ##   줄마다 [트럭 높이의 몇 배 자리, 굵기 (캔버스 칸)]
-const SETTING_LINE_MIN_FIT := 0.7      ## U24 옵션 줄은 한 줄에: 칸보다 길면 글자를 이 배까지 줄임 (그래도 길면 끝이 …)
+const SETTING_LINE_MIN_FIT := 0.65     ## U24 옵션 줄은 한 줄에: 칸보다 길면 글자를 이 배까지 줄임 (그래도 길면 끝이 …). U66 잡옵에 짝 효과 값이 붙어 0.7 → 0.65
 ## v11 U24 상하차 줄임 합계 줄 + 막대 (튜닝숍 사이드 스텝 탭·물류센터 [능력치] 상하차 줄, unload_bar.gd)
 const UNLOAD_BAR_HEIGHT := 6.0
 const COLOR_UNLOAD_BAR := Color(0.35, 0.62, 1.0)
@@ -1073,5 +1073,13 @@ const SIDE_ROAD_MARKS := {
 	"s1_road": ["marks_suburb_a", "marks_suburb_b", "marks_suburb_a", "marks_suburb_c", "marks_suburb_b", "marks_suburb_c"],
 	"d1_road": ["marks_city_a", "marks_city_b", "marks_city_a", "marks_city_c", "marks_city_b", "marks_city_c"],
 }
+## v11 U66 트럭 스펙 판 (spec_panel.gd, 글자는 차고 배수를 곱함)
+const SPEC_WIDTH := 300.0
+const SPEC_ROW_GAP := 2.0
+const SPEC_TITLE_SIZE := 16
+const SPEC_TEXT_SIZE := 13
+const SPEC_NOTE_SIZE := 11
+const SPEC_BAR_H := 5.0
+const COLOR_SPEC_HOVER := Color(1.0, 1.0, 1.0, 0.55)   ## 옆 화면 트럭에 마우스를 올렸을 때 테두리
 const SIDE_KICK_SECONDS := 0.9                 ## U40 강화 성공 뒤 트럭이 한 번 치고 나감 (앞으로 갔다 돌아옴, 잔상). 움직임 줄이기면 안 함
 const SIDE_KICK_PX := 14.0                     ##   가장 멀리 나가는 칸 (캔버스)
