@@ -112,6 +112,11 @@ var helpers := 0         ## 보조 트럭 수 (town.set_truck_count) → 반대 
 var cruise := 0.0        ## 녹화 도우미(record_drive --gap)만: 0보다 크면 진행 대신 이 땅 칸/초로 달림 (게임은 0)
 var passer := {}         ## 지금 지나가는 차 { kind, helper, v (칸/초, + = 오른쪽으로 = 우리를 추월), x (캔버스 왼쪽) } (없으면 빈 것)
 var fades_shown: Array = []    ## 먼 층 겹쳐 바꾸기 [층, 앞 마을 그림, 뒤 마을 그림, 뒤 그림 비율 0~1] (확인 ⑥)
+var marks_shown: Array = []    ## v11 U73 이번 그림의 도로 띠 [그림 이름, 캔버스 칸, 투명도] (확인)
+var sway_x := 0.0              ## v11 U73 이번 그림 트럭 앞뒤 칸 (출발·섬·달림, 기준 자리 truck_rect에서)
+var _moving := false           ## U73 지난 그림에서 달리던 중
+var _move_at := -1000.0        ## U73 달림 ↔ 섬이 바뀐 옆 화면 시계
+var _marks := {}               ## U73 도로 띠 그림 (이름 → Texture2D 또는 null)
 var caps_shown: Array = []     ## 담 끝 [그림, Rect2, 뒤집음] (확인 ⑥)
 var sign_board := Rect2()      ## 화면 속 표지판 초록 판 (캔버스, 없으면 크기 0) → town이 그 위에 마을 이름 글자
 var sign_village := -1         ## 그 표지판이 알리는 다음 마을 (SIDE_VILLAGES 번호)
@@ -806,6 +811,7 @@ func _draw() -> void:
 	props_shown.clear()
 	fx_shown.clear()
 	fades_shown.clear()
+	marks_shown.clear()
 	caps_shown.clear()
 	posters_shown.clear()
 	logos_shown.clear()
@@ -820,6 +826,10 @@ func _draw() -> void:
 			if b != a and fade[2] > 0.0:
 				_draw_layer(layer, b, fade[2])
 			fades_shown.append([layer[0], a, b, fade[2]])
+			if layer[0] == "road":   # v11 U73 도로 띠 (길 그림 동네 것, 마을이 바뀌면 길처럼 겹쳐 바꿈)
+				_draw_marks(layer, a, 1.0 - fade[2] if b != a else 1.0)
+				if b != a and fade[2] > 0.0:
+					_draw_marks(layer, b, fade[2])
 		elif layer[0] == "row":   # 낱개: 집 줄 뒤 것 (빨래) → 집 줄 → 나머지 (이웃 조각에 안 가려지게 조각을 다 그린 뒤) → 이음매
 			var here := _row_props(layer)
 			_draw_props(here.filter(func(p): return p[3]))
@@ -887,6 +897,26 @@ func _draw_layer(layer: Array, only := "", alpha := 1.0) -> void:
 		if name == "row":
 			for d: Vector2 in doors(img, pc[1], shape):
 				doors_shown.append(at + d)
+
+
+## v11 U73 도로 띠: 길 그림 road_img 동네의 무늬 조각을 Feel.SIDE_ROAD_MARKS 차례로 (조각 k), 길과 같은 빠르기. 그림이 없으면 안 그림
+func _draw_marks(layer: Array, road_img: String, alpha: float) -> void:
+	var names: Array = Feel.SIDE_ROAD_MARKS.get(road_img, [])
+	if names.is_empty() or alpha <= 0.0:
+		return
+	var off := floorf(travel * layer[1])
+	var w := float(Feel.BIG_CANVAS.x)
+	for k in _span(off, w):
+		var name: String = names[posmod(k, names.size())]
+		if not _marks.has(name):
+			var p: String = Feel.SIDE_MARKS_DIR + name + ".png"
+			_marks[name] = Truck.load_art(p) if ResourceLoader.exists(p) else null
+		var t: Texture2D = _marks[name]
+		if t == null:
+			continue
+		var r := Rect2(Vector2(k * w - off, Feel.SIDE_MARKS_Y), t.get_size())
+		_texture(t, r, Color(1, 1, 1, alpha))
+		marks_shown.append([name, r, alpha])
 
 
 ## 화면에 걸친 조각 번호들 (흐른 칸 off, 조각 폭 w)
@@ -1051,9 +1081,28 @@ func kick() -> void:
 	kick_left = Feel.SIDE_KICK_SECONDS
 
 
-## 이번에 그릴 트럭 자리 = truck_rect + 달리는 동안 1칸 통통 (움직임 줄이기면 안 함) + U40 치고 나감
+## v11 U73 트럭 앞뒤 칸: 출발 = 앞으로 나갔다 돌아옴, 섬 = 살짝 밀렸다 멈춤, 달림 = 흐름 빠르기만큼 천천히 앞뒤 (출발이 끝나며 커짐).
+## 서 있으면 늘 0으로 돌아옴 (문·셔터 맞춤은 truck_rect 기준 그대로). 움직임 줄이기면 0
+func _sway() -> float:
+	var moving := look == "drive" and _ours > 0.0
+	if moving != _moving:
+		_moving = moving
+		_move_at = _t
+	if Prefs.get_value("ui/reduce_motion"):
+		return 0.0
+	var k := _t - _move_at
+	if not moving:
+		return Feel.SIDE_STOP_PX * sin(PI * k / Feel.SIDE_STOP_SECONDS) if k < Feel.SIDE_STOP_SECONDS else 0.0
+	var x := Feel.SIDE_START_PX * sin(PI * k / Feel.SIDE_START_SECONDS) if k < Feel.SIDE_START_SECONDS else 0.0
+	var amp := Feel.SIDE_DRIFT_PX * minf(Road.flow_mult(mult) / Feel.ROAD_FLOW_CAP, 1.0) * minf(k / Feel.SIDE_START_SECONDS, 1.0)
+	return x + amp * sin(TAU * k / Feel.SIDE_DRIFT_SECONDS)
+
+
+## 이번에 그릴 트럭 자리 = truck_rect + 달리는 동안 1칸 통통 (움직임 줄이기면 안 함) + U40 치고 나감 + v11 U73 앞뒤 (sway_x)
 func _truck_at() -> Rect2:
 	var r := truck_rect()
+	sway_x = roundf(_sway())
+	r.position.x += sway_x
 	if kick_left > 0.0:
 		r.position.x += roundf(Feel.SIDE_KICK_PX * sin(PI * (1.0 - kick_left / Feel.SIDE_KICK_SECONDS)))
 		fx_shown.append(["kick", r.position.x - truck_rect().position.x])

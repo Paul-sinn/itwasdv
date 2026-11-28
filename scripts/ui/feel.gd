@@ -1053,5 +1053,21 @@ const SMALL_STAR_FONT_SIZE := 18                ##   글자 (글자 배수 1 기
 const SMALL_STAR_OUTLINE := 4                   ##   어두운 외곽선 두께
 const COLOR_SMALL_STAR_OUTLINE := Color(0.04, 0.05, 0.07, 0.95)
 const SMALL_STAR_GAP := 3.0                     ##   트럭 오른쪽 끝에서 띄우는 칸 (캔버스)
+## v11 U73 런닝머신 느낌 줄이기 (사용자 2026-11-28 "도로가 런닝머신처럼"): 옆 화면 트럭이 한 점에 못 박히지 않게 (움직임 줄이기면 끔).
+## 문·셔터 맞춤 (U72)은 truck_rect (기준 자리) 그대로 = 서 있을 땐 늘 0으로 돌아옴
+const SIDE_START_PX := 6.0             ##   출발할 때 앞으로 나갔다 돌아오는 칸
+const SIDE_START_SECONDS := 0.7        ##     그 초
+const SIDE_STOP_PX := 3.0              ##   설 때 앞으로 살짝 밀렸다 멈추는 칸
+const SIDE_STOP_SECONDS := 0.45        ##     그 초
+const SIDE_DRIFT_PX := 3.0             ##   달리는 동안 앞뒤로 천천히 오가는 칸 (흐름 빠르기 비율만큼: ×1이면 1/3, 흐름 상한이면 다)
+const SIDE_DRIFT_SECONDS := 3.2        ##     한 번 오가는 초
+## v11 U73 아스팔트 무늬 띠 (그림 담당 A7, art/style/road): 길 그림 이름 → 섞는 차례 (같은 장이 바로 안 이어지게 a, b, a, c, b, c). 길 층 바로 뒤·트럭 앞, 길과 같은 빠르기
+const SIDE_MARKS_DIR := "res://art/style/road/"
+const SIDE_MARKS_Y := 187.0
+const SIDE_ROAD_MARKS := {
+	"road": ["marks_rural_a", "marks_rural_b", "marks_rural_a", "marks_rural_c", "marks_rural_b", "marks_rural_c"],
+	"s1_road": ["marks_suburb_a", "marks_suburb_b", "marks_suburb_a", "marks_suburb_c", "marks_suburb_b", "marks_suburb_c"],
+	"d1_road": ["marks_city_a", "marks_city_b", "marks_city_a", "marks_city_c", "marks_city_b", "marks_city_c"],
+}
 const SIDE_KICK_SECONDS := 0.9                 ## U40 강화 성공 뒤 트럭이 한 번 치고 나감 (앞으로 갔다 돌아옴, 잔상). 움직임 줄이기면 안 함
 const SIDE_KICK_PX := 14.0                     ##   가장 멀리 나가는 칸 (캔버스)
