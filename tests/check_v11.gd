@@ -1330,9 +1330,10 @@ func _passers() -> void:
 		var shown: Array = side.passers_shown
 		var tex: Texture2D = side.tex(spec[0])
 		var lift: float = 0.0 if tex == null else tex.get_height() - tex.get_image().get_used_rect().end.y
-		if shown.size() != 1 or absf(shown[0][1].end.y - 1.0 - lift - road["wheel_y_pass"]) > 0.5 or shown[0][1].end.y - 1.0 - lift >= road["dash_y"] \
-				or shown[0][3] != spec[1]:
-			bad.append("%s 그림 %s (바퀴 %s, 점선 %s)" % [spec[0], shown, road["wheel_y_pass"], road["dash_y"]])
+		var pw: float = side.pass_wheel_y()   # 다듬기 5 ㄴ: 먼 차선 = 아스팔트 윗가장자리 가까이, 우리 바퀴보다 16칸 이상 위 (같은 줄에서 뚫고 가 보이지 않게)
+		if shown.size() != 1 or absf(shown[0][1].end.y - 1.0 - lift - pw) > 0.5 or shown[0][1].end.y - 1.0 - lift >= road["dash_y"] \
+				or pw > road["asphalt_top"] + 4.0 or road["wheel_y_own"] - pw < 16.0 or shown[0][3] != spec[1]:
+			bad.append("%s 그림 %s (바퀴 %s, 점선 %s, 아스팔트 위 %s, 우리 바퀴 %s)" % [spec[0], shown, pw, road["dash_y"], road["asphalt_top"], road["wheel_y_own"]])
 		var want_logo: int = -1 if spec[1] else Feel.SIDE_RIVAL if spec[0] == "rival_truck" else -99
 		if want_logo != -99 and not side.logos_shown.any(func(l): return l[0] == want_logo and shown[0][1].encloses(l[1])):
 			bad.append("%s 로고 %s" % [spec[0], side.logos_shown])
