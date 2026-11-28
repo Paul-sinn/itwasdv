@@ -471,11 +471,11 @@ func _line(key: String) -> Array:
 	return [text.trim_prefix(mark).strip_edges(), true] if text.begins_with(mark) else [text, false]
 
 
-## 말풍선 하나 → 얼굴: [웃음] 줄은 바로 웃음 (세지 않음), 아니면 SHOP_LAUGH_EVERY번째마다 웃음
-func _bubble(marked: bool) -> void:
+## 말풍선 하나 → 얼굴: [웃음] 줄은 바로 웃음 (세지 않음), 아니면 SHOP_LAUGH_EVERY번째마다 웃음. can_laugh 거짓이면 차례여도 기본 얼굴 (퍼짐 결과)
+func _bubble(marked: bool, can_laugh := true) -> void:
 	if not marked:
 		_bubbles += 1
-	picture.set_laugh(marked or _bubbles % Feel.SHOP_LAUGH_EVERY == 0)
+	picture.set_laugh(can_laugh and (marked or _bubbles % Feel.SHOP_LAUGH_EVERY == 0))
 
 
 ## 지금 가게의 탭 고르기 (TABS의 id, 튜닝숍은 부품 id)
@@ -557,15 +557,16 @@ func flash(color: Color, seconds: float) -> void:
 	tw.tween_property(_flash, "color:a", 0.0, seconds)
 
 
-## 방금 일어난 일을 대화창에 한 줄로 (+ 아래 작은 설명). font_size는 v0 패널 기준 (배수는 여기서 곱함)
-func show_result(text: String, color: Color, font_size: int = Feel.PANEL_TEXT_SIZE, note := "") -> void:
+## 방금 일어난 일을 대화창에 한 줄로 (+ 아래 작은 설명). font_size는 v0 패널 기준 (배수는 여기서 곱함).
+## can_laugh 거짓 = 웃을 차례여도 기본 얼굴 (v11: 엔진이 퍼진 직후 사장이 웃으면 이상함)
+func show_result(text: String, color: Color, font_size: int = Feel.PANEL_TEXT_SIZE, note := "", can_laugh := true) -> void:
 	_result.text = text
 	_result.add_theme_color_override("font_color", color)
 	_result_size = font_size
 	_result.add_theme_font_size_override("font_size", _px(font_size))
 	_result.visible = text != ""
 	if _result.visible:   # 결과 한마디도 말풍선 하나
-		_bubble(false)
+		_bubble(false, can_laugh)
 	_result_note.text = note
 	_result_note.visible = note != ""
 	_talk.visible = not _result.visible

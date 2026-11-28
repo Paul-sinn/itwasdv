@@ -1724,7 +1724,7 @@ func _on_enhance_pressed() -> void:
 				note = tr("RESULT_DESTROY_RECOVERY") % [r["drop_to"], state.spares]
 			gauge.reveal("destroy", tr("GAUGE_DESTROY") % r["drop_to"], note, Color.WHITE, false, suspense_scale)
 			await gauge.revealed   # U50 계기판 유리가 깨지는 것을 다 본 뒤 예전 퍼짐 연출 그대로 (눌러서 건너뛰면 바로)
-			panel.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, note)
+			panel.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, note, false)   # 퍼진 직후 사장은 웃지 않음
 			town.clear_hook()   # U40 퍼짐은 지금 연출 그대로 (트럭 위 글자 없음)
 			town.trucks[i].smoke_burst(Feel.DESTROY_SMOKE_BURST)
 			_shake(func(o): position = o, Feel.DESTROY_SHAKE_PX * fx, Feel.DESTROY_SHAKE_DURATION)

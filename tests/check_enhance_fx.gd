@@ -2,6 +2,7 @@
 ## 결과는 계산(Enhance.try_enhance)이 정한 그대로, 계기판은 늦게 보여 줄 뿐. 굴리기는 조이기 + 긴장이 끝날 때 (예전 뜸 자리).
 ## ① 긴장 길이: 조이기 GAUGE_TIGHTEN + 긴장 (+0~+9 0.3, +10~+17 0.8, +18~ 1.8초), 그동안 돈·단계·횟수 그대로, +18 둘레 빨간 깜빡·떨림, 퍼짐 확률 있으면 경고등
 ## ② 결과 셋: 성공 "+N → +M" 불꽃·번쩍 / 유지 "그대로 +N" 김 / 퍼짐 "엔진 퍼짐… +15" + 스페어 글, 유리 깨짐·연기·빨강 → 다 본 뒤 예전 퍼짐 결과 글
+##    (다듬기 5 ㄱ: 퍼짐 결과 한마디가 웃는 얼굴 차례여도 정비소 사장은 기본 얼굴)
 ## ③ 조이기·긴장 중 아무 데나 누르면 바로 굴림, 결과 중 누르면 바로 닫힘
 ## ④ 설정 "강화 연출 짧게" → 조이기·긴장 각 GAUGE_SHORT초
 ## ⑤ 움직임 줄이기 → 떨림·번쩍·불꽃·김 없이 바늘과 글만
@@ -67,7 +68,7 @@ func _run() -> void:
 	_report("① 긴장 길이 = 조이기 %.1f + (+0~+9 %.1f, +10~+17 %.1f, +18~ %.1f초), 그동안 돈·단계 그대로, +18 둘레 빨강·떨림, 퍼짐 확률 있으면 경고등" % [
 			Feel.GAUGE_TIGHTEN, Feel.GAUGE_TENSION[0][1], Feel.GAUGE_TENSION[1][1], Feel.GAUGE_TENSION[2][1]])
 	await _results()
-	_report("② 결과: 성공 '+N → +M' 불꽃·번쩍 / 유지 '그대로 +N' 김 / 퍼짐 '엔진 퍼짐… +15'·스페어 글·유리 깨짐 → 다 본 뒤 예전 퍼짐 글")
+	_report("② 결과: 성공 '+N → +M' 불꽃·번쩍 / 유지 '그대로 +N' 김 / 퍼짐 '엔진 퍼짐… +15'·스페어 글·유리 깨짐 → 다 본 뒤 예전 퍼짐 글, 퍼진 직후 사장 기본 얼굴")
 	await _skip()
 	_report("③ 조이기·긴장 중 아무 데나 누르면 바로 굴림, 결과 중 누르면 바로 닫힘")
 	await _short()
@@ -187,6 +188,7 @@ func _results() -> void:
 	_check(text == "그대로 +12" and _seen.has("result:puff") and not _seen.has("result:burst"), "유지 '%s' 김 %s" % [text, _seen.has("result:puff")])
 	await _prep(18)
 	_seed_for(Enhance.Result.DESTROY)
+	p._bubbles = Feel.SHOP_LAUGH_EVERY - 1   # 다음 말풍선 = 웃는 얼굴 차례 (퍼짐 결과 한마디)
 	await _press()
 	var drop: int = m.state.truck(0).star
 	text = m.gauge.label.text
@@ -198,6 +200,9 @@ func _results() -> void:
 	_check(_seen.has("result:crack") and _seen.has("result:smoke") and _seen.has("result:red") and _seen.has("result:lamp"),
 			"퍼짐 그림 %s" % [_seen.keys()])
 	_check(early != tr("RESULT_DESTROY") and p._result.text == tr("RESULT_DESTROY"), "예전 퍼짐 글: 계기판 중 '%s' → 뒤 '%s'" % [early, p._result.text])
+	var pic = p.picture
+	_check(pic.npc_laugh != null and p._bubbles % Feel.SHOP_LAUGH_EVERY == 0 and pic.face() != pic.npc_laugh,
+			"퍼짐 직후 사장 얼굴: 웃음 차례(말풍선 %d)인데 웃는 얼굴 %s (웃음 그림 %s)" % [p._bubbles, pic.face() == pic.npc_laugh, pic.npc_laugh != null])
 
 
 # ---------------- ③ ----------------
