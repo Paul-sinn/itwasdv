@@ -419,16 +419,16 @@ func _u2(b: Balance) -> void:
 
 	# ③ 수요일: 보너스는 아직 없음 (명장이 온 날 정해짐) → 목요일: 방문 알림 (그 보너스), "오늘 명장님이 와 있어요!", 보너스 줄
 	await _frames(1)
-	var before_visit: bool = not vt._today.visible and not vt._bonus.visible and m.state.active_bonus == "" and Master.week_bonus(m.state) == ""
+	var before_visit: bool = not vt._today.visible and not vt._bonus.visible and Visitor.master_bonuses_on(m.state, b).is_empty()
 	m.now_local_override = thu
 	await _frames(2)
-	var bonus: String = Master.week_bonus(m.state)
-	var bonus_text := Fmt.master_bonus(b.master_bonuses, bonus)
-	var want_today := "오늘 명장이 와 있어요: " + bonus_text
+	var on: Array = Visitor.master_bonuses_on(m.state, b)   # v11 U56 명장 날 셋 다
+	var bonus_text := Fmt.master_lines(b.master_bonuses, on)
+	var want_today := "오늘 명장이 와 있어요!\n" + bonus_text
 	var got_today: bool = await _until(func(): return _noticed(town, want_today), 3.0)
 	await _frames(1)
-	_report(got_today and bonus != "" and before_visit and vt._today.is_visible_in_tree() and vt._today.text == "오늘 명장님이 와 있어요!"
-			and vt._bonus.text == "이번 방문 보너스: " + bonus_text and m.state.active_bonus == bonus,
+	_report(got_today and on == b.master_bonus_ids and before_visit and vt._today.is_visible_in_tree() and vt._today.text == "오늘 명장님이 와 있어요!"
+			and vt._bonus.text == "이번 방문 보너스:\n" + bonus_text,
 			"③ 수요일엔 보너스 없음 → 목요일 알림 '%s', [방문] 칸 '%s' / '%s'" % [want_today, vt._today.text, vt._bonus.text])
 
 	# ④ 목요일(방문 중) +18: 보너스 줄, 명장 날엔 보험 없음 (보험료 줄 없음, 퍼질 확률 그대로) → [강화] 빠진 돈 = 비용
@@ -448,12 +448,11 @@ func _u2(b: Balance) -> void:
 	var money0: int = m.state.money
 	await _press_enhance(m)
 	var paid: int = money0 - m.state.money
-	_report(line == "명장 방문 중: " + bonus_text and visit_ok and paid == cost and t.star == 18,
+	_report(line == "명장 방문 중: " + Fmt.master_lines(b.master_bonuses, on, true) and visit_ok and paid == cost and t.star == 18,
 			"④ 방문 중 '%s', 보험료 줄 없음 · '%s' · '%s', [강화] 빠진 돈 %s원 = 비용 (명장 날엔 보험 없음)" % [
 			line, p.engine._cost.text, p.engine._danger.text, Fmt.money(paid)])
 
-	# ⑦ 목요일(방문 중) 보너스 "2단계" + 성공하고 한 번 더 뜨는 씨앗 → "+2!  +18 → +20"
-	m.state.master_bonus = "double_step"   # 준비: 이번 주 보너스를 "2단계"로 (그 주 번호는 그대로)
+	# ⑦ 목요일(방문 중, v11 C32 셋 다라 "한 단계 더"도 켜짐) + 성공하고 한 번 더 뜨는 씨앗 → "+2!  +18 → +20"
 	t.star = 18
 	m.state.spares = 1
 	m.state.money = cost * 5
@@ -464,11 +463,10 @@ func _u2(b: Balance) -> void:
 	m.rng.seed = _seed_for(func(r1: float, r2: float): return r1 < win and r2 < extra)
 	await _press_enhance(m)
 	var double_text: String = p._result.text
-	_report(m.state.active_bonus == "double_step" and double_text == "+2!  +18 → +20" and t.star == 20,
+	_report(Visitor.master_bonuses_on(m.state, b).has("double_step") and double_text == "+2!  +18 → +20" and t.star == 20,
 			"⑦ 방문 중 '2단계' 보너스 → '%s'" % double_text)
 
 	# ⑧ 목요일 방문 중 +18: "지금 돈이면 N번 시도 가능" = Economy.tries = 누를 수 있는 만큼 누른 횟수 (보험료가 붙는 날은 check_v7bal.gd)
-	m.state.master_bonus = bonus
 	t.star = 18
 	m.state.spares = 1
 	await _frames(2)
@@ -589,7 +587,6 @@ func _check_fits_u2(m: Node, b: Balance) -> Array:
 		await Walk.open_tab(self, m, "car_center", "enhance")
 		t.star = 18
 		s.spares = 0
-		s.master_bonus = "cost_cut"   # 준비: 강화 칸이 가장 긴 보너스 (v11 C30·U54: 비용 줄 옆 "원래 N원 · 명장 할인 −20%")
 		s.money = Economy.enhance_cost(b, 18, s) * 3
 		p.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, tr("RESULT_DESTROY_NOTE") % [b.broken_drop_to, 0])   # 준비: 결과 두 줄
 		await _frames(3)
@@ -602,11 +599,9 @@ func _check_fits_u2(m: Node, b: Balance) -> Array:
 		_fit_visit(m, bad, view, "목요일", refused)
 	# 같은 주 월요일, 전화를 아직 안 받음 + 보너스 없음 (준비. 끝나면 목요일 방문으로 되돌림)
 	var thu: int = m.now_local_override
-	var kept_bonus: String = s.master_bonus
 	m.now_local_override = thu - 3 * DAY
 	s.visit_status = ""
 	s.visit_weekday = -1
-	s.master_bonus = ""
 	for size: Vector2i in FIT_SIZES:
 		root.size = size
 		await _frames(3)
@@ -626,7 +621,6 @@ func _check_fits_u2(m: Node, b: Balance) -> Array:
 		await _frames(2)
 		if dc.visible or not town._calling:
 			bad.append("요일 창 %dx%d [나중에]로 안 닫힘 (또는 전화가 사라짐)" % [size.x, size.y])
-	s.master_bonus = kept_bonus
 	s.visit_status = Visitor.VISITED
 	s.visit_weekday = 3
 	m.now_local_override = thu

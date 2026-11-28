@@ -553,7 +553,6 @@ func _pending(id: String) -> void:
 	s.visit_who = id
 	s.visit_weekday = -1
 	s.visit_status = ""
-	s.master_bonus = ""
 	await _frames(2)
 
 

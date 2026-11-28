@@ -140,13 +140,13 @@ static func master_bonus(bonuses: Dictionary, id: String) -> String:
 	return _t("MASTER_BONUS_" + id.to_upper()) % (num(v) if id.ends_with("_mult") else percent(v))
 
 
-## v11 U54 명장 보너스 id를 뺀 나머지 → "다른 날엔: 강화 성공 확률 ×1.2, 강화 성공 때 10% 확률로 한 단계 더" (ids = json 순서, 보너스가 셋이라는 걸 알게)
-static func master_others(bonuses: Dictionary, ids: Array, id: String) -> String:
-	var rest := PackedStringArray()
-	for other: String in ids:
-		if other != id:
-			rest.append(master_bonus(bonuses, other))
-	return _t("MASTER_OTHER_DAYS") % ", ".join(rest)
+## v11 U56 명장 보너스 줄들 (ids = Visitor.master_bonuses_on: 명장 날 셋 다, json 순서) → "· 강화 비용 20% 할인\n· 성공 확률 ×1.2\n· 10% 확률로 한 단계 더"
+## inline이면 한 줄 "강화 비용 20% 할인 · 성공 확률 ×1.2 · 10% 확률로 한 단계 더" (정비소 판: 네 줄이면 960×540에서 비용 줄이 스크롤 아래로 밀림, rec56)
+static func master_lines(bonuses: Dictionary, ids: Array, inline := false) -> String:
+	var lines := PackedStringArray()
+	for id: String in ids:
+		lines.append(master_bonus(bonuses, id) if inline else "· " + master_bonus(bonuses, id))
+	return (" · " if inline else "\n").join(lines)
 
 
 ## 요일 이름 (0 = 월 … 6 = 일). short면 한 글자 ("월" / "Mon")

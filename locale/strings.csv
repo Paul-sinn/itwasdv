@@ -271,7 +271,7 @@ VISIT_WHO,이번 주 손님: %s,This week's visitor: %s
 VISIT_DAY,방문일: %s,Visit day: %s
 VISIT_DAY_NONE,방문일: 아직 안 골랐어요 (전화 아이콘을 눌러 고르세요),Visit day: not chosen yet (tap the phone icon)
 VISIT_DAY_MISSED,방문일: %s · 못 만났어요,Visit day: %s · you missed them
-VISIT_MASTER_RULE,명장 보너스: 명장이 온 날 강화에 아래 셋 중 하나가 붙어요,"Master bonus: on the day the Master visits, upgrades get one of these"
+VISIT_MASTER_RULE,명장 보너스: 명장이 온 날 강화에 아래 셋이 모두 붙어요,"Master bonus: on the day the Master visits, upgrades get all of these"
 VISIT_BOOK,전화번호부,Phone book
 VISIT_BOOK_EMPTY,아직 명함이 없어요,No business cards yet
 VISIT_CALL,전화,Call
@@ -293,7 +293,7 @@ CALL_ASK,이번 주에 %s님이 방문할 예정이에요. 무슨 요일이 좋�
 CALL_NOTE,고른 요일은 못 바꿔요. 그날 게임을 켜 두면 만날 수 있어요,You can't change it later. Have the game on that day to meet them
 CALL_LATER,나중에 고를게요,Later
 CALL_REPLY,%s님: %s에 뵙겠습니다,%s: See you on %s!
-MASTER_BONUS_LINE,이번 방문 보너스: %s,Visit bonus: %s
+MASTER_BONUS_LINE,이번 방문 보너스:,Visit bonus:
 DAY_0,월요일,Monday
 DAY_1,화요일,Tuesday
 DAY_2,수요일,Wednesday
@@ -309,21 +309,20 @@ DAY_SHORT_4,금,Fri
 DAY_SHORT_5,토,Sat
 DAY_SHORT_6,일,Sun
 MASTER_BONUS_COST_CUT,강화 비용 %s 할인,Upgrade cost -%s
-MASTER_OTHER_DAYS,다른 날엔: %s,Other days: %s
 LOGO_TITLE,우리 회사 로고를 고르세요,Pick your company logo
 LOGO_SUB,트럭 옆면·게시판·순위표에 붙어요. [설정]에서 언제든 바꿀 수 있어요,"Goes on your trucks, posters and the ranking. Change it anytime in Settings"
 LOGO_START,이걸로 시작,Start with this
 LOGO_CHANGE,이걸로 바꾸기,Use this
 SETTINGS_LOGO,회사 로고,Company logo
 SETTINGS_LOGO_CHANGE,바꾸기,Change
-MASTER_BONUS_SUCCESS_MULT,강화 성공 확률 ×%s,Upgrade success chance ×%s
-MASTER_BONUS_DOUBLE_STEP,강화 성공 때 %s 확률로 한 단계 더,%s chance of one extra level on success
-GARAGE_MASTER_VISIT,명장 방문 중: %s,Master visiting: %s
+MASTER_BONUS_SUCCESS_MULT,성공 확률 ×%s,Success chance ×%s
+MASTER_BONUS_DOUBLE_STEP,%s 확률로 한 단계 더,%s chance of one extra level
+GARAGE_MASTER_VISIT,명장 방문 중:,Master visiting:
 GARAGE_INSURED_SAFE,보험: 퍼져도 단계 유지,Insured: no drop on blow-up
 GARAGE_TRIES,지금 돈이면 %d번 시도 가능,You can try %d times with your money
 RESULT_INSURED,보험 덕분에 살았어요! (+%d 그대로),Insurance saved you! (still +%d)
 RESULT_DOUBLE,+2!  +%d → +%d,+2!  +%d → +%d
-NOTICE_MASTER_TODAY,오늘 명장이 와 있어요: %s,The Master is here today: %s
+NOTICE_MASTER_TODAY,오늘 명장이 와 있어요!,The Master is here today!
 SETTING_PART_TIRE,타이어·휠,Tires
 SETTING_OPT_MAINT_CUT,정비비 감소,Upkeep saving
 SETTING_LOCKED_AGENCY,%s · 대리점을 차리면 열려요,%s · opens with an agency
@@ -416,7 +415,7 @@ NPC_MAGICIAN,마술사,Magician
 NPC_MAGICIAN_HELLO,"오늘 하루, 세팅에 마법을 걸어 드리죠.","For today only, I'll cast a spell on your setups."
 NPC_DEALER,중고 부품상,Used parts dealer
 NPC_DEALER_HELLO,"좋은 물건 하나 들고 왔어. 선물이야.","Brought you something good. It's a gift."
-NPC_EFFECT_MASTER,오늘 효과: %s,Today: %s
+NPC_EFFECT_MASTER,오늘 효과:,Today:
 NPC_EFFECT_MAGICIAN,오늘 효과: 세팅 돌리기 등급업 확률 ×%s,Today: setup roll grade-up chance ×%s
 NPC_EFFECT_DEALER,"선물: 고급 스페어 엔진 %d개 (퍼지면 +%d 대신 +%d에서 다시, 보관 가능)","Gift: %d premium spare engine (a blow-up restarts you not at +%d but at +%d; keep it for later)"
 NPC_EVENT_PARTNER_DISCOUNT,오늘 이벤트 · 제휴 할인: 가입하면 오늘 강화 비용 %s 할인,Today's event · Partner discount: join and today's upgrades cost %s less

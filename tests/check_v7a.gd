@@ -30,6 +30,7 @@ const Depot = preload("res://scripts/core/depot.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Master = preload("res://scripts/core/master.gd")
+const Visitor = preload("res://scripts/core/visitor.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Setting = preload("res://scripts/core/setting.gd")
@@ -355,7 +356,6 @@ func _check_fits(m: Node, b: Balance) -> Array:
 	await _frames(2)
 	s.visit_weekday = Master.weekday(now)   # 준비: +10으로 열린 주 손님(명장)이 오늘 오게 (v9 주간 방문: 고른 요일 = 오늘)
 	await _frames(1)
-	s.master_bonus = _longest_bonus(b)   # 준비: 방문 줄이 가장 길 때 (보너스는 main이 난수로 굴려서 고정)
 	var t2 = s.truck(2)
 	t2.star = 18
 	s.spares = 0
@@ -374,7 +374,7 @@ func _check_fits(m: Node, b: Balance) -> Array:
 		await Walk.open_tab(self, m, "car_center", "enhance")
 		p.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, tr("RESULT_DESTROY_NOTE") % [b.broken_drop_to, 0])   # 준비: 결과 두 줄
 		await _frames(3)
-		_fit(m, bad, "강화 칸", size, p._truck_row.is_visible_in_tree() and p.engine._master_line.is_visible_in_tree() and s.active_bonus == _longest_bonus(b) and p.engine._danger_note.visible \
+		_fit(m, bad, "강화 칸", size, p._truck_row.is_visible_in_tree() and p.engine._master_line.is_visible_in_tree() and Visitor.master_bonuses_on(s, b).size() == 3 and p.engine._danger_note.visible \
 				and p.engine._wait.visible and p.engine.to_car_button.visible and p.engine._title.text == tr("GARAGE_TITLE") % 18)
 		await Walk.open_setting(self, m)
 		await _frames(1)
@@ -406,15 +406,6 @@ func _check_fits(m: Node, b: Balance) -> Array:
 	root.size = Feel.SMALL_CANVAS
 	await _frames(2)
 	return bad
-
-
-## 지금 언어에서 글자가 가장 긴 명장 보너스 id
-func _longest_bonus(b: Balance) -> String:
-	var longest := ""
-	for id: String in b.master_bonuses:
-		if longest == "" or Fmt.master_bonus(b.master_bonuses, id).length() > Fmt.master_bonus(b.master_bonuses, longest).length():
-			longest = id
-	return longest
 
 
 ## 큰 화면 한 칸이 캔버스(정수배 3배 이상) 안이고 [뒤로]·[작게]·[설정]과 안 겹치나. shown = 그 칸에서 꼭 보여야 하는 것들이 보이나
