@@ -1,5 +1,5 @@
 {
-  "version": "0.53",
+  "version": "0.54",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -180,7 +180,7 @@
         "rival_names": ["RIVAL_DOWNTOWN_0", "RIVAL_DOWNTOWN_1", "RIVAL_DOWNTOWN_2", "RIVAL_DOWNTOWN_3", "RIVAL_DOWNTOWN_4", "RIVAL_DOWNTOWN_5",
           "RIVAL_DOWNTOWN_6", "RIVAL_DOWNTOWN_7"] }
     ],
-    "rival_growth": 0.0275,
+    "rival_growth": 0.016,
     "rival_growth_weeks": 3,
     "rival_wobble": [0.01, 0.02]
   },
