@@ -2,7 +2,9 @@
 ## 그림 = A6 art/style/radio (조각 자리는 radio_layout.json을 Feel.RADIO_*로 옮겨 적음, check_bgm이 대조). 그림이 없는 조각은 도형.
 ## 크기 = Feel.RADIO_SIZE × 캔버스 배수 (RADIO_MAX_SCALE까지, 오른쪽 위 위 단추 줄 아래).
 ## 누름 단추 5개 = 방송 자동·시골·주택가·도시 (Feel.RADIO_STATIONS, 고른 것만 눌림) + 다음 곡. 켜짐 불 고리 = 켜기/끄기.
-## 오른쪽 손잡이 = 지금 방송 안 곡 넘기기 (누르면 다음·오른쪽 단추로 누르면 앞·휠·끌기 RADIO_DRAG_STEP칸마다), 왼쪽 손잡이 = 소리 크기 (RADIO_VOLUME_STEP%씩).
+## 오른쪽 손잡이 = 지금 방송 안 곡 넘기기, 왼쪽 손잡이 = 소리 크기 (RADIO_VOLUME_STEP%씩). U64c: 손잡이 왼쪽 반 누르기 = 앞 (앞 곡·작게), 오른쪽 반 = 다음
+## (다음 곡·크게), 누르는 넓이 = 그림 + 사방 RADIO_KNOB_HIT_PAD칸, 마우스를 올리면 양옆 ◀ ▶. 휠 = 판 어디서나 곡 넘기기 (소리 손잡이 위만 크기),
+## 눈금 창 누르기 = 다음 곡. 끌기·오른쪽 단추는 없음 (사용자: 마우스로 돌리기 어려움).
 ## 눈금 창 = "방송 · N번 곡" + 곡마다 눈금 + 바늘 (그 방송 안 곡 자리). 값은 Prefs (설정 창 배경음 줄과 같은 값, 저장), 곡은 Bgm
 extends Control
 
@@ -17,10 +19,8 @@ var needle_x := -1.0          ## 바늘 x (판 안 칸, 방송 안 곡 자리로
 var knob_turns := 0           ## 오른쪽 손잡이가 돈 칸 (그림 8방향, 끝없이)
 var drawn := {}               ## 이번 그림에 쓴 그림 이름 → true, 도형이면 "shape:<이름>" (확인)
 var _k := 1                   ## 판 배수
-var _drag := ""               ## 끄는 손잡이 "volume" / "channel"
-var _drag_acc := 0.0
-var _drag_button := MOUSE_BUTTON_LEFT
-var _moved := false
+var hover_knob := ""          ## U64c 마우스가 올라간 손잡이 (양옆 ◀ ▶, "" = 없음)
+var _hover_next := false      ##   마우스가 손잡이 오른쪽 반 (▶ 진하게)
 var _next_down := 0.0         ## 다음 곡 단추가 눌려 보일 남은 진짜 초
 var _ms := 0
 var _tex := {}
@@ -116,7 +116,12 @@ func toggle_power() -> void:
 
 ## 화면 좌표 (확인·녹화): 손잡이 가운데, 누름 단추 i 가운데, 불 고리 가운데
 func knob_global(n: String) -> Vector2:
-	return global_position + (Feel.RADIO_KNOBS[n] + Vector2.ONE * Feel.RADIO_KNOB_SIZE / 2.0) * _k
+	return global_position + _knob_center(n) * _k
+
+
+## 손잡이 가운데 (판 칸)
+func _knob_center(n: String) -> Vector2:
+	return Feel.RADIO_KNOBS[n] + Vector2.ONE * Feel.RADIO_KNOB_SIZE / 2.0
 
 
 func button_global(i: int) -> Vector2:
@@ -127,10 +132,11 @@ func lamp_global() -> Vector2:
 	return global_position + Feel.RADIO_LAMP_CLICK.get_center() * _k
 
 
-## 판 안 자리 p(픽셀)의 손잡이 ("" = 없음)
+## 판 안 자리 p(픽셀)의 손잡이 ("" = 없음). U64c 누르는 넓이 = 그림 네모 + 사방 RADIO_KNOB_HIT_PAD칸
 func knob_at(p: Vector2) -> String:
 	for n: String in Feel.RADIO_KNOBS:
-		if p.distance_to((Feel.RADIO_KNOBS[n] + Vector2.ONE * Feel.RADIO_KNOB_SIZE / 2.0) * _k) <= Feel.RADIO_KNOB_SIZE / 2.0 * _k:
+		var pad := Vector2.ONE * Feel.RADIO_KNOB_HIT_PAD
+		if Rect2((Feel.RADIO_KNOBS[n] - pad) * _k, (Vector2.ONE * Feel.RADIO_KNOB_SIZE + pad * 2.0) * _k).has_point(p):
 			return n
 	return ""
 
@@ -177,38 +183,33 @@ func _get_tooltip(at: Vector2) -> String:
 
 
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton:
-		var knob := _drag if _drag != "" else knob_at(e.position)
-		if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			if knob != "" and e.pressed:
-				turn(knob, 1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
-			accept_event()
-			return
-		if e.pressed and e.button_index == MOUSE_BUTTON_LEFT and knob == "":
-			var b := _button_at(e.position)
-			if b >= 0:
-				press(b)
-			elif Rect2(Feel.RADIO_LAMP_CLICK.position * _k, Feel.RADIO_LAMP_CLICK.size * _k).has_point(e.position):
-				toggle_power()
-		elif e.pressed and knob != "" and (e.button_index == MOUSE_BUTTON_LEFT or e.button_index == MOUSE_BUTTON_RIGHT):
-			_drag = knob
-			_drag_acc = 0.0
-			_moved = false
-			_drag_button = e.button_index
-		elif not e.pressed and _drag != "" and e.button_index == _drag_button:
-			if not _moved:   # 누르기 = 한 칸 (오른쪽 단추면 앞으로)
-				turn(_drag, -1 if _drag_button == MOUSE_BUTTON_RIGHT else 1)
-			_drag = ""
-		accept_event()
-	elif e is InputEventMouseMotion and _drag != "":   # 끌기: 오른쪽·위로 = 올림
-		_drag_acc += e.relative.x - e.relative.y
-		var step := Feel.RADIO_DRAG_STEP * _k
-		while absf(_drag_acc) >= step:
-			var d := 1 if _drag_acc > 0.0 else -1
-			turn(_drag, d)
-			_drag_acc -= d * step
-			_moved = true
-		accept_event()
+	if e is InputEventMouseMotion:   # U64c 손잡이 위면 양옆 ◀ ▶ (마우스 쪽이 진함)
+		hover_knob = knob_at(e.position)
+		_hover_next = hover_knob != "" and e.position.x >= _knob_center(hover_knob).x * _k
+		return
+	if not (e is InputEventMouseButton):
+		return
+	accept_event()   # 판 위 누르기는 운전 화면으로 안 샘
+	if not e.pressed:
+		return
+	var knob := knob_at(e.position)
+	if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:   # 판 어디서나 곡 넘기기, 소리 손잡이 위만 크기
+		turn("volume" if knob == "volume" else "channel", 1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+	elif e.button_index != MOUSE_BUTTON_LEFT:
+		return
+	elif knob != "":   # 왼쪽 반 = 앞 (앞 곡·작게), 오른쪽 반 = 다음 (다음 곡·크게)
+		turn(knob, 1 if e.position.x >= _knob_center(knob).x * _k else -1)
+	elif Rect2(Feel.RADIO_DIAL.position * _k, Feel.RADIO_DIAL.size * _k).has_point(e.position):   # 눈금 창 = 다음 곡
+		turn("channel", 1)
+	elif _button_at(e.position) >= 0:
+		press(_button_at(e.position))
+	elif Rect2(Feel.RADIO_LAMP_CLICK.position * _k, Feel.RADIO_LAMP_CLICK.size * _k).has_point(e.position):
+		toggle_power()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_MOUSE_EXIT or what == NOTIFICATION_VISIBILITY_CHANGED:
+		hover_knob = ""
 
 
 ## 판 밖을 누르면 닫힘 (음표 단추는 그 단추가 닫음). 누른 것은 아래로 그대로 감
@@ -233,6 +234,15 @@ func _draw() -> void:
 	for n: String in Feel.RADIO_KNOBS:
 		var f: int = volume_frame(Prefs.get_value("audio/bgm_volume")) if n == "volume" else posmod(knob_turns, 8)
 		_piece("radio_knob_%d" % f, Rect2(Feel.RADIO_KNOBS[n], Vector2.ONE * Feel.RADIO_KNOB_SIZE), Feel.COLOR_RADIO_KNOB, true)
+	if hover_knob != "":   # U64c 손잡이 양옆 ◀ ▶ (누르는 넓이 안, 마우스가 있는 쪽이 진함)
+		var c := _knob_center(hover_knob)
+		var h := Feel.RADIO_HINT
+		for side: int in [-1, 1]:
+			var tip := c.x + side * (Feel.RADIO_KNOB_SIZE / 2.0 + Feel.RADIO_KNOB_HIT_PAD)
+			var base := tip - side * h.x
+			draw_colored_polygon(PackedVector2Array([Vector2(tip, c.y) * k, Vector2(base, c.y - h.y / 2.0) * k, Vector2(base, c.y + h.y / 2.0) * k]),
+					Feel.COLOR_RADIO_HINT if (side > 0) == _hover_next else Feel.COLOR_RADIO_HINT_DIM)
+		drawn["hint:" + hover_knob] = true
 	var st := Feel.RADIO_STATIONS.find(Prefs.get_value("audio/bgm_station"))
 	for i in Feel.RADIO_BUTTONS.size():
 		var down: bool = i == st or (i == Feel.RADIO_STATIONS.size() and _next_down > 0.0)
