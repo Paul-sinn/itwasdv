@@ -392,6 +392,8 @@ class Bal:
         self.rivals = self.chapters[-1]["rivals"]   # 마지막 장 라이벌 (옛 표·곱셈 폭주 점검용)
         self.rival_growth = float(co.get("rival_growth", 0.0))   # v9: 창업한 주부터 매주 × (1 + 이것) (Company.rival_sales)
         self.rival_weeks = int(co.get("rival_growth_weeks", 0))  # v9 C4: 이 주 수만큼 자라고 json 값(다 자란 값)에서 멈춤
+        self.rank_reward_hours = float(co.get("rank_reward_hours", 0.0))       # v11 C35 순위 보상 (Company.rank_reward, 없으면 0)
+        self.rank_reward_top_hours = float(co.get("rank_reward_top_hours", 0.0))
         self.rival_wobble = [float(x) for x in co.get("rival_wobble", [0.0, 0.0])]   # v9b: 다 자란 뒤 매주 ± 이 사이
         # --- driver (기사 레벨) ---
         drv = d["driver"]
@@ -804,6 +806,10 @@ class Player:
         self.master_visits = 0
         self.events = []          # (켜 둔 시간, "quest"/"upgrade"/"achievement", id) 첫 3시간 표용
         self.rural_rank = math.inf
+        self.rank_best = None     # v11 C35 지금 장에서 가장 높이 오른 순위 (None = 모름 → 다음 판정이 지금 순위로, 보상 없음)
+        self.rank_reward_got = 0.0   # v11 C35 받은 순위 보상 합
+        self.reward_at = []       # v11 C35 순위 보상을 받은 켜 둔 시간
+        self.spend_at = []        # v11 C35 돈을 쓴 켜 둔 시간 (강화·스페어·세팅·창고·보조 트럭 등 전부, 실제 '아무것도 안 산 구간'용)
         self.rank_ups = []        # v11 C34 시골 순위가 오른 켜 둔 시간 (라이벌을 앞지름 = 화면의 '새로운 것', 시골 1위까지)
         self.daily_log = {}       # 날 → 그날 켜 둔 시간이 끝날 때 하루 내 돈 (daily_all)
         self.step = None          # 첫 3시간 표: 살펴보는 간격·구간 최대 (시간). None = CHECK_HOURS
@@ -924,11 +930,11 @@ class Player:
             day = int(self.t_day) + 1
             vals = self.rival_vals(day)
             mine = self.sales()
-            if self.stage == 0:   # v11 C34 시골 순위가 오른 때 (Company.rank: 나보다 큰 라이벌 수 + 1)
-                rk = 1 + sum(1 for v in vals if v > mine)
-                if rk < self.rural_rank:
-                    self.rural_rank = rk
-                    self.rank_ups.append(self.on_hours)
+            rk = 1 + sum(1 for v in vals if v > mine)   # Company.rank: 나보다 큰 라이벌 수 + 1
+            if self.stage == 0 and rk < self.rural_rank:   # v11 C34 시골 순위가 오른 때
+                self.rural_rank = rk
+                self.rank_ups.append(self.on_hours)
+            self._rank_reward(rk, vals)
             if mine < max(vals):
                 return
             self.ch_first[ch] = (self.on_hours, self.t_day)
@@ -939,6 +945,24 @@ class Player:
         if self.stage >= 1 and self._may_advance():   # v11 C15: 장거리 의뢰 중이면 [도시 진출]을 끝난 뒤로 (1위 순간은 그대로 적음)
             self.stage += 1
             self.chapter_day = self.t_day
+            self.rank_best = None   # v11 C35 새 장
+
+    def _rank_reward(self, rk, vals):
+        """Company.check_rank_up (v11 C35): 이 장에서 처음 오른 순위마다 그 순위 라이벌(vals 오름차순 [라이벌 수 − 순위]) × rank_reward_hours (1위 top), 버림.
+        모르면(None) 지금 순위로만. 돈은 할 일 보상처럼 _income"""
+        if self.rank_best is None:
+            self.rank_best = rk
+            return
+        if rk >= self.rank_best:
+            return
+        n = len(vals)
+        for to in range(self.rank_best - 1, rk - 1, -1):
+            m = math.floor(vals[n - to] * (self.b.rank_reward_top_hours if to == 1 else self.b.rank_reward_hours))
+            if m > 0:
+                self._income(m)
+                self.rank_reward_got += m
+                self.reward_at.append(self.on_hours)
+        self.rank_best = rk
 
     def _may_advance(self):
         """장을 넘길 수 있나 (LongJob.blocks_advance). 판정 유저는 의뢰가 없어 늘 True"""
@@ -1016,6 +1040,7 @@ class Player:
             self.fund = 0.0
             self.stage = 1
             self.agency_day = self.chapter_day = self.t_day
+            self.rank_best = None   # v11 C35 새 장
             self.found_on = self.on_hours
 
     def _saving(self):
@@ -1597,6 +1622,7 @@ class Player:
         """mine = 내 트럭에 쓴 돈 (퍼진 뒤 회복 비용에 셈)"""
         self.money -= amount
         self.spent[kind] += amount
+        self.spend_at.append(self.on_hours)
         if mine:
             for c in self.open_climbs:
                 c[1] += amount
@@ -1635,6 +1661,7 @@ class Player:
         self.magic_rolls += 1 if magic else 0
         self.set_money -= cost
         self.spent["setting"] += cost
+        self.spend_at.append(self.on_hours)
         self.rolls += 1
         self.parts_rolled.add(part)
         up = False
@@ -2984,6 +3011,14 @@ def persona_rows(ps):
     offs = [p.off_share_end if p.off_share_end is not None else p.off_earned / max(p.all_earned, 1.0) for p in ps]
     out["off"] = st.median(offs)
     out["on"] = st.median(p.on_hours / max(p.t_day, 1e-9) for p in ps)   # 하루 평균 켜 둔 시간 (안 켜는 날 포함)
+    def bought_gap(p, k):   # v11 C35 장 k(0~2) 안 실제로 아무것도 안 산 가장 긴 구간 (분): 그 장 시작 ~ 끝 사이 돈 쓴 때들의 간격
+        a = [0.0, p.found_on, (p.ch_first.get(2) or (None,))[0]][k]
+        z = [p.found_on, (p.ch_first.get(2) or (None,))[0], (p.ch_first.get(3) or (None,))[0]][k]
+        if a is None or z is None:
+            return math.nan
+        ts = [t for t in p.spend_at if a <= t <= z]
+        return max(b2 - a2 for a2, b2 in zip([a] + ts, ts + [z])) * 60.0
+    out["bought_gap"] = [st.median([g for g in (bought_gap(p, k) for p in ps) if g == g] or [math.nan]) for k in range(3)]
     out["long"] = long_row(ps)
     out["box"] = box_row(ps)
     return out
@@ -3052,8 +3087,13 @@ def report_persona(b, key, n, seed, after_end=False):
     (g0, g0lo, g0hi), (g1, g1lo, g1hi), (g2, g2lo, g2hi) = r["rural_gap"]
     print(f"  시골 안 새로운 것 사이 가장 긴 간격 (할 일·업그레이드·업적): 중앙값 {g0:.0f}분 [{g0lo:.0f} ~ {g0hi:.0f}] | "
           f"순위 오름까지 넣으면 {g1:.0f}분 [{g1lo:.0f} ~ {g1hi:.0f}] | 장거리 의뢰 전화까지 {g2:.0f}분 [{g2lo:.0f} ~ {g2hi:.0f}]")
+    print(f"  실제로 아무것도 안 산 가장 긴 구간 중앙값 (v11 C35): 1장 {r['bought_gap'][0]:.0f}분 · 2장 {r['bought_gap'][1]:.0f}분 · 3장 {r['bought_gap'][2]:.0f}분")
     print(f"  가장 긴 살 게 없는 구간 중앙값: 1장 {r['wait'][0]:.0f}분 · 2장 {r['wait'][1]:.0f}분 · 3장 {r['wait'][2]:.0f}분 | 꺼 둔 동안 번 돈 몫 {r['off'] * 100:.0f}% | "
           f"하루 평균 켜 둔 {r['on']:.2f}시간")
+    if b.rank_reward_hours > 0 or b.rank_reward_top_hours > 0:   # v11 C35
+        got = [p.rank_reward_got / max(p.all_earned, 1.0) for p in ps]
+        print(f"  순위 보상 (v11 C35, {b.rank_reward_hours:g}시간 · 1위 {b.rank_reward_top_hours:g}시간): 받은 돈 = 번 돈의 {st.median(got) * 100:.1f}% (중앙값), "
+              f"1인 평균 {st.mean(len(p.reward_at) for p in ps):.1f}번")
     print_long(cfg, r["long"])
     print_box(r["box"])
     return r

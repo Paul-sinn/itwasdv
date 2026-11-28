@@ -194,6 +194,10 @@ var chapters: Array = []
 var rival_growth: float                   ## 장을 시작한 주부터 라이벌 매출이 매주 × (1 + 이것) (복리, v9 Company.rival_sales)
 var rival_growth_weeks: int               ## 장 시작 뒤 이 주 수만큼 자라고 rivals 값에서 멈춤 (시작한 주 = rivals ÷ (1 + rival_growth)^이것, v9 C4)
 var rival_wobble: PackedFloat64Array      ## [최소, 최대]: 다 자란 뒤 매주 라이벌마다 ± 이 사이 (v9b. 평균은 다 자란 값 그대로, Company.rival_sales)
+## v11 C35 순위 보상: 장마다 처음 그 순위에 오르면 그 순위에 있던 라이벌 시간당 매출 × 이 시간 (Company.rank_reward). 1위는 top.
+## json company.rank_reward_hours·rank_reward_top_hours. 없으면 0 = 보상 없음 (숫자는 사용자 허락 뒤에 json에)
+var rank_reward_hours: float = 0.0
+var rank_reward_top_hours: float = 0.0
 
 # --- depot (창고 확장·야간 배송팀). [레벨-1] ---
 var warehouse_hours: PackedFloat64Array   ## 꺼둔 동안 쌓이는 최대 시간
@@ -423,6 +427,8 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.rival_growth = float(company["rival_growth"])
 	b.rival_growth_weeks = int(company["rival_growth_weeks"])
 	b.rival_wobble = PackedFloat64Array(company["rival_wobble"])
+	b.rank_reward_hours = float(company.get("rank_reward_hours", 0.0))   # v11 C35 (없으면 0)
+	b.rank_reward_top_hours = float(company.get("rank_reward_top_hours", 0.0))
 	var depot: Dictionary = d["depot"]
 	b.warehouse_hours = PackedFloat64Array(depot["warehouse_hours"])
 	b.warehouse_prices = PackedInt64Array(depot["warehouse_prices"])
@@ -912,6 +918,9 @@ static func _validate_company(c: Dictionary, errs: PackedStringArray) -> bool:
 	_check_number(c, "company", "city_xp_per_parcel", errs, "0 이상의 정수여야 함", whole)
 	_check_number(c, "company", "rival_growth", errs, "0 이상 1 미만이어야 함", func(v): return v >= 0.0 and v < 1.0)
 	_check_number(c, "company", "rival_growth_weeks", errs, "0 이상의 정수여야 함", whole)
+	for key in ["rank_reward_hours", "rank_reward_top_hours"]:   # v11 C35 순위 보상 (없어도 됨 = 0)
+		if c.has(key):
+			_check_number(c, "company", key, errs, "0 이상이어야 함", func(v): return v >= 0.0)
 	var wobble := -1.0   # 라이벌 간격 검사용 (틀린 값이면 −1 = 안 봄)
 	if _check_list(c, "company", "rival_wobble", 2, "[최소, 최대]", errs, "0 이상 1 미만이어야 함", func(v): return v >= 0.0 and v < 1.0):
 		wobble = float(c["rival_wobble"][1])

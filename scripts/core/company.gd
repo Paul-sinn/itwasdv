@@ -94,6 +94,7 @@ static func found(b: Balance, state: GameState) -> bool:
 	state.money -= b.agency_price
 	state.company_stage = GameState.AGENCY
 	state.chapter_week = state.weekly_week   # tick 전이라 −1이면 다음 Master.tick이 그 주로
+	state.rank_best = -1   # v11 C35 새 장: 다음 check_rank_up이 지금 순위로
 	_reset_view_maps(state)   # v11 C19 새 동네를 열면 보는 동네도 새 동네로 (C25 트럭마다)
 	state.add_event({ "type": "agency_founded" })
 	return true
@@ -112,6 +113,7 @@ static func advance(b: Balance, state: GameState) -> bool:
 		return false
 	state.company_stage += 1
 	state.chapter_week = state.weekly_week
+	state.rank_best = -1   # v11 C35 새 장
 	_reset_view_maps(state)
 	state.add_event({ "type": "chapter_advance", "chapter": chapter(state) })
 	return true
@@ -220,6 +222,38 @@ static func next_gap(b: Balance, state: GameState) -> float:
 		if r > mine:
 			return r - mine
 	return 0.0
+
+
+## v11 C35 지금 장에서 순위 r에 처음 오르면 받을 보상 (원, 버림): 그 순위에 있던 라이벌 (= 넘어설 라이벌, rival_sales[라이벌 수 − r], 지금 자란 값)의
+## 시간당 매출 × b.rank_reward_hours (1위는 rank_reward_top_hours). 이 장에서 이미 오른 순위(r ≥ rank_best)·없는 순위·json 숫자 전이면 0.
+## 화면: 순위표 줄마다 "넘으면 +$…" = rank_reward(b, state, 그 줄 순위)
+static func rank_reward(b: Balance, state: GameState, r: int) -> int:
+	var sales := rival_sales(b, state)
+	var n := sales.size()
+	if r < 1 or r > n or (state.rank_best >= 1 and r >= state.rank_best):
+		return 0
+	return floori(sales[n - r] * (b.rank_reward_top_hours if r == 1 else b.rank_reward_hours))
+
+
+## v11 C35 바로 위 순위에 오르면 받을 보상 (미리 보기). 1위거나 이미 받은 순위면 0
+static func next_rank_reward(b: Balance, state: GameState) -> int:
+	return rank_reward(b, state, rank(b, state) - 1)
+
+
+## v11 C35 순위가 이 장에서 처음 오르면 오른 칸마다 보상 (rank_reward)을 돈에 더하고 알림 { "type": "rank_up", "chapter", "rank", "money" }.
+## rank_best가 모름(−1)이면 지금 순위로만 적음 (보상 없음: 새 장·옛 저장). 같은 순위를 다시 밟아도 또 안 줌. Trip.advance가 check_first 뒤에 부름
+static func check_rank_up(state: GameState, b: Balance) -> void:
+	var r := rank(b, state)
+	if state.rank_best < 1:
+		state.rank_best = r
+		return
+	if r >= state.rank_best:
+		return
+	for to in range(state.rank_best - 1, r - 1, -1):
+		var money := rank_reward(b, state, to)
+		state.money += money
+		state.add_event({ "type": "rank_up", "chapter": chapter(state), "rank": to, "money": money })
+	state.rank_best = r
 
 
 ## 오늘(현지 날짜) 집계 { "sales": 번 돈, "staff": 직원 몫, "tax": 세금, "profit": 순이익 = 내 돈으로 들어온 것,

@@ -265,7 +265,7 @@ static func hourly_net_at(b: Balance, s: GameState, i: int, star: int) -> float:
 ##   { "type": "incident", "kind": "flat"/"drowsy", "seconds": float } (v9c: 새 바퀴를 출발할 때 돌발 상황이 걸림. 둘 다면 2개, boost보다 먼저.
 ##     실제로 서는 때는 그 바퀴 복귀 길 한가운데 = lap_stop_progress가 n + 0.5에 머무는 동안)
 ## 바퀴 중간에 단계·세팅이 바뀌면 남은 집은 새 속도로 계산한다 (이미 지난 집은 바로 배송). 실은 건수는 다음 바퀴부터.
-## 배송마다 parcels_total +1, 기사 경험치. 부를 때마다 끝에 Quest.check 한 번, 트럭 0이면 Company.check_first 한 번 (알림은 state.take_events)
+## 배송마다 parcels_total +1, 기사 경험치. 부를 때마다 끝에 Quest.check 한 번, 트럭 0이면 Company.check_first·check_rank_up 한 번 (알림은 state.take_events)
 ## v9b: 트럭 0이면 켜 둔 dt초로 Visitor.on_time (놓친 주 명함. 놓친 주가 아니면 난수를 안 씀. 트럭 수만큼 굴리지 않게 트럭 0만)
 ## 새 바퀴는 _next_lap_route로 출발 (장거리면 long_laps +1). 내 트럭이 처음 장거리를 갈 수 있게 되면(= 의뢰 전화가 올 수 있음, v11 C34b 시골 +10부터)
 ## 알림 { "type": "long_unlocked" } 한 번 (v11 C15: 보조 트럭은 장거리를 안 감)
@@ -283,6 +283,7 @@ static func advance(state: GameState, b: Balance, i: int, dt: float, rng: Random
 		state.add_event({ "type": "long_unlocked" })
 	if i == 0:   # 순위는 모든 트럭 시간당 매출을 다시 계산해서, 프레임마다 트럭 수만큼 하지 않게 내 트럭 진행 때만
 		Company.check_first(state, b)
+		Company.check_rank_up(state, b)   # v11 C35 순위 보상
 	return events
 
 

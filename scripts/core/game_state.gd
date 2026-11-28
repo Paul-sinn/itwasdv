@@ -29,6 +29,7 @@ var today_sales: int = 0          ## 오늘 번 돈 (모든 트럭, 직원 몫·
 var today_staff: int = 0          ## 오늘 직원 몫
 var today_tax: int = 0            ## 오늘 세금
 var rank_first_done: bool = false ## 어느 장이든 처음 1위 알림(rank_first)을 보냈나 (한 번만. 업적 "1위")
+var rank_best: int = -1           ## v11 C35 지금 장에서 가장 높이 오른 순위 (1 = 1위). -1 = 모름 (새 게임·창업·도시 진출·옛 저장) → 다음 Company.check_rank_up이 지금 순위로 (보상 없음)
 var chapter_week: int = -1        ## 지금 장을 시작한 주 (처음 켠 주 = 1장 시골 v11 C34·창업·도시 진출, Master.week_index, v9 라이벌 성장·v11 C9). -1 = 모름 → Master.tick이 그 주로
 
 # --- v11 C8/C9 장 1위·엔딩 (Company.check_first·ending). 전부 저장 ---
@@ -184,6 +185,7 @@ func add_event(event: Dictionary) -> void:
 ##   { "type": "weekly_done", "money": int, "xp": int } / { "type": "rush_call" } / { "type": "rush_missed" } (v6b, 돈 보상은 v7-bal)
 ##   { "type": "master_unlocked" } (v6b)
 ##   { "type": "agency_founded" } / { "type": "helper_bought", "truck": int } / { "type": "rank_first" } (v7a)
+##   { "type": "rank_up", "chapter": 장, "rank": 처음 오른 순위, "money": 받은 보상 (0이면 json 숫자 전) } (v11 C35. 한 번에 여러 칸 오르면 칸마다)
 ##   { "type": "long_unlocked" } (v7b: 대리점 + 처음 +10 → 장거리·터보 열림. 한 번만. v11 C15: 내 트럭만 = 의뢰 전화가 올 수 있게 됨. v11 C34b: 시골 +10부터 (터보는 그대로 대리점))
 ##   v11 C15 장거리 의뢰 (long_job.gd): { "type": "long_call" } / { "type": "long_call_missed" } /
 ##     { "type": "long_done", "bonus": int(배수 몫 번 돈), "pay": int(세금 뗀 내 돈) } / { "type": "long_failed", "reason": "quit"|"leave", "lost": int }

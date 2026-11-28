@@ -716,3 +716,77 @@ func test_chapters() -> void:
 	check_eq(s.take_events().filter(func(x): return x["type"] in ["chapter_first", "rank_first"]), [{ "type": "chapter_first", "chapter": 3 }], "3장 처음 1위 (처음 1위 알림은 이미 함)")
 	check_eq([Company.can_advance(bt, s), Company.advance(bt, s), Company.chapter(s), Company.ending(s, bt)["done"]], [false, false, 3, true],
 			"마지막 장: 더 못 넘어감, 엔딩")
+
+
+## ⑰ v11 C35 순위 보상: json에 숫자가 없으면 0 (알림은 감). 숫자가 있으면 이 장에서 처음 오른 순위마다 넘어선 라이벌 시간당 매출 × 시간 (1위는 top),
+## 한 번에 여러 칸이면 칸마다, 다시 밟으면 안 줌, 처음(모름 −1)은 적기만, 장이 바뀌면 다시 모름, 미리 보기, 저장 왕복·옛 저장·틀린 값
+func test_rank_reward() -> void:
+	check_eq([b.rank_reward_hours, b.rank_reward_top_hours], [0.0, 0.0], "진짜 json: 숫자 없음 = 보상 0 (사용자 허락 전)")
+	var s := _game([0], false)
+	var at := func(star: int) -> float:
+		s.truck(0).star = star
+		return Company.hourly_sales(b, s)
+	var s0: float = at.call(0)
+	var s10: float = at.call(10)
+	var s20: float = at.call(20)
+	var s30: float = at.call(30)
+	check(s10 > s0 * 1.2 and s20 > s10 * 1.2 and s30 > s20 * 1.2, "시험 준비: 단계마다 매출이 충분히 다름 %s" % [[s0, s10, s20, s30]])
+	var d := real_balance_dict()
+	set_rivals(d, [s0 * 1.1, s10 * 1.1, s20 * 1.1], 0)   # 시골: +0 → 4위, +10 → 3위, +20 → 2위, +30 → 1위
+	d["company"]["rank_reward_hours"] = 2.0
+	d["company"]["rank_reward_top_hours"] = 5.0
+	var bt: Balance = Balance.from_dict(d)
+	check(bt.is_ok(), "시험 json: %s" % [bt.errors])
+	var r: PackedFloat64Array = bt.chapters[0]["rivals"]
+	at.call(0)
+	s.money = 0
+	s.take_events()
+	Company.check_rank_up(s, bt)
+	check_eq([s.rank_best, s.money, _events(s, "rank_up")], [4, 0, []], "처음 = 모름 → 지금 순위 4위로만 적음 (보상 없음)")
+	check_eq([Company.next_rank_reward(bt, s), Company.rank_reward(bt, s, 3), Company.rank_reward(bt, s, 1)],
+			[floori(r[0] * 2.0), floori(r[0] * 2.0), floori(r[2] * 5.0)], "미리 보기: 3위 = 넘을 라이벌 × 2시간, 1위 = 1위 라이벌 × 5시간")
+	at.call(10)
+	Trip.advance(s, bt, 0, 1.0, _rng(20))   # Trip.advance가 check_rank_up을 부름
+	var got := s.money
+	var ev := _events(s, "rank_up")
+	check_eq([s.rank_best, ev], [3, [{ "type": "rank_up", "chapter": 1, "rank": 3, "money": floori(r[0] * 2.0) }]], "3위 처음: 보상 + 알림")
+	check(got >= floori(r[0] * 2.0), "돈에 더해짐 (배송 돈과 함께)")
+	check_eq(Company.rank_reward(bt, s, 3), 0, "이미 오른 순위 미리 보기 = 0")
+	at.call(0)
+	Company.check_rank_up(s, bt)
+	at.call(10)
+	s.money = 0
+	Company.check_rank_up(s, bt)
+	check_eq([s.rank_best, s.money, _events(s, "rank_up")], [3, 0, []], "내려갔다 다시 3위: 또 안 줌")
+	at.call(30)
+	Company.check_rank_up(s, bt)
+	check_eq([s.rank_best, s.money, _events(s, "rank_up")], [1, floori(r[1] * 2.0) + floori(r[2] * 5.0),
+			[{ "type": "rank_up", "chapter": 1, "rank": 2, "money": floori(r[1] * 2.0) }, { "type": "rank_up", "chapter": 1, "rank": 1, "money": floori(r[2] * 5.0) }]],
+			"한 번에 2칸 (3 → 1위): 칸마다, 1위는 top 시간")
+	check_eq([Company.next_rank_reward(bt, s), Company.rank_reward(bt, s, 0), Company.rank_reward(bt, s, 5)], [0, 0, 0], "1위·없는 순위 = 0")
+	var sd: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1_700_000_000)))
+	check_eq(Save.from_dict(sd, bt)["state"].rank_best, 1, "저장 왕복")
+	for c in [[null, -1], [0, -1], [99, -1], [3, 3]]:
+		var dc := sd.duplicate(true)
+		if c[0] == null:
+			dc.erase("rank_best")
+		else:
+			dc["rank_best"] = c[0]
+		check_eq(Save.from_dict(dc, bt)["state"].rank_best, c[1], "저장 rank_best %s → %s (형식 30까지 없음 = 모름)" % c)
+	var bad := sd.duplicate(true)
+	bad["rank_best"] = "1위"
+	check_eq(Save.from_dict(bad, bt)["status"], Save.Status.BROKEN, "숫자가 아니면 깨진 저장")
+	s.money = b.agency_price
+	rural_first(s)
+	check(Company.found(b, s) and s.rank_best == -1, "창업 = 새 장: 다시 모름")
+	var real := _game([30], false)
+	var last: int = b.chapters[0]["rivals"].size() + 1
+	real.rank_best = last
+	real.money = 0
+	Company.check_rank_up(real, b)
+	var real_ev := _events(real, "rank_up")
+	check(real.rank_best == 1 and real_ev.size() == last - 1 and real_ev.all(func(e): return e["money"] == 0) and real.money == 0,
+			"진짜 json (숫자 없음): +30이 꼴찌에서 1위로 → 알림은 칸마다, 돈은 0")
+	var neg := real_balance_dict()
+	neg["company"]["rank_reward_hours"] = -1
+	check(" / ".join(Balance.from_dict(neg).errors).contains("company.rank_reward_hours"), "음수 시간은 막음")
