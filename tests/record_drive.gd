@@ -59,7 +59,9 @@
 ## --fold (v11 U53): 큰 운전 화면, 내 트럭 --speed 단계 (5 아래면 +5 구간을 넘는 걸 보게 4 권장) → FOLD_CLOSE초 판 [▲] (접힘 0.15초 → 한 줄 알약) →
 ##   FOLD_UP초 한 단계 오름 (강화 성공과 같은 값 바뀜 → U49 ×배 팝업, 구간을 넘으면 "+N 달성"·오라) → FOLD_OPEN초 [▼] (펼침). 버튼은 pressed 신호로
 ## --logo (v11 U55): 새 게임 큰 화면 → "우리 회사 로고를 고르세요" 창 (main.logo_ask = 1) → LOGO_PICK_A초·LOGO_PICK_B초에 로고를 바꿔 고름 (미리보기 트럭) →
-##   LOGO_GO초 [이걸로 시작] → 운전 화면 우리 트럭 옆면 = 고른 로고 → LOGO_RIVAL초 시골 라이벌 트럭 (다른 로고)이 지나감. 버튼은 pressed 신호로
+##   LOGO_GO초 [이걸로 시작] → 운전 화면 우리 트럭 옆면 = 고른 로고 → LOGO_RIVAL초 시골 라이벌 트럭 (다른 로고)이 지나감 →
+##   LOGO_HELPER초 보조 트럭 (뒤집은 그림 + 우리 로고, U57 짐칸 가운데 보기용. 시골이라 원래는 없음). 버튼은 pressed 신호로
+## --scale=N (v11 U57): 큰 화면 창 배수 (기본 BIG_SCALE 2 = 960×540, 3 = 1440×810: 트럭·로고를 크게)
 ## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook·--aura·--pass·--fold·--logo는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
 ## 옵션이 틀리면 "[멈춤] 옵션"을 찍고 1. 옵션이 맞아도 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1 (화면 없이는 옵션 검사까지만)
@@ -144,6 +146,7 @@ const LOGO_PICK_A := 1.0         ## --logo: 첫 로고를 누르는 초
 const LOGO_PICK_B := 2.2         ## --logo: 다른 로고로 바꾸는 초
 const LOGO_GO := 3.5             ## --logo: [이걸로 시작]
 const LOGO_RIVAL := 4.5          ## --logo: 시골 라이벌 트럭을 내보내는 초
+const LOGO_HELPER := 7.0         ## --logo: 보조 트럭을 내보내는 초 (U57)
 const LOGO_CHOICES := [12, 5]    ## --logo: 차례로 누를 로고 (펭귄 → 별똥별)
 const HOLD_FRAMES := 6           ## --map: 사람 클릭처럼 마우스를 옮긴 뒤 누르고 이만큼 프레임 뒤에 뗌 (U32: 누름·뗌이 한 프레임이면 못 잡는 버그가 있었음)
 const Box = preload("res://scripts/core/box.gd")
@@ -153,6 +156,7 @@ const PERSONA_FILE := "p1_d7.json"   ## 누를 시작 저장 (없으면 첫 버�
 var out_dir := ""
 var mode := "big"
 var seconds := 10.0
+var big_scale := BIG_SCALE   ## --scale=N (U57)
 var every := 0.2
 var speed := 0
 var village := 0   ## v11: 1~3 (0 = 그대로)
@@ -189,6 +193,8 @@ func _initialize() -> void:
 			out_dir = a.trim_prefix("--out=")
 		elif a.begins_with("--mode="):
 			mode = a.trim_prefix("--mode=")
+		elif a.begins_with("--scale="):
+			big_scale = a.trim_prefix("--scale=").to_int()
 		elif a.begins_with("--seconds="):
 			seconds = a.trim_prefix("--seconds=").to_float()
 		elif a.begins_with("--every="):
@@ -249,7 +255,7 @@ func _initialize() -> void:
 		else:   # 모르는 옵션 (오타) → 아래에서 멈춤
 			print("[멈춤] 모르는 옵션: %s" % a)
 			out_dir = ""
-	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 or not _job_ok() \
+	if out_dir == "" or not mode in ["big", "small"] or big_scale < 1 or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 or not _job_ok() \
 			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)) \
 			or not minigame in ["", "load", "route", "scratch"] or (minigame != "" and (garage or depot)) \
 			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) + int(box) + int(map) + int(hook) + int(aura) + int(pass_show) + int(fold) + int(logo) > 1 or (master and not garage) or (logo and (garage or depot)) or ((ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold) and (garage or depot)):
@@ -358,7 +364,7 @@ func _run() -> void:
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
 	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
-		m.screen.set_big_scale(BIG_SCALE)
+		m.screen.set_big_scale(big_scale)
 		m.screen.enter_full()
 	if minigame != "":
 		where += await _minigame_setup(m)
@@ -738,6 +744,12 @@ func _logo_show(m: Node) -> void:
 		side.spawn_passer("rival_truck")
 		side.passer["x"] = 230.0   # 화면 가운데에서 (배수가 같으면 아주 천천히 지나감)
 		print("시골 라이벌 트럭 (%.1f초쯤): 로고 %d번" % [_now_s(), side.logo_n(Feel.SIDE_RIVAL)])
+	await _until(LOGO_HELPER)
+	if side:
+		side.passer = {}
+		side.spawn_passer(Feel.SIDE_TRUCK, true)   # 보조 트럭 (반대 차선 왼쪽으로, 뒤집은 그림 + 우리 로고)
+		side.passer["x"] = 300.0
+		print("보조 트럭 (%.1f초쯤, 프레임 %d쯤): 로고 %d번 (뒤집음)" % [_now_s(), floori(_now_s() / every), m.state.logo])
 
 
 ## --fold: 판 접기 → 접힌 채 한 단계 오름 → 판 펼치기

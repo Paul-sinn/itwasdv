@@ -1,14 +1,16 @@
-## v11 다듬기 6 U55 회사 로고 고르기 + 라이벌 돌려쓰기 완료 기준 (docs/PROTOTYPE_V11.md "다듬기 6"). 진짜 게임 화면(main.tscn)에 진짜 클릭.
-## 내 로고 = GameState.logo (C31). 그림 = 그림 담당 A3 (art/style/logos/logo_NN.png 24칸·logo_NN_48.png 48칸)
-## ① 그림 15 × (24칸, 48칸), 옛 번호 그림 64장은 art/inbox/logos_old (art/style에 없음)
+## v11 다듬기 6 U55 회사 로고 고르기 + 라이벌 돌려쓰기, 다듬기 8 U57 로고 갈아 끼우기 완료 기준 (docs/PROTOTYPE_V11.md). 진짜 게임 화면(main.tscn)에 진짜 클릭.
+## 내 로고 = GameState.logo (C31). 그림 = 그림 담당 A4 (art/style/logos/logo_NN.png 24칸만. 48칸 그림은 안 씀: 사용자 "선이 너무 얇다")
+## ① 그림 15 × 24칸 = art/inbox/logos_v3 A4 그림 그대로, 48칸 그림·코드 없음, 옛 번호 그림 64장은 art/inbox/logos_old (art/style에 없음)
 ## ② 라이벌 순서표: 내 로고 0~14 어느 것이든 시골 10·주택가 5·도시 8이 장 안에서 안 겹치고 내 것이 없음 (내 것을 뺀 14개만)
-## ③ 새 게임: 큰 화면을 열면 "우리 회사 로고를 고르세요" (15칸 48칸 그림, [이걸로 시작]만, Esc로 안 닫힘) → 진짜 클릭 7번 → 미리보기 트럭에 7번 →
+## ③ 새 게임: 큰 화면을 열면 "우리 회사 로고를 고르세요" (15칸 = 24칸 그림 정수배·칸 가운데, [이걸로 시작]만, Esc로 안 닫힘) → 진짜 클릭 7번 → 미리보기 트럭에 7번 →
 ##    [이걸로 시작] → GameState.logo 7·저장·설정 파일 logo_picked, 다시 안 뜸, 운전 화면 우리 트럭 옆면 = 7번, 시골 라이벌 트럭 ≠ 7번.
 ##    시험 저장(logo_ask −1)이면 안 뜸 (다른 확인들이 그대로)
 ## ④ [설정] 회사 로고 줄 = 지금 로고 + [바꾸기] → 같은 창 ([이걸로 바꾸기]·[닫기]) → 3번 → 트럭·설정 줄 3번, [닫기]면 그대로
 ## ⑤ 사무실 [순위] (주택가·도시): 줄마다 로고, 내 줄 = 내 로고, 라이벌 = Logos.rival (안 겹침, 내 것 없음)
 ## ⑥ 다시 켜기: 로고 그대로, 고르는 창 안 뜸
 ## ⑦ en 글에 한글·키 없음, 고르는 창이 960×540·1440×810 캔버스 안
+## ⑧ U57 로고가 트럭 짐칸 옆면 한가운데 (로고 보이는 칸 가운데 = 짐칸 옆면 가운데 ±1칸, 판 안): Feel.SIDE_TRUCK_PANEL이 트럭 그림의 판과 맞나 (판 색 90%↑, 바로 바깥
+##    갈빗대·테 줄은 60%↑ 다른 색), 로고 15개 × 우리 트럭·보조 트럭(뒤집음)·장 라이벌 트럭 + 시골 라이벌 트럭, 고르는 화면 미리보기 15개, 그림 없는 도형 트럭 셋 (짐칸 가운데)
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -17,6 +19,7 @@ extends SceneTree
 
 const ErrorWatch = preload("res://tests/error_watch.gd")
 const Company = preload("res://scripts/core/company.gd")
+const Truck = preload("res://scripts/ui/truck.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
@@ -49,12 +52,14 @@ func _run() -> void:
 	Save.delete_file(TEST_SAVE)
 
 	_files()
-	_report("① 로고 그림 15 × (24칸, 48칸), 옛 번호 그림 64장은 art/inbox/logos_old")
+	_report("① 로고 그림 15 × 24칸 = A4 그림 (logos_v3), 48칸 그림·코드 없음, 옛 번호 그림 64장은 art/inbox/logos_old")
 	_tables()
 	_report("② 내 로고가 무엇이든 시골 10·주택가 5·도시 8 라이벌 로고가 장 안에서 안 겹치고 내 것이 없음")
 	await _start(1)
 	await _first()
-	_report("③ 새 게임 큰 화면 → 고르는 창 ([이걸로 시작]만, Esc로 안 닫힘) → 7번 진짜 클릭·미리보기 → 시작 → GameState.logo·저장·다시 안 뜸·트럭 7번·시골 라이벌 ≠ 7, 시험 저장이면 안 뜸")
+	_report("③ 새 게임 큰 화면 → 고르는 창 (24칸 정수배, [이걸로 시작]만, Esc로 안 닫힘) → 7번 진짜 클릭·미리보기 → 시작 → GameState.logo·저장·다시 안 뜸·트럭 7번·시골 라이벌 ≠ 7, 시험 저장이면 안 뜸")
+	await _centers()
+	_report("⑧ 로고가 짐칸 옆면 한가운데 (±1칸): 판 자리 = 트럭 그림, 15개 × 우리·보조·라이벌 트럭, 미리보기 15개, 도형 트럭 셋")
 	await _settings()
 	_report("④ [설정] 회사 로고 줄 = 지금 로고 + [바꾸기] → [이걸로 바꾸기] 3번 → 트럭·설정 줄 3번, [닫기]면 그대로")
 	await _rank()
@@ -90,19 +95,19 @@ func _start(ask: int) -> void:
 func _files() -> void:
 	var bad := []
 	for n in GameState.LOGO_COUNT:
-		for big: bool in [false, true]:
-			var p := Logos.path(n, big)
-			var t: Texture2D = load(p) as Texture2D if ResourceLoader.exists(p) else null
-			var want := 48 if big else 24
-			if t == null or t.get_width() != want or t.get_height() != want:
-				bad.append(p)
+		var p := Logos.path(n)
+		var t: Texture2D = load(p) as Texture2D if ResourceLoader.exists(p) else null
+		if t == null or t.get_width() != 24 or t.get_height() != 24 or FileAccess.get_file_as_bytes(p) != FileAccess.get_file_as_bytes("res://art/inbox/logos_v3/logo_%02d.png" % (n + 1)):
+			bad.append(p)
+	var big_files := Array(DirAccess.get_files_at(Feel.LOGO_DIR)).filter(func(f: String): return f.contains("_48"))
+	var big_code := Array(DirAccess.get_files_at("res://scripts/ui")).filter(func(f: String): return f.ends_with(".gd") and FileAccess.get_file_as_string("res://scripts/ui/" + f).contains("_48"))
 	var old_left := []
 	for i in 64:
 		if FileAccess.file_exists("res://art/style/logos/%d.png" % i):
 			old_left.append(i)
 	var moved := DirAccess.get_files_at("res://art/inbox/logos_old").size()
-	_check(bad.is_empty() and old_left.is_empty() and moved >= 64 and Logos.path(GameState.LOGO_COUNT) == "" and Logos.path(-1) == "",
-			"없거나 크기가 틀린 그림 %s, art/style에 남은 옛 그림 %s, inbox로 옮긴 것 %d" % [bad, old_left, moved])
+	_check(bad.is_empty() and big_files.is_empty() and big_code.is_empty() and old_left.is_empty() and moved >= 64 and Logos.path(GameState.LOGO_COUNT) == "" and Logos.path(-1) == "",
+			"없거나 크기·A4 그림과 다른 그림 %s, 남은 48칸 그림 %s·코드 %s, art/style에 남은 옛 그림 %s, inbox로 옮긴 것 %d" % [bad, big_files, big_code, old_left, moved])
 
 
 # ---------------- ② ----------------
@@ -130,11 +135,12 @@ func _first() -> void:
 	_check(not d.visible, "작은 창인데 고르는 창이 뜸")
 	await Walk.to_drive(self, m)
 	await _frames(3)
-	var icons: int = d.buttons.filter(func(b): return b.icon != null and b.icon.get_width() == 48).size()
+	var k: int = d._logo_k()   # U57 24칸 그림 정수배, 버튼 가운데
+	var icons: int = d.icons.filter(func(i): return _icon_ok(i, k)).size()
 	_check(d.is_visible_in_tree() and d.first and d._title.text == "우리 회사 로고를 고르세요" and d.ok_button.text == "이걸로 시작" and not d.close_button.visible
 			and d.buttons.size() == GameState.LOGO_COUNT and icons == GameState.LOGO_COUNT and m.canvas_rect.encloses(d.get_global_rect()),
-			"새 게임 큰 화면: 창 %s 처음 %s 제목 '%s' 버튼 '%s' 닫기 %s 로고 칸 %d (48칸 그림 %d) 자리 %s" % [
-			d.is_visible_in_tree(), d.first, d._title.text, d.ok_button.text, d.close_button.visible, d.buttons.size(), icons, d.get_global_rect()])
+			"새 게임 큰 화면: 창 %s 처음 %s 제목 '%s' 버튼 '%s' 닫기 %s 로고 칸 %d (24칸 ×%d 가운데 %d) 자리 %s" % [
+			d.is_visible_in_tree(), d.first, d._title.text, d.ok_button.text, d.close_button.visible, d.buttons.size(), k, icons, d.get_global_rect()])
 	Walk.key(self, KEY_ESCAPE)
 	await _frames(2)
 	_check(d.is_visible_in_tree() and m.is_full(), "Esc로 처음 고르는 창이 닫힘 (또는 작은 창으로)")
@@ -175,6 +181,110 @@ func _first() -> void:
 	_check(not m._logo_wanted(), "시험 저장(logo_ask −1)인데 고르는 창을 띄우려 함")
 	m.logo_ask = 1
 	m.logo_picked = keep
+
+
+# ---------------- ⑧ ----------------
+
+func _centers() -> void:
+	var side = m.town.side
+	var d = m.logo_dialog
+	for img: String in Feel.SIDE_TRUCK_PANEL:
+		var why := _panel_fits(img)
+		_check(why == "", "%s 짐칸 옆면 %s가 그림과 안 맞음: %s" % [img, Feel.SIDE_TRUCK_PANEL[img], why])
+	var keep: int = m.state.logo
+	var bad := []
+	for shape: bool in [false, true]:
+		if shape:
+			side.use_dir("res://art/style/side_none/")   # 그림 없는 폴더 → 트럭 전부 도형 (check_v11 ⑧과 같은 방법)
+		var box := Rect2(Vector2.ZERO, Vector2(Feel.TRUCK_SIZE.x * (1.0 - Truck.CAB_RATIO), Feel.TRUCK_SIZE.y) * Feel.SIDE_TRUCK_SHAPE_SCALE)   # 도형 짐칸
+		var mine_panel: Rect2 = box if shape else Feel.SIDE_TRUCK_PANEL[Feel.SIDE_TRUCK]
+		var rival_panel: Rect2 = box if shape else Feel.SIDE_TRUCK_PANEL["rival_truck"]
+		var tag := "도형 " if shape else ""
+		for n in GameState.LOGO_COUNT:
+			m.state.logo = n   # main이 매 프레임 town.set_logo
+			side.passer = {}
+			await _frames(2)
+			bad.append_array(_off("%s우리 트럭 %d" % [tag, n], side, side.truck_drawn, mine_panel, false))
+			side.spawn_passer(Feel.SIDE_TRUCK, true)   # 보조 트럭 (반대 차선, 뒤집은 그림 + 우리 로고)
+			side.passer["x"] = 200.0
+			await _frames(2)
+			bad.append_array(_off("%s보조 트럭 %d" % [tag, n], side, side.passers_shown[-1][1], mine_panel, true))
+			side.passer = {}
+			side.spawn_passer("rival_truck")
+			side.passer["x"] = 200.0
+			side.passer["logo"] = n   # U48 장 라이벌 = 그 회사 로고
+			await _frames(2)
+			bad.append_array(_off("%s장 라이벌 트럭 %d" % [tag, n], side, side.passers_shown[-1][1], rival_panel, false))
+		side.passer.erase("logo")   # 시골 라이벌 (SIDE_RIVAL)
+		await _frames(2)
+		bad.append_array(_off("%s시골 라이벌 트럭" % tag, side, side.passers_shown[-1][1], rival_panel, false))
+		side.passer = {}
+		if shape:
+			side.use_dir(Feel.SIDE_DIR)
+	_check(bad.is_empty(), "트럭 로고가 짐칸 옆면 가운데에서 1칸 넘게 비낌 (또는 판 밖) %s" % [bad.slice(0, 6)])
+	# 고르는 화면 미리보기 (트럭 그림 정수배 tk: 1칸 = tk 화면 칸)
+	d.open(keep, false)
+	await _frames(2)
+	var tk := float(d._truck_k())
+	var want: Vector2 = d.preview.global_position + Feel.SIDE_TRUCK_PANEL[Feel.SIDE_TRUCK].get_center() * tk
+	var off := []
+	for n in GameState.LOGO_COUNT:
+		d._pick(n)
+		await _frames(1)
+		var at: Rect2 = d.preview_shown.get("at", Rect2())
+		var dv := (at.get_center() - want) / tk
+		if absf(dv.x) > 1.0 or absf(dv.y) > 1.0 or d.preview_shown.get("logo", "") != Logos.path(n):
+			off.append("%d: %s %s" % [n, dv, d.preview_shown])
+	_check(off.is_empty(), "미리보기 로고가 짐칸 옆면 가운데에서 1칸 넘게 %s" % [off])
+	d.visible = false
+	m.state.logo = keep
+	await _frames(2)
+	print("    가운데: 판 %s, 트럭·보조·라이벌 × 15 × (그림·도형), 미리보기 15 (×%d)" % [Feel.SIDE_TRUCK_PANEL, tk])
+
+
+## 고르는 칸 그림: 24칸 그림을 정확히 k배, 버튼 가운데 (±1)
+func _icon_ok(i: TextureRect, k: int) -> bool:
+	return i.texture != null and i.texture.get_width() == 24 and i.size == Vector2.ONE * 24.0 * k \
+			and i.get_global_rect().get_center().distance_to(i.get_parent().get_global_rect().get_center()) <= 1.0
+
+
+## r(캔버스, 그 트럭)에 그린 로고 하나의 보이는 칸 가운데가 판(그림 안 panel, flip이면 좌우로) 가운데 ±1칸이고 판 안인가. 아니면 [틀린 것]
+func _off(what: String, side: Node, r: Rect2, panel: Rect2, flip: bool) -> Array:
+	var logos: Array = side.logos_shown.filter(func(l): return r.encloses(l[1]))
+	if logos.size() != 1:
+		return ["%s: 로고 %d개 %s (트럭 %s)" % [what, logos.size(), side.logos_shown, r]]
+	var want := Rect2(r.position + Vector2(r.size.x - panel.end.x if flip else panel.position.x, panel.position.y), panel.size)
+	var seen: Rect2 = logos[0][1]
+	var dv := seen.get_center() - want.get_center()
+	if absf(dv.x) > 1.0 or absf(dv.y) > 1.0 or not want.grow(0.01).encloses(seen):
+		return ["%s: 로고 %s ↔ 판 %s (차이 %s)" % [what, seen, want, dv]]
+	return []
+
+
+## 트럭 그림 img에서 Feel.SIDE_TRUCK_PANEL 자리가 짐칸 옆면 판인가 ("" = 맞음): 판 가운데 색이 판의 90%↑, 바로 바깥 네 줄(갈빗대·테)은 60%↑ 다른 색
+func _panel_fits(img: String) -> String:
+	var t: Texture2D = load(Feel.SIDE_DIR + img + ".png") as Texture2D if ResourceLoader.exists(Feel.SIDE_DIR + img + ".png") else null
+	if t == null:
+		return "그림 없음"
+	var im := t.get_image()
+	var p := Rect2i(Feel.SIDE_TRUCK_PANEL[img])
+	var c := im.get_pixelv(p.get_center())
+	var same := 0
+	for y in range(p.position.y, p.end.y):
+		for x in range(p.position.x, p.end.x):
+			same += 1 if im.get_pixel(x, y) == c else 0
+	var out := []
+	if same < 0.9 * p.get_area():
+		out.append("판 안 같은 색 %d / %d" % [same, p.get_area()])
+	var sides := { "왼": [Vector2i(p.position.x - 1, p.position.y), Vector2i(0, 1), p.size.y], "오른": [Vector2i(p.end.x, p.position.y), Vector2i(0, 1), p.size.y],
+			"위": [Vector2i(p.position.x, p.position.y - 1), Vector2i(1, 0), p.size.x], "아래": [Vector2i(p.position.x, p.end.y), Vector2i(1, 0), p.size.x] }
+	for s: String in sides:
+		var diff := 0
+		for i in sides[s][2]:
+			diff += 1 if im.get_pixelv(sides[s][0] + sides[s][1] * i) != c else 0
+		if diff < 0.6 * sides[s][2]:
+			out.append("%s 줄 다른 색 %d / %d" % [s, diff, sides[s][2]])
+	return ", ".join(out)
 
 
 # ---------------- ④ ----------------

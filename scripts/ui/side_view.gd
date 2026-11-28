@@ -1395,12 +1395,15 @@ func _draw_posters(board: Rect2) -> void:
 		_draw_logo(ps[0], _logo_spot(ps[1], ps[2], false))
 
 
-## 그림 img를 r(캔버스)에 그렸을 때 로고 자리 (캔버스): manifest <img>.logo [x, y, w, h] (singles, 그림 안)가 먼저, 없으면 트럭은 도형 짐칸 SIDE_SHAPE_TRUCK_LOGO,
-## 포스터는 종이 안쪽 2칸 여백. flip = 그림을 뒤집어 그렸으면 자리도 좌우로
+## 그림 img를 r(캔버스)에 그렸을 때 로고 자리 (캔버스): 트럭 그림이 있으면 짐칸 옆면 판 SIDE_TRUCK_PANEL (v11 U57 정가운데), 그 밖엔
+## manifest <img>.logo [x, y, w, h] (singles, 그림 안)가 먼저, 없으면 트럭은 도형 짐칸 SIDE_SHAPE_TRUCK_LOGO, 포스터는 종이 안쪽 2칸 여백.
+## flip = 그림을 뒤집어 그렸으면 자리도 좌우로
 func _logo_spot(img: String, r: Rect2, flip: bool) -> Rect2:
 	var l = man["files"].get(img, {}).get("logo")
 	var spot: Rect2
-	if l is Array and l.size() >= 4:
+	if Feel.SIDE_TRUCK_PANEL.has(img) and tex(img) != null:
+		spot = Feel.SIDE_TRUCK_PANEL[img]
+	elif l is Array and l.size() >= 4:
 		spot = Rect2(l[0], l[1], l[2], l[3])
 	elif img.begins_with("poster"):
 		spot = Rect2(Vector2(2, 2), r.size - Vector2(4, 4))

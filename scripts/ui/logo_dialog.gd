@@ -1,5 +1,6 @@
 ## v11 U55 "우리 회사 로고를 고르세요" 창 (큰 화면 가운데). 새 게임 처음 (main: 진짜 저장이고 아직 안 골랐으면 큰 화면을 열 때) + [설정] 회사 로고 [바꾸기].
-## 15개 격자 (48칸 그림, 누르면 그것만 눌림) → 아래 미리보기 = 우리 트럭 옆면에 붙은 모습 (side 트럭 그림 + manifest truck.logo 자리, 24칸 그림 1배를 트럭과 같은 정수배로)
+## 15개 격자 (24칸 그림 짝수배, U57, 누르면 그것만 눌림) → 아래 미리보기 = 우리 트럭 옆면에 붙은 모습 (side 트럭 그림 + 짐칸 옆면 판 가운데 Feel.SIDE_TRUCK_PANEL,
+## 24칸 그림 1배를 트럭과 같은 정수배로)
 ## → [이걸로 시작] (설정에서 열면 [이걸로 바꾸기] + [닫기]). 고른 값은 main이 GameState.logo에 넣고 저장
 extends PanelContainer
 
@@ -12,6 +13,7 @@ signal picked(n: int)   ## [이걸로 시작]·[이걸로 바꾸기]
 signal close_pressed    ## [닫기] (설정에서 연 때만)
 
 var buttons: Array[Button] = []   ## 로고 0~14
+var icons: Array[TextureRect] = []   ## U57 칸마다 24칸 그림 (버튼 가운데, 정수배 크기: Button.expand_icon은 정수배가 아니라 뭉개짐)
 var ok_button: Button
 var close_button: Button
 var preview: Control
@@ -28,7 +30,7 @@ var _group := ButtonGroup.new()
 var _font_sizes := {}
 var _scale := 1.0
 var _truck: Texture2D
-var _spot := Feel.SIDE_SHAPE_TRUCK_LOGO   ## 트럭 그림 안 로고 자리 (manifest singles truck.logo)
+var _spot := Feel.SIDE_SHAPE_TRUCK_LOGO   ## 트럭 그림 안 로고 자리 (그림이 있으면 짐칸 옆면 판, side_view._logo_spot과 같게)
 var _logo: Texture2D                       ## 고른 로고 24칸 그림 (없으면 null)
 var _logo_used := Rect2()                  ## 그 그림의 보이는 칸 (고를 때 잼: 그리는 중에 get_image를 부르면 진짜 창(GL)에서 다음 그림이 흰색으로 나옴, rec55)
 
@@ -51,14 +53,19 @@ func _ready() -> void:
 		b.toggle_mode = true
 		b.button_group = _group
 		b.focus_mode = Control.FOCUS_NONE
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		var p := Logos.path(n, true)
-		b.icon = load(p) as Texture2D if ResourceLoader.exists(p) else null
 		b.pressed.connect(_pick.bind(n))
 		_grid.add_child(b)
 		buttons.append(b)
+		var icon := TextureRect.new()
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_SCALE
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.set_anchors_preset(Control.PRESET_CENTER)
+		var p := Logos.path(n)
+		icon.texture = load(p) as Texture2D if ResourceLoader.exists(p) else null
+		b.add_child(icon)
+		icons.append(icon)
 	preview = Control.new()
 	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	preview.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -72,12 +79,8 @@ func _ready() -> void:
 	close_button = _button(row)
 	close_button.pressed.connect(close_pressed.emit)
 	_truck = load(SIDE_DIR + "truck.png") as Texture2D if ResourceLoader.exists(SIDE_DIR + "truck.png") else null
-	var man = JSON.parse_string(FileAccess.get_file_as_string(SIDE_DIR + "manifest.json")) if FileAccess.file_exists(SIDE_DIR + "manifest.json") else null
-	if man is Dictionary:
-		for s in man.get("singles", []):
-			if s is Dictionary and s.get("file", "") == "truck.png" and s.get("logo") is Array:
-				var l: Array = s["logo"]
-				_spot = Rect2(l[0], l[1], l[2], l[3])
+	if _truck != null:
+		_spot = Feel.SIDE_TRUCK_PANEL[Feel.SIDE_TRUCK]
 	retranslate()
 	set_ui_scale(_scale)
 
@@ -121,9 +124,14 @@ func set_ui_scale(s: float) -> void:
 	var gap := int(roundf(Feel.PANEL_GAP_SMALL * s))
 	_grid.add_theme_constant_override("h_separation", gap)
 	_grid.add_theme_constant_override("v_separation", gap)
-	var cell := 48.0 * _logo_k()
-	for b in buttons:
-		b.custom_minimum_size = Vector2(cell, cell) + Vector2(gap, gap)
+	var cell := 24.0 * _logo_k()
+	for i in buttons.size():
+		var b := buttons[i]
+		b.custom_minimum_size = Vector2(cell, cell) + Vector2(gap, gap) * 2.0
+		icons[i].offset_left = -cell / 2.0   # 버튼 가운데에 정확히 24 × k칸
+		icons[i].offset_top = -cell / 2.0
+		icons[i].offset_right = cell / 2.0
+		icons[i].offset_bottom = cell / 2.0
 		for st in ["pressed", "hover_pressed"]:   # 고른 칸: 금색 테두리 (rec55: 어두운 바탕만으로는 잘 안 보임)
 			var box := StyleBoxFlat.new()
 			box.bg_color = Feel.COLOR_PANEL_BG.lightened(0.15)
@@ -140,9 +148,9 @@ func set_ui_scale(s: float) -> void:
 	preview.queue_redraw()
 
 
-## 격자 로고 배수: 48칸 그림 정수배 (창 배수 1.5 아래면 1배)
+## 격자 로고 배수: 24칸 그림 짝수배 (U55 48칸 1배 = 24칸 2배와 같은 크기, 창 배수 1.5 아래면 2배)
 func _logo_k() -> int:
-	return maxi(1, floori(_scale * Feel.LOGO_CELL_SCALE))
+	return 2 * maxi(1, floori(_scale * Feel.LOGO_CELL_SCALE))
 
 
 ## 미리보기 트럭 배수 (정수)

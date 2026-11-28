@@ -767,19 +767,22 @@ const SIDE_PASS_LIFT := 8.0          ## 다듬기 5 ㄴ: 지나가는 차(라이
                                      ##   (rec48: 199면 우리 바퀴 211과 12칸 차이라 같은 줄에서 뚫고 지나가 보임 → 191 = 아스팔트 윗줄 188 + 3)
 const SIDE_PASS_PX := 30.0          ## 배수 1 = 이만큼 칸/초 (1배 땅 빠르기쯤). 화면 빠르기 = (그 차 배수 − 우리 진짜 배수) × 이것 (3배 상한 없음)
 const SIDE_PASS_MIN := 0.2          ## 배수 차이가 이보다 작으면 이만큼 (나란히 오래 가다 천천히 빠짐)
-## v11 U55 회사 로고 15개 (그림 담당 A3, scripts/ui/logos.gd): art/style/logos/logo_NN.png 24칸 · logo_NN_48.png 48칸 (NN = 번호 + 1).
+## v11 U55·U57 회사 로고 15개 (그림 담당 A4, scripts/ui/logos.gd): art/style/logos/logo_NN.png 24칸 (NN = 번호 + 1). 48칸 그림은 안 씀 (사용자: 선이 너무 얇다),
+## 큰 자리(고르는 화면·[설정]·순위표)는 24칸을 정수배로.
 ## 우리 회사 = GameState.logo (고르는 화면·[설정]). 옛 로고 64장은 art/inbox/logos_old
 const LOGO_DIR := "res://art/style/logos/"
-## 장마다 라이벌 ↔ 로고 번호 0~14 [초안: A3 보고의 어울리는 이름 짝 — 거북이특송 ↔ 거북이, 골목택배 ↔ 토끼 …]. rural = 시골 라이벌 RIVAL_0~9
+## 장마다 라이벌 ↔ 로고 번호 0~14 [초안: 그림 담당 보고의 어울리는 이름 짝 — 거북이특송 ↔ 거북이, 골목택배 ↔ 토끼 …]. rural = 시골 라이벌 RIVAL_0~9
+## U57 A4에서 소재가 바뀐 6 우산·7 얼룩소·14 포도송이: 초록상자 ↔ 포도 (산지직송), 큰바위운송 ↔ 소, 바람길물류·푸른퀵 ↔ 우산 (비바람에도) 그대로,
+## 도시 블루라인물류 고래 → 우산 (하늘색), 스카이택배 열기구 → 별똥별 (하늘)
 ## (길 라이벌 트럭 SIDE_RIVAL·게시판 포스터), suburb·downtown = json rival_names 순서 (U48 길 라이벌·순위표). 장 안에서 안 겹침.
 ## 내 로고와 같은 칸 하나는 Logos.of_chapter가 그 장에서 안 쓰는 번호 중 앞 것으로 바꿈 (= 내 것을 뺀 14개만 씀)
 const RIVAL_LOGOS := {
 	"rural": [0, 1, 14, 7, 13, 9, 4, 5, 6, 3],
 	"suburb": [10, 6, 2, 8, 5],
-	"downtown": [11, 2, 12, 7, 14, 3, 13, 9],
+	"downtown": [11, 2, 12, 6, 5, 3, 13, 9],
 }
 const LOGO_GRID_COLUMNS := 5        ## U55 고르는 창 격자 (15개 = 5 × 3)
-const LOGO_CELL_SCALE := 0.75       ##   48칸 로고 정수배 = 창 배수 × 이것 (내림, 최소 1)
+const LOGO_CELL_SCALE := 0.75       ##   격자 칸 = 24칸 로고 × 2 × (창 배수 × 이것, 내림, 최소 1) (U55 48칸 그림 때와 같은 크기, U57 24칸 짝수배)
 const LOGO_PREVIEW_SCALE := 3.0     ##   트럭 미리보기 정수배 = 창 배수 × 이것 (내림, 최소 1. rec55: 2.5면 960×540에서 1배라 로고가 안 보임)
 const LOGO_ROW_PX := 24.0           ##   순위표·[설정] 줄의 로고 칸 (24칸 그림, 창 배수의 정수배)
 const SIDE_RIVAL_RATIO := Vector2(0.6, 1.6)   ## U48 길 라이벌 트럭 빠르기 = 우리 배수 × (그 회사 매출 ÷ 내 회사 매출), 이 사이로 자름 (그림만)
@@ -791,7 +794,11 @@ const SIDE_RIVAL := 0               ## 시골 맵 라이벌 = 순위 제일 낮�
 const COMPANY_COLORS := { -1: Color(0.95, 0.60, 0.20), 0: Color(0.40, 0.62, 0.36) }
 const COLOR_COMPANY_OTHER := Color(0.55, 0.55, 0.60)
 ## 로고 자리 (도형 트럭·포스터 그림이 없을 때, 그림 안 [x, y, w, h]. 그림은 manifest <그림>.logo). 로고는 이 안 가운데에 정수배 (안 들어가면 1/2, 1/3…), 늘 nearest
-const SIDE_SHAPE_TRUCK_LOGO := Rect2(6, 4, 30, 24)   ## 도형 트럭 짐칸 (그림은 manifest singles truck.logo·rival_truck.logo)
+const SIDE_SHAPE_TRUCK_LOGO := Rect2(9, 6, 30, 24)   ## 도형 트럭 짐칸 가운데 (U57: 짐칸 = Truck.body_shapes 44 × (1 − 0.32) × 22 를 1.6배 = 47.9 × 35.2, 가운데 24, 17.6)
+## v11 U57 트럭 그림의 짐칸 옆면 (그림 안 [x, y, w, h] = 앞뒤 세로 갈빗대·위아래 테 안쪽 판, 픽셀로 잼). 사용자 "로고 트럭에 정가운데 배치 신경 써 줘":
+## 그림이 있으면 로고 자리 = 이 판 (로고는 보이는 칸 기준 판 가운데, 보조 트럭은 뒤집어). manifest truck.logo·rival_truck.logo는 판 가운데에서
+## 1.5칸 오른쪽(truck은 1칸 위로도) 비껴 있어 트럭엔 안 씀. 그림이 바뀌면 다시 잼 (check_logo ⑧이 판 둘레 색으로 맞는지 봄)
+const SIDE_TRUCK_PANEL := { "truck": Rect2(3, 5, 39, 23), "rival_truck": Rect2(3, 4, 42, 20) }
 ## v11 U23 졸업 스티커 (트럭 짐칸 옆 로고 자리 양 옆, 캔버스 칸). 그림은 아트 때 [초안]
 const SIDE_STICKER_SIZE := 10.0   ## U24 5 → 10 (2배: 녹화에서 너무 작음). 로고 양옆 한 줄에 2칸씩
 const SIDE_STICKER_GAP := 1.0
