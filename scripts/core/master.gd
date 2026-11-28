@@ -3,7 +3,7 @@
 ## 주가 바뀌면 주간 배송 목표 0 (weekly.gd). 날짜(현지 0시)가 바뀌면 오늘 집계 0 (v7a, company.gd today).
 ## 화면 없이 돌아가는 계산 코드. (scripts/core 규칙) 시계를 직접 읽지 않는다: 현지 시각 now_local을 화면이 넘겨 준다.
 ## now_local = 현지 시각을 1970-01-01 0시(현지)부터 센 초 (화면: Time.get_unix_time_from_system() + 시간대 차이(초))
-## 명장 보너스의 효과는 쓰는 곳에서 state.active_bonus를 본다 (enhance.gd. Visitor.tick이 명장이 와 있는 날만 채움).
+## 명장 보너스는 와 있는 날 셋 다 (v11 C32). 쓰는 곳(economy.gd·enhance.gd)이 Visitor.today로 본다 (Visitor.tick이 방문 날만 채움).
 ## 시계 조작은 허용 (기획서 4.7): 시계가 거꾸로 가거나 몇 주를 건너뛰어도 "주가 바뀜"으로 보고 멈추지 않는다.
 extends RefCounted
 
@@ -32,7 +32,8 @@ static func is_unlocked(state: GameState) -> bool:
 	return state.master_unlocked
 
 
-## 이번 주 명장 방문에서 굴린 보너스 id ("" = 아직 안 왔거나 명장 주가 아님. 주가 바뀌면 "")
+## 이번 주 명장이 왔으면 첫 보너스 id ("" = 아직 안 왔거나 명장 주가 아님. 주가 바뀌면 ""). v11 C32: 셋 다 켜짐 → Visitor.master_bonuses_on
+## shortcut: 옛 화면(U54)용, U56 뒤 지움
 static func week_bonus(state: GameState) -> String:
 	return state.master_bonus
 

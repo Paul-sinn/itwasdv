@@ -109,7 +109,7 @@ static func block_reason(state: GameState, b: Balance, i: int) -> Block:
 ## 트럭 i 강화 버튼 1번: 비용 + 보험료를 내고, 굴리고, 결과를 상태에 반영하고, 통계를 센다. 성공하면 강화 첫 달성 보너스(driver.gd),
 ## 명장 열림(master.gd). 퍼지면 스페어를 1개 써서 내려감 (force_destroy). 트럭은 안 멈춘다.
 ##   오늘 보험이 덮는 강화면 퍼짐이 떠도 실패(단계 유지), 스페어 안 씀
-##   명장 "확률로 2단계 상승" 중이면 성공 때 double_step 확률로 한 단계 더 (+30은 안 넘음)
+##   명장이 와 있으면 (v11 C32: 보너스 셋 다) 성공 때 double_step 확률로 한 단계 더 (+30은 안 넘음)
 ## 결과: { "result": Result, "insured": bool (보험이 퍼짐을 막았나), "double": bool (2단계 올랐나),
 ##         "drop_to": int (퍼졌을 때 내려간 단계, 아니면 −1), "premium": bool (고급 스페어를 썼나) }
 ## 강화할 수 없는 상태면 아무것도 안 하고 result = BLOCKED.
@@ -126,7 +126,7 @@ static func try_enhance(state: GameState, b: Balance, i: int, rng: RandomNumberG
 			t.star += 1
 			t.success_count += 1
 			Driver.on_star_reached(state, b, t.star)
-			if state.active_bonus == "double_step" and t.star < b.max_star and random01(rng) < b.master_bonuses["double_step"]:
+			if Visitor.today(state) == "master" and t.star < b.max_star and random01(rng) < b.master_bonuses["double_step"]:
 				t.star += 1
 				out["double"] = true
 				Driver.on_star_reached(state, b, t.star)
@@ -179,12 +179,12 @@ static func _premium_now(state: GameState) -> bool:
 
 ## 굴리는 확률 세 개 (보험 전):
 ##   퍼짐 = destroy[단계] × (1 − min(엔진 보호 합, engine_guard_cap)) (v11 C30: 명장 "퍼짐 감소" 뺌)
-##   성공 = success[단계] × (명장 "성공 확률 상승" 중이면 success_mult). 성공 + 퍼짐이 1을 넘으면 성공을 자름
-##   줄어든 만큼 실패(유지). 명장 보너스는 state.active_bonus (Visitor.tick이 명장이 와 있는 날만 채움)
+##   성공 = success[단계] × (명장이 와 있으면 success_mult, v11 C32: 보너스 셋 다). 성공 + 퍼짐이 1을 넘으면 성공을 자름
+##   줄어든 만큼 실패(유지). 명장이 와 있나는 Visitor.today (Visitor.tick이 방문 날만 채움)
 static func _rolled(b: Balance, state: GameState, i: int) -> Dictionary:
 	var t := state.truck(i)
 	var s := b.success[t.star]
 	var d := b.destroy[t.star] * (1.0 - minf(t.option_total(b, "engine_guard"), b.engine_guard_cap))
-	if state.active_bonus == "success_mult":
+	if Visitor.today(state) == "master":
 		s = minf(s * b.master_bonuses["success_mult"], 1.0 - d)
 	return { "success": s, "fail": maxf(0.0, 1.0 - s - d), "destroy": d }

@@ -5,7 +5,7 @@
 ##   처음 굴리는 주(열린 주, 옛 저장을 처음 켠 주)는 명장.
 ## 유저가 오늘~일요일 중 요일을 고름 (pick_day, 고르면 못 바꿈). 고른 날 0~24시에 처음 tick하면 방문:
 ##   { "type": "visitor", "who", "event": 보험사 이벤트 또는 "", "gift": 부품상 선물 수 또는 0, "bonus": 명장 보너스 또는 "" }
-##   명장 → 보너스 3개 중 하나 (state.master_bonus, 그날 state.active_bonus → enhance.gd), 보험사 → 이벤트, 부품상 → 고급 스페어 바로.
+##   명장 → 그날 보너스 셋 다 (v11 C32, master_bonuses_on → economy.gd·enhance.gd), 보험사 → 이벤트, 부품상 → 고급 스페어 바로.
 ##   마술사는 그날 setting.gd가 Visitor.today로 봄. 효과는 쓰는 곳이 이 파일 함수로 읽는다 (economy.gd·enhance.gd·setting.gd)
 ## 놓침: 요일을 안 고르고 주가 끝남(no_call) / 고른 날 한 번도 안 켬(no_show) → 그 뒤 처음 tick에 { "type": "visit_missed", "who", "reason" } 한 번.
 ## 명함 (v9b): no_show로 놓친 주의 남은 날, 켜 둔 t초(on_time)마다 1 − (1 − card_per_day)^(t ÷ 86400) 확률로 놓친 NPC 명함
@@ -75,6 +75,13 @@ static func today(state: GameState) -> String:
 	return state.visitor_today
 
 
+## 지금 켜진 명장 보너스 id (v11 C32): 명장이 와 있는 날 셋 다 (json 순서 = b.master_bonus_ids), 아니면 []
+static func master_bonuses_on(state: GameState, b: Balance) -> Array[String]:
+	if state.visitor_today == "master":
+		return b.master_bonus_ids.duplicate()
+	return []
+
+
 ## 이번 주에 no_show로 놓친 NPC id (고른 날이 지났는데 안 켬), 없으면 "". 다시 부르면 ""
 static func missed(state: GameState) -> String:
 	return state.visit_who if state.master_unlocked and state.visit_status == NO_SHOW else ""
@@ -102,7 +109,7 @@ static func recall(state: GameState, b: Balance, id: String, now_local: int, rng
 ## 프레임마다(또는 켤 때) Master.tick 끝에서 부름 (화면이 따로 안 불러도 됨).
 ##   잠겼으면 아무도 없음. 주가 바뀌었으면: 지난 주 방문이 안 끝났으면 놓침 알림 → 새 주 NPC 굴림 + weekly_call
 ##   고른 날이면 처음 한 번 방문 (알림·효과), 고른 날이 지났는데 방문이 없으면 no_show 알림
-##   state.visitor_today = 오늘 와 있는 NPC, state.active_bonus = 명장이 와 있으면 그 보너스 (아니면 "")
+##   state.visitor_today = 오늘 와 있는 NPC (명장이면 보너스 셋 다, master_bonuses_on)
 static func tick(state: GameState, b: Balance, now_local: int, rng: RandomNumberGenerator) -> void:
 	var day := _day(now_local)
 	if state.master_unlocked:
@@ -186,7 +193,7 @@ static func _visit(state: GameState, b: Balance, day: int, rng: RandomNumberGene
 	var event := { "type": "visitor", "who": state.visit_who, "event": "", "gift": 0, "bonus": "" }
 	match state.visit_who:
 		"master":
-			state.master_bonus = b.master_bonus_ids[rng.randi_range(0, b.master_bonus_ids.size() - 1)]
+			state.master_bonus = b.master_bonus_ids[0]   # v11 C32: 뽑기 없음 (셋 다). 옛 화면 칸 (GameState.master_bonus)
 			event["bonus"] = state.master_bonus
 			Stats.add(state, "master_visits", 1)
 		"insurer":

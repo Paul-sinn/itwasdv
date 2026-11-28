@@ -101,9 +101,11 @@ var load_bonus: float = 0.0       ## 그 버프의 적재량 +비율 (0.2 = +20%
 var scratch_day: int = -1         ## 중고 부품 복권을 긁은 방문 날 (visitor_day. 같으면 이 방문은 긁음)
 
 # --- 명장 열림 (master.gd), 주간 방문 (v9 visitor.gd). active_bonus·visitor_today만 저장 안 함 ---
-var active_bonus: String = ""     ## 명장이 와 있는 날 그 방문의 보너스 id, 아니면 "". 저장 안 함 (Visitor.tick이 채움)
+var active_bonus: String = ""     ## 명장이 와 있는 날 master_bonus, 아니면 "". 저장 안 함 (Visitor.tick이 채움). 효과는 안 봄 (아래 master_bonus)
 var master_unlocked: bool = false ## +10 첫 달성으로 열림 (주간 방문 전부)
-var master_bonus: String = ""     ## 이번 주 명장 방문에서 굴린 보너스 id ("" = 아직 안 왔거나 명장 주가 아님. 주가 바뀌면 "")
+## 이번 주 명장이 왔으면 첫 보너스 id ("" = 아직 안 왔거나 명장 주가 아님. 주가 바뀌면 ""). v11 C32부터 셋 다 켜지고 효과는 Visitor.today만 봄.
+## shortcut: 보너스 하나만 보여 주는 옛 화면(U54)이 안 깨지게 남긴 칸, 화면이 Visitor.master_bonuses_on으로 바꾸면(U56) active_bonus와 함께 지움
+var master_bonus: String = ""
 var visit_week: int = -1          ## visit_who를 굴린 주 (Master.week_index). 다르면 다음 tick에서 새 주로
 var visit_who: String = ""        ## 이번 주 NPC id (Visitor.IDS). "" = 한 번도 안 굴림 → 처음 굴리는 주는 명장
 var visit_weekday: int = -1       ## 예고 전화에서 고른 요일 (0 월 … 6 일). -1 = 안 고름

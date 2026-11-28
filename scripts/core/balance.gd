@@ -148,7 +148,7 @@ var weekly_reward_hours: float  ## 달성 보상 돈 = 그 순간 시간당 내 
 # --- master (주간 방문 열림 단계·명장 보너스. v6b 명장, v9 주간 방문) ---
 var master_unlock_star: int             ## 이 단계를 처음 달성하면 열림 (특별 NPC도 같이: visitor.gd)
 var master_bonuses: Dictionary = {}     ## 보너스 id → 수치 (cost_cut 0.2 = 엔진 강화 비용 × 0.8, success_mult 1.2배, double_step 10%)
-var master_bonus_ids: Array[String] = []   ## json 순서 (그 주 보너스를 고르게 뽑을 때)
+var master_bonus_ids: Array[String] = []   ## json 순서 (v11 C32: 명장 날 셋 다 켜짐, Visitor.master_bonuses_on이 이 순서로)
 
 # --- visitors (주간 방문 v9: visitor.gd. NPC 효과는 v7-bal 그대로) ---
 var visitor_cooldown_weeks: PackedInt64Array   ## [최소, 최대]: 명장·마술사가 뽑히면 그 주 + 이 사이(고르게)째 주까지 다시 안 뽑힘

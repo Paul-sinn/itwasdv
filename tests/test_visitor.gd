@@ -2,7 +2,7 @@
 ## v9b: 뽑힐 무게(명장·마술사 3, 보험사·부품상 1), 명함 = 켜 둔 시간 기준 (on_time). 평균 주기·24시간 4%·꺼 둔 동안 0은 test_v9b.gd
 ## v7-bal C1부터: NPC 효과 (보험·제휴 할인·복구 보험 economy.gd·enhance.gd, 고급 스페어, 마술사 ×2 setting.gd)
 ## 주간 돈 보상은 test_v6b.gd test_weekly, 급송 300초·50건은 test_rush, 싣는 시간은 test_ability.gd test_unload, 상한 따로는 test_trip.gd
-## 명장 보너스 효과(퍼짐 감소·성공 확률·2단계)는 test_master.gd test_bonuses
+## 명장 보너스 효과(v11 C32: 와 있는 날 강화비 할인·성공 확률·2단계 셋 다)는 test_master.gd test_bonuses
 extends "res://tests/test_base.gd"
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -144,7 +144,7 @@ func test_one_per_week_and_cooldown() -> void:
 	var gaps := {}     # id → 다음에 다시 뽑힐 때까지 주 수들
 	var got := {}
 	var expect := {}
-	var bonuses := {}
+	var bad_bonus := 0
 	var bad_cool := 0
 	var bad_count := 0
 	for id in Visitor.IDS:
@@ -173,6 +173,8 @@ func test_one_per_week_and_cooldown() -> void:
 		Visitor.pick_day(s, 3, mon + 3600)   # 목요일
 		Master.tick(s, b, mon + 3 * DAY + 60, rng)
 		Master.tick(s, b, mon + 3 * DAY + 7200, rng)   # 같은 날 두 번
+		if Visitor.master_bonuses_on(s, b) != (b.master_bonus_ids if who == "master" else []):   # v11 C32: 명장 날 셋 다, 다른 NPC 날 없음
+			bad_bonus += 1
 		Master.tick(s, b, mon + 6 * DAY, rng)
 		var ev := s.take_events()
 		var calls := ev.filter(func(e): return e["type"] == "weekly_call")
@@ -180,8 +182,6 @@ func test_one_per_week_and_cooldown() -> void:
 		var missed := ev.filter(func(e): return e["type"] == "visit_missed")
 		if calls.size() != 1 or visits.size() != 1 or missed.size() != 0 or visits[0]["who"] != who or calls[0]["who"] != who:
 			bad_count += 1
-		elif who == "master":
-			bonuses[visits[0]["bonus"]] = true
 	check_eq(bad_count, 0, "1000주 중 전화·방문이 한 번이 아닌 주")
 	check_eq(bad_cool, 0, "쿨타임 중에 뽑힌 주")
 	check_eq(lens.keys().size(), 2, "쿨타임 주 수는 3·4만: %s" % [lens])
@@ -190,7 +190,7 @@ func test_one_per_week_and_cooldown() -> void:
 		check_eq(gaps[id].min(), 4, "%s 다시 뽑힐 때까지 가장 짧은 간격 = 4주 (쿨타임 3주 + 바로)" % id)
 	for id in Visitor.IDS:
 		check_near(got[id] / expect[id], 1.0, 0.1, "%s: 뽑힌 수 / 무게 비율일 때 기대 = %d / %.1f" % [id, got[id], expect[id]])
-	check_eq(bonuses.size(), 3, "명장 보너스 3개 다 나옴 (%s)" % [bonuses.keys()])
+	check_eq(bad_bonus, 0, "방문 날 켜진 보너스가 명장이면 셋 다, 아니면 없음이 아닌 주 (v11 C32)")
 	note("1000주: %s, 쿨타임 %s, 명장 간격 평균 %.1f주" % [got, lens, gaps["master"].reduce(func(a, x): return a + x, 0) / float(gaps["master"].size())])
 
 
@@ -236,7 +236,8 @@ func test_visit_on_day() -> void:
 		match who:
 			"master":
 				check(b.master_bonuses.has(ev[0]["bonus"]), "명장 보너스: %s" % ev[0]["bonus"])
-				check_eq([s.active_bonus, Master.week_bonus(s), Stats.get_all(s)["master_visits"]], [ev[0]["bonus"], ev[0]["bonus"], 1], "명장: 그날 보너스, 방문 수 1")
+				check_eq([Visitor.master_bonuses_on(s, b), s.active_bonus, Master.week_bonus(s), Stats.get_all(s)["master_visits"]], [b.master_bonus_ids, ev[0]["bonus"], ev[0]["bonus"], 1],
+						"명장: 그날 보너스 셋 다 (v11 C32), 방문 수 1")
 			"insurer":
 				check(Visitor.INSURER_EVENTS.has(ev[0]["event"]), "보험사 이벤트: %s" % ev[0]["event"])
 				check_eq(Visitor.insurer_event(s), ev[0]["event"], "오늘 보험사 이벤트")
@@ -245,11 +246,11 @@ func test_visit_on_day() -> void:
 			"magician":
 				check_eq(Setting.up_chance(b, 1, s), b.up_chance[1] * 2.0, "마술사: 등급업 × 2")
 		if who != "master":
-			check_eq([ev[0]["bonus"], s.active_bonus], ["", ""], "%s: 명장 보너스 없음" % who)
+			check_eq([ev[0]["bonus"], s.active_bonus, Visitor.master_bonuses_on(s, b)], ["", "", []], "%s: 명장 보너스 없음" % who)
 		Master.tick(s, b, fri + DAY - 1, _rng(6))
 		check_eq([_events(s, "visitor").size(), Visitor.today(s), s.premium_spares], [0, who, 1 if who == "dealer" else 0], "%s: 금 23:59:59 그대로, 알림·선물 한 번" % who)
 		Master.tick(s, b, fri + DAY, _rng(6))
-		check_eq([Visitor.today(s), s.active_bonus, Visitor.insurer_event(s), Setting.up_chance(b, 1, s)], ["", "", "", b.up_chance[1]], "%s: 토요일 효과 끝" % who)
+		check_eq([Visitor.today(s), s.active_bonus, Visitor.master_bonuses_on(s, b), Visitor.insurer_event(s), Setting.up_chance(b, 1, s)], ["", "", [], "", b.up_chance[1]], "%s: 토요일 효과 끝" % who)
 	# 오늘을 고르면 다음 tick에서 바로 방문
 	var t := _game(10)
 	Master.tick(t, b, NOW, _rng(7))

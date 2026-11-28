@@ -42,15 +42,12 @@ func _game(star: int, money: int = 10 ** 15) -> GameState:
 	return s
 
 
-## now에 명장이 와 있는 상태 (열린 주 = 명장 → 예고 전화에서 오늘을 고르고 tick). bonus를 주면 그 방문 보너스를 그것으로
-func _visiting(star: int, now: int, bonus: String = "", money: int = 10 ** 15) -> GameState:
+## now에 명장이 와 있는 상태 (열린 주 = 명장 → 예고 전화에서 오늘을 고르고 tick). v11 C32: 보너스 셋 다
+func _visiting(star: int, now: int, money: int = 10 ** 15) -> GameState:
 	var s := _game(star, money)
 	Master.tick(s, b, now, _rng(1))
 	Visitor.pick_day(s, Master.weekday(now), now)
 	Master.tick(s, b, now, _rng(1))
-	if bonus != "":
-		s.master_bonus = bonus
-		Master.tick(s, b, now, _rng(1))
 	s.take_events()
 	return s
 
@@ -132,36 +129,49 @@ func test_unlock() -> void:
 	check(Master.is_unlocked(down), "+10 달성 기록이 있는데 안 열림")
 
 
-## ⑤ 보너스 3개: 방문 중에만, 수치가 맞음 (많이 굴리는 것은 평균)
+## ⑤ 보너스 (v11 C32: 명장이 와 있는 날 셋 다, 아닌 날 셋 다 없음): 수치가 맞음 (많이 굴리는 것은 평균)
 func test_bonuses() -> void:
 	var now := WED_1118 + 3600
-	# 방문 중 아니면 보너스가 있어도 active_bonus ""
+	# 방문 중 아니면 셋 다 없음. 옛 화면 칸(master_bonus·active_bonus)에 무엇이 있어도 효과 없음
 	var off := _game(20)
 	Master.tick(off, b, MON_1116, _rng(10))
 	Visitor.pick_day(off, 4, MON_1116)   # 열린 주 명장, 금요일
-	off.master_bonus = "cost_cut"
 	Master.tick(off, b, now, _rng(10))
-	check_eq(off.active_bonus, "", "방문일 아님: active_bonus 없음")
+	check_eq([Visitor.master_bonuses_on(off, b), off.active_bonus], [[], ""], "방문일 아님: 켜진 보너스 없음")
 	var plain := _game(20)
-	# v11 C30 cost_cut: 방문 중 엔진 강화 비용 × 0.8 (화면·tries·실제로 빠지는 돈이 같은 값), 확률은 그대로
-	var cc := _visiting(20, now, "cost_cut")
-	check_eq(cc.active_bonus, "cost_cut", "방문 중 보너스")
-	check_eq([Economy.enhance_cost(b, 20, cc), Economy.enhance_cost(b, 20, plain), Economy.enhance_cost(b, 18, off)], [175200000, 219000000, 140000000],
+	off.master_bonus = "success_mult"
+	off.active_bonus = "double_step"
+	check_eq([Enhance.chances_for(b, off, 0), Economy.enhance_cost(b, 20, off)], [Enhance.chances_for(b, plain, 0), 219000000], "방문일 아님: 옛 칸을 채워도 확률·비용 그대로")
+	# 같은 방문 날: 비용 × 0.8 이면서 성공 × 1.2 이면서 한 단계 더 (화면·tries·실제로 빠지는 돈이 같은 값)
+	var on := _visiting(20, now)
+	check_eq(Visitor.master_bonuses_on(on, b), ["cost_cut", "success_mult", "double_step"], "방문 중: 셋 다 (json 순서)")
+	check_eq([Economy.enhance_cost(b, 20, on), Economy.enhance_cost(b, 20, plain), Economy.enhance_cost(b, 18, off)], [175200000, 219000000, 140000000],
 			"강화비 할인: +20 2.19억 × 0.8 = 1.752억, 보너스 없음·방문일 아님은 그대로")
-	check_eq(Enhance.chances_for(b, cc, 0), Enhance.chances_for(b, plain, 0), "강화비 할인: 확률은 그대로")
-	cc.spares = 1
-	cc.money = 175200000
-	check_eq(Economy.tries(cc, b, 0), 1, "지금 돈이면 1번 (할인된 값)")
-	Enhance.try_enhance(cc, b, 0, _rng(11))
-	check_eq(cc.money, 0, "할인된 값만큼 빠짐")
-	# 보험사 제휴 할인(0.5)과는 곱 (같은 날은 게임에서 안 생기지만 계산은 한 곳)
-	var both := _visiting(20, now, "cost_cut")
-	both.visitor_today = "insurer"
-	both.insured_day = both.visitor_day
-	both.insurer_event = "partner_discount"
-	check_eq(Economy.enhance_cost(b, 20, both), 87600000, "제휴 할인과 곱: 2.19억 × 0.5 × 0.8")
+	check_near(Enhance.chances_for(b, on, 0)["success"], 0.216, 1e-12, "같은 날 성공 18% × 1.2")
+	check_eq(Enhance.chances_for(b, on, 0)["destroy"], Enhance.chances_for(b, plain, 0)["destroy"], "퍼짐은 그대로 (v11 C30에 퍼짐 감소 뺌)")
+	var bw0 := _always_win()
+	var on_doubles := 0
+	var r0 := _rng(9)
+	on.spares = 10 ** 6
+	for k in 1000:
+		on.truck(0).star = 20
+		if Enhance.try_enhance(on, bw0, 0, r0)["double"]:
+			on_doubles += 1
+	check(on_doubles > 50 and on_doubles < 150, "같은 날 한 단계 더도 나옴 (1000번 중 %d)" % on_doubles)
+	on.truck(0).star = 20
+	on.spares = 1
+	on.money = 175200000
+	check_eq(Economy.tries(on, b, 0), 1, "지금 돈이면 1번 (할인된 값)")
+	Enhance.try_enhance(on, b, 0, _rng(11))
+	check_eq(on.money, 0, "할인된 값만큼 빠짐")
+	# 명장과 보험사 제휴 할인은 같은 날 못 옴 (오늘 와 있는 NPC는 하나): 보험사 날이면 제휴 할인만
+	var ins := _visiting(20, now)
+	ins.visitor_today = "insurer"
+	ins.insured_day = ins.visitor_day
+	ins.insurer_event = "partner_discount"
+	check_eq([Visitor.master_bonuses_on(ins, b), Economy.enhance_cost(b, 20, ins)], [[], 109500000], "보험사 날: 명장 보너스 없음, 제휴 할인 2.19억 × 0.5")
 	# success_mult: 성공 × 1.2, 성공 + 퍼짐이 1을 넘으면 성공을 자름, 10만 번 평균
-	var sm := _visiting(20, now, "success_mult")
+	var sm := _visiting(20, now)
 	check_near(Enhance.chances_for(b, sm, 0)["success"], 0.216, 1e-12, "+20 성공 18% × 1.2 (v11 C5)")
 	sm.truck(0).star = 0
 	check_near(Enhance.chances_for(b, sm, 0)["success"], 1.0, 1e-12, "+0 95% × 1.2 → 1 (퍼짐 0)")
@@ -178,21 +188,15 @@ func test_bonuses() -> void:
 		if Enhance.try_enhance(sm, b, 0, r2)["result"] == Enhance.Result.SUCCESS:
 			wins += 1
 	check_near(wins / 100000.0, 0.216, 0.01, "+20 10만 번 성공률 (18% × 1.2)")
-	# 뺀 보너스(강화 비용 할인·세팅 등급업·드랍 2배·세팅 비용 할인)는 그 id를 넣어도 효과 없음 (옛 저장의 id는 Save가 ""로 바꿈)
-	var gone := _visiting(18, now, "double_step")
-	gone.active_bonus = "destroy_cut"   # v11 C30에 뺀 퍼짐 감소
-	check_eq(Enhance.chances_for(b, gone, 0), Enhance.chances_for(b, _game(18), 0), "퍼짐 감소 없음")
-	gone.active_bonus = "enhance_discount"
-	check_eq(Economy.enhance_cost(b, 18, gone), Economy.base_enhance_cost(b, 18), "강화 비용 할인 없음")
-	gone.active_bonus = "setting_discount"
+	# 뺀 보너스(퍼짐 감소·세팅 등급업·드랍 2배·세팅 비용 할인)는 명장 날에도 없음
+	var gone := _visiting(18, now)
+	check_eq(Enhance.chances_for(b, gone, 0)["destroy"], Enhance.chances_for(b, _game(18), 0)["destroy"], "퍼짐 감소 없음")
 	check_eq(Setting.roll_cost(b, 2, gone), b.roll_cost[2], "세팅 비용 할인 없음")
-	gone.active_bonus = "setting_up_mult"
 	check_eq(Setting.up_chance(b, 1, gone), b.up_chance[1], "세팅 등급업 상승 없음")
-	gone.active_bonus = "spare_mult"
 	check_eq(Trip.spare_chance(b, gone, 0), b.spare_drop_chance, "스페어 드랍 2배 없음")
 	# double_step: 성공의 10%가 한 단계 더 (+30은 안 넘음)
 	var bw := _always_win()
-	var ds := _visiting(5, now, "double_step")
+	var ds := _visiting(5, now)
 	var doubles := 0
 	var r3 := _rng(14)
 	for k in 100000:
@@ -246,15 +250,18 @@ func test_bad_numbers() -> void:
 	note("찾은 문제: %s" % " / ".join(found))
 
 
-## v11 C30: 옛 저장의 master_bonus destroy_cut(뺀 퍼짐 감소) → cost_cut, 그날 다시 켜면 강화비 할인
-func test_old_destroy_cut_save() -> void:
+## v11 C32: 하나만 뽑힌 옛 명장 방문 저장 (뺀 퍼짐 감소 포함) → 그날 다시 켜면 셋 다 (비용 × 0.8, 성공 × 1.2)
+func test_old_one_bonus_save() -> void:
 	var now := WED_1118 + 3600
-	var d := Save.to_dict(_visiting(20, now, "success_mult"), 1794000000)
-	d["master_bonus"] = "destroy_cut"
-	var r := Save.from_dict(JSON.parse_string(JSON.stringify(d)), b)
-	check_eq(r["status"], Save.Status.OK, "읽기 (%s)" % r["error"])
-	if r["state"] != null:
+	for old: String in ["destroy_cut", "success_mult", "double_step", "cost_cut", "spare_mult"]:
+		var d := Save.to_dict(_visiting(20, now), 1794000000)
+		d["master_bonus"] = old
+		var r := Save.from_dict(JSON.parse_string(JSON.stringify(d)), b)
+		check_eq(r["status"], Save.Status.OK, "%s 읽기 (%s)" % [old, r["error"]])
+		if r["state"] == null:
+			continue
 		var g: GameState = r["state"]
-		check_eq(g.master_bonus, "cost_cut", "destroy_cut → cost_cut")
+		check_eq(g.master_bonus, "cost_cut", "%s → 옛 화면 칸은 첫 id" % old)
 		Master.tick(g, b, now + 60, _rng(13))
-		check_eq([g.active_bonus, Economy.enhance_cost(b, 20, g)], ["cost_cut", 175200000], "다시 켜고 tick: 강화비 할인")
+		check_eq([Visitor.master_bonuses_on(g, b), Economy.enhance_cost(b, 20, g)], [["cost_cut", "success_mult", "double_step"], 175200000], "%s: 다시 켜고 tick → 셋 다, 강화비 할인" % old)
+		check_near(Enhance.chances_for(b, g, 0)["success"], 0.216, 1e-12, "%s: 성공 × 1.2" % old)

@@ -542,9 +542,8 @@ static func _v9_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	var bonus = d.get("master_bonus", "")
 	if typeof(bonus) != TYPE_STRING:
 		return "master_bonus 모양이 틀림: %s" % [bonus]
-	if bonus == "destroy_cut":   # v11 C30: 뺀 퍼짐 감소 → 그 자리에 들어온 강화비 할인
-		bonus = "cost_cut"
-	s.master_bonus = bonus if b.master_bonuses.has(bonus) else ""   # 모르는 보너스 → 없음
+	# v11 C32: 하나만 뽑힌 옛 방문(퍼짐 감소·모르는 id 포함)도 셋 다 (효과는 명장이 와 있나만 봄) → 칸은 새 방문과 같은 첫 id
+	s.master_bonus = b.master_bonus_ids[0] if bonus != "" else ""
 	return ""
 
 

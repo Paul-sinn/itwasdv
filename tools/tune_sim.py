@@ -54,7 +54,7 @@ scripts/core/trip.gd, economy.gd, enhance.gd, setting.gd, driver.gd, ability.gd,
     친절 → 팁 확률 + 값, 노하우 → 꺼둔 동안 경험치 floor(배송 × xp_per_parcel × 값), 정비 지식 → 드랍 확률 × (1 + 값)
   대형·VIP (Trip._kind_shares): VIP 몫(+18부터) → 아니면 대형 몫(+15부터). 단가 × 배수 = round(협상 단가 × 배수) 기준으로 돈·팁.
     게임은 배송마다 굴리지만 시뮬은 평균 (게임 시간당 수입·꺼둔 동안과 같음)
-  명장 보너스 (v11 C30): 강화비 할인 = 엔진 강화 비용 × (1 − cost_cut) (Economy.enhance_cost, 제휴 할인과 곱), 성공 × success_mult (성공 + 퍼짐 ≤ 1로 자름), 성공 때 double_step 확률로
+  명장 보너스 (v11 C32: 와 있는 날 셋 다, 뽑기 없음): 강화비 할인 = 엔진 강화 비용 × (1 − cost_cut) (Economy.enhance_cost, 제휴 할인과 곱), 성공 × success_mult (성공 + 퍼짐 ≤ 1로 자름), 성공 때 double_step 확률로
     한 단계 더 (+30 상한)
   보험 (economy·enhance, v7-bal): 보험사 날 가입하면 그날 퍼짐(표 값) > 0인 단계 강화마다 보험료 round(기본 비용 × 퍼짐(표 값) × fee_mult),
     퍼짐 → 실패, 스페어 없이도 누름. 제휴 할인 날 가입이면 강화 비용 round(기본 × (1 − 할인)) (모든 단계, 보험료는 기본 비용 기준).
@@ -232,7 +232,6 @@ MASTER_DAY = 5            # 가상 유저가 전화를 받으면 고르는 요�
 RUSH_ACCEPT = 0.5         # 급송 전화를 받는 비율 (지시서 기본 50%)
 SAVE_SHARE = 0.5          # v7a 창업 전: 강화 몫 돈 중 창업 자금으로 모으는 비율 (--save. 0 = 창업 안 함)
 WEEK_DAYS = [7 * w for w in range(1, SIM_DAYS // 7 + 1)]   # 주차별 매출 출력용
-BONUS_NAMES = {"cost_cut": "강화비 할인", "success_mult": "강화 성공 상승", "double_step": "2단계 상승"}   # 출력용
 WRAP_DAYS = 0.5           # v8a 구매용 랩핑: 값이 하루 내 돈의 몇 배 이하면 사나 ("살 만한 값". 외형이라 창고·야간팀(1배)보다 낮게)
 UP_NAMES = {"zone": "배송 구역", "sort": "분류 속도", "box": "기본 적재함"}   # 출력용
 FIRST_HOURS = 3.0         # v8a "첫 3시간"(켜 둔 시간) 표
@@ -322,7 +321,6 @@ class Bal:
         ms = d["master"]
         self.master_unlock = int(ms["unlock_star"])
         self.bonuses = {k: float(v) for k, v in ms["bonuses"].items()}
-        self.bonus_ids = list(self.bonuses.keys())
         # --- v7-bal: 특별 NPC, 노선 ---
         vi = d["visitors"]
         self.cooldown_weeks = (int(vi["cooldown_weeks"][0]), int(vi["cooldown_weeks"][1]))   # v9 주간 방문: 명장·마술사 쿨타임
@@ -635,21 +633,21 @@ class Bal:
         """Economy.base_enhance_cost (보너스 없음)"""
         return self.cost[star]
 
-    def cost_now(self, star, partner=False, bonus=""):
+    def cost_now(self, star, partner=False, bonus=False):
         """Economy.enhance_cost: round(기본 × 할인들의 곱) (모든 단계). 보험사 "제휴 할인" 날 가입 (1 − partner_discount),
-        명장 "강화비 할인" 날 (1 − cost_cut, v11 C30). 할인이 없으면 기본 그대로"""
+        명장이 와 있는 날 bonus (1 − cost_cut, v11 C30·C32). 할인이 없으면 기본 그대로"""
         c = self.enhance_cost(star)
-        m = (1.0 - self.partner_discount if partner else 1.0) * (1.0 - self.bonuses["cost_cut"] if bonus == "cost_cut" else 1.0)
+        m = (1.0 - self.partner_discount if partner else 1.0) * (1.0 - self.bonuses["cost_cut"] if bonus else 1.0)
         return c if m == 1.0 else roundi(c * m)
 
     def insure_fee(self, star):
         """Economy.insure_fee (가입한 날): round(기본 비용(할인 전) × 퍼짐(표 값) × fee_mult). 퍼짐 0인 단계는 0"""
         return roundi(self.enhance_cost(star) * self.destroy[star] * self.insure_fee_mult) if self.needs_spare(star) else 0
 
-    def success_chance(self, star, d, bonus=""):
-        """Enhance.chances_for 성공: × success_mult (성공 + 퍼짐 d가 1을 넘으면 자름)"""
+    def success_chance(self, star, d, bonus=False):
+        """Enhance.chances_for 성공: 명장 날 bonus면 × success_mult (성공 + 퍼짐 d가 1을 넘으면 자름)"""
         s = self.success[star]
-        return min(s * self.bonuses["success_mult"], 1.0 - d) if bonus == "success_mult" else s
+        return min(s * self.bonuses["success_mult"], 1.0 - d) if bonus else s
 
     def roll_cost_now(self, grade):
         """Setting.roll_cost (할인 없음)"""
@@ -663,7 +661,7 @@ class Bal:
     def needs_spare(self, star):
         return 0 <= star < self.max_star and self.destroy[star] > 0.0
 
-    def destroy_chance(self, star, tot, bonus=""):
+    def destroy_chance(self, star, tot, bonus=False):
         """Enhance.chances_for: 퍼짐 × (1 − min(엔진 보호, 상한)) (v11 C30: 명장 퍼짐 감소 뺌)"""
         return self.destroy[star] * (1.0 - min(tot.get("engine_guard", 0.0), self.guard_cap))
 
@@ -809,7 +807,7 @@ class Player:
         self.style = style
         self.accept = 0.0 if v4 else accept
         self.master = False       # 명장 열림 (= 주간 방문 열림)
-        self.bonus = ""           # 지금 적용 중 (명장 방문일 켜 둔 동안만) = GameState.active_bonus
+        self.bonus = False        # 명장 보너스 셋 다 켜짐 (명장 방문일 켜 둔 동안만) = Visitor.today == master (v11 C32)
         self.weekday = 0
         self.events_on = events   # False = --no-events (전화를 안 받아 방문을 전부 놓침)
         self.hold = hold          # 고른 날까지 그 NPC에 쓸 돈을 모음 (--no-hold면 안 모음)
@@ -1263,7 +1261,7 @@ class Player:
             self._add_xp(self.b.weekly_xp)
 
     def _set_bonus(self, bonus):
-        """지금 적용 중인 명장 보너스 (GameState.active_bonus)"""
+        """명장 보너스 셋 다 켜짐/꺼짐 (Visitor.master_bonuses_on)"""
         self.bonus = bonus
 
     def _week_tick(self, week, weekday, d):
@@ -1295,14 +1293,14 @@ class Player:
             self._visit_now()
 
     def _visit_now(self):
-        """Visitor._visit: 명장 → 보너스 하나, 보험사 → 이벤트 (insure 유저는 가입), 부품상 → 고급 스페어. 효과는 그날 켜 둔 동안"""
+        """Visitor._visit: 명장 → 보너스 셋 다 (v11 C32), 보험사 → 이벤트 (insure 유저는 가입), 부품상 → 고급 스페어. 효과는 그날 켜 둔 동안"""
         who = self.visit_who
         self.visit_status = "visited"
         self.visitor = who
         self.visits[who] += 1
         if who == "master":
             self.master_visits += 1
-            self._set_bonus(self.rng.choice(self.b.bonus_ids))
+            self._set_bonus(True)
         elif who == "insurer":
             self.ins_event = self.rng.choice(INSURER_EVENTS)
             self.joined = self.style == "insure"
@@ -1731,7 +1729,7 @@ class Player:
             s = b.success_chance(t.star, d, self.bonus)
             if r < s:
                 t.star += 1
-                if self.bonus == "double_step" and t.star < b.max_star and self.rng.random() < b.bonuses["double_step"]:
+                if self.bonus and t.star < b.max_star and self.rng.random() < b.bonuses["double_step"]:
                     t.star += 1
                     self.doubles += 1
                 self.best = max(self.best, self.star)
@@ -1891,7 +1889,7 @@ class Player:
                     "contract_net": self._contract_net(self.contract_hourly()), "reputation": self.reputation,
                     "ach": len(self.ach_done), "ups": sum(self.ups.values()),
                 }
-            self._set_bonus("")                          # 꺼둔 동안은 보너스·급송·특별 NPC 효과 없음
+            self._set_bonus(False)                       # 꺼둔 동안은 보너스·급송·특별 NPC 효과 없음
             self.visitor, self.ins_event, self.joined = "", "", False
             money, parcels, parcels0 = 0, 0, 0
             # v11 C14 안 켜는 날(H = 0): 어제 끈 때부터 이어서 꺼 둔 것 → 창고 시간까지 남은 몫만 더 (보통 0)

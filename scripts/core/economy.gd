@@ -19,14 +19,14 @@ static func base_enhance_cost(b: Balance, star: int) -> int:
 
 
 ## 지금 강화 1번 비용 = round(기본 × 할인들의 곱) (모든 단계). 할인: 보험사 "제휴 할인" 날 가입했으면 (1 − partner_discount),
-## 명장 "강화비 할인"이 와 있는 날 (state.active_bonus == cost_cut, v11 C30) (1 − cost_cut). 할인이 없으면 기본 비용 그대로.
+## 명장이 와 있는 날 (v11 C32: 보너스 셋 다, Visitor.today == master) 강화비 할인 (1 − cost_cut). 할인이 없으면 기본 비용 그대로.
 ## 화면이 보여 주는 비용 = 실제로 빠지는 돈 (Enhance.block_reason·try_enhance·tries도 이것). 보험료는 따로 (insure_fee, 할인 전 값으로)
 static func enhance_cost(b: Balance, star: int, s: GameState) -> int:
 	var cost := base_enhance_cost(b, star)
 	var m := 1.0
 	if Visitor.is_insured(s) and Visitor.insurer_event(s) == "partner_discount":
 		m *= 1.0 - b.partner_discount
-	if s.active_bonus == "cost_cut":
+	if Visitor.today(s) == "master":
 		m *= 1.0 - b.master_bonuses["cost_cut"]
 	return cost if m == 1.0 else roundi(cost * m)
 
