@@ -664,7 +664,12 @@ const SIDE_PROP_MOTION := { "v1_cat": [Vector2(0, -1), 2.2], "v1_villager": [Vec
 const SIDE_PROP_SHAPES := { "v1_cat": [Vector2(15, 13), Color(0.92, 0.62, 0.30)], "v1_villager": [Vector2(12, 26), Color(0.30, 0.45, 0.75)],
 	"v1_laundry": [Vector2(50, 22), Color(0.95, 0.95, 0.98)], "v2_shopkeeper": [Vector2(12, 26), Color(0.55, 0.35, 0.25)], "v2_bird": [Vector2(11, 9), Color(0.55, 0.40, 0.28)],
 	"v3_gull": [Vector2(14, 13), Color(0.96, 0.96, 0.96)], "v3_fisher": [Vector2(16, 20), Color(0.25, 0.40, 0.55)] }
-const SIDE_PARCEL_SIZE := Vector2(7, 6)
+const SIDE_PARCEL_SIZE := Vector2(7, 6)    ## 상자 그림이 없을 때 네모
+## v11 U59 던지는 상자 그림 (그림 A5): parcel_0~3 = 날아가며 도는 4장 (같은 칸, 0 → 3 = 오른쪽으로 던질 때 앞으로 구름, 4장 = 반 바퀴),
+## parcel_rest = 닿은 뒤 놓인 것. 다섯 장 중 하나라도 없으면 SIDE_PARCEL_SIZE 네모 (닿으면 사라짐)
+const SIDE_PARCEL_DIR := "res://art/style/parcel/"
+const SIDE_PARCEL_SPIN := 2.0           ## [초안] U59 한 번 던질 때 4장을 몇 번 돌려 쓰나 (2번 = 한 바퀴). 움직임 줄이기면 0번 그림만
+const SIDE_PARCEL_REST := 0.4           ## [초안] U59 닿은 뒤 놓인 그림을 보이는 초
 const SIDE_BOUNCE_SECONDS := 0.32       ## [아이디어] 달릴 때 트럭 1칸 통통 한 번 (반은 1칸 위). 움직임 줄이기면 끔
 const SIDE_EXHAUST := Vector2(3, -6)    ## 배기구 = 트럭 그림 왼쪽 끝, 바퀴 바닥 줄에서 이만큼 (연기는 뒤·위로 퍼짐. 움직임 줄이기면 끔)
 const SIDE_TAIL_LIGHT := Vector2(1, -16)   ## 빛줄기(속도 단계 3) 시작 = 트럭 왼쪽 끝, 바퀴 바닥 줄에서 이만큼

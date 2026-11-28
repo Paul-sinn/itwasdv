@@ -94,6 +94,7 @@ func _run() -> void:
 	await _ground()
 	await _doors()
 	await _delivery_looks()
+	await _parcel_art()
 	await _holds()
 	await _props_motion()
 	await _villages()
@@ -1073,6 +1074,87 @@ func _delivery_looks() -> void:
 	if lr.end.y > top.y + 0.5 or lr.get_center().x < top.x - 1.0 or lr.get_center().x > end.x + 1.0:
 		bad.append("\"+돈\" 자리 %s, 트럭 %s~%s" % [lr, top, end])
 	_report(bad.is_empty(), "④ 배달 모습 (U7 기사 없음, U10 배수 규칙): ×1은 모습 0~3 모두 트럭만 멈춤 (선 동안 땅·집 줄 그대로, 상자 없음), ×%s 이상은 안 서고 상자 하나 (모습 3은 둘)를 가장 가까운 문 쪽으로 (선 동안에도 땅이 달리던 빠르기 그대로, 상자 목표가 집 줄과 같이 흐름, 연출도 달릴 때와 같음), 다시 달릴 때 안 튐, 펑크 타이어·졸음 트럭만, \"+돈\"은 트럭 위 %s %s" % [Feel.SIDE_SPRAY_MULT, looks, bad])
+
+
+## U59 던지는 상자 그림 (A5): art/style/parcel 다섯 장 = art/inbox/parcel 그대로, 날아가는 4장은 같은 칸·11×10 이하.
+## 연출 시계를 직접 놓고 한 번 던짐: 오른쪽이면 0 → 1 → 2 → 3을 SIDE_PARCEL_SPIN번, 왼쪽이면 0 → 3 → 2 → 1 (뒤집기 없음), 칸 가운데 = 포물선 자리 (±1칸),
+## 닿은 뒤 SIDE_PARCEL_REST초 놓인 그림 (맨 아래 줄 = 문 아래 줄, 가로 가운데 = 문 x ±1) 뒤 사라짐. 움직임 줄이기면 0번만, 그림이 없으면 네모 7×6 (닿으면 사라짐)
+func _parcel_art() -> void:
+	var side = m.town.side
+	var bad := []
+	var art: Array = side._parcels()
+	for i in 5:
+		var n: String = "parcel_rest" if i == 4 else "parcel_%d" % i
+		var got := FileAccess.get_file_as_bytes(Feel.SIDE_PARCEL_DIR + n + ".png")
+		if got.is_empty() or got != FileAccess.get_file_as_bytes("res://art/inbox/parcel/%s.png" % n):
+			bad.append("%s 없음·A5 그림과 다름" % n)
+	var sizes: Array = art.map(func(t): return Vector2i(t.get_size()))
+	if art.size() != 5 or sizes.slice(0, 4).any(func(s): return s != sizes[0]) or sizes.any(func(s): return s.x > 11 or s.y > 10):
+		bad.append("그림 %d장, 칸 %s (날아가는 4장 같은 칸, 11×10 이하)" % [art.size(), sizes])
+	var still0: bool = Prefs.get_value("ui/reduce_motion")
+	m.set_process(false)
+	side.set_process(false)
+	var row_off: float = floorf(side.travel * side._layer("row")[1])
+	var lines := []
+	var turns := roundi(4.0 * Feel.SIDE_PARCEL_SPIN)
+	for c: Array in [["오른쪽", 60.0, false, art], ["왼쪽", -60.0, false, art], ["움직임 줄이기", 60.0, true, art], ["그림 없음", 60.0, false, []]]:
+		Prefs.set_value("ui/reduce_motion", c[2])
+		side.parcel_art = c[3]
+		var to := Vector2(side.door_x() + c[1], 150.0)
+		var t0: float = side._t
+		side._tosses = [[t0, to.x + row_off, to.y, Feel.FLY_SECONDS]]
+		var seq := []
+		var rest_from := -1.0
+		var gone := -1.0
+		var steps := 60
+		var total: float = Feel.FLY_SECONDS + Feel.SIDE_PARCEL_REST + 0.15
+		for k in steps + 1:
+			var age: float = total * k / steps
+			side._t = t0 + age
+			side._process(0.0)   # 지난 상자 지우기 + 다시 그리기 (게임 시간·땅은 그대로)
+			side.log = []
+			await process_frame
+			var tex: Array = side.log.filter(func(l): return l[0] == "tex" and (art.has(l[1])))
+			var boxes: Array = side.log.filter(func(l): return l[0] == "rect" and l[2] == Feel.COLOR_PARCEL and l[1].size == Feel.SIDE_PARCEL_SIZE)
+			side.log = null
+			var fly: Array = side.fx_shown.filter(func(f): return f[0] == "parcel")
+			var rest: Array = side.fx_shown.filter(func(f): return f[0] == "parcel_rest")
+			if fly.is_empty() and rest.is_empty():
+				if gone < 0.0:
+					gone = age
+				continue
+			if gone >= 0.0:
+				bad.append("%s: %.2f초에 사라졌다가 %.2f초에 다시" % [c[0], gone, age])
+			if not fly.is_empty():
+				var f: Array = fly[0]
+				if age >= Feel.FLY_SECONDS + 0.0001 or f[2] != to:
+					bad.append("%s: %.2f초 날아감 (나는 초 %s), 목표 %s" % [c[0], age, Feel.FLY_SECONDS, f[2]])
+				if c[3].is_empty():
+					if f[3] != -1 or boxes.size() != 1 or not tex.is_empty():
+						bad.append("%s %.2f초: 네모 %d개·그림 %d장 (%s)" % [c[0], age, boxes.size(), tex.size(), f[3]])
+				elif tex.size() != 1 or tex[0][1] != art[f[3]] or tex[0][4] or tex[0][2].size != Vector2(sizes[0]) or (tex[0][2].get_center() - f[1]).abs().x > 1.0 or (tex[0][2].get_center() - f[1]).abs().y > 1.0:
+					bad.append("%s %.2f초: %d번 그림 %s, 자리 %s (포물선 %s)" % [c[0], age, f[3], tex.size(), tex[0][2] if not tex.is_empty() else null, f[1]])
+				if seq.is_empty() or seq[-1] != f[3]:
+					seq.append(f[3])
+			else:
+				var r: Rect2 = rest[0][1]
+				if rest_from < 0.0:
+					rest_from = age
+				if c[3].is_empty() or tex.size() != 1 or tex[0][1] != art[4] or roundi(r.end.y) - 1 != floori(to.y) or absf(r.get_center().x - to.x) > 1.0:
+					bad.append("%s %.2f초: 놓인 그림 %s (문 %s)" % [c[0], age, r, to])
+		var want: Array = [-1] if c[3].is_empty() else ([0] if c[2] else range(turns).map(func(i): return (i % 4 if c[1] > 0.0 else (4 - i % 4) % 4)))
+		var lasted: float = (gone if gone >= 0.0 else total) - rest_from
+		var rest_ok: bool = rest_from < 0.0 if c[3].is_empty() else (absf(rest_from - Feel.FLY_SECONDS) <= total / steps + 0.0001 and absf(lasted - Feel.SIDE_PARCEL_REST) <= total / steps + 0.0001)
+		if seq != want or not rest_ok or gone < 0.0:
+			bad.append("%s: 그림 차례 %s (기대 %s), 놓인 그림 %.2f초부터 %.2f초 (기대 %s초부터 %s초), 사라짐 %.2f초" % [c[0], seq, want, rest_from, lasted, Feel.FLY_SECONDS, Feel.SIDE_PARCEL_REST, gone])
+		lines.append("%s %s%s" % [c[0], seq, "" if rest_from < 0.0 else " → 놓임 %.2f초" % lasted])
+	Prefs.set_value("ui/reduce_motion", still0)
+	side.parcel_art = null
+	side._tosses.clear()
+	side.set_process(true)
+	m.set_process(true)
+	await _frames(2)
+	_report(bad.is_empty(), "④ U59 던지는 상자 그림 (A5 %s, 날아가는 4장 %s): %s %s" % [Feel.SIDE_PARCEL_DIR, sizes.slice(0, 1), " / ".join(lines), bad.slice(0, 5)])
 
 
 ## 조각 위 낱개·트럭 통통·배기 연기 (연출 시계를 직접 놓음. 게임은 멈춰 있음)
