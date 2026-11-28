@@ -5,6 +5,7 @@ extends RefCounted
 const Balance = preload("res://scripts/core/balance.gd")
 
 var star: int = 0              ## 강화 단계 0~max_star
+var top_star: int = 0          ## v11 C38 엔진이 닿은 최고 단계 (Tier 구간 덤은 퍼져 내려가도 남음. 강화 성공 때 Tier.note가 올림)
 var lap_clock: float = 0.0     ## 지금 바퀴에서 흐른 초
 var lap_delivered: int = 0     ## 지금 바퀴에서 배송 끝낸 집 수
 var boost_lap: bool = false    ## 지금 바퀴에 오버부스트가 걸렸나

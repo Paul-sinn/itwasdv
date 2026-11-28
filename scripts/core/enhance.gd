@@ -12,6 +12,7 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Master = preload("res://scripts/core/master.gd")
 const Stats = preload("res://scripts/core/stats.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
+const Tier = preload("res://scripts/core/tier.gd")
 const Trip = preload("res://scripts/core/trip.gd")   # trip.gd도 이 파일을 불러옴 (company.gd ↔ trip.gd처럼 서로 불러와도 됨)
 const Visitor = preload("res://scripts/core/visitor.gd")
 
@@ -101,7 +102,7 @@ static func block_reason(state: GameState, b: Balance, i: int) -> Block:
 		return Block.MAX_STAR
 	if needs_spare(b, star) and not Economy.insured_at(b, star, state) and state.usable_spares() < 1:
 		return Block.NO_SPARE
-	if state.money < Economy.enhance_cost(b, star, state) + Economy.insure_fee(b, star, state):
+	if state.money < Economy.enhance_cost(b, star, state, state.truck(i)) + Economy.insure_fee(b, star, state):
 		return Block.NO_MONEY
 	return Block.NONE
 
@@ -111,15 +112,17 @@ static func block_reason(state: GameState, b: Balance, i: int) -> Block:
 ##   오늘 보험이 덮는 강화면 퍼짐이 떠도 실패(단계 유지), 스페어 안 씀
 ##   명장이 와 있으면 (v11 C32: 보너스 셋 다) 성공 때 double_step 확률로 한 단계 더 (+30은 안 넘음)
 ## 결과: { "result": Result, "insured": bool (보험이 퍼짐을 막았나), "double": bool (2단계 올랐나),
-##         "drop_to": int (퍼졌을 때 내려간 단계, 아니면 −1), "premium": bool (고급 스페어를 썼나) }
+##         "drop_to": int (퍼졌을 때 내려간 단계, 아니면 −1), "premium": bool (고급 스페어를 썼나),
+##         "tiers": Array (v11 C38 이번에 처음 닿은 구간 단계들, 보통 [] = 화면 "구간 달성" 연출) }
 ## 강화할 수 없는 상태면 아무것도 안 하고 result = BLOCKED.
 static func try_enhance(state: GameState, b: Balance, i: int, rng: RandomNumberGenerator) -> Dictionary:
-	var out := { "result": Result.BLOCKED, "insured": false, "double": false, "drop_to": -1, "premium": false }
+	var out := { "result": Result.BLOCKED, "insured": false, "double": false, "drop_to": -1, "premium": false, "tiers": [] }
 	if block_reason(state, b, i) != Block.NONE:
 		return out
 	var t := state.truck(i)
 	var insured := Economy.insured_at(b, t.star, state)
-	state.money -= Economy.enhance_cost(b, t.star, state) + Economy.insure_fee(b, t.star, state)
+	state.money -= Economy.enhance_cost(b, t.star, state, t) + Economy.insure_fee(b, t.star, state)
+	var before := t.star
 	var result := decide_chances(_rolled(b, state, i), random01(rng))
 	match result:
 		Result.SUCCESS:
@@ -131,6 +134,7 @@ static func try_enhance(state: GameState, b: Balance, i: int, rng: RandomNumberG
 				out["double"] = true
 				Driver.on_star_reached(state, b, t.star)
 			Stats.note_star(state, t.star)
+			out["tiers"] = Tier.note(state, b, i, before)   # v11 C38 처음 닿은 구간 (알림 tier_reached도)
 			Master.check_unlock(state, b)
 		Result.FAIL:
 			t.fail_count += 1
