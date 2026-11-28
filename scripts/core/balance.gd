@@ -31,7 +31,7 @@ const ABILITY_IDS := ["unload", "kind", "nego", "knowhow", "mech"]
 ## 출력 제한 배송 종류 (v6b). trip.gd가 이 id로 읽음
 const SPECIAL_IDS := ["large", "vip"]
 ## 명장 보너스 (v7-bal에서 3개로). enhance.gd가 이 id로 효과를 읽어서 다 있어야 하고, 모르는 id는 막는다
-const MASTER_BONUS_IDS := ["destroy_cut", "success_mult", "double_step"]
+const MASTER_BONUS_IDS := ["cost_cut", "success_mult", "double_step"]   ## v11 C30: destroy_cut 뺌, cost_cut 새
 ## 노선 id (v7-bal C2, v7b "long", v11 C9 "downtown" = 3장 도시). trip.gd가 이 id로 읽어서 json에 다 있어야 함
 const ROUTE_IDS := ["town", "city", "downtown", "long"]
 ## 주간 방문 NPC id (visitor.gd IDS와 같음, v9b 뽑힐 무게). visitor.gd가 balance.gd를 불러서 여기서는 거꾸로 못 부름
@@ -147,7 +147,7 @@ var weekly_reward_hours: float  ## 달성 보상 돈 = 그 순간 시간당 내 
 
 # --- master (주간 방문 열림 단계·명장 보너스. v6b 명장, v9 주간 방문) ---
 var master_unlock_star: int             ## 이 단계를 처음 달성하면 열림 (특별 NPC도 같이: visitor.gd)
-var master_bonuses: Dictionary = {}     ## 보너스 id → 수치 (destroy_cut 0.3 = 퍼짐 × 0.7, success_mult 1.2배, double_step 10%)
+var master_bonuses: Dictionary = {}     ## 보너스 id → 수치 (cost_cut 0.2 = 엔진 강화 비용 × 0.8, success_mult 1.2배, double_step 10%)
 var master_bonus_ids: Array[String] = []   ## json 순서 (그 주 보너스를 고르게 뽑을 때)
 
 # --- visitors (주간 방문 v9: visitor.gd. NPC 효과는 v7-bal 그대로) ---
@@ -763,7 +763,7 @@ static func _validate_v6b(d: Dictionary, max_star: int, errs: PackedStringArray)
 	for id in bonuses:
 		if not MASTER_BONUS_IDS.has(id):
 			errs.append("master.bonuses 에 모르는 보너스: %s (%s 중 하나여야 함)" % [id, "/".join(MASTER_BONUS_IDS)])
-	var rules := { "destroy_cut": [func(v): return v >= 0.0 and v < 1.0, "0 이상 1 미만이어야 함"],   # 1이면 퍼짐 0%라 막음
+	var rules := { "cost_cut": [func(v): return v >= 0.0 and v < 1.0, "0 이상 1 미만이어야 함"],   # 1이면 강화가 공짜라 막음
 			"success_mult": [func(v): return v >= 1.0, "1 이상이어야 함"],
 			"double_step": [func(v): return v >= 0.0 and v <= 1.0, "0~1 사이여야 함"] }
 	for id in MASTER_BONUS_IDS:
