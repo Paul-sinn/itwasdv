@@ -140,6 +140,15 @@ static func master_bonus(bonuses: Dictionary, id: String) -> String:
 	return _t("MASTER_BONUS_" + id.to_upper()) % (num(v) if id.ends_with("_mult") else percent(v))
 
 
+## v11 U54 명장 보너스 id를 뺀 나머지 → "다른 날엔: 강화 성공 확률 ×1.2, 강화 성공 때 10% 확률로 한 단계 더" (ids = json 순서, 보너스가 셋이라는 걸 알게)
+static func master_others(bonuses: Dictionary, ids: Array, id: String) -> String:
+	var rest := PackedStringArray()
+	for other: String in ids:
+		if other != id:
+			rest.append(master_bonus(bonuses, other))
+	return _t("MASTER_OTHER_DAYS") % ", ".join(rest)
+
+
 ## 요일 이름 (0 = 월 … 6 = 일). short면 한 글자 ("월" / "Mon")
 static func day_name(day: int, short := false) -> String:
 	return _t(("DAY_SHORT_%d" if short else "DAY_%d") % day)

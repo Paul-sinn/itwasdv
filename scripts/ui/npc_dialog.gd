@@ -30,6 +30,7 @@ var _face: ColorRect
 var _name: Label
 var _line: Label     ## 대사
 var _effect: Label   ## 오늘 효과 한 줄 (보험사는 오늘 이벤트)
+var _others: Label   ## v11 U54 명장: 그 아래 작게 "다른 날엔: …" (보너스가 셋이라는 걸 알게)
 var _rule: Label     ## 보험사: 보험료 규칙 한 줄
 var _status: Label   ## 보험사: 가입됨
 var _font_sizes := {}   ## 글자 → 배수 곱하기 전 크기
@@ -53,6 +54,7 @@ func _ready() -> void:
 	_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_line = _label(_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_effect = _label(_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_STAR)
+	_others = _label(_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_rule = _label(_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_status = _label(_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_INSURED)
 	_row = HBoxContainer.new()
@@ -102,6 +104,8 @@ func open(b: Balance, info: Dictionary) -> void:
 				_: _effect.text = ""
 			_rule.text = tr("NPC_INSURER_RULE") % Fmt.num(b.insure_fee_mult)
 	_effect.visible = _effect.text != ""
+	_others.text = Fmt.master_others(b.master_bonuses, b.master_bonus_ids, info["bonus"]) if who == "master" and info.get("bonus", "") != "" else ""
+	_others.visible = _others.text != ""
 	_rule.visible = insurer
 	_status.visible = insured
 	_row.visible = insurer and not insured

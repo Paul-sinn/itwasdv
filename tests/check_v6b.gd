@@ -589,7 +589,7 @@ func _check_fits_u2(m: Node, b: Balance) -> Array:
 		await Walk.open_tab(self, m, "car_center", "enhance")
 		t.star = 18
 		s.spares = 0
-		s.master_bonus = "destroy_cut"   # 준비: 확률 줄이 가장 긴 보너스 (퍼짐 1.4%처럼 소수점)
+		s.master_bonus = "cost_cut"   # 준비: 강화 칸이 가장 긴 보너스 (v11 C30·U54: 비용 줄 옆 "원래 N원 · 명장 할인 −20%")
 		s.money = Economy.enhance_cost(b, 18, s) * 3
 		p.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, tr("RESULT_DESTROY_NOTE") % [b.broken_drop_to, 0])   # 준비: 결과 두 줄
 		await _frames(3)
