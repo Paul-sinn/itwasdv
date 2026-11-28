@@ -388,6 +388,8 @@ const VEHICLE_LIST_GAP := 3.0         ## 버튼 아래 끝과 목록 사이
 const VEHICLE_PAD := 4.0              ## 목록 판 안 여백
 const VEHICLE_ROW_GAP := 2.0          ## 줄 사이
 const VEHICLE_COL_GAP := 10.0         ## 칸 사이 (이름 · +단계 · 시간당 · 강화 가능)
+const VEHICLE_DOT := 5.0              ## U63 보고 6: 닫힌 버튼의 금색 점 지름 (다른 탈것을 강화할 수 있음)
+const VEHICLE_DOT_INSET := 2.0        ##   버튼 오른쪽 위 모서리에서 안쪽으로
 ## 음표 아이콘 (그림 icon_music이 없을 때만, # = 칸)
 const RADIO_NOTE := ["...#######", "...#######", "...#.....#", "...#.....#", "...#.....#", ".###...###", "####..####", "####..####", ".##....##.", ".........."]
 const COLOR_RADIO_TEXT := Color("#312c18")              ## 눈금 창 글·눈금 (A6 권함)
@@ -1012,6 +1014,7 @@ const AURA_SPARK_SECONDS := 0.9                 ##   불티 하나가 흘러 사
 const AURA_RAINBOW_HZ := 0.35                   ##   +25 무지개 한 바퀴 빠르기
 const TIER_SECONDS := 2.5                       ##   구간을 처음 넘은 뒤 운전 화면 "+10 달성" 글 진짜 초
 const TIER_FONT_SIZE := 28                      ##   그 글자
+const RANK_SUB_FONT_SIZE := 20                  ## v11 U62 그 아래 순위 보너스 줄 "보너스 +$…"
 const TIER_TEXT_Y := 0.34                       ##   그 글 가운데 높이 (운전 장면 높이의 비율. rec46: 0.22는 ×배 팝업 아래 줄과 겹침)
 const TIER_FLASH_SECONDS := 0.7                 ##   그때 트럭이 한 번 번쩍 (둘레로 퍼지는 빛 테. 움직임 줄이기면 글만)
 ## v11 U50 강화 연출 계기판 (정비소 [강화], 왼쪽 그림 위. 초는 진짜 시간 × main.suspense_scale, 설정 "강화 연출 짧게"면 단계마다 GAUGE_SHORT)

@@ -61,6 +61,7 @@ func _run() -> void:
 	root.add_child(m)
 	m.screen.mode_changed.connect(func(mode): root.size = Feel.BACK_SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
 	m.state.rush_enabled = false
+	m.state.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # 준비: 시골 1위는 한 것으로 (v11 U61: 단계를 올리면 시골 1위 축하 창이 떠 버튼을 가림. 이 확인과 상관없음)
 	await _frames(3)
 	Engine.time_scale = 0.0   # 배송으로 돈이 바뀌지 않게 (강화 뜸·글자 시간은 진짜 초)
 

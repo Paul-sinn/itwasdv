@@ -18,6 +18,7 @@ var cells: Array = []           ## 줄마다 [이름, +단계, 시간당, 강화
 var heads: Array[Control] = []  ## 묶음 머리 (묶음 수만큼, 둘 이상일 때만 보임)
 var groups: Array = []          ## 마지막 set_list 자료
 var current := 0                ## 지금 보는 탈것 번호
+var dot: Panel                  ## v11 U63 보고 6: 닫힌 버튼 오른쪽 위 작은 금색 점 = 다른 탈것을 지금 강화할 수 있음 (목록을 펼치면 숨김)
 var _box: VBoxContainer
 var _style := StyleBoxFlat.new()
 var _font := float(Feel.PANEL_BUTTON_SIZE)
@@ -36,6 +37,14 @@ func _ready() -> void:
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	button.pressed.connect(func(): list.visible = not list.visible)
 	add_child(button)
+	dot = Panel.new()
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var dot_style := StyleBoxFlat.new()
+	dot_style.bg_color = Feel.COLOR_NEXT_READY
+	dot_style.set_corner_radius_all(64)   # 동그라미
+	dot.add_theme_stylebox_override("panel", dot_style)
+	dot.visible = false
+	button.add_child(dot)
 	_style.bg_color = Feel.COLOR_PANEL_BG
 	_style.border_color = Feel.COLOR_PANEL_BORDER
 	list = PanelContainer.new()
@@ -44,6 +53,7 @@ func _ready() -> void:
 	add_child(list)
 	_box = VBoxContainer.new()
 	list.add_child(_box)
+	list.visibility_changed.connect(_update_dot)
 
 
 ## 목록 자료 (main이 매 프레임, 바뀔 때만 다시 만듦). cur = 지금 보는 탈것 번호
@@ -131,6 +141,7 @@ func _build() -> void:
 			_box.add_child(b)
 			rows.append(b)
 			cells.append(c)
+	_update_dot()
 	var now := item(current)
 	button.text = tr("VEHICLE_STAR") % [now["name"], int(now["star"])] if not now.is_empty() else ""
 	for key: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:   # U46 구간 색 (옛 탭과 같음)
@@ -151,6 +162,9 @@ func _arrange() -> void:
 	button.icon = arrow(f)
 	button.reset_size()
 	button.position = Vector2(roundf(_center_x - button.size.x / 2.0), _top)
+	var d := roundf(Feel.VEHICLE_DOT * _k)
+	dot.size = Vector2(d, d)
+	dot.position = Vector2(button.size.x - d - roundf(Feel.VEHICLE_DOT_INSET * _k), roundf(Feel.VEHICLE_DOT_INSET * _k))
 	var widths := [0.0, 0.0, 0.0, 0.0]   # 칸마다 가장 넓은 글 (줄끼리 칸을 맞춤)
 	for c: Array in cells:
 		for j in 4:
@@ -179,6 +193,14 @@ func _arrange() -> void:
 	list.reset_size()
 	var x := minf(button.position.x + (button.size.x - list.size.x) / 2.0, _right - list.size.x)   # 버튼 가운데, 라디오 판 쪽은 안 넘음
 	list.position = Vector2(roundf(maxf(x, _left)), button.position.y + button.size.y + roundf(Feel.VEHICLE_LIST_GAP * _k))
+
+
+## 금색 점: 목록이 닫혀 있고 지금 탈것 말고 강화할 수 있는 탈것이 있을 때
+func _update_dot() -> void:
+	var others := false
+	for i in rows.size():
+		others = others or (i != current and item(i).get("ready", false))
+	dot.visible = others and not list.visible
 
 
 ## ▾ 그림 (글자 크기 f에 맞춘 아래 세모, 흰색 = 버튼 글자 색을 따라 icon 색)

@@ -1370,6 +1370,8 @@ func _passers() -> void:
 	var bad := []
 	var keep_helpers: int = side.helpers
 	m.set_process(false)   # main이 매 프레임 옆 화면 상태를 덮지 않게 (배수·하는 일을 직접)
+	var keep_road: Dictionary = side.road_rival
+	side.road_rival = {}   # v11 U61 시골도 순위 → 길 라이벌 = 바로 위 회사 빠르기 (check_power ⑩). 여기는 길 라이벌이 없을 때의 지나가는 차
 	var p: float = Trip.lap_stop_progress(m.balance, m.state, 0)
 	var n: int = Trip.stops(m.balance, m.state, 0)
 	var px := Feel.SIDE_PASS_PX
@@ -1429,6 +1431,7 @@ func _passers() -> void:
 	if absf(moved - side.passer_speed("bicycle")) > 0.01 or not side.passer.is_empty():
 		bad.append("움직임 1초 %.1f, 나간 뒤 %s" % [moved, side.passer])
 	side.helpers = keep_helpers
+	side.road_rival = keep_road
 	m.set_process(true)
 	await _frames(2)
 	_report(bad.is_empty(), "⑦ 지나가는 차: 화면 빠르기 = (그 차 배수 − 우리 진짜 배수) × %s (3배 상한 없음, 섰으면 우리 0, U10 ×%s 이상은 선 곳에서도 안 섬) — ×1이면 라이벌 트럭이 우리를 추월·자전거·경운기는 우리가 추월, ×7.75면 다 우리가 추월, 보조 트럭은 샀을 때만 반대로 (300번 중 %d번), 위쪽 차선 바퀴·로고 %s %s" % [

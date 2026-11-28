@@ -325,7 +325,7 @@ SETTING_PART_TIRE,타이어·휠,Tires
 SETTING_OPT_MAINT_CUT,정비비 감소,Upkeep saving
 SETTING_LOCKED_AGENCY,%s · 대리점을 차리면 열려요,%s · opens with an agency
 QUEST_FOUND_AGENCY,대리점 창업,Open an agency
-QUEST_FOUND_AGENCY_DESC,물류센터에서 대리점 차리기,Found your agency at the Depot
+QUEST_FOUND_AGENCY_DESC,시골 1위를 한 뒤 물류센터에서 대리점 차리기,"Become #1 in the countryside, then found your agency at the Depot"
 QUEST_FIRST_HELPER,첫 보조 트럭,First extra truck
 QUEST_FIRST_HELPER_DESC,보조 트럭 1대 사기,Buy 1 extra truck
 QUEST_TIRE_FIRST,첫 타이어·휠,First tire setup
@@ -680,8 +680,8 @@ TOWN_LOAD_BUFF,적재량 +%s · %d바퀴 남음,Load +%s · %d runs left
 SETTINGS_GUIDE,처음 안내,Starter tips
 SETTINGS_FX_SHORT,강화 연출 짧게,Short upgrade effect
 GAUGE_DESTROY,엔진 퍼짐… +%d,Engine blew… +%d
-ENDING_TITLE_1,시내 1위 대리점!,#1 agency in the city!
-ENDING_SUB_1,1장 끝 · 시내의 모든 라이벌 회사를 넘었어요,Chapter 1 complete · you passed every rival in the city
+ENDING_TITLE_1,시골 1위!,#1 in the countryside!
+ENDING_SUB_1,시골 택배 기사들을 모두 넘었어요 · 물류센터에서 대리점을 창업하면 주택가로,You passed every country courier · found your agency at the Depot to move to the suburbs
 ENDING_BAR_MINE,우리 대리점 · 시간당 %s,Our agency · %s/h
 ENDING_BAR_RIVAL,넘어선 1위 회사 · 시간당 %s,The leader you passed · %s/h
 ENDING_DAYS,%d일 걸렸어요,Took %d days
@@ -695,17 +695,16 @@ ENDING_TITLE_2,주택가 1위!,#1 in the suburbs!
 ENDING_SUB_2,주택가 택배사를 모두 넘었어요 · 사무실 [순위]에서 [도시 진출]을 누르면 도시로,"You passed every suburban courier · press [Move downtown] at the office to go downtown"
 ENDING_TITLE_3,도시 1위!,#1 downtown!
 ENDING_SUB_3,시골 트럭 한 대로 시작해 도시의 모든 택배사를 넘었어요,"From one country truck, you passed every courier downtown"
-ENDING_STEP_RURAL,시골,Countryside
+ENDING_STEP_RURAL,시골 1위,Countryside #1
 ENDING_STEP_SUBURB,주택가 1위,Suburbs #1
 ENDING_STEP_DOWNTOWN,도시 1위,Downtown #1
 NOTICE_CHAPTER_FIRST_2,주택가 1위! 사무실에서 [도시 진출]을 누를 수 있어요,#1 in the suburbs! Press [Move downtown] at the office
 NOTICE_CHAPTER_FIRST_3,도시 1위! 도시의 모든 택배사를 넘었어요,#1 downtown! You passed every courier in the city
 NOTICE_CHAPTER_ADVANCE,도시 진출! 이제 도시 택배사 %d곳과 겨뤄요,Moved downtown! Now you compete with %d downtown couriers
 RANK_SCOPE_DOWNTOWN,도시,Downtown
-RANK_HEAD_RURAL,시골,Countryside
+RANK_HEAD_RURAL,시골 순위 (시간당 매출),Countryside rankings (sales per hour)
 RANK_HEAD_SUBURB,주택가 순위 (시간당 매출),Suburb rankings (sales per hour)
 RANK_HEAD_DOWNTOWN,도시 순위 (시간당 매출),Downtown rankings (sales per hour)
-RANK_RURAL,창업하면 주택가 택배사들과 겨뤄요,Found your agency to compete with suburban couriers
 RANK_TOP_SUBURB,주택가 1위! [도시 진출]로 도시에 갈 수 있어요,#1 in the suburbs! Use [Move downtown] to go downtown
 RANK_TOP_DOWNTOWN,도시 1위! 전국 진출은 다음 업데이트에서,#1 downtown! Going national comes in a future update
 OFFICE_ADVANCE,도시 진출,Move downtown
@@ -859,8 +858,8 @@ MAP_TITLE,지도,Map
 MAP_HINT,도장에 마우스를 올리면 바로 옆에 설명이 떠요. 연 동네는 언제든 다시 갈 수 있어요.,Hover over a seal to see details right next to it. You can revisit any open district anytime.
 MAP_UNKNOWN,아직 알 수 없는 곳,Somewhere still unknown
 MAP_NEED_AGENCY,%s\n대리점을 차리면 열려요\n(%s / %s),%s\nOpens when you start an agency\n(%s / %s)
-MAP_NEED_RANK1,%s\n주택가 1위 하면 열려요 (지금 %d위),%s\nOpens at rank 1 in the suburbs\n(now #%d)
-MAP_NEED_RANK1_NONE,%s\n주택가 1위 하면 열려요,%s\nOpens at rank 1 in the suburbs
+MAP_NEED_RANK1,%s\n%s 1위 하면 열려요 (지금 %d위),%s\nOpens at #1 in %s\n(now #%d)
+MAP_NEED_RANK1_NONE,%s\n%s 1위 하면 열려요,%s\nOpens at #1 in %s
 MAP_LOCKED,%s\n아직 잠겨 있어요,%s\nStill locked
 MAP_HERE,%s\n지금 여기예요,%s\nYou are here
 MAP_OPEN,%s\n보기만 바뀌어요 (돈·순위는 그대로),%s\nOnly the view changes\n(money and rank stay)
@@ -902,3 +901,12 @@ RADIO_DIAL_AUTO,자동 · %s %d번 곡,Auto · %s song %d
 VEHICLE_STAR,%s +%d,%s +%d
 VEHICLE_READY,강화 가능,Upgrade ready
 VEHICLE_GROUP_TRUCK,트럭,Trucks
+AGENCY_NEED_RANK1,시골 1위가 되면 창업할 수 있어요 (지금 %d위),Become #1 in the countryside to found (now #%d)
+NOTICE_CHAPTER_FIRST_1,시골 1위! 물류센터에서 대리점을 창업할 수 있어요,#1 in the countryside! Found your agency at the Depot
+RANK_TOP_RURAL,시골 1위! 물류센터에서 대리점을 창업할 수 있어요,#1 in the countryside! Found your agency at the Depot
+RANK_ME_SOLO,나 (개인 기사),Me (solo driver)
+RANK_SCOPE_SUBURB,주택가,Suburbs
+RANK_REWARD,넘으면 +%s,pass for +%s
+RANK_UP,%d위 달성!,Reached #%d!
+RANK_UP_BONUS,보너스 +%s,Bonus +%s
+TOWN_QUEST_RANK1,다음 할 일: %s · 시골 1위부터 (지금 %d위),Next: %s · be #1 in the countryside first (now #%d)

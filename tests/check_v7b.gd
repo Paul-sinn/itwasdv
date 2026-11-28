@@ -449,6 +449,7 @@ func _fit(m: Node, bad: Array, what: String, size: Vector2i, shown: bool) -> voi
 func _agency_with_helpers(b: Balance, s: GameState, n: int) -> void:
 	if Company.stage(s) == 0:
 		s.money += Company.agency_price(b)
+		s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 		Company.found(b, s)
 	b.chapters[s.company_stage]["helpers"] = maxi(b.chapters[s.company_stage]["helpers"], n)   # 시험 준비: v11 C9 장별 보조 트럭 수 위로
 	while Company.helper_count(s) < n:

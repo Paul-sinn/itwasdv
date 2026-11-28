@@ -14,7 +14,7 @@
 ## ⑨ U46 구간 (+5·+10·+15·+18·+20·+25)마다 옆모습 겹 (둘레 빛 +10, 잔상 +18, 불티 +20, 무지개 +25가 돎, 달리면 김 +5·불꽃 +15), 색 = 구간 색,
 ##    탈것 고르기 버튼 글자 색 = 구간 색, 작은 창 뒷모습 겹, 가게에서 구간을 처음 넘으면 운전 화면에 "+10 달성" + 번쩍 (다시 넘으면 없음, 움직임 줄이기면 글만)
 ## ⑩ U48 길 라이벌 트럭 = 순위표 내 바로 위 회사 (1위면 바로 아래): 이름·로고 (U55 Logos.rival)·빠르기 = 우리 배수 × 매출 비율 (0.6~1.6),
-##    위 회사는 뒤에서 와서 나를 지나침, 1위면 아래 회사를 내가 따라잡음, 1장(순위 없음)은 예전 그대로. 순위가 오른 순간 넘은 회사 트럭이 나오고
+##    위 회사는 뒤에서 와서 나를 지나침, 1위면 아래 회사를 내가 따라잡음, v11 U61 1장(시골)도 시골 순위표 바로 위 회사 (시골 로고 순서표). 순위가 오른 순간 넘은 회사 트럭이 나오고
 ##    내가 휙 지나가면 "○○ 추월! N위" + 치고 나감. 강화 성공 글이 뜨면 길 라이벌과 거리가 더 좁혀짐. en 글
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
@@ -87,7 +87,7 @@ func _run() -> void:
 	await _aura()
 	_report("⑨ U46 구간마다 옆모습·뒷모습 겹·색, 탭 글자 색, 처음 넘으면 '+10 달성' + 번쩍 (한 번만, 움직임 줄이기면 글만)")
 	await _rivals()
-	_report("⑩ U48 길 라이벌 = 바로 위 회사 (1위면 아래)·로고·빠르기, 순위 오른 순간 넘은 회사 추월 '○○ 추월! N위', 강화 성공 뒤 거리 좁혀짐, 1장은 그대로")
+	_report("⑩ U48 길 라이벌 = 바로 위 회사 (1위면 아래)·로고·빠르기, 순위 오른 순간 넘은 회사 추월 '○○ 추월! N위', 강화 성공 뒤 거리 좁혀짐, 시골도 바로 위 회사")
 
 	Engine.time_scale = 1.0
 	Save.delete_file(TEST_SAVE)
@@ -478,10 +478,16 @@ func _rivals() -> void:
 	var town = m.town
 	await _drive()
 	var side = town.side
-	# 1장 (순위 없음): 예전 라이벌 트럭
+	# 1장 시골: v11 U61부터 시골도 순위 (C34) → 시골 순위표 바로 위 회사 (1위면 아래), 로고 = 시골 순서표
 	s.company_stage = 0   # 개인 기사 (1장)
 	await _frames(2)
-	_check(side.road_rival.is_empty(), "1장인데 길 라이벌 %s" % [side.road_rival])
+	var rnames := Company.rival_names(b, s)
+	var rrk := Company.rank(b, s)
+	var rk_k := rnames.size() - rrk + 1 if rrk >= 2 else rnames.size() - 1
+	_check(side.road_rival.get("name", "") == tr(rnames[rk_k]) and side.road_rival.get("logo", -9) == Logos.rival("rural", rk_k, s.logo),
+			"시골 %d위 길 라이벌 %s (기대 '%s')" % [rrk, side.road_rival, tr(rnames[rk_k])])
+	town._overtake = {}   # 시골에서 순위가 올라 잡힌 추월은 버림 (아래는 대리점)
+	side.overtake = {}
 	# 대리점: 내 트럭이 꼴찌 → 바로 위 회사 = 가장 낮은 라이벌, 나보다 빠름
 	var th := rank_prep(b, s)
 	_check(th > 0, "준비: 내 트럭 단계로 라이벌을 넘게 못 맞춤 (트럭 %d대)" % s.trucks.size())

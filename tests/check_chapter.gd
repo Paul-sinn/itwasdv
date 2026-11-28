@@ -1,13 +1,15 @@
 ## v11 U20 장 구조 완료 기준 (docs/PROTOTYPE_V11.md "장 구조 > U20"). 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣는다.
 ## 1위가 되는 힘(능력치·단계·부품 최대)과 돈만 시험 상태로 준비하고, 1위 판정·알림·[도시 진출]은 계산 쪽(Company)이 진짜로 한다.
-## ① 1장 순위 칸 = 안내 한 줄. 물류센터 [창업] 두 번 → 2장: 사무실 [순위] 제목 "주택가 순위", 라이벌 = Company.rival_names·rival_trucks·rival_sales,
+## ① v11 U61 시골도 순위 (C34): 새 게임에도 사무실 → [순위] "시골 순위" (내 줄 "나 (개인 기사)", 잠긴 줄 세계·전국·도시·주택가), 왼쪽 위 판 "N위",
+##    물류센터 [창업] 꺼짐 + "시골 1위가 되면 창업할 수 있어요 (지금 N위)", 할 일 줄 "시골 1위부터". 힘을 채우면 계산 쪽 시골 1위 → 작은 축하 "시골 1위!" + 알림,
+##    순위 맨 위 창업 안내, [창업]은 돈 (모자라면 "N 모자람") → 두 번 → 2장: 사무실 [순위] 제목 "주택가 순위", 라이벌 = Company.rival_names·rival_trucks·rival_sales,
 ##    잠긴 줄 = 도시·전국·세계, [도시 진출] 없음
 ## ② 주택가 1위: [보조 트럭 사기] 클릭 → 잠김 이유 = Company.helper_lock. 힘을 채우면 계산 쪽 알림 → 작은 축하 "주택가 1위!" + 알림, 순위 맨 위 "주택가 1위!"
 ## ③ [도시 진출] (Company.can_advance): 누르면 확인 칸 (세금 지금 → 다음 장, 새 라이벌 N곳, 보조 트럭 N대까지 = balance), [취소]면 그대로,
 ##    [진출하기] → 3장, 알림 "도시 진출!", 저장, 버튼 사라짐
 ## ④ 도시 순위: 제목 "도시 순위", 라이벌 = 지금 장 것, 잠긴 줄 = 전국·세계, 노선 = Trip.route_id "downtown" (옆 화면 구간도), (U25 노선 스위치는 지움)
 ##    [보조 트럭 사기] 클릭으로 4대까지 → 트럭 5대 (사무실 줄·운전 화면 트럭), 다 사면 잠김 이유
-## ⑤ 도시 1위: 힘을 채우면 엔딩 창 "도시 1위!" (막대·날 = Company.ending, 사다리 도시·주택가·시골 완료) + 알림,
+## ⑤ 도시 1위: 힘을 채우면 엔딩 창 "도시 1위!" (막대·날 = Company.ending, 사다리 도시·주택가·시골 1위 완료) + 알림,
 ##    물류센터 [기사] [엔딩 다시 보기] → 같은 창
 ## 출력: 기준마다 "[통과] …" 또는 "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
@@ -20,6 +22,7 @@ const ErrorWatch = preload("res://tests/error_watch.gd")
 const MAIN_SCENE := "res://scenes/main.tscn"
 const Ability = preload("res://scripts/core/ability.gd")
 const Company = preload("res://scripts/core/company.gd")
+const Quest = preload("res://scripts/core/quest.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Setting = preload("res://scripts/core/setting.gd")
 const Trip = preload("res://scripts/core/trip.gd")
@@ -53,7 +56,7 @@ func _run() -> void:
 	await _frames(2)
 
 	await _found()
-	_report("① 1장 순위 칸 안내, [창업] 두 번 → 주택가 순위 (제목·라이벌 = Company 값·잠긴 줄 도시·전국·세계), [도시 진출] 없음")
+	_report("① 시골 순위 (사무실·왼쪽 위 판), [창업] 잠김 '시골 1위가 되면', 시골 1위 → 작은 축하·알림·창업 안내, [창업] 두 번 → 주택가 순위 (제목·라이벌 = Company 값·잠긴 줄 도시·전국·세계), [도시 진출] 없음")
 	await _suburb_first()
 	_report("② 보조 트럭 잠김 이유 = helper_lock, 주택가 1위 → 작은 축하·알림·순위 맨 위 '주택가 1위!'")
 	await _advance()
@@ -87,12 +90,37 @@ func _found() -> void:
 	var b = m.balance
 	var s = m.state
 	var o = m.panel.office
-	o.refresh(b, s)   # 1장엔 사무실 건물이 없어 클릭으로 못 감 → 글만 봄
-	_check(Company.chapter(s) == 1 and o._rank_next.text == "창업하면 주택가 택배사들과 겨뤄요" and not o.rank_rows.any(func(l): return l.visible),
-			"1장 순위 칸 '%s' (장 %d)" % [o._rank_next.text, Company.chapter(s)])
-	s.money = Company.agency_price(b) + 1000   # 준비: 창업 돈
+	await Walk.to_drive(self, m)
+	var rk := Company.rank(b, s)
+	_check(Company.chapter(s) == 1 and rk > 1 and m.town._rank_label.is_visible_in_tree() and m.town._rank_label.text == "%d위" % rk,
+			"시골 왼쪽 위 순위 '%s' %s (Company.rank %d)" % [m.town._rank_label.text, m.town._rank_label.is_visible_in_tree(), rk])
+	await Walk.open_tab(self, m, "office", "rank")   # U61 새 게임에도 사무실
+	_rank_shows("시골 순위 (시간당 매출)", ["세계", "전국", "도시", "주택가"])
+	_check(o._rank_next.text == ("1위까지 시간당 %s" if rk == 2 else "다음 순위까지 시간당 %s") % Fmt.money(ceili(Company.next_gap(b, s))), "시골 순위 위 줄 '%s'" % o._rank_next.text)
+	s.money = Company.agency_price(b) + 1000   # 준비: 창업 돈 (1위 전이라 그래도 잠김)
 	await Walk.open_tab(self, m, "depot", "upgrade")
 	var d = m.panel.driver
+	await _frames(2)
+	var want_lock := "대리점 창업 %s · 시골 1위가 되면 창업할 수 있어요 (지금 %d위)" % [Fmt.money(Company.agency_price(b)), rk]
+	_check(Company.found_lock(b, s) == "rank1" and d.found_button.disabled and d._agency.text == want_lock, "1위 전 [창업] 꺼짐 %s '%s'\n        (기대 '%s')" % [d.found_button.disabled, d._agency.text, want_lock])
+	_check(m._quest_line().contains("시골 1위부터 (지금 %d위)" % rk) or Quest.current(b, s).get("kind", "") != "agency", "할 일 줄 '%s'" % m._quest_line())
+	print("    1위 전: '%s' / 할 일 '%s'" % [d._agency.text, m._quest_line()])
+	# 시골 1위 (계산 쪽 판정) → 작은 축하·알림
+	await _win()
+	var e = m.ending
+	_check(e.visible and e._title.text == "시골 1위!" and not e.bars[0].is_visible_in_tree() and s.chapter_firsts.has(1), "시골 1위 작은 축하 %s '%s'" % [e.visible, e._title.text])
+	_check(_noticed("시골 1위! 물류센터에서 대리점을 창업할 수 있어요"), "시골 1위 알림이 없음")
+	_click(e.close_button.get_global_rect().get_center())
+	await _frames(2)
+	await Walk.open_tab(self, m, "office", "rank")
+	_check(Company.rank(b, s) == 1 and o._rank_next.text == "시골 1위! 물류센터에서 대리점을 창업할 수 있어요", "시골 순위 맨 위 '%s' (%d위)" % [o._rank_next.text, Company.rank(b, s)])
+	_weak()   # 준비: 힘을 처음으로 (주택가에서 바로 1위가 되지 않게)
+	s.money = Company.agency_price(b) - 500   # 돈 모자람
+	await Walk.open_tab(self, m, "depot", "upgrade")
+	await _frames(2)
+	_check(Company.found_lock(b, s) == "money" and d.found_button.disabled and d._agency.text.ends_with(" · %s 모자람" % Fmt.money(500)), "1위 뒤 돈 모자람 '%s'" % d._agency.text)
+	s.money = Company.agency_price(b) + 1000
+	await _frames(2)
 	_click(d.found_button.get_global_rect().get_center())
 	await _frames(2)
 	_click(d.found_button.get_global_rect().get_center())
@@ -123,9 +151,10 @@ func _rank_shows(head: String, locked: Array) -> void:
 	var r := sales.size() - 1
 	for row in sales.size() + 1:
 		if row == rank - 1:
-			want.append("%d. 우리 대리점 · 시간당 %s" % [row + 1, Fmt.money(int(Company.hourly_sales(b, s)))])
+			want.append("%d. %s · 시간당 %s" % [row + 1, "나 (개인 기사)" if Company.chapter(s) == 1 else "우리 대리점", Fmt.money(int(Company.hourly_sales(b, s)))])
 		else:
-			want.append("%d. %s · 트럭 %d대 · 시간당 %s" % [row + 1, tr(names[r]), trucks[r], Fmt.money(int(sales[r]))])
+			var reward := Company.rank_reward(b, s, row + 1)   # v11 U62 넘으면 받는 보너스 (json 숫자 전이면 0 = 글 없음)
+			want.append("%d. %s · 트럭 %d대 · 시간당 %s" % [row + 1, tr(names[r]), trucks[r], Fmt.money(int(sales[r]))] + (" · 넘으면 +%s" % Fmt.money(reward) if reward > 0 else ""))
 			r -= 1
 	_check(names.size() == sales.size() and not names.is_empty() and rows == want, "순위 줄 %s\n        (기대 %s)" % [rows, want])
 	print("    %s: %s" % [head, rows])
@@ -166,6 +195,19 @@ func _buy_all_helpers() -> void:
 		_click(o.buy_button.get_global_rect().get_center())
 		await _frames(3)
 	await _frames(2)
+
+
+## 준비: 힘을 새 게임처럼 (단계 0·부품 순정·능력치 0) — 시골 1위 뒤 창업하자마자 주택가 1위가 되지 않게
+func _weak() -> void:
+	var b = m.balance
+	var s = m.state
+	for id in ["unload", "kind", "nego"]:
+		s.abilities[id] = 0
+	for i in s.trucks.size():
+		s.truck(i).star = 0
+		for part: String in Setting.part_ids(b):
+			s.truck(i).part(part)["grade"] = 0
+			s.truck(i).part(part)["lines"] = []
 
 
 ## 준비: 모든 트럭 최대 단계·부품 최고 등급·내 트럭 매출 능력치 최대 (check_v7a _max_out과 같음) → 계산 쪽이 1위 판정·알림 (몇 프레임)
@@ -278,7 +320,7 @@ func _downtown_first() -> void:
 
 func _ending_matches(info: Dictionary) -> void:
 	var e = m.ending
-	var want_steps := ["세계 최고의 택배회사 · 잠김", "전국 · 잠김", "도시 1위 · 완료", "주택가 1위 · 완료", "시골 · 완료"]
+	var want_steps := ["세계 최고의 택배회사 · 잠김", "전국 · 잠김", "도시 1위 · 완료", "주택가 1위 · 완료", "시골 1위 · 완료"]
 	_check(e.steps.map(func(l): return l.text) == want_steps, "사다리 %s" % [e.steps.map(func(l): return l.text)])
 	_check(e.bars[0].is_visible_in_tree() and is_equal_approx(e.bars[0].value, float(info["my_sales"])) and is_equal_approx(e.bars[1].value, float(info["top_rival_sales"]))
 			and e.days_label.text == "%d일 걸렸어요" % int(info["days"]), "막대 %s / %s, 날 '%s' (ending %s)" % [e.bars[0].value, e.bars[1].value, e.days_label.text, info])

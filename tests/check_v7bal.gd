@@ -393,6 +393,7 @@ func _city(b: Balance) -> void:
 	s.truck(0).star = b.max_star   # 준비: 가장 빠른 단계 (바퀴가 빨리 끝나게)
 	var before_ok: bool = Trip.route_id(s, 0) == "town"
 	s.money = b.agency_price
+	s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 	Company.found(b, s)   # 준비 (창업 클릭은 check_v7a ①). 게임 시간이 멈춰 있어서 첫 바퀴부터 시내
 	await _frames(3)
 	var n := Trip.lap_cargo(b, s, 0)

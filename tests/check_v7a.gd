@@ -71,6 +71,7 @@ func _run() -> void:
 	var m := await _launch(b)
 	var p = m.panel
 	var d = p.driver
+	m.state.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # 준비: 시골 1위 (v11 C34 창업 조건. 1위 전 잠김 글은 check_chapter ①)
 	m.state.money = price - 1000
 	await Walk.open_building(self, m, "depot")
 	await Walk.open_tab(self, m, "depot", "upgrade")
@@ -165,6 +166,7 @@ func _run() -> void:
 	var lock_text: String = st._lock_note.text
 	var locked_ok: bool = tire.disabled and tire.text == "타이어·휠" and st._lock_note.is_visible_in_tree() \
 			and lock_text == "타이어·휠, 사이드 스텝 · 대리점을 차리면 열려요\nECU · 엔진 +5에 열려요\n터보 · 대리점 + 엔진 +10에 열려요"   # v7b: 터보 줄도, v9: 사이드 스텝은 타이어와 한 줄, U5: +0이라 ECU 줄도
+	m.state.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 	Company.found(b, m.state)   # 준비 (창업 클릭은 ①)
 	await _frames(2)
 	var open_ok: bool = not tire.disabled and st._lock_note.text == "ECU · 엔진 +5에 열려요\n터보 · 대리점 + 엔진 +10에 열려요"   # 타이어·사이드 스텝 줄만 사라짐
@@ -263,6 +265,7 @@ func _run() -> void:
 	p = m.panel
 	d = p.driver
 	var texts := []
+	m.state.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # 준비: 시골 1위 (v11 C34 창업 조건)
 	m.state.money = price - 1000
 	await Walk.open_building(self, m, "depot")
 	await Walk.open_tab(self, m, "depot", "upgrade")
@@ -418,6 +421,7 @@ func _fit(m: Node, bad: Array, what: String, size: Vector2i, shown: bool) -> voi
 func _agency_with_helpers(b: Balance, s: GameState, n: int) -> void:
 	if Company.stage(s) == 0:
 		s.money += Company.agency_price(b)
+		s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 		Company.found(b, s)
 	b.chapters[s.company_stage]["helpers"] = maxi(b.chapters[s.company_stage]["helpers"], n)   # 시험 준비: v11 C9 장별 보조 트럭 수 위로
 	while Company.helper_count(s) < n:
@@ -543,17 +547,15 @@ func _u2(b: Balance) -> void:
 	var o = p.office
 	m.state.quest_index = Quest.count(b)   # 할 일 보상 돈이 안 끼게
 
-	# ① 창업 전: 마을에 사무실 없음 (그 자리를 눌러도 그대로), 큰 화면 건물 줄에도 없음, 구석 줄 순위 없음
+	# ① v11 U61: 창업 전에도 마을에 사무실 (시골 순위 C34), 구석 줄 "N위" → 사무실 자리 클릭 → 사무실 가게
 	await Walk.to_village(self, m)
 	var spot: Vector2 = vil.view_rect(Feel.VILLAGE_SPOTS[Village.OFFICE]).get_center()
+	var none_ok: bool = vil.building_rects().has(Village.OFFICE) and vil._signs[Village.OFFICE].visible and vil.building_at(spot) == Village.OFFICE \
+			and town._rank_label.is_visible_in_tree() and town._rank_label.text == "%d위" % Company.rank(b, m.state)
 	_click(spot)
-	await _frames(2)
-	var none_ok: bool = m.view == m.View.VILLAGE and not vil.building_rects().has(Village.OFFICE) and not vil._signs[Village.OFFICE].visible \
-			and vil.building_at(spot) == "" and not town._rank_label.visible
-	_click(vil.building_rects()["depot"].get_center())
 	await _frames(3)
 	await Walk.skip_talk(self, m)   # U9 잡담 → 메뉴 판
-	none_ok = none_ok and m.view == m.View.SHOP and p.building == "depot" and not p.office.is_visible_in_tree()
+	none_ok = none_ok and m.view == m.View.SHOP and p.building == Village.OFFICE and p.office.is_visible_in_tree()
 	_agency_with_helpers(b, m.state, 0)   # 준비: 창업 (창업 클릭은 U1 ①)
 	await _frames(3)
 	await Walk.to_village(self, m)
@@ -572,7 +574,7 @@ func _u2(b: Balance) -> void:
 			and o.is_visible_in_tree() and not p.driver.visible
 	var overlap: Array = await _office_overlaps(m)
 	_report(none_ok and shown_ok and open_ok and overlap.is_empty(),
-			"U2 ① 창업 전: 마을에 사무실 없음 (그 자리 눌러도 그대로) / 창업 뒤: 마을에 '사무실' (캔버스 안), 마을 클릭 → 사무실 가게 (다른 가게에 갔다 와도), 큰 화면 %d가지에서 다른 건물·전화 아이콘·처음 말풍선·구석 줄·[작게]·[설정]과 안 겹침 %s" % [
+			"U2 ① 창업 전에도 마을에 사무실·구석 줄 순위 (v11 U61 시골 순위), 누르면 사무실 / 창업 뒤: 마을에 '사무실' (캔버스 안), 마을 클릭 → 사무실 가게 (다른 가게에 갔다 와도), 큰 화면 %d가지에서 다른 건물·전화 아이콘·처음 말풍선·구석 줄·[작게]·[설정]과 안 겹침 %s" % [
 			FIT_SIZES.size(), overlap])
 
 	# ② [트럭] 칸: 모자라면 꺼짐 + 모자란 금액 → 사기 → 돈 −값·트럭 +1·저장·운전 장면 트럭 → 다 사면 "더 살 수 없어요"
@@ -615,7 +617,7 @@ func _u2(b: Balance) -> void:
 	# ③ [순위표]: 잠긴 줄 3개, 내 줄 = Company.rank, "다음 순위까지" = next_gap, 라이벌은 매출이 큰 순서. 시작(꼴찌 쪽)과 중간 두 경우
 	await Walk.open_tab(self, m, "office", "rank")
 	await _frames(2)
-	var locked: Array = o.locked_rows.map(func(l): return l.text)
+	var locked: Array = o.locked_rows.filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)   # v11 U61 주택가 줄은 시골에서만
 	var ranks_seen := []
 	var rank_ok: bool = locked == ["세계 순위표 · 잠김", "전국 순위표 · 잠김", "도시 순위표 · 잠김"] and o.locked_rows[0].is_visible_in_tree()
 	for target in ["start", "middle"]:
@@ -628,11 +630,12 @@ func _u2(b: Balance) -> void:
 		for l: Label in o.rank_rows:
 			amounts.append(l.text)
 		ranks_seen.append([rank, row + 1, o._rank_next.text])
-		rank_ok = rank_ok and o.rank_rows.size() == b.chapters[1]["rivals"].size() + 1 and row == rank - 1 \
+		var shown: Array = o.rank_rows.filter(func(l): return l.is_visible_in_tree())   # v11 U61 시골(10곳)에서 먼저 만든 줄은 숨음
+		rank_ok = rank_ok and shown.size() == b.chapters[1]["rivals"].size() + 1 and row == rank - 1 \
 				and o.rank_rows[row].get_theme_color("font_color") == Feel.COLOR_STAR \
 				and o.rank_rows[row].text == "%d. 우리 대리점 · 시간당 %s" % [rank, Fmt.money(int(Company.hourly_sales(b, m.state)))] \
 				and o._rank_next.text == "다음 순위까지 시간당 %s" % Fmt.money(ceili(Company.next_gap(b, m.state))) \
-				and _rivals_in_order(o.rank_rows, Company.rival_sales(b, m.state), Company.rival_trucks(b, m.state), row, Company.rival_names(b, m.state))
+				and _rivals_in_order(shown, Company.rival_sales(b, m.state), Company.rival_trucks(b, m.state), row, Company.rival_names(b, m.state))
 	_report(rank_ok and ranks_seen[0][0] != ranks_seen[1][0],
 			"U2 ③ [순위표]: 잠긴 줄 %s, 내 줄 위치·Company.rank·다음 순위까지 %s, 라이벌 %d곳은 매출 큰 순서 (이름 balance 순서·금액 Company.rival_sales)" % [locked, ranks_seen, b.chapters[1]["rivals"].size()])
 
@@ -848,7 +851,7 @@ func _rivals_in_order(rows: Array, sales: PackedFloat64Array, trucks: Array, min
 	for row in rows.size():
 		if row == mine:
 			continue
-		if rows[row].text != "%d. %s · 트럭 %d대 · 시간당 %s" % [row + 1, tr(names[rival]), trucks[rival], Fmt.money(int(sales[rival]))]:
+		if rows[row].text.split(" · 넘으면 +")[0] != "%d. %s · 트럭 %d대 · 시간당 %s" % [row + 1, tr(names[rival]), trucks[rival], Fmt.money(int(sales[rival]))]:   # v11 U62 보너스 글은 check_rank
 			return false
 		rival -= 1
 	return rival == -1

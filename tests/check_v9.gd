@@ -445,6 +445,7 @@ func _side_step(b: Balance) -> void:
 	var locked_ok: bool = btn != null and btn.disabled and btn.text == "사이드 스텝" and st.part_buttons.keys().find("side_step") == 4 \
 			and lock_text.begins_with("타이어·휠, 사이드 스텝 · 대리점을 차리면 열려요") and town.trucks[0].step == -1
 	s.money += Company.agency_price(b)   # 준비: 창업 (창업 클릭은 check_v7a)
+	s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 	Company.found(b, s)
 	s.money = 1000000000000
 	await _frames(2)
@@ -560,6 +561,7 @@ func _rivals(b: Balance) -> void:
 	mb.rival_growth = 0.1   # 시험 안에서만 (json 값은 계산 담당)
 	var n: int = mb.rival_growth_weeks
 	s.money += Company.agency_price(mb)   # 준비: 창업 (창업 주 = 지금 주)
+	s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 	Company.found(mb, s)
 	await _frames(2)
 	await Walk.open_building(self, m, "office")
@@ -591,7 +593,7 @@ func _rivals(b: Balance) -> void:
 
 ## 순위표 줄에 라이벌마다 "이름 · 트럭 N대 · 시간당 금액원"이 있나 (없는 것 목록. v9c 트럭 수 = Company.rival_trucks)
 func _rival_rows_bad(o: Node, sales, trucks: Array, names: Array) -> Array:   # U20 names = Company.rival_names
-	var rows: Array = o.rank_rows.map(func(l): return l.text)
+	var rows: Array = o.rank_rows.map(func(l): return l.text.split(" · 넘으면 +")[0].split(" · pass for +")[0])   # v11 U62 넘으면 보너스 꼬리는 check_rank
 	var bad := []
 	for k in sales.size():
 		var want := "%s · 트럭 %d대 · 시간당 %s" % [tr(names[k]), trucks[k], Fmt.money(int(sales[k]))]
@@ -616,6 +618,7 @@ func _fits_u2(b: Balance) -> void:
 		var town = m.town
 		s.money += Company.agency_price(b)   # 준비: 엔진 +10에 창업 (부품 5개가 다 열림) + 보조 트럭 1대, 사이드 스텝 레이싱
 		s.truck(0).star = 10
+		s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 		Company.found(b, s)
 		s.money += Company.helper_price(b, s)
 		Company.buy_helper(b, s)

@@ -171,6 +171,7 @@ func _agency() -> void:
 	var s: GameState = m.state
 	if Company.stage(s) < GameState.AGENCY:
 		s.money = Company.agency_price(m.balance) + RICH
+		s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 		Company.found(m.balance, s)
 	s.money = RICH
 	await _frames(2)

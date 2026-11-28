@@ -231,8 +231,10 @@ func _show_info() -> void:
 					bar.max_value = maxf(1.0, float(need["target"]))
 					bar.value = clampf(float(need["have"]), 0.0, bar.max_value)
 					show_bar = true
-				"rank1":
-					text = tr("MAP_NEED_RANK1") % [name, int(need["have"])] if int(need.get("have", 0)) > 0 else tr("MAP_NEED_RANK1_NONE") % name
+				"rank1":   # v11 U61 앞 장 1위가 조건 (주택가 씰 = 시골 1위, 도시 씰 = 주택가 1위). 앞 장 = 지도 씰 차례 바로 앞
+					var k := entries.map(func(x): return x["id"]).find(id)
+					var prev := tr("CHAPTER_" + String(entries[k - 1]["id"]).to_upper()) if k >= 1 else ""
+					text = tr("MAP_NEED_RANK1") % [name, prev, int(need["have"])] if int(need.get("have", 0)) > 0 else tr("MAP_NEED_RANK1_NONE") % [name, prev]
 				_:
 					text = tr("MAP_LOCKED") % name
 		elif _viewing(id):

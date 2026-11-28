@@ -570,8 +570,6 @@ func show_spare_bought(text: String) -> void:
 
 ## 상태에 맞게 글자와 버튼을 고친다 (열려 있는 동안 매 프레임)
 func refresh(b: Balance, s: GameState) -> void:
-	if building == Village.OFFICE and Company.stage(s) < GameState.AGENCY:   # F3 처음부터
-		show_building("tuning")
 	if setting.part_buttons.is_empty():
 		_build_tuning_tabs(b)
 	_refresh_trucks(s)

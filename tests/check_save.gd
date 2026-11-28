@@ -61,6 +61,8 @@ func _run() -> void:
 	t.fail_count = 6
 	t.destroy_count = 1
 	m.state.quest_index = Quest.count(b)
+	m.state.rank_best = 1   # 준비: v11 C35 +19면 시골 1위 → 다시 켜면 순위 보너스 돈이 들어옴. 이 확인은 저장한 돈만 봄
+	m.state.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # 준비: 시골 1위 축하 창이 안 뜨게 (v11 U61)
 	m.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)   # 창 닫기 = 저장
 	await _close(m)
 	m = await _launch()

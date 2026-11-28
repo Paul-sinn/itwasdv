@@ -2,7 +2,8 @@
 ##   "시내 1위 대리점!" / 한 줄 설명 / 우리 시간당 매출 vs 넘어선 라이벌 매출 막대 2개 / "N일 걸렸어요" /
 ##   사다리 (아래부터 시내 완료 → 지역 → 전국 → 세계 최고의 택배회사, 위 셋 잠김) / [계속하기]
 ## 값은 Company.ending { chapter, done, my_sales, top_rival_sales, days } 그대로 (main.gd가 줌). 빈 묶음이면 막대·날 줄은 숨김
-## U20 장 구조: open(info, 3) = "도시 1위!" 엔딩, open({}, 2) = "주택가 1위!" 작은 축하 (도시 진출 안내, 막대 없음).
+## U20 장 구조: open(info, 3) = "도시 1위!" 엔딩, open({}, 2) = "주택가 1위!" 작은 축하 (도시 진출 안내, 막대 없음),
+##   v11 U61 open({}, 1) = "시골 1위!" 작은 축하 (물류센터 창업 안내, 막대 없음).
 ##   사다리 (위에서) 세계 최고의 택배회사 → 전국 → 도시 1위 → 주택가 1위 → 시골: 그 장까지 완료, 위는 잠김
 extends PanelContainer
 
@@ -70,10 +71,10 @@ func _ready() -> void:
 
 
 ## info = Company.ending (빈 묶음이면 막대·날 줄 없이)
-## chapter = 끝낸 장 (2 = 주택가 1위 작은 축하: 막대·날 없음, 3 = 도시 1위 엔딩)
+## chapter = 끝낸 장 (1 = 시골 1위·2 = 주택가 1위 작은 축하: 막대·날 없음, 3 = 도시 1위 엔딩)
 func open(info: Dictionary, chapter := 3) -> void:
 	_info = info
-	_chapter = clampi(chapter, 2, 3)
+	_chapter = clampi(chapter, 1, 3)
 	retranslate()
 	visible = true
 	reset_size()
