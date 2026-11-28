@@ -40,7 +40,7 @@ func test_real_file_shape() -> void:
 	keys.sort()
 	check_eq(keys, ["abilities", "achievements", "box", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "long_job", "master", "minigame", "offline", "quests", "routes", "rush", "setting", "special",
 			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements, v11 C7: minigame, v11 C15: long_job, v11 C18: box)")
-	check_eq(d["version"], "0.55", "version (v11 C34 장 길이 18/28/34h + 시골 1위)")
+	check_eq(d["version"], "0.56", "version (v11 C34b 할 일 순서 + 장거리 의뢰 시골 +10)")
 	check_eq(d["trip"]["unload_zero_at"], 0.8, "v11 C14 상하차 합 80%면 0초")
 	check_eq(d["setting"]["parts"]["side_step"]["weights"], { "unload_speed": 20.0 }, "v11 C14 사이드 스텝 상하차 가중치 20")
 	check(not d["engine"].has("cost_hours"), "engine.cost_hours 가 남아 있음")
@@ -212,8 +212,9 @@ func test_v5_numbers_match_spec() -> void:
 		["night_2", "night", 2, "", 400, 400000], ["star_10", "star", 10, "", 500, 600000],   # v11 C20 고침: night_2 옛 자리
 		["level_10", "level", 10, "", 500, 600000], ["warehouse_3", "warehouse", 3, "", 500, 800000],
 		["star_12", "star", 12, "", 600, 1000000],
-		["star_15", "star", 15, "", 800, 1000000], ["level_20", "level", 20, "", 800, 1000000],   # v6-bal: 보상 돈 줄임
+		["level_20", "level", 20, "", 800, 1000000],   # v6-bal: 보상 돈 줄임. v11 C34b: level_20·setting_racing·first_spare를 star_15 앞으로
 		["setting_racing", "setting_grade", 3, "", 1000, 1000000], ["first_spare", "spares_bought", 1, "", 600, 1000000],
+		["star_15", "star", 15, "", 800, 1000000],
 		["star_18", "star", 18, "", 1000, 1500000],
 	]
 	var got := []

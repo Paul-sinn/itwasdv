@@ -76,7 +76,8 @@ static func can_found(b: Balance, state: GameState) -> bool:
 
 
 ## v11 C34 [대리점 창업]을 못 하는 까닭: "" 할 수 있음 / "founded" 이미 창업함 (대리점 뒤) / "rank1" 시골 1위를 한 적 없음 (먼저 봄) /
-## "money" 1위는 했는데 돈이 agency_price보다 모자람. 1위 판정은 처음 1위 순간 기록(chapter_firsts[1])이라 그 뒤 순위가 밀려도 창업 가능
+## "money" 1위는 했는데 돈이 agency_price보다 모자람. 1위 판정은 처음 1위 순간 기록(chapter_firsts[1])이라 그 뒤 순위가 밀려도 창업 가능.
+## 장거리 의뢰 중은 까닭에 안 넣음 (v11 C34b, advance와 같음): 누를 수는 있고 found가 막음 → 화면은 LongJob.blocks_advance면 경고 → fail("leave") → found
 static func found_lock(b: Balance, state: GameState) -> String:
 	if state.company_stage != GameState.SOLO:
 		return "founded"
@@ -85,9 +86,10 @@ static func found_lock(b: Balance, state: GameState) -> String:
 	return "" if state.money >= b.agency_price else "money"
 
 
-## 돈을 내고 대리점으로 (= 2장 시작). 알림 { "type": "agency_founded" }. 못 하면 아무것도 안 하고 false
+## 돈을 내고 대리점으로 (= 2장 시작). 알림 { "type": "agency_founded" }. 못 하면 아무것도 안 하고 false.
+## v11 C34b: 장거리 의뢰 중(state.long_left > 0 = LongJob.blocks_advance)이면 못 함 (advance와 같음) → 화면이 LongJob.fail("leave") 먼저
 static func found(b: Balance, state: GameState) -> bool:
-	if not can_found(b, state):
+	if not can_found(b, state) or state.long_left > 0.0:
 		return false
 	state.money -= b.agency_price
 	state.company_stage = GameState.AGENCY

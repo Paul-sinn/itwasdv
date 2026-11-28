@@ -114,9 +114,9 @@ static func route_id(s: GameState, i: int, b: Balance = null) -> String:
 	return b.chapters[s.company_stage]["route"]
 
 
-## 트럭 i가 장거리를 갈 수 있나: 대리점 + 그 트럭 지금 단계 ≥ routes.long.unlock_star
+## 트럭 i가 장거리를 갈 수 있나: 그 트럭 지금 단계 ≥ routes.long.unlock_star (v11 C34b: 시골에서도. 전에는 대리점부터)
 static func can_long(b: Balance, s: GameState, i: int) -> bool:
-	return s.company_stage >= GameState.AGENCY and s.truck(i).star >= b.routes["long"].get("unlock_star", 0)
+	return s.truck(i).star >= b.routes["long"].get("unlock_star", 0)
 
 
 ## 트럭 i의 이번 바퀴 남은 초 ("장거리 배송 중 · 남은 시간"). 0 이상
@@ -267,7 +267,7 @@ static func hourly_net_at(b: Balance, s: GameState, i: int, star: int) -> float:
 ## 바퀴 중간에 단계·세팅이 바뀌면 남은 집은 새 속도로 계산한다 (이미 지난 집은 바로 배송). 실은 건수는 다음 바퀴부터.
 ## 배송마다 parcels_total +1, 기사 경험치. 부를 때마다 끝에 Quest.check 한 번, 트럭 0이면 Company.check_first 한 번 (알림은 state.take_events)
 ## v9b: 트럭 0이면 켜 둔 dt초로 Visitor.on_time (놓친 주 명함. 놓친 주가 아니면 난수를 안 씀. 트럭 수만큼 굴리지 않게 트럭 0만)
-## 새 바퀴는 _next_lap_route로 출발 (장거리면 long_laps +1). 대리점 + 내 트럭이 처음 장거리를 갈 수 있게 되면(= 의뢰 전화가 올 수 있음)
+## 새 바퀴는 _next_lap_route로 출발 (장거리면 long_laps +1). 내 트럭이 처음 장거리를 갈 수 있게 되면(= 의뢰 전화가 올 수 있음, v11 C34b 시골 +10부터)
 ## 알림 { "type": "long_unlocked" } 한 번 (v11 C15: 보조 트럭은 장거리를 안 감)
 ## v11 C18 배송마다 Box.tick_parcel (상자·분실물, 내 트럭만. 난수를 씀. 집마다 드롭률 C18b면 서는 집의 첫 배송인지도 넘김)
 ## v11 C15 의뢰 중(state.long_left > 0) 내 트럭 배송·팁마다 번 돈 × (그 의뢰 배수 state.long_mult − 1, v11 C17)을 state.long_bonus에 쌓음 (받는 것은 LongJob)

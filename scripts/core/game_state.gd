@@ -184,7 +184,7 @@ func add_event(event: Dictionary) -> void:
 ##   { "type": "weekly_done", "money": int, "xp": int } / { "type": "rush_call" } / { "type": "rush_missed" } (v6b, 돈 보상은 v7-bal)
 ##   { "type": "master_unlocked" } (v6b)
 ##   { "type": "agency_founded" } / { "type": "helper_bought", "truck": int } / { "type": "rank_first" } (v7a)
-##   { "type": "long_unlocked" } (v7b: 대리점 + 처음 +10 → 장거리·터보 열림. 한 번만. v11 C15: 내 트럭만 = 의뢰 전화가 올 수 있게 됨)
+##   { "type": "long_unlocked" } (v7b: 대리점 + 처음 +10 → 장거리·터보 열림. 한 번만. v11 C15: 내 트럭만 = 의뢰 전화가 올 수 있게 됨. v11 C34b: 시골 +10부터 (터보는 그대로 대리점))
 ##   v11 C15 장거리 의뢰 (long_job.gd): { "type": "long_call" } / { "type": "long_call_missed" } /
 ##     { "type": "long_done", "bonus": int(배수 몫 번 돈), "pay": int(세금 뗀 내 돈) } / { "type": "long_failed", "reason": "quit"|"leave", "lost": int }
 ##   v11 C18 택배 보관함 (box.gd): { "type": "box", "kind", "count"(꺼 둔 동안 여러 개면), "items"(자동 열기면 Box.open 내용) } / { "type": "lost_found", "id" }

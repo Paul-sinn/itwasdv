@@ -352,7 +352,7 @@ class Bal:
         self.stop_time_mult = 1.0 # v9b 한 곳 정차 배수 (장거리 2)
         self.route_xp = None      # 노선 xp_per_parcel (장거리. 없으면 동네·시내 규칙)
         self.incidents = []       # v9c 노선 돌발 상황 [(확률, 초)] (장거리. json 그대로인 Bal은 없음)
-        self.long_unlock = int(self.routes["long"].get("unlock_star", 0))   # Trip.can_long: 대리점 + 그 트럭 이 단계
+        self.long_unlock = int(self.routes["long"].get("unlock_star", 0))   # Trip.can_long: 그 트럭 이 단계 (v11 C34b 시골도)
         # --- v7b 기업 계약 ---
         self.contract_rep = [int(x) for x in d["contracts"]["reputation"]]
         self.contract_share = [float(x) for x in d["contracts"]["sales_share"]]
@@ -1010,7 +1010,7 @@ class Player:
     def _found(self):
         """시골 1위를 한 적 있고 창업 자금 + 강화 몫 돈이 가격 이상이면 창업 (Company.found, v11 C34 found_lock). 자금부터 쓰고 남은 자금은 강화 몫으로"""
         b = self.b
-        if self._saving() and self.fund + self.money >= b.agency_price:
+        if self._saving() and self.fund + self.money >= b.agency_price and self._may_advance():   # v11 C34b 의뢰 중이면 끝난 뒤 (Company.found가 막음)
             self.agency_daily = self.daily_all()
             self.money += self.fund - b.agency_price
             self.fund = 0.0
@@ -1280,6 +1280,10 @@ class Player:
         """명장 보너스 셋 다 켜짐/꺼짐 (Visitor.master_bonuses_on)"""
         self.bonus = bonus
 
+    def _pick_day(self, weekday):
+        """예고 전화를 받고 고르는 요일: MASTER_DAY(토), 이미 지났으면 오늘 (PersonaPlayer: pick_today면 늘 오늘, v11 C34b D)"""
+        return max(MASTER_DAY, weekday)
+
     def _week_tick(self, week, weekday, d):
         """Visitor.tick (v9 주간 방문, d = 0일부터 날짜): 주가 바뀌었으면 지난 주 방문이 안 끝났으면 놓침 → 새 주 NPC를 굴림 (처음이면 명장,
         아니면 쿨타임이 아닌 NPC 중 무게 비율, v9b). 가상 유저는 전화를 받으면 MASTER_DAY(토)를 고름 (이미 지났으면 오늘). --no-events면 안 고름.
@@ -1304,7 +1308,7 @@ class Player:
             if who in COOLDOWN_IDS:
                 self.cooldown[who] = week + self.rng.randint(*self.b.cooldown_weeks)
         if self.visit_status == "" and self.visit_pick < 0 and self.events_on:
-            self.visit_pick = max(MASTER_DAY, weekday)
+            self.visit_pick = self._pick_day(weekday)
         if self.visit_status == "" and self.visit_pick == weekday:
             self._visit_now()
 
@@ -2655,6 +2659,7 @@ def main():
 # cheap = 볼 때마다 싼 것부터 (강화를 보조 트럭·창고·업그레이드보다 먼저), cube_evening = 큐브는 저녁에만 하루 이 번까지,
 # guided = 큐브는 할 일이 시킬 때만, payback = +18부터 강화를 멈추고 보조 트럭 값을 모음, hold = 방문 NPC 날까지 돈을 모음 (기본 True),
 # days = 이 날까지만 (E 첫 주). 큐브 고르기는 모두 "화면의 시간당 수익이 같거나 높으면 새 것" (판정 유저 규칙)
+# pick_today = 주간 예고 전화를 받으면 늘 오늘을 고름 (방문 날까지 안 모음. v11 C34b D만. 없으면 MASTER_DAY(토), 지났으면 오늘)
 # long_accept = 장거리 의뢰 전화를 받는 확률 (v11 C15 지시서 A 60% · B 70% · C 30% · D 100% · E 50%). 받은 뒤 그날 끄면 실패
 # LONG_MODE: "on" (기본) / "off" (의뢰 없음 = C14 비교) / "smart" (오늘 남은 켜 둔 시간이 의뢰 시간 이상일 때만 받음) /
 #   "pause" (제안 비교: 끄면 실패 대신 다음에 켜면 이어서). --long-job
@@ -2674,7 +2679,7 @@ PERSONAS = {
           "step": 1.5, "evening": 20 / 60, "end": True, "games": 0.0, "knows": ("stage", 2), "cheap": True, "cube_evening": 5, "hold": False,
           "long_accept": 0.3},
     "d": {"name": "D 효율 게이머", "hours": lambda day: 8.0 if day <= 7 else 5.0,
-          "step": 7.5 / 60, "games": 1.0, "knows": ("start",), "payback": True, "long_accept": 1.0},
+          "step": 7.5 / 60, "games": 1.0, "knows": ("start",), "payback": True, "long_accept": 1.0, "pick_today": True},   # v11 C34b 명장 날 = 오늘
     "e": {"name": "E 찍먹", "hours": lambda day: {1: 1.5, 2: 0.0, 3: 1.0}.get(day, 1.0 if (day - 4) % 7 in (0, 2, 4) else 0.0),
           "step": 10 / 60, "games": 0.0, "knows": None, "guided": True, "cheap": True, "hold": False, "days": 7,   # 안내 = 할 일(첫 강화 등) 먼저
           "long_accept": 0.5},
@@ -2710,6 +2715,7 @@ class PersonaPlayer(Player):
         self.lj_left = 0.0    # 의뢰 남은 켜 둔 시간
         self.lj_bonus = 0.0   # 쌓인 배수 몫 (번 돈)
         self.lj_calls = self.lj_acc = self.lj_failed = 0
+        self.lj_call_at = []   # v11 C34b 의뢰 전화가 온 켜 둔 시간 (시골 "새로운 것" 간격용)
         self.lj_paid = self.lj_lost = 0.0
         self.lj_mult = 1.0    # v11 C17 받은 의뢰 배수
         self.lj_extra = 0.0   # "stay": 의뢰를 끝내려고 더 켜 둔 시간 합
@@ -2830,7 +2836,7 @@ class PersonaPlayer(Player):
                     self.lj_by[self.lj_job][1] += 1
                     self.lj_next = None
                 continue
-            if LONG_MODE == "off" or self.stage < 1 or t0.star < b0.long_unlock:
+            if LONG_MODE == "off" or t0.star < b0.long_unlock:   # v11 C34b 시골 +10부터
                 return
             if self.lj_next is None:
                 self.lj_next = self.lj_rng.uniform(*b0.long_every)
@@ -2840,6 +2846,7 @@ class PersonaPlayer(Player):
             if self.lj_next > 1e-12:
                 continue
             self.lj_calls += 1
+            self.lj_call_at.append(self.on_hours - left)   # _earn이 on_hours를 이미 더함 → 이 구간 끝에서 남은 만큼 앞
             self.lj_next = None
             room = self.H - (self.day_on + hours - left)
             jid, jh, jm, _ = self.lj_rng.choices(b0.long_jobs, weights=[j[3] for j in b0.long_jobs])[0]   # v11 C17 LongJob._pick
@@ -2921,6 +2928,9 @@ class PersonaPlayer(Player):
             self._roll(*tp)
             self.cube_today += 1
 
+    def _pick_day(self, weekday):
+        return weekday if self._cfg("pick_today") else super()._pick_day(weekday)
+
     def _enhance(self, day):
         t = self._enhance_target()
         if self._cfg("payback") and t is not None and t.star >= 18 and self._helper_next() is not None:
@@ -2965,11 +2975,12 @@ def persona_rows(ps):
     w1 = [p.found_on - p.ch_first[1][0] for p in ps if p.found_on is not None and 1 in p.ch_first]
     out["rural1"] = (pct(r1, 0.5), pct(r1, 0.1), pct(r1, 0.9), st.median(w1) * 60.0 if w1 else math.nan, pct(w1, 0.9) * 60.0 if w1 else math.nan)
 
-    def rural_gap(p, ranks):   # 시골 안 (창업까지) 새로운 것 사이 가장 긴 간격 (분): 할 일·업그레이드·업적 (첫 3시간 표와 같음) (+ 순위 오름)
+    def rural_gap(p, more):   # 시골 안 (창업까지) 새로운 것 사이 가장 긴 간격 (분): 할 일·업그레이드·업적 (첫 3시간 표와 같음) (+ 순위 오름 (+ 장거리 전화))
         end = p.found_on if p.found_on is not None else p.on_hours
-        ts = sorted([t for t, k, e in p.events if t <= end] + ([t for t in p.rank_ups if t <= end] if ranks else []))
+        extra = (list(p.rank_ups) if more >= 1 else []) + (list(getattr(p, "lj_call_at", [])) if more >= 2 else [])
+        ts = sorted([t for t, k, e in p.events if t <= end] + [t for t in extra if t <= end])
         return max(b2 - a2 for a2, b2 in zip([0.0] + ts, ts + [end])) * 60.0
-    out["rural_gap"] = [(pct(g, 0.5), pct(g, 0.1), pct(g, 0.9)) for g in ([rural_gap(p, False) for p in ps], [rural_gap(p, True) for p in ps])]
+    out["rural_gap"] = [(pct(g, 0.5), pct(g, 0.1), pct(g, 0.9)) for g in ([rural_gap(p, k) for p in ps] for k in range(3))]
     offs = [p.off_share_end if p.off_share_end is not None else p.off_earned / max(p.all_earned, 1.0) for p in ps]
     out["off"] = st.median(offs)
     out["on"] = st.median(p.on_hours / max(p.t_day, 1e-9) for p in ps)   # 하루 평균 켜 둔 시간 (안 켜는 날 포함)
@@ -3038,9 +3049,9 @@ def report_persona(b, key, n, seed, after_end=False):
           f"(엔딩 전에 닿은 {zb * 100:.0f}%) | 엔진 몫 (엔딩 때, 모든 트럭 +0이면 잃는 몫) {r['engine'] * 100:.0f}%")
     m1, lo1, hi1, w50, w90 = r["rural1"]
     print(f"  시골 1위 (v11 C34): {fh(m1)} [{fh(lo1)} ~ {fh(hi1)}] | 1위 → 창업 기다린 켜 둔 시간 중앙값 {w50:.0f}분 (상위 10% {w90:.0f}분)")
-    (g0, g0lo, g0hi), (g1, g1lo, g1hi) = r["rural_gap"]
+    (g0, g0lo, g0hi), (g1, g1lo, g1hi), (g2, g2lo, g2hi) = r["rural_gap"]
     print(f"  시골 안 새로운 것 사이 가장 긴 간격 (할 일·업그레이드·업적): 중앙값 {g0:.0f}분 [{g0lo:.0f} ~ {g0hi:.0f}] | "
-          f"순위 오름까지 넣으면 {g1:.0f}분 [{g1lo:.0f} ~ {g1hi:.0f}]")
+          f"순위 오름까지 넣으면 {g1:.0f}분 [{g1lo:.0f} ~ {g1hi:.0f}] | 장거리 의뢰 전화까지 {g2:.0f}분 [{g2lo:.0f} ~ {g2hi:.0f}]")
     print(f"  가장 긴 살 게 없는 구간 중앙값: 1장 {r['wait'][0]:.0f}분 · 2장 {r['wait'][1]:.0f}분 · 3장 {r['wait'][2]:.0f}분 | 꺼 둔 동안 번 돈 몫 {r['off'] * 100:.0f}% | "
           f"하루 평균 켜 둔 {r['on']:.2f}시간")
     print_long(cfg, r["long"])

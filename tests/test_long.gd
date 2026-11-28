@@ -84,11 +84,13 @@ func test_json_long() -> void:
 		check(not bad.is_ok() and ", ".join(bad.errors).contains(c[1]), "%s 를 못 잡음: %s" % [c[1], bad.errors])
 
 
-## 잠금: 대리점 + 그 트럭 +10 (장거리 의뢰는 내 트럭 = LongJob.unlocked). 터보도 같은 조건. 옛 스위치는 노선에 안 닿음
+## 잠금: 그 트럭 +10 (v11 C34b 시골도. 장거리 의뢰는 내 트럭 = LongJob.unlocked). 터보는 그대로 대리점 + +10. 옛 스위치는 노선에 안 닿음
 func test_lock() -> void:
-	var solo := _game([30], false)
-	check(not Trip.can_long(b, solo, 0) and not LongJob.unlocked(b, solo), "개인 기사 +30인데 장거리가 열림")
-	check(not Setting.unlocked(b, solo, 0, "turbo"), "개인 기사 +30인데 터보가 열림")
+	var solo := _game([10], false)
+	check(Trip.can_long(b, solo, 0) and LongJob.unlocked(b, solo), "v11 C34b 개인 기사(시골) +10이면 의뢰가 열림")
+	check(not Setting.unlocked(b, solo, 0, "turbo"), "개인 기사 +10인데 터보가 열림 (터보는 대리점부터 그대로)")
+	var solo9 := _game([9], false)
+	check(not Trip.can_long(b, solo9, 0) and not LongJob.unlocked(b, solo9), "시골 +9인데 의뢰가 열림")
 	var s := _game([10, 9], true)
 	check_eq([Trip.can_long(b, s, 0), Trip.can_long(b, s, 1), LongJob.unlocked(b, s)], [true, false, true], "대리점: +10 트럭만 장거리, 의뢰 열림")
 	check_eq([Setting.unlocked(b, s, 0, "turbo"), Setting.unlocked(b, s, 1, "turbo")], [true, false], "대리점: +10 트럭만 터보")
@@ -241,15 +243,17 @@ func test_offline() -> void:
 	check_eq([s.truck(0).lap_route, s.long_left, s.long_bonus, s.long_laps], ["long", 3600.0, 0, 0], "이번 바퀴·의뢰 시간 그대로, 배수 몫 없음")
 
 
-## 장거리 열림 알림: 대리점 + 내 트럭이 처음 +10 → 한 번만 (v11 C15: 보조 트럭 +10은 안 엶)
+## 장거리 열림 알림: 내 트럭이 처음 +10 → 한 번만 (v11 C34b 시골에서도. v11 C15: 보조 트럭 +10은 안 엶)
 func test_long_unlocked_event() -> void:
-	var s := _game([10, 5], false)
+	var s := _game([9, 5], true)
 	var rng := _rng(4)
-	Trip.advance(s, b, 0, 1.0, rng)
-	check(not s.take_events().any(func(e): return e["type"] == "long_unlocked"), "개인 기사인데 장거리 열림 알림")
-	s.company_stage = GameState.AGENCY
 	Trip.advance(s, b, 1, 1.0, rng)   # +5 보조 트럭 진행: 아직
-	check(not s.long_unlocked, "+5 트럭 진행에서 열림")
+	Trip.advance(s, b, 0, 1.0, rng)   # 내 트럭 +9: 아직
+	check(not s.long_unlocked and not s.take_events().any(func(e): return e["type"] == "long_unlocked"), "+9에서 열림")
+	var rural := _game([10], false)
+	Trip.advance(rural, b, 0, 1.0, rng)
+	check(rural.long_unlocked and rural.take_events().filter(func(e): return e["type"] == "long_unlocked").size() == 1, "v11 C34b 시골 +10: 열림 알림 한 번")
+	s.truck(0).star = 10
 	Trip.advance(s, b, 0, 1.0, rng)
 	var ev := s.take_events().filter(func(e): return e["type"] == "long_unlocked")
 	check_eq([ev.size(), s.long_unlocked], [1, true], "알림 한 번")
@@ -290,9 +294,9 @@ func test_save() -> void:
 	var gx: GameState = Save.from_dict(dx, b)["state"]
 	check_eq([gx.truck(0).lap_route, gx.long_laps], ["", 0], "+9 내 트럭 장거리 바퀴 → 기본, 음수 → 0")
 	var ds := d.duplicate(true)
-	ds["company_stage"] = 0   # 개인 기사면 장거리 없음
+	ds["company_stage"] = 0   # v11 C34b 개인 기사(시골)여도 내 트럭 +10이면 장거리 바퀴 그대로
 	var gs: GameState = Save.from_dict(ds, b)["state"]
-	check_eq([gs.truck(0).lap_route, Trip.route_id(gs, 0)], ["", "town"], "개인 기사 → 동네")
+	check_eq([gs.truck(0).lap_route, Trip.route_id(gs, 0, b)], ["long", "long"], "개인 기사 +10: 장거리 바퀴 그대로 (v11 C34b)")
 	for bad in [["route", 1], ["lap_route", null]]:
 		var db := d.duplicate(true)
 		db["trucks"][0][bad[0]] = bad[1]
