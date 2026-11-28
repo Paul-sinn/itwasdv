@@ -9,7 +9,7 @@
 ##                   1280x720에 맞게 모자란 금액도 같은 줄, "약 N분 뒤"는 안 붙임: 붙이면 두 줄이 되어 차고가 창 밖),
 ##                   다음 할 일 (끝낸 수 n/25, 이름·설명·진행·보상), 주간 배송 목표 (v6b),
 ##                   창고 확장·야간 배송팀 (지금 값 → 다음 값, 가격, [올리기], 모자란 금액),
-##                   v8a 물류센터 업그레이드 3줄 (이름 Lv N / 5 + [값] / 대리점이면 버튼 대신 "시골에서만 살 수 있어요 (효과는 유지)",
+##                   v8a 물류센터 업그레이드 3줄 (이름 Lv N / 5 + [값], v11 U52 어느 장에서나 그대로,
 ##                   아래 "지금 효과 → 다음 효과". Upgrade.enabled가 거짓이면 숨김)
 ##     [기록] (v8a): 통계·잡옵 도감·업적 (record_tab.gd)
 ##   v8a: [창고·할 일]도 [기록]과 같은 높이의 스크롤 칸 안에 (업그레이드 3줄을 더하면 1280x720에서 창 밖이라).
@@ -65,7 +65,6 @@ var buy_buttons := {}   ## kind → [올리기] 버튼
 var page := Page.QUEST   ## 지금 보이는 탭 (shop.gd가 show_page)
 var record: RecordTab     ## [기록] 칸
 var center_buttons := {}  ## 물류센터 업그레이드 id → [값]
-var center_notes := {}    ## id → 대리점이면 버튼 대신 "시골에서만 살 수 있어요 (효과는 유지)"
 var center_titles := {}   ## id → "배송 구역 확장 Lv.2 / 5"
 var center_values := {}   ## id → "배송 단가 +1% → +2%"
 var _center_rows: Array[Control] = []   ## 업그레이드 줄들 (Upgrade.enabled가 거짓이면 숨김)
@@ -195,10 +194,6 @@ func _ready() -> void:
 		btn.size_flags_horizontal = Control.SIZE_SHRINK_END   # 오른쪽 끝에
 		btn.pressed.connect(func(): center_upgrade_pressed.emit(id))
 		center_buttons[id] = btn
-		center_notes[id] = _label(row, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
-		center_notes[id].size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		center_notes[id].size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		center_notes[id].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		center_values[id] = _label(upgrade_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 		_center_rows.append_array([row, center_values[id]])
 	show_page(page)
@@ -351,15 +346,14 @@ func refresh(b: Balance, s: GameState) -> void:
 		record.refresh(b, s)
 
 
-## 물류센터 업그레이드 줄: 개인 기사면 [값] (못 사면 꺼짐) + "지금 → 다음 효과", 대리점이면 버튼 대신 안내 + 지금 효과만,
-## 다 샀으면 "(최고 단계)". 효과 글은 Upgrade.value(지금)·value_at(다음 레벨) 그대로
+## 물류센터 업그레이드 줄: [값] (못 사면 꺼짐 = Upgrade.can_buy) + "지금 → 다음 효과", 다 샀으면 "(최고 단계)" 버튼 없음.
+## v11 U52: 어느 장(대리점·도시)에서나 그대로 (C29). 효과 글은 Upgrade.value(지금)·value_at(다음 레벨) 그대로
 func _refresh_center(b: Balance, s: GameState) -> void:
 	var on := Upgrade.enabled(b)
 	for c in _center_rows:
 		c.visible = on
 	if not on:
 		return
-	var solo := Company.stage(s) < GameState.AGENCY
 	for id: String in Upgrade.IDS:
 		var lv := Upgrade.level(s, id)
 		var top := Upgrade.max_level(b, id)
@@ -367,17 +361,11 @@ func _refresh_center(b: Balance, s: GameState) -> void:
 		var key := "UPGRADE_" + id.to_upper()
 		var now := _center_value(id, Upgrade.value(b, s, id))
 		center_titles[id].text = tr("UPGRADE_TITLE") % [tr(key), lv, top]
-		var value := now   # 대리점: 지금 효과만 (못 사니 다음은 안 보여 줌)
-		if price <= 0:
-			value = tr("DEPOT_TOP") % now
-		elif solo:
-			value = tr("DEPOT_NEXT") % [now, _center_value(id, Upgrade.value_at(b, id, lv + 1))]
+		var value := tr("DEPOT_TOP") % now if price <= 0 else tr("DEPOT_NEXT") % [now, _center_value(id, Upgrade.value_at(b, id, lv + 1))]
 		center_values[id].text = tr(key + "_VALUE") % value
-		center_buttons[id].visible = solo and price > 0
+		center_buttons[id].visible = price > 0
 		center_buttons[id].text = tr("DEPOT_BUY") % Fmt.money(price)
 		center_buttons[id].disabled = not Upgrade.can_buy(b, s, id)
-		center_notes[id].visible = not solo and price > 0
-		center_notes[id].text = tr("UPGRADE_SOLO_ONLY")
 
 
 ## 효과 수치 한 개 (번역 키 UPGRADE_<ID>_UNIT): 단가 "+1%", 싣는 시간 "−3%", 기본 적재량 "+0.4건" (소수 그대로, Fmt.num)
