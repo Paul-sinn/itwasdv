@@ -462,7 +462,8 @@ var side_stage: SubViewport   ## 옆 화면 그림 캔버스 480x270 (큰 화면
 var side_show: SideShow       ## side_stage 그림을 운전 캔버스에 붙이는 것 (main.gd가 stage에 넣음)
 var truck: Truck              ## 내 트럭 (= trucks[0])
 var trucks: Array[Truck] = []   ## 계산 쪽 트럭 번호 순 (1~ = 보조 트럭). 운전 장면에는 view_truck 하나만 보임
-var view_truck := 0           ## 운전 장면에 보이는 트럭 (작은 창은 늘 0, 큰 화면은 위쪽 트럭 탭)
+var view_truck := 0           ## 운전 장면에 보이는 트럭 (작은 창은 늘 0, 큰 화면은 v11 U63 위쪽 탈것 고르기 main.picker)
+var lap_route := ""           ## v11 U65 돈 버는 노선 (Trip.route_id, main이 set_drive 전에). 옆 화면 땅 빠르기는 이 노선 길이로 (보는 동네는 그림만)
 var long_map := "long"        ## U26 장거리 바퀴 옆 화면 노선 키 (main.gd: 의뢰 중이면 LongJob.job_id → Feel.SIDE_LONG_JOBS. 끝나도 그 바퀴 끝까지 그대로)
 var view := "small"           ## "small" / "drive" / "village" / "shop" (main.gd가 layout으로)
 var origin := Vector2.ZERO    ## 캔버스 (0,0)이 화면 어디에 오나
@@ -479,8 +480,6 @@ var rush_button: TownIcon     ## 전화 아이콘: 급송 벨(+ 남은 시간 �
 var letter_button: TownIcon   ## 편지봉투 + 느낌표 (NPC가 온 날. set_letter)
 var box_button: TownIcon      ## v11 U27 택배 보관함 (상자 수 + 황금·파랑 색 점. set_box). 큰 화면은 늘, 작은 창은 상자가 있을 때만. 늘면 커졌다 돌아옴
 var box_pops := 0             ## U27 상자가 늘어 아이콘이 커졌다 돌아온 수 (확인용)
-var truck_tabs: Array[Button] = []   ## 큰 운전 화면 위쪽 트럭 탭 ("내 트럭 +12", "2호차 +5" …)
-var tab_stars: Array = []     ## v11 U36 탭마다 강화 단계 (main이 set_truck_stars로)
 var notices_shown: Array[String] = []   ## 지금까지 띄운 알림 글자, 띄운 순서대로 (확인용)
 var speed_pops := 0           ## v11 U12: 강화 성공 뒤 운전 화면에서 배수 글자가 튀어 오른 수 (확인용)
 var next_line: NextLine       ## v11 U39 큰 운전 화면 "다음 강화" 줄 (배수 글자 아래, 누르면 main이 정비소 [강화]로). set_next_enhance
@@ -554,8 +553,6 @@ var _fuel_on := false
 var _buff_label: Label         ## v11 U17 큰 운전 화면 "적재량 +20% · 3바퀴 남음" (짐 싣기 보너스가 남았을 때, 기름값 줄 아래)
 var _buff_on := false
 var _fuel_lap := false         ## U11: 이번 짐 싣기는 주유로 시작 (내 트럭 주유 이벤트, 짐 싣기가 끝나면 끔)
-var _tab_row: HBoxContainer
-var _tab_group := ButtonGroup.new()
 var _payouts: Array[Label] = []   ## 떠오르는 중인 "+금액"·"스페어 엔진 +1"들
 var _last_payout: Label   ## 마지막 "+금액" (팁이 오면 그 옆에 "팁!"을 붙임)
 var _dot_style: StyleBoxFlat
@@ -672,8 +669,6 @@ func _ready() -> void:
 	_banner = make_label(Feel.SIDE_BANNER_FONT, Color.WHITE)
 	_banner.visible = false
 	add_child(_banner)
-	_tab_row = HBoxContainer.new()
-	add_child(_tab_row)
 	rush_button = TownIcon.new("phone")
 	rush_button.pressed.connect(func(): (rush_accept_pressed if _ringing else call_pressed).emit())
 	add_child(rush_button)
@@ -709,8 +704,6 @@ func make_side(seed: int) -> void:
 func retranslate() -> void:
 	_speed_label.text = tr("DRIVE_SPEED_HUD") % Road.mult_text(_mult)
 	_bubble.text = tr("DRIVE_REST_BUBBLE")
-	for i in truck_tabs.size():
-		truck_tabs[i].text = _tab_text(i)
 	for i in mini(_notice_queue.size(), _notice_make.size()):   # U11 [QA]: 줄 선·떠 있는 알림도 새 언어로
 		if _notice_make[i] is Callable:
 			_notice_queue[i] = _notice_make[i].call()
@@ -794,8 +787,6 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	var d := Feel.POINT_DOT_SIZE * text_scale
 	point_dot.custom_minimum_size = Vector2(d, d)
 	_dot_style.set_corner_radius_all(int(ceilf(d / 2.0)))
-	for b in truck_tabs:
-		b.add_theme_font_size_override("font_size", maxi(1, int(roundf(Feel.QUEST_FONT_SIZE * text_scale))))
 	_apply_visibility()
 
 	# 왼쪽 위 줄 (마을·가게는 [뒤로] 버튼 줄 아래), 큰 운전 화면은 그 아래 시간당 수입·배수
@@ -816,10 +807,6 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 		_place_speed()
 		_fuel_label.reset_size()
 		_place_left()
-	# 위쪽 가운데 트럭 탭
-	_tab_row.add_theme_constant_override("separation", int(roundf(4.0 * text_scale)))
-	_tab_row.reset_size()
-	_tab_row.position = Vector2(origin.x + (Feel.BIG_CANVAS.x * zoom - _tab_row.size.x) / 2.0, to_view(Feel.DRIVE_HUD_POS).y)
 	_place_bottom()
 	_place_icons()
 	if _speed_pop_truck >= 0 and (kind == "small" or kind == "drive") and view_truck == _speed_pop_truck:   # U12
@@ -877,7 +864,6 @@ func _apply_visibility() -> void:
 	hourly_pop.visible = mult_pop.visible and hourly_pop.text != ""
 	tier_label.visible = _tier_left > 0.0 and (small or drive)   # U46
 	star_tag.visible = small   # U51
-	_tab_row.visible = drive and trucks.size() > 1
 	var icons := small or drive or view == "village"
 	letter_button.visible = _letter and icons
 	rush_button.visible = (_ringing or _calling or _book_alert or (not small and phone_unlocked)) and icons   # 큰 화면은 늘 (전화번호부), U41 첫 전화·명함 뒤부터
@@ -896,7 +882,7 @@ func area() -> Rect2:
 	return Rect2(origin, picture.canvas * zoom)
 
 
-## 트럭 수를 계산 쪽에 맞춤 (보조 트럭을 사면 늘고, F3 처음부터면 줄어듦). 큰 운전 화면 트럭 탭도 같이
+## 트럭 수를 계산 쪽에 맞춤 (보조 트럭을 사면 늘고, F3 처음부터면 줄어듦)
 func set_truck_count(n: int) -> void:
 	if side:   # v11 U3: 보조 트럭을 샀으면 옆 화면 반대 차선으로 가끔
 		side.helpers = n - 1
@@ -910,20 +896,7 @@ func set_truck_count(n: int) -> void:
 	while trucks.size() > maxi(n, 1):
 		trucks.pop_back().queue_free()
 	view_truck = mini(view_truck, trucks.size() - 1)
-	for b in truck_tabs:
-		b.queue_free()
-	truck_tabs.clear()
-	for i in trucks.size():
-		var b := Button.new()
-		b.toggle_mode = true
-		b.button_group = _tab_group
-		b.focus_mode = Control.FOCUS_NONE
-		b.button_pressed = i == view_truck
-		b.pressed.connect(func(): pick_truck(i))
-		_tab_row.add_child(b)
-		truck_tabs.append(b)
-	retranslate()
-	layout(origin, zoom, text_scale, view, _top_px)
+	_place_trucks()
 
 
 ## 운전 장면 (main.gd가 매 프레임, 보이는 트럭 하나): 노선(Trip.route_id)·진짜 배수(Trip.speed_mult)·하는 일(Trip.phase)·
@@ -937,6 +910,7 @@ func set_drive(route: String, mult: float, phase: String, unload_left: float, bo
 	picture.truck_ground = t.ground_rect()   # U14: set_state가 서는 곳을 이 바퀴 바닥 깊이에 놓아서 먼저
 	picture.set_state(route, mult, phase, Road.delivery_stage(unload_left), incident, progress, places, chain)
 	if side:   # v11 옆 화면도 같은 진행도·하는 일로 (U2 배달 문·배달 모습·돌발·연속 배송. 트럭 도형이면 보이는 트럭의 짐칸 색·랩핑)
+		side.lap_route = lap_route
 		side.set_state(long_map if route == "long" else route, mult, progress, places, phase, picture.delivery, incident, chain, clock, fuel)   # U26 지역 맵
 		side.box_color = t.box_color
 		side.wrap = t.wrap
@@ -1132,19 +1106,13 @@ func _lines_alpha() -> float:
 	return 1.0 - _fold_k if view == "drive" else 1.0
 
 
-## U36 트럭 탭 글: "내 트럭 +12" / "2호차 +5" (단계를 모르면 이름만)
-func _tab_text(i: int) -> String:
-	var name := tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)
-	return tr("TRUCK_TAB_STAR") % [name, int(tab_stars[i])] if i < tab_stars.size() else name
-
-
 ## v11 U55 우리 회사 로고 번호 (GameState.logo, main이 매 프레임) → 옆 화면 트럭·보조 트럭·게시판
 func set_logo(n: int) -> void:
 	if side:
 		side.my_logo = n
 
 
-## U36 트럭마다 강화 단계 (main.gd가 매 프레임, 바뀔 때만 글을 고침)
+## U36 트럭마다 강화 단계 (main.gd가 매 프레임): 구간 겹·작은 창 "+N" (v11 U63 위쪽 탈것 고르기 글·색은 main.picker)
 func set_truck_stars(stars: Array) -> void:
 	for i in mini(stars.size(), trucks.size()):   # v11 U46 작은 창 뒷모습 겹, 옆모습은 보는 트럭 (탭·화면이 바뀌어도 매 프레임)
 		trucks[i].tier = Power.tier(stars[i])
@@ -1155,26 +1123,13 @@ func set_truck_stars(stars: Array) -> void:
 		star_tag.text = tag
 		star_tag.add_theme_color_override("font_color", Power.tier_color(Power.tier(int(stars[view_truck]))) if tag != "" else Color.WHITE)
 		_place_star_tag()
-	if stars == tab_stars:
-		return
-	tab_stars = stars.duplicate()
-	for i in truck_tabs.size():
-		truck_tabs[i].text = _tab_text(i)
-		var n := Power.tier(int(stars[i])) if i < stars.size() else 0   # U46 탭 글자 색 = 구간 색
-		for key: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-			if n > 0:
-				truck_tabs[i].add_theme_color_override(key, Power.tier_color(n))
-			else:
-				truck_tabs[i].remove_theme_color_override(key)
 
 
-## 큰 운전 화면 트럭 탭: 그 트럭을 운전 장면에 (작은 창은 늘 본차)
+## 큰 운전 화면에 보일 트럭 (v11 U63 main._pick_vehicle: 위쪽 탈것 고르기·키보드. 작은 창은 늘 본차)
 func pick_truck(i: int) -> void:
 	if side and clampi(i, 0, trucks.size() - 1) != view_truck:   # U15: 다른 트럭 = 그 트럭 노선 조각으로 바로 (물류센터를 기다리지 않음)
 		side.cut()
 	view_truck = clampi(i, 0, trucks.size() - 1)
-	for j in truck_tabs.size():
-		truck_tabs[j].set_pressed_no_signal(j == view_truck)
 	_place_trucks()
 
 

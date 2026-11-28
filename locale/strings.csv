@@ -338,7 +338,6 @@ AGENCY_DONE_DOWNTOWN,대리점 (도시),Agency (Downtown)
 NOTICE_AGENCY,대리점을 차렸어요! 보조 트럭·타이어·휠이 열렸어요,You opened an agency! Extra trucks and tires & wheels are unlocked
 TRUCK_TAB_MINE,내 트럭,My truck
 TRUCK_TAB_HELPER,%d호차,Truck %d
-TRUCK_TAB_STAR,%s +%d,%s +%d
 RETURN_STAFF_TAX,직원 몫 −%s · 세금 −%s,Staff share −%s · tax −%s
 AGENCY_SHORT,%s 모자람,%s short
 BUILDING_OFFICE,사무실,Office
@@ -900,3 +899,6 @@ RADIO_MAP_SUBURB,주택가,Suburb
 RADIO_MAP_DOWNTOWN,도시,City
 RADIO_DIAL,%s · %d번 곡,%s · Song %d
 RADIO_DIAL_AUTO,자동 · %s %d번 곡,Auto · %s song %d
+VEHICLE_STAR,%s +%d,%s +%d
+VEHICLE_READY,강화 가능,Upgrade ready
+VEHICLE_GROUP_TRUCK,트럭,Trucks

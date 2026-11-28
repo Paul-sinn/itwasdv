@@ -552,7 +552,7 @@ func _truck_picker() -> void:
 	m = await _launch()
 	p = m.panel
 	await Walk.open_building(self, m, "car_center")
-	var one_ok: bool = not p._truck_row.is_visible_in_tree()
+	var one_ok: bool = not m.picker.button.is_visible_in_tree()   # v11 U63 위쪽 탈것 고르기
 	await _agency()
 	m.state.money = RICH
 	Company.buy_helper(m.balance, m.state)   # 준비: 2호차 (사는 클릭은 ③)
@@ -561,14 +561,13 @@ func _truck_picker() -> void:
 	for id: String in SHOPS:
 		await Walk.open_building(self, m, id)
 		await _frames(1)
-		shown[id] = p._truck_row.is_visible_in_tree() and p.truck_buttons[1].is_visible_in_tree()
+		shown[id] = m.picker.button.is_visible_in_tree() and m.picker.count() == 2
 	var want := { "car_center": true, "tuning": true, "wrap": true, "depot": false, "office": false }
 	_check(one_ok and shown == want, "1대: 트럭 고르기 없음 %s / 2대: %s (기대 %s)" % [one_ok, shown, want])
 	# 2호차를 고르면 정비소 [강화]가 그 트럭
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	m.state.truck(1).star = 3
-	_click(p.truck_buttons[1].get_global_rect().get_center())
-	await _frames(2)
+	await Walk.pick_vehicle(self, m, 1)
 	_check(p.truck == 1 and p.engine._title.text == tr("GARAGE_TITLE") % 3, "[2호차] → 강화 제목 '%s'" % p.engine._title.text)
 
 
@@ -859,9 +858,7 @@ func _cube_ready() -> void:
 	m.state.money = RICH
 	m.state.truck(0).settings.erase("cargo_box")
 	await Walk.open_tab(self, m, "tuning", "cargo_box")
-	if m.panel._truck_row.is_visible_in_tree():   # ⑨에서 고른 보조 트럭 → 내 트럭
-		_click(m.panel.truck_buttons[0].get_global_rect().get_center())
-		await _frames(2)
+	await Walk.pick_vehicle(self, m, 0)   # ⑨에서 고른 보조 트럭 → 내 트럭 (탈것 고르기가 안 보이면 그대로)
 
 
 func _cube_done() -> void:

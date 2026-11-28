@@ -50,6 +50,8 @@ const Gauge = preload("res://scripts/ui/gauge.gd")   # U46 오라 그림도 art/
 var travel := 0.0        ## 화면 땅 거리 (길 층 칸). 서는 곳마다 문에 맞춘 계획(plan) 위
 var ideal := 0.0         ## U14b 땅 거리 그대로 (진행이 는 만큼 × 구간 길이. 확인 ⑤의 흐름 배수는 이걸로)
 var leg_len := 0.0       ## 구간 하나 이상 땅 길이 (칸. 0 = 아직 상태를 안 받음)
+var lap_route := ""      ## v11 U65 구간 길이(땅 빠르기)를 잡는 노선 = 돈 버는 노선 (Trip.route_id, main → town). 진행도·서는 곳 수가 그 노선 것이라
+                         ## 다른 동네를 볼 때도 초당 흐르는 칸이 같게 (그림 조각만 보는 동네). "" = 그림 노선 그대로
 var mult := 1.0          ## 그리는 배수 (진짜 배수, 움직임 줄이기면 1까지)
 var phase := "drive"     ## 보이는 트럭이 하는 일 (Trip.phase)
 var delivery := 0        ## 배달 모습 0~3 (Road.delivery_stage)
@@ -240,7 +242,8 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 	spray = m >= Feel.SIDE_SPRAY_MULT - 0.0001
 	look = "drive" if cruise > 0.0 or (p == "stop" and spray) else p
 	_ours = mult if look == "drive" else 0.0
-	leg_len = Road.leg_length(Road.map(Feel.SIDE_ROUTE_VILLAGES[route].get("road", route))["lap"] * Feel.SIDE_GROUND_PX, places, mult, m)   # U26 지역은 고속도로 길
+	var road: String = lap_route if lap_route != "" else Feel.SIDE_ROUTE_VILLAGES[route].get("road", route)   # U26 지역은 고속도로 길, U65 돈 버는 노선 길이
+	leg_len = Road.leg_length(Road.map(road)["lap"] * Feel.SIDE_GROUND_PX, places, mult, m)
 	phase = p
 	delivery = d
 	_chain = chain

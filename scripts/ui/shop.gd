@@ -50,7 +50,7 @@ const TABS := { "car_center": ["enhance", "store"], "depot": ["quest", "weekly",
 const TAB_NAMES := { "enhance": "SHOP_TAB_ENHANCE", "store": "SHOP_TAB_STORE", "quest": "SHOP_TAB_QUEST", "weekly": "SHOP_TAB_WEEKLY",
 		"upgrade": "SHOP_TAB_UPGRADE", "driver": "SHOP_TAB_DRIVER", "load": "SHOP_TAB_LOAD", "box": "SHOP_TAB_BOX", "trucks": "SHOP_TAB_TRUCKS", "rank": "SHOP_TAB_RANK", "books": "SHOP_TAB_BOOKS" }
 const GUEST_SHOPS := Village.GUEST_SHOPS   ## 이벤트 NPC → 그날 서 있는 가게
-const TRUCK_SHOPS := ["car_center", "tuning", "wrap"]   ## 트럭 고르기가 나오는 가게
+const TRUCK_SHOPS := ["car_center", "tuning", "wrap"]   ## 탈것 고르기가 나오는 가게 (v11 U63: 위쪽 main.picker, 운전 화면과 같은 버튼)
 
 
 ## 가게 왼쪽 그림 (캔버스 480x270 좌표. 오른쪽 절반은 메뉴 판 뒤 바탕)
@@ -162,8 +162,7 @@ var replay_button: Button      ## U34 정비소 [사장에게 다시 듣기] (�
 var dialog: PanelContainer     ## 왼쪽 아래 대화창 (main.gd가 글자 층에 넣음. 보임은 main._layout: 가게 화면이면 늘)
 var intro := true              ## U9 잡담 중 (메뉴 판 숨김, 그림·대화창 가운데). main이 Enter·Space·클릭에 skip_talk
 var building := "car_center"   ## 지금 가게 (마을 건물 id)
-var truck := 0                 ## 트럭 고르기에서 고른 트럭 (0 = 내 트럭). 강화·세팅·랩핑이 이 트럭에
-var truck_buttons: Array[Button] = []
+var truck := 0                 ## 고른 트럭 (0 = 내 트럭, v11 U63 main._pick_vehicle이 운전 화면과 같이). 강화·세팅·랩핑이 이 트럭에
 var tab_buttons := {}          ## 탭 id → 탭 줄 버튼 (TABS의 id + 튜닝숍 부품 id)
 var home := Vector2.ZERO       ## 흔들림 빼고 판 자리 (main 흔들기가 여기에 더함)
 var board_size := Vector2.ZERO ## 판 크기 (rects()의 board. 내용이 잠깐 넓어져 커져도 refresh가 되돌림)
@@ -176,8 +175,6 @@ var wrap: WrapTab              ## 랩핑샵
 var _last := {}                ## 가게 id → 마지막에 본 탭 id (튜닝숍은 setting.selected)
 var _style: StyleBoxFlat
 var _box: VBoxContainer
-var _truck_row: HBoxContainer
-var _truck_group := ButtonGroup.new()
 var _tab_rows := {}            ## 가게 id → 탭 줄 (탭이 있는 가게만)
 var _header: HBoxContainer
 var _tab_name: Label           ## 지금 탭 이름
@@ -225,8 +222,6 @@ func _ready() -> void:
 	_box = VBoxContainer.new()
 	add_child(_box)
 
-	_truck_row = HBoxContainer.new()
-	_box.add_child(_truck_row)
 	# 탭 줄 (가게마다 한 줄). 튜닝숍 줄의 부품 버튼은 처음 refresh 때 (부품 id가 balance에 있어서)
 	for id: String in TABS.keys() + ["tuning"]:
 		var row := HFlowContainer.new()
@@ -297,8 +292,6 @@ func _ready() -> void:
 func retranslate() -> void:
 	for id: String in tab_buttons:
 		tab_buttons[id].text = _tab_text(id)
-	for i in truck_buttons.size():
-		truck_buttons[i].text = _truck_tab_name(i)
 	_npc_name.text = tr(NPC_NAMES[building])
 	_talk.text = _line(_talk_key)[0]
 	skip_button.text = tr("SHOP_INTRO_SKIP")
@@ -307,11 +300,6 @@ func retranslate() -> void:
 
 func _tab_text(id: String) -> String:
 	return tr(TAB_NAMES[id]) if TAB_NAMES.has(id) else setting.part_name(id)
-
-
-## 트럭 탭 이름: "내 트럭" / "2호차"
-func _truck_tab_name(i: int) -> String:
-	return tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)
 
 
 ## 크기 배수 (1 = v0 패널). 글자, 여백, 간격을 같이 키운다
@@ -324,7 +312,6 @@ func set_ui_scale(s: float) -> void:
 	_dialog_style.set_corner_radius_all(int(roundf(Feel.PANEL_RADIUS * s)))
 	_dialog_style.set_border_width_all(_px(Feel.PANEL_BORDER))
 	_box.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP * s)))
-	_truck_row.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
 	for row: HFlowContainer in _tab_rows.values():
 		row.add_theme_constant_override("h_separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
 		row.add_theme_constant_override("v_separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
@@ -508,8 +495,6 @@ func pick_truck(i: int) -> void:
 	truck = i
 	setting.truck = i
 	clear_result()
-	for j in truck_buttons.size():
-		truck_buttons[j].set_pressed_no_signal(j == i)
 
 
 func _show_parts() -> void:
@@ -628,22 +613,13 @@ func _add_tab(row: Container, id: String, group: ButtonGroup) -> Button:
 	return btn
 
 
-## 트럭 고르기: 계산 쪽 트럭 수만큼 (모자라면 만들고, F3 처음부터로 줄면 숨김). 1대거나 트럭과 상관없는 탭이면 줄째 숨김
+## 고른 트럭이 없어지면 (F3 처음부터) 내 트럭. 고르는 버튼은 v11 U63 위쪽 main.picker
 func _refresh_trucks(s: GameState) -> void:
 	if truck >= s.trucks.size():
 		pick_truck(0)
-	while truck_buttons.size() < s.trucks.size():
-		var i := truck_buttons.size()
-		var tb := _toggle(_truck_row, _truck_tab_name(i), _truck_group)
-		tb.pressed.connect(func(): pick_truck(i))
-		tb.set_pressed_no_signal(i == truck)
-		truck_buttons.append(tb)
-	for i in truck_buttons.size():
-		truck_buttons[i].visible = i < s.trucks.size()
-	_truck_row.visible = building in TRUCK_SHOPS and s.trucks.size() > 1
 
 
-## 한 줄에서 하나만 눌린 채로 있는 버튼 (탭 줄, 트럭 고르기)
+## 한 줄에서 하나만 눌린 채로 있는 버튼 (탭 줄)
 func _toggle(parent: Node, text: String, group: ButtonGroup) -> Button:
 	var b := Button.new()
 	b.text = text

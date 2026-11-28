@@ -63,7 +63,7 @@ func _run() -> void:
 	await _guide()
 	_report("⑤ 처음 안내가 '다음 강화' 줄을 가리키면 접혀 있어도 펼침 (저장값 그대로) → 안내가 끝나면 다시 접힘")
 	await _overlap()
-	_report("⑥ 펼침·접힘 × ko·en, 두 트럭 탭·알림이 있을 때 판이 다른 글·아이콘·탭과 안 겹치고 캔버스 안, U60 접힌 알약 너비 ≤ 펼친 판 너비")
+	_report("⑥ 펼침·접힘 × ko·en, 두 트럭 (위쪽 탈것 고르기)·알림이 있을 때 판이 다른 글·아이콘·탈것 고르기와 안 겹치고 캔버스 안, U60 접힌 알약 너비 ≤ 펼친 판 너비")
 
 	Engine.time_scale = 1.0
 	Save.delete_file(TEST_SAVE)
@@ -286,7 +286,7 @@ func _overlap() -> void:
 	var t = m.town
 	var s = m.state
 	s.money = 1000000000000
-	s.company_stage = GameState.AGENCY   # 위 가운데 트럭 탭이 보이게 2호차 (준비로만)
+	s.company_stage = GameState.AGENCY   # 위 가운데 탈것 고르기 (v11 U63)가 보이게 2호차 (준비로만)
 	_check(Company.buy_helper(m.balance, s), "2호차를 못 들임")
 	s.money = 123456789
 	await _frames(3)
@@ -315,14 +315,14 @@ func _pill_widths(widths: Dictionary, star: int) -> void:
 			await _frames(3)
 			var p := _plate()
 			var bad := []
-			for x in [["트럭 탭", t._tab_row], ["알림", t._notice], ["편지", t.letter_button], ["전화", t.rush_button], ["보관함", t.box_button], ["다음 할 일", t._quest_label],
+			for x in [["탈것 고르기", m.picker.button], ["알림", t._notice], ["편지", t.letter_button], ["전화", t.rush_button], ["보관함", t.box_button], ["다음 할 일", t._quest_label],
 					["[마을로 가기]", m.to_village_button], ["[지도]", m.map_button], ["[설정]", m.settings_button], ["[작게]", m.small_button]]:
 				if x[1].is_visible_in_tree() and p.intersects(x[1].get_global_rect()):
 					bad.append("%s %s" % [x[0], x[1].get_global_rect()])
 			for c: Control in [t._fold_mult, t.fold_button, t._hud]:
 				if c.is_visible_in_tree() and not p.encloses(c.get_global_rect()):
 					bad.append("판 밖 %s" % c.get_global_rect())
-			_check(bad.is_empty() and m.canvas_rect.encloses(p) and t._tab_row.is_visible_in_tree(), "%s %s 판 %s: %s (탭 %s)" % [loc, "접힘" if fold else "펼침", p, bad, t._tab_row.is_visible_in_tree()])
+			_check(bad.is_empty() and m.canvas_rect.encloses(p) and m.picker.button.is_visible_in_tree(), "%s %s 판 %s: %s (탈것 고르기 %s)" % [loc, "접힘" if fold else "펼침", p, bad, m.picker.button.is_visible_in_tree()])
 			widths[[loc, star, fold]] = p.size.x
 			print("    %s +%d %s 판 %s" % [loc, star, "접힘" if fold else "펼침", p.size])
 
