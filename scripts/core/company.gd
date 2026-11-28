@@ -1,11 +1,11 @@
 ## 회사 (v7a): 대리점 창업, 보조 트럭 사기, 세금 비율, 순위표, 오늘 집계.
-## v11 C9 장 (json company.chapters[k] = k+1장, k = company_stage): 1장 시골(라이벌 없음) → 창업 → 2장 주택가 → 그 장 1위 → [도시 진출](advance) →
+## v11 C9 장 (json company.chapters[k] = k+1장, k = company_stage): 1장 시골 → 시골 1위 (v11 C34) → 창업 → 2장 주택가 → 그 장 1위 → [도시 진출](advance) →
 ##   3장 도시 → 도시 1위 = 출시 엔딩. 장마다 기본 노선(Trip.route_id)·라이벌·보조 트럭 수·세율(tax_rates[company_stage]).
 ## v9 라이벌 성장: 라이벌 매출 = 지금 장 rivals(다 자란 값) ÷ (1 + rival_growth)^(남은 주), 남은 주 = max(0, rival_growth_weeks − 그 장 시작 뒤 지난 주)
 ##   (장을 시작한 주에 낮게 시작해 매주 자라고 rival_growth_weeks주 뒤 json 값에서 멈춤. rival_sales. 순위·1위 판정도 이 값).
-##   장 시작 주 = state.chapter_week (found·advance가 지금 주로, 모르는 옛 저장은 Master.tick이 그 주로). 지금 주 = state.weekly_week (Master.tick이 채움)
+##   장 시작 주 = state.chapter_week (found·advance가 지금 주로, 1장(새 게임)·모르는 옛 저장은 Master.tick이 그 주로). 지금 주 = state.weekly_week (Master.tick이 채움)
 ## v9b 오르락내리락: 다 자란 뒤(남은 주 0)에는 라이벌 k마다 × (1 + _wobble(주, k)), ±rival_wobble[최소~최대]. 저장 없이 (주 번호, 라이벌 번호)로
-##   정해짐 (같은 주에는 늘 같은 값, 부호 반반이라 평균은 다 자란 값). 자라는 동안·대리점 전은 안 흔들림.
+##   정해짐 (같은 주에는 늘 같은 값, 부호 반반이라 평균은 다 자란 값). 자라는 동안은 안 흔들림.
 ##   tools/tune_sim.py rival_wobble이 같은 식 (정수 계산이 같아야 함)
 ## 화면 없이 돌아가는 계산 코드. (scripts/core 규칙) 굴리기 없음 (오르락내리락은 주 번호로 정해지는 값이라 난수 안 씀).
 ## 배송마다 직원 몫·세금을 떼는 것과 오늘 집계에 더하는 것은 trip.gd (_split), 날짜가 바뀌면 0으로는 master.gd tick.
@@ -51,7 +51,7 @@ static func chapter_id(b: Balance, state: GameState) -> String:
 	return _chapter(b, state)["id"]
 
 
-## v11 C9 지금 장 라이벌의 번역 키 (rival_sales와 같은 순서, json chapters[k].rival_names). 1장은 빈 목록
+## v11 C9 지금 장 라이벌의 번역 키 (rival_sales와 같은 순서, json chapters[k].rival_names). 1장 시골은 RIVAL_0~9 (v11 C34)
 static func rival_names(b: Balance, state: GameState) -> Array:
 	return Array(_chapter(b, state)["rival_names"])
 
@@ -70,18 +70,31 @@ static func agency_price(b: Balance) -> int:
 	return b.agency_price
 
 
-## 개인 기사이고 창업할 돈이 있나
+## 개인 기사이고 시골 1위를 한 적 있고 (v11 C34) 창업할 돈이 있나 (= found_lock이 "")
 static func can_found(b: Balance, state: GameState) -> bool:
-	return state.company_stage == GameState.SOLO and state.money >= b.agency_price
+	return found_lock(b, state) == ""
 
 
-## 돈을 내고 대리점으로 (= 2장 시작). 알림 { "type": "agency_founded" }. 못 하면 아무것도 안 하고 false
+## v11 C34 [대리점 창업]을 못 하는 까닭: "" 할 수 있음 / "founded" 이미 창업함 (대리점 뒤) / "rank1" 시골 1위를 한 적 없음 (먼저 봄) /
+## "money" 1위는 했는데 돈이 agency_price보다 모자람. 1위 판정은 처음 1위 순간 기록(chapter_firsts[1])이라 그 뒤 순위가 밀려도 창업 가능.
+## 장거리 의뢰 중은 까닭에 안 넣음 (v11 C34b, advance와 같음): 누를 수는 있고 found가 막음 → 화면은 LongJob.blocks_advance면 경고 → fail("leave") → found
+static func found_lock(b: Balance, state: GameState) -> String:
+	if state.company_stage != GameState.SOLO:
+		return "founded"
+	if not state.chapter_firsts.has(GameState.SOLO + 1):
+		return "rank1"
+	return "" if state.money >= b.agency_price else "money"
+
+
+## 돈을 내고 대리점으로 (= 2장 시작). 알림 { "type": "agency_founded" }. 못 하면 아무것도 안 하고 false.
+## v11 C34b: 장거리 의뢰 중(state.long_left > 0 = LongJob.blocks_advance)이면 못 함 (advance와 같음) → 화면이 LongJob.fail("leave") 먼저
 static func found(b: Balance, state: GameState) -> bool:
-	if not can_found(b, state):
+	if not can_found(b, state) or state.long_left > 0.0:
 		return false
 	state.money -= b.agency_price
 	state.company_stage = GameState.AGENCY
 	state.chapter_week = state.weekly_week   # tick 전이라 −1이면 다음 Master.tick이 그 주로
+	state.rank_best = -1   # v11 C35 새 장: 다음 check_rank_up이 지금 순위로
 	_reset_view_maps(state)   # v11 C19 새 동네를 열면 보는 동네도 새 동네로 (C25 트럭마다)
 	state.add_event({ "type": "agency_founded" })
 	return true
@@ -100,6 +113,7 @@ static func advance(b: Balance, state: GameState) -> bool:
 		return false
 	state.company_stage += 1
 	state.chapter_week = state.weekly_week
+	state.rank_best = -1   # v11 C35 새 장
 	_reset_view_maps(state)
 	state.add_event({ "type": "chapter_advance", "chapter": chapter(state) })
 	return true
@@ -161,15 +175,15 @@ static func hourly_net(b: Balance, state: GameState) -> float:
 	return sum
 
 
-## 순위표 라이벌 시간당 매출 (지금 장 json rivals 순서 = 오름차순). json 값 ÷ (1 + rival_growth)^max(0, rival_growth_weeks − 그 장 시작 뒤 지난 주)
+## 순위표 라이벌 시간당 매출 (지금 장 json rivals 순서 = 오름차순, 1장 시골 포함 v11 C34). json 값 ÷ (1 + rival_growth)^max(0, rival_growth_weeks − 그 장 시작 뒤 지난 주)
 ## (장을 시작한 주부터 매주 × (1 + rival_growth), 꺼둔 주 포함, rival_growth_weeks주 뒤 json 값에서 멈춤).
 ## 다 자란 뒤에는 × (1 + _wobble(지금 주, k)) (v9b). 오르락내리락해도 오름차순은 그대로 (balance.gd가 라이벌 간격을 검사).
-## 1장은 빈 목록 (v11 C9). 장 시작 주를 모르면 json 그대로. 시계가 시작 주보다 앞이면 시작한 주 값
+## 장 시작 주를 모르면 (tick 전) json 그대로. 시계가 시작 주보다 앞이면 시작한 주 값
 static func rival_sales(b: Balance, state: GameState) -> PackedFloat64Array:
 	var rivals: PackedFloat64Array = _chapter(b, state)["rivals"]
 	var left := 0
 	var grown := false
-	if state.company_stage >= GameState.AGENCY and state.chapter_week >= 0:
+	if state.chapter_week >= 0:
 		left = maxi(0, b.rival_growth_weeks - maxi(0, state.weekly_week - state.chapter_week))
 		grown = left == 0
 	var mult := pow(1.0 + b.rival_growth, -left)
@@ -191,10 +205,8 @@ static func _wobble(b: Balance, week: int, k: int) -> float:
 	return -size if u < 0.5 else size
 
 
-## 순위 1~(지금 장 라이벌 수 + 1). 나보다 매출이 큰 라이벌 수 + 1 (같으면 내가 앞). 대리점 전(1장)이면 0. 라이벌은 자란 값 (rival_sales)
+## 순위 1~(지금 장 라이벌 수 + 1). 나보다 매출이 큰 라이벌 수 + 1 (같으면 내가 앞). 1장 시골도 (v11 C34, 시골 라이벌 10곳 → 1~11위). 라이벌은 자란 값 (rival_sales)
 static func rank(b: Balance, state: GameState) -> int:
-	if state.company_stage < GameState.AGENCY:
-		return 0
 	var mine := hourly_sales(b, state)
 	var ahead := 0
 	for r in rival_sales(b, state):
@@ -203,15 +215,45 @@ static func rank(b: Balance, state: GameState) -> int:
 	return ahead + 1
 
 
-## 바로 위 순위까지 모자란 시간당 매출 (자란 라이벌 기준). 1위거나 대리점 전이면 0
+## 바로 위 순위까지 모자란 시간당 매출 (자란 라이벌 기준, 1장 시골도). 1위면 0
 static func next_gap(b: Balance, state: GameState) -> float:
-	if state.company_stage < GameState.AGENCY:
-		return 0.0
 	var mine := hourly_sales(b, state)
 	for r in rival_sales(b, state):   # 오름차순 (balance.gd가 검사, 같은 배수라 그대로)
 		if r > mine:
 			return r - mine
 	return 0.0
+
+
+## v11 C35 지금 장에서 순위 r에 처음 오르면 받을 보상 (원, 버림): 그 순위에 있던 라이벌 (= 넘어설 라이벌, rival_sales[라이벌 수 − r], 지금 자란 값)의
+## 시간당 매출 × b.rank_reward_hours (1위는 rank_reward_top_hours). 이 장에서 이미 오른 순위(r ≥ rank_best)·없는 순위·json 숫자 전이면 0.
+## 화면: 순위표 줄마다 "넘으면 +$…" = rank_reward(b, state, 그 줄 순위)
+static func rank_reward(b: Balance, state: GameState, r: int) -> int:
+	var sales := rival_sales(b, state)
+	var n := sales.size()
+	if r < 1 or r > n or (state.rank_best >= 1 and r >= state.rank_best):
+		return 0
+	return floori(sales[n - r] * (b.rank_reward_top_hours if r == 1 else b.rank_reward_hours))
+
+
+## v11 C35 바로 위 순위에 오르면 받을 보상 (미리 보기). 1위거나 이미 받은 순위면 0
+static func next_rank_reward(b: Balance, state: GameState) -> int:
+	return rank_reward(b, state, rank(b, state) - 1)
+
+
+## v11 C35 순위가 이 장에서 처음 오르면 오른 칸마다 보상 (rank_reward)을 돈에 더하고 알림 { "type": "rank_up", "chapter", "rank", "money" }.
+## rank_best가 모름(−1)이면 지금 순위로만 적음 (보상 없음: 새 장·옛 저장). 같은 순위를 다시 밟아도 또 안 줌. Trip.advance가 check_first 뒤에 부름
+static func check_rank_up(state: GameState, b: Balance) -> void:
+	var r := rank(b, state)
+	if state.rank_best < 1:
+		state.rank_best = r
+		return
+	if r >= state.rank_best:
+		return
+	for to in range(state.rank_best - 1, r - 1, -1):
+		var money := rank_reward(b, state, to)
+		state.money += money
+		state.add_event({ "type": "rank_up", "chapter": chapter(state), "rank": to, "money": money })
+	state.rank_best = r
 
 
 ## 오늘(현지 날짜) 집계 { "sales": 번 돈, "staff": 직원 몫, "tax": 세금, "profit": 순이익 = 내 돈으로 들어온 것,
@@ -223,7 +265,7 @@ static func today(state: GameState) -> Dictionary:
 
 ## 지금 장에서 처음 1위가 되면 알림 { "type": "chapter_first", "chapter": 장 } 한 번 + 그 순간 날·내 매출·가장 큰 라이벌 매출을
 ## state.chapter_firsts[장] = { "day", "sales", "rival" }에 (축하·엔딩 화면이 나중에 다시 봐도 같은 값). Trip.advance가 부를 때마다 부름.
-## 1장은 라이벌이 없어 없음. 어느 장이든 처음 1위면 { "type": "rank_first" }도 한 번 (rank_first_done 저장: 업적 "1위", 옛 화면 알림)
+## 1장 시골 1위도 (v11 C34: chapter_firsts[1] = 창업 조건). 어느 장이든 처음 1위면 { "type": "rank_first" }도 한 번 (rank_first_done 저장: 업적 "1위", 옛 화면 알림)
 static func check_first(state: GameState, b: Balance) -> void:
 	var k := chapter(state)
 	if state.chapter_firsts.has(k) or rank(b, state) != 1:
@@ -250,13 +292,14 @@ static func ending(state: GameState, b: Balance) -> Dictionary:
 
 
 ## v11 C19 지도 씰 목록 (MAP_IDS 순서): [ { "id", "unlocked": 열었나 (그 장까지 왔나), "current": 돈 버는 동네, "viewing": 보는 동네 (그림),
-##   "need": 안 연 곳의 여는 조건 { "kind": "agency" (have 내 돈, target 창업 값) | "rank1" (have 지금 주택가 순위·대리점 전 0, target 1) }, 연 곳은 {} } ]
+##   "need": 안 연 곳의 여는 조건 { "kind": "agency" (have 내 돈, target 창업 값: 시골 1위 뒤) | "rank1" (have 바로 앞 장의 지금 순위 = 그 장에 있을 때, 아니면 0, target 1:
+##   주택가 = 시골 1위 전 v11 C34, 도시 = 주택가 1위 전) }, 연 곳은 {} } ]
 static func map_list(state: GameState, b: Balance) -> Array:
 	var out := []
 	for k in MAP_IDS.size():
 		var need := {}
 		if k > state.company_stage:
-			need = { "kind": "agency", "have": state.money, "target": b.agency_price } if k == 1 					else { "kind": "rank1", "have": rank(b, state) if state.company_stage == k - 1 else 0, "target": 1 }
+			need = { "kind": "agency", "have": state.money, "target": b.agency_price } if k == 1 and state.chapter_firsts.has(k) 					else { "kind": "rank1", "have": rank(b, state) if state.company_stage == k - 1 else 0, "target": 1 }
 		out.append({ "id": MAP_IDS[k], "unlocked": k <= state.company_stage, "current": k == state.company_stage,
 				"viewing": MAP_IDS[k] == view_map(state), "need": need })
 	return out

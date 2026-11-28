@@ -271,6 +271,7 @@ func test_rival_wobble() -> void:
 	var s := GameState.new_game()
 	s.money = 10 ** 15
 	Master.tick(s, b, MON_1116 + 60, _rng(9))
+	rural_first(s)   # v11 C34 창업 조건
 	check(Company.found(b, s), "창업")
 	var w0 := s.chapter_week
 	for k in b.rival_growth_weeks:   # 자라는 동안: 흔들림 없음
@@ -325,6 +326,7 @@ func test_rank_first_stays() -> void:
 	var s := GameState.new_game()
 	s.money = 10 ** 15
 	Master.tick(s, b, MON_1116 + 60, _rng(10))
+	rural_first(s)
 	Company.found(b, s)
 	var mine := Company.hourly_sales(b, s)
 	var bt := _with(func(x):

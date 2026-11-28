@@ -30,15 +30,20 @@ func test_quest_kind() -> void:
 	check(Balance.from_dict(d).errors.size() == 1, "map_open 목표 2는 막음")
 
 
-## 새 게임 지도: 시골만 열림 (돈 버는 곳·보는 곳), 주택가 = 창업 (내 돈 / 창업 값), 도시 = 주택가 1위 (대리점 전이면 순위 0)
+## 새 게임 지도: 시골만 열림 (돈 버는 곳·보는 곳), 주택가 = 시골 1위 (지금 시골 순위, v11 C34) → 1위 뒤 창업 (내 돈 / 창업 값),
+## 도시 = 주택가 1위 (대리점 전이면 순위 0)
 func test_list() -> void:
 	var s := GameState.new_game()
 	s.money = 1234
+	var rk := Company.rank(b, s)
+	check_eq(rk, b.chapters[0]["rivals"].size() + 1, "새 게임 +0: 시골 꼴찌")
 	check_eq(Company.map_list(s, b), [
 		{ "id": "rural", "unlocked": true, "current": true, "viewing": true, "need": {} },
-		{ "id": "suburb", "unlocked": false, "current": false, "viewing": false, "need": { "kind": "agency", "have": 1234, "target": b.agency_price } },
+		{ "id": "suburb", "unlocked": false, "current": false, "viewing": false, "need": { "kind": "rank1", "have": rk, "target": 1 } },
 		{ "id": "downtown", "unlocked": false, "current": false, "viewing": false, "need": { "kind": "rank1", "have": 0, "target": 1 } },
 	], "새 게임")
+	rural_first(s)
+	check_eq(Company.map_list(s, b)[1]["need"], { "kind": "agency", "have": 1234, "target": b.agency_price }, "시골 1위 뒤 주택가 = 창업 값")
 	check(not Company.set_view_map(s, "suburb"), "안 연 주택가로는 못 감")
 	check(not Company.set_view_map(s, "moon"), "모르는 id")
 	check_eq([Company.view_map(s), s.view_map], ["rural", ""], "그대로")
@@ -50,6 +55,7 @@ func test_view() -> void:
 	var s := GameState.new_game()
 	s.truck(0).star = 15
 	s.money = b.agency_price
+	rural_first(s)
 	check(Company.found(b, s), "창업")
 	check_eq(Company.view_map(s), "suburb", "창업하면 주택가로")
 	var net := Company.hourly_net(b, s)
