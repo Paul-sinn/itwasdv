@@ -195,7 +195,7 @@ var rival_growth: float                   ## 장을 시작한 주부터 라이�
 var rival_growth_weeks: int               ## 장 시작 뒤 이 주 수만큼 자라고 rivals 값에서 멈춤 (시작한 주 = rivals ÷ (1 + rival_growth)^이것, v9 C4)
 var rival_wobble: PackedFloat64Array      ## [최소, 최대]: 다 자란 뒤 매주 라이벌마다 ± 이 사이 (v9b. 평균은 다 자란 값 그대로, Company.rival_sales)
 ## v11 C35 순위 보상: 장마다 처음 그 순위에 오르면 그 순위에 있던 라이벌 시간당 매출 × 이 시간 (Company.rank_reward). 1위는 top.
-## json company.rank_reward_hours·rank_reward_top_hours. 없으면 0 = 보상 없음 (숫자는 사용자 허락 뒤에 json에)
+## json company.rank_reward_hours·rank_reward_top_hours. 없으면 0 = 보상 없음 (v11 C36 json 0.5시간 · 1위 2시간, 사용자 허락 2026-11-28)
 var rank_reward_hours: float = 0.0
 var rank_reward_top_hours: float = 0.0
 

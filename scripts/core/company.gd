@@ -225,7 +225,7 @@ static func next_gap(b: Balance, state: GameState) -> float:
 
 
 ## v11 C35 지금 장에서 순위 r에 처음 오르면 받을 보상 (원, 버림): 그 순위에 있던 라이벌 (= 넘어설 라이벌, rival_sales[라이벌 수 − r], 지금 자란 값)의
-## 시간당 매출 × b.rank_reward_hours (1위는 rank_reward_top_hours). 이 장에서 이미 오른 순위(r ≥ rank_best)·없는 순위·json 숫자 전이면 0.
+## 시간당 매출 × b.rank_reward_hours (1위는 rank_reward_top_hours). 이 장에서 이미 오른 순위(r ≥ rank_best)·없는 순위·json 칸이 없으면 0.
 ## 화면: 순위표 줄마다 "넘으면 +$…" = rank_reward(b, state, 그 줄 순위)
 static func rank_reward(b: Balance, state: GameState, r: int) -> int:
 	var sales := rival_sales(b, state)

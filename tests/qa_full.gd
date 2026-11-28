@@ -848,9 +848,7 @@ func _open_setting(i: int, part: String) -> void:
 func _pick_truck(i: int) -> void:
 	if m.panel.truck == i:
 		return
-	if i < m.panel.truck_buttons.size() and m.panel.truck_buttons[i].is_visible_in_tree():
-		Walk.click(self, m.panel.truck_buttons[i].get_global_rect().get_center())
-		await Walk.frames(self, 2)
+	await Walk.pick_vehicle(self, m, i)   # v11 U63 가게 트럭 줄 → 위쪽 탈것 버튼
 	if m.panel.truck != i:
 		_block("화면", "트럭 고르기에서 %d번 트럭을 못 고름" % i)
 

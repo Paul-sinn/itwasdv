@@ -71,13 +71,13 @@ func test_json_matches_spec() -> void:
 	check_eq(b.helper_prices, PackedInt64Array([350000000, 600000000, 900000000, 1300000000]), "보조 트럭 3.5억·6억·9억·13억 (v11 C9 안 D: 2장 1대, 3장 4대까지)")
 	check_eq(b.chapters.map(func(c): return [c["id"], c["stage"], c["route"], c["helpers"], c["rivals"].size()]),
 			[["rural", 0, "town", 0, 10], ["suburb", 1, "city", 1, 5], ["downtown", 2, "downtown", 4, 8]], "장 3개 (v11 C9 안 D, v11 C34 시골 라이벌 10곳)")
-	check_eq(b.chapters[0]["rivals"], PackedFloat64Array([1600000, 2270000, 2530000, 2700000, 2870000, 3080000, 3350000, 3670000, 3860000, 4640000]),
-			"시골 라이벌 10곳 (v11 C34: A 켜 둔 1.5~17.5시간 매출에 맞춤, 1위 = 464만)")
+	check_eq(b.chapters[0]["rivals"], PackedFloat64Array([1700000, 2410000, 2680000, 2860000, 3040000, 3260000, 3550000, 3890000, 4090000, 4920000]),
+			"시골 라이벌 10곳 (v11 C34: A 켜 둔 1.5~17.5시간 매출에 맞춤, v11 C36 순위 보상만큼 × 1.06: 1위 = 492만)")
 	check_eq(b.chapters[0]["rival_names"], PackedStringArray(range(10).map(func(k): return "RIVAL_%d" % k)), "시골 라이벌 이름 = 게시판 RIVAL_0~9")
 	check_eq(b.chapters[1]["rivals"], PackedFloat64Array([24430000, 32920000, 39410000, 46380000, 54360000]),
 			"주택가 라이벌 5곳 (v11 C34: 0.54 값 × 0.95, 만 원 단위)")
-	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([72030000, 81290000, 90550000, 99810000, 109070000, 117310000, 124510000, 131710000]),
-			"도시 라이벌 8곳 (v11 C34: 0.54 값 × 0.98, 만 원 단위)")
+	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([75630000, 85350000, 95080000, 104800000, 114520000, 123180000, 130740000, 138300000]),
+			"도시 라이벌 8곳 (v11 C34: 0.54 값 × 0.98, v11 C36 × 1.05, 만 원 단위)")
 	check_eq([b.chapters[0]["rival_trucks"], b.chapters[1]["rival_trucks"], b.chapters[2]["rival_trucks"]],
 			[PackedInt64Array([1, 1, 1, 1, 1, 1, 1, 1, 2, 2]), PackedInt64Array([1, 1, 1, 2, 2]), PackedInt64Array([1, 2, 2, 2, 3, 3, 4, 4])], "라이벌 트럭 수")
 	check_eq(b.routes["downtown"]["price_mult"], 1.5, "도시 노선 단가 ×1.5 (주택가 ×1.2)")
@@ -718,10 +718,10 @@ func test_chapters() -> void:
 			"마지막 장: 더 못 넘어감, 엔딩")
 
 
-## ⑰ v11 C35 순위 보상: json에 숫자가 없으면 0 (알림은 감). 숫자가 있으면 이 장에서 처음 오른 순위마다 넘어선 라이벌 시간당 매출 × 시간 (1위는 top),
+## ⑰ v11 C35 순위 보상 (v11 C36 json 0.5시간 · 1위 2시간): 숫자가 없으면 0 (알림은 감). 숫자가 있으면 이 장에서 처음 오른 순위마다 넘어선 라이벌 시간당 매출 × 시간 (1위는 top),
 ## 한 번에 여러 칸이면 칸마다, 다시 밟으면 안 줌, 처음(모름 −1)은 적기만, 장이 바뀌면 다시 모름, 미리 보기, 저장 왕복·옛 저장·틀린 값
 func test_rank_reward() -> void:
-	check_eq([b.rank_reward_hours, b.rank_reward_top_hours], [0.0, 0.0], "진짜 json: 숫자 없음 = 보상 0 (사용자 허락 전)")
+	check_eq([b.rank_reward_hours, b.rank_reward_top_hours], [0.5, 2.0], "진짜 json: 0.5시간 · 1위 2시간 (v11 C36 사용자 허락 2026-11-28, 후보 가)")
 	var s := _game([0], false)
 	var at := func(star: int) -> float:
 		s.truck(0).star = star
@@ -783,10 +783,20 @@ func test_rank_reward() -> void:
 	var last: int = b.chapters[0]["rivals"].size() + 1
 	real.rank_best = last
 	real.money = 0
+	var rs := Company.rival_sales(b, real)
+	var want := range(last - 1, 0, -1).map(func(to): return floori(rs[rs.size() - to] * (2.0 if to == 1 else 0.5)))
 	Company.check_rank_up(real, b)
 	var real_ev := _events(real, "rank_up")
-	check(real.rank_best == 1 and real_ev.size() == last - 1 and real_ev.all(func(e): return e["money"] == 0) and real.money == 0,
-			"진짜 json (숫자 없음): +30이 꼴찌에서 1위로 → 알림은 칸마다, 돈은 0")
+	check_eq([real.rank_best, real_ev.map(func(e): return e["money"]), real.money], [1, want, want.reduce(func(a, x): return a + x, 0)],
+			"진짜 json: +30이 꼴찌에서 1위로 → 칸마다 넘어선 라이벌 × 0.5시간, 1위 × 2시간")
+	var zero := real_balance_dict()
+	zero["company"].erase("rank_reward_hours")
+	zero["company"].erase("rank_reward_top_hours")
+	var bz: Balance = Balance.from_dict(zero)
+	var rz := _game([30], false)
+	rz.rank_best = last
+	Company.check_rank_up(rz, bz)
+	check(bz.is_ok() and rz.money == 0 and _events(rz, "rank_up").size() == last - 1, "json 칸이 없으면 0 (알림은 칸마다)")
 	var neg := real_balance_dict()
 	neg["company"]["rank_reward_hours"] = -1
 	check(" / ".join(Balance.from_dict(neg).errors).contains("company.rank_reward_hours"), "음수 시간은 막음")
