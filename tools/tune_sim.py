@@ -20,7 +20,7 @@
   주간 목표 돈 보상(하루치 = 시간당 내 돈 × reward_hours), 시내 노선(창업 뒤 모든 트럭: 단가·도로·한 바퀴 싣는 수·싣는 시간).
   v7b: 장거리 노선(대리점 + 그 트럭 +10, 트럭마다 스위치), 터보(대리점 + +10, 장거리 속도 옵션은 장거리에서만), 장거리 경험치,
   기업 계약(평판 기준마다 체결, 맺을 때 순위 매출 × 비율로 고정, 협상, 세금, 꺼둔 동안 야간팀 %), 퀘스트 3개.
-  v8a: 물류센터 업그레이드 3개 × 레벨(개인 기사일 때만 삼, 효과는 대리점 뒤에도 모든 트럭. json depot_upgrades가 없으면 꺼짐),
+  v8a: 물류센터 업그레이드 3개 × 레벨(v11 C29부터 어느 장에서나 삼, 효과는 모든 트럭. json depot_upgrades가 없으면 꺼짐),
   구매용 랩핑(외형만 = 돈 쓰는 곳), 업적 20개(돈 없음, 보상 랩핑만. 통계·잡옵 도감은 업적 조건으로만 셈).
   v9: 주간 방문(명장·마술사·보험사·부품상 중 한 주에 한 명, 명장·마술사 쿨타임, 고른 요일에 방문, 놓침. v7-bal 21~28일마다를 대신함),
   사이드 스텝(5번째 부품, 대리점에 열림, 상하차 속도: Trip.unload_left, v11 C14부터 능력치와 더하기), 라이벌 성장(창업한 주부터 복리, N주 뒤 멈춤),
@@ -1037,7 +1037,7 @@ class Player:
             c.up = vals
 
     def _up_gain(self, k):
-        """업그레이드 k 다음 레벨을 사면 내 트럭 시간당 내 돈이 얼마나 느나 (켜 둔 동안. 개인 기사라 세금 0, 급송 뺌)"""
+        """업그레이드 k 다음 레벨을 사면 내 트럭 시간당 내 돈이 얼마나 느나 (켜 둔 동안, 시골 개인 기사 식: 세금 0, 급송 뺌. 창업 뒤에는 고르는 차례만 정함)"""
         b = self.b0
         keep = b.up
         before = b.hourly(self.star, self.tot, self.ab)
@@ -1048,9 +1048,9 @@ class Player:
         return after - before
 
     def _up_next(self):
-        """규칙에 맞는 다음 업그레이드 (id, 값, 본전 시간): 개인 기사일 때만, 남은 것 중 본전(값 ÷ 시간당 느는 돈)이 가장 짧은 것.
+        """규칙에 맞는 다음 업그레이드 (id, 값, 본전 시간): 어느 장에서나 (v11 C29), 남은 것 중 본전(값 ÷ 시간당 느는 돈)이 가장 짧은 것.
         값 ≤ 하루 수입 × DEPOT_DAYS (창고·야간팀과 같은 "살 만한" 기준). 없으면 None"""
-        if self.stage >= 1 or not self.ups:
+        if not self.ups:
             return None
         best = None
         for k, lv in self.ups.items():
@@ -1178,7 +1178,7 @@ class Player:
         if q["kind"] in self.depot:
             price = self.b.depot_price(q["kind"], self.depot[q["kind"]], self.stage >= 1)
             return None if price is None else (q["kind"], price)
-        if q["kind"] in ("upgrades", "upgrades_bought") and self.stage < 1:   # v11 C20 upgrade_3: 가장 싼 다음 레벨
+        if q["kind"] in ("upgrades", "upgrades_bought"):   # v11 C20 upgrade_3: 가장 싼 다음 레벨 (C29: 어느 장에서나)
             left = [(self.b0.upgrades[k][1][lv], k) for k, lv in self.ups.items() if lv < len(self.b0.upgrades[k][1])]
             return None if not left else ("up:" + min(left)[1], min(left)[0])
         return None
