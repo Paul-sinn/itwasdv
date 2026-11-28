@@ -1588,6 +1588,7 @@ func _show_guide() -> void:
 	if st in ["village", "setting", "ability"] and town.next_line.kind == "ready":   # U41 6·7: "강화 가능!"이면 안내는 강화가 먼저
 		st = "enhance"
 	var busy := not is_full() or (view == View.SHOP and panel.intro) or [ask, popup, map_dialog, box_dialog, ending, persona, odds, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
+	town.set_force_open(view == View.DRIVE and st == "enhance" and not busy and town.next_line.kind == "ready")   # v11 U53 안내가 판의 "다음 강화" 줄을 가리킬 땐 접힌 판도 펼침
 	var r := Rect2()
 	var below := view == View.DRIVE and st == "enhance"   # U41 줄 아래에 (위의 왼쪽 위 글을 안 가림)
 	var clear := Rect2()
@@ -1979,6 +1980,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			village.set_hover(village.building_at(motion.position))
 			return
 	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_H and view == View.DRIVE and is_full():   # v11 U53 H = 왼쪽 위 판 접기·펼치기
+		get_viewport().set_input_as_handled()
+		town.toggle_fold()
+		return
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and is_full():   # Esc = 겹친 창부터 닫고, 없으면 한 단계 뒤로
 		get_viewport().set_input_as_handled()
 		for w: Control in [ask, popup, map_dialog, box_dialog, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)

@@ -506,6 +506,13 @@ var _power_at := 0            ## U45 팝업이 뜬 벽시계 (Time.get_ticks_mse
 var box_unlocked := true      ## v11 U41 큰 화면 보관함 아이콘: 첫 상자 뒤부터 (main.set_unlocks. 작은 창은 상자가 있을 때만 그대로)
 var phone_unlocked := true    ## v11 U41 큰 화면 전화 아이콘: 첫 전화·명함 뒤부터 (울리는 중·예고 전화·새 명함이면 늘 보임 그대로)
 var hud_plate: Panel          ## v11 U42 왼쪽 위 글 뒤 어두운 반투명 판 (밝은 하늘·구름 위에서도 읽히게. 큰 운전 화면·마을)
+var fold_button: Button       ## v11 U53 판 오른쪽 위 [▲]/[▼] (큰 운전 화면만). 누르거나 H 키 → toggle_fold
+var folded := false           ## U53 판을 한 줄 알약으로 접어 둠 (설정 파일 ui/hud_folded, 껐다 켜도 그대로. 기본 펼침)
+var force_open := false       ## U53 처음 안내가 판의 줄("다음 강화")을 가리키는 동안 펼침 (저장값은 그대로. main._show_guide)
+var _fold_k := 0.0            ## U53 0 = 펼침 ~ 1 = 접힘 (HUD_FOLD_SECONDS 동안 움직임)
+var _fold_ms := 0             ## U53 지난 프레임 벽시계 (강화 뜸·배속과 상관없이 접힘이 움직이게)
+var _fold_mult: Label         ## U53 접힌 알약 첫 줄 돈 뒤 "· ×N배"
+var _fold_hourly: Label       ## U53 그 뒤 "· 시간당 +N원"
 var _hook_left := 0.0         ## U40 트럭 위 글자가 떠 있을 남은 진짜 초
 var _speed_pop_truck := -1    ## U12: 가게에서 강화에 성공한 트럭 → 그 트럭이 보이는 운전 화면(작은 창·큰 화면)이 처음 뜰 때 배수 글자 pop 한 번
 
@@ -573,10 +580,14 @@ func _ready() -> void:
 	_star_label = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_STAR)
 	_money_label = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_TEXT)
 	_level_label = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_LEVEL)
+	_fold_mult = make_label(Feel.HUD_MONEY_FONT_SIZE, Feel.COLOR_STAR)   # U53 접힌 알약 (돈은 지금 자리 그대로, 그 뒤에)
+	_fold_hourly = make_label(Feel.HUD_MONEY_FONT_SIZE, Feel.COLOR_PAYOUT)
 	_hud.add_child(_star_label)
 	_hud.add_child(_money_label)
+	_hud.add_child(_fold_mult)
+	_hud.add_child(_fold_hourly)
 	_hud.add_child(_level_label)
-	for l in [_money_label, _level_label]:   # U42 큰 "+N" 옆 작은 글은 아랫줄에 맞춤
+	for l in [_money_label, _level_label, _fold_mult, _fold_hourly]:   # U42 큰 "+N" 옆 작은 글은 아랫줄에 맞춤
 		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	point_dot = Panel.new()   # 둥근 바탕 = 점 (글꼴에 ● 가 없어도 보이게)
 	point_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -595,6 +606,15 @@ func _ready() -> void:
 	add_child(_hourly_label)
 	_speed_label = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_TEXT)
 	add_child(_speed_label)
+	fold_button = Button.new()   # U53
+	fold_button.focus_mode = Control.FOCUS_NONE
+	fold_button.visible = false
+	fold_button.pressed.connect(toggle_fold)
+	add_child(fold_button)
+	folded = Prefs.get_value("ui/hud_folded")
+	_fold_k = 1.0 if folded else 0.0
+	_fold_ms = Time.get_ticks_msec()
+	_fold_text()
 	next_line = NextLine.new()
 	next_line.visible = false
 	add_child(next_line)
@@ -718,12 +738,25 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	if side:   # v11: 운전 화면이 안 보이면 옆 화면 캔버스는 안 그림
 		side_stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS if kind == "small" or kind == "drive" else SubViewport.UPDATE_DISABLED
 
-	_hud.add_theme_constant_override("separation", int(roundf(8.0 * text_scale)))
 	for l in [_star_label, _money_label, _level_label, _rush_left, _rank_label, _speed_label]:
 		_set_font(l, Feel.HUD_FONT_SIZE)
 	if kind != "small":   # U42 강화 단계 "+N"이 가장 크게 (주인공 숫자), 돈이 그다음. 작은 창은 돈·배수만 지금 크기
 		_set_font(_star_label, Feel.HUD_STAR_FONT_SIZE)
 		_set_font(_money_label, Feel.HUD_MONEY_FONT_SIZE)
+		_set_font(_speed_label, Feel.HUD_SPEED_FONT_SIZE)   # U53 덜 중요한 줄 한 단계 작게
+	for l in [_fold_mult, _fold_hourly]:
+		_set_font(l, Feel.HUD_MONEY_FONT_SIZE)
+	fold_button.add_theme_font_size_override("font_size", maxi(1, roundi(Feel.HUD_FOLD_FONT_SIZE * text_scale)))
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:   # U53 판 위 작은 버튼
+		var fb := StyleBoxFlat.new()
+		fb.bg_color = Feel.COLOR_HUD_FOLD if st == "normal" else Feel.COLOR_HUD_FOLD_HOVER
+		fb.set_corner_radius_all(maxi(1, roundi(Feel.HUD_PLATE_PAD * text_scale)))
+		fb.content_margin_left = roundf(Feel.HUD_FOLD_PAD.x * text_scale)
+		fb.content_margin_right = fb.content_margin_left
+		fb.content_margin_top = roundf(Feel.HUD_FOLD_PAD.y * text_scale)
+		fb.content_margin_bottom = fb.content_margin_top
+		fold_button.add_theme_stylebox_override(st, fb)
+	fold_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for l in [_level_label, _rush_left, _rank_label]:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	var plate := StyleBoxFlat.new()
@@ -778,12 +811,13 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 		_speed_label.reset_size()
 		_speed_label.position = _hud.position + Vector2(0, _hud.get_combined_minimum_size().y)
 	else:
-		_mult_label.reset_size()   # U49 "×N배" → 그 아래 "시간당 +N원" → "속도 ×N"
-		_mult_label.position = _hud.position + Vector2(0, _hud.get_combined_minimum_size().y)
+		_mult_label.reset_size()   # U49 "×N배" → 그 아래 "시간당 +N원" (U53 그 오른쪽 "속도 ×N")
+		var pull := roundf(Feel.HUD_LINE_PULL * text_scale)   # U53 글꼴 위아래 빈 여백만큼 겹쳐 판 높이를 줄임
+		_mult_label.position = _hud.position + Vector2(0, _hud.get_combined_minimum_size().y - pull)
 		_hourly_label.reset_size()
-		_hourly_label.position = _mult_label.position + Vector2(0, _mult_label.get_combined_minimum_size().y)
+		_hourly_label.position = _mult_label.position + Vector2(0, _mult_label.get_combined_minimum_size().y - pull)
 		_speed_label.reset_size()
-		_speed_label.position = _hourly_label.position + Vector2(0, _hourly_label.get_combined_minimum_size().y)
+		_place_speed()
 		_fuel_label.reset_size()
 		_place_left()
 	# 위쪽 가운데 트럭 탭
@@ -823,19 +857,26 @@ func _apply_visibility() -> void:
 	var small := view == "small"
 	var drive := view == "drive"
 	_hud.visible = view != "shop"   # U7: 가게는 왼쪽 위 줄을 숨김 (가게 그림 위라 안 읽힘. 돈은 메뉴 판 오른쪽 위)
+	var lines := drive and _fold_k < 1.0   # U53 판 둘째 줄부터 (다 접히면 숨김)
+	var pill := drive and _fold_k > 0.0    # U53 접힌 알약 "· ×N배 · 시간당" (첫 줄 돈 뒤. 레벨·순위는 빠짐, 점·급송 남음은 그대로)
 	_star_label.visible = not small
-	_level_label.visible = not small
+	_level_label.visible = not small and not pill
 	point_dot.visible = _dot_on and not small
-	_rank_label.visible = _rank_on and not small
+	_rank_label.visible = _rank_on and not small and not pill
 	_rush_left.visible = _rush_left_on and not small
-	_mult_label.visible = drive
-	_hourly_label.visible = drive
-	_speed_label.visible = small or drive
-	_fuel_label.visible = _fuel_on and drive
-	_buff_label.visible = _buff_on and drive
+	_fold_mult.visible = pill
+	_fold_hourly.visible = pill
+	_hud.add_theme_constant_override("separation", int(roundf((Feel.HUD_PILL_SEP if pill else Feel.HUD_SEP) * text_scale)))
+	_hud.reset_size()   # 숨긴 글만큼 첫 줄 상자도 줄임 (판·다른 글이 그 크기를 씀)
+	fold_button.visible = drive
+	_mult_label.visible = lines
+	_hourly_label.visible = lines
+	_speed_label.visible = small or lines
+	_fuel_label.visible = _fuel_on and lines
+	_buff_label.visible = _buff_on and lines
 	_quest_label.visible = drive
-	_long_label.visible = _long_on and drive
-	next_line.visible = _next_on and drive   # U39
+	_long_label.visible = _long_on and lines
+	next_line.visible = _next_on and lines   # U39
 	_hook_top.visible = _hook_left > 0.0 and (small or drive)   # U40
 	mult_pop.visible = _power_left > 0.0 and not small   # U45 큰 화면 (운전·마을·가게)
 	hourly_pop.visible = mult_pop.visible and hourly_pop.text != ""
@@ -1040,8 +1081,61 @@ func _process(delta: float) -> void:
 		if _power_left <= 0.0:
 			_apply_visibility()
 	banner_step(delta / Engine.time_scale if Engine.time_scale > 0.0 else 0.0)
+	_fold_step()
 	var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * Feel.MULT_SPARKLE_HZ) if _boosting and not Prefs.get_value("ui/reduce_motion") else 0.0
-	_speed_label.modulate = Color.WHITE.lerp(Feel.COLOR_FLAME, k)
+	_speed_label.modulate = Color(Color.WHITE.lerp(Feel.COLOR_FLAME, k), _lines_alpha())
+
+
+## v11 U53 판 접기·펼치기 (판 [▲]/[▼]·main H 키). 설정 파일에 저장
+func toggle_fold() -> void:
+	set_folded(not folded)
+
+
+func set_folded(on: bool) -> void:
+	folded = on
+	Prefs.set_value("ui/hud_folded", on)
+	_fold_text()
+
+
+## U53 처음 안내가 판의 줄을 가리키는 동안 펼침 (main이 매 프레임. 저장값은 그대로 → 안내가 끝나면 다시 접힘)
+func set_force_open(on: bool) -> void:
+	if on != force_open:
+		force_open = on
+		_fold_text()
+
+
+## U53 지금 보이는 모양이 접힘인가 (안내 때는 펼침)
+func is_folded() -> bool:
+	return folded and not force_open
+
+
+func _fold_text() -> void:
+	fold_button.text = "▼" if is_folded() else "▲"   # 펼침 = 위로 접기, 접힘 = 아래로 펼치기
+
+
+## U53 매 프레임: 접힘 값을 벽시계로 HUD_FOLD_SECONDS 동안 옮김 (운전 화면이 아니거나 움직임 줄이기면 바로). 바뀌면 보임·투명도
+func _fold_step() -> void:
+	if Prefs.get_value("ui/hud_folded") != folded:   # [설정] [기본값으로]도 바로 따라감
+		folded = Prefs.get_value("ui/hud_folded")
+		_fold_text()
+	var now := Time.get_ticks_msec()
+	var dt := (now - _fold_ms) / 1000.0
+	_fold_ms = now
+	var want := 1.0 if is_folded() else 0.0
+	if _fold_k == want:
+		return
+	var snap: bool = view != "drive" or Prefs.get_value("ui/reduce_motion")
+	_fold_k = want if snap else move_toward(_fold_k, want, dt / Feel.HUD_FOLD_SECONDS)
+	_apply_visibility()
+	for c: CanvasItem in [_mult_label, _hourly_label, next_line, _fuel_label, _buff_label, _long_label]:
+		c.modulate.a = _lines_alpha()
+	for c: CanvasItem in [_fold_mult, _fold_hourly]:
+		c.modulate.a = _fold_k
+
+
+## U53 판 둘째 줄부터의 투명도 (접히는 동안 흐려짐. 작은 창 "속도 ×N"은 늘 1)
+func _lines_alpha() -> float:
+	return 1.0 - _fold_k if view == "drive" else 1.0
 
 
 ## U36 트럭 탭 글: "내 트럭 +12" / "2호차 +5" (단계를 모르면 이름만)
@@ -1185,10 +1279,26 @@ func set_hud(money: int, star: int, level: int) -> void:
 	_level_label.text = tr("TOWN_LEVEL") % level
 
 
-## v11 U49 큰 운전 화면 왼쪽 위 "×7.7배" (times = Power.times_num) + 그 아래 "시간당 +N원" (hourly = 보는 트럭 Trip.hourly_net 반올림, main.gd가)
+## v11 U49 큰 운전 화면 왼쪽 위 "×7.7배" (times = Power.times_num) + 그 아래 "시간당 +N원" (hourly = 보는 트럭 Trip.hourly_net 반올림, main.gd가 매 프레임)
+## U53 접힌 알약도 같은 글 ("· ×N배", "· 시간당 +N원"). 바뀔 때만 크기·"속도 ×N" 자리를 다시
 func set_mult(times: String, hourly: int) -> void:
-	_mult_label.text = tr("DRIVE_MULT") % times
-	_hourly_label.text = tr("DRIVE_HOURLY") % Fmt.money(hourly)
+	var mult := tr("DRIVE_MULT") % times
+	var per := tr("DRIVE_HOURLY") % Fmt.money(hourly)
+	if _mult_label.text == mult and _hourly_label.text == per:
+		return
+	_mult_label.text = mult
+	_hourly_label.text = per
+	_fold_mult.text = "· " + mult
+	_fold_hourly.text = "· " + per
+	_mult_label.reset_size()
+	_hourly_label.reset_size()
+	_place_speed()
+
+
+## U53 큰 화면 "속도 ×N"은 시간당 줄 오른쪽 (판 높이를 줄임. 작은 창은 돈 아래 그대로 = layout)
+func _place_speed() -> void:
+	if view != "small":
+		_speed_label.position = _hourly_label.position + Vector2(_hourly_label.get_combined_minimum_size().x + roundf(Feel.HUD_SPEED_GAP * text_scale), 0)
 
 
 ## v11 U45·U49 시간당 내 돈이 바뀜 (main: 보는 트럭, 가게면 고른 트럭의 Trip.hourly_net 반올림이 지난 프레임과 다를 때). 큰 화면 가운데 위에 POWER_SECONDS초.
@@ -1291,9 +1401,9 @@ func set_load_buff(laps: int, bonus: float) -> void:
 	_place_buff()
 
 
-## U39 배수 글자 아래 "다음 강화" 줄 (숨기면 그 자리) → 기름값 줄 → 보너스·장거리 의뢰 줄 (큰 화면)
+## U39 배수 글자 아래 "다음 강화" 줄 (숨기면 그 자리) → 기름값 줄 → 보너스·장거리 의뢰 줄 (큰 화면. U53 시간당·속도 줄 아래)
 func _place_left() -> void:
-	var below := _speed_label.position + Vector2(0, _speed_label.get_combined_minimum_size().y)
+	var below := _hourly_label.position + Vector2(0, maxf(_hourly_label.get_combined_minimum_size().y, _speed_label.get_combined_minimum_size().y))
 	next_line.position = below + Vector2(0, roundf(Feel.NEXT_GAP * text_scale))
 	if _next_on:
 		below = next_line.position + Vector2(0, next_line.size.y + roundf(Feel.NEXT_GAP * text_scale))
@@ -1316,14 +1426,23 @@ func phone_alert() -> bool:
 	return _ringing or _calling or _book_alert
 
 
-## U42 왼쪽 위 판: 보이는 왼쪽 위 글 전부를 감쌈 (글이 바뀌면 크기도. town._process가 매 프레임)
+## U42 왼쪽 위 판: 보이는 왼쪽 위 글 전부를 감쌈 (글이 바뀌면 크기도. town._process가 매 프레임).
+## U53 접히는 동안 첫 줄 크기로 줄어듦, [▲]/[▼]는 판 오른쪽 위 구석 (첫 줄 가운데 높이)
 func _place_plate() -> void:
 	if not hud_plate.visible:
 		return
-	var r := _hud.get_global_rect()
+	var row := Rect2(_hud.global_position, _hud.get_combined_minimum_size())   # 숨긴 글만큼 줄어든 첫 줄 (상자 크기는 안 줄어서)
+	var r := row
 	for c: Control in [_mult_label, _hourly_label, _speed_label, next_line, _fuel_label, _buff_label, _long_label]:
 		if c.visible:
 			r = r.merge(c.get_global_rect())
+	r.size = r.size.lerp(row.size, _fold_k)
+	if fold_button.visible:
+		fold_button.reset_size()
+		var b := fold_button.size
+		var at := Vector2(maxf(row.end.x + roundf(Feel.HUD_FOLD_GAP * text_scale), r.end.x - b.x), row.get_center().y - b.y / 2.0).round()
+		fold_button.position = at - global_position
+		r = r.merge(Rect2(at, b))
 	var pad := roundf(Feel.HUD_PLATE_PAD * text_scale)
 	hud_plate.position = r.position - Vector2(pad, pad) - global_position
 	hud_plate.size = r.size + Vector2(pad, pad) * 2.0
