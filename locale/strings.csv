@@ -565,7 +565,6 @@ UPGRADE_BOX_VALUE,한 바퀴 기본 적재량 %s,Base cargo per trip %s
 UPGRADE_ZONE_UNIT,+%s,+%s
 UPGRADE_SORT_UNIT,−%s,−%s
 UPGRADE_BOX_UNIT,+%s건,+%s
-UPGRADE_SOLO_ONLY,시골에서만 살 수 있어요 (효과는 유지),Only before your agency (effect stays)
 NOTICE_UPGRADE,물류센터 업그레이드! %s Lv.%d,Depot upgrade! %s Lv.%d
 NOTICE_ACHIEVEMENT,업적 달성: %s,Achievement unlocked: %s
 NOTICE_ACHIEVEMENTS,업적 %d개 달성!,%d achievements unlocked!
@@ -730,7 +729,7 @@ GUIDE_PARCEL,트럭이 첫 배달을 가요. 잠깐 지켜보세요,Your truck i
 GUIDE_VILLAGE,[마을로 가기]를 눌러 마을로 가 보세요,Press [To the village] to visit the village
 GUIDE_ENHANCE,정비소에서 엔진을 강화해 보세요,Upgrade your engine at the garage
 GUIDE_NEXT,강화할 돈이 모였어요! 눌러서 강화해 보세요,You have enough for an upgrade! Tap here
-DRIVE_NEXT_ENHANCE,다음 강화 +%d → +%d · %s원 중 %s원,Next upgrade +%d → +%d · need ₩%s; have ₩%s
+DRIVE_NEXT_ENHANCE,다음 강화 +%d → +%d · %s원,Next upgrade +%d → +%d · ₩%s
 DRIVE_NEXT_READY,다음 강화 +%d → +%d · 강화 가능!,Next upgrade +%d → +%d · Ready!
 DRIVE_NEXT_SPARE,다음 강화 +%d → +%d · 스페어 필요,Next upgrade +%d → +%d · Spare engine needed
 DRIVE_HOOK_UP,+%d → +%d,+%d → +%d

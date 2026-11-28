@@ -5,7 +5,7 @@
 ##    [입히기] → 운전 화면 트럭 랩핑 (큰 화면·작은 창 같은 트럭), "입는 중" + [벗기기] → 랩핑 없음, 2호차 탭 → 보조 트럭에만
 ## ③ 물류센터 [기록]: 통계 12줄 값, 도감 25칸 ("?"·본 횟수·3줄 별·채운 칸 수), 업적 줄 = json 업적 수 (v9: 26, v11 C26 proto_set: 27. 달성·진행·랩핑 보상·목표 수 설명), 휠로 스크롤
 ## ④ 물류센터 [창고·할 일] 업그레이드 3줄: "이름 Lv.N / 5", 지금 → 다음 효과, [값] 클릭 → Upgrade.buy·알림, 모자라면 꺼짐,
-##    다 사면 "(최고 단계)", 대리점이면 버튼 대신 "시골에서만 살 수 있어요 (효과는 유지)", Upgrade.enabled 거짓이면 숨김
+##    다 사면 "(최고 단계)", 대리점이어도 [값]·다음 효과 그대로 (v11 U52·C29, 돈이 모자라면 꺼짐), Upgrade.enabled 거짓이면 숨김
 ##    + 업그레이드 3개를 산 뒤 화면 한 바퀴 표시 = 계산: 튜닝숍 시간당 줄(Trip.hourly_income), [세팅] "한 바퀴 적재량 N건"(Trip.cargo)
 ##      (v10a: 띠 시내 그림이 없어져 "대리점 뒤 시내 정차할 곳 수" 확인은 지움. 노선별 맵 그림은 v10b)
 ## ⑦ 업적 알림: 한 프레임에 여러 개면 "업적 N개 달성!" 하나, [강화] 클릭 +18 성공 → "업적 달성: 꿈의 +18 / 랩핑 '골드 +18' 받음" → [입히기],
@@ -414,7 +414,7 @@ func _upgrades(b: Balance) -> void:
 		rows.append("%s / %s [%s]" % [d.center_titles[id].text, d.center_values[id].text, btn.text])
 		first_ok = first_ok and d.center_titles[id].is_visible_in_tree() and d.center_titles[id].text == want[id][0] \
 				and d.center_values[id].text == want[id][1] and btn.is_visible_in_tree() and not btn.disabled \
-				and btn.text == "올리기 (%s원)" % Fmt.money(Upgrade.price(b, s, id)) and not d.center_notes[id].visible
+				and btn.text == "올리기 (%s원)" % Fmt.money(Upgrade.price(b, s, id))
 	_report(first_ok, "④ [창고·할 일] 업그레이드 3줄 %s" % [rows])
 
 	var money0 := s.money
@@ -434,27 +434,37 @@ func _upgrades(b: Balance) -> void:
 	s.depot_upgrades["sort"] = Upgrade.max_level(b, "sort")   # 준비: 다 삼
 	await _frames(2)
 	var top_text: String = d.center_values["sort"].text
-	var top_ok: bool = top_text == "물류센터에서 싣는 시간 %s (최고 단계)" % _uv(b, "sort", Upgrade.max_level(b, "sort")) and not d.center_buttons["sort"].visible and not d.center_notes["sort"].visible \
+	var top_ok: bool = top_text == "물류센터에서 싣는 시간 %s (최고 단계)" % _uv(b, "sort", Upgrade.max_level(b, "sort")) and not d.center_buttons["sort"].visible \
 			and d.center_titles["sort"].text == "분류 속도 Lv.5 / 5"
 	_report(bought_ok and short_ok and top_ok,
 			"④ [값] 클릭 → Upgrade.buy·저장 (돈 −%s, Lv.1, '%s' → 알림 '%s'), 모자라면 꺼짐·눌러도 그대로, 다 사면 '%s' 버튼 없음" % [
 			Fmt.money(price1), d.center_values["zone"].text, notice, top_text])
 
 	_agency_with_helpers(b, s, 0)
+	s.money = 0
 	await _frames(3)
-	var solo_text: String = d.center_notes["zone"].text
-	var agency_ok: bool = Company.stage(s) == GameState.AGENCY and not zone.visible and not d.center_buttons["box"].visible \
-			and d.center_notes["zone"].is_visible_in_tree() and solo_text == "시골에서만 살 수 있어요 (효과는 유지)" \
-			and d.center_notes["box"].is_visible_in_tree() and not d.center_notes["sort"].visible \
-			and d.center_values["zone"].text == "배송 단가 %s" % _uv(b, "zone", 1) and d.center_values["box"].text == "한 바퀴 기본 적재량 %s" % _uv(b, "box", 0)
-	_report(agency_ok, "④ 대리점: 버튼 대신 '%s', 효과는 지금 값 '%s' (다 산 줄은 '최고 단계' 그대로)" % [solo_text, d.center_values["zone"].text])
+	var box_btn: Button = d.center_buttons["box"]
+	var agency_ok: bool = Company.stage(s) == GameState.AGENCY and zone.is_visible_in_tree() and box_btn.is_visible_in_tree() and zone.disabled and box_btn.disabled \
+			and not d.center_buttons["sort"].visible and box_btn.text == "올리기 (%s원)" % Fmt.money(Upgrade.price(b, s, "box")) \
+			and d.center_values["zone"].text == "배송 단가 %s → %s" % [_uv(b, "zone", 1), _uv(b, "zone", 2)] \
+			and d.center_values["box"].text == "한 바퀴 기본 적재량 %s → %s" % [_uv(b, "box", 0), _uv(b, "box", 1)]
+	s.money = Upgrade.price(b, s, "box")   # v11 U52·C29: 대리점에서 딱 맞는 돈 → 진짜 클릭으로 삼
+	await _frames(2)
+	await _scroll_to(m.panel._scroll, box_btn)
+	_click(box_btn.get_global_rect().get_center())
+	await _frames(2)
+	var agency_buy: bool = Upgrade.level(s, "box") == 1 and s.money == 0 and d.center_titles["box"].text == "기본 적재함 Lv.1 / 5"
+	var csv := FileAccess.get_file_as_string("res://locale/strings.csv")
+	_report(agency_ok and agency_buy and not csv.contains("UPGRADE_SOLO_ONLY") and not csv.contains("시골에서만"),
+			"④ 대리점 (U52): [값]·다음 효과 그대로 (돈 없으면 꺼짐) '%s' [%s] → 딱 맞는 돈으로 클릭하면 Lv.%d·돈 %d, 다 산 줄은 '최고 단계', 'UPGRADE_SOLO_ONLY' 키 없음" % [
+			d.center_values["box"].text, box_btn.text, Upgrade.level(s, "box"), s.money])
 
 	m.balance.depot_upgrades = {}   # 준비: json에 depot_upgrades 묶음이 없음 (main이 읽은 숫자에서 뺌)
 	await _frames(2)
 	var hidden_ok := true
 	for id: String in want:
 		hidden_ok = hidden_ok and not d.center_titles[id].is_visible_in_tree() and not d.center_values[id].is_visible_in_tree() \
-				and not d.center_buttons[id].is_visible_in_tree() and not d.center_notes[id].is_visible_in_tree()
+				and not d.center_buttons[id].is_visible_in_tree()
 	_report(hidden_ok and not Upgrade.enabled(m.balance) and d._titles["warehouse"].is_visible_in_tree(), "④ Upgrade.enabled 거짓 → 업그레이드 3줄 숨김 (다른 줄은 그대로)")
 	await _close(m)
 
@@ -563,7 +573,7 @@ func _fit_all(b: Balance, en: bool) -> Array:
 		await _frames(2)
 		en_texts.append_array(m.town.notices_shown + m.town._notice_queue)
 
-	# 대리점 + 보조 트럭 2대: [창고·할 일] 버튼 대신 안내, 튜닝숍 [랩핑] (트럭 탭, 입는 중 · 가짐 · 값 · 업적 보상 카드)
+	# 대리점 + 보조 트럭 2대: [창고·할 일] (U52 [값] 그대로), 튜닝숍 [랩핑] (트럭 탭, 입는 중 · 가짐 · 값 · 업적 보상 카드)
 	_agency_with_helpers(b, s, 2)
 	s.money = 0
 	s.truck(0).wrap = "flame"
@@ -575,10 +585,10 @@ func _fit_all(b: Balance, en: bool) -> Array:
 		await _frames(3)
 		await Walk.open_tab(self, m, "depot", "upgrade")
 		await _frames(3)
-		_fit(m, bad, "[창고·할 일] 대리점", size, d.center_notes["zone"].is_visible_in_tree())
+		_fit(m, bad, "[창고·할 일] 대리점", size, d.center_buttons["zone"].is_visible_in_tree())
 	if en:
 		for id: String in Upgrade.IDS:
-			en_texts.append(d.center_notes[id].text)
+			en_texts.append(d.center_buttons[id].text)
 	await Walk.open_building(self, m, "tuning")
 	await _frames(3)
 	for size: Vector2i in FIT_SIZES:

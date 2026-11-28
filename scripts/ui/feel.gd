@@ -869,12 +869,12 @@ const MAP_BUBBLE_GAP := 6.0                    ## U32 씰 끝과 말풍선 사�
 const MAP_BUBBLE_TAIL := 4.0                   ##   꼬리 밑변 반 (지도 칸)
 
 # ---------------- v11 다듬기 2 (U39 다음 강화 줄, U40 강화 성공 표시) ----------------
-const NEXT_FONT_SIZE := 14                    ## U39 "다음 강화" 줄 글자 (녹화: 10이면 시간당 줄처럼 묻힘, 조율자 확인: 12도 작음 → 한 단계 크게)
-const NEXT_MIN_WIDTH := 170.0                  ## U39 큰 운전 화면 "다음 강화" 줄 가장 좁은 폭 (글자 배수 1 기준 픽셀, 막대 길이)
-const NEXT_PAD := 3.0                          ##   줄 바탕 안쪽 여백
-const NEXT_BAR_HEIGHT := 8.0                   ##   막대 굵기
-const NEXT_BAR_GAP := 2.0                      ##   글자와 막대 사이
-const NEXT_GAP := 2.0                          ##   배수 글자와 줄 사이, 줄과 그 아래 기름값 줄 사이
+const NEXT_FONT_SIZE := 12                    ## U39 "다음 강화" 줄 글자 (녹화: 10이면 시간당 줄처럼 묻힘. U53 판 줄이기: 14 → 한 단계 작게)
+const NEXT_MIN_WIDTH := 120.0                  ## U39 큰 운전 화면 "다음 강화" 줄 가장 좁은 폭 (글자 배수 1 기준 픽셀, 막대 길이. U53 170 → 120)
+const NEXT_PAD := 2.0                          ##   줄 바탕 안쪽 여백 (U53 3 → 2)
+const NEXT_BAR_HEIGHT := 5.0                   ##   막대 굵기 (U53 8 → 5)
+const NEXT_BAR_GAP := 1.0                      ##   글자와 막대 사이 (U53 2 → 1)
+const NEXT_GAP := 1.0                          ##   배수 글자와 줄 사이, 줄과 그 아래 기름값 줄 사이 (U53 2 → 1)
 const COLOR_NEXT_BG := Color(0.05, 0.06, 0.08, 0.75)       ##   바탕 (누를 수 있는 줄이라 바탕을 깔아 둠. 조율자 확인: 0.55는 그림에 묻힘)
 const COLOR_NEXT_BG_HOVER := Color(0.14, 0.15, 0.20, 0.85) ##   마우스를 올렸을 때
 const COLOR_NEXT_BAR_BG := Color(1, 1, 1, 0.15)            ##   막대 빈 칸
@@ -888,12 +888,23 @@ const HOOK_PAD := Vector2(6.0, 2.0)            ##   글자 바탕 안쪽 여백
 const COLOR_HOOK_BG := Color(0.05, 0.06, 0.08, 0.75)       ##   글자 바탕 (조율자 확인: 벚꽃·집 그림 위에서 읽히게 진하게)
 const HOOK_LIFT := 26.0                        ##   트럭 위로 띄우는 칸 (캔버스, "+금액"이 떠오르는 자리보다 위)
 const COLOR_HOOK_KEEP := Color(0.80, 0.80, 0.84)           ##   실패(유지) "그대로 +3" (조용히)
-const HUD_STAR_FONT_SIZE := 26                ## U42 큰 화면 왼쪽 위 강화 단계 "+N" (HUD_FONT_SIZE의 2배, 게임의 주인공 숫자)
-const HUD_MONEY_FONT_SIZE := 15               ## U42 그 옆 돈 ("×N배" 다음 크기). 레벨·시간당·속도 배수는 그대로
+const HUD_STAR_FONT_SIZE := 22                ## U42 큰 화면 왼쪽 위 강화 단계 "+N" (게임의 주인공 숫자, 판에서 가장 크게. U53 판 줄이기 26 → 22)
+const HUD_MONEY_FONT_SIZE := 13               ## U42 그 옆 돈 ("×N배" 다음 크기. U53 15 → 13). 레벨·시간당은 그대로
 const MULT_TWO_DIGITS_BELOW := 2.0            ## v11 U49 처음보다 배수가 이것 미만이면 소수 두 자리 "×1.04배" (그 위 한 자리, 100배부터 정수)
-const HUD_MULT_FONT_SIZE := 18                ## v11 U49 그 아래 "×7.7배" = 처음보다 몇 배 (금색 COLOR_STAR, "+N" 다음으로 큼. 게임의 주인공 숫자)
+const HUD_MULT_FONT_SIZE := 16                ## v11 U49 그 아래 "×7.7배" = 처음보다 몇 배 (금색 COLOR_STAR, "+N" 다음으로 큼. 게임의 주인공 숫자. U53 18 → 16)
 const COLOR_HUD_PLATE := Color(0.05, 0.06, 0.08, 0.45)   ## U42 왼쪽 위 글 뒤 어두운 반투명 판 (구름 위에서도 읽히게)
-const HUD_PLATE_PAD := 4.0                    ##   판 여백·둥근 정도
+const HUD_PLATE_PAD := 3.0                    ##   판 여백·둥근 정도 (U53 4 → 3)
+const HUD_SPEED_FONT_SIZE := 10               ## v11 U53 큰 화면 "속도 ×N" (덜 중요한 줄이라 한 단계 작게 = 시간당 글자 크기, 시간당 줄 오른쪽에 붙여 판 높이를 줄임)
+const HUD_SPEED_GAP := 8.0                    ##   시간당 글과 "속도 ×N" 사이
+const HUD_LINE_PULL := 3.5                    ## v11 U53 왼쪽 위 첫 줄 → "×N배" → 시간당 줄을 이만큼 끌어 올림 (글꼴 위아래 빈 여백만 겹침, 판 높이를 줄임)
+const HUD_SEP := 8.0                          ##   첫 줄 글 사이 ("+N" 돈 레벨 …)
+const HUD_PILL_SEP := 4.0                     ##   접힌 알약일 때 (· 가 사이를 나눔, 한 줄을 짧게)
+const HUD_FOLD_SECONDS := 0.15                ## v11 U53 판 접기·펼치기 움직임 (진짜 초, 움직임 줄이기면 바로)
+const HUD_FOLD_FONT_SIZE := 10                ##   판 오른쪽 위 [▲]/[▼] 글자
+const HUD_FOLD_PAD := Vector2(4.0, 0.0)       ##   그 버튼 안쪽 여백
+const HUD_FOLD_GAP := 6.0                     ##   첫 줄 글과 버튼 사이
+const COLOR_HUD_FOLD := Color(1, 1, 1, 0.14)          ##   버튼 바탕 (판 위에서 누를 수 있는 것이 보이게)
+const COLOR_HUD_FOLD_HOVER := Color(1, 1, 1, 0.30)    ##   마우스를 올렸을 때
 const POWER_SECONDS := 2.5                     ## v11 U45 ×배 팝업 떠 있는 진짜 초
 const POWER_ROLL_SECONDS := 0.6                ##   오를 때 숫자가 드르륵 올라가는 초 (움직임 줄이기면 바로)
 const MULT_POP_FONT_SIZE := 24                 ##   U49 큰 줄 "×7.7배 → ×8.1배" (U45 팝업 20보다 작아지지 않게)

@@ -1,6 +1,6 @@
 ## v11 다듬기 2 U39 다음 강화 줄 + U40 강화 성공 표시 완료 기준 (docs/PROTOTYPE_V11.md "다듬기 2"). 진짜 게임 화면(main.tscn)에 진짜 클릭.
 ## 값은 계산 쪽 함수 그대로 비교 (Economy.enhance_cost + Enhance.insure_fee, Enhance.block_reason, Enhance.preview, Trip.hourly_net)
-## ① 큰 운전 화면 배수 글자 바로 아래 "다음 강화 +0 → +1 · 9.5만원 중 N" + 막대 = 가진 돈 / (비용 + 보험료), 기름값 줄은 그 아래, 작은 창·마을·가게엔 없음
+## ① 큰 운전 화면 배수 글자 바로 아래 "다음 강화 +0 → +1 · 9.5만원" (U53 가진 돈은 첫 줄에 있어 뺌) + 막대 = 가진 돈 / (비용 + 보험료), 기름값 줄은 그 아래, 작은 창·마을·가게엔 없음
 ## ② 돈이 차면 "강화 가능!"·막대·글자 금색·깜빡 (움직임 줄이기면 색만), 스페어가 없어 막히면 "스페어 필요", 최고 단계면 줄 숨김 (기름값 줄이 그 자리로)
 ## ③ 줄 사람 클릭 → 정비소 [강화] 탭 (처음이면 사장 설명 묶음부터, 그다음엔 잡담 없이 메뉴 판) → [강화]까지 클릭 2번
 ## ④ 2호차 탭이면 2호차의 다음 강화 (글·비용), 줄 클릭 → 정비소 2호차
@@ -108,15 +108,16 @@ func _line() -> void:
 	m.state.fuel_due = 13000
 	await _frames(2)
 	var cost := _cost(0)
-	var want := "다음 강화 +0 → +1 · %s원 중 %s원" % [Fmt.money(cost), Fmt.money(36000)]
+	var want := "다음 강화 +0 → +1 · %s원" % Fmt.money(cost)
 	var sp: Rect2 = m.town._speed_label.get_global_rect()
+	var hr: Rect2 = m.town._hourly_label.get_global_rect()   # U53 "속도 ×N"은 시간당 줄 오른쪽 → 줄은 그 둘 아래, 왼쪽은 시간당에 맞춤
 	var r: Rect2 = nl.get_global_rect()
 	var fuel: Rect2 = m.town._fuel_label.get_global_rect()
 	_check(nl.is_visible_in_tree() and nl.kind == "money" and nl.label.text == want and is_equal_approx(nl.bar.value, 36000.0 / cost) and nl.cost == cost,
 			"줄 %s '%s' (기대 '%s') 막대 %.3f (기대 %.3f) 비용 %d (기대 %d)" % [nl.is_visible_in_tree(), nl.label.text, want, nl.bar.value, 36000.0 / cost, nl.cost, cost])
-	_check(r.position.y >= sp.end.y and r.position.y - sp.end.y <= 8 and absf(r.position.x - sp.position.x) <= 1 and fuel.position.y >= r.end.y
+	_check(r.position.y >= sp.end.y and r.position.y >= hr.end.y and r.position.y - hr.end.y <= 8 and absf(r.position.x - hr.position.x) <= 1 and fuel.position.y >= r.end.y
 			and m.canvas_rect.encloses(r) and nl.bar.get_global_rect().size.x >= Feel.NEXT_MIN_WIDTH,
-			"자리: 배수 %s 줄 %s 막대 %s 기름값 %s" % [sp, r, nl.bar.get_global_rect(), fuel])
+			"자리: 속도 %s 시간당 %s 줄 %s 막대 %s 기름값 %s" % [sp, hr, r, nl.bar.get_global_rect(), fuel])
 	await Walk.to_village(self, m)
 	_check(not nl.is_visible_in_tree(), "마을에 다음 강화 줄이 보임")
 	await _drive()
@@ -446,7 +447,7 @@ func _helper() -> void:
 	await _frames(3)
 	var nl = m.town.next_line
 	var cost := _cost(1)
-	var want := "다음 강화 +5 → +6 · %s원 중 %s원" % [Fmt.money(cost), Fmt.money(100000)]
+	var want := "다음 강화 +5 → +6 · %s원" % Fmt.money(cost)
 	_check(m.town.view_truck == 1 and nl.label.text == want and nl.cost == cost and is_equal_approx(nl.bar.value, minf(1.0, 100000.0 / cost)),
 			"2호차 탭: 보는 트럭 %d '%s' (기대 '%s')" % [m.town.view_truck, nl.label.text, want])
 	await _click_held(nl.get_global_rect().get_center())

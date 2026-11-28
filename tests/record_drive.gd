@@ -55,7 +55,9 @@
 ##   번쩍 + "+N 달성" (가게에서 강화로 넘는 진짜 길은 --hook --speed=9). 두 트럭이면 탭 글자 색도 (--helper)
 ## --pass (v11 U48): 큰 운전 화면, 대리점 (보조 트럭 +최고로 늘림 = 준비), 내 트럭은 가장 낮은 라이벌 바로 아래 → PASS_UP초에 한 단계 올림 = 순위가 오름
 ##   → 넘은 회사 트럭이 나오고 내가 휙 지나감 + "○○ 추월! N위" → PASS_SURGE초에 길 라이벌 (바로 위 회사, 더 빠름)을 앞에 두고 강화 성공 글 (거리가 좁혀짐)
-## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook·--aura·--pass는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
+## --fold (v11 U53): 큰 운전 화면, 내 트럭 --speed 단계 (5 아래면 +5 구간을 넘는 걸 보게 4 권장) → FOLD_CLOSE초 판 [▲] (접힘 0.15초 → 한 줄 알약) →
+##   FOLD_UP초 한 단계 오름 (강화 성공과 같은 값 바뀜 → U49 ×배 팝업, 구간을 넘으면 "+N 달성"·오라) → FOLD_OPEN초 [▼] (펼침). 버튼은 pressed 신호로
+## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook·--aura·--pass·--fold는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
 ## 옵션이 틀리면 "[멈춤] 옵션"을 찍고 1. 옵션이 맞아도 화면 없는 실행이면 "진짜 창이 필요함"을 찍고 1 (화면 없이는 옵션 검사까지만)
 ## 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음 (창을 눌러도 큰 화면이 안 열림). 그래도 화면 모드가 바뀌면 되돌리고 "[주의]" 줄을 찍음 (= 게임 버그)
@@ -81,6 +83,7 @@ const LongJob = preload("res://scripts/core/long_job.gd")
 const Company = preload("res://scripts/core/company.gd")
 const Setting = preload("res://scripts/core/setting.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
+const Power = preload("res://scripts/ui/power.gd")
 const TEST_SAVE := "user://test_rec.json"
 const TEST_SETTINGS := "user://test_rec_settings.cfg"
 const BIG_SCALE := 2      ## 큰 화면 창 모드 배수 (960×540)
@@ -131,6 +134,9 @@ const HOOK_BOX := 9.5            ## --hook: 첫 상자가 들어옴 (U41 보관�
 const AURA_STEP := 2.0           ## --aura: 다음 구간으로 바꾸는 간격 (진짜 초, 0.5초부터)
 const PASS_UP := 1.0             ## --pass: 내 트럭 단계를 올려 순위가 오르는 초
 const PASS_SURGE := 7.0          ## --pass: 길 라이벌을 앞에 두고 강화 성공 (트럭 위 글 + 거리 좁혀짐)
+const FOLD_CLOSE := 2.0          ## --fold: 판 [▲]를 누르는 초
+const FOLD_UP := 4.0             ## --fold: 접힌 채 한 단계 오르는 초
+const FOLD_OPEN := 7.5           ## --fold: 판 [▼]를 누르는 초
 const HOLD_FRAMES := 6           ## --map: 사람 클릭처럼 마우스를 옮긴 뒤 누르고 이만큼 프레임 뒤에 뗌 (U32: 누름·뗌이 한 프레임이면 못 잡는 버그가 있었음)
 const Box = preload("res://scripts/core/box.gd")
 const PERSONA_PICK := 5.0        ## 날 버튼을 누르는 초
@@ -161,6 +167,7 @@ var helper := false  ## U36: 2호차
 var proto := 0       ## U37: 프로토타입 부품 수
 var aura := false    ## v11 U46: 구간마다 트럭 겉모습
 var pass_show := false   ## v11 U48: 라이벌 트럭 추월
+var fold := false        ## v11 U53: 왼쪽 위 판 접기·펼치기
 var hook := false    ## U39·U40: 다음 강화 줄 → 정비소 → 성공 → 운전 화면 트럭 위 글자
 var want: ScreenMode.Mode = ScreenMode.Mode.FULL   ## 녹화 중 있어야 할 화면 모드 (--garage small은 [작게] 때 바꿈)
 var _t0 := 0         ## 녹화 시작 (ticks usec)
@@ -223,13 +230,15 @@ func _initialize() -> void:
 			aura = true
 		elif a == "--pass":
 			pass_show = true
+		elif a == "--fold":
+			fold = true
 		else:   # 모르는 옵션 (오타) → 아래에서 멈춤
 			print("[멈춤] 모르는 옵션: %s" % a)
 			out_dir = ""
 	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 or not _job_ok() \
 			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)) \
 			or not minigame in ["", "load", "route", "scratch"] or (minigame != "" and (garage or depot)) \
-			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) + int(box) + int(map) + int(hook) + int(aura) + int(pass_show) > 1 or ((ending or guide or tuning or persona or box or map or hook or aura or pass_show) and (garage or depot)):
+			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) + int(box) + int(map) + int(hook) + int(aura) + int(pass_show) + int(fold) > 1 or ((ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold) and (garage or depot)):
 		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --job=highway|coast|desert|snow (--route=long만) --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch --ending --guide --tuning --persona --box --map (--depot·--fuel은 --gap·--garage와, --minigame·--ending·--guide·--tuning·--persona·--box·--map은 서로·--garage·--depot·--fuel과 같이 못 씀)")
 		quit(1)
 		return
@@ -332,7 +341,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(BIG_SCALE)
 		m.screen.enter_full()
@@ -365,7 +374,10 @@ func _run() -> void:
 		s.money = roundi((Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0)) * HOOK_START)
 		where += ", %.1f초 돈 다 참 → %.1f초 다음 강화 줄 → %.1f초 [강화] (성공) → %.1f초 [뒤로] ×2 → 트럭 위 글자 (녹화 중 마우스를 창 위에 두지 말 것)" % [
 				HOOK_READY, HOOK_CLICK, HOOK_ENHANCE, HOOK_BACK]
-	if aura or pass_show or garage:   # 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
+	if fold:
+		s.money = roundi((Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0)) * HOOK_START)   # "다음 강화" 줄 + 막대가 보이게
+		where += ", %.1f초 판 접기 → %.1f초 한 단계 오름 (×배 팝업) → %.1f초 판 펼치기" % [FOLD_CLOSE, FOLD_UP, FOLD_OPEN]
+	if aura or pass_show or garage or fold:   # 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
 		Prefs.set_value("ui/guide", false)
 	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)
 		where += ", 대리점 + 보조 트럭 +최고, 내 트럭 꼴찌 → %.1f초 한 단계 (순위 오름) → %.1f초 강화 성공 글 (녹화 중 마우스를 창 위에 두지 말 것)" % [PASS_UP, PASS_SURGE]
@@ -428,6 +440,8 @@ func _run() -> void:
 		_aura_show(m)
 	if pass_show:
 		_pass_show(m)
+	if fold:
+		_fold_show(m)
 	while true:
 		var next := t0 + int(shots * every * 1000000.0)
 		if next >= end:
@@ -670,6 +684,30 @@ func _pass_show(m: Node) -> void:
 		m.town.pend_hook(0, s.truck(0).star - 1, s.truck(0).star)
 		m.town._show_hook()
 		print("강화 성공 글 (%.1f초쯤, 프레임 %d쯤): 길 라이벌 %s 빠르기 %.1f → %.1f 칸/초" % [_now_s(), floori(_now_s() / every), side.road_rival.get("name", ""), before, side.passer_speed("rival_truck")])
+
+
+## --fold: 판 접기 → 접힌 채 한 단계 오름 → 판 펼치기
+func _fold_show(m: Node) -> void:
+	var town = m.town
+	var t = m.state.truck(0)
+	print("펼친 판 (%.1f초쯤): %s" % [_now_s(), town.hud_plate.size])
+	await _until(FOLD_CLOSE)
+	town.fold_button.pressed.emit()
+	await _until(FOLD_CLOSE + 0.4)
+	print("접힘 (%.1f초쯤, 프레임 %d쯤): 판 %s '%s %s %s %s'" % [_now_s(), floori(_now_s() / every), town.hud_plate.size, town._star_label.text, town._money_label.text, town._fold_mult.text, town._fold_hourly.text])
+	await _until(FOLD_UP)
+	var before: int = t.star
+	t.star = mini(t.star + 1, m.balance.max_star)
+	if Power.tier(t.star) > Power.tier(before):
+		town.pend_tier(0, t.star)
+		town._show_tier()
+	await process_frame
+	await process_frame
+	print("한 단계 (%.1f초쯤, 프레임 %d쯤): +%d → +%d, 팝업 '%s' '%s', 알약 '%s'" % [_now_s(), floori(_now_s() / every), before, t.star, town.mult_pop.text, town.hourly_pop.text, town._fold_mult.text])
+	await _until(FOLD_OPEN)
+	town.fold_button.pressed.emit()
+	await _until(FOLD_OPEN + 0.4)
+	print("펼침 (%.1f초쯤, 프레임 %d쯤): 판 %s" % [_now_s(), floori(_now_s() / every), town.hud_plate.size])
 
 
 ## --aura: AURA_STEP초마다 다음 구간 + 처음 넘은 것처럼 번쩍·"+N 달성"

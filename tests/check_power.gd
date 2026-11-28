@@ -145,8 +145,8 @@ func _text() -> void:
 	var hud := [town._mult_label.text, town._hourly_label.text, town._speed_label.text]
 	var fs := func(l: Label) -> int: return l.get_theme_font_size("font_size")
 	_check(town._mult_label.is_visible_in_tree() and hud[0] == "×%s배" % _x(_power()) and hud[1] == "시간당 +%s원" % Fmt.money(_power()) and hud[2].begins_with("속도 ×")
-			and town._mult_label.get_global_rect().position.y >= town._hud.get_global_rect().end.y - 1.0
-			and town._hourly_label.get_global_rect().position.y >= town._mult_label.get_global_rect().end.y - 1.0
+			and town._mult_label.get_global_rect().position.y >= town._hud.get_global_rect().end.y - 1.0 - roundf(Feel.HUD_LINE_PULL * town.text_scale)   # U53 글꼴 빈 여백만큼 겹침
+			and town._hourly_label.get_global_rect().position.y >= town._mult_label.get_global_rect().end.y - 1.0 - roundf(Feel.HUD_LINE_PULL * town.text_scale)
 			and fs.call(town._mult_label) > fs.call(town._money_label) and fs.call(town._mult_label) < fs.call(town._star_label)
 			and town._mult_label.get_theme_color("font_color") == Feel.COLOR_STAR,
 			"운전 화면 왼쪽 위 %s (기대 '×%s배', '시간당 +%s원', '속도 ×…'), 글 크기 +N %d ×배 %d 돈 %d" % [

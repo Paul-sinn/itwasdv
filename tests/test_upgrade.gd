@@ -102,17 +102,21 @@ func test_buy() -> void:
 				"%s: 끝까지 사면 5번, Lv5, 쓴 돈 %d, 더 못 삼" % [id, spent])
 
 
-## 대리점이면 못 삼 (돈이 많아도), 산 효과는 그대로 모든 트럭에
-func test_agency_cannot_buy_keeps_effect() -> void:
+## v11 C29: 대리점(2장)·도시(3장)여도 삼 (레벨 남음 + 돈만), 산 효과는 그대로 모든 트럭에
+func test_agency_can_buy_keeps_effect() -> void:
+	for stage in [GameState.AGENCY, 2]:
+		var t := GameState.new_game()
+		t.company_stage = stage
+		for id in Upgrade.IDS:
+			var p := Upgrade.price(b, t, id)
+			t.money = p - 1
+			check(not Upgrade.can_buy(b, t, id) and not Upgrade.buy(b, t, id), "%d장 %s: 1원 모자란데 삼" % [stage + 1, id])
+			t.money = p
+			check(Upgrade.buy(b, t, id), "%d장 %s: 딱 맞는 돈으로 못 삼" % [stage + 1, id])
+			check_eq([Upgrade.level(t, id), t.money], [1, 0], "%d장 %s: Lv1, 돈 0" % [stage + 1, id])
 	var s := GameState.new_game()
 	s.depot_upgrades = EVEN.duplicate()
-	s.money = 1_000_000_000
 	s.company_stage = GameState.AGENCY
-	for id in Upgrade.IDS:
-		check(not Upgrade.can_buy(b, s, id), "%s: 대리점인데 살 수 있음" % id)
-		check(not Upgrade.buy(b, s, id), "%s: 대리점인데 삼" % id)
-		check_eq(Upgrade.level(s, id), EVEN[id], "%s: 대리점 뒤에도 레벨 그대로" % id)
-	check_eq(s.money, 1_000_000_000, "대리점: 돈 그대로")
 	s.trucks.append(TruckState.new())   # 보조 트럭
 	# 시내: 단가 round(2500 × 1.2 × 1.04) = 3120, 적재량 (20 + 2) × 2 = 44, 싣는 시간 10 × 2 × 0.88 = 17.6
 	for i in 2:
