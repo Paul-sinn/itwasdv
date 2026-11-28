@@ -63,6 +63,12 @@
 ##   LOGO_HELPER초 보조 트럭 (뒤집은 그림 + 우리 로고, U57 짐칸 가운데 보기용. 시골이라 원래는 없음). 버튼은 pressed 신호로
 ## --dollar (v11 U58): 대리점(주택가) 큰 운전 화면 (왼쪽 위 판 돈·시간당·다음 강화 $, "+$" 배송) → DOLLAR_GARAGE초 정비소 [강화] (비용·시간당 줄)
 ##   → DOLLAR_RANK초 사무실 [순위] → DOLLAR_DRIVE초 [뒤로] ×2 운전 화면 → DOLLAR_FOLD초 판 접기 (한 줄 알약). 12초 권장
+## --board (v11 U60): 2번 마을 게시판 조각(v2_row_4)이 화면 왼쪽 끝에서 시작 (게시판 포스터 두 장 + 로고. --village 대신)
+## --talk=<가게 id> (v11 U60): 그 가게에 처음 들어간 잡담 (판이 튀어나오는 움직임만 끝까지) → TALK_NEXT초마다 Enter (대사 묶음 다음 줄, 잡담이 끝나면 멈춤)
+## --radio (v11 U64): 큰 운전 화면 → RADIO_STEPS 차례로 음표 단추 (라디오 판) → 주택가 방송 → 곡 넘기기 (U64c 손잡이 ◀ ▶) → 도시 방송 → 소리 크기 (◀ ▶) → 끄기 → 켜기 → 자동 → 닫기.
+##   소리는 녹화에 안 들어감 (그림만). 14초 권장
+## --vehicle (v11 U63): 대리점 + 보조 트럭 4대 (단계 12·5·18·3·0, 돈 = +5 강화 비용쯤) 큰 운전 화면 → VEHICLE_STEPS 차례로 위쪽 탈것 고르기
+##   (펼침 → 줄에 마우스 → 3호차 → → 키 → 1 키 → 정비소 [강화] → 펼침 → 2호차 → ← 키 → [뒤로] → 펼침 + 라디오 판 → 닫기 → en 펼침). 진짜 클릭·키. 15초 권장
 ## --scale=N (v11 U57): 큰 화면 창 배수 (기본 BIG_SCALE 2 = 960×540, 3 = 1440×810: 트럭·로고를 크게)
 ## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook·--aura·--pass·--fold·--logo는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
@@ -112,6 +118,11 @@ const GUIDE_PARCEL_WAIT := 3.5   ## --guide: 첫 배달을 기다리는 가장 �
 const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그다음 진짜 클릭)
 const GUIDE_TALK := 0.8          ## 정비소 대화 한 줄을 보여 주는 초 (U34 처음엔 사장 설명 6줄 + 용건)
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
+const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
+const VEHICLE_STEPS := [[1.0, "open"], [1.8, "hover", 2], [2.6, "row", 2], [3.6, "key", KEY_RIGHT], [4.4, "key", KEY_1], [5.2, "garage"], [6.2, "open"],
+	[7.0, "row", 1], [8.0, "key", KEY_LEFT], [9.0, "back"], [9.6, "open"], [10.2, "radio"], [11.4, "radio"], [11.6, "open"], [12.2, "en"], [12.8, "open"], [14.4, "open"]]   ## --vehicle: [초, 할 일, 값] ("open" = 버튼 누르기: 펼침·닫힘)
+const RADIO_STEPS := [[1.0, "open"], [2.5, "press", 2], [4.0, "turn", 1], [4.5, "hover", "channel"], [5.3, "hover", ""], [5.5, "press", 3], [6.5, "hover", "volume"],
+	[7.0, "volume", 1], [7.8, "hover", ""], [8.5, "power"], [10.0, "power"], [11.5, "press", 0], [13.0, "close"]]   ## --radio: [초, 할 일, 값] (U64c hover = 손잡이 양옆 ◀ ▶)
 const TUNING_ODDS := 4.0         ## [?]를 누르는 초
 const TUNING_CLOSE := 7.0        ## 확률 창 [닫기]를 누르는 초
 const TUNING_GRAD := 8.0         ## U23 꾸민 졸업 결과 새 박스를 누르는 초
@@ -166,6 +177,7 @@ var big_scale := BIG_SCALE   ## --scale=N (U57)
 var every := 0.2
 var speed := 0
 var village := 0   ## v11: 1~3 (0 = 그대로)
+var board := false ## v11 U60: 게시판 조각부터
 var route := "town"  ## U15: town / city / long
 var job := ""        ## U26 --route=long 의뢰 지역 ("" = 처음 울린 것)
 var gap := false   ## v11: 사이 구간을 녹화 시간 안에
@@ -178,6 +190,9 @@ var minigame := ""   ## U18: "" / "load" / "route" / "scratch"
 var ending := false  ## U19: 1장 엔딩 창이 뜨는 장면
 var guide := false   ## U19: 새 게임 처음 안내
 var tuning := false  ## U22: 튜닝숍 돌리기 → 고르는 화면 → [?] 확률 창
+var talk := ""       ## U60: 가게 잡담 (가게 id)
+var radio := false   ## U64: 라디오 판
+var vehicle := false ## U63: 탈것 고르기
 var persona := false ## U21: F7 페르소나로 시작 창
 var box := false     ## U27: 택배 보관함 창·여는 연출
 var map := false     ## U28: 지도 창 → 시골 다시 가 보기
@@ -210,6 +225,8 @@ func _initialize() -> void:
 			speed = a.trim_prefix("--speed=").to_int()
 		elif a.begins_with("--village="):
 			village = a.trim_prefix("--village=").to_int()
+		elif a == "--board":
+			board = true
 		elif a == "--gap":
 			gap = true
 		elif a == "--depot":
@@ -237,6 +254,12 @@ func _initialize() -> void:
 			guide = true
 		elif a == "--tuning":
 			tuning = true
+		elif a == "--radio":
+			radio = true
+		elif a == "--vehicle":
+			vehicle = true
+		elif a.begins_with("--talk="):
+			talk = a.trim_prefix("--talk=")
 		elif a == "--persona":
 			persona = true
 		elif a == "--box":
@@ -351,6 +374,13 @@ func _run() -> void:
 			side.travel = side.travel_at(v)
 			where = ", %d번 마을 처음부터" % (v + 1)
 		side.plan = []
+	if board and side != null:   # check_v11 회사 로고 확인과 같은 자리
+		var k := 0
+		while side._row_piece(k, false)[0] != "v2_row_4" and k < 200:
+			k += 1
+		side.travel = (k * Feel.BIG_CANVAS.x + 0.5) / side._layer("row")[1]
+		side.plan = []
+		where += ", 2번 마을 게시판 조각 %d부터" % k
 	if depot and side == null:
 		print("[주의] 옆 화면이 아니라 (DRIVE_VIEW \"back\") --depot은 무시")
 	elif depot:   # 바퀴 끝 = 창이 자리 잡은 뒤 녹화 40%쯤, 마지막 서는 곳보다 뒤 (남은 정차 없음 → 옮긴 땅 그대로 물류센터에 닿음)
@@ -371,7 +401,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(big_scale)
 		m.screen.enter_full()
@@ -379,6 +409,15 @@ func _run() -> void:
 		where += await _minigame_setup(m)
 	if ending:
 		where += ", %.1f초에 처음 시내 1위 → 1장 엔딩 창, %.1f초에 [계속하기] (1위 순간 값은 꾸민 값)" % [ENDING_AT, ENDING_CLOSE]
+	if vehicle:   # U63 보조 트럭 4대 (준비: 이 장의 보조 트럭 수 한도를 메모리에서만 4로 = 도시 장과 같음), 단계가 다 다르게, 돈은 +5 강화쯤
+		s.money = maxi(s.money, 1000000000000)
+		b.chapters[s.company_stage]["helpers"] = maxi(b.chapters[s.company_stage]["helpers"], 4)
+		while s.trucks.size() < 5 and Company.buy_helper(b, s):
+			pass
+		for k in s.trucks.size():
+			s.truck(k).star = [12, 5, 18, 3, 0][k]
+		s.money = Economy.enhance_cost(b, 5, s) + Enhance.insure_fee(s, b, 1) + 1000
+		where += ", 트럭 %d대 (단계 %s, 돈 %s)" % [s.trucks.size(), s.trucks.map(func(x): return x.star), Fmt.money(s.money)]
 	if helper:   # U36 2호차 (탭에 단계가 보이게 내 트럭과 다른 단계)
 		s.money = maxi(s.money, 1000000000000)
 		Company.buy_helper(b, s)
@@ -386,6 +425,11 @@ func _run() -> void:
 		where += ", 2호차"
 	if tuning:
 		where += _tuning_setup(m)
+	if talk != "":
+		m.open_building(talk)
+		if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+			m.panel._open_tween.custom_step(1.0)
+		where += ", %s 잡담 (%.1f초마다 다음 줄)" % [talk, TALK_NEXT]
 	if proto > 0:   # U37 내 트럭 부품 앞 N개 = 프로토타입 (--tuning 적재함은 그대로)
 		var ids: Array = Setting.part_ids(b)
 		for k in mini(proto, ids.size()):
@@ -436,8 +480,8 @@ func _run() -> void:
 		where += ", 정비소 [강화] 성공 → %s" % ("[뒤로] 운전 화면" if mode == "big" else "[작게] 작은 창")
 	# 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음. 작은 창은 오른쪽 아래에 늘 위라, 그 밑 터미널 등을 누르면
 	# 게임 규칙대로 "작은 창 짧게 누름 = 큰 화면"이 됨 (2026-11-19 첫 rec_small: 프레임 10부터 큰 화면)
-	m.set_process_unhandled_input(guide or persona)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에 씀)
-	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook   # 버튼·아이콘 (진짜 클릭을 넣는 녹화는 켜 둠)
+	m.set_process_unhandled_input(guide or persona or vehicle)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에, U63 --vehicle은 숫자·화살표 키에 씀)
+	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook and not vehicle   # 버튼·아이콘 (진짜 클릭을 넣는 녹화는 켜 둠)
 	if m.screen.tray != null:              # 알림 영역 아이콘 클릭·메뉴 (큰 화면·설정)
 		m.screen.tray.queue_free()
 		m.screen.tray = null
@@ -480,6 +524,12 @@ func _run() -> void:
 		_guide_show(m)
 	if tuning:
 		_tuning_show(m)
+	if talk != "":
+		_talk_show(m)
+	if radio:
+		_radio_show(m)
+	if vehicle:
+		_vehicle_show(m)
 	if persona:
 		_persona_show(m)
 	if box:
@@ -788,7 +838,7 @@ func _dollar_show(m: Node) -> void:
 	await _until(DOLLAR_FOLD)
 	town.fold_button.pressed.emit()
 	await _until(DOLLAR_FOLD + 0.4)
-	print("접힘 (%.1f초쯤, 프레임 %d쯤): '%s %s %s %s'" % [_now_s(), floori(_now_s() / every), town._star_label.text, town._money_label.text, town._fold_mult.text, town._fold_hourly.text])
+	print("접힘 (%.1f초쯤, 프레임 %d쯤): '%s %s %s'" % [_now_s(), floori(_now_s() / every), town._star_label.text, town._money_label.text, town._fold_mult.text])
 
 
 ## 가게 building의 tab을 잡담 넘기고 판 움직임 끝까지 (--garage 준비와 같게)
@@ -809,7 +859,7 @@ func _fold_show(m: Node) -> void:
 	await _until(FOLD_CLOSE)
 	town.fold_button.pressed.emit()
 	await _until(FOLD_CLOSE + 0.4)
-	print("접힘 (%.1f초쯤, 프레임 %d쯤): 판 %s '%s %s %s %s'" % [_now_s(), floori(_now_s() / every), town.hud_plate.size, town._star_label.text, town._money_label.text, town._fold_mult.text, town._fold_hourly.text])
+	print("접힘 (%.1f초쯤, 프레임 %d쯤): 판 %s '%s %s %s'" % [_now_s(), floori(_now_s() / every), town.hud_plate.size, town._star_label.text, town._money_label.text, town._fold_mult.text])
 	await _until(FOLD_UP)
 	var before: int = t.star
 	t.star = mini(t.star + 1, m.balance.max_star)
@@ -888,6 +938,71 @@ func _hook_show(m: Node) -> void:
 	await process_frame
 	await process_frame
 	print("첫 상자 (%.1f초쯤, 프레임 %d쯤): 보관함 아이콘 %s 톡 %s" % [_now_s(), floori(_now_s() / every), m.town.box_button.is_visible_in_tree(), m.unlock_pops])
+
+
+## --vehicle: VEHICLE_STEPS (탈것 고르기는 진짜 클릭·키, 가게·[뒤로]·라디오·언어는 함수)
+func _vehicle_show(m: Node) -> void:
+	var p = m.picker
+	for s: Array in VEHICLE_STEPS:
+		await _until(s[0])
+		match s[1]:
+			"open": await _tap_held(p.button.get_global_rect().get_center())
+			"hover":
+				var mm := InputEventMouseMotion.new()
+				mm.position = p.rows[s[2]].get_global_rect().get_center()
+				mm.global_position = mm.position
+				root.push_input(mm)
+			"row": await _tap_held(p.rows[s[2]].get_global_rect().get_center())
+			"key":
+				for pressed in [true, false]:
+					var e := InputEventKey.new()
+					e.keycode = s[2]
+					e.pressed = pressed
+					root.push_input(e)
+			"garage":   # 정비소 [강화] (처음이면 사장 설명 묶음을 넘겨 메뉴 판까지: 잡담 중엔 탈것 고르기가 숨음)
+				m._go_enhance()
+				for k in 12:
+					if not m.panel.intro:
+						break
+					m.panel.skip_talk()
+					await process_frame
+				if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+					m.panel._open_tween.custom_step(1.0)
+			"back": m.show_view(m._shop_from)
+			"radio": m.music_button.pressed.emit()
+			"en": TranslationServer.set_locale("en")
+		await process_frame
+		await process_frame
+		print("탈것 %s (%.1f초쯤, 프레임 %d쯤): 화면 %s 버튼 '%s' 목록 %s 보는 트럭 %d 가게 트럭 %d 라디오 %s" % [s[1], _now_s(), floori(_now_s() / every), m.view,
+				p.button.text, p.list.visible, m.town.view_truck, m.panel.truck, m.radio.visible])
+
+
+## --radio: RADIO_STEPS (버튼은 신호·함수로: 녹화 중엔 입력을 안 받음)
+func _radio_show(m: Node) -> void:
+	var r = m.radio
+	for s: Array in RADIO_STEPS:
+		await _until(s[0])
+		match s[1]:
+			"open", "close": m.music_button.pressed.emit()
+			"press": r.press(s[2])
+			"turn": r.turn("channel", s[2])
+			"volume": r.turn("volume", s[2])
+			"power": r.toggle_power()
+			"hover":   # U64c 마우스를 손잡이 오른쪽 반에 올린 모습
+				r.hover_knob = s[2]
+				r._hover_next = true
+		await process_frame
+		print("라디오 %s (%.1f초쯤, 프레임 %d쯤): 판 %s '%s' 곡 '%s' 크기 %s" % [s[1], _now_s(), floori(_now_s() / every), r.visible, r.dial_label.text, m.bgm.track, Prefs.get_value("audio/bgm_volume")])
+
+
+## --talk: TALK_NEXT초마다 Enter = 다음 대사 (잡담이 끝나면 멈춤)
+func _talk_show(m: Node) -> void:
+	var k := 1
+	while m.view == m.View.SHOP and m.panel.intro:
+		print("잡담 (%.1f초쯤, 프레임 %d쯤): '%s'" % [_now_s(), floori(_now_s() / every), m.panel._talk.text])
+		await _until(TALK_NEXT * k)
+		m.panel.skip_talk()
+		k += 1
 
 
 ## --tuning 녹화 전 상태: 튜닝숍 적재함 레이싱, 줄 TUNING_LINES (줄마다 등급), 돌리기 돈. 잡담은 넘기고 판이 튀어나오는 움직임은 끝까지 (--garage와 같은 길)
@@ -1090,10 +1205,10 @@ func _job_ok() -> bool:
 
 ## --map: MAP_OPEN초 [지도] → MAP_LOCK초 도시 자물쇠 → MAP_PICK초 시골 → MAP_GO초 [여기로 가기]. 녹화 루프와 같이 돎
 func _map_show(m: Node) -> void:
-	if helper:   # U36 2호차 탭 → 지도는 2호차 동네
+	if helper:   # U36 2호차 (U63 위쪽 탈것 고르기) → 지도는 2호차 동네
 		await _wait(MAP_OPEN / 2.0)
-		await _tap_held(m.town.truck_tabs[1].get_global_rect().get_center())
-		print("2호차 탭 (%.1f초쯤): 보는 트럭 %d, 탭 %s" % [_now_s(), m.town.view_truck, m.town.truck_tabs.map(func(x): return x.text)])
+		await _pick_held(m, 1)
+		print("2호차 고르기 (%.1f초쯤): 보는 트럭 %d, 버튼 '%s'" % [_now_s(), m.town.view_truck, m.picker.button.text])
 	await _wait(MAP_OPEN - _now_s())
 	_tap(m.map_button.get_global_rect().get_center())
 	await process_frame
@@ -1108,12 +1223,20 @@ func _map_show(m: Node) -> void:
 	await _tap_held(d.go_button.get_global_rect().get_center())
 	await process_frame
 	print("[여기로 가기] (%.1f초쯤, 프레임 %d쯤): 창 %s, 운전 맵 '%s'" % [_now_s(), floori(_now_s() / every), d.visible, m.town.picture.route])
-	if helper:   # U36 내 트럭 탭 → 내 트럭 동네 그림
+	if helper:   # U36 내 트럭 (U63 탈것 고르기) → 내 트럭 동네 그림
 		await _wait(MAP_BACK - _now_s())
-		await _tap_held(m.town.truck_tabs[0].get_global_rect().get_center())
+		await _pick_held(m, 0)
 		await process_frame
 		await process_frame
-		print("내 트럭 탭 (%.1f초쯤, 프레임 %d쯤): 운전 맵 '%s'" % [_now_s(), floori(_now_s() / every), m.town.picture.route])
+		print("내 트럭 고르기 (%.1f초쯤, 프레임 %d쯤): 운전 맵 '%s'" % [_now_s(), floori(_now_s() / every), m.town.picture.route])
+
+
+## v11 U63 위쪽 탈것 고르기로 탈것 i (사람 클릭: 버튼 → 펼친 목록 줄 i)
+func _pick_held(m: Node, i: int) -> void:
+	await _tap_held(m.picker.button.get_global_rect().get_center())
+	await process_frame
+	await process_frame
+	await _tap_held(m.picker.rows[i].get_global_rect().get_center())
 
 
 ## 진짜 클릭 (누름 + 뗌, 창 좌표)

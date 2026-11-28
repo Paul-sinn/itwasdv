@@ -338,7 +338,6 @@ AGENCY_DONE_DOWNTOWN,대리점 (도시),Agency (Downtown)
 NOTICE_AGENCY,대리점을 차렸어요! 보조 트럭·타이어·휠이 열렸어요,You opened an agency! Extra trucks and tires & wheels are unlocked
 TRUCK_TAB_MINE,내 트럭,My truck
 TRUCK_TAB_HELPER,%d호차,Truck %d
-TRUCK_TAB_STAR,%s +%d,%s +%d
 RETURN_STAFF_TAX,직원 몫 −%s · 세금 −%s,Staff share −%s · tax −%s
 AGENCY_SHORT,%s 모자람,%s short
 BUILDING_OFFICE,사무실,Office
@@ -887,3 +886,19 @@ QUEST_JUNK_5,잡옵 도감 5칸,5 junk collection slots
 QUEST_JUNK_5_DESC,세팅 결과에 나온 잡옵(효과 없는 줄)으로 도감 5칸 채우기,Fill 5 collection slots with junk options (lines with no effect) from setup rolls
 QUEST_SMALL_10,작은 창으로 10분,10 minutes in the small window
 QUEST_SMALL_10_DESC,팀장: [작게]를 눌러 바탕화면 구석에 띄워 두고 10분만 일해 보자.,Manager: Press Small and let the truck work from a corner of your desktop for 10 minutes.
+SETTINGS_BGM,배경음,Music
+RADIO_ONOFF,전원,On/Off
+RADIO_OFF,꺼짐,Off
+RADIO_NEXT,다음 곡,Next song
+RADIO_STATION_AUTO,자동,Auto
+RADIO_STATION_RURAL,시골 방송,Country FM
+RADIO_STATION_SUBURB,주택가 방송,Suburb FM
+RADIO_STATION_DOWNTOWN,도시 방송,City FM
+RADIO_MAP_RURAL,시골,Country
+RADIO_MAP_SUBURB,주택가,Suburb
+RADIO_MAP_DOWNTOWN,도시,City
+RADIO_DIAL,%s · %d번 곡,%s · Song %d
+RADIO_DIAL_AUTO,자동 · %s %d번 곡,Auto · %s song %d
+VEHICLE_STAR,%s +%d,%s +%d
+VEHICLE_READY,강화 가능,Upgrade ready
+VEHICLE_GROUP_TRUCK,트럭,Trucks

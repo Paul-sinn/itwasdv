@@ -443,18 +443,18 @@ func _helper() -> void:
 	s.truck(1).star = 5
 	s.money = 100000
 	await _frames(3)
-	await _click_held(m.town.truck_tabs[1].get_global_rect().get_center())
+	await Walk.pick_vehicle(self, m, 1)   # v11 U63 위쪽 탈것 고르기
 	await _frames(3)
 	var nl = m.town.next_line
 	var cost := _cost(1)
 	var want := "다음 강화 +5 → +6 · %s" % Fmt.money(cost)
 	_check(m.town.view_truck == 1 and nl.label.text == want and nl.cost == cost and is_equal_approx(nl.bar.value, minf(1.0, 100000.0 / cost)),
-			"2호차 탭: 보는 트럭 %d '%s' (기대 '%s')" % [m.town.view_truck, nl.label.text, want])
+			"2호차 고르기: 보는 트럭 %d '%s' (기대 '%s')" % [m.town.view_truck, nl.label.text, want])
 	await _click_held(nl.get_global_rect().get_center())
 	await _frames(3)
 	_check(m.view == m.View.SHOP and m.panel.truck == 1 and m.panel.current_tab() == "enhance", "2호차 줄 클릭 → 가게 트럭 %d 탭 %s" % [m.panel.truck, m.panel.current_tab()])
 	await _drive()
-	await _click_held(m.town.truck_tabs[0].get_global_rect().get_center())
+	await Walk.pick_vehicle(self, m, 0)
 	await _frames(3)
 
 

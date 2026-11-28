@@ -137,15 +137,15 @@ func _screens(loc: String) -> void:
 	_scan(loc + " 운전 화면 (돈 0)")
 	s.money = big_money
 	await _frames(2)
-	# 접힌 알약: "+N · $… · ×N배 · 시간당 +$…" 한 줄이 판 안
+	# 접힌 알약: "+N $… ×N배" 한 줄이 판 안 (U60 시간당은 뺌)
 	t.set_folded(true)
 	await _until(func(): return t._fold_k >= 1.0, 2.0)
 	await _frames(2)
 	plate = t.hud_plate.get_global_rect()
-	for l: Control in [t._money_label, t._fold_hourly]:
+	for l: Control in [t._money_label, t._fold_mult]:
 		_check(l.is_visible_in_tree() and plate.grow(0.5).encloses(l.get_global_rect()), "%s 알약: '%s' %s (판 %s)" % [loc, l.text, l.get_global_rect(), plate])
-	_check(t._fold_hourly.text.contains("$"), "%s 알약 시간당 '%s'" % [loc, t._fold_hourly.text])
-	print("    %s 알약: %s %s %s (판 %s)" % [loc, t._money_label.text, t._fold_mult.text, t._fold_hourly.text, plate.size])
+	_check(t._money_label.text.contains("$"), "%s 알약 돈 '%s'" % [loc, t._money_label.text])
+	print("    %s 알약: %s %s (판 %s)" % [loc, t._money_label.text, t._fold_mult.text, plate.size])
 	t.set_folded(false)
 	await _until(func(): return t._fold_k <= 0.0, 2.0)
 	# 정비소 [강화]: 비용 줄·시간당 줄에 $, 비용 줄이 판 안

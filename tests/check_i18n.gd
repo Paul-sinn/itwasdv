@@ -5,6 +5,8 @@
 ## ④ Fmt.money 예시가 ko·en 표기 규칙대로
 ## ⑤ ★와 "N강" 표기가 코드·번역 파일에 없음
 ## ⑥⑦ 진짜 게임 화면(main.tscn)에 진짜 키·클릭을 넣어서: ko는 "+N" 표기, en은 보이는 글자에 한글·키가 없음
+## ⑧ v11 U60 한국어는 낱말(띄어쓰기) 단위로만 줄바꿈: 960×540 큰 화면에서 운전 화면·마을·가게 5곳 (들어갈 때 잡담 + 탭마다)·보관함·설정을 열고
+##   보이는 줄바꿈 글 칸(Label)마다 줄이 바뀌는 자리 앞뒤가 둘 다 한글이면 낱말 중간 끊김 (그 낱말 하나가 한 줄보다 넓을 때만 봐 줌). 글 칸 언어 = Feel.KO_LINE_LANGUAGE
 ##
 ## 실행 (번역 파일 *.translation은 git에 들어 있어서 새로 받은 폴더에서도 그대로 돈다):
 ##   <GODOT_CONSOLE> --headless --path <프로젝트> -s tests/check_i18n.gd
@@ -27,6 +29,8 @@ const Fmt = preload("res://scripts/ui/fmt.gd")
 const Shop = preload("res://scripts/ui/shop.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
+const Company = preload("res://scripts/core/company.gd")
+const WRAP_SIZE := Vector2i(960, 540)   ## ⑧ 큰 화면 2배 (글 칸이 가장 좁음)
 const TEST_SAVE := "user://test_i18n_save.json"
 const TEST_SETTINGS := "user://test_i18n_settings.cfg"
 const MONEY_CASES := [9999, 12000, 123456789, 340000000, 1200000000000]
@@ -78,10 +82,16 @@ func _run() -> void:
 		code_keys["SHOP_ASK_" + art.to_upper()] = true
 		for n in Shop.TALK_COUNT:
 			code_keys["SHOP_TALK_%s_%d" % [art.to_upper(), n + 1]] = true
+	# v11 U64 라디오 방송·맵 이름 키는 Feel 표로 만들어 씀 (radio.gd: RADIO_STATION_<방송>, RADIO_MAP_<맵>)
+	for st: String in Feel.RADIO_STATIONS:
+		code_keys["RADIO_STATION_" + st.to_upper()] = true
+	for map: String in Feel.BGM_MAPS:
+		code_keys["RADIO_MAP_" + map.to_upper()] = true
 	_check_keys(code_keys)
 	_check_money()
 	await _check_screen_ko()
 	await _check_screen_en()
+	await _check_wrap_ko()
 	Save.delete_file(TEST_SAVE)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	print("전부 통과" if _all_ok else "실패 있음")
@@ -265,6 +275,76 @@ func _check_screen_en() -> void:
 	await _close(m)
 
 
+## ⑧ v11 U60 한국어 낱말 단위 줄바꿈 (위 머리말)
+func _check_wrap_ko() -> void:
+	TranslationServer.set_locale("ko")
+	var m := await _launch(WRAP_SIZE)
+	var s = m.state
+	var b = m.balance
+	s.money += Company.agency_price(b)
+	Company.found(b, s)   # 준비: 대리점 (사무실 건물·탭)
+	s.money = 5000000
+	var bad := []
+	var labels := {}
+	await Walk.to_drive(self, m)
+	_wrap_scan(m, "운전 화면", bad, labels)
+	await Walk.to_village(self, m)
+	_wrap_scan(m, "마을", bad, labels)
+	for id: String in ["car_center", "tuning", "wrap", "depot", "office"]:
+		await Walk.to_village(self, m)
+		Walk.click(self, m.village.building_rects()[id].get_center())
+		await _frames(3)
+		for i in 10:   # 들어갈 때 잡담 (대사 묶음은 끝까지)
+			_wrap_scan(m, id + " 잡담", bad, labels)
+			if m.view != m.View.SHOP or not m.panel.intro:
+				break
+			_key(KEY_ENTER)
+			await _frames(2)
+		await Walk.skip_talk(self, m)
+		for tab: String in m.panel.tab_buttons:
+			if m.panel.tab_buttons[tab].is_visible_in_tree():
+				_click(m.panel.tab_buttons[tab].get_global_rect().get_center())
+				await _frames(2)
+				_wrap_scan(m, "%s [%s]" % [id, tab], bad, labels)
+	await Walk.to_drive(self, m)
+	_click(m.town.box_button.get_global_rect().get_center())
+	await _frames(2)
+	_wrap_scan(m, "보관함", bad, labels)
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	_click(m.settings_button.get_global_rect().get_center())
+	await _frames(2)
+	_wrap_scan(m, "설정", bad, labels)
+	_report(bad.is_empty() and labels.size() >= 8,
+			"⑧ (v11 U60) ko 960×540 두 줄 넘는 글 칸 %d개 (운전 화면·마을·가게 5곳 잡담·탭·보관함·설정): 낱말 중간 끊김 없음 %s" % [labels.size(), bad.slice(0, 8)])
+	await _close(m)
+
+
+## 보이는 Label 중 두 줄 이상인 것: 줄이 바뀌는 자리 (글자 칸 위치가 아래로) 앞뒤가 둘 다 한글이면 bad (그 낱말이 글 칸보다 넓으면 봐 줌)
+func _wrap_scan(m: Node, where: String, bad: Array, labels: Dictionary) -> void:
+	for l: Label in m.find_children("*", "Label", true, false):
+		if not l.is_visible_in_tree() or l.autowrap_mode == TextServer.AUTOWRAP_OFF or l.get_line_count() < 2:
+			continue
+		labels[l.text] = true
+		var t := l.text
+		var y := -INF
+		for i in t.length():
+			var r := l.get_character_bounds(i)
+			if r.size == Vector2.ZERO:
+				continue
+			if y > -INF and r.position.y > y + 0.5 and i > 0 and _hangul.search(t[i - 1]) != null and _hangul.search(t[i]) != null:
+				var a := i
+				var z := i
+				while a > 0 and t[a - 1] != " " and t[a - 1] != "\n":
+					a -= 1
+				while z < t.length() and t[z] != " " and t[z] != "\n":
+					z += 1
+				var font := l.get_theme_font("font")
+				if font.get_string_size(t.substr(a, z - a), HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x <= l.size.x:
+					bad.append("%s: '%s|%s' (%s)" % [where, t.substr(a, i - a), t.substr(i, z - i), t.replace("\n", " / ").left(40)])
+			y = r.position.y
+
+
 ## 줄 하나에서 문자열 글자들 (주석 # 뒤는 뺌)
 func _string_literals(line: String) -> PackedStringArray:
 	var out := PackedStringArray()
@@ -300,7 +380,7 @@ func _visible_texts(m: Node) -> Array:
 	return out
 
 
-func _launch() -> Node:
+func _launch(big := Vector2i(1600, 900)) -> Node:
 	root.size = Feel.SMALL_CANVAS
 	(ScreenMode as Object).set("settings_path", TEST_SETTINGS)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
@@ -309,7 +389,7 @@ func _launch() -> Node:
 	m.save_path = TEST_SAVE   # 진짜 저장 파일은 건드리지 않음
 	root.add_child(m)
 	m.screen.mode_changed.connect(func(mode):
-		root.size = Feel.SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else Vector2i(1600, 900))
+		root.size = Feel.SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else big)
 	await _frames(3)
 	return m
 

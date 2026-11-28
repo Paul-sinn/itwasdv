@@ -200,8 +200,7 @@ func _turbo_slot(b: Balance) -> void:
 		await _frames(2)
 		await Walk.open_setting(self, m)
 		await _frames(2)
-		_click(p.truck_buttons[2].get_global_rect().get_center())
-		await _frames(2)
+		await Walk.pick_vehicle(self, m, 2)   # v11 U63 위쪽 탈것 고르기
 		var helper_text: String = turbo.text
 		var helper_note: String = st._lock_note.text
 		for size: Vector2i in FIT_SIZES:
@@ -209,8 +208,7 @@ func _turbo_slot(b: Balance) -> void:
 			await _frames(3)
 			_fit(m, bad, "3호차 +0 [세팅] (ECU·터보 잠김 줄)", size, turbo.is_visible_in_tree() and turbo.disabled and st.part_buttons["ecu"].disabled \
 					and st._lock_note.is_visible_in_tree())
-		_click(p.truck_buttons[0].get_global_rect().get_center())
-		await _frames(2)
+		await Walk.pick_vehicle(self, m, 0)
 		_click(turbo.get_global_rect().get_center())
 		await _frames(2)
 		var effect: String = st._effect.text

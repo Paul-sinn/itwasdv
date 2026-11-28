@@ -120,6 +120,9 @@ const Guide = preload("res://scripts/ui/guide.gd")
 const Gauge = preload("res://scripts/ui/gauge.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
+const Bgm = preload("res://scripts/ui/bgm.gd")
+const Radio = preload("res://scripts/ui/radio.gd")
+const VehiclePicker = preload("res://scripts/ui/vehicle_picker.gd")
 
 const AUTOSAVE_SECONDS := 30.0        ## 30초마다 저장 (배속과 상관없이 진짜 30초)
 const TRUCK := 0   ## 내 트럭 번호 (구석 줄 "+N", 치트 키). 강화·세팅은 panel.truck (튜닝숍 트럭 탭)
@@ -211,6 +214,10 @@ var ask: AskDialog           ## v11 U25 장거리 의뢰 전화 / 의뢰 실패 
 var box_dialog: BoxDialog    ## v11 U27 택배 보관함 창 (보관함 아이콘 → 큰 화면 가운데)
 var map_dialog: MapDialog    ## v11 U28 지도 창 ([지도] → 큰 화면 가운데)
 var map_button: Button       ## v11 U28 위 버튼 줄 [지도] (큰 화면 운전·마을)
+var music_button: Button     ## v11 U64 위 버튼 줄 음표 아이콘 ([설정] 왼쪽) → 라디오 판. 배경음이 꺼지면 흐림
+var bgm: Bgm                 ## U64 배경음 (보는 맵 곡 목록, 작은 창·가게에서도 이어짐)
+var radio: Radio             ## U64 자동차 라디오 판 (오른쪽 위)
+var picker: VehiclePicker    ## v11 U63 위쪽 가운데 탈것 고르기 (버튼 하나 + 펼침 목록, 큰 운전 화면·탈것 가게, 탈것이 둘 이상일 때)
 var specials_flashed := 0    ## v11 U23 특수 옵션 줄이 나와 번쩍인 수 (확인용)
 var graduations_shown: Array = []   ## v11 U23 축하를 띄운 졸업 스티커 (확인용)
 var debug_starts_dir := "res://data/debug_starts/"   ## U21 시작 저장 폴더 (확인 스크립트는 시험 폴더로 바꿈)
@@ -257,11 +264,13 @@ var suspense_scale := 1.0
 
 
 func _ready() -> void:
+	get_tree().node_added.connect(_line_language)   # U60 새로 만드는 글 칸마다 (이미 있는 것은 아래 _line_language_all)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE   # 빈 곳 클릭은 _unhandled_input에서 처리
 	Prefs.read_file()
 	if Prefs.get_value("ui/locale") != "":   # 안 골랐으면 Godot이 이미 PC 언어 (한국어가 아니면 en)
 		TranslationServer.set_locale(Prefs.locale())
+	_line_language_all()
 	rng.randomize()
 	balance = Balance.load_file(balance_path)
 	if not balance.is_ok():
@@ -354,6 +363,23 @@ func _ready() -> void:
 	route_button = _top_button("MINIGAME_ROUTE_OPEN", _open_route)
 	map_button = _top_button("MAP_BUTTON", _open_map)
 	route_button.visible = false
+	music_button = _top_button("", func(): radio.visible = not radio.visible)   # U64 음표 → 라디오 판 (다시 누르면 닫힘)
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:   # 아이콘만이라 위아래 여백을 줄여 글자 단추 높이에 맞춤
+		var sb := music_button.get_theme_stylebox(st).duplicate() as StyleBox
+		sb.content_margin_top = Feel.MUSIC_BUTTON_PAD
+		sb.content_margin_bottom = Feel.MUSIC_BUTTON_PAD
+		music_button.add_theme_stylebox_override(st, sb)
+	bgm = Bgm.new()
+	add_child(bgm)
+	radio = Radio.new()
+	radio.bgm = bgm
+	radio.toggle_button = music_button
+	radio.visible = false
+	add_child(radio)
+	picker = VehiclePicker.new()   # U63 라디오 판 다음 (창들은 그 위)
+	picker.picked.connect(_pick_vehicle)
+	picker.visible = false
+	add_child(picker)
 
 	_debug_label = Town.make_label(Feel.DEBUG_FONT_SIZE, Feel.COLOR_DEBUG)
 	add_child(_debug_label)
@@ -537,6 +563,7 @@ func _layout() -> void:
 	small_button.visible = full
 	settings_button.visible = full
 	to_village_button.visible = full and view == View.DRIVE
+	music_button.visible = full   # U64 어느 화면에서나 (라디오 판은 작게 하면 닫힘)
 	map_button.visible = full and view != View.SHOP and map_unlocked()   # U28 운전·마을 (작은 창 없음), U41 갈 동네가 2개 이상이거나 할 일이 지도 차례부터
 	back_button.visible = full and view != View.DRIVE
 	if not full:
@@ -552,6 +579,7 @@ func _layout() -> void:
 		ask.visible = false          # 작게 하면 닫힘 (전화는 벨이 끝날 때까지 아이콘에 남음, 끄기 경고는 [취소]와 같음)
 		box_dialog.visible = false   # 작게 하면 닫힘 (상자는 보관함에 그대로)
 		map_dialog.visible = false
+		radio.visible = false
 	_debug_label.visible = full and OS.is_debug_build() and view != View.SHOP   # U7: 가게는 왼쪽 아래 대화창과 겹쳐서 숨김 (치트 키는 그대로)
 	village.set_hint(full and view == View.VILLAGE and not hint_seen)
 
@@ -570,7 +598,14 @@ func _layout() -> void:
 		b.reset_size()
 	small_button.position = Vector2(canvas_rect.end.x - m * 0.5 - small_button.size.x, canvas_rect.position.y + m * 0.5)
 	settings_button.position = small_button.position - Vector2(settings_button.size.x + m * 0.5, 0)
-	map_button.position = settings_button.position - Vector2(map_button.size.x + m * 0.5, 0)   # U28 [설정] 왼쪽
+	music_button.icon = Radio.icon(2 if canvas_scale >= 2 else 1, Bgm.is_on())   # U64 [설정] 왼쪽 음표 (A6 권함 2배), [지도]는 그 왼쪽
+	music_button.custom_minimum_size = Vector2.ONE * settings_button.size.y
+	music_button.reset_size()
+	music_button.position = settings_button.position - Vector2(music_button.size.x + m * 0.5, (music_button.size.y - settings_button.size.y) / 2.0)
+	map_button.position = music_button.position - Vector2(map_button.size.x + m * 0.5, 0)   # U28 [설정] 왼쪽 (U64 음표 왼쪽)
+	radio.place(small_button.position.x + small_button.size.x, small_button.position.y + small_button.size.y + m * 0.5, canvas_scale)
+	picker.place(canvas_rect.get_center().x, small_button.position.y, Feel.PANEL_BUTTON_SIZE * _ui_scale,   # U63 위 버튼 줄 가운데, 목록은 라디오 판 왼쪽까지
+			canvas_rect.position.x + m * 0.5, radio.position.x - m * 0.5, _ui_scale)
 	back_button.position = canvas_rect.position + Vector2(m * 0.5, m * 0.5)
 	to_village_button.position = canvas_rect.end - to_village_button.size - Vector2(m * 0.5, m * 0.5)
 	route_button.add_theme_font_size_override("font_size", int(roundf(Feel.PANEL_BUTTON_SIZE * _ui_scale)))
@@ -638,14 +673,22 @@ func _process(delta: float) -> void:
 	Achievement.check(state, balance)
 	town.set_truck_count(state.trucks.size())
 	town.set_logo(state.logo)   # v11 U55
-	town.set_truck_stars(state.trucks.map(func(t): return t.star))   # U36 탭 "+12"
+	town.set_truck_stars(state.trucks.map(func(t): return t.star))   # U36 구간 겹·작은 창 "+N"
+	picker.visible = _picker_on()   # U63 탈것 고르기 (보일 때만 목록 자료를 만듦)
+	if picker.visible:
+		picker.set_list(_vehicle_groups(), _vehicle_now())
 	for i in state.trucks.size():
 		_advance_truck(i, delta)
 	# 운전 장면 (v10b): 보이는 트럭의 노선·진짜 배수·하는 일·남는 정차 몫·오버부스트·돌발 종류 (여기서만 넣음).
 	# U6: 다음에 설 곳이 다가오게 구간 진행·서는 곳 수·이번 바퀴 연속 배송 곳 (돌발 종류는 이번 바퀴에 걸렸을 때만: lap_delay > 0)
 	var v := town.view_truck
 	var vt := state.truck(v)
+	bgm.map_id = Company.truck_view_map(state, v)   # U64 보는 맵 곡
+	var note := Radio.icon(2 if canvas_scale >= 2 else 1, Bgm.is_on())   # 꺼지면 icon_music_off
+	if music_button.icon != note:
+		music_button.icon = note
 	var route := Trip.route_id(state, v, balance)
+	town.lap_route = route   # v11 U65 옆 화면 땅 빠르기는 돈 버는 노선 길이 (보는 동네는 그림만: 시골을 봐도 주택가 빠르기)
 	if route != "long":   # U28 보기만: 보는 동네 그림 (장거리 바퀴는 의뢰 지역이 먼저)
 		route = Feel.MAP_VIEW_ROUTES.get(Company.truck_view_map(state, v), route)   # U36 트럭마다 보이는 동네
 	town.set_drive(route, Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
@@ -1054,8 +1097,21 @@ func _notification(what: int) -> void:
 		village.set_hover("")   # 마우스가 창 밖으로 나가면 빛남·이름표 끔
 	elif what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and state != null:
 		# 언어가 바뀜 (설정 또는 확인 스크립트): 한 번만 만든 글자들을 다시 쓰고 글자 폭이 바뀌었으니 다시 배치
+		_line_language_all()
 		propagate_call("retranslate")
 		_layout()
+
+
+## v11 U60 한국어는 낱말(띄어쓰기) 단위로만 줄바꿈: 글 칸(Label·Button) 언어 = Feel.KO_LINE_LANGUAGE (빈 값이면 Godot가 지금 언어 "ko"로
+## 한글 글자 사이에서도 끊음). 다른 언어는 빈 값 그대로
+func _line_language(n: Node) -> void:
+	if n is Label or n is Button:
+		n.language = Feel.KO_LINE_LANGUAGE if TranslationServer.get_locale().begins_with("ko") else ""
+
+
+func _line_language_all() -> void:
+	for n in get_tree().root.find_children("*", "", true, false):
+		_line_language(n)
 
 
 ## 언어를 바꾸면 (propagate_call): 한 번만 넣은 글자. 열린 NPC 대화 창은 새 언어로 다시 염
@@ -1971,6 +2027,49 @@ func _open_pending_setting() -> void:
 				return
 
 
+## 트럭 i에 고르다 만 부품이 있나
+func _pending_at(i: int) -> bool:
+	var t := state.truck(i)
+	return Setting.part_ids(balance).any(func(part): return t.settings.has(part) and t.part(part)["pending"] != null)
+
+
+# ---------------- v11 U63 탈것 고르기 ----------------
+
+## 위쪽 탈것 고르기가 보일 때: 큰 화면 운전 화면, 탈것 가게 (메뉴 판이 열린 뒤), 탈것이 둘 이상
+func _picker_on() -> bool:
+	return is_full() and state.trucks.size() > 1 and (view == View.DRIVE or (view == View.SHOP and panel.building in Shop.TRUCK_SHOPS and not panel.intro))
+
+
+## 지금 보는 탈것 번호 (가게면 가게가 고른 트럭 = 운전 화면과 같음)
+func _vehicle_now() -> int:
+	return panel.truck if view == View.SHOP else town.view_truck
+
+
+## 목록 자료: 묶음 = 탈것 종류 (지금은 트럭 하나. 배·비행기가 오면 묶음을 더하고 번호를 이어 붙임), 줄 = 이름·단계·구간 색·시간당·강화 가능
+func _vehicle_groups() -> Array:
+	var items := []
+	for i in state.trucks.size():
+		var star := state.truck(i).star
+		var n := Power.tier(star)
+		items.append({ "name": tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1), "star": star,
+				"color": Power.tier_color(n) if n > 0 else null, "hourly": Power.of(balance, state, i),
+				"ready": Enhance.block_reason(state, balance, i) == Enhance.Block.NONE })
+	return [{ "name": tr("VEHICLE_GROUP_TRUCK"), "icon": null, "items": items }]
+
+
+## 탈것 i를 봄 (목록 줄·키보드 1~9·←/→): 운전 화면과 가게가 같은 탈것
+func _pick_vehicle(i: int) -> void:
+	i = clampi(i, 0, state.trucks.size() - 1)
+	town.pick_truck(i)
+	if panel.truck != i:
+		panel.pick_truck(i)
+
+
+## 위에 뜨는 창 (자식 순서 거꾸로: Esc가 위에서부터 닫음)
+func _overlays() -> Array:
+	return [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings, radio, picker.list]
+
+
 # ---------------- 클릭 · 치트 키 ----------------
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -2026,11 +2125,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		town.toggle_fold()
 		return
+	if key != null and key.pressed and not key.echo and picker.visible and _vehicle_key(key) >= 0 			and not _overlays().any(func(w): return w.visible and w != radio and w != picker.list):   # v11 U63 숫자 1~9·←/→ = 탈것 (창이 떠 있으면 안 함)
+		get_viewport().set_input_as_handled()
+		_pick_vehicle(_vehicle_key(key))
+		return
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and is_full():   # Esc = 겹친 창부터 닫고, 없으면 한 단계 뒤로
 		get_viewport().set_input_as_handled()
 		if logo_dialog.visible and logo_dialog.first:   # U55 새 게임 로고는 골라야 닫힘
 			return
-		for w: Control in [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
+		for w: Control in _overlays():   # 위에 뜬 창부터 (자식 순서 거꾸로)
 			if w.visible:
 				w.visible = false
 				return
@@ -2060,10 +2163,27 @@ func _screen_pos(p: Vector2) -> Vector2i:
 	return get_window().position + Vector2i(p)
 
 
+## v11 U63 키 → 탈것 번호: 1~9 (키패드도) = 그 줄, ←/→ = 앞·뒤 (끝에서 처음으로). 없는 번호·다른 키 = −1
+func _vehicle_key(key: InputEventKey) -> int:
+	var n := picker.count()
+	if n == 0:
+		return -1
+	var i := -1
+	if key.keycode >= KEY_1 and key.keycode <= KEY_9:
+		i = key.keycode - KEY_1
+	elif key.keycode >= KEY_KP_1 and key.keycode <= KEY_KP_9:
+		i = key.keycode - KEY_KP_1
+	elif key.keycode == KEY_LEFT or key.keycode == KEY_RIGHT:
+		i = posmod(_vehicle_now() + (1 if key.keycode == KEY_RIGHT else -1), n)
+	return i if i < n else -1
+
+
 ## 큰 화면 그 가게로 ("car_center" / "tuning" / "wrap" / "depot" / "office"). 마지막에 본 탭으로. 작은 창이면 큰 화면으로
+## U63 가게도 운전 화면에서 보던 탈것으로 (튜닝숍에 고르다 만 부품이 있는 트럭이면 그 트럭: 운전 화면도 그 트럭)
 func open_building(id: String) -> void:
 	_shop_from = View.VILLAGE
 	panel.talk_args = _garage_talk()
+	_pick_vehicle(panel.truck if id == "tuning" and _pending_at(panel.truck) else town.view_truck)
 	panel.show_building(id)
 	view = View.SHOP
 	phone.visible = false
