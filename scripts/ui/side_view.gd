@@ -277,7 +277,7 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 		return
 	_follow((1.0 if reduce else Feel.ROAD_FLOW_CAP) / Road.flow_mult(mult))
 	if p == "load" and not _gas_now.is_empty():   # v11 U72 처음 SIDE_DOCK_MOVE초 동안 도착한 자리 → 셔터 (주유면 주유기). U11 주유: SIDE_GAS_SECONDS 뒤 SIDE_GAS_MOVE초 동안 셔터로
-		travel = lerpf(_gas_now[0], _gas_now[1], smoothstep(0.0, Feel.SIDE_DOCK_MOVE, clock)) if clock < Feel.SIDE_GAS_SECONDS \
+		travel = lerpf(_gas_now[0], _gas_now[1], smoothstep(0.0, _gas_now[4], clock)) if clock < Feel.SIDE_GAS_SECONDS \
 				else lerpf(_gas_now[1], _gas_now[2], smoothstep(Feel.SIDE_GAS_SECONDS, Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE, clock))
 		_coasted = _gas_now[3]   # 주유면 다음 바퀴 첫 구간은 지금 자리(셔터)에서 (주유 아니면 계획이 이미 셔터에서 시작)
 	elif p != "load":
@@ -311,7 +311,9 @@ func _follow(stretch: float) -> void:
 		var x1: float = plan[3]
 		if plan[2] >= _depot_g - 0.000001:   # U11: 바퀴 끝 = 이번 짐 싣기 자리. 주유면 주유기 옆 → 물류센터 셔터 (다음 바퀴는 셔터에서 계획)
 			# v11 U72: 도착한 땅(x1)이 셔터(주유기)와 다르면 (배수 범위에 잘려 못 맞춘 구간) 짐 싣기 처음에 셔터로 옮겨 댐 = 언제나 셔터 앞에서 싣기
-			_gas_now = [x1, _depot_t, _dock_t, _gas] if _gas or absf(x1 - _depot_t) > 0.5 else []
+			# v11 U74 옮겨 대는 초 = 거리 ÷ SIDE_DOCK_SPEED (SIDE_DOCK_MOVE ~ 주유기에서 기다리는 초 사이): 멀어도 툭 안 바뀜
+			var move := clampf(absf(x1 - _depot_t) / Feel.SIDE_DOCK_SPEED, Feel.SIDE_DOCK_MOVE, Feel.SIDE_GAS_SECONDS - 0.2)
+			_gas_now = [x1, _depot_t, _dock_t, _gas, move] if _gas or absf(x1 - _depot_t) > 0.5 else []
 			x1 = _dock_t
 		plan = _plan_from(plan[2], x1, stretch, leg_ratio(plan))
 		guard += 1
@@ -818,14 +820,20 @@ func _draw() -> void:
 	stickers_shown.clear()
 	passers_shown.clear()
 	var fade := fade_now()
+	# v11 U74 바다가 낀 바꾸기 (어촌·해안): 산·먼 마을 층은 앞 그림이 다 진 뒤에 뒤 그림이 떠오름 (겹쳐 녹이면 바다 위로 산이 비침)
+	var sea: bool = Feel.SIDE_SEA_ART.has(_fade_img("mountain", fade[0])) != Feel.SIDE_SEA_ART.has(_fade_img("mountain", fade[1]))
 	for layer: Array in Feel.SIDE_LAYERS:
 		if layer[0] in ["sky", "mountain", "far", "road"]:   # 먼 층 (U15 하늘·길도 노선마다): 앞 마을 그림 위에 뒤 마을 그림을 비율만큼 (같은 그림이면 한 번)
 			var a := _fade_img(layer[0], fade[0])
 			var b := _fade_img(layer[0], fade[1])
-			_draw_layer(layer, a)
-			if b != a and fade[2] > 0.0:
-				_draw_layer(layer, b, fade[2])
-			fades_shown.append([layer[0], a, b, fade[2]])
+			var f: float = fade[2] if b != a else 0.0
+			var alphas := [1.0, f]
+			if sea and layer[0] in ["mountain", "far"]:
+				alphas = [clampf(1.0 - 2.0 * f, 0.0, 1.0), clampf(2.0 * f - 1.0, 0.0, 1.0)]
+			_draw_layer(layer, a, alphas[0], true)
+			if b != a and alphas[1] > 0.0:
+				_draw_layer(layer, b, alphas[1])
+			fades_shown.append([layer[0], a, b, fade[2], alphas])
 			if layer[0] == "road":   # v11 U73 도로 띠 (길 그림 동네 것, 마을이 바뀌면 길처럼 겹쳐 바꿈)
 				_draw_marks(layer, a, 1.0 - fade[2] if b != a else 1.0)
 				if b != a and fade[2] > 0.0:
@@ -869,12 +877,12 @@ static func route_of(v: int) -> String:
 ## 층 하나: 흐른 칸 = 땅 거리 × 빠르기 (정수로 내림 → 그림이 칸에 맞음). 조각 폭마다 한 장 (layer_piece: 섞기·마을·사이 구간).
 ## 집 줄이면 조각마다 문 자리(doors_shown)를 모음.
 ## only = 이 그림 하나로 (먼 층 겹쳐 바꾸기), alpha < 1이면 위에 겹치는 것 (확인용 기록은 안 함)
-func _draw_layer(layer: Array, only := "", alpha := 1.0) -> void:
+func _draw_layer(layer: Array, only := "", alpha := 1.0, base := false) -> void:   # base = 바탕 그림 (투명해도 기록, v11 U74)
 	var name: String = layer[0]
 	var shape: Array = layer[3]
 	var off := floorf(travel * layer[1])
 	var w := _piece_w(layer)
-	var over := alpha < 1.0
+	var over := alpha < 1.0 and not base
 	if not over:
 		layers_shown.append([name, layer[1], off, _top(layer[2][0] if only == "" else only, shape)])
 	for k in _span(off, w):

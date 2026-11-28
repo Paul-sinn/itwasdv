@@ -699,6 +699,7 @@ const SIDE_GAS := "gas_row"             ## U11 주유소 조각 그림 이름 (�
 const SIDE_GAS_PUMP_X := 360.0          ## U11 그림이 없을 때(또는 manifest pump가 없을 때) 조각 안 주유기 x = 트럭 가운데가 설 자리
 const SIDE_GAS_SECONDS := 3.0           ## [초안] U11 짐 싣기 처음 이만큼 주유기 옆 ("주유 중", 계산 시간은 안 늘림)
 const SIDE_DOCK_MOVE := 1.0            ## v11 U72 바퀴 끝에 셔터를 지나치거나 못 미쳐 섰으면 짐 싣기 처음 이 초 동안 셔터 앞으로 옮겨 댐 (주유면 주유기 앞)
+const SIDE_DOCK_SPEED := 200.0         ## v11 U74 그보다 멀면 이 빠르기(땅 칸/초)로 옮겨 댐 (주유기에서 기다리는 초 안, 서 있는 동안 배경이 툭 안 바뀌게)
 const SIDE_GAS_MOVE := 2.5              ## [초안] U11 그다음 이만큼 동안 주유기 → 물류센터 셔터로 (그 뒤 "짐 싣는 중")
 const COLOR_SIDE_GAS := Color(0.86, 0.28, 0.24)     ## U11 도형 주유소 지붕·주유기
 const COLOR_FUEL_PAID := Color(1.0, 0.45, 0.40)     ## U11 주유 "-N원"·"외상 N원" (빨간 계열, "+돈" 초록과 구분)
@@ -734,6 +735,9 @@ const SIDE_TAIL_LIGHT := Vector2(1, -16)   ## 빛줄기(속도 단계 3) 시작 
 # --- v11 U3: 마을 3개 돌려쓰기 + 사이 구간, 지나가는 차, 회사 로고 ---
 ## 마을 [표지판 글자 번역 키, 그림 앞글자, 먼 층 (산/바다), 먼 마을, 바탕, 전환 바탕 이름 ("" = 사이 구간 들판과 같은 바탕이라 없음), U16 하늘, 길].
 ## 집 줄 = <앞글자>_row_1~SIDE_VILLAGE_ROWS, 앞쪽 = <앞글자>_front_1~2, 담 끝 = <앞글자>_cap, 전환 바탕 = <노선 사이 구간 앞글자>_mid_to_<전환>·…_mid_from_<전환> (파일이나 도형 색이 있을 때만)
+## v11 U74 바다가 들어 있는 먼 층 그림 (어촌 v3_sea, 해안 c1_mountain): 이 그림으로 바뀌거나 이 그림에서 바뀔 땐 산·먼 마을 층을 겹쳐 녹이지 않고
+## 앞 것이 진 뒤 뒤 것이 떠오름 (바다 위로 산이 비치지 않게)
+const SIDE_SEA_ART := ["v3_sea", "c1_mountain"]
 const SIDE_VILLAGES := [
 	["SIDE_VILLAGE_1", "v1", "v1_mountain", "v1_far", "v1_mid", "", "sky", "road"],      # 벚꽃 주택 골목 (바탕 = 들판)
 	["SIDE_VILLAGE_2", "v2", "v1_mountain", "v2_far", "v2_mid", "v2", "sky", "road"],    # 읍내 상점가 (바탕 = 산울타리. 전환 바탕은 Codex가 그리는 중)
