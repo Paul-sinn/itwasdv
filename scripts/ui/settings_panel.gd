@@ -41,6 +41,7 @@ var on_top_on_button: Button
 var on_top_off_button: Button
 var big_scale_buttons := {}     ## 큰 화면 창 배수 → 버튼 (모니터에 들어가는 것만. show_big_scale이 만듦)
 var _big_scale_row: HBoxContainer
+var bgm_slider: HSlider         ## v11 U64 배경음 크기 0~100 (라디오 왼쪽 손잡이와 같은 값)
 
 var _style: StyleBoxFlat
 var _box: VBoxContainer
@@ -91,6 +92,17 @@ func _ready() -> void:
 	_pref_row(other, "SETTINGS_REDUCE_MOTION", "ui/reduce_motion")
 	_pref_row(other, "SETTINGS_FX_SHORT", "ui/fx_short")   # v11 U50
 	_pref_row(other, "SETTINGS_GUIDE", "ui/guide")
+	var bgm := _row(other, "SETTINGS_BGM")   # v11 U64 배경음 크기 막대 + 켜기/끄기 (라디오와 같은 Prefs 값)
+	bgm_slider = HSlider.new()
+	bgm_slider.max_value = 100
+	bgm_slider.step = Feel.RADIO_VOLUME_STEP
+	bgm_slider.focus_mode = Control.FOCUS_NONE
+	bgm_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bgm_slider.value_changed.connect(func(v: float): pref_picked.emit("audio/bgm_volume", int(v)))
+	bgm.add_child(bgm_slider)
+	pref_buttons["audio/bgm_on"] = {}
+	for v: bool in [true, false]:
+		_pref_button(bgm, "audio/bgm_on", v)
 	var logo_row := _row(other, "SETTINGS_LOGO")   # v11 U55 지금 로고 + [바꾸기]
 	logo_icon = TextureRect.new()
 	logo_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -154,6 +166,7 @@ func show_prefs() -> void:
 			cur = "ko" if TranslationServer.get_locale().begins_with("ko") else "en"
 		for v: Variant in pref_buttons[key]:
 			pref_buttons[key][v].set_pressed_no_signal(v == cur)
+	bgm_slider.set_value_no_signal(Prefs.get_value("audio/bgm_volume"))
 
 
 ## 언어를 바꾸면 main.gd가 부름 (propagate_call)
@@ -186,6 +199,7 @@ func set_ui_scale(s: float) -> void:
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", maxi(1, int(roundf(_font_sizes[c] * s))))
 	logo_icon.custom_minimum_size = Vector2.ONE * Feel.LOGO_ROW_PX * maxi(1, floori(s))   # U55 24칸 그림 정수배
+	bgm_slider.custom_minimum_size.x = Feel.SETTINGS_BGM_SLIDER * s
 	reset_size()
 
 

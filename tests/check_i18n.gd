@@ -82,6 +82,11 @@ func _run() -> void:
 		code_keys["SHOP_ASK_" + art.to_upper()] = true
 		for n in Shop.TALK_COUNT:
 			code_keys["SHOP_TALK_%s_%d" % [art.to_upper(), n + 1]] = true
+	# v11 U64 라디오 방송·맵 이름 키는 Feel 표로 만들어 씀 (radio.gd: RADIO_STATION_<방송>, RADIO_MAP_<맵>)
+	for st: String in Feel.RADIO_STATIONS:
+		code_keys["RADIO_STATION_" + st.to_upper()] = true
+	for map: String in Feel.BGM_MAPS:
+		code_keys["RADIO_MAP_" + map.to_upper()] = true
 	_check_keys(code_keys)
 	_check_money()
 	await _check_screen_ko()

@@ -65,6 +65,8 @@
 ##   → DOLLAR_RANK초 사무실 [순위] → DOLLAR_DRIVE초 [뒤로] ×2 운전 화면 → DOLLAR_FOLD초 판 접기 (한 줄 알약). 12초 권장
 ## --board (v11 U60): 2번 마을 게시판 조각(v2_row_4)이 화면 왼쪽 끝에서 시작 (게시판 포스터 두 장 + 로고. --village 대신)
 ## --talk=<가게 id> (v11 U60): 그 가게에 처음 들어간 잡담 (판이 튀어나오는 움직임만 끝까지) → TALK_NEXT초마다 Enter (대사 묶음 다음 줄, 잡담이 끝나면 멈춤)
+## --radio (v11 U64): 큰 운전 화면 → RADIO_STEPS 차례로 음표 단추 (라디오 판) → 주택가 방송 → 곡 넘기기 → 도시 방송 → 소리 크기 → 끄기 → 켜기 → 자동 → 닫기.
+##   소리는 녹화에 안 들어감 (그림만). 14초 권장
 ## --scale=N (v11 U57): 큰 화면 창 배수 (기본 BIG_SCALE 2 = 960×540, 3 = 1440×810: 트럭·로고를 크게)
 ## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook·--aura·--pass·--fold·--logo는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
@@ -115,6 +117,7 @@ const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그�
 const GUIDE_TALK := 0.8          ## 정비소 대화 한 줄을 보여 주는 초 (U34 처음엔 사장 설명 6줄 + 용건)
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
+const RADIO_STEPS := [[1.0, "open"], [2.5, "press", 2], [4.0, "turn", 1], [5.5, "press", 3], [7.0, "volume", 1], [8.5, "power"], [10.0, "power"], [11.5, "press", 0], [13.0, "close"]]   ## --radio: [초, 할 일, 값]
 const TUNING_ODDS := 4.0         ## [?]를 누르는 초
 const TUNING_CLOSE := 7.0        ## 확률 창 [닫기]를 누르는 초
 const TUNING_GRAD := 8.0         ## U23 꾸민 졸업 결과 새 박스를 누르는 초
@@ -183,6 +186,7 @@ var ending := false  ## U19: 1장 엔딩 창이 뜨는 장면
 var guide := false   ## U19: 새 게임 처음 안내
 var tuning := false  ## U22: 튜닝숍 돌리기 → 고르는 화면 → [?] 확률 창
 var talk := ""       ## U60: 가게 잡담 (가게 id)
+var radio := false   ## U64: 라디오 판
 var persona := false ## U21: F7 페르소나로 시작 창
 var box := false     ## U27: 택배 보관함 창·여는 연출
 var map := false     ## U28: 지도 창 → 시골 다시 가 보기
@@ -244,6 +248,8 @@ func _initialize() -> void:
 			guide = true
 		elif a == "--tuning":
 			tuning = true
+		elif a == "--radio":
+			radio = true
 		elif a.begins_with("--talk="):
 			talk = a.trim_prefix("--talk=")
 		elif a == "--persona":
@@ -387,7 +393,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != ""   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(big_scale)
 		m.screen.enter_full()
@@ -503,6 +509,8 @@ func _run() -> void:
 		_tuning_show(m)
 	if talk != "":
 		_talk_show(m)
+	if radio:
+		_radio_show(m)
 	if persona:
 		_persona_show(m)
 	if box:
@@ -911,6 +919,21 @@ func _hook_show(m: Node) -> void:
 	await process_frame
 	await process_frame
 	print("첫 상자 (%.1f초쯤, 프레임 %d쯤): 보관함 아이콘 %s 톡 %s" % [_now_s(), floori(_now_s() / every), m.town.box_button.is_visible_in_tree(), m.unlock_pops])
+
+
+## --radio: RADIO_STEPS (버튼은 신호·함수로: 녹화 중엔 입력을 안 받음)
+func _radio_show(m: Node) -> void:
+	var r = m.radio
+	for s: Array in RADIO_STEPS:
+		await _until(s[0])
+		match s[1]:
+			"open", "close": m.music_button.pressed.emit()
+			"press": r.press(s[2])
+			"turn": r.turn("channel", s[2])
+			"volume": r.turn("volume", s[2])
+			"power": r.toggle_power()
+		await process_frame
+		print("라디오 %s (%.1f초쯤, 프레임 %d쯤): 판 %s '%s' 곡 '%s' 크기 %s" % [s[1], _now_s(), floori(_now_s() / every), r.visible, r.dial_label.text, m.bgm.track, Prefs.get_value("audio/bgm_volume")])
 
 
 ## --talk: TALK_NEXT초마다 Enter = 다음 대사 (잡담이 끝나면 멈춤)

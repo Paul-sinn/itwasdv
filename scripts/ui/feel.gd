@@ -349,6 +349,47 @@ const FULL_UI_SCALE_MAX := 2.0
 const FULL_MARGIN := 28.0         ## 창 가장자리·동네·차고 사이 간격 (높이 900 기준)
 const GARAGE_SCALE := 1.5         ## 전체 화면 차고 = v0 패널의 몇 배 (높이 900 기준)
 const SETTINGS_WIDTH := 300.0     ## [설정] 화면 폭 (v0 패널 크기 기준, 차고와 같은 배수로 키움)
+# --- v11 U64 배경음 + 자동차 라디오 (다듬기 13·더함·더함 2). 라디오 그림 = A6 art/style/radio, 조각 자리는 radio_layout.json을 옮겨 적음 (check_bgm 대조) ---
+const BGM_DIR := "res://art/style/bgm/"
+const SFX_DIR := "res://art/style/sfx/"       ## radio_static (방송·곡을 손으로 바꿀 때 치직), radio_click (누름 단추·켜짐 딸깍). 크기 = 배경음 크기
+## 방송 = 맵 id (Company.truck_view_map) → 곡 목록 (차례대로, 끝나면 처음). 사용자가 빼라는 곡은 여기서만 뺌
+const BGM_MAPS := { "rural": ["rural_1", "rural_2", "rural_3"], "suburb": ["suburb_1", "suburb_2", "suburb_3", "suburb_4", "suburb_5"],
+	"downtown": ["downtown_1", "downtown_2", "downtown_3", "downtown_4"] }
+const RADIO_STATIONS := ["auto", "rural", "suburb", "downtown"]   ## 누름 단추 1~4 (5번 = 다음 곡). "auto" = 보는 맵 방송. 이름 = RADIO_STATION_<ID>
+const BGM_FADE := 1.5                 ## [초안] 곡이 바뀔 때 겹쳐 넘기는 진짜 초 (곡 끝나기 이만큼 전부터, 방송·맵·곡 넘기기 때도)
+const RADIO_DIR := "res://art/style/radio/"
+const RADIO_SIZE := Vector2(160, 64)  ## 몸통 (radio_body.png, 캔버스 배수로 키움)
+const RADIO_MAX_SCALE := 2            ## 판 배수는 캔버스 배수를 따르되 이까지 (1440×810에서도 320×128: 운전 화면을 덜 가리게, A6 보고 권함)
+const RADIO_DIAL := Rect2(34, 13, 92, 19)         ## 눈금 창 유리 (위 = 방송·곡 글, 아래 RADIO_TICK_H = 곡마다 눈금)
+const RADIO_TICK_H := 3.0
+const RADIO_NEEDLE := Rect2(36, 14, 2, 17)        ## 바늘 (x = 첫 곡 자리, 끝 곡은 RADIO_NEEDLE_END)
+const RADIO_NEEDLE_END := 122.0
+const RADIO_KNOBS := { "volume": Vector2(9, 12), "channel": Vector2(130, 12) }   ## 손잡이 그림 왼쪽 위 (21×21, 0 = 12시, 시계 방향 45°씩 8장)
+const RADIO_KNOB_SIZE := 21.0
+const RADIO_VOLUME_FRAMES := [5, 6, 7, 0, 1, 2, 3]   ## 소리 크기 0% → 100% 손잡이 그림 번호 (7시 반 → 4시 반)
+const RADIO_BUTTONS := [Vector2(76, 39), Vector2(91, 39), Vector2(106, 39), Vector2(121, 39), Vector2(136, 39)]   ## 누름 단추 왼쪽 위
+const RADIO_BUTTON_SIZE := Vector2(14, 12)
+const RADIO_LAMP := Rect2(16, 41, 7, 7)           ## 켜짐 불
+const RADIO_LAMP_CLICK := Rect2(14, 39, 11, 11)   ## 누르면 켜기/끄기 (크롬 고리 전체)
+const RADIO_ICON := Vector2(12, 12)               ## icon_music(_off).png (위 단추 줄, 캔버스 2배 이상이면 2배)
+const MUSIC_BUTTON_PAD := 2.0         ## 음표 단추 위아래 여백 (픽셀, 아이콘 24 + 4 = 글자 단추 높이 28)
+const RADIO_FONT := 7.0               ## 눈금 창 글 (판 칸, 배수 곱함)
+const RADIO_DRAG_STEP := 12.0         ## [초안] 손잡이를 이 칸(판)만큼 끌면 한 칸
+const RADIO_VOLUME_STEP := 10         ## 소리 크기 손잡이 한 칸·설정 막대 눈금 (%)
+const RADIO_NEEDLE_SECONDS := 0.3     ## 바늘이 눈금 끝에서 끝까지 가는 진짜 초 (움직임 줄이기면 바로)
+const RADIO_BUTTON_DOWN_SECONDS := 0.15   ## 다음 곡 단추가 눌려 보이는 진짜 초
+const SETTINGS_BGM_SLIDER := 90.0     ## [설정] 배경음 막대 폭 (패널 단위)
+## 음표 아이콘 (그림 icon_music이 없을 때만, # = 칸)
+const RADIO_NOTE := ["...#######", "...#######", "...#.....#", "...#.....#", "...#.....#", ".###...###", "####..####", "####..####", ".##....##.", ".........."]
+const COLOR_RADIO_TEXT := Color("#312c18")              ## 눈금 창 글·눈금 (A6 권함)
+const COLOR_RADIO_GLASS_OFF := Color(0.05, 0.04, 0.03, 0.62)   ## 꺼졌을 때 눈금 창 덮개
+const COLOR_RADIO_BODY := Color(0.25, 0.27, 0.35)       ## 아래는 그림이 없을 때 도형 색
+const COLOR_RADIO_NEEDLE := Color(0.95, 0.23, 0.20)
+const COLOR_RADIO_KNOB := Color(0.70, 0.66, 0.68)
+const COLOR_RADIO_LAMP_ON := Color(0.90, 0.65, 0.25)
+const COLOR_RADIO_LAMP_OFF := Color(0.22, 0.11, 0.06)
+const COLOR_RADIO_BUTTON := Color(0.80, 0.73, 0.71)
+const COLOR_RADIO_BUTTON_DOWN := Color(0.55, 0.46, 0.48)
 const SETTINGS_PANEL_WIDTH := 440.0   ## v8b [설정] 세 묶음 화면 폭 (같은 기준. 요일 고르기·NPC 창은 SETTINGS_WIDTH 그대로)
 const SETTINGS_ROW_GAP := 3.0          ## v8b [설정] 표 줄 사이 (1280x720에 세 묶음이 다 들어가게 촘촘히)
 
