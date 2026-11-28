@@ -80,6 +80,7 @@ var _last_travel := 0.0
 var _coasted := false    ## U7: 선 곳에서 땅이 흘렀음 → 다음 set_state가 그 자리에서 다시 계획
 var _toss_pending := false   ## U7: 빠른 배달로 선 곳을 지남 → 이번 그림에서 상자를 뿌림
 var _tosses := []        ## U7: 날아가는 상자 [뿌린 때 (_t), 집 줄 위 목표 x (흐른 칸 더함), 목표 y, 나는 초]
+var parcel_art = null    ## U59 상자 그림 [날아가는 4장, 놓인 것] (하나라도 없으면 [] = 네모). 처음 그릴 때 읽음 (확인은 []로 바꿔 봄)
 var depots := {}         ## U8: 물류센터 조각으로 바꾼 집 줄 조각 번호 k → true (확인)
 var _depot_g := -1.0     ## U8: 이번 바퀴 끝 물류센터의 진행 누계 (−1 = 아직 안 정함)
 var _depot_t := 0.0      ## U8: 그 물류센터 문이 트럭 옆에 오는 땅 거리 (구간 계획이 여기로 맞춰 감)
@@ -614,7 +615,8 @@ func _process(delta: float) -> void:
 			_stop_s = _stopped
 			_stopped = 0.0
 	_last_travel = travel
-	_tosses = _tosses.filter(func(k): return _t - k[0] < k[3])
+	var rest := 0.0 if _parcels().is_empty() else Feel.SIDE_PARCEL_REST   # U59 닿은 뒤 놓인 그림을 잠깐
+	_tosses = _tosses.filter(func(k): return _t - k[0] < k[3] + rest)
 	_move_passer(real)
 	_watch_sign()
 	queue_redraw()
@@ -1264,7 +1266,7 @@ func _draw_over(r: Rect2) -> void:
 			for dx: float in ([0.0, Feel.SIDE_HOUSE_SIZE.x] if fly else [0.0]):
 				_tosses.append([_t, to.x + dx + row_off, to.y, Feel.FLY_SECONDS if fly else Feel.THROW_SECONDS])
 	for k: Array in _tosses:
-		_parcel(from, Vector2(k[1] - row_off, k[2]), clampf((_t - k[0]) / k[3], 0.0, 1.0))
+		_parcel(from, Vector2(k[1] - row_off, k[2]), clampf((_t - k[0]) / k[3], 0.0, 1.0), _t - k[0] >= k[3])
 	if acts.has("wind"):   # 트럭 위·아래로 뒤로 흐르는 하얀 줄
 		for k in Feel.WIND_LINES:
 			var f := fmod(_t / cycle + float(k) / Feel.WIND_LINES, 1.0)
@@ -1284,11 +1286,38 @@ func in_gap() -> bool:
 	return section(floori((floorf(travel * row[1]) + door_x()) / _piece_w(row)))[1]
 
 
-## 상자가 from → to로 포물선 (p = 0~1)
-func _parcel(from: Vector2, to: Vector2, p: float) -> void:
+## 상자가 from → to로 포물선 (p = 0~1). U59 그림이 있으면 칸 가운데 = at, 4장을 돌려 씀 (오른쪽으로 던지면 0 → 1 → 2 → 3, 왼쪽이면 0 → 3 → 2 → 1:
+## 뒤집지 않음 = 빛은 늘 왼쪽 위). landed = 닿은 뒤: 놓인 그림 (맨 아래 줄 = to.y, 가로 가운데 = to.x). 그림이 없으면 네모
+func _parcel(from: Vector2, to: Vector2, p: float, landed := false) -> void:
+	var art := _parcels()
+	if landed:
+		if art.is_empty():
+			return
+		var rt: Texture2D = art[4]
+		var rr := Rect2((to - Vector2(rt.get_width() / 2.0, rt.get_height() - 1.0)).floor(), rt.get_size())
+		_texture(rt, rr)
+		fx_shown.append(["parcel_rest", rr, to])
+		return
 	var at := from.lerp(to, p) - Vector2(0, Feel.THROW_ARC * 4.0 * p * (1.0 - p))
-	_rect(Rect2(at - Feel.SIDE_PARCEL_SIZE / 2.0, Feel.SIDE_PARCEL_SIZE), Feel.COLOR_PARCEL)
-	fx_shown.append(["parcel", at, to])
+	if art.is_empty():
+		_rect(Rect2(at - Feel.SIDE_PARCEL_SIZE / 2.0, Feel.SIDE_PARCEL_SIZE), Feel.COLOR_PARCEL)
+		fx_shown.append(["parcel", at, to, -1])
+		return
+	var i := 0 if Prefs.get_value("ui/reduce_motion") else floori(p * 4.0 * Feel.SIDE_PARCEL_SPIN) % 4
+	if to.x < from.x:
+		i = (4 - i) % 4
+	var t: Texture2D = art[i]
+	_texture(t, Rect2((at - t.get_size() / 2.0).floor(), t.get_size()))
+	fx_shown.append(["parcel", at, to, i])
+
+
+## U59 상자 그림 다섯 장 [parcel_0~3, parcel_rest], 하나라도 없으면 []
+func _parcels() -> Array:
+	if parcel_art == null:
+		parcel_art = ["parcel_0", "parcel_1", "parcel_2", "parcel_3", "parcel_rest"].map(func(n): return Truck.load_art(Feel.SIDE_PARCEL_DIR + n + ".png"))
+		if parcel_art.has(null):
+			parcel_art = []
+	return parcel_art
 
 
 # ---- U3: 마을 ↔ 사이 구간 이음매, 표지판, 게시판 포스터, 로고 ----
@@ -1391,8 +1420,8 @@ func _draw_posters(board: Rect2) -> void:
 			_rect(r, Feel.COLOR_POSTER)
 			drawn["shape:" + img] = true
 		posters_shown.append([o[0], img, r])
-	for ps: Array in posters_shown.slice(first):
-		_draw_logo(ps[0], _logo_spot(ps[1], ps[2], false))
+	for ps: Array in posters_shown.slice(first):   # U60 작은 종이는 정수배만 (SIDE_POSTER_LOGO_MIN), 안 들어가면 로고 없음
+		_draw_logo(ps[0], _logo_spot(ps[1], ps[2], false), false, -2, Feel.SIDE_POSTER_LOGO_MIN.get(ps[1], 0.0))
 
 
 ## 그림 img를 r(캔버스)에 그렸을 때 로고 자리 (캔버스): 트럭 그림이 있으면 짐칸 옆면 판 SIDE_TRUCK_PANEL (v11 U57 정가운데), 그 밖엔
@@ -1438,8 +1467,9 @@ static func logo_scale(size: Vector2, room: Vector2) -> float:
 
 
 ## 회사 로고를 spot 가운데에 (logo_scale배, 정수 칸). 배수·가운데는 그림의 보이는 칸(투명 테두리 뺌)으로 (U4: 24x24 판은 트럭 옆면 21칸에 안 들어가
-## 1/2로 뭉개졌는데, 보이는 칸은 16장 다 21x19 이하라 1배로 들어감). 로고 기록(logos_shown)도 보이는 칸. 그림이 없으면 회사 색 네모 (24칸을 같은 배수로)
-func _draw_logo(company: int, spot: Rect2, flip := false, n := -2) -> void:
+## 1/2로 뭉개졌는데, 보이는 칸은 16장 다 21x19 이하라 1배로 들어감). 로고 기록(logos_shown)도 보이는 칸. 그림이 없으면 회사 색 네모 (24칸을 같은 배수로).
+## min_k: 배수가 이보다 작으면 안 그림 (U60 게시판 작은 종이)
+func _draw_logo(company: int, spot: Rect2, flip := false, n := -2, min_k := 0.0) -> void:
 	var t := logo_tex(company, n)
 	var full := Vector2(t.get_size()) if t != null else Vector2(24, 24)
 	if t != null and not _used.has(t):
@@ -1448,6 +1478,8 @@ func _draw_logo(company: int, spot: Rect2, flip := false, n := -2) -> void:
 	if flip:
 		used.position.x = full.x - used.end.x
 	var k := logo_scale(used.size, spot.size)
+	if k < min_k:
+		return
 	var r := Rect2((spot.get_center() - (used.position + used.size / 2.0) * k).floor(), (full * k).floor())
 	var seen := Rect2(r.position + (used.position * k).floor(), (used.size * k).floor())
 	if t != null:

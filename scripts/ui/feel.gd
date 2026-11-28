@@ -349,6 +349,47 @@ const FULL_UI_SCALE_MAX := 2.0
 const FULL_MARGIN := 28.0         ## 창 가장자리·동네·차고 사이 간격 (높이 900 기준)
 const GARAGE_SCALE := 1.5         ## 전체 화면 차고 = v0 패널의 몇 배 (높이 900 기준)
 const SETTINGS_WIDTH := 300.0     ## [설정] 화면 폭 (v0 패널 크기 기준, 차고와 같은 배수로 키움)
+# --- v11 U64 배경음 + 자동차 라디오 (다듬기 13·더함·더함 2). 라디오 그림 = A6 art/style/radio, 조각 자리는 radio_layout.json을 옮겨 적음 (check_bgm 대조) ---
+const BGM_DIR := "res://art/style/bgm/"
+const SFX_DIR := "res://art/style/sfx/"       ## radio_static (방송·곡을 손으로 바꿀 때 치직), radio_click (누름 단추·켜짐 딸깍). 크기 = 배경음 크기
+## 방송 = 맵 id (Company.truck_view_map) → 곡 목록 (차례대로, 끝나면 처음). 사용자가 빼라는 곡은 여기서만 뺌
+const BGM_MAPS := { "rural": ["rural_1", "rural_2", "rural_3"], "suburb": ["suburb_1", "suburb_2", "suburb_3", "suburb_4", "suburb_5"],
+	"downtown": ["downtown_1", "downtown_2", "downtown_3", "downtown_4"] }
+const RADIO_STATIONS := ["auto", "rural", "suburb", "downtown"]   ## 누름 단추 1~4 (5번 = 다음 곡). "auto" = 보는 맵 방송. 이름 = RADIO_STATION_<ID>
+const BGM_FADE := 1.5                 ## [초안] 곡이 바뀔 때 겹쳐 넘기는 진짜 초 (곡 끝나기 이만큼 전부터, 방송·맵·곡 넘기기 때도)
+const RADIO_DIR := "res://art/style/radio/"
+const RADIO_SIZE := Vector2(160, 64)  ## 몸통 (radio_body.png, 캔버스 배수로 키움)
+const RADIO_MAX_SCALE := 2            ## 판 배수는 캔버스 배수를 따르되 이까지 (1440×810에서도 320×128: 운전 화면을 덜 가리게, A6 보고 권함)
+const RADIO_DIAL := Rect2(34, 13, 92, 19)         ## 눈금 창 유리 (위 = 방송·곡 글, 아래 RADIO_TICK_H = 곡마다 눈금)
+const RADIO_TICK_H := 3.0
+const RADIO_NEEDLE := Rect2(36, 14, 2, 17)        ## 바늘 (x = 첫 곡 자리, 끝 곡은 RADIO_NEEDLE_END)
+const RADIO_NEEDLE_END := 122.0
+const RADIO_KNOBS := { "volume": Vector2(9, 12), "channel": Vector2(130, 12) }   ## 손잡이 그림 왼쪽 위 (21×21, 0 = 12시, 시계 방향 45°씩 8장)
+const RADIO_KNOB_SIZE := 21.0
+const RADIO_VOLUME_FRAMES := [5, 6, 7, 0, 1, 2, 3]   ## 소리 크기 0% → 100% 손잡이 그림 번호 (7시 반 → 4시 반)
+const RADIO_BUTTONS := [Vector2(76, 39), Vector2(91, 39), Vector2(106, 39), Vector2(121, 39), Vector2(136, 39)]   ## 누름 단추 왼쪽 위
+const RADIO_BUTTON_SIZE := Vector2(14, 12)
+const RADIO_LAMP := Rect2(16, 41, 7, 7)           ## 켜짐 불
+const RADIO_LAMP_CLICK := Rect2(14, 39, 11, 11)   ## 누르면 켜기/끄기 (크롬 고리 전체)
+const RADIO_ICON := Vector2(12, 12)               ## icon_music(_off).png (위 단추 줄, 캔버스 2배 이상이면 2배)
+const MUSIC_BUTTON_PAD := 2.0         ## 음표 단추 위아래 여백 (픽셀, 아이콘 24 + 4 = 글자 단추 높이 28)
+const RADIO_FONT := 7.0               ## 눈금 창 글 (판 칸, 배수 곱함)
+const RADIO_DRAG_STEP := 12.0         ## [초안] 손잡이를 이 칸(판)만큼 끌면 한 칸
+const RADIO_VOLUME_STEP := 10         ## 소리 크기 손잡이 한 칸·설정 막대 눈금 (%)
+const RADIO_NEEDLE_SECONDS := 0.3     ## 바늘이 눈금 끝에서 끝까지 가는 진짜 초 (움직임 줄이기면 바로)
+const RADIO_BUTTON_DOWN_SECONDS := 0.15   ## 다음 곡 단추가 눌려 보이는 진짜 초
+const SETTINGS_BGM_SLIDER := 90.0     ## [설정] 배경음 막대 폭 (패널 단위)
+## 음표 아이콘 (그림 icon_music이 없을 때만, # = 칸)
+const RADIO_NOTE := ["...#######", "...#######", "...#.....#", "...#.....#", "...#.....#", ".###...###", "####..####", "####..####", ".##....##.", ".........."]
+const COLOR_RADIO_TEXT := Color("#312c18")              ## 눈금 창 글·눈금 (A6 권함)
+const COLOR_RADIO_GLASS_OFF := Color(0.05, 0.04, 0.03, 0.62)   ## 꺼졌을 때 눈금 창 덮개
+const COLOR_RADIO_BODY := Color(0.25, 0.27, 0.35)       ## 아래는 그림이 없을 때 도형 색
+const COLOR_RADIO_NEEDLE := Color(0.95, 0.23, 0.20)
+const COLOR_RADIO_KNOB := Color(0.70, 0.66, 0.68)
+const COLOR_RADIO_LAMP_ON := Color(0.90, 0.65, 0.25)
+const COLOR_RADIO_LAMP_OFF := Color(0.22, 0.11, 0.06)
+const COLOR_RADIO_BUTTON := Color(0.80, 0.73, 0.71)
+const COLOR_RADIO_BUTTON_DOWN := Color(0.55, 0.46, 0.48)
 const SETTINGS_PANEL_WIDTH := 440.0   ## v8b [설정] 세 묶음 화면 폭 (같은 기준. 요일 고르기·NPC 창은 SETTINGS_WIDTH 그대로)
 const SETTINGS_ROW_GAP := 3.0          ## v8b [설정] 표 줄 사이 (1280x720에 세 묶음이 다 들어가게 촘촘히)
 
@@ -664,7 +705,14 @@ const SIDE_PROP_MOTION := { "v1_cat": [Vector2(0, -1), 2.2], "v1_villager": [Vec
 const SIDE_PROP_SHAPES := { "v1_cat": [Vector2(15, 13), Color(0.92, 0.62, 0.30)], "v1_villager": [Vector2(12, 26), Color(0.30, 0.45, 0.75)],
 	"v1_laundry": [Vector2(50, 22), Color(0.95, 0.95, 0.98)], "v2_shopkeeper": [Vector2(12, 26), Color(0.55, 0.35, 0.25)], "v2_bird": [Vector2(11, 9), Color(0.55, 0.40, 0.28)],
 	"v3_gull": [Vector2(14, 13), Color(0.96, 0.96, 0.96)], "v3_fisher": [Vector2(16, 20), Color(0.25, 0.40, 0.55)] }
-const SIDE_PARCEL_SIZE := Vector2(7, 6)
+const SIDE_PARCEL_SIZE := Vector2(7, 6)    ## 상자 그림이 없을 때 네모
+## v11 U59 던지는 상자 그림 (그림 A5): parcel_0~3 = 날아가며 도는 4장 (같은 칸, 0 → 3 = 오른쪽으로 던질 때 앞으로 구름, 4장 = 반 바퀴),
+## parcel_rest = 닿은 뒤 놓인 것. 다섯 장 중 하나라도 없으면 SIDE_PARCEL_SIZE 네모 (닿으면 사라짐)
+const SIDE_PARCEL_DIR := "res://art/style/parcel/"
+const SIDE_PARCEL_SPIN := 2.0           ## [초안] U59 한 번 던질 때 4장을 몇 번 돌려 쓰나 (2번 = 한 바퀴). 움직임 줄이기면 0번 그림만
+const SIDE_PARCEL_REST := 0.4           ## [초안] U59 닿은 뒤 놓인 그림을 보이는 초
+## v11 U60 한국어 글 칸 언어: ICU 줄 나누기 lw=phrase = 띄어쓰기에서만 줄바꿈 (빈 값 "ko"는 한글 글자 사이에서도 끊어 "그대 / 로니까"). main이 Label·Button마다
+const KO_LINE_LANGUAGE := "ko-u-lw-phrase"
 const SIDE_BOUNCE_SECONDS := 0.32       ## [아이디어] 달릴 때 트럭 1칸 통통 한 번 (반은 1칸 위). 움직임 줄이기면 끔
 const SIDE_EXHAUST := Vector2(3, -6)    ## 배기구 = 트럭 그림 왼쪽 끝, 바퀴 바닥 줄에서 이만큼 (연기는 뒤·위로 퍼짐. 움직임 줄이기면 끔)
 const SIDE_TAIL_LIGHT := Vector2(1, -16)   ## 빛줄기(속도 단계 3) 시작 = 트럭 왼쪽 끝, 바퀴 바닥 줄에서 이만큼
@@ -812,6 +860,9 @@ const STICKER_COLORS := {   ## Setting.graduation 종류 → 스티커 안 색
 ## 2번 마을 게시판 (manifest v2_row_4 "board"가 없을 때 = 그림 없는 도형 조각, 조각 안 x·캔버스 y [x, y, w, h])
 const SIDE_BOARD := { "v2_row_4": Rect2(258, 128, 32, 32) }
 const SIDE_POSTER_SHAPES := { "poster_small": Vector2(14, 12), "poster_big": Vector2(20, 18) }   ## 포스터 그림이 없을 때 (원본 × 0.2871)
+## v11 U60 포스터 로고는 이 배 이상일 때만 (작은 종이 = 정수배만: 1/3배로 줄이면 뭉개짐. 로고가 1배로 안 들어가면 작은 종이는 로고 없음).
+## 큰 종이는 1배가 안 들어가 (로고 보이는 칸 18~24, 자리 15×11) 1/2배 그대로
+const SIDE_POSTER_LOGO_MIN := { "poster_small": 1.0 }
 const SIDE_POSTER_TOP_RANK := 3     ## [초안] 우리 순위가 1~이 안이면 우리 포스터가 큰 종이·맨 위, 아니면 (창업 전 포함) 라이벌 것이 크게 위
 const COLOR_POSTER := Color(0.96, 0.94, 0.86)
 const COLOR_SIDE_DASH := Color(0.95, 0.93, 0.88)
@@ -854,8 +905,7 @@ const BOOK_BAR_Y := 25.5                       ##   다음 단계까지 막대 (
 const BOOK_ART_DIR := "res://art/style/book/"  ## U31 물건 그림 폴더 (없으면 도형). 인벤토리 상자 칸도 여기 box_<종류>.png (없으면 BoxPicture 도형)
 const BOX_ART := Vector2(16, 16)                ## 상자 칸 그림 1:1 (칸보다 커서 가운데 맞춤, 넘치는 곳은 그림 가장자리 투명)
 const BOX_ART_LID := 7                          ## 여는 상자 (가운데 큰 것)도 같은 그림을 정수배로: 위 7줄 = 뚜껑 (들리며 기울어짐), 나머지 = 몸
-const BOOK_BUMP_SECONDS := 0.9                 ## U31 "도감 +1"이 떠올랐다 사라지는 진짜 초
-const BOOK_BUMP_RISE := 14.0                   ##   떠오르는 높이 (패널 단위)
+const BOOK_BUMP_SECONDS := 0.9                 ## U31 "도감 +1"이 보였다 흐려지며 사라지는 진짜 초 (v11 U60 머리 글 자리, 안 떠오름)
 const COLOR_BOOK_SHADOW := Color(0.05, 0.05, 0.07, 0.75)   ## U31 안 모은 물건 그림자
 const COLOR_BOOK_BAR := Color(0.45, 0.78, 0.98)            ## U31 다음 단계까지 막대
 const COLOR_BOX := { "brown": Color(0.72, 0.52, 0.32), "blue": Color(0.78, 0.62, 0.42), "gold": Color(0.95, 0.76, 0.22), "lost": Color(0.70, 0.66, 0.78) }   ## 상자 몸
@@ -906,7 +956,7 @@ const COLOR_HOOK_BG := Color(0.05, 0.06, 0.08, 0.75)       ##   글자 바탕 (�
 const HOOK_LIFT := 26.0                        ##   트럭 위로 띄우는 칸 (캔버스, "+금액"이 떠오르는 자리보다 위)
 const COLOR_HOOK_KEEP := Color(0.80, 0.80, 0.84)           ##   실패(유지) "그대로 +3" (조용히)
 const HUD_STAR_FONT_SIZE := 22                ## U42 큰 화면 왼쪽 위 강화 단계 "+N" (게임의 주인공 숫자, 판에서 가장 크게. U53 판 줄이기 26 → 22)
-const HUD_MONEY_FONT_SIZE := 13               ## U42 그 옆 돈 ("×N배" 다음 크기. U53 15 → 13). 레벨·시간당은 그대로
+const HUD_MONEY_FONT_SIZE := 15               ## U42 그 옆 돈 ("×N배" 다음 크기. U53 15 → 13, v11 U60 달러 글이 짧아 레벨·순위 글과 같아 보여 → 15). 레벨·시간당·접힌 알약 "×N배"는 HUD_FONT_SIZE
 const MULT_TWO_DIGITS_BELOW := 2.0            ## v11 U49 처음보다 배수가 이것 미만이면 소수 두 자리 "×1.04배" (그 위 한 자리, 100배부터 정수)
 const HUD_MULT_FONT_SIZE := 16                ## v11 U49 그 아래 "×7.7배" = 처음보다 몇 배 (금색 COLOR_STAR, "+N" 다음으로 큼. 게임의 주인공 숫자. U53 18 → 16)
 const COLOR_HUD_PLATE := Color(0.05, 0.06, 0.08, 0.45)   ## U42 왼쪽 위 글 뒤 어두운 반투명 판 (구름 위에서도 읽히게)

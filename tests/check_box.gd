@@ -19,7 +19,7 @@
 ## ⑩ 돌리기 무료권이 있으면 튜닝숍 비용 줄 "돌리기 무료권 1장 사용 (남은 N장)" (Setting.try_roll이 무료권 먼저), [돌리기] 진짜 클릭 → 무료권 −1·돈 그대로
 ## ⑪ U31 [도감] 탭 (보관함 창·물류센터 탭 같은 칸): [보관함]/[도감] 진짜 클릭, 5×4 = Box.book 20개 차례,
 ##    보너스 줄 "지금 보너스: 상자 +N% · 황금 +N%", 세트 3줄 "모두 별 N개 → 보상 (n/20)", 칸에 올리면 모은 것 "이름 · N개 · 다음 단계 M개" /
-##    안 모은 것 "??? · 아직 없어요", 2·3·5배 캔버스 안, 상자에서 물건이 나오면 [도감] 탭 위로 "도감 +1", 단계·세트 알림 글 (알림은 만들어 넣음)
+##    안 모은 것 "??? · 아직 없어요", 2·3·5배 캔버스 안, 상자에서 물건이 나오면 "도감 +1" (v11 U60 머리 글 자리, 다른 글과 안 겹침·머리 글은 그동안 숨김), 단계·세트 알림 글 (알림은 만들어 넣음)
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -89,7 +89,7 @@ func _run() -> void:
 	await _first_tip()
 	_report("⑫ U35 첫 상자 (C24 = 돌리기 무료권 1장): 칸 위 결과 아래 '돌리기 무료권: 튜닝숍에서 돈 없이 한 번 돌릴 수 있어요', 닫힌 뒤 안내 줄에도, 두 번째 상자엔 없음")
 	await _book()
-	_report("⑪ [도감] 탭: 5×4 = Box.book 20개, 보너스 줄·세트 3줄, 올리면 이름·수·다음 단계 / ???, 2·3·5배 캔버스 안, '도감 +1', 단계·세트 알림, 물류센터 탭도")
+	_report("⑪ [도감] 탭: 5×4 = Box.book 20개, 보너스 줄·세트 3줄, 올리면 이름·수·다음 단계 / ???, 2·3·5배 캔버스 안, '도감 +1' (U60 다른 글과 안 겹침), 단계·세트 알림, 물류센터 탭도")
 	await _en()
 	var bad := en_texts.filter(func(x): return _untranslated(String(x)))
 	_check(bad.is_empty() and en_texts.size() >= 10, "en 글자 %d개 중 한글·키 %s" % [en_texts.size(), bad])
@@ -531,6 +531,19 @@ func _book() -> void:
 			bumped = true
 			break
 	_check(bumped, "물건이 나왔는데 '도감 +1'이 안 뜸 (또는 40번 안에 물건이 안 나옴)")
+	# v11 U60 "도감 +1"이 다른 글과 안 겹침 (보이는 동안 몇 번): 창 안 보이는 Label·Button 글 칸과 안 겹침, 머리 글은 그동안 숨김 → 사라지면 다시
+	var lap := []
+	for i in 4:
+		for bl: Label in t.bumps:
+			var br := bl.get_global_rect()
+			for c in d.find_children("*", "", true, false):
+				if c != bl and (c is Label or c is Button) and c.is_visible_in_tree() and c.text != "" and c.modulate.a > 0.0 and br.intersects(c.get_global_rect()):
+					lap.append("'%s' %s ↔ '%s' %s" % [bl.text, br, c.text, c.get_global_rect()])
+			if not d.get_global_rect().encloses(br) or t.head.modulate.a != 0.0:
+				lap.append("창 %s 밖 %s 또는 머리 글 투명도 %.1f" % [d.get_global_rect(), br, t.head.modulate.a])
+		await _frames(6)
+	await create_timer(Feel.BOOK_BUMP_SECONDS + 0.2, true, false, true).timeout
+	_check(lap.is_empty() and t.bumps.is_empty() and t.head.modulate.a == 1.0, "U60 '도감 +1' 겹침 %s, 남은 것 %d, 머리 글 투명도 %.1f" % [lap.slice(0, 4), t.bumps.size(), t.head.modulate.a])
 	await _frames(30)
 	_click(d.close_button.get_global_rect().get_center())
 	await _frames(2)

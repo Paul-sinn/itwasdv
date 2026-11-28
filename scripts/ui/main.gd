@@ -120,6 +120,8 @@ const Guide = preload("res://scripts/ui/guide.gd")
 const Gauge = preload("res://scripts/ui/gauge.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
+const Bgm = preload("res://scripts/ui/bgm.gd")
+const Radio = preload("res://scripts/ui/radio.gd")
 
 const AUTOSAVE_SECONDS := 30.0        ## 30초마다 저장 (배속과 상관없이 진짜 30초)
 const TRUCK := 0   ## 내 트럭 번호 (구석 줄 "+N", 치트 키). 강화·세팅은 panel.truck (튜닝숍 트럭 탭)
@@ -211,6 +213,9 @@ var ask: AskDialog           ## v11 U25 장거리 의뢰 전화 / 의뢰 실패 
 var box_dialog: BoxDialog    ## v11 U27 택배 보관함 창 (보관함 아이콘 → 큰 화면 가운데)
 var map_dialog: MapDialog    ## v11 U28 지도 창 ([지도] → 큰 화면 가운데)
 var map_button: Button       ## v11 U28 위 버튼 줄 [지도] (큰 화면 운전·마을)
+var music_button: Button     ## v11 U64 위 버튼 줄 음표 아이콘 ([설정] 왼쪽) → 라디오 판. 배경음이 꺼지면 흐림
+var bgm: Bgm                 ## U64 배경음 (보는 맵 곡 목록, 작은 창·가게에서도 이어짐)
+var radio: Radio             ## U64 자동차 라디오 판 (오른쪽 위)
 var specials_flashed := 0    ## v11 U23 특수 옵션 줄이 나와 번쩍인 수 (확인용)
 var graduations_shown: Array = []   ## v11 U23 축하를 띄운 졸업 스티커 (확인용)
 var debug_starts_dir := "res://data/debug_starts/"   ## U21 시작 저장 폴더 (확인 스크립트는 시험 폴더로 바꿈)
@@ -257,11 +262,13 @@ var suspense_scale := 1.0
 
 
 func _ready() -> void:
+	get_tree().node_added.connect(_line_language)   # U60 새로 만드는 글 칸마다 (이미 있는 것은 아래 _line_language_all)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE   # 빈 곳 클릭은 _unhandled_input에서 처리
 	Prefs.read_file()
 	if Prefs.get_value("ui/locale") != "":   # 안 골랐으면 Godot이 이미 PC 언어 (한국어가 아니면 en)
 		TranslationServer.set_locale(Prefs.locale())
+	_line_language_all()
 	rng.randomize()
 	balance = Balance.load_file(balance_path)
 	if not balance.is_ok():
@@ -354,6 +361,19 @@ func _ready() -> void:
 	route_button = _top_button("MINIGAME_ROUTE_OPEN", _open_route)
 	map_button = _top_button("MAP_BUTTON", _open_map)
 	route_button.visible = false
+	music_button = _top_button("", func(): radio.visible = not radio.visible)   # U64 음표 → 라디오 판 (다시 누르면 닫힘)
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:   # 아이콘만이라 위아래 여백을 줄여 글자 단추 높이에 맞춤
+		var sb := music_button.get_theme_stylebox(st).duplicate() as StyleBox
+		sb.content_margin_top = Feel.MUSIC_BUTTON_PAD
+		sb.content_margin_bottom = Feel.MUSIC_BUTTON_PAD
+		music_button.add_theme_stylebox_override(st, sb)
+	bgm = Bgm.new()
+	add_child(bgm)
+	radio = Radio.new()
+	radio.bgm = bgm
+	radio.toggle_button = music_button
+	radio.visible = false
+	add_child(radio)
 
 	_debug_label = Town.make_label(Feel.DEBUG_FONT_SIZE, Feel.COLOR_DEBUG)
 	add_child(_debug_label)
@@ -537,6 +557,7 @@ func _layout() -> void:
 	small_button.visible = full
 	settings_button.visible = full
 	to_village_button.visible = full and view == View.DRIVE
+	music_button.visible = full   # U64 어느 화면에서나 (라디오 판은 작게 하면 닫힘)
 	map_button.visible = full and view != View.SHOP and map_unlocked()   # U28 운전·마을 (작은 창 없음), U41 갈 동네가 2개 이상이거나 할 일이 지도 차례부터
 	back_button.visible = full and view != View.DRIVE
 	if not full:
@@ -552,6 +573,7 @@ func _layout() -> void:
 		ask.visible = false          # 작게 하면 닫힘 (전화는 벨이 끝날 때까지 아이콘에 남음, 끄기 경고는 [취소]와 같음)
 		box_dialog.visible = false   # 작게 하면 닫힘 (상자는 보관함에 그대로)
 		map_dialog.visible = false
+		radio.visible = false
 	_debug_label.visible = full and OS.is_debug_build() and view != View.SHOP   # U7: 가게는 왼쪽 아래 대화창과 겹쳐서 숨김 (치트 키는 그대로)
 	village.set_hint(full and view == View.VILLAGE and not hint_seen)
 
@@ -570,7 +592,12 @@ func _layout() -> void:
 		b.reset_size()
 	small_button.position = Vector2(canvas_rect.end.x - m * 0.5 - small_button.size.x, canvas_rect.position.y + m * 0.5)
 	settings_button.position = small_button.position - Vector2(settings_button.size.x + m * 0.5, 0)
-	map_button.position = settings_button.position - Vector2(map_button.size.x + m * 0.5, 0)   # U28 [설정] 왼쪽
+	music_button.icon = Radio.icon(2 if canvas_scale >= 2 else 1, Bgm.is_on())   # U64 [설정] 왼쪽 음표 (A6 권함 2배), [지도]는 그 왼쪽
+	music_button.custom_minimum_size = Vector2.ONE * settings_button.size.y
+	music_button.reset_size()
+	music_button.position = settings_button.position - Vector2(music_button.size.x + m * 0.5, (music_button.size.y - settings_button.size.y) / 2.0)
+	map_button.position = music_button.position - Vector2(map_button.size.x + m * 0.5, 0)   # U28 [설정] 왼쪽 (U64 음표 왼쪽)
+	radio.place(small_button.position.x + small_button.size.x, small_button.position.y + small_button.size.y + m * 0.5, canvas_scale)
 	back_button.position = canvas_rect.position + Vector2(m * 0.5, m * 0.5)
 	to_village_button.position = canvas_rect.end - to_village_button.size - Vector2(m * 0.5, m * 0.5)
 	route_button.add_theme_font_size_override("font_size", int(roundf(Feel.PANEL_BUTTON_SIZE * _ui_scale)))
@@ -645,6 +672,10 @@ func _process(delta: float) -> void:
 	# U6: 다음에 설 곳이 다가오게 구간 진행·서는 곳 수·이번 바퀴 연속 배송 곳 (돌발 종류는 이번 바퀴에 걸렸을 때만: lap_delay > 0)
 	var v := town.view_truck
 	var vt := state.truck(v)
+	bgm.map_id = Company.truck_view_map(state, v)   # U64 보는 맵 곡
+	var note := Radio.icon(2 if canvas_scale >= 2 else 1, Bgm.is_on())   # 꺼지면 icon_music_off
+	if music_button.icon != note:
+		music_button.icon = note
 	var route := Trip.route_id(state, v, balance)
 	if route != "long":   # U28 보기만: 보는 동네 그림 (장거리 바퀴는 의뢰 지역이 먼저)
 		route = Feel.MAP_VIEW_ROUTES.get(Company.truck_view_map(state, v), route)   # U36 트럭마다 보이는 동네
@@ -1054,8 +1085,21 @@ func _notification(what: int) -> void:
 		village.set_hover("")   # 마우스가 창 밖으로 나가면 빛남·이름표 끔
 	elif what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and state != null:
 		# 언어가 바뀜 (설정 또는 확인 스크립트): 한 번만 만든 글자들을 다시 쓰고 글자 폭이 바뀌었으니 다시 배치
+		_line_language_all()
 		propagate_call("retranslate")
 		_layout()
+
+
+## v11 U60 한국어는 낱말(띄어쓰기) 단위로만 줄바꿈: 글 칸(Label·Button) 언어 = Feel.KO_LINE_LANGUAGE (빈 값이면 Godot가 지금 언어 "ko"로
+## 한글 글자 사이에서도 끊음). 다른 언어는 빈 값 그대로
+func _line_language(n: Node) -> void:
+	if n is Label or n is Button:
+		n.language = Feel.KO_LINE_LANGUAGE if TranslationServer.get_locale().begins_with("ko") else ""
+
+
+func _line_language_all() -> void:
+	for n in get_tree().root.find_children("*", "", true, false):
+		_line_language(n)
 
 
 ## 언어를 바꾸면 (propagate_call): 한 번만 넣은 글자. 열린 NPC 대화 창은 새 언어로 다시 염
@@ -2030,7 +2074,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if logo_dialog.visible and logo_dialog.first:   # U55 새 게임 로고는 골라야 닫힘
 			return
-		for w: Control in [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
+		for w: Control in [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings, radio]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
 			if w.visible:
 				w.visible = false
 				return

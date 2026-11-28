@@ -7,6 +7,7 @@
 extends RefCounted
 
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
+const Feel = preload("res://scripts/ui/feel.gd")
 
 ## "묶음/이름" → 기본값 (기본값이면 지금과 똑같이 보이고 동작함)
 const DEFAULTS := {
@@ -16,6 +17,9 @@ const DEFAULTS := {
 	"ui/guide": true,            ## v11 U19 처음 10분 안내 (끄면 안 가리킴)
 	"ui/fx_short": false,        ## v11 U50 강화 연출 짧게 (계기판 조이기·긴장·결과가 각각 Feel.GAUGE_SHORT초)
 	"ui/hud_folded": false,      ## v11 U53 큰 운전 화면 왼쪽 위 판을 한 줄 알약으로 접어 둠 (판 [▲]/[▼]·H 키, [설정] 줄은 없음)
+	"audio/bgm_on": true,        ## v11 U64 배경음 켜짐 ([설정] 배경음 줄·라디오 켜짐 단추)
+	"audio/bgm_volume": 60,      ## U64 배경음 크기 0~100% (RADIO_VOLUME_STEP 눈금이 아니어도 0~100이면 읽음)
+	"audio/bgm_station": "auto", ## U64 라디오 방송: "auto" = 보는 맵 곡 목록, 맵 id (Feel.BGM_MAPS) = 그 장 곡 목록 (안 가 본 장도)
 }
 ## 고를 수 있는 값. 여기 없는 값(손으로 고친 파일)은 기본값으로 읽는다
 const CHOICES := {
@@ -25,7 +29,8 @@ const CHOICES := {
 	"ui/guide": [true, false],
 	"ui/fx_short": [true, false],
 	"ui/hud_folded": [true, false],
-}
+	"audio/bgm_on": [true, false],
+}   ## audio/bgm_volume (0~100)·audio/bgm_station (Feel.RADIO_STATIONS)은 is_valid가 따로 봄
 
 static var _values := {}   ## 파일에서 읽은 맞는 값만 (없으면 기본값)
 
@@ -74,6 +79,10 @@ static func reset() -> void:
 static func is_valid(key: String, v: Variant) -> bool:
 	if typeof(v) != typeof(DEFAULTS[key]):
 		return false
+	if key == "audio/bgm_volume":
+		return v >= 0 and v <= 100
+	if key == "audio/bgm_station":
+		return Feel.RADIO_STATIONS.has(v)
 	return CHOICES[key].has(v)
 
 
