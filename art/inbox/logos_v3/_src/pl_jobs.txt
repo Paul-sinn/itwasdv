@@ -1,0 +1,7 @@
+# A4-본 PixelLab create_image_pro_from_style 24x24, 64 candidates, seed 1127, style = logos_v3_dir/ga_turtle,ga_bolt,ga_bird + fence
+squirrel de3cbd26-f714-41fe-ba13-f851d7623e71
+cheetah fc994615-27ae-4c82-b89a-3f63370dc98e
+owl af9c13da-4db0-4cac-9531-e6cca07714a4
+rabbit dcd46a44-df72-456e-af5b-9fa42d603ba5
+penguin ecbc423f-4add-4352-91f4-f135d4324300
+cow 717d600b-a863-48fe-b5f6-3d330c9095eb

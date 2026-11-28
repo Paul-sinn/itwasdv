@@ -1,0 +1,4 @@
+ga_turtle "ref":"upload:92be3a92-5c44-4c37-ac12-24178256b48a"
+ga_bolt "ref":"upload:ada820c0-8eec-4ef2-a4b4-498633f56f7b"
+ga_bird "ref":"upload:ce13ae28-e782-4751-89d1-9d997279effc"
+fence "ref":"upload:d77b2001-b5a2-4010-b579-87cad2f96710"
