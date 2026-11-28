@@ -6,6 +6,8 @@ extends RefCounted
 
 const Balance = preload("res://scripts/core/balance.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
+const Tier = preload("res://scripts/core/tier.gd")
+const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const SECONDS_PER_HOUR := 3600.0
@@ -21,9 +23,9 @@ static func base_enhance_cost(b: Balance, star: int) -> int:
 ## 지금 강화 1번 비용 = round(기본 × 할인들의 곱) (모든 단계). 할인: 보험사 "제휴 할인" 날 가입했으면 (1 − partner_discount),
 ## 명장이 와 있는 날 (v11 C32: 보너스 셋 다, Visitor.today == master) 강화비 할인 (1 − cost_cut). 할인이 없으면 기본 비용 그대로.
 ## 화면이 보여 주는 비용 = 실제로 빠지는 돈 (Enhance.block_reason·try_enhance·tries도 이것). 보험료는 따로 (insure_fee, 할인 전 값으로)
-static func enhance_cost(b: Balance, star: int, s: GameState) -> int:
+static func enhance_cost(b: Balance, star: int, s: GameState, t: TruckState = null) -> int:
 	var cost := base_enhance_cost(b, star)
-	var m := 1.0
+	var m := 1.0 - Tier.value(b, t, "enhance_cut") if t != null else 1.0   # v11 C38 그 트럭 구간 덤 강화비 할인 (t를 안 넘기면 없음)
 	if Visitor.is_insured(s) and Visitor.insurer_event(s) == "partner_discount":
 		m *= 1.0 - b.partner_discount
 	if Visitor.today(s) == "master":
@@ -53,7 +55,7 @@ static func tries(s: GameState, b: Balance, i: int) -> int:
 		return 0
 	if b.destroy[t.star] > 0.0 and not insured_at(b, t.star, s) and s.usable_spares() < 1:
 		return 0
-	return floori(float(s.money) / (enhance_cost(b, t.star, s) + insure_fee(b, t.star, s)))
+	return floori(float(s.money) / (enhance_cost(b, t.star, s, t) + insure_fee(b, t.star, s)))
 
 
 ## 스페어 엔진 가격: 단계와 상관없는 고정 금액 (balance.json engine.spare_price)

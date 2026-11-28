@@ -40,6 +40,8 @@ const VISITOR_IDS := ["master", "magician", "insurer", "dealer"]
 const UPGRADE_IDS := ["zone", "sort", "box"]
 ## 업적 조건 종류 (v8a). achievement.gd가 이 kind로 지금 값을 읽음
 ## v9: setting_rolls·abilities·upgrades (퀘스트와 같은 값), quest_done (그 업적의 "quest" 퀘스트를 끝냈나: 튜토리얼 완료)
+## v11 C38 엔진 구간 덤 칸 (Tier): cargo 기본 적재 +건, income 단가 +%, enhance_cut 강화비 −%, overboost 오버부스트 확률 +, long_job 글만 (장거리 의뢰는 지금 규칙)
+const TIER_PERKS := ["cargo", "income", "enhance_cut", "overboost", "long_job"]
 const ACHIEVEMENT_KINDS := ["parcels", "best_star", "destroys", "insured_saves", "setting_grade", "junk_triples", "junk_book", "level",
 		"agency", "helpers", "contracts", "master_visits", "rank_first", "setting_rolls", "abilities", "upgrades", "quest_done", "proto_set"]
 
@@ -69,6 +71,8 @@ var broken_drop_to: int         ## 퍼지면 내려가는 단계
 var cost: PackedInt64Array      ## cost[단계] = 그 단계에서 강화 1번 기본 비용 (원, v11 C5 단계별 표. 예전 cost_base × cost_mult^단계)
 var spare_price: int            ## 스페어 엔진 가격 (고정 금액, 원)
 var spare_drop_chance: float    ## 배송 1건마다 스페어 엔진 +1 확률
+## v11 C38 엔진 구간 보너스 (Tier): [{ "star": 구간 단계, 덤 칸(TIER_PERKS): 값 }] 단계 오름차순. json engine.tiers, 없으면 [] = 구간 없음 (숫자는 사용자 허락 뒤에 json에)
+var engine_tiers: Array = []
 
 # --- offline (꺼둔 동안). 쌓이는 시간·비율은 depot (창고·야간팀 레벨) ---
 var offline_ignore_under_seconds: float   ## 이보다 짧게 꺼 뒀으면 꺼둔 동안 계산을 안 함
@@ -297,6 +301,11 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.cost = PackedInt64Array(engine["cost"])
 	b.spare_price = int(engine["spare_price"])
 	b.spare_drop_chance = float(engine["spare_drop_chance"])
+	for tier in engine.get("tiers", []):   # v11 C38 (없으면 구간 없음)
+		var t: Dictionary = {}
+		for k in tier:
+			t[k] = int(tier[k]) if k == "star" else float(tier[k])
+		b.engine_tiers.append(t)
 	b.offline_ignore_under_seconds = float(offline["ignore_under_seconds"])
 	var driver: Dictionary = d["driver"]
 	b.driver_max_level = int(driver["max_level"])
@@ -547,6 +556,7 @@ static func validate(d: Dictionary) -> PackedStringArray:
 	if _check_list(engine, "engine", "cost", max_star, by_star, errs, "1 이상의 정수여야 함", whole_pos):
 		_check_not_decreasing(engine["cost"], "engine.cost", errs)
 
+	_validate_tiers(engine, max_star, errs)
 	if success_ok and destroy_ok:
 		for s in max_star:
 			var sum: float = engine["success"][s] + engine["destroy"][s]
@@ -1329,6 +1339,34 @@ static func _check_ids(list, where: String, errs: PackedStringArray, empty_ok: b
 
 
 ## 숫자 하나 검사. 맞으면 true.
+## v11 C38 engine.tiers (없어도 됨): [] 목록, 칸마다 { } 묶음, star = 1~max_star 정수 (앞 구간보다 큼), 나머지 칸은 TIER_PERKS 중 하나·0 이상 숫자
+## (enhance_cut은 1 미만: 강화비가 0원이 안 되게)
+static func _validate_tiers(engine: Dictionary, max_star: int, errs: PackedStringArray) -> void:
+	if not engine.has("tiers"):
+		return
+	if not engine["tiers"] is Array:
+		errs.append("engine.tiers 가 [ ] 목록이 아님")
+		return
+	var last := 0
+	for k in engine["tiers"].size():
+		var tier = engine["tiers"][k]
+		var at := "engine.tiers[%d]" % k
+		if not tier is Dictionary:
+			errs.append("%s 가 { } 묶음이 아님" % at)
+			continue
+		if _check_number(tier, at, "star", errs, "%d 초과 %d 이하의 정수여야 함 (앞 구간보다 큼)" % [last, max_star],
+				func(v): return v > last and v <= max_star and v == floorf(v)):
+			last = int(tier["star"])
+		for key in tier:
+			if key == "star":
+				continue
+			if not key in TIER_PERKS:
+				errs.append("%s.%s 는 모르는 덤 (%s 중 하나)" % [at, key, ", ".join(TIER_PERKS)])
+			else:
+				_check_number(tier, at, key, errs, "0 이상%s이어야 함" % (" 1 미만" if key == "enhance_cut" else ""),
+						func(v): return v >= 0.0 and (key != "enhance_cut" or v < 1.0))
+
+
 static func _check_number(section: Dictionary, section_name: String, key: String,
 		errs: PackedStringArray, rule_text: String, rule: Callable) -> bool:
 	if not section.has(key):

@@ -367,6 +367,8 @@ class Bal:
         self.cost = [int(x) for x in eng["cost"]]   # v11 C5: 단계별 1회 비용 표 (Economy.base_enhance_cost)
         self.spare_price = int(eng["spare_price"])
         self.spare_chance = float(eng["spare_drop_chance"])
+        # v11 C38 엔진 구간 보너스 (Tier): [(구간 단계, { 덤 칸: 값 })], json engine.tiers 없으면 [] = 덤 0
+        self.tiers = [(int(t["star"]), {k: float(v) for k, v in t.items() if k != "star"}) for t in eng.get("tiers", [])]
         self.ignore_under = float(off["ignore_under_seconds"])
         # --- depot (창고 확장·야간 배송팀). [레벨-1] ---
         dep = d["depot"]
@@ -482,7 +484,7 @@ class Bal:
 
     def cargo(self, tot):
         """평균 한 바퀴 싣는 수 (Trip.cargo, 소수점 그대로) = (기본 적재량 + 기본 적재함 업그레이드) × (1 + 적재량 %) × 노선 stops_mult"""
-        c = (self.base_cargo + self.up["box"]) * (1.0 + tot.get("cargo", 0.0)) * self.stops_mult
+        c = (self.base_cargo + self.up["box"] + tot.get("tier_cargo", 0.0)) * (1.0 + tot.get("cargo", 0.0)) * self.stops_mult   # v11 C38 구간 덤 적재
         return float(round(c)) if abs(c - round(c)) < 1e-9 else c
 
     def stops(self, tot):
@@ -531,7 +533,8 @@ class Bal:
         (대형·VIP·급송 배수. 보통 1). 노선 운임(v9c) = tot["<노선>_fare"] (주택가 city_fare, 도시 downtown_fare: v11 C13, 동네·장거리 0)
         + 전체 운임 fare_all (v11 C13)"""
         fare = (tot or {}).get(self.route + "_fare", 0.0) + (tot or {}).get("fare_all", 0.0)
-        return roundi(roundi(self.unit_price * (1.0 + fare) * (1.0 + (ab or {}).get("nego", 0.0)) * (1.0 + self.up["zone"])) * mult)
+        return roundi(roundi(self.unit_price * (1.0 + fare) * (1.0 + (ab or {}).get("nego", 0.0)) * (1.0 + self.up["zone"])
+                             * (1.0 + (tot or {}).get("tier_income", 0.0))) * mult)   # v11 C38 구간 덤 수익 (Trip._unit)
 
     def unload_cut(self, tot, ab=None):
         """Trip.unload_cut (v11 C14): 능력치 상하차 + 큐브 상하차 속도 합(잡옵 방향제 포함) 0~1"""
@@ -586,7 +589,7 @@ class Bal:
         # v11 C13 잭팟(배송마다 jp로 × jackpot_mult)·니트로(오버부스트 바퀴 몫 np로 × nm): Trip._hourly와 같은 4칸
         jp = min(tot.get("jackpot", 0.0), 1.0)
         nm = 1.0 + tot.get("nitro_fare", 0.0)
-        np_ = min(tot.get("overboost", 0.0), 1.0) if nm > 1.0 else 0.0
+        np_ = min(tot.get("overboost", 0.0) + tot.get("tier_boost", 0.0), 1.0) if nm > 1.0 else 0.0
         extras = [(1.0, (1 - jp) * (1 - np_)), (self.jackpot_mult, jp * (1 - np_)), (nm, (1 - jp) * np_), (self.jackpot_mult * nm, jp * np_)]
         return sum(share * w * (net(self.parcel_pay(tot, ab, km * mult * x)) + tc * net(self.tip_pay(ab, km * mult * x, tot)))
                    for km, share in self.kind_shares(star) for x, w in extras if w > 0.0)
@@ -618,7 +621,7 @@ class Bal:
         return min(self.mini_laps * self.avg_lap_seconds(star, tot, ab) / self.mini_cooldown, 1.0) * self.mini_bonus
 
     def avg_lap_seconds(self, star, tot, ab=None):
-        p = min(tot.get("overboost", 0.0), 1.0)
+        p = min(tot.get("overboost", 0.0) + tot.get("tier_boost", 0.0), 1.0)   # Trip.overboost_chance (v11 C38 구간 덤 더함)
         return self.lap_seconds(star, tot, False, ab) * (1.0 - p) + self.lap_seconds(star, tot, True, ab) * p
 
     def lap_income(self, tot, ab=None):
@@ -632,16 +635,30 @@ class Bal:
     def parcels_per_hour(self, star, tot, ab=None):
         return self.cargo(tot) * 3600.0 / self.avg_lap_seconds(star, tot, ab)
 
+    def tier_fx(self, top):
+        """v11 C38 Tier.value: 닿은 최고 단계 top까지 구간 덤 합 → tot에 붙일 칸 (tier_cargo·tier_income·tier_cut·tier_boost, 0이면 안 붙임)"""
+        fx = {}
+        for star, perks in self.tiers:
+            if top >= star:
+                for k, key in (("cargo", "tier_cargo"), ("income", "tier_income"), ("enhance_cut", "tier_cut"), ("overboost", "tier_boost")):
+                    if perks.get(k, 0.0):
+                        fx[key] = fx.get(key, 0.0) + perks[k]
+        return fx
+
     # --- Economy / Enhance ---
     def enhance_cost(self, star):
         """Economy.base_enhance_cost (보너스 없음)"""
         return self.cost[star]
 
-    def cost_now(self, star, partner=False, bonus=False):
+    def cost_now(self, star, partner=False, bonus=False, cut=0.0):
         """Economy.enhance_cost: round(기본 × 할인들의 곱) (모든 단계). 보험사 "제휴 할인" 날 가입 (1 − partner_discount),
         명장이 와 있는 날 bonus (1 − cost_cut, v11 C30·C32). 할인이 없으면 기본 그대로"""
         c = self.enhance_cost(star)
-        m = (1.0 - self.partner_discount if partner else 1.0) * (1.0 - self.bonuses["cost_cut"] if bonus else 1.0)
+        m = 1.0 - cut   # v11 C38 그 트럭 구간 덤 강화비 할인 (Economy.enhance_cost와 같은 곱 순서)
+        if partner:
+            m *= 1.0 - self.partner_discount
+        if bonus:
+            m *= 1.0 - self.bonuses["cost_cut"]
         return c if m == 1.0 else roundi(c * m)
 
     def insure_fee(self, star):
@@ -720,6 +737,8 @@ class Truck:
 
     def __init__(self, b, helper=False, bought_on=0.0, bought_day=0.0, price=0):
         self.star = 0
+        self.top = 0              # v11 C38 닿은 최고 단계 (TruckState.top_star)
+        self.fx = {}              # v11 C38 구간 덤 칸 (Bal.tier_fx)
         self.parts = {p: {"grade": 0, "lines": [], "counters": [0] * (b.max_grade + 1)} for p in b.parts}
         self.tot = {}
         self.frac = 0.0
@@ -728,6 +747,26 @@ class Truck:
         self.bought_on, self.bought_day, self.price = bought_on, bought_day, price
         self.earned = 0.0
         self.payback = None       # 산 뒤 켜 둔 몇 시간에 값만큼 벌었나
+
+
+    @property
+    def tot(self):
+        """큐브 줄 합 (Setting.total) + 구간 덤 칸 tier_* (v11 C38). 넣을 때 tier_* 칸은 지금 fx로 바꿈"""
+        return self._tot
+
+    @tot.setter
+    def tot(self, v):
+        self._tot = {k: x for k, x in v.items() if not k.startswith("tier_")}
+        self._tot.update(self.fx)
+
+    def retier(self, b):
+        """단계가 오른 뒤 (Tier.note): 닿은 최고 단계를 올리고 구간 덤 칸을 다시"""
+        if self.star > self.top:
+            self.top = self.star
+            fx = b.tier_fx(self.top)
+            if fx != self.fx:
+                self.fx = fx
+                self.tot = self._tot
 
 
 class Player:
@@ -1689,7 +1728,7 @@ class Player:
                     self.junk_triples.add((op, ng))
         new_parts = dict(tr.parts)
         new_parts[part] = {"grade": ng, "lines": lines, "counters": p["counters"]}
-        new_tot = b.totals(new_parts)
+        new_tot = {**b.totals(new_parts), **tr.fx}   # v11 C38 구간 덤은 세팅과 상관없이 붙음 (비교도 같이)
         if up or self._value(tr, new_tot) >= self._value(tr, tr.tot):
             p["grade"], p["lines"] = ng, lines
             tr.tot = new_tot
@@ -1759,7 +1798,7 @@ class Player:
                 self.spares += 1
                 self.spares_bought += 1
                 continue
-            cost = b.cost_now(t.star, self._partner(), self.bonus)
+            cost = b.cost_now(t.star, self._partner(), self.bonus, t.tot.get("tier_cut", 0.0))
             fee = b.insure_fee(t.star) if insured else 0
             if self.money < cost + fee:
                 return
@@ -1779,6 +1818,7 @@ class Player:
                 if self.bonus and t.star < b.max_star and self.rng.random() < b.bonuses["double_step"]:
                     t.star += 1
                     self.doubles += 1
+                t.retier(b)                  # v11 C38 Tier.note
                 self.best = max(self.best, self.star)
                 self.best_any = max(self.best_any, t.star)
                 self._star_reached(t.star)
@@ -1845,7 +1885,7 @@ class Player:
             if not insured and b.needs_spare(t.star) and self.spares + self.premium == 0:
                 price = b.spare_price
             else:
-                price = b.cost_now(t.star, self._partner(), self.bonus) + (b.insure_fee(t.star) if insured else 0)
+                price = b.cost_now(t.star, self._partner(), self.bonus, t.tot.get("tier_cut", 0.0)) + (b.insure_fee(t.star) if insured else 0)
             wait = self._hours_until(price - self.money, pool, rate)
         tp = self._roll_part() if self.setting and not self._holding("setting") else None
         if tp is not None:
