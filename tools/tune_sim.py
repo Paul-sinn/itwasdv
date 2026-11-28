@@ -54,7 +54,7 @@ scripts/core/trip.gd, economy.gd, enhance.gd, setting.gd, driver.gd, ability.gd,
     친절 → 팁 확률 + 값, 노하우 → 꺼둔 동안 경험치 floor(배송 × xp_per_parcel × 값), 정비 지식 → 드랍 확률 × (1 + 값)
   대형·VIP (Trip._kind_shares): VIP 몫(+18부터) → 아니면 대형 몫(+15부터). 단가 × 배수 = round(협상 단가 × 배수) 기준으로 돈·팁.
     게임은 배송마다 굴리지만 시뮬은 평균 (게임 시간당 수입·꺼둔 동안과 같음)
-  명장 보너스 (enhance.gd _rolled): 퍼짐 × (1 − destroy_cut), 성공 × success_mult (성공 + 퍼짐 ≤ 1로 자름), 성공 때 double_step 확률로
+  명장 보너스 (v11 C30): 강화비 할인 = 엔진 강화 비용 × (1 − cost_cut) (Economy.enhance_cost, 제휴 할인과 곱), 성공 × success_mult (성공 + 퍼짐 ≤ 1로 자름), 성공 때 double_step 확률로
     한 단계 더 (+30 상한)
   보험 (economy·enhance, v7-bal): 보험사 날 가입하면 그날 퍼짐(표 값) > 0인 단계 강화마다 보험료 round(기본 비용 × 퍼짐(표 값) × fee_mult),
     퍼짐 → 실패, 스페어 없이도 누름. 제휴 할인 날 가입이면 강화 비용 round(기본 × (1 − 할인)) (모든 단계, 보험료는 기본 비용 기준).
@@ -232,7 +232,7 @@ MASTER_DAY = 5            # 가상 유저가 전화를 받으면 고르는 요�
 RUSH_ACCEPT = 0.5         # 급송 전화를 받는 비율 (지시서 기본 50%)
 SAVE_SHARE = 0.5          # v7a 창업 전: 강화 몫 돈 중 창업 자금으로 모으는 비율 (--save. 0 = 창업 안 함)
 WEEK_DAYS = [7 * w for w in range(1, SIM_DAYS // 7 + 1)]   # 주차별 매출 출력용
-BONUS_NAMES = {"destroy_cut": "퍼짐 감소", "success_mult": "강화 성공 상승", "double_step": "2단계 상승"}   # 출력용
+BONUS_NAMES = {"cost_cut": "강화비 할인", "success_mult": "강화 성공 상승", "double_step": "2단계 상승"}   # 출력용
 WRAP_DAYS = 0.5           # v8a 구매용 랩핑: 값이 하루 내 돈의 몇 배 이하면 사나 ("살 만한 값". 외형이라 창고·야간팀(1배)보다 낮게)
 UP_NAMES = {"zone": "배송 구역", "sort": "분류 속도", "box": "기본 적재함"}   # 출력용
 FIRST_HOURS = 3.0         # v8a "첫 3시간"(켜 둔 시간) 표
@@ -635,10 +635,12 @@ class Bal:
         """Economy.base_enhance_cost (보너스 없음)"""
         return self.cost[star]
 
-    def cost_now(self, star, partner=False):
-        """Economy.enhance_cost: 보험사 "제휴 할인" 날 가입했으면 round(기본 × (1 − partner_discount)) (모든 단계)"""
+    def cost_now(self, star, partner=False, bonus=""):
+        """Economy.enhance_cost: round(기본 × 할인들의 곱) (모든 단계). 보험사 "제휴 할인" 날 가입 (1 − partner_discount),
+        명장 "강화비 할인" 날 (1 − cost_cut, v11 C30). 할인이 없으면 기본 그대로"""
         c = self.enhance_cost(star)
-        return roundi(c * (1.0 - self.partner_discount)) if partner else c
+        m = (1.0 - self.partner_discount if partner else 1.0) * (1.0 - self.bonuses["cost_cut"] if bonus == "cost_cut" else 1.0)
+        return c if m == 1.0 else roundi(c * m)
 
     def insure_fee(self, star):
         """Economy.insure_fee (가입한 날): round(기본 비용(할인 전) × 퍼짐(표 값) × fee_mult). 퍼짐 0인 단계는 0"""
@@ -662,9 +664,8 @@ class Bal:
         return 0 <= star < self.max_star and self.destroy[star] > 0.0
 
     def destroy_chance(self, star, tot, bonus=""):
-        """Enhance.chances_for: 퍼짐 × (1 − min(엔진 보호, 상한)) × (명장 "퍼짐 감소" 중이면 1 − destroy_cut)"""
-        d = self.destroy[star] * (1.0 - min(tot.get("engine_guard", 0.0), self.guard_cap))
-        return d * (1.0 - self.bonuses["destroy_cut"]) if bonus == "destroy_cut" else d
+        """Enhance.chances_for: 퍼짐 × (1 − min(엔진 보호, 상한)) (v11 C30: 명장 퍼짐 감소 뺌)"""
+        return self.destroy[star] * (1.0 - min(tot.get("engine_guard", 0.0), self.guard_cap))
 
     # --- 꺼둔 동안 (Trip.apply_offline, 트럭 1대). cap·rate = 창고 시간·야간팀 비율 (Depot.cap_hours / rate) ---
     def offline(self, star, tot, hours_away, cap, rate, ab=None):
@@ -1713,7 +1714,7 @@ class Player:
                 self.spares += 1
                 self.spares_bought += 1
                 continue
-            cost = b.cost_now(t.star, self._partner())
+            cost = b.cost_now(t.star, self._partner(), self.bonus)
             fee = b.insure_fee(t.star) if insured else 0
             if self.money < cost + fee:
                 return
@@ -1799,7 +1800,7 @@ class Player:
             if not insured and b.needs_spare(t.star) and self.spares + self.premium == 0:
                 price = b.spare_price
             else:
-                price = b.cost_now(t.star, self._partner()) + (b.insure_fee(t.star) if insured else 0)
+                price = b.cost_now(t.star, self._partner(), self.bonus) + (b.insure_fee(t.star) if insured else 0)
             wait = self._hours_until(price - self.money, pool, rate)
         tp = self._roll_part() if self.setting and not self._holding("setting") else None
         if tp is not None:

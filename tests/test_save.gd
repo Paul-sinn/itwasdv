@@ -136,12 +136,12 @@ func test_format_14_dict() -> void:
 	check_eq(d["version"], Save.FORMAT_VERSION, "저장 형식")
 	var keys := d.keys()
 	keys.sort()
-	check_eq(keys, ["abilities", "ability_points", "achievements_done", "box_auto", "box_book", "box_calls", "box_first", "box_lost", "box_lost_book", "box_tickets", "boxes", "boxes_opened", "chapter_firsts", "chapter_week", "company_stage", "contract_carry", "contracts", "depot_upgrades", "driver_level", "driver_xp", "fuel_debt", "fuel_due", "fuel_laps", "insured_day", "insurer_event", "junk_seen", "junk_triples", "load_bonus", "load_laps", "load_ready_at", "long_bonus", "long_job", "long_jobs", "long_laps", "long_left", "long_mult", "long_next", "long_offer", "long_ring", "long_unlocked", "map_opened", "master_bonus",
+	check_eq(keys, ["abilities", "ability_points", "achievements_done", "box_auto", "box_book", "box_calls", "box_first", "box_lost", "box_lost_book", "box_tickets", "boxes", "boxes_opened", "chapter_firsts", "chapter_week", "company_stage", "contract_carry", "contracts", "depot_upgrades", "driver_level", "driver_xp", "fuel_debt", "fuel_due", "fuel_laps", "insured_day", "insurer_event", "junk_seen", "junk_triples", "load_bonus", "load_laps", "load_ready_at", "logo", "long_bonus", "long_job", "long_jobs", "long_laps", "long_left", "long_mult", "long_next", "long_offer", "long_ring", "long_unlocked", "map_opened", "master_bonus",
 			"master_unlocked", "milestones_done", "minigames", "money", "night_level", "parcels_total", "parts_rolled", "premium_spares", "quest_id", "quest_index",
 			"rank_first_done", "reputation", "rush_enabled", "rush_left", "rush_next", "rush_ring", "rush_route", "saved_at_utc", "scratch_day", "setting_rolls", "small_seconds",
 			"spare_drop_carry", "spares", "spares_bought", "start_day", "stats", "tickets_used", "today_contract", "today_day", "today_sales", "today_staff", "today_tax", "trucks", "use_premium", "version", "view_map",
 			"visit_cards", "visit_cooldown", "visit_status", "visit_week", "visit_weekday", "visit_who", "visitor_day", "warehouse_level", "weekly_done", "weekly_parcels", "weekly_week", "wraps"],
-			"저장 칸 (active_bonus·visitor_today는 저장 안 함, coupons 지움, v9: 명장 요일·visitor_next 지움, v11 C15: 장거리 의뢰 5칸, v11 C18: 보관함 8칸, v11 C19: 지도 2칸, v11 C20: 할 일 기록 3칸, v11 C24: tickets_used)")
+			"저장 칸 (active_bonus·visitor_today는 저장 안 함, coupons 지움, v9: 명장 요일·visitor_next 지움, v11 C15: 장거리 의뢰 5칸, v11 C18: 보관함 8칸, v11 C19: 지도 2칸, v11 C20: 할 일 기록 3칸, v11 C24: tickets_used, v11 C31: logo)")
 	var tk: Array = d["trucks"][0].keys()
 	tk.sort()
 	check_eq(tk, ["boost_lap", "destroy_count", "fail_count", "lap_cargo", "lap_clock", "lap_delivered", "lap_route", "settings", "star",
@@ -650,3 +650,25 @@ func test_debug_start() -> void:
 	check_eq(Save.read_file(save, b)["state"].money, 4321, "false면 저장 그대로")
 	Save.delete_file(save)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(start))
+
+
+## v11 C31 형식 30: 내 회사 로고 logo 왕복, 형식 29까지는 0, 범위 밖은 0~14로 자름, 숫자가 아니면 깨진 저장
+func test_save30_logo() -> void:
+	check_eq([GameState.new_game().logo, GameState.LOGO_COUNT], [0, 15], "새 게임 로고 0, 로고 15개")
+	var s := _sample_state()
+	s.logo = 7
+	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
+	check(d["version"] >= 30.0, "형식 30 이상")
+	check_eq((Save.from_dict(d, b)["state"] as GameState).logo, 7, "왕복")
+	var d29 := d.duplicate(true)
+	d29["version"] = 29
+	d29.erase("logo")
+	check_eq((Save.from_dict(d29, b)["state"] as GameState).logo, 0, "형식 29: 0")
+	for c in [[14, 14], [15, 14], [99, 14], [-3, 0], [6.7, 6]]:
+		var dc := d.duplicate(true)
+		dc["logo"] = c[0]
+		check_eq((Save.from_dict(dc, b)["state"] as GameState).logo, c[1], "logo %s → %s" % c)
+	for bad in ["파랑", null, [3]]:
+		var db := d.duplicate(true)
+		db["logo"] = bad
+		check_eq(Save.from_dict(db, b)["status"], Save.Status.BROKEN, "logo = %s 를 못 걸러냄" % [bad])
