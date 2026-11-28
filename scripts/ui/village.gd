@@ -11,7 +11,7 @@ const Feel = preload("res://scripts/ui/feel.gd")
 const Town = preload("res://scripts/ui/town.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
 
-## 건물 id (왼쪽부터)와 이름 번역 키. 사무실(OFFICE)은 창업 뒤에만 있어서 BUILDINGS에 안 넣음
+## 건물 id (왼쪽부터)와 이름 번역 키. 사무실(OFFICE)은 set_office로 켬 (v11 U61부터 main이 늘 켬: 시골 순위)
 const BUILDINGS := ["car_center", "tuning", "wrap", "depot"]
 const OFFICE := "office"
 const BUILDING_NAMES := { "car_center": "BUILDING_CAR_CENTER", "tuning": "BUILDING_TUNING", "wrap": "BUILDING_WRAP",
@@ -90,7 +90,7 @@ class Picture extends Node2D:
 
 var picture := Picture.new()   ## 캔버스 쪽 그림 (main.gd가 SubViewport에 넣음)
 var hovered := ""            ## 마우스가 올라가 있는 건물 id ("" = 없음)
-var office_open := false     ## 사무실 건물이 있나 (창업 뒤. set_office)
+var office_open := false     ## 사무실 건물이 있나 (set_office. v11 U61 시골부터 늘)
 var guest := ""              ## 오늘 온 이벤트 NPC가 가게에 서 있으면 그 id ("master" / "magician"). 그 가게에 색 테두리 (set_guest)
 var hint: Label              ## 처음 말풍선 "건물을 눌러보세요" (켜고 끄기는 main.gd → set_hint)
 var origin := Vector2.ZERO   ## 캔버스 (0,0)이 화면 어디에 오나
@@ -166,7 +166,7 @@ func view_rect(r: Rect2) -> Rect2:
 	return Rect2(to_view(r.position), r.size * zoom)
 
 
-## 지금 있는 건물 id (사무실은 창업 뒤에만)
+## 지금 있는 건물 id (사무실은 set_office로 켰을 때)
 func spots() -> Array:
 	return BUILDINGS + [OFFICE] if office_open else BUILDINGS
 
@@ -188,7 +188,7 @@ func building_at(p: Vector2) -> String:
 	return ""
 
 
-## 사무실 건물 켜고 끄기 (main.gd: 대리점이면 켬. F3 처음부터면 꺼짐)
+## 사무실 건물 켜고 끄기 (main.gd: v11 U61부터 늘 켬)
 func set_office(on: bool) -> void:
 	if office_open == on:
 		return

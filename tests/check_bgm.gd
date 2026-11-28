@@ -163,6 +163,7 @@ func _maps() -> void:
 	var g = m.bgm
 	var s = m.state
 	s.money += Company.agency_price(m.balance)
+	s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 	Company.found(m.balance, s)   # 주택가 장
 	await _frames(3)
 	var both: bool = g.players[1].playing

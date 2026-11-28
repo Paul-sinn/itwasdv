@@ -13,6 +13,7 @@
 ## v11 옆 화면 (Feel.DRIVE_VIEW "side"): --village=1|2|3 = 그 노선 그 마을 첫 조각이 화면 왼쪽 끝에서 시작 (그 뒤는 게임 진행대로 달림. 시내는 1 주택가·2 도시, 고속도로는 1개),
 ##   --gap = 그 마을(없으면 1번) 뒤 사이 구간이 오른쪽 끝에서 들어와 녹화 시간 안에 다 지나가게 — 녹화 동안 진행 대신 일정한 빠르기로 달림
 ##   (side_view.cruise. 사이 구간 2조각 + 화면 한 장 = 땅 1,800칸 ÷ 녹화 초 → 10초면 약 190칸/초 = 1배의 약 6배, 서지 않음)
+##   --leave (v11 U72) = 짐 싣는 중 (물류센터 셔터 앞)에서 시작해 LEAVE_BEFORE초 뒤 떠남 → 싣기 직후 첫 배송 (--speed=20이면 뿌리기)
 ##   --depot (U10) = 마지막 서는 곳 뒤 복귀 길에서 시작해 녹화 40%쯤에 바퀴가 끝나고 물류센터 앞에서 "짐 싣는 중" (땅을 그 물류센터 셔터가 바퀴 끝에 트럭 옆으로 오게 옮김)
 ##   --fuel (U13) = --depot처럼 복귀 길에서, 단 이번 바퀴가 주유하는 바퀴 (fuel_laps = fuel_every_laps − 1 → Trip.laps_to_fuel 1)이고 기름값이 쌓여 있어
 ##     녹화 30%쯤 바퀴 끝에 주유소 주유기 옆 "주유 중" + "-N원" → SIDE_GAS_SECONDS 뒤 물류센터로 → "짐 싣는 중" (10초면 끝 1.5초쯤).
@@ -67,6 +68,10 @@
 ## --talk=<가게 id> (v11 U60): 그 가게에 처음 들어간 잡담 (판이 튀어나오는 움직임만 끝까지) → TALK_NEXT초마다 Enter (대사 묶음 다음 줄, 잡담이 끝나면 멈춤)
 ## --radio (v11 U64): 큰 운전 화면 → RADIO_STEPS 차례로 음표 단추 (라디오 판) → 주택가 방송 → 곡 넘기기 (U64c 손잡이 ◀ ▶) → 도시 방송 → 소리 크기 (◀ ▶) → 끄기 → 켜기 → 자동 → 닫기.
 ##   소리는 녹화에 안 들어감 (그림만). 14초 권장
+## --rural (v11 U61): 새 게임 시골 → RURAL_STEPS 차례로 왼쪽 위 판 "N위" → 사무실 [순위] (시골 순위표) → 물류센터 [창업] 잠김 글 → 운전 화면 힘 최대 →
+##   시골 1위 (순위 오름 연출 + 작은 축하 "시골 1위!") → 닫기 → 장거리 의뢰 받음 (함수) → [창업] 두 번 → "의뢰가 실패합니다" → [계속] → 대리점 (주택가). 16초 권장
+## --rankup (v11 U62): 주택가 (대리점) 힘을 낮춰 꼴찌 쪽 → RANKUP_STEPS 차례로 사무실 [순위] "넘으면 +$…" → 운전 화면에서 단계를 올려 한 칸씩
+##   "N위 달성! 보너스 +$…" (진짜 json 보상) ×3 → 사무실 [순위] (오른 순위는 "넘으면" 없음). 15초 권장
 ## --vehicle (v11 U63): 대리점 + 보조 트럭 4대 (단계 12·5·18·3·0, 돈 = +5 강화 비용쯤) 큰 운전 화면 → VEHICLE_STEPS 차례로 위쪽 탈것 고르기
 ##   (펼침 → 줄에 마우스 → 3호차 → → 키 → 1 키 → 정비소 [강화] → 펼침 → 2호차 → ← 키 → [뒤로] → 펼침 + 라디오 판 → 닫기 → en 펼침). 진짜 클릭·키. 15초 권장
 ## --scale=N (v11 U57): 큰 화면 창 배수 (기본 BIG_SCALE 2 = 960×540, 3 = 1440×810: 트럭·로고를 크게)
@@ -83,6 +88,7 @@ extends SceneTree
 const Save = preload("res://scripts/core/save.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
+const Ability = preload("res://scripts/core/ability.gd")
 const Enhance = preload("res://scripts/core/enhance.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
@@ -119,6 +125,9 @@ const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그�
 const GUIDE_TALK := 0.8          ## 정비소 대화 한 줄을 보여 주는 초 (U34 처음엔 사장 설명 6줄 + 용건)
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
+const LEAVE_BEFORE := 1.5        ## --leave: 짐 싣기가 끝나기 이 초 전부터
+const RURAL_STEPS := [[0.3, "weak"], [1.5, "office"], [4.0, "depot"], [6.0, "drive"], [6.5, "max"], [9.5, "close"], [10.0, "long"], [10.5, "weak"], [11.0, "found"], [13.0, "yes"], [14.5, "drive"]]   ## --rural
+const RANKUP_STEPS := [[0.3, "weak"], [1.0, "office"], [3.5, "drive"], [4.0, "up"], [7.0, "up"], [10.0, "up"], [12.5, "office"]]   ## --rankup ("up" = 한 칸 오를 때까지 힘 +1, 작은 창 연출은 check_rank ②)
 const VEHICLE_STEPS := [[1.0, "open"], [1.8, "hover", 2], [2.6, "row", 2], [3.6, "key", KEY_RIGHT], [4.4, "key", KEY_1], [5.2, "garage"], [6.2, "open"],
 	[7.0, "row", 1], [8.0, "key", KEY_LEFT], [9.0, "back"], [9.6, "open"], [10.2, "radio"], [11.4, "radio"], [11.6, "open"], [12.2, "en"], [12.8, "open"], [14.4, "open"]]   ## --vehicle: [초, 할 일, 값] ("open" = 버튼 누르기: 펼침·닫힘)
 const RADIO_STEPS := [[1.0, "open"], [2.5, "press", 2], [4.0, "turn", 1], [4.5, "hover", "channel"], [5.3, "hover", ""], [5.5, "press", 3], [6.5, "hover", "volume"],
@@ -182,6 +191,7 @@ var route := "town"  ## U15: town / city / long
 var job := ""        ## U26 --route=long 의뢰 지역 ("" = 처음 울린 것)
 var gap := false   ## v11: 사이 구간을 녹화 시간 안에
 var depot := false   ## U10: 녹화 시간 안에 바퀴 끝 물류센터 짐 싣기
+var leave := false   ## v11 U72: 짐 싣기 끝 LEAVE_BEFORE초 전부터 (떠나서 싣기 직후 첫 배송)
 var fuel := ""       ## U13: "" / "paid" / "debt" (켜면 depot도 켬)
 var garage := false  ## U13: 정비소 [강화] 성공 → 운전 화면 배수 글자
 var garage_destroy := false   ## U33 --garage=destroy: 퍼짐
@@ -193,6 +203,8 @@ var tuning := false  ## U22: 튜닝숍 돌리기 → 고르는 화면 → [?] �
 var talk := ""       ## U60: 가게 잡담 (가게 id)
 var radio := false   ## U64: 라디오 판
 var vehicle := false ## U63: 탈것 고르기
+var rural := false   ## U61: 시골 순위·1위·창업 경고
+var rankup := false  ## U62: 순위 오름 연출
 var persona := false ## U21: F7 페르소나로 시작 창
 var box := false     ## U27: 택배 보관함 창·여는 연출
 var map := false     ## U28: 지도 창 → 시골 다시 가 보기
@@ -231,6 +243,8 @@ func _initialize() -> void:
 			gap = true
 		elif a == "--depot":
 			depot = true
+		elif a == "--leave":
+			leave = true
 		elif a == "--fuel" or a == "--fuel=debt":
 			fuel = "debt" if a == "--fuel=debt" else "paid"
 			depot = true
@@ -256,6 +270,10 @@ func _initialize() -> void:
 			tuning = true
 		elif a == "--radio":
 			radio = true
+		elif a == "--rural":
+			rural = true
+		elif a == "--rankup":
+			rankup = true
 		elif a == "--vehicle":
 			vehicle = true
 		elif a.begins_with("--talk="):
@@ -381,6 +399,15 @@ func _run() -> void:
 		side.travel = (k * Feel.BIG_CANVAS.x + 0.5) / side._layer("row")[1]
 		side.plan = []
 		where += ", 2번 마을 게시판 조각 %d부터" % k
+	if leave and side != null:   # v11 U72 짐 싣는 중 (켜면 가장 가까운 조각이 물류센터) → LEAVE_BEFORE초 뒤 떠남 → 싣기 직후 첫 배송
+		var c := 0.0
+		t.lap_clock = c
+		while Trip.phase(b, s, 0) == "load" and c < Trip.lap_seconds(b, s, 0):
+			c += 0.01
+			t.lap_clock = c
+		t.lap_clock = maxf(0.0, c - LEAVE_BEFORE)
+		side.plan = []
+		where += ", 짐 싣기 끝 %.1f초 전부터 (떠나서 첫 배송)" % LEAVE_BEFORE
 	if depot and side == null:
 		print("[주의] 옆 화면이 아니라 (DRIVE_VIEW \"back\") --depot은 무시")
 	elif depot:   # 바퀴 끝 = 창이 자리 잡은 뒤 녹화 40%쯤, 마지막 서는 곳보다 뒤 (남은 정차 없음 → 옮긴 땅 그대로 물류센터에 닿음)
@@ -401,7 +428,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(big_scale)
 		m.screen.enter_full()
@@ -455,6 +482,7 @@ func _run() -> void:
 		where += ", 로고 고르는 창 → %.1f초·%.1f초 로고 %s → %.1f초 [이걸로 시작] → %.1f초 시골 라이벌 트럭" % [LOGO_PICK_A, LOGO_PICK_B, LOGO_CHOICES, LOGO_GO, LOGO_RIVAL]
 	if dollar:   # 대리점 (사무실 [순위]), 돈 = 다음 강화 비용의 HOOK_START배 ("다음 강화 $…" 줄 + 막대)
 		s.money += Company.agency_price(b)
+		s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 		Company.found(b, s)
 		s.spares = maxi(s.spares, 1)   # +15 위면 "스페어 필요" 대신 비용이 보이게
 		s.money = roundi((Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0)) * HOOK_START)
@@ -530,6 +558,10 @@ func _run() -> void:
 		_radio_show(m)
 	if vehicle:
 		_vehicle_show(m)
+	if rural:
+		_rural_show(m)
+	if rankup:
+		_rankup_show(m)
 	if persona:
 		_persona_show(m)
 	if box:
@@ -938,6 +970,118 @@ func _hook_show(m: Node) -> void:
 	await process_frame
 	await process_frame
 	print("첫 상자 (%.1f초쯤, 프레임 %d쯤): 보관함 아이콘 %s 톡 %s" % [_now_s(), floori(_now_s() / every), m.town.box_button.is_visible_in_tree(), m.unlock_pops])
+
+
+## 힘을 새 게임처럼 / 최대로 (--rural·--rankup 준비: check_rank _weak·_max와 같음)
+func _power(m: Node, full: bool) -> void:
+	var b = m.balance
+	var s = m.state
+	for id in ["unload", "kind", "nego"]:
+		s.abilities[id] = Ability.max_points(b, id) if full else 0
+	for i in s.trucks.size():
+		s.truck(i).star = b.max_star if full else 0
+		for part: String in Setting.part_ids(b):
+			var pt: Dictionary = s.truck(i).part(part)
+			pt["grade"] = Setting.max_grade(b) if full else 0
+			pt["lines"] = []
+			if full:
+				for k in Setting.line_count(b, Setting.max_grade(b)):
+					pt["lines"].append({ "cargo_box": "cargo", "side_step": "unload_speed" }.get(part, "speed"))
+
+
+## 힘 한 칸 (내 트럭 단계 → 부품 등급 (줄은 속도·적재) → 능력치). 더 못 올리면 false
+func _power_step(m: Node) -> bool:
+	var b = m.balance
+	var s = m.state
+	var t = s.truck(0)
+	if t.star < b.max_star:
+		t.star += 1
+		return true
+	for part: String in Setting.part_ids(b):
+		var pt: Dictionary = t.part(part)
+		if int(pt["grade"]) < Setting.max_grade(b):
+			pt["grade"] = int(pt["grade"]) + 1
+			pt["lines"] = []
+			for k in Setting.line_count(b, pt["grade"]):
+				pt["lines"].append({ "cargo_box": "cargo", "side_step": "unload_speed" }.get(part, "speed"))
+			return true
+	for id in ["unload", "kind", "nego"]:
+		if s.abilities[id] < Ability.max_points(b, id):
+			s.abilities[id] += 1
+			return true
+	return false
+
+
+## 가게로 바로 (잡담은 넘김, 메뉴 판 튀어나옴은 끝까지)
+func _shop_now(m: Node, id: String, tab: String) -> void:
+	m.open_building(id)
+	for k in 12:
+		if not m.panel.intro:
+			break
+		m.panel.skip_talk()
+		await process_frame
+	if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+		m.panel._open_tween.custom_step(1.0)
+	m.panel.show_tab(tab)
+
+
+## --rural: RURAL_STEPS (함수·신호로, 녹화 중엔 입력을 안 받음)
+func _rural_show(m: Node) -> void:
+	var s = m.state
+	var b = m.balance
+	for st: Array in RURAL_STEPS:
+		await _until(st[0])
+		match st[1]:
+			"weak":
+				_power(m, false)
+				s.truck(0).star = 8   # 시골 중간쯤 순위
+			"office": await _shop_now(m, "office", "rank")
+			"depot":
+				s.money = Company.agency_price(b) + 1000
+				await _shop_now(m, "depot", "upgrade")
+			"drive": m.show_view(m.View.DRIVE)
+			"max":
+				_power(m, true)
+			"close":
+				if m.ending.visible:
+					m.ending.close_pressed.emit()
+			"long":
+				LongJob.tick(s, b, 0.0, m.rng)
+				Walk.ring_long(m)
+				LongJob.accept(s, b)
+			"found":
+				await _shop_now(m, "depot", "upgrade")
+				m.panel.driver.found_pressed.emit()
+			"yes": m._on_ask_yes()
+		await process_frame
+		await process_frame
+		print("시골 %s (%.1f초쯤, 프레임 %d쯤): 화면 %s 장 %d 순위 %d 왼쪽 위 '%s' 창업 '%s' 축하 %s '%s' 묻는 창 %s 의뢰 %s" % [st[1], _now_s(), floori(_now_s() / every), m.view,
+				Company.chapter(s), Company.rank(b, s), m.town._rank_label.text, m.panel.driver._agency.text, m.ending.visible, m.ending._title.text, m.ask.visible, LongJob.active(s)])
+
+
+## --rankup: RANKUP_STEPS
+func _rankup_show(m: Node) -> void:
+	var s = m.state
+	var b = m.balance
+	for st: Array in RANKUP_STEPS:
+		await _until(st[0])
+		match st[1]:
+			"weak":
+				_power(m, false)
+				await process_frame
+				s.rank_best = Company.rank(b, s)
+			"office": await _shop_now(m, "office", "rank")
+			"drive": m.show_view(m.View.DRIVE)
+			"up":   # 한 칸 오를 때까지 힘 +1 (내 트럭 단계 → 부품 등급 → 능력치. 계산만 미리 봄. 보상·알림은 다음 배송 판정에서 계산 쪽이)
+				var r: int = Company.rank(b, s)
+				for k in 400:
+					if Company.rank(b, s) < r or not _power_step(m):
+						break
+				Trip.advance(s, b, 0, 0.0, m.rng)
+		await process_frame
+		await process_frame
+		print("순위 %s (%.1f초쯤, 프레임 %d쯤): 화면 %s 순위 %d 큰 글 '%s' 아래 '%s' 돈 %s" % [st[1], _now_s(), floori(_now_s() / every), m.view, Company.rank(b, s),
+				m.town.tier_label.text, m.town.tier_sub.text, Fmt.money(s.money)])
 
 
 ## --vehicle: VEHICLE_STEPS (탈것 고르기는 진짜 클릭·키, 가게·[뒤로]·라디오·언어는 함수)

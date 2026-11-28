@@ -94,7 +94,7 @@ func test_validation() -> void:
 ## 알림은 돌려주고 state에도 넣음
 func test_call_and_miss() -> void:
 	var rng := _rng(1)
-	for locked: GameState in [_game(30, false), _game(9)]:
+	for locked: GameState in [_game(9, false), _game(9)]:   # v11 C34b 시골도 +10부터 (시골 +30은 이제 열림)
 		check_eq(LongJob.tick(locked, b, 20 * H, rng), [], "잠겼는데 알림")
 		check_eq([locked.long_next, LongJob.ringing(locked)], [-1.0, false], "잠겼는데 시계가 감")
 	var s := _game()
@@ -247,6 +247,22 @@ func test_blocks_advance() -> void:
 	check(Company.advance(b, s) and s.company_stage == 2, "실패 뒤 도시 진출")
 
 
+## v11 C34b 시골 +10에도 의뢰가 옴 (내 트럭 다음 바퀴 장거리), 의뢰 중엔 창업도 막힘 (advance와 같음: 누를 수는 있고 found가 막음) → fail("leave") 뒤 창업
+func test_rural_and_found() -> void:
+	var rng := _rng(9)
+	var s := _game(10, false)
+	rural_first(s)
+	s.money = b.agency_price * 3
+	check(LongJob.unlocked(b, s), "시골 +10: 의뢰 열림")
+	_ring(s, rng)
+	LongJob.accept(s, b)
+	check_eq([LongJob.active(s), next_route(s, 0)], [true, "long"], "시골에서도 받으면 내 트럭 다음 바퀴 장거리")
+	check_eq([Company.found_lock(b, s), Company.can_found(b, s), LongJob.blocks_advance(s)], ["", true, true], "누를 수는 있고 (화면이 경고) 막힘")
+	check(not Company.found(b, s) and s.company_stage == GameState.SOLO, "의뢰 중에 창업")
+	check_eq(LongJob.fail(s, b, "leave")["reason"], "leave", "장 넘김 실패")
+	check(Company.found(b, s) and s.company_stage == GameState.AGENCY, "실패 뒤 창업")
+
+
 ## 꺼 둔 동안(apply_offline)에는 의뢰 시간·전화 시계가 안 흐르고 배수 몫도 없음 (수익은 주 노선, test_long.gd)
 func test_offline_no_time() -> void:
 	var rng := _rng(9)
@@ -299,9 +315,13 @@ func test_save22() -> void:
 	var gn: GameState = Save.from_dict(dn, b)["state"]
 	check_eq([gn.long_next, gn.long_bonus], [-1.0, 0], "음수 → 안 굴림, 의뢰가 없으면 몫 0")
 	var dl := d.duplicate(true)
-	dl["company_stage"] = 0
+	dl["trucks"][0]["star"] = 9   # v11 C34b 잠김 = 내 트럭 +10 전 (개인 기사여도 +10이면 열림)
 	var gl: GameState = Save.from_dict(dl, b)["state"]
-	check_eq([gl.long_ring, gl.long_left, gl.long_bonus, gl.long_jobs], [0.0, 0.0, 0, 3], "잠긴 저장: 울림·의뢰·몫 0, 완료 수는 그대로")
+	check_eq([gl.long_ring, gl.long_left, gl.long_bonus, gl.long_jobs], [0.0, 0.0, 0, 3], "잠긴 저장 (+9): 울림·의뢰·몫 0, 완료 수는 그대로")
+	var dr := d.duplicate(true)
+	dr["company_stage"] = 0
+	var gr: GameState = Save.from_dict(dr, b)["state"]
+	check_eq([gr.long_left, gr.long_bonus], [got.long_left, got.long_bonus], "v11 C34b 시골(개인 기사) +12 저장: 의뢰 그대로")
 	var d21 := d.duplicate(true)
 	d21["version"] = 21
 	for key in Save.LONG_JOB_FIELDS:

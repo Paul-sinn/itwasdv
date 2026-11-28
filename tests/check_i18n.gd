@@ -282,6 +282,7 @@ func _check_wrap_ko() -> void:
 	var s = m.state
 	var b = m.balance
 	s.money += Company.agency_price(b)
+	s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 	Company.found(b, s)   # 준비: 대리점 (사무실 건물·탭)
 	s.money = 5000000
 	var bad := []

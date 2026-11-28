@@ -388,6 +388,8 @@ const VEHICLE_LIST_GAP := 3.0         ## 버튼 아래 끝과 목록 사이
 const VEHICLE_PAD := 4.0              ## 목록 판 안 여백
 const VEHICLE_ROW_GAP := 2.0          ## 줄 사이
 const VEHICLE_COL_GAP := 10.0         ## 칸 사이 (이름 · +단계 · 시간당 · 강화 가능)
+const VEHICLE_DOT := 5.0              ## U63 보고 6: 닫힌 버튼의 금색 점 지름 (다른 탈것을 강화할 수 있음)
+const VEHICLE_DOT_INSET := 2.0        ##   버튼 오른쪽 위 모서리에서 안쪽으로
 ## 음표 아이콘 (그림 icon_music이 없을 때만, # = 칸)
 const RADIO_NOTE := ["...#######", "...#######", "...#.....#", "...#.....#", "...#.....#", ".###...###", "####..####", "####..####", ".##....##.", ".........."]
 const COLOR_RADIO_TEXT := Color("#312c18")              ## 눈금 창 글·눈금 (A6 권함)
@@ -696,12 +698,15 @@ const COLOR_SIDE_DEPOT := Color(0.78, 0.74, 0.66)   ## U8 도형 물류센터 �
 const SIDE_GAS := "gas_row"             ## U11 주유소 조각 그림 이름 (집 줄. 주유하는 바퀴 끝에 물류센터 바로 앞. 없으면 도형)
 const SIDE_GAS_PUMP_X := 360.0          ## U11 그림이 없을 때(또는 manifest pump가 없을 때) 조각 안 주유기 x = 트럭 가운데가 설 자리
 const SIDE_GAS_SECONDS := 3.0           ## [초안] U11 짐 싣기 처음 이만큼 주유기 옆 ("주유 중", 계산 시간은 안 늘림)
+const SIDE_DOCK_MOVE := 1.0            ## v11 U72 바퀴 끝에 셔터를 지나치거나 못 미쳐 섰으면 짐 싣기 처음 이 초 동안 셔터 앞으로 옮겨 댐 (주유면 주유기 앞)
+const SIDE_DOCK_SPEED := 200.0         ## v11 U74 그보다 멀면 이 빠르기(땅 칸/초)로 옮겨 댐 (주유기에서 기다리는 초 안, 서 있는 동안 배경이 툭 안 바뀌게)
 const SIDE_GAS_MOVE := 2.5              ## [초안] U11 그다음 이만큼 동안 주유기 → 물류센터 셔터로 (그 뒤 "짐 싣는 중")
 const COLOR_SIDE_GAS := Color(0.86, 0.28, 0.24)     ## U11 도형 주유소 지붕·주유기
 const COLOR_FUEL_PAID := Color(1.0, 0.45, 0.40)     ## U11 주유 "-N원"·"외상 N원" (빨간 계열, "+돈" 초록과 구분)
 const FUEL_TEXT_HOLD := 1.5             ## U14 주유 글자가 흐려지기 전 또렷이 있는 초 (그 뒤 SIDE_GAS_SECONDS까지 흐려짐. 진짜 창 녹화: 처음부터 흐려져 안 읽힘)
 const FUEL_TEXT_GAP := 3.0              ## U14 주유 글자 아래 끝 ↔ "주유 중" 말풍선 위 끝 (칸 × 글자 배수. 테두리 반쯤이 글자 네모 밖으로 나가서)
 const COLOR_FUEL_DUE := Color(0.95, 0.72, 0.62)     ## U11 큰 운전 화면 "기름값 N원 쌓임"
+const SIDE_TOSS_WAIT := 1.5            ## v11 U72 뿌릴 상자가 손 닿는 문을 기다리는 옆 화면 초 (물류센터 앞뒤 등 문 없는 곳. 넘으면 안 뿌림 = 풀숲에 안 던짐)
 const SIDE_TOSS_REACH := 120.0          ## [초안] 빠른 배달(U7)로 뿌리는 상자가 가는 문은 트럭 옆에서 이 칸 안 (가장 가까운 문이 더 멀면 그쪽 보도로 여기까지만)
 const SIDE_SPRAY_MULT := 3.0            ## [초안] U10: 진짜 배수가 이 이상이면 옆 화면 트럭은 서는 곳에서도 안 서고 상자를 뿌림 (= 화면 흐름 상한에 닿는 배수). 옆 화면은 배달 모습 단계(DELIVERY_STAGE_AT)보다 이 규칙이 우선
 ## 그림이 없는 도형 조각의 낱개 자리 [종류 (sit 담 위 / stand 길가 / hang 빨래 → 마을마다 SIDE_PROP_KINDS), 조각 안 x (가운데), 발 캔버스 y].
@@ -730,6 +735,9 @@ const SIDE_TAIL_LIGHT := Vector2(1, -16)   ## 빛줄기(속도 단계 3) 시작 
 # --- v11 U3: 마을 3개 돌려쓰기 + 사이 구간, 지나가는 차, 회사 로고 ---
 ## 마을 [표지판 글자 번역 키, 그림 앞글자, 먼 층 (산/바다), 먼 마을, 바탕, 전환 바탕 이름 ("" = 사이 구간 들판과 같은 바탕이라 없음), U16 하늘, 길].
 ## 집 줄 = <앞글자>_row_1~SIDE_VILLAGE_ROWS, 앞쪽 = <앞글자>_front_1~2, 담 끝 = <앞글자>_cap, 전환 바탕 = <노선 사이 구간 앞글자>_mid_to_<전환>·…_mid_from_<전환> (파일이나 도형 색이 있을 때만)
+## v11 U74 바다가 들어 있는 먼 층 그림 (어촌 v3_sea, 해안 c1_mountain): 이 그림으로 바뀌거나 이 그림에서 바뀔 땐 산·먼 마을 층을 겹쳐 녹이지 않고
+## 앞 것이 진 뒤 뒤 것이 떠오름 (바다 위로 산이 비치지 않게)
+const SIDE_SEA_ART := ["v3_sea", "c1_mountain"]
 const SIDE_VILLAGES := [
 	["SIDE_VILLAGE_1", "v1", "v1_mountain", "v1_far", "v1_mid", "", "sky", "road"],      # 벚꽃 주택 골목 (바탕 = 들판)
 	["SIDE_VILLAGE_2", "v2", "v1_mountain", "v2_far", "v2_mid", "v2", "sky", "road"],    # 읍내 상점가 (바탕 = 산울타리. 전환 바탕은 Codex가 그리는 중)
@@ -1012,6 +1020,7 @@ const AURA_SPARK_SECONDS := 0.9                 ##   불티 하나가 흘러 사
 const AURA_RAINBOW_HZ := 0.35                   ##   +25 무지개 한 바퀴 빠르기
 const TIER_SECONDS := 2.5                       ##   구간을 처음 넘은 뒤 운전 화면 "+10 달성" 글 진짜 초
 const TIER_FONT_SIZE := 28                      ##   그 글자
+const RANK_SUB_FONT_SIZE := 20                  ## v11 U62 그 아래 순위 보너스 줄 "보너스 +$…"
 const TIER_TEXT_Y := 0.34                       ##   그 글 가운데 높이 (운전 장면 높이의 비율. rec46: 0.22는 ×배 팝업 아래 줄과 겹침)
 const TIER_FLASH_SECONDS := 0.7                 ##   그때 트럭이 한 번 번쩍 (둘레로 퍼지는 빛 테. 움직임 줄이기면 글만)
 ## v11 U50 강화 연출 계기판 (정비소 [강화], 왼쪽 그림 위. 초는 진짜 시간 × main.suspense_scale, 설정 "강화 연출 짧게"면 단계마다 GAUGE_SHORT)
@@ -1048,5 +1057,21 @@ const SMALL_STAR_FONT_SIZE := 18                ##   글자 (글자 배수 1 기
 const SMALL_STAR_OUTLINE := 4                   ##   어두운 외곽선 두께
 const COLOR_SMALL_STAR_OUTLINE := Color(0.04, 0.05, 0.07, 0.95)
 const SMALL_STAR_GAP := 3.0                     ##   트럭 오른쪽 끝에서 띄우는 칸 (캔버스)
+## v11 U73 런닝머신 느낌 줄이기 (사용자 2026-11-28 "도로가 런닝머신처럼"): 옆 화면 트럭이 한 점에 못 박히지 않게 (움직임 줄이기면 끔).
+## 문·셔터 맞춤 (U72)은 truck_rect (기준 자리) 그대로 = 서 있을 땐 늘 0으로 돌아옴
+const SIDE_START_PX := 6.0             ##   출발할 때 앞으로 나갔다 돌아오는 칸
+const SIDE_START_SECONDS := 0.7        ##     그 초
+const SIDE_STOP_PX := 3.0              ##   설 때 앞으로 살짝 밀렸다 멈추는 칸
+const SIDE_STOP_SECONDS := 0.45        ##     그 초
+const SIDE_DRIFT_PX := 3.0             ##   달리는 동안 앞뒤로 천천히 오가는 칸 (흐름 빠르기 비율만큼: ×1이면 1/3, 흐름 상한이면 다)
+const SIDE_DRIFT_SECONDS := 3.2        ##     한 번 오가는 초
+## v11 U73 아스팔트 무늬 띠 (그림 담당 A7, art/style/road): 길 그림 이름 → 섞는 차례 (같은 장이 바로 안 이어지게 a, b, a, c, b, c). 길 층 바로 뒤·트럭 앞, 길과 같은 빠르기
+const SIDE_MARKS_DIR := "res://art/style/road/"
+const SIDE_MARKS_Y := 187.0
+const SIDE_ROAD_MARKS := {
+	"road": ["marks_rural_a", "marks_rural_b", "marks_rural_a", "marks_rural_c", "marks_rural_b", "marks_rural_c"],
+	"s1_road": ["marks_suburb_a", "marks_suburb_b", "marks_suburb_a", "marks_suburb_c", "marks_suburb_b", "marks_suburb_c"],
+	"d1_road": ["marks_city_a", "marks_city_b", "marks_city_a", "marks_city_c", "marks_city_b", "marks_city_c"],
+}
 const SIDE_KICK_SECONDS := 0.9                 ## U40 강화 성공 뒤 트럭이 한 번 치고 나감 (앞으로 갔다 돌아옴, 잔상). 움직임 줄이기면 안 함
 const SIDE_KICK_PX := 14.0                     ##   가장 멀리 나가는 칸 (캔버스)

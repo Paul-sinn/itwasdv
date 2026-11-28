@@ -493,6 +493,9 @@ var powers_shown: Array[String] = []   ## U45 띄운 팝업 (다 올라간 뒤 �
 var star_tag: Label           ## v11 U51 작은 창 트럭 옆 "+N" (보는 트럭, 구간 색, 어두운 외곽선)
 var tier_label: Label         ## v11 U46 구간을 처음 넘은 뒤 그 트럭이 보이는 운전 화면에서 "+10 달성" (구간 색)
 var tiers_shown: Array[String] = []    ## U46 띄운 "+N 달성" (확인용)
+var tier_sub: Label           ## v11 U62 큰 글 아래 줄 (순위 보너스 "보너스 +$…". 다른 큰 글이거나 돈 0이면 빈 글 = 숨김)
+var ranks_shown: Array[String] = []    ## U62 띄운 순위 오름 ("N위 달성!" + 있으면 아래 줄 "보너스 +$…", 알림으로 간 것도) (확인용)
+var _rank_pop := {}           ## U62 떠 있는 순위 오름 { rank, money } (떠 있는 동안 또 오르면 합침)
 var passes_shown: Array[String] = []   ## v11 U48 띄운 "○○ 추월! N위" (같은 글 자리, 확인용)
 var _overtake := {}           ## U48 순위를 올린 순간 넘은 회사 (옆 화면이 생기면 넘김)
 var _tier_pend := {}          ## U46 { truck, star } 가게에서 구간을 처음 넘음 (운전 화면이 뜰 때 보여 줌)
@@ -631,12 +634,13 @@ func _ready() -> void:
 	mult_pop = make_label(Feel.MULT_POP_FONT_SIZE, Feel.COLOR_STAR)
 	hourly_pop = make_label(Feel.HOURLY_POP_FONT_SIZE, Feel.COLOR_TEXT)
 	tier_label = make_label(Feel.TIER_FONT_SIZE, Feel.COLOR_STAR)
+	tier_sub = make_label(Feel.RANK_SUB_FONT_SIZE, Feel.COLOR_TEXT)   # U62
 	star_tag = make_label(Feel.SMALL_STAR_FONT_SIZE, Color.WHITE)   # U51
 	star_tag.add_theme_color_override("font_outline_color", Feel.COLOR_SMALL_STAR_OUTLINE)
 	star_tag.add_theme_constant_override("outline_size", Feel.SMALL_STAR_OUTLINE)
 	star_tag.visible = false
 	add_child(star_tag)
-	for l: Label in [mult_pop, hourly_pop, tier_label]:
+	for l: Label in [mult_pop, hourly_pop, tier_label, tier_sub]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.visible = false
 		add_child(l)
@@ -763,7 +767,8 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	_set_font(star_tag, Feel.SMALL_STAR_FONT_SIZE)
 	star_tag.add_theme_constant_override("outline_size", maxi(1, roundi(Feel.SMALL_STAR_OUTLINE * text_scale)))
 	_set_font(tier_label, Feel.TIER_FONT_SIZE)
-	for l in [_hook_top, mult_pop, hourly_pop, tier_label]:   # U40·U45·U46 그림 위에서 읽히게 어두운 바탕
+	_set_font(tier_sub, Feel.RANK_SUB_FONT_SIZE)
+	for l in [_hook_top, mult_pop, hourly_pop, tier_label, tier_sub]:   # U40·U45·U46·U62 그림 위에서 읽히게 어두운 바탕
 		var bg := StyleBoxFlat.new()
 		bg.bg_color = Feel.COLOR_HOOK_BG
 		bg.set_corner_radius_all(int(roundf(Feel.NEXT_PAD * text_scale)))
@@ -863,6 +868,7 @@ func _apply_visibility() -> void:
 	mult_pop.visible = _power_left > 0.0 and not small   # U45 큰 화면 (운전·마을·가게)
 	hourly_pop.visible = mult_pop.visible and hourly_pop.text != ""
 	tier_label.visible = _tier_left > 0.0 and (small or drive)   # U46
+	tier_sub.visible = tier_label.visible and tier_sub.text != ""   # U62
 	star_tag.visible = small   # U51
 	var icons := small or drive or view == "village"
 	letter_button.visible = _letter and icons
@@ -1451,11 +1457,30 @@ func _on_overtook(name: String, rank: int) -> void:
 ## U46·U48 운전 장면 가운데 큰 글 (구간 달성·추월) TIER_SECONDS초
 func _show_big(text: String, c: Color) -> void:
 	tier_label.text = text
+	tier_sub.text = ""   # U62 아래 줄은 순위 보너스만
+	_rank_pop = {}
 	tier_label.add_theme_color_override("font_color", c)
 	_tier_at = Time.get_ticks_msec()
 	_tier_left = Feel.TIER_SECONDS
 	_apply_visibility()
 	_place_tier()
+
+
+## v11 U62 이 장에서 처음 오른 순위 (main: rank_up 알림, 오른 칸마다). 작은 창·운전 화면이면 가운데 큰 글 "N위 달성!" (1위는 1위 색) +
+## 아래 줄 "보너스 +$…" (돈 0이면 없음), 떠 있는 동안 또 오르면 가장 높은 순위·돈 합으로 다시 띄움. 가게·마을이면 오른쪽 위 알림 한 줄 (돈이면 알림 끄기여도)
+func show_rank_up(rank: int, money: int) -> void:
+	if view == "small" or view == "drive":
+		if _tier_left > 0.0 and not _rank_pop.is_empty():
+			rank = mini(rank, _rank_pop["rank"])
+			money += _rank_pop["money"]
+		_show_big(tr("RANK_UP") % rank, Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_STAR)
+		_rank_pop = { "rank": rank, "money": money }
+		tier_sub.text = tr("RANK_UP_BONUS") % Fmt.money(money) if money > 0 else ""
+		_apply_visibility()
+		_place_tier()
+	else:
+		notify(func(): return tr("RANK_UP") % rank + (" " + tr("RANK_UP_BONUS") % Fmt.money(money) if money > 0 else ""), money > 0)
+	ranks_shown.append(tr("RANK_UP") % rank + ("\n" + tr("RANK_UP_BONUS") % Fmt.money(money) if money > 0 else ""))
 
 
 ## U46 "+10 달성" (넘은 구간의 첫 단계, 구간 색) TIER_SECONDS초 + 트럭이 한 번 번쩍 (큰 화면 = 옆모습 빛 테, 작은 창 = 뒷모습 하얗게). 움직임 줄이기면 글만
@@ -1480,6 +1505,8 @@ func _place_tier() -> void:
 	tier_label.reset_size()
 	var a := area()
 	tier_label.position = (Vector2(a.get_center().x, a.position.y + a.size.y * Feel.TIER_TEXT_Y) - tier_label.size / 2.0).round()
+	tier_sub.reset_size()   # U62 바로 아래
+	tier_sub.position = Vector2(roundf(a.get_center().x - tier_sub.size.x / 2.0), tier_label.position.y + tier_label.size.y)
 
 
 ## U40 트럭 위 글자: 올랐으면 "+3 → +4" + 트럭이 한 번 치고 나감 (움직임 줄이기면 글만), 그대로면 조용히 "그대로 +3". 오른 시간당은 U45 팝업

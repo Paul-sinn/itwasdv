@@ -1,10 +1,10 @@
 ## 장거리 의뢰 (v11 C15, 지시서 "장거리 = 가끔 오는 의뢰"): 장거리는 늘 고르는 노선이 아니라 가끔 오는 전화.
 ## v11 C17: 전화마다 의뢰가 랜덤 (long_job.jobs에서 무게로 하나: 지역 id·켜 둔 시간·배수). 받으면 그 의뢰의 시간·배수 (state.long_job·long_mult)
-## 대리점 + 내 트럭 엔진 routes.long.unlock_star 이상부터, 켜 둔 시간 long_job.every_hours [최소, 최대] 사이 고르게 한 번 전화 →
+## 내 트럭 엔진 routes.long.unlock_star 이상부터 (v11 C34b 시골도. 전에는 대리점부터), 켜 둔 시간 long_job.every_hours [최소, 최대] 사이 고르게 한 번 전화 →
 ## ring_minutes 안에 [받기] / [거절] (안 받으면 사라짐, 벌 없음). 급송이 울리거나 남아 있는 동안은 다음 전화 시계가 안 감.
 ## 받으면 내 트럭이 다음 바퀴부터 장거리 (Trip._next_lap_route), 켜 둔 long_job.hours 동안. 그동안 내 트럭 배송은 주 노선 시간당 수익(×1)을
 ## 바로 받고 (Trip: 장거리 바퀴 단가를 주 노선 시간당에 맞춤), 배수 몫(번 돈 × (income_mult − 1))은 state.long_bonus에 쌓였다가 끝나면 받음.
-## 실패(fail: 게임을 직접 끔 "quit" / 장을 넘김 "leave")면 쌓인 배수 몫만 못 받음. 끝나거나 실패하면 다음 전화 시간을 새로 뽑음.
+## 실패(fail: 게임을 직접 끔 "quit" / 장을 넘김 "leave" = 도시 진출·v11 C34b 창업)면 쌓인 배수 몫만 못 받음. 끝나거나 실패하면 다음 전화 시간을 새로 뽑음.
 ## 화면 없이 돌아가는 계산 코드 (scripts/core 규칙). 굴리기(전화 간격)는 이 파일에만.
 ## 꺼 둔 동안(Trip.apply_offline)에는 tick을 안 불러서 시계가 안 감 (의뢰 시간도 안 흐름. 꺼 둔 수익은 주 노선으로)
 extends RefCounted
@@ -15,7 +15,7 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 
 
-## 의뢰가 올 수 있는 상태 (대리점 + 내 트럭 엔진 ≥ routes.long.unlock_star = Trip.can_long 트럭 0)
+## 의뢰가 올 수 있는 상태 (내 트럭 엔진 ≥ routes.long.unlock_star = Trip.can_long 트럭 0. v11 C34b 시골 +10부터)
 static func unlocked(b: Balance, state: GameState) -> bool:
 	return Trip.can_long(b, state, 0)
 
@@ -139,7 +139,7 @@ static func fail(state: GameState, b: Balance, reason: String) -> Dictionary:
 	return e
 
 
-## 의뢰 중이라 장 넘기기(도시 진출 등)가 막혔나 (Company.advance가 막음. 화면은 "의뢰가 실패합니다" → fail("leave") → advance)
+## 의뢰 중이라 장 넘기기(도시 진출 등)가 막혔나 (Company.advance·v11 C34b Company.found가 막음. 화면은 "의뢰가 실패합니다" → fail("leave") → advance·found)
 static func blocks_advance(state: GameState) -> bool:
 	return active(state)
 

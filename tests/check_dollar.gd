@@ -112,6 +112,7 @@ func _screens(loc: String) -> void:
 	var s = m.state
 	var b = m.balance
 	s.money += Company.agency_price(b)
+	s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 	Company.found(b, s)   # 준비: 대리점 (사무실 [순위]·[장부])
 	s.company_stage = GameState.AGENCY + 1   # 도시 (라이벌 8: 순위 줄이 가장 많고 이름이 긺)
 	s.truck(0).star = 25
@@ -167,7 +168,8 @@ func _screens(loc: String) -> void:
 	var o = m.panel.office
 	pr = m.panel.get_global_rect()
 	var rows: Array = o.rank_rows.filter(func(l): return l.is_visible_in_tree())
-	var wide: Array = rows.filter(func(l): return not l.text.contains("$") or l.get_global_rect().end.x > pr.end.x + 0.5 or l.get_line_count() > 1)
+	# v11 U62 "넘으면 +$…"가 붙은 줄은 en 긴 이름이면 두 줄로 접혀도 됨 (한 줄에 안 들어감). 판 밖(오른쪽·아래)으로는 안 나감
+	var wide: Array = rows.filter(func(l): return not l.text.contains("$") or l.get_global_rect().end.x > pr.end.x + 0.5 or l.get_global_rect().end.y > pr.end.y + 0.5 or l.get_line_count() > (2 if l.text.contains(" · 넘으면 +") or l.text.contains(" · pass for +") else 1))
 	_check(rows.size() >= 9 and wide.is_empty() and o._rank_next.text.contains("$"),
 			"%s 순위 줄 %d개, 넘치거나 $ 없음 %s, 다음 순위 '%s' (판 %s)" % [loc, rows.size(), wide.map(func(l): return [l.text, l.get_global_rect(), l.get_line_count()]), o._rank_next.text, pr])
 	print("    %s 순위: %s" % [loc, rows.map(func(l): return l.text)])

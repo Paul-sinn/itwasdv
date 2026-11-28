@@ -126,6 +126,7 @@ func _office() -> void:
 	var b = m.balance
 	var s = m.state
 	s.money = Company.agency_price(b)   # 준비: 창업 (사무실 건물)
+	s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 	Company.found(b, s)
 	await _frames(2)
 	await Walk.open_tab(self, m, "office", "trucks")

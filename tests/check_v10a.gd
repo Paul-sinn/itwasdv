@@ -325,7 +325,7 @@ func _flow() -> void:
 	_click(m.village.to_view(Vector2(240, 263)))   # 길 아래 땅
 	await _frames(2)
 	_check(m.view == m.View.VILLAGE, "마을 빈 땅을 눌렀더니 화면이 바뀜")
-	_check(not m.village.building_rects().has("office"), "창업 전인데 사무실 건물이 있음")
+	_check(m.village.building_rects().has("office"), "창업 전인데 사무실 건물이 없음 (v11 U61 시골에도 사무실 [순위])")
 	m.state.company_stage = GameState.AGENCY   # 준비: 대리점 (창업 흐름은 check_v7a)
 	await _frames(2)
 	var office: Rect2 = m.village.building_rects().get("office", Rect2())

@@ -5,7 +5,8 @@
 ##    그림이 있으면 1:1 (world_map 480×270 = 지도 칸, 씰 32×32 = 반지름 × 2, seal_here 16×16).
 ##    U30 지도 창 크게: 지도 칸 = 큰 화면 캔버스 전체 (480×270 × 캔버스 정수배 그대로 = 그림·씰 1:1), 제목·말풍선 띠와 조건 줄·[닫기] 띠가 캔버스 안,
 ##    처음 말풍선 글이 잘리지 않음 (줄이 다 보임), 2·3·5배에서도
-## ③ 새 게임: 시골 열림·보는 동네 (트럭), 주택가 자물쇠 → 누르면 "주택가: 대리점 창업 (N원 / M원)" + 돈 막대, [여기로 가기] 없음,
+## ③ 새 게임: 시골 열림·보는 동네 (트럭), 주택가 자물쇠 → 누르면 v11 U61 "주택가 / 시골 1위 하면 열려요 (지금 N위)" (C34), 시골 1위 뒤엔
+##    "대리점을 차리면 열려요 (N원 / M원)" + 돈 막대, [여기로 가기] 없음,
 ##    도시 자물쇠 → "도시: 주택가 1위가 되면 열려요", 구름 → "다음 지역은 준비 중이에요", 씰에 마우스만 올려도 같은 줄
 ## ④ 창업 (주택가 열림) → 보는 동네 자동으로 주택가 → 시골 [여기로 가기] → 보는 동네 시골·창 닫힘·운전 화면·저장 파일에도 시골, 운전 장면 노선 town
 ##    (U30: 깔려 있던 주택가 조각도 바로 시골로 = 옆 화면 구간이 다 town) (보기만: 시간당 수입 글·순위 그대로),
@@ -282,10 +283,19 @@ func _locked() -> void:
 	_check(d.entry("rural").get("viewing", false) and d.entry("rural").get("unlocked", false) and not d.entry("suburb").get("unlocked", true), "처음 목록 %s" % [d.entries])
 	_click(d.seal_global("suburb"))
 	await _frames(2)
-	var want := "주택가\n대리점을 차리면 열려요\n(%s / %s)" % [Fmt.money(s.money), Fmt.money(Company.agency_price(b))]
-	_check(d.picked == "suburb" and d.info.text == want and d.bar.is_visible_in_tree() and is_equal_approx(d.bar.value, minf(s.money, Company.agency_price(b)))
-			and not d.go_button.visible, "주택가 '%s' (기대 '%s') 막대 %s %s [여기로 가기] %s" % [d.info.text, want, d.bar.visible, d.bar.value, d.go_button.visible])
+	var want := "주택가\n시골 1위 하면 열려요 (지금 %d위)" % Company.rank(b, s)   # v11 U61 시골 1위 전 (C34 rank1)
+	_check(d.picked == "suburb" and d.info.text == want and not d.bar.is_visible_in_tree() and not d.go_button.visible,
+			"주택가 '%s' (기대 '%s') 막대 %s [여기로 가기] %s" % [d.info.text, want, d.bar.visible, d.go_button.visible])
 	_bubble_ok(d, "suburb")
+	s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # 준비: 시골 1위 뒤 → 대리점 돈 막대
+	await _frames(2)
+	_click(d.seal_global("suburb"))
+	await _frames(2)
+	var want_money := "주택가\n대리점을 차리면 열려요\n(%s / %s)" % [Fmt.money(s.money), Fmt.money(Company.agency_price(b))]
+	_check(d.info.text == want_money and d.bar.is_visible_in_tree() and is_equal_approx(d.bar.value, minf(s.money, Company.agency_price(b))) and not d.go_button.visible,
+			"시골 1위 뒤 주택가 '%s' (기대 '%s') 막대 %s %s" % [d.info.text, want_money, d.bar.visible, d.bar.value])
+	s.chapter_firsts.erase(1)
+	await _frames(2)
 	_click(d.seal_global("downtown"))
 	await _frames(2)
 	_check(d.info.text == "도시\n주택가 1위 하면 열려요" and not d.bar.visible and not d.go_button.visible, "도시 '%s'" % d.info.text)
@@ -312,6 +322,7 @@ func _revisit() -> void:
 	var s = m.state
 	var d = m.map_dialog
 	s.money = Company.agency_price(b)   # 준비: 창업 (클릭은 check_chapter)
+	s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 	Company.found(b, s)
 	await _frames(3)
 	var hourly_text: String = m.town._hourly_label.text

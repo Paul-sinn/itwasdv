@@ -170,8 +170,8 @@ func _first() -> void:
 		side.spawn_passer("rival_truck")
 		side.passer["x"] = 200.0
 		await _frames(2)
-		var rival: Array = side.logos_shown.filter(func(l): return l[0] == Feel.SIDE_RIVAL)
-		var want_rival := Logos.path(Logos.rival("rural", Feel.SIDE_RIVAL, 7))
+		var rival: Array = side.logos_shown.filter(func(l): return l[0] == -2 or l[0] == Feel.SIDE_RIVAL)   # v11 U61 시골도 순위 → 길 라이벌 = 바로 위 회사 (-2 = main이 정한 로고)
+		var want_rival := Logos.path(side.road_rival.get("logo", Logos.rival("rural", Feel.SIDE_RIVAL, 7)))
 		_check(not rival.is_empty() and rival[0][2] == want_rival and want_rival != Logos.path(7), "시골 라이벌 트럭 로고 %s (기대 %s, 내 것 %s)" % [rival, want_rival, Logos.path(7)])
 		side.passer = {}
 	# 시험 저장이면 안 뜸 (logo_ask −1: 진짜 저장일 때만)

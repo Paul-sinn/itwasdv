@@ -140,6 +140,7 @@ func _long_stops(b: Balance) -> void:
 	var town = m.town
 	s.quest_index = Quest.count(b)   # 준비: 할 일 보상 돈이 안 끼게
 	s.money += Company.agency_price(b)   # 준비: 창업 (시내)
+	s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 	Company.found(b, s)
 	s.truck(0).star = b.routes["long"]["unlock_star"]   # 준비: 장거리 열림
 	await _frames(2)
@@ -205,6 +206,7 @@ func _wobble_rank(b: Balance) -> void:
 	var s = m.state
 	var mb: Balance = m.balance
 	s.money += Company.agency_price(mb)   # 준비: 창업 (창업 주 = 지금 주)
+	s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 	Company.found(mb, s)
 	await _frames(2)
 	var mine := Company.hourly_sales(mb, s)
@@ -234,11 +236,11 @@ func _wobble_rank(b: Balance) -> void:
 				rank += 1
 				gap = minf(gap, got[k] - mine)
 		var want_rows := _rank_rows(got, mine, rank, Company.rival_trucks(mb, s), Company.rival_names(mb, s))
-		var rows: Array = o.rank_rows.map(func(l): return l.text)
+		var rows: Array = o.rank_rows.map(func(l): return l.text.split(" · 넘으면 +")[0].split(" · pass for +")[0])   # v11 U62 넘으면 보너스 꼬리는 check_rank
 		var want_next := tr("RANK_TOP_SUBURB") if rank == 1 else tr("RANK_NEXT") % Fmt.money(ceili(gap))
 		var next_text: String = o._rank_next.text
 		await _frames(2)   # 같은 주에 다시 그려도 그대로
-		var again: Array = o.rank_rows.map(func(l): return l.text)
+		var again: Array = o.rank_rows.map(func(l): return l.text.split(" · 넘으면 +")[0].split(" · pass for +")[0])   # v11 U62 넘으면 보너스 꼬리는 check_rank
 		if s.weekly_week - s.chapter_week != wk or Company.rank(mb, s) != rank or rows != want_rows or next_text != want_next or again != rows:
 			bad.append("%d주: 순위 %d (계산 %d), 줄 %s ≠ %s, '%s' ≠ '%s'" % [wk, rank, Company.rank(mb, s), rows, want_rows, next_text, want_next])
 		ranks[rank] = next_text

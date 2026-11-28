@@ -95,7 +95,7 @@ func _first_place(k: int) -> void:
 func _suburb_shows() -> void:
 	var e = m.ending
 	_check(e.visible and e._title.text == "주택가 1위!" and e._sub.text.replace(Fmt.WORD_JOINER, "").contains("[도시 진출]"), "축하 창 %s '%s' / '%s'" % [e.visible, e._title.text, e._sub.text])
-	var want_steps := ["세계 최고의 택배회사 · 잠김", "전국 · 잠김", "도시 1위 · 잠김", "주택가 1위 · 완료", "시골 · 완료"]
+	var want_steps := ["세계 최고의 택배회사 · 잠김", "전국 · 잠김", "도시 1위 · 잠김", "주택가 1위 · 완료", "시골 1위 · 완료"]
 	_check(e.steps.map(func(l): return l.text) == want_steps, "사다리 %s" % [e.steps.map(func(l): return l.text)])
 	_check(not e.bars[0].is_visible_in_tree() and not e.days_label.is_visible_in_tree(), "작은 축하인데 막대·날 줄이 보임")
 	var mid := _mid_word_breaks(e._sub)
@@ -112,7 +112,7 @@ func _ending_shows() -> void:
 	var e = m.ending
 	var info: Dictionary = m.ending_info()
 	_check(e.visible and e._title.text == "도시 1위!", "엔딩 창 %s '%s'" % [e.visible, e._title.text])
-	var want_steps := ["세계 최고의 택배회사 · 잠김", "전국 · 잠김", "도시 1위 · 완료", "주택가 1위 · 완료", "시골 · 완료"]
+	var want_steps := ["세계 최고의 택배회사 · 잠김", "전국 · 잠김", "도시 1위 · 완료", "주택가 1위 · 완료", "시골 1위 · 완료"]
 	_check(e.steps.map(func(l): return l.text) == want_steps, "사다리 %s" % [e.steps.map(func(l): return l.text)])
 	_check(info.has("my_sales"), "Company.ending에 my_sales가 없음 %s" % info)
 	if info.has("my_sales"):

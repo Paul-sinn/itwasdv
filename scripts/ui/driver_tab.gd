@@ -376,13 +376,16 @@ func _center_value(id: String, v: float) -> String:
 ## 대리점 창업 줄: 창업 전 "대리점 창업 3억원" [창업] (돈이 모자라면 꺼짐 + 같은 줄에 모자란 금액), 창업 뒤 "대리점 (주택가)"만.
 ## [창업]을 한 번 누르고 시간이 지나거나 누를 수 없게 되면 원래 글로
 func _refresh_agency(b: Balance, s: GameState) -> void:
-	var founded := Company.stage(s) >= GameState.AGENCY
+	var lock := Company.found_lock(b, s)   # v11 U61 못 하는 까닭: "rank1" 시골 1위 전 / "money" / "founded" / "" 됨
+	var founded := lock == "founded"
 	var price := Company.agency_price(b)
 	_agency.text = tr("AGENCY_DONE_DOWNTOWN" if Company.chapter_id(b, s) == "downtown" else "AGENCY_DONE") if founded else tr("AGENCY_ROW") % Fmt.money(price)   # U20: 3장이면 "(도시)"
-	if not founded and s.money < price:
+	if lock == "rank1":
+		_agency.text += " · " + tr("AGENCY_NEED_RANK1") % Company.rank(b, s)
+	elif lock == "money":
 		_agency.text += " · " + tr("AGENCY_SHORT") % Fmt.money(price - s.money)
 	found_button.visible = not founded
-	found_button.disabled = not Company.can_found(b, s)
+	found_button.disabled = lock != ""
 	if found_button.disabled or (_found_armed_ms >= 0 and Time.get_ticks_msec() - _found_armed_ms > Feel.AGENCY_FOUND_ARM_SECONDS * 1000.0):
 		_found_armed_ms = -1
 	found_button.text = tr("AGENCY_CONFIRM" if _found_armed_ms >= 0 else "AGENCY_FOUND")

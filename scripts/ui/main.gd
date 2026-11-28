@@ -701,7 +701,7 @@ func _process(delta: float) -> void:
 	_show_events(state.take_events())
 	screen.hold_quit(LongJob.active(state))
 	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state), Fmt.job_name(LongJob.job_id(state)))
-	town.set_hud(state.money, t.star, state.driver_level)
+	town.set_hud(state.money, state.truck(_vehicle_now()).star, state.driver_level)   # v11 U63 보고 7: 큰 "+N" = 보는 탈것 (가게면 고른 트럭)
 	town.set_mult(Power.times_num(balance, state, v), Power.of(balance, state, v))   # v11 U49 보는 트럭 "×N배"·시간당
 	if not gauge.active():   # U50 계기판이 다 보여 준 뒤에 U49 팝업 (지시서 "그 뒤")
 		_watch_power()
@@ -740,7 +740,7 @@ func _process(delta: float) -> void:
 	town.set_letter(visitor["who"] != "", _letter_key(visitor) != _letter_read)
 	if npc_dialog.visible and npc_dialog.who != visitor["who"]:
 		npc_dialog.visible = false   # 날이 바뀌어 NPC가 떠남
-	village.set_office(Company.stage(state) >= GameState.AGENCY)
+	village.set_office(true)   # v11 U61 시골(개인 기사)에도 사무실 [순위] (C34 시골 순위)
 	town.set_rank(Company.rank(balance, state))
 	if panel.dialog.visible:   # 가게 화면 (잡담 중에도: 이벤트 NPC 도형)
 		panel.refresh(balance, state)
@@ -942,6 +942,8 @@ func _quest_line() -> String:
 	var tp := Quest.tutorial_progress(state, balance)
 	if tp["done"] < tp["total"]:
 		return tr("TOWN_QUEST_TUTORIAL") % [tp["done"], tp["total"], Fmt.quest_name(q["id"]), mini(pr[0], pr[1]), pr[1]]
+	if q.get("kind", "") == "agency" and Company.found_lock(balance, state) == "rank1":   # v11 U61 창업은 시골 1위부터
+		return tr("TOWN_QUEST_RANK1") % [Fmt.quest_name(q["id"]), Company.rank(balance, state)]
 	return tr("TOWN_QUEST") % [Fmt.quest_name(q["id"]), mini(pr[0], pr[1]), pr[1]]
 
 
@@ -991,9 +993,9 @@ func _show_events(events: Array) -> void:
 			"agency_founded":   # 창업 할 일 끝 알림은 다음 Quest.check에서 따로
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_AGENCY") }
-			"rank_first", "chapter_first":   # 지금 장에서 처음 1위 (계산 쪽이 장마다 한 번). U20: 2장 = 주택가 1위 작은 축하, 3장 = 엔딩 창 (작은 창이면 큰 화면을 열 때).
+			"rank_first", "chapter_first":   # 지금 장에서 처음 1위 (계산 쪽이 장마다 한 번). U61 1장 = 시골 1위·U20 2장 = 주택가 1위 작은 축하, 3장 = 엔딩 창 (작은 창이면 큰 화면을 열 때).
 				# 옛 이름 rank_first (C9 ① 전)도 같이: 장 번호가 없으면 지금 장. 같은 장이 두 번 오면 한 번만
-				var k := clampi(e.get("chapter", Company.chapter(state)), 2, 3)
+				var k := clampi(e.get("chapter", Company.chapter(state)), 1, 3)
 				if ending_pending != k:
 					_notify(cur)
 					cur = { "head": func(): return tr("NOTICE_CHAPTER_FIRST_%d" % k) }
@@ -1024,9 +1026,13 @@ func _show_events(events: Array) -> void:
 			"book_set":   # U31 도감 세트 (20종 전부 그 단계)
 				_notify(cur)
 				cur = { "head": _book_set_notice.bind(e) }
-			"long_unlocked":   # 대리점 + 어느 트럭이 처음 +10 (계산 쪽이 한 번만 보냄)
+			"long_unlocked":   # 어느 트럭이 처음 +10 (v11 C34b 시골부터, 계산 쪽이 한 번만 보냄)
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LONG_UNLOCKED") }
+			"rank_up":   # v11 U62 이 장에서 처음 오른 순위 (오른 칸마다, money = 받은 보너스. json 숫자 전이면 0 → 금액 줄 없음)
+				_notify(cur)
+				cur = {}
+				town.show_rank_up(int(e["rank"]), int(e.get("money", 0)))
 			"contract":   # 기업 계약 체결 (hourly = 그 계약 시간당, 협상 반영)
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_CONTRACT") % Fmt.money(e["hourly"]) }
@@ -1208,7 +1214,7 @@ func _open_long_call() -> void:
 	_show_ask()
 
 
-## U25 의뢰 실패 경고 (why = "quit" 창 닫기·[끝내기] / "leave" [도시 진출]). 작은 창이면 큰 화면으로
+## U25 의뢰 실패 경고 (why = "quit" 창 닫기·[끝내기] / "leave" [도시 진출] / U61 "found" [창업]). 작은 창이면 큰 화면으로
 func _ask_fail(why: String) -> void:
 	ask.open(why, tr("LONG_WARN_TITLE"), tr("LONG_WARN_TEXT"), tr("LONG_WARN_GO"), tr("LONG_WARN_CANCEL"), Feel.COLOR_DANGER)
 	_show_ask()
@@ -1246,6 +1252,9 @@ func _on_ask_yes() -> void:
 			get_tree().quit()
 		"leave":
 			panel.office.advance_box.visible = true
+		"found":   # v11 U61 의뢰 중 [창업] → 의뢰 실패 (알림은 state로 다음 프레임) 뒤 창업
+			LongJob.fail(state, balance, "leave")
+			_found()
 		"lost":   # U27 [돌려주기] → 돈 + 경험치 알림 → 저장
 			var r: Dictionary = Box.lost_return(state, balance)
 			if not r.is_empty():
@@ -1544,11 +1553,13 @@ func ending_info() -> Dictionary:
 	return Company.ending(state, balance)
 
 
-## 축하·엔딩 창 (처음 1위 뒤 큰 화면 / 물류센터 [기록] [엔딩 다시 보기]). U20: k = 2면 주택가 1위 작은 축하 (막대 없음), 아니면 엔딩 (Company.ending)
+## 축하·엔딩 창 (처음 1위 뒤 큰 화면 / 물류센터 [기록] [엔딩 다시 보기]). U20: k = 2면 주택가 1위 작은 축하 (막대 없음), U61 k = 1 시골 1위 작은 축하,
+## 아니면 엔딩 (Company.ending)
 func _open_ending(k := 0) -> void:
 	k = k if k > 0 else ending_pending
+	k = k if k > 0 else 3   # [엔딩 다시 보기] = 도시 1위 엔딩
 	ending_pending = 0
-	ending.open({} if k == 2 else ending_info(), 2 if k == 2 else 3)
+	ending.open(ending_info() if k == 3 else {}, k)
 	_fit(ending)
 	if not is_full():
 		screen.enter_full()
@@ -1932,8 +1943,16 @@ func _on_choose_pressed(part: String, take_new: bool) -> void:
 
 # ---------------- 기사·물류센터 ----------------
 
-## 물류센터 [창업] 두 번째 누름 → Company.found (돈이 모자라면 그대로) → 다음 할 일 바로 확인 → 저장. 알림은 agency_founded 이벤트로
+## 물류센터 [창업] 두 번째 누름 → Company.found (돈이 모자라면 그대로) → 다음 할 일 바로 확인 → 저장. 알림은 agency_founded 이벤트로.
+## v11 U61 장거리 의뢰 중이면 [도시 진출]처럼 "의뢰가 실패합니다" 묻는 창 → [계속]이면 LongJob.fail("leave") → 창업 (_on_ask_yes)
 func _on_found_pressed() -> void:
+	if LongJob.blocks_advance(state):
+		_ask_fail("found")
+		return
+	_found()
+
+
+func _found() -> void:
 	if Company.found(balance, state):
 		panel.driver.show_founded()
 		Quest.check(state, balance)

@@ -188,12 +188,16 @@ var staff_share: float                    ## 보조 트럭이 번 돈에서 떼�
 var helper_prices: PackedInt64Array       ## [이미 산 보조 트럭 수] = 다음 보조 트럭 값 (길이 = 살 수 있는 보조 트럭 수)
 var city_xp_per_parcel: int               ## 대리점(시내) 뒤 내 트럭 배송 1건 경험치
 ## v11 C9 장 (Company.chapter): [k] = k+1장 = 회사 단계 k. { "id": String, "stage": int (= k), "route": 그 장 기본 노선 id,
-##   "helpers": 그 장까지 살 수 있는 보조 트럭 수 (helper_prices 길이까지), "rivals": PackedFloat64Array 순위표 라이벌 시간당 매출 (오름차순, 다 자란 값, 1장은 빈 목록),
+##   "helpers": 그 장까지 살 수 있는 보조 트럭 수 (helper_prices 길이까지), "rivals": PackedFloat64Array 순위표 라이벌 시간당 매출 (오름차순, 다 자란 값, 1장 시골도 v11 C34),
 ##   "rival_trucks": PackedInt64Array 라이벌마다 보이는 트럭 수 (표시용), "rival_names": PackedStringArray 라이벌 이름 번역 키 }
 var chapters: Array = []
 var rival_growth: float                   ## 장을 시작한 주부터 라이벌 매출이 매주 × (1 + 이것) (복리, v9 Company.rival_sales)
 var rival_growth_weeks: int               ## 장 시작 뒤 이 주 수만큼 자라고 rivals 값에서 멈춤 (시작한 주 = rivals ÷ (1 + rival_growth)^이것, v9 C4)
 var rival_wobble: PackedFloat64Array      ## [최소, 최대]: 다 자란 뒤 매주 라이벌마다 ± 이 사이 (v9b. 평균은 다 자란 값 그대로, Company.rival_sales)
+## v11 C35 순위 보상: 장마다 처음 그 순위에 오르면 그 순위에 있던 라이벌 시간당 매출 × 이 시간 (Company.rank_reward). 1위는 top.
+## json company.rank_reward_hours·rank_reward_top_hours. 없으면 0 = 보상 없음 (v11 C36 json 0.5시간 · 1위 2시간, 사용자 허락 2026-11-28)
+var rank_reward_hours: float = 0.0
+var rank_reward_top_hours: float = 0.0
 
 # --- depot (창고 확장·야간 배송팀). [레벨-1] ---
 var warehouse_hours: PackedFloat64Array   ## 꺼둔 동안 쌓이는 최대 시간
@@ -423,6 +427,8 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.rival_growth = float(company["rival_growth"])
 	b.rival_growth_weeks = int(company["rival_growth_weeks"])
 	b.rival_wobble = PackedFloat64Array(company["rival_wobble"])
+	b.rank_reward_hours = float(company.get("rank_reward_hours", 0.0))   # v11 C35 (없으면 0)
+	b.rank_reward_top_hours = float(company.get("rank_reward_top_hours", 0.0))
 	var depot: Dictionary = d["depot"]
 	b.warehouse_hours = PackedFloat64Array(depot["warehouse_hours"])
 	b.warehouse_prices = PackedInt64Array(depot["warehouse_prices"])
@@ -912,6 +918,9 @@ static func _validate_company(c: Dictionary, errs: PackedStringArray) -> bool:
 	_check_number(c, "company", "city_xp_per_parcel", errs, "0 이상의 정수여야 함", whole)
 	_check_number(c, "company", "rival_growth", errs, "0 이상 1 미만이어야 함", func(v): return v >= 0.0 and v < 1.0)
 	_check_number(c, "company", "rival_growth_weeks", errs, "0 이상의 정수여야 함", whole)
+	for key in ["rank_reward_hours", "rank_reward_top_hours"]:   # v11 C35 순위 보상 (없어도 됨 = 0)
+		if c.has(key):
+			_check_number(c, "company", key, errs, "0 이상이어야 함", func(v): return v >= 0.0)
 	var wobble := -1.0   # 라이벌 간격 검사용 (틀린 값이면 −1 = 안 봄)
 	if _check_list(c, "company", "rival_wobble", 2, "[최소, 최대]", errs, "0 이상 1 미만이어야 함", func(v): return v >= 0.0 and v < 1.0):
 		wobble = float(c["rival_wobble"][1])
@@ -923,7 +932,7 @@ static func _validate_company(c: Dictionary, errs: PackedStringArray) -> bool:
 
 
 ## company.chapters 검사 (v11 C9): 장 k = 회사 단계 k (stage = stages[k]), 2개(개인 기사·대리점) ~ 단계 수, id 겹침 없음,
-## route = 장거리 말고 노선 id, helpers 0 이상 정수·줄지 않음, 1장은 라이벌 없음, 2장~는 라이벌 1곳 이상 (0보다 큼, 오르락내리락 ±wobble에도
+## route = 장거리 말고 노선 id, helpers 0 이상 정수·줄지 않음, 장마다 라이벌 1곳 이상 (v11 C34 시골도. 0보다 큼, 오르락내리락 ±wobble에도
 ## 순서가 안 바뀌는 간격), rival_trucks(1 이상 정수)·rival_names(빈 글자 아님)는 라이벌 수와 같은 길이
 static func _validate_chapters(c: Dictionary, stages: Array, wobble: float, errs: PackedStringArray) -> void:
 	var whole := func(v): return v >= 0.0 and v == floorf(v)
@@ -953,8 +962,8 @@ static func _validate_chapters(c: Dictionary, stages: Array, wobble: float, errs
 				errs.append("%s.helpers = %s (앞 장 %d보다 줄면 안 됨)" % [where, ch["helpers"], helpers_before])
 			helpers_before = int(ch["helpers"])
 		var rivals = ch.get("rivals", [])
-		if typeof(rivals) != TYPE_ARRAY or (k == 0) != rivals.is_empty():
-			errs.append("%s.rivals = %s (1장은 빈 목록, 그 뒤 장은 라이벌 1곳 이상)" % [where, rivals])
+		if typeof(rivals) != TYPE_ARRAY or rivals.is_empty():
+			errs.append("%s.rivals = %s (장마다 라이벌 1곳 이상, v11 C34 시골도)" % [where, rivals])
 			continue
 		if rivals.is_empty() or not _check_list(ch, where, "rivals", rivals.size(), "", errs, "0보다 커야 함", func(v): return v > 0.0):
 			continue

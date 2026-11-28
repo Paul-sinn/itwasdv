@@ -21,6 +21,8 @@
 ## v11 U25: 노선 스위치(v7b·v9c) 지움 → 내 트럭 줄 아래 "장거리 의뢰: 다음 전화를 기다리는 중 / 진행 중 · 1:02:05 남음" 한 줄 (LongJob.active·left_seconds,
 ##      잠겼으면 "장거리 의뢰는 엔진 +N부터"). 의뢰 중(LongJob.blocks_advance) [도시 진출] → advance_blocked (main.gd가 "의뢰가 실패합니다…" 묻는 창,
 ##      [계속]이면 main.gd가 advance_box를 엶 → [진출하기]에서 실패 처리)
+## v11 U61 시골(개인 기사)에도 사무실 (C34 시골 1~11위): [순위] 제목 "시골 순위", 내 줄 "나 (개인 기사)", 잠긴 줄에 주택가도, 1위면 창업 안내.
+## v11 U62 라이벌 줄마다 넘으면 받을 보너스 " · 넘으면 +$…" (Company.rank_reward > 0일 때만: 이미 오른 순위·json 숫자 전이면 없음)
 extends VBoxContainer
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -41,7 +43,7 @@ signal advance_blocked   ## U25 장거리 의뢰 중에 [도시 진출] (확인 
 
 enum Page { TRUCKS, RANK, BOOKS }   ## shop.gd 사무실 탭 순서와 같음
 ## 잠긴 순위표 줄 (위가 큰 무대): 번역 키, 그 장 번호 (U20: 지금 장보다 위만 보임)
-const LOCKED_SCOPES := [["RANK_SCOPE_GLOBAL", 5], ["RANK_SCOPE_NATIONAL", 4], ["RANK_SCOPE_DOWNTOWN", 3]]
+const LOCKED_SCOPES := [["RANK_SCOPE_GLOBAL", 5], ["RANK_SCOPE_NATIONAL", 4], ["RANK_SCOPE_DOWNTOWN", 3], ["RANK_SCOPE_SUBURB", 2]]
 const HEAD_KEYS := ["RANK_HEAD", "BOOKS_HEAD", "TAX_HEAD"]
 
 var page := Page.TRUCKS
@@ -259,7 +261,7 @@ func _next_chapter(b: Balance, s: GameState) -> Dictionary:
 
 
 ## 순위 줄: 내 자리 = Company.rank (위에서 rank번째). 나머지는 라이벌을 매출이 큰 순서로 (rival_sales는 오름차순, v9: 창업 뒤 매주 자란 값)
-## U20: 지금 장 라이벌 (이름 Company.rival_names). 1장(rank 0)은 안내 한 줄만
+## U20: 지금 장 라이벌 (이름 Company.rival_names). v11 U61 시골도 같음 (내 줄 이름만 개인 기사)
 func _refresh_rank(b: Balance, s: GameState) -> void:
 	var rivals := Company.rival_sales(b, s)
 	var trucks := Company.rival_trucks(b, s)
@@ -286,10 +288,7 @@ func _refresh_rank(b: Balance, s: GameState) -> void:
 	var rank := Company.rank(b, s)
 	_heads[0].text = tr("RANK_HEAD_" + id)
 	_heads[0].visible = rank > 0
-	if rank == 0:
-		_rank_next.text = tr("RANK_RURAL")
-	else:
-		_rank_next.text = tr("RANK_TOP_" + id) if rank == 1 else tr("RANK_NEXT_FIRST" if rank == 2 else "RANK_NEXT") % Fmt.money(ceili(Company.next_gap(b, s)))
+	_rank_next.text = tr("RANK_TOP_" + id) if rank == 1 else tr("RANK_NEXT_FIRST" if rank == 2 else "RANK_NEXT") % Fmt.money(ceili(Company.next_gap(b, s)))
 	_rank_next.add_theme_color_override("font_color", Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_TEXT)
 	var rival := rivals.size() - 1
 	var chapter := Company.chapter_id(b, s)
@@ -300,11 +299,14 @@ func _refresh_rank(b: Balance, s: GameState) -> void:
 		if not l.visible:
 			continue
 		if row == rank - 1:
-			l.text = tr("RANK_ROW") % [row + 1, tr("RANK_ME"), Fmt.money(int(Company.hourly_sales(b, s)))]
+			l.text = tr("RANK_ROW") % [row + 1, tr("RANK_ME_SOLO" if Company.stage(s) == GameState.SOLO else "RANK_ME"), Fmt.money(int(Company.hourly_sales(b, s)))]
 			l.add_theme_color_override("font_color", Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_STAR)
 			_set_logo(rank_logos[row], s.logo)
 		else:
 			l.text = tr("RANK_RIVAL_ROW") % [row + 1, tr(names[rival]), trucks[rival], Fmt.money(int(rivals[rival]))]
+			var reward := Company.rank_reward(b, s, row + 1)   # U62 이 줄을 넘으면 (= 그 순위에 처음 오르면) 받는 보너스
+			if reward > 0:
+				l.text += " · " + tr("RANK_REWARD") % Fmt.money(reward)
 			l.add_theme_color_override("font_color", Feel.COLOR_TEXT)
 			_set_logo(rank_logos[row], Logos.rival(chapter, rival, s.logo))
 			rival -= 1

@@ -92,6 +92,11 @@ func _start() -> void:
 	if _plain_only:   # 대형·VIP 몫 0 → 보통 배송만 (위 v6b 설명)
 		for k in _main.balance.special:
 			_main.balance.special[k]["share"] = 0.0
+	# 순위 보상(v11 C35 json 0.57): +10이면 1시간 동안 시골 순위가 올라 보너스 돈이 들어옴 → 배송 수입만 재게 끔
+	_main.balance.rank_reward_hours = 0.0
+	_main.balance.rank_reward_top_hours = 0.0
+	# 장거리 의뢰(v11 C34b 시골 +10부터): 벨 간격 굴리기가 같은 rng를 써서 아래 씨앗의 굴림 순서가 바뀜 (급송 전화와 같은 까닭) → 이 확인에서는 안 열리게
+	_main.balance.routes["long"]["unlock_star"] = _main.balance.max_star + 1
 	# 주간 방문(v9): +10 이상이면 첫 Master.tick이 명장을 열고 끝의 Visitor.tick이 이번 주 손님을 굴려 rng를 씀 → seed 전에 미리 (굴림 순서를 v6b 전과 같게)
 	Master.tick(_main.state, _main.balance, _main.now_local(), _main.rng)
 	_main.rng.seed = 20261113 + _case

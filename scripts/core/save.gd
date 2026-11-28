@@ -52,6 +52,8 @@
 ##   (형식 24) v11 C17 장거리 의뢰 지역: long_offer (울리는 의뢰 id), long_job (진행 중 의뢰 id), long_mult (그 배수). 글자·숫자가 아니면 깨진 저장.
 ##            모르는 id는 "" (울리는 중이면 목록 첫 의뢰로 받게 됨), 배수는 1 이상. 형식 23까지 진행 중이던 의뢰는 옛 long_job.income_mult로 (id "")
 ##   (형식 25) v11 C19 지도: view_map (보는 동네 id, "" = 돈 버는 동네), map_opened (true/false). 틀린 모양이면 깨진 저장, 안 연 동네·모르는 id는 ""
+##   (형식 31) v11 C35 rank_best (지금 장에서 가장 높이 오른 순위, −1 = 모름). 숫자가 아니면 깨진 저장, 0·음수·라이벌 수 + 1보다 크면 −1, 형식 30까지는 −1
+##             (→ 다음 Company.check_rank_up이 지금 순위로 적음: 옛 저장이 지나온 순위 보상을 한꺼번에 받지 않게)
 ##   (형식 30) v11 C31 logo (내 회사 로고 0~14). 숫자가 아니면 깨진 저장, 범위 밖은 0~14로 자름, 형식 29까지는 0
 ##   (형식 29) v11 C25 trucks[].view_map (그 트럭의 보이는 동네 id, "" = 돈 버는 동네, 트럭 0은 view_map을 씀). 글자가 아니면 깨진 저장, 안 연 동네·모르는 id는 ""
 ##   (형식 28) v11 C24 tickets_used (돌리기 무료권으로 돌린 수, 0 이상 정수). 숫자가 아니면 깨진 저장, 형식 27까지는 0
@@ -103,7 +105,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 30  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 31  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -120,7 +122,7 @@ const FORMAT_VERSION := 30  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 27: 택배 도감 box_book = { id: 수 } (v11 C22)
                             ## 28: 할 일 기록 tickets_used (v11 C24)
                             ## 29: 트럭마다 보이는 동네 trucks[].view_map (v11 C25)
-                            ## 30: 내 회사 로고 logo (v11 C31)
+                            ## 30: 내 회사 로고 logo (v11 C31) / 31: 순위 보상 rank_best (v11 C35)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -157,6 +159,8 @@ const MAP_FIELDS := ["view_map", "map_opened"]
 const QUEST_LOG_FIELDS := ["boxes_opened", "minigames", "small_seconds", "tickets_used"]
 ## 형식 30 칸 (v11 C31). 읽기는 _v25_from 끝에서
 const LOGO_FIELDS := ["logo"]
+## 형식 31 칸 (v11 C35). 읽기는 _v31_from
+const RANK_FIELDS := ["rank_best"]
 ## 형식 14 주간 방문 칸 (GameState 변수 이름 그대로). 읽기는 _v14_from
 const WEEKLY_VISIT_FIELDS := ["visit_week", "visit_who", "visit_weekday", "visit_status", "visit_cooldown", "visit_cards"]
 ## 형식 12에 더한 트럭 칸 (TruckState 변수 이름 그대로, 글자. 이번 바퀴 lap_route는 ""/"long". 옛 스위치 route는 형식 22부터 안 씀: 글자인지만 봄)
@@ -217,7 +221,7 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 		"achievements_done": s.achievements_done.duplicate(),
 		"chapter_firsts": _firsts_to_dict(s),
 	}
-	for key in MASTER_FIELDS + COMPANY_FIELDS + VISITOR_FIELDS + WEEKLY_VISIT_FIELDS + FUEL_FIELDS + MINIGAME_FIELDS + ENDING_FIELDS + LONG_JOB_FIELDS + BOX_FIELDS + LONG_PICK_FIELDS + MAP_FIELDS + QUEST_LOG_FIELDS + LOGO_FIELDS:
+	for key in MASTER_FIELDS + COMPANY_FIELDS + VISITOR_FIELDS + WEEKLY_VISIT_FIELDS + FUEL_FIELDS + MINIGAME_FIELDS + ENDING_FIELDS + LONG_JOB_FIELDS + BOX_FIELDS + LONG_PICK_FIELDS + MAP_FIELDS + QUEST_LOG_FIELDS + LOGO_FIELDS + RANK_FIELDS:
 		var v = s.get(key)
 		d[key] = v.duplicate() if v is Dictionary or v is Array else v
 	for key in PROGRESS_INTS:
@@ -328,6 +332,8 @@ static func from_dict(d, b: Balance) -> Dictionary:
 		why = _v23_from(d, b, s)   # 형식 22까지는 없음 → 처음 값
 	if why == "":
 		why = _v25_from(d, s)   # 형식 24까지는 없음 → 처음 값 (회사 단계를 읽은 뒤)
+	if why == "":
+		why = _v31_from(d, b, s)   # 형식 30까지는 없음 → −1 (v11 C35)
 	if why != "":
 		return _broken(why)
 	return _result(Status.OK, s, saved_at)
@@ -594,12 +600,12 @@ static func _v18_from(d: Dictionary, b: Balance, s: GameState) -> String:
 		if typeof(v) != TYPE_DICTIONARY or not FIRST_KEYS.all(func(k): return _is_finite_number(v.get(k))):
 			return "chapter_firsts.%s 모양이 틀림: %s" % [key, v]
 		var k := int(key) if String(key).is_valid_int() else -1
-		if k >= GameState.AGENCY + 1 and k <= b.chapters.size():   # 모르는 장은 버림
+		if k >= GameState.SOLO + 1 and k <= b.chapters.size():   # 모르는 장은 버림 (v11 C34: 1장 시골 1위 = 창업 조건이라 남김)
 			s.chapter_firsts[k] = { "day": floori(v["day"]), "sales": maxf(0.0, float(v["sales"])), "rival": maxf(0.0, float(v["rival"])) }
 	return ""
 
 
-## 장마다 1위 순간 → 저장 묶음 (JSON 키는 글자: "2", "3")
+## 장마다 1위 순간 → 저장 묶음 (JSON 키는 글자: "1" 시골 v11 C34, "2", "3")
 static func _firsts_to_dict(s: GameState) -> Dictionary:
 	var out := {}
 	for k in s.chapter_firsts:
@@ -695,6 +701,15 @@ static func _v25_from(d: Dictionary, s: GameState) -> String:
 	if not _is_finite_number(d.get("logo", 0)):   # 형식 30 (v11 C31)
 		return "logo 가 숫자가 아님: %s" % [d.get("logo")]
 	s.logo = clampi(floori(d.get("logo", 0)), 0, GameState.LOGO_COUNT - 1)
+	return ""
+
+
+## 형식 31 칸 (v11 C35 rank_best) → s (회사 단계를 읽은 뒤). 숫자가 아니면 그 이유, 1 ~ 지금 장 라이벌 수 + 1 밖이면 −1 (모름), 없으면 −1
+static func _v31_from(d: Dictionary, b: Balance, s: GameState) -> String:
+	if not _is_finite_number(d.get("rank_best", -1)):
+		return "rank_best 가 숫자가 아님: %s" % [d.get("rank_best")]
+	var best := floori(d.get("rank_best", -1))
+	s.rank_best = best if best >= 1 and best <= b.chapters[s.company_stage]["rivals"].size() + 1 else -1
 	return ""
 
 

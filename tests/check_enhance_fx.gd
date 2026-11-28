@@ -259,6 +259,8 @@ func _calm() -> void:
 
 func _same() -> void:
 	m.suspense_scale = 0.05
+	m.balance.rank_reward_hours = 0.0   # 준비: 순위 보상 끔 (v11 C35 json 0.57: 강화로 순위가 오르면 다음 배송에 보너스 돈 → 이 확인은 강화 돈만 봄)
+	m.balance.rank_reward_top_hours = 0.0
 	var kinds := { "success": 0, "fail": 0, "destroy": 0 }
 	for k in 24:
 		await _prep([3, 12, 18, 19, 20, 21][k % 6])
