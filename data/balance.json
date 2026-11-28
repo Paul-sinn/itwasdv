@@ -1,5 +1,5 @@
 {
-  "version": "0.56",
+  "version": "0.57",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -171,20 +171,22 @@
     "helper_prices": [350000000, 600000000, 900000000, 1300000000],
     "city_xp_per_parcel": 15,
     "chapters": [
-      { "id": "rural", "stage": "solo", "route": "town", "helpers": 0, "rivals": [1600000, 2270000, 2530000, 2700000, 2870000, 3080000, 3350000, 3670000, 3860000, 4640000],
+      { "id": "rural", "stage": "solo", "route": "town", "helpers": 0, "rivals": [1700000, 2410000, 2680000, 2860000, 3040000, 3260000, 3550000, 3890000, 4090000, 4920000],
         "rival_trucks": [1, 1, 1, 1, 1, 1, 1, 1, 2, 2],
         "rival_names": ["RIVAL_0", "RIVAL_1", "RIVAL_2", "RIVAL_3", "RIVAL_4", "RIVAL_5", "RIVAL_6", "RIVAL_7", "RIVAL_8", "RIVAL_9"] },
       { "id": "suburb", "stage": "agency", "route": "city", "helpers": 1,
         "rivals": [24430000, 32920000, 39410000, 46380000, 54360000], "rival_trucks": [1, 1, 1, 2, 2],
         "rival_names": ["RIVAL_SUBURB_0", "RIVAL_SUBURB_1", "RIVAL_SUBURB_2", "RIVAL_SUBURB_3", "RIVAL_SUBURB_4"] },
       { "id": "downtown", "stage": "regional", "route": "downtown", "helpers": 4,
-        "rivals": [72030000, 81290000, 90550000, 99810000, 109070000, 117310000, 124510000, 131710000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
+        "rivals": [75630000, 85350000, 95080000, 104800000, 114520000, 123180000, 130740000, 138300000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
         "rival_names": ["RIVAL_DOWNTOWN_0", "RIVAL_DOWNTOWN_1", "RIVAL_DOWNTOWN_2", "RIVAL_DOWNTOWN_3", "RIVAL_DOWNTOWN_4", "RIVAL_DOWNTOWN_5",
           "RIVAL_DOWNTOWN_6", "RIVAL_DOWNTOWN_7"] }
     ],
     "rival_growth": 0.016,
     "rival_growth_weeks": 3,
-    "rival_wobble": [0.01, 0.02]
+    "rival_wobble": [0.01, 0.02],
+    "rank_reward_hours": 0.5,
+    "rank_reward_top_hours": 2
   },
   "setting": {
     "lines_by_grade": [1, 2, 3, 3, 3],
@@ -330,10 +332,10 @@
     { "id": "level_10", "kind": "level", "target": 10, "xp": 500, "money": 600000 },
     { "id": "warehouse_3", "kind": "warehouse", "target": 3, "xp": 500, "money": 800000 },
     { "id": "star_12", "kind": "star", "target": 12, "xp": 600, "money": 1000000 },
+    { "id": "first_spare", "kind": "spares_bought", "target": 1, "xp": 600, "money": 1000000 },
     { "id": "parcels_3750", "kind": "parcels", "target": 3750, "xp": 200, "money": 50000 },
     { "id": "level_20", "kind": "level", "target": 20, "xp": 800, "money": 1000000 },
     { "id": "setting_racing", "kind": "setting_grade", "target": 3, "xp": 1000, "money": 1000000 },
-    { "id": "first_spare", "kind": "spares_bought", "target": 1, "xp": 600, "money": 1000000 },
     { "id": "star_15", "kind": "star", "target": 15, "xp": 800, "money": 1000000 },
     { "id": "star_18", "kind": "star", "target": 18, "xp": 1000, "money": 1500000 },
     { "id": "found_agency", "kind": "agency", "target": 1, "xp": 1000, "money": 5000000 },

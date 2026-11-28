@@ -21,7 +21,7 @@ var b: Balance = Balance.load_file()
 const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "ticket_first", "map_open", "first_ability", "upgrade_3",
 		"minigame_first", "parcels_100", "small_10", "star_3", "setting_street", "level_5", "parcels_250", "roll_10", "box_3", "parcels_550",
 		"star_5", "ecu_first", "junk_5", "warehouse_2", "parcels_1200", "star_8", "parcels_1700", "setting_sport", "night_2", "parcels_2000",
-		"star_10", "parcels_3500", "level_10", "warehouse_3", "star_12", "parcels_3750", "level_20", "setting_racing", "first_spare", "star_15", "star_18", "found_agency", "first_helper", "tire_first",
+		"star_10", "parcels_3500", "level_10", "warehouse_3", "star_12", "first_spare", "parcels_3750", "level_20", "setting_racing", "star_15", "star_18", "found_agency", "first_helper", "tire_first",
 		"turbo_first", "contract_first", "suburb_rank3", "suburb_first", "go_downtown", "downtown_rank5", "downtown_first", "long_first"]
 
 
