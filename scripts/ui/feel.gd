@@ -670,6 +670,8 @@ const SIDE_PARCEL_SIZE := Vector2(7, 6)    ## 상자 그림이 없을 때 네모
 const SIDE_PARCEL_DIR := "res://art/style/parcel/"
 const SIDE_PARCEL_SPIN := 2.0           ## [초안] U59 한 번 던질 때 4장을 몇 번 돌려 쓰나 (2번 = 한 바퀴). 움직임 줄이기면 0번 그림만
 const SIDE_PARCEL_REST := 0.4           ## [초안] U59 닿은 뒤 놓인 그림을 보이는 초
+## v11 U60 한국어 글 칸 언어: ICU 줄 나누기 lw=phrase = 띄어쓰기에서만 줄바꿈 (빈 값 "ko"는 한글 글자 사이에서도 끊어 "그대 / 로니까"). main이 Label·Button마다
+const KO_LINE_LANGUAGE := "ko-u-lw-phrase"
 const SIDE_BOUNCE_SECONDS := 0.32       ## [아이디어] 달릴 때 트럭 1칸 통통 한 번 (반은 1칸 위). 움직임 줄이기면 끔
 const SIDE_EXHAUST := Vector2(3, -6)    ## 배기구 = 트럭 그림 왼쪽 끝, 바퀴 바닥 줄에서 이만큼 (연기는 뒤·위로 퍼짐. 움직임 줄이기면 끔)
 const SIDE_TAIL_LIGHT := Vector2(1, -16)   ## 빛줄기(속도 단계 3) 시작 = 트럭 왼쪽 끝, 바퀴 바닥 줄에서 이만큼
@@ -817,6 +819,9 @@ const STICKER_COLORS := {   ## Setting.graduation 종류 → 스티커 안 색
 ## 2번 마을 게시판 (manifest v2_row_4 "board"가 없을 때 = 그림 없는 도형 조각, 조각 안 x·캔버스 y [x, y, w, h])
 const SIDE_BOARD := { "v2_row_4": Rect2(258, 128, 32, 32) }
 const SIDE_POSTER_SHAPES := { "poster_small": Vector2(14, 12), "poster_big": Vector2(20, 18) }   ## 포스터 그림이 없을 때 (원본 × 0.2871)
+## v11 U60 포스터 로고는 이 배 이상일 때만 (작은 종이 = 정수배만: 1/3배로 줄이면 뭉개짐. 로고가 1배로 안 들어가면 작은 종이는 로고 없음).
+## 큰 종이는 1배가 안 들어가 (로고 보이는 칸 18~24, 자리 15×11) 1/2배 그대로
+const SIDE_POSTER_LOGO_MIN := { "poster_small": 1.0 }
 const SIDE_POSTER_TOP_RANK := 3     ## [초안] 우리 순위가 1~이 안이면 우리 포스터가 큰 종이·맨 위, 아니면 (창업 전 포함) 라이벌 것이 크게 위
 const COLOR_POSTER := Color(0.96, 0.94, 0.86)
 const COLOR_SIDE_DASH := Color(0.95, 0.93, 0.88)
@@ -859,8 +864,7 @@ const BOOK_BAR_Y := 25.5                       ##   다음 단계까지 막대 (
 const BOOK_ART_DIR := "res://art/style/book/"  ## U31 물건 그림 폴더 (없으면 도형). 인벤토리 상자 칸도 여기 box_<종류>.png (없으면 BoxPicture 도형)
 const BOX_ART := Vector2(16, 16)                ## 상자 칸 그림 1:1 (칸보다 커서 가운데 맞춤, 넘치는 곳은 그림 가장자리 투명)
 const BOX_ART_LID := 7                          ## 여는 상자 (가운데 큰 것)도 같은 그림을 정수배로: 위 7줄 = 뚜껑 (들리며 기울어짐), 나머지 = 몸
-const BOOK_BUMP_SECONDS := 0.9                 ## U31 "도감 +1"이 떠올랐다 사라지는 진짜 초
-const BOOK_BUMP_RISE := 14.0                   ##   떠오르는 높이 (패널 단위)
+const BOOK_BUMP_SECONDS := 0.9                 ## U31 "도감 +1"이 보였다 흐려지며 사라지는 진짜 초 (v11 U60 머리 글 자리, 안 떠오름)
 const COLOR_BOOK_SHADOW := Color(0.05, 0.05, 0.07, 0.75)   ## U31 안 모은 물건 그림자
 const COLOR_BOOK_BAR := Color(0.45, 0.78, 0.98)            ## U31 다음 단계까지 막대
 const COLOR_BOX := { "brown": Color(0.72, 0.52, 0.32), "blue": Color(0.78, 0.62, 0.42), "gold": Color(0.95, 0.76, 0.22), "lost": Color(0.70, 0.66, 0.78) }   ## 상자 몸
@@ -911,7 +915,7 @@ const COLOR_HOOK_BG := Color(0.05, 0.06, 0.08, 0.75)       ##   글자 바탕 (�
 const HOOK_LIFT := 26.0                        ##   트럭 위로 띄우는 칸 (캔버스, "+금액"이 떠오르는 자리보다 위)
 const COLOR_HOOK_KEEP := Color(0.80, 0.80, 0.84)           ##   실패(유지) "그대로 +3" (조용히)
 const HUD_STAR_FONT_SIZE := 22                ## U42 큰 화면 왼쪽 위 강화 단계 "+N" (게임의 주인공 숫자, 판에서 가장 크게. U53 판 줄이기 26 → 22)
-const HUD_MONEY_FONT_SIZE := 13               ## U42 그 옆 돈 ("×N배" 다음 크기. U53 15 → 13). 레벨·시간당은 그대로
+const HUD_MONEY_FONT_SIZE := 15               ## U42 그 옆 돈 ("×N배" 다음 크기. U53 15 → 13, v11 U60 달러 글이 짧아 레벨·순위 글과 같아 보여 → 15). 레벨·시간당·접힌 알약 "×N배"는 HUD_FONT_SIZE
 const MULT_TWO_DIGITS_BELOW := 2.0            ## v11 U49 처음보다 배수가 이것 미만이면 소수 두 자리 "×1.04배" (그 위 한 자리, 100배부터 정수)
 const HUD_MULT_FONT_SIZE := 16                ## v11 U49 그 아래 "×7.7배" = 처음보다 몇 배 (금색 COLOR_STAR, "+N" 다음으로 큼. 게임의 주인공 숫자. U53 18 → 16)
 const COLOR_HUD_PLATE := Color(0.05, 0.06, 0.08, 0.45)   ## U42 왼쪽 위 글 뒤 어두운 반투명 판 (구름 위에서도 읽히게)

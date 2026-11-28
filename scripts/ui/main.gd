@@ -257,11 +257,13 @@ var suspense_scale := 1.0
 
 
 func _ready() -> void:
+	get_tree().node_added.connect(_line_language)   # U60 새로 만드는 글 칸마다 (이미 있는 것은 아래 _line_language_all)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE   # 빈 곳 클릭은 _unhandled_input에서 처리
 	Prefs.read_file()
 	if Prefs.get_value("ui/locale") != "":   # 안 골랐으면 Godot이 이미 PC 언어 (한국어가 아니면 en)
 		TranslationServer.set_locale(Prefs.locale())
+	_line_language_all()
 	rng.randomize()
 	balance = Balance.load_file(balance_path)
 	if not balance.is_ok():
@@ -1054,8 +1056,21 @@ func _notification(what: int) -> void:
 		village.set_hover("")   # 마우스가 창 밖으로 나가면 빛남·이름표 끔
 	elif what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and state != null:
 		# 언어가 바뀜 (설정 또는 확인 스크립트): 한 번만 만든 글자들을 다시 쓰고 글자 폭이 바뀌었으니 다시 배치
+		_line_language_all()
 		propagate_call("retranslate")
 		_layout()
+
+
+## v11 U60 한국어는 낱말(띄어쓰기) 단위로만 줄바꿈: 글 칸(Label·Button) 언어 = Feel.KO_LINE_LANGUAGE (빈 값이면 Godot가 지금 언어 "ko"로
+## 한글 글자 사이에서도 끊음). 다른 언어는 빈 값 그대로
+func _line_language(n: Node) -> void:
+	if n is Label or n is Button:
+		n.language = Feel.KO_LINE_LANGUAGE if TranslationServer.get_locale().begins_with("ko") else ""
+
+
+func _line_language_all() -> void:
+	for n in get_tree().root.find_children("*", "", true, false):
+		_line_language(n)
 
 
 ## 언어를 바꾸면 (propagate_call): 한 번만 넣은 글자. 열린 NPC 대화 창은 새 언어로 다시 염

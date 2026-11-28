@@ -1420,8 +1420,8 @@ func _draw_posters(board: Rect2) -> void:
 			_rect(r, Feel.COLOR_POSTER)
 			drawn["shape:" + img] = true
 		posters_shown.append([o[0], img, r])
-	for ps: Array in posters_shown.slice(first):
-		_draw_logo(ps[0], _logo_spot(ps[1], ps[2], false))
+	for ps: Array in posters_shown.slice(first):   # U60 작은 종이는 정수배만 (SIDE_POSTER_LOGO_MIN), 안 들어가면 로고 없음
+		_draw_logo(ps[0], _logo_spot(ps[1], ps[2], false), false, -2, Feel.SIDE_POSTER_LOGO_MIN.get(ps[1], 0.0))
 
 
 ## 그림 img를 r(캔버스)에 그렸을 때 로고 자리 (캔버스): 트럭 그림이 있으면 짐칸 옆면 판 SIDE_TRUCK_PANEL (v11 U57 정가운데), 그 밖엔
@@ -1467,8 +1467,9 @@ static func logo_scale(size: Vector2, room: Vector2) -> float:
 
 
 ## 회사 로고를 spot 가운데에 (logo_scale배, 정수 칸). 배수·가운데는 그림의 보이는 칸(투명 테두리 뺌)으로 (U4: 24x24 판은 트럭 옆면 21칸에 안 들어가
-## 1/2로 뭉개졌는데, 보이는 칸은 16장 다 21x19 이하라 1배로 들어감). 로고 기록(logos_shown)도 보이는 칸. 그림이 없으면 회사 색 네모 (24칸을 같은 배수로)
-func _draw_logo(company: int, spot: Rect2, flip := false, n := -2) -> void:
+## 1/2로 뭉개졌는데, 보이는 칸은 16장 다 21x19 이하라 1배로 들어감). 로고 기록(logos_shown)도 보이는 칸. 그림이 없으면 회사 색 네모 (24칸을 같은 배수로).
+## min_k: 배수가 이보다 작으면 안 그림 (U60 게시판 작은 종이)
+func _draw_logo(company: int, spot: Rect2, flip := false, n := -2, min_k := 0.0) -> void:
 	var t := logo_tex(company, n)
 	var full := Vector2(t.get_size()) if t != null else Vector2(24, 24)
 	if t != null and not _used.has(t):
@@ -1477,6 +1478,8 @@ func _draw_logo(company: int, spot: Rect2, flip := false, n := -2) -> void:
 	if flip:
 		used.position.x = full.x - used.end.x
 	var k := logo_scale(used.size, spot.size)
+	if k < min_k:
+		return
 	var r := Rect2((spot.get_center() - (used.position + used.size / 2.0) * k).floor(), (full * k).floor())
 	var seen := Rect2(r.position + (used.position * k).floor(), (used.size * k).floor())
 	if t != null:

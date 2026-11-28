@@ -179,10 +179,14 @@ func _pct(m: float) -> String:
 	return str(roundi(v)) if is_equal_approx(v, roundf(v)) else String.num(v, 1)
 
 
-## U31 상자에서 물건 n개가 도감으로: [도감] 탭 위로 "도감 +n"이 떠올랐다 사라짐 (진짜 초)
+## U31 상자에서 물건 n개가 도감으로: "도감 +n"이 보였다 흐려지며 사라짐 (진짜 초). v11 U60: [도감] 탭 위로 떠오르면 탭·창 제목 글과 겹쳐서
+## → 같은 줄 머리 글 자리 왼쪽 ([도감] 탭 바로 오른쪽), 그동안 머리 글은 숨김. 새 것이 오면 앞 것은 지움
 func book_bump(n: int) -> void:
 	if n <= 0 or not is_inside_tree():
 		return
+	for old: Label in bumps:
+		old.queue_free()
+	bumps.clear()
 	var l := Label.new()
 	l.text = tr("BOOK_BUMP") % n
 	l.add_theme_color_override("font_color", Feel.COLOR_STAR)
@@ -191,14 +195,15 @@ func book_bump(n: int) -> void:
 	l.top_level = true
 	add_child(l)
 	l.reset_size()
-	var at := book_tab_button.get_global_rect()
-	l.global_position = Vector2(at.get_center().x - l.size.x / 2.0, at.position.y - l.size.y * 0.5)
+	var at := head.get_global_rect()
+	l.global_position = Vector2(at.position.x, at.get_center().y - l.size.y / 2.0)
+	head.modulate.a = 0.0
 	bumps.append(l)
-	var tw := l.create_tween().set_ignore_time_scale(true).set_parallel(true)
-	tw.tween_property(l, "global_position:y", l.global_position.y - Feel.BOOK_BUMP_RISE * _scale, Feel.BOOK_BUMP_SECONDS)
+	var tw := l.create_tween().set_ignore_time_scale(true)
 	tw.tween_property(l, "modulate:a", 0.0, Feel.BOOK_BUMP_SECONDS).set_ease(Tween.EASE_IN)
-	tw.chain().tween_callback(func():
+	tw.tween_callback(func():
 		bumps.erase(l)
+		head.modulate.a = 1.0
 		l.queue_free())
 
 

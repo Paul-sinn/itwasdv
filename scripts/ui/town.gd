@@ -511,8 +511,7 @@ var folded := false           ## U53 판을 한 줄 알약으로 접어 둠 (설
 var force_open := false       ## U53 처음 안내가 판의 줄("다음 강화")을 가리키는 동안 펼침 (저장값은 그대로. main._show_guide)
 var _fold_k := 0.0            ## U53 0 = 펼침 ~ 1 = 접힘 (HUD_FOLD_SECONDS 동안 움직임)
 var _fold_ms := 0             ## U53 지난 프레임 벽시계 (강화 뜸·배속과 상관없이 접힘이 움직이게)
-var _fold_mult: Label         ## U53 접힌 알약 첫 줄 돈 뒤 "· ×N배"
-var _fold_hourly: Label       ## U53 그 뒤 "· 시간당 +N원"
+var _fold_mult: Label         ## U53 접힌 알약 첫 줄 돈 뒤 "×N배" (v11 U60 시간당·"· "는 뺌: 알약이 펼친 판보다 길어서. 돈 흰색 ↔ ×배 금색으로 나뉨)
 var _hook_left := 0.0         ## U40 트럭 위 글자가 떠 있을 남은 진짜 초
 var _speed_pop_truck := -1    ## U12: 가게에서 강화에 성공한 트럭 → 그 트럭이 보이는 운전 화면(작은 창·큰 화면)이 처음 뜰 때 배수 글자 pop 한 번
 
@@ -580,14 +579,12 @@ func _ready() -> void:
 	_star_label = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_STAR)
 	_money_label = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_TEXT)
 	_level_label = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_LEVEL)
-	_fold_mult = make_label(Feel.HUD_MONEY_FONT_SIZE, Feel.COLOR_STAR)   # U53 접힌 알약 (돈은 지금 자리 그대로, 그 뒤에)
-	_fold_hourly = make_label(Feel.HUD_MONEY_FONT_SIZE, Feel.COLOR_PAYOUT)
+	_fold_mult = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_STAR)   # U53 접힌 알약 (돈은 지금 자리 그대로, 그 뒤에)
 	_hud.add_child(_star_label)
 	_hud.add_child(_money_label)
 	_hud.add_child(_fold_mult)
-	_hud.add_child(_fold_hourly)
 	_hud.add_child(_level_label)
-	for l in [_money_label, _level_label, _fold_mult, _fold_hourly]:   # U42 큰 "+N" 옆 작은 글은 아랫줄에 맞춤
+	for l in [_money_label, _level_label, _fold_mult]:   # U42 큰 "+N" 옆 작은 글은 아랫줄에 맞춤
 		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	point_dot = Panel.new()   # 둥근 바탕 = 점 (글꼴에 ● 가 없어도 보이게)
 	point_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -744,8 +741,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 		_set_font(_star_label, Feel.HUD_STAR_FONT_SIZE)
 		_set_font(_money_label, Feel.HUD_MONEY_FONT_SIZE)
 		_set_font(_speed_label, Feel.HUD_SPEED_FONT_SIZE)   # U53 덜 중요한 줄 한 단계 작게
-	for l in [_fold_mult, _fold_hourly]:
-		_set_font(l, Feel.HUD_MONEY_FONT_SIZE)
+	_set_font(_fold_mult, Feel.HUD_FONT_SIZE)
 	fold_button.add_theme_font_size_override("font_size", maxi(1, roundi(Feel.HUD_FOLD_FONT_SIZE * text_scale)))
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:   # U53 판 위 작은 버튼
 		var fb := StyleBoxFlat.new()
@@ -858,14 +854,13 @@ func _apply_visibility() -> void:
 	var drive := view == "drive"
 	_hud.visible = view != "shop"   # U7: 가게는 왼쪽 위 줄을 숨김 (가게 그림 위라 안 읽힘. 돈은 메뉴 판 오른쪽 위)
 	var lines := drive and _fold_k < 1.0   # U53 판 둘째 줄부터 (다 접히면 숨김)
-	var pill := drive and _fold_k > 0.0    # U53 접힌 알약 "· ×N배 · 시간당" (첫 줄 돈 뒤. 레벨·순위는 빠짐, 점·급송 남음은 그대로)
+	var pill := drive and _fold_k > 0.0    # U53 접힌 알약 "×N배" (첫 줄 돈 뒤. 레벨·순위는 빠짐, 점·급송 남음은 그대로. U60 시간당 뺌)
 	_star_label.visible = not small
 	_level_label.visible = not small and not pill
 	point_dot.visible = _dot_on and not small
 	_rank_label.visible = _rank_on and not small and not pill
 	_rush_left.visible = _rush_left_on and not small
 	_fold_mult.visible = pill
-	_fold_hourly.visible = pill
 	_hud.add_theme_constant_override("separation", int(roundf((Feel.HUD_PILL_SEP if pill else Feel.HUD_SEP) * text_scale)))
 	_hud.reset_size()   # 숨긴 글만큼 첫 줄 상자도 줄임 (판·다른 글이 그 크기를 씀)
 	fold_button.visible = drive
@@ -1129,8 +1124,7 @@ func _fold_step() -> void:
 	_apply_visibility()
 	for c: CanvasItem in [_mult_label, _hourly_label, next_line, _fuel_label, _buff_label, _long_label]:
 		c.modulate.a = _lines_alpha()
-	for c: CanvasItem in [_fold_mult, _fold_hourly]:
-		c.modulate.a = _fold_k
+	_fold_mult.modulate.a = _fold_k
 
 
 ## U53 판 둘째 줄부터의 투명도 (접히는 동안 흐려짐. 작은 창 "속도 ×N"은 늘 1)
@@ -1286,7 +1280,7 @@ func set_hud(money: int, star: int, level: int) -> void:
 
 
 ## v11 U49 큰 운전 화면 왼쪽 위 "×7.7배" (times = Power.times_num) + 그 아래 "시간당 +N원" (hourly = 보는 트럭 Trip.hourly_net 반올림, main.gd가 매 프레임)
-## U53 접힌 알약도 같은 글 ("· ×N배", "· 시간당 +N원"). 바뀔 때만 크기·"속도 ×N" 자리를 다시
+## U53 접힌 알약도 같은 글 ("×N배", U60 시간당은 펼친 판에만). 바뀔 때만 크기·"속도 ×N" 자리를 다시
 func set_mult(times: String, hourly: int) -> void:
 	var mult := tr("DRIVE_MULT") % times
 	var per := tr("DRIVE_HOURLY") % Fmt.money(hourly)
@@ -1294,8 +1288,7 @@ func set_mult(times: String, hourly: int) -> void:
 		return
 	_mult_label.text = mult
 	_hourly_label.text = per
-	_fold_mult.text = "· " + mult
-	_fold_hourly.text = "· " + per
+	_fold_mult.text = mult
 	_mult_label.reset_size()
 	_hourly_label.reset_size()
 	_place_speed()

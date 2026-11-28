@@ -1,12 +1,14 @@
 ## v11 다듬기 5 U53 왼쪽 위 판 줄이기 + 접기·펼치기 완료 기준 (docs/PROTOTYPE_V11.md "다듬기 5"). 진짜 게임 화면(main.tscn)에 진짜 클릭·키.
 ## ① 펼친 판이 예전(37339de, 같은 상태 960×540에서 277×154)보다 넓이·높이 둘 다 작음 (약 2/3), "+N" > "×N배" > 시간당 글 크기, 시간당은 예전 크기 그대로,
 ##    "속도 ×N"·"다음 강화" 줄은 한 단계 작게, 판이 글을 다 감쌈
-## ② 판 [▲] 진짜 클릭 → 0.15초 동안 접힘 (중간 값이 보임) → 한 줄 알약 "+N 돈 · ×N배 · 시간당 +N원" (판 높이 = 첫 줄, 둘째 줄부터 숨김, 레벨 숨김),
+## ① v11 U60 돈 글씨 = HUD_MONEY_FONT_SIZE (15: 달러 글이 짧아 레벨·순위와 같아 보여서), 레벨·순위 글보다 큼, "+N"보다 작음
+## ② 판 [▲] 진짜 클릭 → 0.15초 동안 접힘 (중간 값이 보임) → 한 줄 알약 "+N 돈 ×N배" (U60 시간당·"· " 뺌, 펼친 판 너비 이하. 판 높이 = 첫 줄, 둘째 줄부터 숨김, 레벨 숨김),
 ##    [▼] 클릭 → 펼침. H 키도 같음. 움직임 줄이기면 바로. 작은 창·마을은 그대로 (버튼·알약 없음)
 ## ③ 접힘은 설정 파일 [ui] hud_folded에 저장 → 게임을 다시 켜면 처음부터 접힌 채 (움직임 없이). 기본은 펼침, [설정] [기본값으로](Prefs.reset)면 바로 펼침
 ## ④ 접힌 채 강화 성공: ×배 팝업(U49)이 뜨고 알약 글이 새 배수·시간당으로, 구간 색(U46 트럭 오라·"+N 달성")도 그대로
 ## ⑤ 처음 안내가 "다음 강화" 줄을 가리킬 때는 접혀 있어도 펼침 (저장값은 접힘 그대로) → 안내가 끝나면 다시 접힘
-## ⑥ 펼침·접힘, ko·en, 두 트럭(위 가운데 탭)·알림이 떠 있을 때 판이 다른 글·아이콘·탭과 안 겹치고 캔버스 안
+## ⑥ 펼침·접힘, ko·en, 두 트럭(위 가운데 탭)·알림이 떠 있을 때 판이 다른 글·아이콘·탭과 안 겹치고 캔버스 안.
+##    v11 U60 접힌 알약 너비 ≤ 펼친 판 너비 (②의 +0 새 게임, ⑥ ko·en 큰 돈·2호차·대리점 순위·점, +25 "$987M")
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -51,9 +53,9 @@ func _run() -> void:
 	await _start()
 
 	await _size()
-	_report("① 펼친 판이 예전보다 넓이·높이 다 작음 (약 2/3), '+N' > '×N배' > 시간당 (시간당 크기 그대로), 속도·다음 강화 줄 한 단계 작게, 판이 글을 감쌈")
+	_report("① 펼친 판이 예전보다 넓이·높이 다 작음 (약 2/3), '+N' > '×N배' > 시간당 (시간당 크기 그대로), 속도·다음 강화 줄 한 단계 작게, 판이 글을 감쌈, U60 돈 글씨 15 (레벨보다 큼)")
 	await _fold()
-	_report("② [▲] 클릭 → 0.15초 접힘 → 한 줄 알약 '+N 돈 · ×N배 · 시간당', [▼] → 펼침, H 키도, 움직임 줄이기면 바로, 작은 창·마을 그대로")
+	_report("② [▲] 클릭 → 0.15초 접힘 → 한 줄 알약 '+N 돈 ×N배' (U60 시간당·'· ' 뺌, 펼친 판 너비 이하), [▼] → 펼침, H 키도, 움직임 줄이기면 바로, 작은 창·마을 그대로")
 	await _saved()
 	_report("③ 접힘은 설정 파일에 저장 → 다시 켜도 접힌 채 (움직임 없이), 기본 펼침, [기본값으로]면 바로 펼침")
 	await _popup()
@@ -61,7 +63,7 @@ func _run() -> void:
 	await _guide()
 	_report("⑤ 처음 안내가 '다음 강화' 줄을 가리키면 접혀 있어도 펼침 (저장값 그대로) → 안내가 끝나면 다시 접힘")
 	await _overlap()
-	_report("⑥ 펼침·접힘 × ko·en, 두 트럭 탭·알림이 있을 때 판이 다른 글·아이콘·탭과 안 겹치고 캔버스 안")
+	_report("⑥ 펼침·접힘 × ko·en, 두 트럭 탭·알림이 있을 때 판이 다른 글·아이콘·탭과 안 겹치고 캔버스 안, U60 접힌 알약 너비 ≤ 펼친 판 너비")
 
 	Engine.time_scale = 1.0
 	Save.delete_file(TEST_SAVE)
@@ -122,6 +124,9 @@ func _size() -> void:
 	var cost: int = Economy.enhance_cost(m.balance, 0, m.state) + Enhance.insure_fee(m.state, m.balance, 0)
 	_check(t.next_line.label.text == "다음 강화 +0 → +1 · %s" % Fmt.money(cost), "다음 강화 줄 '%s'" % t.next_line.label.text)
 	_check(t.fold_button.text == "▲" and not t._fold_mult.visible and t._level_label.visible, "펼친 판: 버튼 '%s' 알약 %s 레벨 %s" % [t.fold_button.text, t._fold_mult.visible, t._level_label.visible])
+	var money := _fs(t._money_label)
+	_check(money == roundi(Feel.HUD_MONEY_FONT_SIZE * k) and Feel.HUD_MONEY_FONT_SIZE == 15 and money > _fs(t._level_label) and money > _fs(t._rank_label) and money < star,
+			"U60 돈 글씨 %d (기대 15 × %.2f), 레벨 %d, 순위 %d, +N %d" % [money, k, _fs(t._level_label), _fs(t._rank_label), star])
 
 
 # ---------------- ② ----------------
@@ -140,13 +145,15 @@ func _fold() -> void:
 	_check(t.folded and t._fold_k == 1.0 and mid > 0.0 and mid < 1.0, "클릭 뒤 접힘 %s, 끝 값 %.2f, 움직이는 중간 값 %.2f" % [t.folded, t._fold_k, mid])
 	_check(absf(p.size.y - (row.size.y + pad * 2.0)) <= 1.0 and p.size.y < open.size.y * 0.5, "접힌 판 높이 %.0f (첫 줄 %.0f + 여백, 펼침 %.0f)" % [p.size.y, row.size.y, open.size.y])
 	var hidden: bool = [t._mult_label, t._hourly_label, t._speed_label, t.next_line, t._level_label].all(func(c): return not c.is_visible_in_tree())
-	var want := ["+%d" % m.state.truck(0).star, "· " + t._mult_label.text, "· " + t._hourly_label.text]
-	var got := [t._star_label.text, t._fold_mult.text, t._fold_hourly.text]
-	_check(hidden and t._money_label.is_visible_in_tree() and t._fold_mult.is_visible_in_tree() and t._fold_hourly.is_visible_in_tree() and got == want
-			and t._fold_mult.text.begins_with("· ×") and t._fold_hourly.text.begins_with("· 시간당 +") and t.fold_button.text == "▼",
-			"알약: 둘째 줄부터 숨김 %s, 돈 %s, 글 %s (기대 %s), 버튼 '%s'" % [hidden, t._money_label.is_visible_in_tree(), got, want, t.fold_button.text])
+	var want := ["+%d" % m.state.truck(0).star, t._mult_label.text]
+	var got := [t._star_label.text, t._fold_mult.text]
+	var pill_texts: Array = t._hud.get_children().filter(func(c): return c is Label and c.is_visible_in_tree()).map(func(c): return c.text)
+	_check(hidden and t._money_label.is_visible_in_tree() and t._fold_mult.is_visible_in_tree() and got == want and not pill_texts.any(func(x): return x.contains("시간당"))
+			and t._fold_mult.text.begins_with("×") and t.fold_button.text == "▼",
+			"알약: 둘째 줄부터 숨김 %s, 돈 %s, 글 %s (기대 %s, 시간당 없음 %s), 버튼 '%s'" % [hidden, t._money_label.is_visible_in_tree(), got, want, pill_texts, t.fold_button.text])
+	_check(p.size.x <= open.size.x + 0.5, "U60 접힌 알약 너비 %.0f > 펼친 판 %.0f (%s)" % [p.size.x, open.size.x, pill_texts])
 	_check(p.encloses(t.fold_button.get_global_rect()) and p.encloses(Rect2(row.position, row.size)), "접힌 판 %s 이 첫 줄 %s·버튼 %s 을 안 감쌈" % [p, row, t.fold_button.get_global_rect()])
-	print("    접힌 판 %s: '%s %s %s %s'" % [p.size, t._star_label.text, t._money_label.text, t._fold_mult.text, t._fold_hourly.text])
+	print("    접힌 판 %s (펼친 판 %s): '%s %s %s'" % [p.size, open.size, t._star_label.text, t._money_label.text, t._fold_mult.text])
 	# [▼] → 펼침
 	await _click_held(t.fold_button.get_global_rect().get_center())
 	await _real(Feel.HUD_FOLD_SECONDS + 0.1)
@@ -232,7 +239,7 @@ func _popup() -> void:
 	t.pend_tier(0, 5)
 	t._show_tier()
 	await _frames(3)
-	var want_mult := "· ×%s배" % Power.times_num(m.balance, s, 0)
+	var want_mult := "×%s배" % Power.times_num(m.balance, s, 0)
 	_check(t.folded and t.mult_pop.is_visible_in_tree() and not t.powers_shown.is_empty() and t._fold_mult.text == want_mult and t._fold_mult.text != before,
 			"접힌 채 팝업 %s (%s), 알약 '%s' (기대 '%s', 전 '%s')" % [t.mult_pop.is_visible_in_tree(), t.powers_shown, t._fold_mult.text, want_mult, before])
 	_check(t.side == null or t.side.aura_tier == Power.tier(5), "구간 색 (트럭 오라) %s" % (t.side.aura_tier if t.side else -1))
@@ -283,6 +290,22 @@ func _overlap() -> void:
 	_check(Company.buy_helper(m.balance, s), "2호차를 못 들임")
 	s.money = 123456789
 	await _frames(3)
+	var widths := {}   # U60 [언어, 단계, 접힘] → 판 너비
+	for star: int in [3, 25]:   # +25 = 대리점 1위 근처 큰 돈·긴 배수 (아래 돈 "$987M")
+		s.truck(0).star = star
+		s.money = 123456789 if star == 3 else 987654321000
+		await _pill_widths(widths, star)
+	s.truck(0).star = 0
+	s.money = 123456789
+	_check(widths.keys().all(func(k): return k[2] == false or widths[k] <= widths[[k[0], k[1], false]] + 0.5), "U60 접힌 알약 너비 ≤ 펼친 판 %s" % [widths])
+	print("    U60 판 너비 [언어, 단계, 접힘]: %s" % [widths])
+	TranslationServer.set_locale("ko")
+	t.set_folded(false)
+
+
+## ⑥ 펼침·접힘 × ko·en: 겹침·캔버스 + 판 너비 기록
+func _pill_widths(widths: Dictionary, star: int) -> void:
+	var t = m.town
 	for loc in ["ko", "en"]:
 		TranslationServer.set_locale(loc)
 		for fold in [false, true]:
@@ -296,13 +319,12 @@ func _overlap() -> void:
 					["[마을로 가기]", m.to_village_button], ["[지도]", m.map_button], ["[설정]", m.settings_button], ["[작게]", m.small_button]]:
 				if x[1].is_visible_in_tree() and p.intersects(x[1].get_global_rect()):
 					bad.append("%s %s" % [x[0], x[1].get_global_rect()])
-			for c: Control in [t._fold_mult, t._fold_hourly, t.fold_button, t._hud]:
+			for c: Control in [t._fold_mult, t.fold_button, t._hud]:
 				if c.is_visible_in_tree() and not p.encloses(c.get_global_rect()):
 					bad.append("판 밖 %s" % c.get_global_rect())
 			_check(bad.is_empty() and m.canvas_rect.encloses(p) and t._tab_row.is_visible_in_tree(), "%s %s 판 %s: %s (탭 %s)" % [loc, "접힘" if fold else "펼침", p, bad, t._tab_row.is_visible_in_tree()])
-			print("    %s %s 판 %s" % [loc, "접힘" if fold else "펼침", p.size])
-	TranslationServer.set_locale("ko")
-	t.set_folded(false)
+			widths[[loc, star, fold]] = p.size.x
+			print("    %s +%d %s 판 %s" % [loc, star, "접힘" if fold else "펼침", p.size])
 
 
 # ---------------- 도구 ----------------
