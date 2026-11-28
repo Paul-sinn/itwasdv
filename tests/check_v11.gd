@@ -50,6 +50,7 @@ const Trip = preload("res://scripts/core/trip.gd")
 const Road = preload("res://scripts/ui/road.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
+const Logos = preload("res://scripts/ui/logos.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const SideView = preload("res://scripts/ui/side_view.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
@@ -1359,14 +1360,14 @@ func _logos() -> void:
 	var bad := []
 	m.set_process(false)
 	await _frames(2)
-	# 우리 트럭 옆면 = 우리 회사 로고 (쓸 16장 중 COMPANY_LOGOS[−1])
-	var logo_file: String = Feel.LOGO_DIR + "%d.png" % Feel.COMPANY_LOGOS[-1]
+	# 우리 트럭 옆면 = 우리 회사 로고 (v11 U55 GameState.logo, 15장 중)
+	var logo_file: String = Logos.path(m.state.logo)
 	var has_files := ResourceLoader.exists(logo_file)
 	# 우리 로고 중 트럭 위에 있는 것 (U4: 조각 섞기에 따라 2번 마을 게시판 포스터도 우리 로고라 첫 것만 보면 안 됨)
 	var mine: Array = side.logos_shown.filter(func(l): return l[0] == -1 and side.truck_drawn.encloses(l[1]))
 	if mine.size() != 1 or mine[0][2] != (logo_file if has_files else "color"):
 		bad.append("트럭 옆면 로고 %s (트럭 %s)" % [mine, side.truck_drawn])
-	if not Feel.COMPANY_LOGOS.values().all(func(v): return Feel.LOGOS_USABLE.has(v)) or side.logo_tex(77) != null:
+	if side.logo_n(-1) != m.state.logo or side.logo_tex(77) != null or side.logo_tex(-2, 15) != null:
 		bad.append("쓸 수 없는 로고를 읽음")
 	# 게시판: 2번 마을 v2_row_4 조각을 화면 왼쪽 끝에
 	var k := 0
@@ -1382,16 +1383,19 @@ func _logos() -> void:
 		for i in shown.size():
 			var ps: Array = shown[i]
 			var logo: Array = side.logos_shown.filter(func(l): return l[0] == ps[0] and ps[2].encloses(l[1]))
-			if logo.is_empty() or shown.slice(i + 1).any(func(top): return top[2].intersects(logo[0][1])):   # U4: 위에 붙인 종이가 로고를 가리면 안 됨
-				bad.append("순위 %d 포스터 %s 로고 %s (안 보임)" % [rank, ps, logo])
+			# U4: 로고가 안 가려져야 → v11 U55: 종이 두 장을 먼저 그리고 로고를 위에 그림 (새 로고가 넓어 큰 종이 로고가 작은 종이 끝에 1칸 걸림).
+			# 그래서 로고는 제 종이 안 + 두 로고끼리 안 겹침 + 로고가 종이보다 나중에 그려짐 (logos_shown 순서)
+			var others: Array = side.logos_shown.filter(func(l): return l[0] != ps[0] and shown.any(func(o): return o[0] == l[0] and o[2].encloses(l[1])))
+			if logo.is_empty() or others.any(func(l): return l[1].intersects(logo[0][1])):
+				bad.append("순위 %d 포스터 %s 로고 %s (안 보임·겹침 %s)" % [rank, ps, logo, others])
 	var rival := Feel.SIDE_RIVAL
 	if orders[0] != [[rival, "poster_big"], [-1, "poster_small"]] or orders[2] != [[-1, "poster_big"], [rival, "poster_small"]] or orders[5] != orders[0]:
 		bad.append("포스터 순서 (뒤가 위) %s" % [orders])
 	side.rank = 0
 	m.set_process(true)
 	await _frames(2)
-	_report(bad.is_empty(), "회사 로고: 우리 트럭 옆면 = %d번 (%s), 쓸 16장만 읽음, 2번 마을 게시판 = 우리 + 시골 라이벌 포스터 (창업 전·%d위 밖 = 라이벌이 큰 종이, 1~%d위 = 우리가 큰 종이, 작은 종이는 오른쪽 아래에 위로, 두 로고 다 안 가려짐) %s %s" % [
-			Feel.COMPANY_LOGOS[-1], "그림" if has_files else "그림 없음 → 회사 색 네모", Feel.SIDE_POSTER_TOP_RANK, Feel.SIDE_POSTER_TOP_RANK, orders, bad.slice(0, 3)])
+	_report(bad.is_empty(), "회사 로고: 우리 트럭 옆면 = %d번 (%s, U55 GameState.logo), 0~14 밖은 안 읽음, 2번 마을 게시판 = 우리 + 시골 라이벌 포스터 (창업 전·%d위 밖 = 라이벌이 큰 종이, 1~%d위 = 우리가 큰 종이, 작은 종이는 오른쪽 아래에 위로, 두 로고 다 안 가려짐) %s %s" % [
+			m.state.logo, "그림" if has_files else "그림 없음 → 회사 색 네모", Feel.SIDE_POSTER_TOP_RANK, Feel.SIDE_POSTER_TOP_RANK, orders, bad.slice(0, 3)])
 	if not has_files:
 		print("[참고] %s 그림이 아직 안 들어옴 (--import 전?) → 회사 색 네모로 봄" % logo_file)
 

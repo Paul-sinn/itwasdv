@@ -13,7 +13,7 @@
 ## ⑧ en 글에 한글·키·"power" 없음, strings.csv에 "배송력" 글·키 없음
 ## ⑨ U46 구간 (+5·+10·+15·+18·+20·+25)마다 옆모습 겹 (둘레 빛 +10, 잔상 +18, 불티 +20, 무지개 +25가 돎, 달리면 김 +5·불꽃 +15), 색 = 구간 색,
 ##    트럭 탭 글자 색 = 구간 색, 작은 창 뒷모습 겹, 가게에서 구간을 처음 넘으면 운전 화면에 "+10 달성" + 번쩍 (다시 넘으면 없음, 움직임 줄이기면 글만)
-## ⑩ U48 길 라이벌 트럭 = 순위표 내 바로 위 회사 (1위면 바로 아래): 이름·로고 (Feel.CHAPTER_RIVAL_LOGOS)·빠르기 = 우리 배수 × 매출 비율 (0.6~1.6),
+## ⑩ U48 길 라이벌 트럭 = 순위표 내 바로 위 회사 (1위면 바로 아래): 이름·로고 (U55 Logos.rival)·빠르기 = 우리 배수 × 매출 비율 (0.6~1.6),
 ##    위 회사는 뒤에서 와서 나를 지나침, 1위면 아래 회사를 내가 따라잡음, 1장(순위 없음)은 예전 그대로. 순위가 오른 순간 넘은 회사 트럭이 나오고
 ##    내가 휙 지나가면 "○○ 추월! N위" + 치고 나감. 강화 성공 글이 뜨면 길 라이벌과 거리가 더 좁혀짐. en 글
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
@@ -29,6 +29,7 @@ const Enhance = preload("res://scripts/core/enhance.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
+const Logos = preload("res://scripts/ui/logos.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Power = preload("res://scripts/ui/power.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
@@ -496,7 +497,7 @@ func _rivals() -> void:
 	var mine := Company.hourly_sales(b, s)
 	var want_ratio := clampf(sales[k] / mine, Feel.SIDE_RIVAL_RATIO.x, Feel.SIDE_RIVAL_RATIO.y)
 	var rr: Dictionary = side.road_rival
-	_check(rk0 == n + 1 and rr.get("name", "") == tr(names[k]) and rr.get("logo", -9) == Feel.CHAPTER_RIVAL_LOGOS["suburb"][k] and is_equal_approx(float(rr.get("ratio", 0.0)), want_ratio)
+	_check(rk0 == n + 1 and rr.get("name", "") == tr(names[k]) and rr.get("logo", -9) == Logos.rival("suburb", k, s.logo) and is_equal_approx(float(rr.get("ratio", 0.0)), want_ratio)
 			and sales[k] > mine, "꼴찌 %d위: 길 라이벌 %s (기대 '%s' 비율 %.3f)" % [rk0, rr, tr(names[k]), want_ratio])
 	side._ours = side.mult   # 준비: 우리 트럭이 달리는 중
 	side.surge_until = 0     # 앞 기준의 강화 성공 글 뒤 좁혀짐은 끝난 것으로
@@ -506,7 +507,7 @@ func _rivals() -> void:
 			"위 회사 트럭이 뒤에서 와서 지나쳐야 함: %s (우리 배수 %.2f)" % [side.passer, side.mult])
 	side.passer["x"] = 200.0
 	await _frames(2)
-	var logo_path: String = Feel.LOGO_DIR + "%d.png" % Feel.CHAPTER_RIVAL_LOGOS["suburb"][k]
+	var logo_path: String = Logos.path(Logos.rival("suburb", k, s.logo))   # v11 U55 그 장 순서표 (내 로고 뺌)
 	_check(side.logos_shown.any(func(l): return l[2] == logo_path), "그 회사 로고 %s가 안 그려짐 %s" % [logo_path, side.logos_shown])
 	# 강화 성공 글 → 길 라이벌과 거리가 더 좁혀짐
 	var v0: float = side.passer_speed("rival_truck")

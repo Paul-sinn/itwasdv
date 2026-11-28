@@ -7,6 +7,7 @@ extends PanelContainer
 
 const Feel = preload("res://scripts/ui/feel.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
+const Logos = preload("res://scripts/ui/logos.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 
 signal style_picked(style: ScreenMode.FullStyle)
@@ -17,6 +18,7 @@ signal defaults_pressed
 signal small_scale_picked(k: int)   ## 작은 창 크기 (Feel.SMALL_SCALES)
 signal on_top_picked(on: bool)      ## 작은 창 항상 위
 signal big_scale_picked(k: int)     ## 큰 화면 창 크기 배수
+signal logo_pressed                 ## v11 U55 회사 로고 [바꾸기] → main이 고르는 창
 
 ## 그 밖 묶음 Prefs 줄 [이름 번역 키, Prefs 키] (급송 전화 줄 앞). 값 버튼은 Prefs.CHOICES 순서
 const OTHER_ROWS := [["SETTINGS_LANGUAGE", "ui/locale"], ["SETTINGS_NUMBERS", "ui/number_style"], ["SETTINGS_NOTICES", "ui/notices"]]
@@ -32,6 +34,8 @@ var close_button: Button
 var rush_on_button: Button
 var rush_off_button: Button
 var defaults_button: Button
+var logo_icon: TextureRect   ## v11 U55 회사 로고 줄: 지금 로고 (24칸)
+var logo_button: Button      ## U55 [바꾸기]
 var pref_buttons := {}   ## Prefs 키 → { 값: 버튼 }
 var small_scale_buttons := {}   ## 작은 창 배수 → 버튼
 var on_top_on_button: Button
@@ -88,6 +92,15 @@ func _ready() -> void:
 	_pref_row(other, "SETTINGS_REDUCE_MOTION", "ui/reduce_motion")
 	_pref_row(other, "SETTINGS_FX_SHORT", "ui/fx_short")   # v11 U50
 	_pref_row(other, "SETTINGS_GUIDE", "ui/guide")
+	var logo_row := _row(other, "SETTINGS_LOGO")   # v11 U55 지금 로고 + [바꾸기]
+	logo_icon = TextureRect.new()
+	logo_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	logo_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo_row.add_child(logo_icon)
+	logo_button = _button(logo_row, "SETTINGS_LOGO_CHANGE", Feel.PANEL_TEXT_SIZE)
+	logo_button.pressed.connect(func(): logo_pressed.emit())
 
 	var bottom := HBoxContainer.new()
 	_box.add_child(bottom)
@@ -173,7 +186,14 @@ func set_ui_scale(s: float) -> void:
 		g.add_theme_constant_override("v_separation", int(roundf(Feel.SETTINGS_ROW_GAP * s)))
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", maxi(1, int(roundf(_font_sizes[c] * s))))
+	logo_icon.custom_minimum_size = Vector2.ONE * Feel.LOGO_ROW_PX * maxi(1, floori(s))   # U55 24칸 그림 정수배
 	reset_size()
+
+
+## v11 U55 지금 회사 로고 (열 때·고른 뒤). 신호는 안 보냄
+func show_logo(n: int) -> void:
+	var p := Logos.path(n)
+	logo_icon.texture = load(p) as Texture2D if p != "" and ResourceLoader.exists(p) else null
 
 
 ## 묶음 제목 + 표 (이름 | 버튼 줄)

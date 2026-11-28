@@ -107,6 +107,8 @@ const NpcDialog = preload("res://scripts/ui/npc_dialog.gd")
 const MinigameDialog = preload("res://scripts/ui/minigame_dialog.gd")
 const Minigame = preload("res://scripts/core/minigame.gd")
 const EndingDialog = preload("res://scripts/ui/ending_dialog.gd")
+const LogoDialog = preload("res://scripts/ui/logo_dialog.gd")
+const Logos = preload("res://scripts/ui/logos.gd")
 const PersonaDialog = preload("res://scripts/ui/persona_dialog.gd")
 const OddsDialog = preload("res://scripts/ui/odds_dialog.gd")
 const AskDialog = preload("res://scripts/ui/ask_dialog.gd")
@@ -135,6 +137,7 @@ const HINT_SECTION := "first_run"
 const HINT_KEY := "building_hint_seen"
 const MAP_HINT_KEY := "map_hint_seen"   ## v11 U28 지도 처음 말풍선을 봤나 (같은 [first_run] 묶음)
 const PHONE_SEEN_KEY := "phone_seen"   ## v11 U41 전화 아이콘을 연 적 있나 (첫 전화·명함 → 그 뒤 큰 화면엔 늘. 같은 [first_run] 묶음)
+const LOGO_PICKED_KEY := "logo_picked"   ## v11 U55 회사 로고를 골랐나 (같은 [first_run] 묶음. 고르기 전이면 큰 화면을 열 때 고르는 창)
 const GUIDE_VILLAGE_KEY := "guide_village_seen"   ## v11 U19 처음 안내 "마을로 가기"를 했나 (같은 [first_run] 묶음)
 ## v11 U19 처음 10분 안내 차례 [지시서]: 첫 배달 → 마을로 가기 → 정비소 첫 강화 → 튜닝숍 첫 세팅 → 물류센터 능력치.
 ## 단계 → 끝났나 볼 할 일 종류 (Quest.value_of ≥ 1. 마을은 설정 파일 깃발)
@@ -184,6 +187,10 @@ var call_dialog: CallDialog  ## 주간 예고 전화: 요일 고르는 창 (큰 
 var npc_dialog: NpcDialog    ## NPC 대화 창 (편지봉투를 누르면 큰 화면 가운데)
 var minigame: MinigameDialog ## v11 U17 미니게임 창 (짐 싣기·지름길·복권, 큰 화면 가운데)
 var ending: EndingDialog     ## v11 U19 1장 엔딩 창 (큰 화면 가운데)
+var logo_dialog: LogoDialog  ## v11 U55 "우리 회사 로고를 고르세요" (새 게임 처음·[설정] [바꾸기])
+var logo_picked := false     ## U55 로고를 골랐나 (설정 파일 [first_run] logo_picked)
+## U55 새 게임 로고 고르기를 띄울지: −1 = 진짜 저장(Save.DEFAULT_PATH)일 때만 (확인 스크립트는 시험 저장이라 안 뜸), 1 = 늘 (녹화·check_logo), 0 = 안 띄움. add_child 전에
+var logo_ask := -1
 var guide: Guide             ## v11 U19 처음 10분 안내 (큰 화면 위, 클릭은 그대로 아래로)
 var gauge: Gauge             ## v11 U50 강화 연출 계기판 (정비소 [강화], 왼쪽 그림 위)
 var phone_seen := false      ## v11 U41 전화가 울렸거나 명함 알림이 뜬 적 있나 (설정 파일)
@@ -266,6 +273,7 @@ func _ready() -> void:
 	tutorial_seen = _tutorial_done()
 	hint_seen = ScreenMode.load_value(HINT_SECTION, HINT_KEY, false) == true
 	guide_village = ScreenMode.load_value(HINT_SECTION, GUIDE_VILLAGE_KEY, false) == true
+	logo_picked = ScreenMode.load_value(HINT_SECTION, LOGO_PICKED_KEY, false) == true
 	phone_seen = ScreenMode.load_value(HINT_SECTION, PHONE_SEEN_KEY, false) == true
 
 	# 창: 작은 세로 창 ↔ 큰 가로 화면 (화면 없는 테스트는 값만)
@@ -408,6 +416,15 @@ func _ready() -> void:
 	add_child(ending)
 	ending.close_pressed.connect(func(): ending.visible = false)
 
+	logo_dialog = LogoDialog.new()   # U55 설정 창보다 위
+	logo_dialog.visible = false
+	add_child(logo_dialog)
+	logo_dialog.picked.connect(_on_logo_picked)
+	logo_dialog.close_pressed.connect(func(): logo_dialog.visible = false)
+	settings.logo_pressed.connect(func():
+		logo_dialog.open(state.logo, false)
+		_fit(logo_dialog))
+
 	odds = OddsDialog.new()
 	odds.visible = false
 	add_child(odds)
@@ -529,6 +546,7 @@ func _layout() -> void:
 		npc_dialog.visible = false   # 작게 하면 닫힘 (편지봉투는 그날 동안 남음)
 		minigame.visible = false     # 작게 하면 닫힘 (끝나기 전이면 아무것도 안 줌)
 		ending.visible = false       # 작게 하면 닫힘 (물류센터 [기록]에서 다시 볼 수 있음)
+		logo_dialog.visible = false  # U55 작게 하면 닫힘 (안 골랐으면 큰 화면을 다시 열 때 또)
 		persona.visible = false
 		odds.visible = false
 		ask.visible = false          # 작게 하면 닫힘 (전화는 벨이 끝날 때까지 아이콘에 남음, 끄기 경고는 [취소]와 같음)
@@ -574,6 +592,7 @@ func _layout() -> void:
 	map_dialog.place(canvas_rect, canvas_scale)   # U30 지도 = 캔버스 전체 (그림 1:1 정수배)
 	_fit(minigame)
 	_fit(ending)
+	_fit(logo_dialog)
 	_debug_label.add_theme_font_size_override("font_size", int(roundf(Feel.DEBUG_FONT_SIZE * _ui_scale)))
 	panel.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
 	panel.layout(canvas_rect.position, canvas_scale, top)   # 가게: 오른쪽 메뉴 판은 위 버튼 줄 아래, 대화창은 왼쪽 아래
@@ -618,6 +637,7 @@ func _process(delta: float) -> void:
 		Quest.note_small(state, delta / Engine.time_scale if Engine.time_scale > 0.0 else delta)
 	Achievement.check(state, balance)
 	town.set_truck_count(state.trucks.size())
+	town.set_logo(state.logo)   # v11 U55
 	town.set_truck_stars(state.trucks.map(func(t): return t.star))   # U36 탭 "+12"
 	for i in state.trucks.size():
 		_advance_truck(i, delta)
@@ -699,6 +719,11 @@ func _process(delta: float) -> void:
 		_open_ending()
 	if ending.visible:
 		_center(ending)
+	if _logo_wanted() and is_full() and not logo_dialog.visible and not popup.visible and not ending.visible:   # U55 새 게임 처음 로고 고르기
+		logo_dialog.open(state.logo, true)
+		_fit(logo_dialog)
+	if logo_dialog.visible:
+		_center(logo_dialog)
 	if persona.visible:
 		_center(persona)
 	if odds.visible:
@@ -1060,6 +1085,7 @@ func open_settings() -> void:
 	_show_screen_settings()
 	settings.show_rush(state.rush_enabled)
 	settings.show_prefs()
+	settings.show_logo(state.logo)   # v11 U55
 	_fit_settings()
 	settings.visible = true
 
@@ -1483,7 +1509,7 @@ func _watch_power() -> void:
 	_power_last = now
 
 
-## v11 U48 길 라이벌 트럭 = 지금 장 순위표 내 바로 위 회사 (1위면 바로 아래): 이름·로고 (Feel.CHAPTER_RIVAL_LOGOS)·빠르기 비율
+## v11 U48 길 라이벌 트럭 = 지금 장 순위표 내 바로 위 회사 (1위면 바로 아래): 이름·로고 (U55 Logos.rival: 그 장 순서표, 내 로고 뺌)·빠르기 비율
 ## (그 회사 Company.rival_sales ÷ 내 Company.hourly_sales, SIDE_RIVAL_RATIO로 자름. 그림만). Company.rank가 좋아진 순간 (같은 저장·같은 장)
 ## 넘은 회사 (이제 내 바로 아래)를 town.pend_overtake. 1장(순위 없음)은 빈 것 = 예전 라이벌 트럭
 func _watch_rank() -> void:
@@ -1505,9 +1531,24 @@ func _watch_rank() -> void:
 	_rank_last = rk
 
 
-func _rival_logo(chapter: String, k: int) -> int:
-	var logos: Array = Feel.CHAPTER_RIVAL_LOGOS.get(chapter, [])
-	return logos[k] if k < logos.size() else -1
+func _rival_logo(chapter: String, k: int) -> int:   # v11 U55 내 로고를 뺀 그 장 순서표 (Logos.rival)
+	return Logos.rival(chapter, k, state.logo)
+
+
+## v11 U55 새 게임 로고 고르기를 띄울 때인가 (안 골랐고, 진짜 저장이거나 logo_ask = 1)
+func _logo_wanted() -> bool:
+	return not logo_picked and (logo_ask == 1 or (logo_ask == -1 and save_path == Save.DEFAULT_PATH))
+
+
+## U55 고르는 창 [이걸로 시작]·[이걸로 바꾸기] → GameState.logo·저장, 처음이면 골랐다고 설정 파일에
+func _on_logo_picked(n: int) -> void:
+	state.logo = clampi(n, 0, GameState.LOGO_COUNT - 1)
+	_save()
+	if not logo_picked:
+		logo_picked = true
+		ScreenMode.save_value(HINT_SECTION, LOGO_PICKED_KEY, true)
+	logo_dialog.visible = false
+	settings.show_logo(state.logo)
 
 
 ## v11 U41 처음엔 숨겼다가 열리면 보이는 것: 지도 = 갈 동네 2개 이상 (Company.map_list) 또는 할 일이 지도 차례 또는 연 적 있음 (튜토리얼 map_open이 안 막히게)
@@ -1587,7 +1628,7 @@ func _show_guide() -> void:
 	var st := guide_step()
 	if st in ["village", "setting", "ability"] and town.next_line.kind == "ready":   # U41 6·7: "강화 가능!"이면 안내는 강화가 먼저
 		st = "enhance"
-	var busy := not is_full() or (view == View.SHOP and panel.intro) or [ask, popup, map_dialog, box_dialog, ending, persona, odds, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
+	var busy := not is_full() or (view == View.SHOP and panel.intro) or [logo_dialog, ask, popup, map_dialog, box_dialog, ending, persona, odds, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
 	town.set_force_open(view == View.DRIVE and st == "enhance" and not busy and town.next_line.kind == "ready")   # v11 U53 안내가 판의 "다음 강화" 줄을 가리킬 땐 접힌 판도 펼침
 	var r := Rect2()
 	var below := view == View.DRIVE and st == "enhance"   # U41 줄 아래에 (위의 왼쪽 위 글을 안 가림)
@@ -1986,7 +2027,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and is_full():   # Esc = 겹친 창부터 닫고, 없으면 한 단계 뒤로
 		get_viewport().set_input_as_handled()
-		for w: Control in [ask, popup, map_dialog, box_dialog, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
+		if logo_dialog.visible and logo_dialog.first:   # U55 새 게임 로고는 골라야 닫힘
+			return
+		for w: Control in [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings]:   # 위에 뜬 창부터 (자식 순서 거꾸로)
 			if w.visible:
 				w.visible = false
 				return

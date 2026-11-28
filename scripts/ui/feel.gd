@@ -767,13 +767,21 @@ const SIDE_PASS_LIFT := 8.0          ## 다듬기 5 ㄴ: 지나가는 차(라이
                                      ##   (rec48: 199면 우리 바퀴 211과 12칸 차이라 같은 줄에서 뚫고 지나가 보임 → 191 = 아스팔트 윗줄 188 + 3)
 const SIDE_PASS_PX := 30.0          ## 배수 1 = 이만큼 칸/초 (1배 땅 빠르기쯤). 화면 빠르기 = (그 차 배수 − 우리 진짜 배수) × 이것 (3배 상한 없음)
 const SIDE_PASS_MIN := 0.2          ## 배수 차이가 이보다 작으면 이만큼 (나란히 오래 가다 천천히 빠짐)
-## 회사 로고 [사용자 2026-11-19]: art/style/logos/<번호>.png 24x24. 쓸 것은 이 16장뿐 (나머지는 잘못 뽑힌 것 — 안 읽음)
+## v11 U55 회사 로고 15개 (그림 담당 A3, scripts/ui/logos.gd): art/style/logos/logo_NN.png 24칸 · logo_NN_48.png 48칸 (NN = 번호 + 1).
+## 우리 회사 = GameState.logo (고르는 화면·[설정]). 옛 로고 64장은 art/inbox/logos_old
 const LOGO_DIR := "res://art/style/logos/"
-const LOGOS_USABLE := [0, 1, 5, 12, 13, 17, 20, 22, 26, 27, 28, 43, 49, 50, 52, 60]
-## 회사 ↔ 로고 [초안, 조율자. 사용자가 바꿀 수 있는 표 하나]: −1 = 우리 회사 (로고 고르는 화면이 아직 없어 고정), 0~9 = 라이벌 (번역 RIVAL_<번호>, 0 = 순위 제일 낮음)
-const COMPANY_LOGOS := { -1: 12, 0: 0, 1: 43, 2: 60, 3: 50, 4: 17, 5: 28, 6: 1, 7: 13, 8: 5, 9: 49 }
-## v11 U48 장(주택가·도시) 라이벌 ↔ 로고 [초안, 조율자가 바꿀 표]: json rival_names 순서대로 그림 번호 (LOGOS_USABLE 중 우리·시골 라이벌 것 빼고). 없으면 로고 없이 청록 트럭
-const CHAPTER_RIVAL_LOGOS := { "suburb": [43, 60, 50, 17, 28], "downtown": [1, 13, 5, 49, 20, 22, 26, 27] }
+## 장마다 라이벌 ↔ 로고 번호 0~14 [초안: A3 보고의 어울리는 이름 짝 — 거북이특송 ↔ 거북이, 골목택배 ↔ 토끼 …]. rural = 시골 라이벌 RIVAL_0~9
+## (길 라이벌 트럭 SIDE_RIVAL·게시판 포스터), suburb·downtown = json rival_names 순서 (U48 길 라이벌·순위표). 장 안에서 안 겹침.
+## 내 로고와 같은 칸 하나는 Logos.of_chapter가 그 장에서 안 쓰는 번호 중 앞 것으로 바꿈 (= 내 것을 뺀 14개만 씀)
+const RIVAL_LOGOS := {
+	"rural": [0, 1, 14, 7, 13, 9, 4, 5, 6, 3],
+	"suburb": [10, 6, 2, 8, 5],
+	"downtown": [11, 2, 12, 7, 14, 3, 13, 9],
+}
+const LOGO_GRID_COLUMNS := 5        ## U55 고르는 창 격자 (15개 = 5 × 3)
+const LOGO_CELL_SCALE := 0.75       ##   48칸 로고 정수배 = 창 배수 × 이것 (내림, 최소 1)
+const LOGO_PREVIEW_SCALE := 3.0     ##   트럭 미리보기 정수배 = 창 배수 × 이것 (내림, 최소 1. rec55: 2.5면 960×540에서 1배라 로고가 안 보임)
+const LOGO_ROW_PX := 24.0           ##   순위표·[설정] 줄의 로고 칸 (24칸 그림, 창 배수의 정수배)
 const SIDE_RIVAL_RATIO := Vector2(0.6, 1.6)   ## U48 길 라이벌 트럭 빠르기 = 우리 배수 × (그 회사 매출 ÷ 내 회사 매출), 이 사이로 자름 (그림만)
 const SIDE_OVERTAKE_PX := 150.0     ## U48 순위를 올린 순간 넘은 회사 트럭을 내가 휙 지나가는 화면 빠르기 (칸/초, 왼쪽으로)
 const SIDE_SURGE_PX := 45.0         ## U48 강화 성공 뒤 첫 HOOK_SECONDS초: 길 라이벌 트럭과 거리가 이만큼 칸/초 더 좁혀짐

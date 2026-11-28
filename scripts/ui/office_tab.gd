@@ -32,6 +32,7 @@ const LongJob = preload("res://scripts/core/long_job.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
+const Logos = preload("res://scripts/ui/logos.gd")
 const Town = preload("res://scripts/ui/town.gd")
 
 signal buy_pressed   ## [보조 트럭 사기]
@@ -55,6 +56,7 @@ var mine_line: Label                 ## 내 트럭 줄 (맨 위)
 var long_line: Label                 ## U25 내 트럭 줄 아래 "장거리 의뢰: …"
 var locked_rows: Array[Label] = []   ## 잠긴 줄 3개
 var rank_rows: Array[Label] = []     ## 시내 순위표 줄 (위가 1위. 라이벌 수 + 1)
+var rank_logos: Array[TextureRect] = []   ## v11 U55 그 줄 앞 회사 로고 (우리 = GameState.logo, 라이벌 = Logos.rival 그 장)
 var tax_rows: Array[Label] = []      ## 세율표 줄 (단계 순서)
 
 var _pages := {}          ## Page → 칸 내용
@@ -172,6 +174,8 @@ func set_ui_scale(s: float) -> void:
 		box.add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s * 0.5)))
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", _px(_font_sizes[c]))
+	for icon in rank_logos:   # U55 24칸 그림 정수배
+		icon.custom_minimum_size = Vector2.ONE * Feel.LOGO_ROW_PX * maxi(1, floori(s))
 
 
 ## [트럭·직원] / [순위] / [장부] (shop.gd 탭 줄이 부름)
@@ -262,8 +266,21 @@ func _refresh_rank(b: Balance, s: GameState) -> void:
 	var names := Company.rival_names(b, s)
 	var ch := Company.chapter(s)
 	var id := Company.chapter_id(b, s).to_upper()
-	while rank_rows.size() < rivals.size() + 1:
-		rank_rows.append(_label(_rank_list, Feel.OFFICE_ROW_SIZE, Feel.COLOR_TEXT))
+	while rank_rows.size() < rivals.size() + 1:   # U55 줄 = [로고 | 글]
+		var line := HBoxContainer.new()
+		_rank_list.add_child(line)
+		var icon := TextureRect.new()
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.custom_minimum_size = Vector2.ONE * Feel.LOGO_ROW_PX * maxi(1, floori(_scale))
+		line.add_child(icon)
+		rank_logos.append(icon)
+		var l := _label(line, Feel.OFFICE_ROW_SIZE, Feel.COLOR_TEXT)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rank_rows.append(l)
 	for i in LOCKED_SCOPES.size():
 		locked_rows[i].visible = ch < LOCKED_SCOPES[i][1]
 	var rank := Company.rank(b, s)
@@ -275,18 +292,30 @@ func _refresh_rank(b: Balance, s: GameState) -> void:
 		_rank_next.text = tr("RANK_TOP_" + id) if rank == 1 else tr("RANK_NEXT_FIRST" if rank == 2 else "RANK_NEXT") % Fmt.money(ceili(Company.next_gap(b, s)))
 	_rank_next.add_theme_color_override("font_color", Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_TEXT)
 	var rival := rivals.size() - 1
+	var chapter := Company.chapter_id(b, s)
 	for row in rank_rows.size():
 		var l := rank_rows[row]
 		l.visible = rank > 0 and row <= rivals.size()
+		l.get_parent().visible = l.visible
 		if not l.visible:
 			continue
 		if row == rank - 1:
 			l.text = tr("RANK_ROW") % [row + 1, tr("RANK_ME"), Fmt.money(int(Company.hourly_sales(b, s)))]
 			l.add_theme_color_override("font_color", Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_STAR)
+			_set_logo(rank_logos[row], s.logo)
 		else:
 			l.text = tr("RANK_RIVAL_ROW") % [row + 1, tr(names[rival]), trucks[rival], Fmt.money(int(rivals[rival]))]
 			l.add_theme_color_override("font_color", Feel.COLOR_TEXT)
+			_set_logo(rank_logos[row], Logos.rival(chapter, rival, s.logo))
 			rival -= 1
+
+
+## v11 U55 순위 줄 로고 칸에 로고 n (그림이 없으면 빈 칸). 같은 그림이면 그대로
+func _set_logo(icon: TextureRect, n: int) -> void:
+	var p := Logos.path(n)
+	var t: Texture2D = load(p) as Texture2D if p != "" and ResourceLoader.exists(p) else null
+	if icon.texture != t:
+		icon.texture = t
 
 
 func _refresh_books(b: Balance, s: GameState) -> void:

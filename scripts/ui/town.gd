@@ -1144,6 +1144,12 @@ func _tab_text(i: int) -> String:
 	return tr("TRUCK_TAB_STAR") % [name, int(tab_stars[i])] if i < tab_stars.size() else name
 
 
+## v11 U55 우리 회사 로고 번호 (GameState.logo, main이 매 프레임) → 옆 화면 트럭·보조 트럭·게시판
+func set_logo(n: int) -> void:
+	if side:
+		side.my_logo = n
+
+
 ## U36 트럭마다 강화 단계 (main.gd가 매 프레임, 바뀔 때만 글을 고침)
 func set_truck_stars(stars: Array) -> void:
 	for i in mini(stars.size(), trucks.size()):   # v11 U46 작은 창 뒷모습 겹, 옆모습은 보는 트럭 (탭·화면이 바뀌어도 매 프레임)

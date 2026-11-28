@@ -20,7 +20,7 @@
 ##   바탕·앞쪽도 그 마을 것, 먼 층(산 ↔ 바다, 먼 마을)은 화면 가운데가 사이 구간을 지나는 동안 겹쳐 바뀜 (fade_now), 이음매에 담 끝, 사이 구간 가운데 표지판
 ##   (마을 이름 글자는 town이 원래 해상도 층에 sign_board 자리로). 사이 구간에서도 계산대로 섬 (문이 없어 길가에)
 ## U3 지나가는 차 (연출 난수): 자전거·경운기·라이벌 트럭은 위쪽 차선, (그 차 배수 − 우리 진짜 배수) × SIDE_PASS_PX로 (3배 상한 없음), 보조 트럭을 샀으면 가끔 반대로.
-## U3 로고: 우리 트럭 옆면·보조 트럭 = 우리 회사, 라이벌 트럭 = 시골 라이벌, 2번 마을 게시판에 둘의 포스터 (Feel.COMPANY_LOGOS, 쓸 16장만)
+## U3 로고: 우리 트럭 옆면·보조 트럭 = 우리 회사, 라이벌 트럭 = 시골 라이벌, 2번 마을 게시판에 둘의 포스터 (U55: 우리 = GameState.logo, 시골 라이벌 = Logos.rival rural)
 ## U4 진짜 그림 (그림 페인 manifest): 로고 자리는 singles, 낱개 자리는 집 줄 항목 키 (cat·laundry …, [그림 왼쪽 x, 맨 아래 줄 y], <키>_behind = 집 줄 뒤),
 ##   이음매 담 끝은 ends (wall ↔ grass)·cap_bottom, 바퀴·낱개 y = 그림 맨 아래 줄. 사이 구간은 조각 1개, 거기서는 상자를 안 뿌림,
 ##   표지판이 트럭을 지나면 sign_passed → town이 위쪽 가운데에 마을 이름
@@ -44,6 +44,7 @@ const Prefs = preload("res://scripts/ui/prefs.gd")
 const Road = preload("res://scripts/ui/road.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
 const Power = preload("res://scripts/ui/power.gd")
+const Logos = preload("res://scripts/ui/logos.gd")
 const Gauge = preload("res://scripts/ui/gauge.gd")   # U46 오라 그림도 art/style/fx (같은 manifest·그림 읽기)
 
 var travel := 0.0        ## 화면 땅 거리 (길 층 칸). 서는 곳마다 문에 맞춘 계획(plan) 위
@@ -111,6 +112,7 @@ var sign_board := Rect2()      ## 화면 속 표지판 초록 판 (캔버스, �
 var sign_village := -1         ## 그 표지판이 알리는 다음 마을 (SIDE_VILLAGES 번호)
 var posters_shown: Array = []  ## 게시판 포스터 [회사, 그림 이름, Rect2], 그린 순서 (뒤가 위) (확인)
 var logos_shown: Array = []    ## 로고 [회사, Rect2, 그림 경로 또는 "color"] (확인)
+var my_logo := 0               ## v11 U55 우리 회사 로고 번호 (GameState.logo, town.set_logo가 매 프레임)
 var kick_left := 0.0           ## U40 강화 성공 뒤 치고 나감 남은 진짜 초 (kick)
 var road_rival := {}          ## v11 U48 길 라이벌 트럭 = 순위표 내 바로 위 회사 (1위면 바로 아래) { name, logo (그림 번호, −1 = 없음), ratio } (main → town). 비면 예전 (시골 라이벌 고정 배수)
 var overtake := {}            ## U48 순위를 올린 순간 넘은 회사 { name, logo, rank }: 다음 라이벌 트럭 = 그 회사, 내가 휙 지나감
@@ -1375,7 +1377,8 @@ func _board(img: String, at: Vector2) -> Rect2:
 func _draw_posters(board: Rect2) -> void:
 	var ours_big := rank > 0 and rank <= Feel.SIDE_POSTER_TOP_RANK
 	var order := [[-1, "poster_big"], [Feel.SIDE_RIVAL, "poster_small"]] if ours_big else [[Feel.SIDE_RIVAL, "poster_big"], [-1, "poster_small"]]
-	for o: Array in order:
+	var first := posters_shown.size()   # 이 게시판 종이부터 (한 화면에 게시판이 둘일 수 있음)
+	for o: Array in order:   # 종이 두 장 먼저, 로고는 그 위에 (v11 U55: 새 로고가 넓어 큰 종이 로고가 작은 종이 끝에 1칸 걸림 → 가려지지 않게)
 		var img: String = o[1]
 		var t := tex(img)
 		var size: Vector2 = t.get_size() if t != null else Feel.SIDE_POSTER_SHAPES[img]
@@ -1387,8 +1390,9 @@ func _draw_posters(board: Rect2) -> void:
 		else:
 			_rect(r, Feel.COLOR_POSTER)
 			drawn["shape:" + img] = true
-		_draw_logo(o[0], _logo_spot(img, r, false))
 		posters_shown.append([o[0], img, r])
+	for ps: Array in posters_shown.slice(first):
+		_draw_logo(ps[0], _logo_spot(ps[1], ps[2], false))
 
 
 ## 그림 img를 r(캔버스)에 그렸을 때 로고 자리 (캔버스): manifest <img>.logo [x, y, w, h] (singles, 그림 안)가 먼저, 없으면 트럭은 도형 짐칸 SIDE_SHAPE_TRUCK_LOGO,
@@ -1407,16 +1411,21 @@ func _logo_spot(img: String, r: Rect2, flip: bool) -> Rect2:
 	return Rect2(r.position + spot.position, spot.size)
 
 
-## 회사 로고 그림 (company −1 = 우리, 0~9 = 라이벌). Feel.COMPANY_LOGOS 번호가 쓸 16장(LOGOS_USABLE)에 있고 파일이 있을 때만, 아니면 null
-func logo_tex(company: int, n := -2) -> Texture2D:   ## n = 그림 번호를 바로 (v11 U48 장 라이벌), −2면 회사 표 COMPANY_LOGOS
-	if n == -2:
-		n = Feel.COMPANY_LOGOS.get(company, -1)
-	if not Feel.LOGOS_USABLE.has(n):
+## v11 U55 회사 로고 번호: n ≥ 0이면 그대로 (U48 장 라이벌, main이 Logos.rival로 정함), 아니면 company −1 = 우리 (my_logo), 0~9 = 시골 라이벌 (Logos.rival rural)
+func logo_n(company: int, n := -2) -> int:
+	if n >= 0:
+		return n
+	return my_logo if company == -1 else Logos.rival("rural", company, my_logo)
+
+
+## 회사 로고 그림 (logo_n의 24칸 그림). 번호가 0~14 밖이거나 파일이 없으면 null (회사 색 네모)
+func logo_tex(company: int, n := -2) -> Texture2D:
+	var p := Logos.path(logo_n(company, n))
+	if p == "":
 		return null
-	var key := "logo:%d" % n
-	if not _tex.has(key):
-		_tex[key] = Truck.load_art(Feel.LOGO_DIR + "%d.png" % n)
-	return _tex[key]
+	if not _tex.has(p):
+		_tex[p] = Truck.load_art(p)
+	return _tex[p]
 
 
 ## 그림 size를 room 안에 넣는 배수: 들어가면 가장 큰 정수배, 1배도 안 들어가면 1/2, 1/3… (늘 nearest)
@@ -1440,7 +1449,7 @@ func _draw_logo(company: int, spot: Rect2, flip := false, n := -2) -> void:
 	var seen := Rect2(r.position + (used.position * k).floor(), (used.size * k).floor())
 	if t != null:
 		_texture(t, r, Color.WHITE, flip)
-		logos_shown.append([company, seen, Feel.LOGO_DIR + "%d.png" % (n if n >= 0 else Feel.COMPANY_LOGOS[company])])
+		logos_shown.append([company, seen, Logos.path(logo_n(company, n))])
 	else:
 		_rect(r, Feel.COMPANY_COLORS.get(company, Feel.COLOR_COMPANY_OTHER))
 		logos_shown.append([company, seen, "color"])
