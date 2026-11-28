@@ -9,7 +9,7 @@
 ## ⑥ 라디오: 음표 아이콘 ([설정] 왼쪽, 2배 그림, 꺼지면 꺼짐 그림) → 판 열림 (오른쪽 위, 960×540·1440×810 캔버스 안, 위 단추·왼쪽 위 판과 안 겹침, 그림 조각 다 그림),
 ##    다시 누르기·밖 누르기·Esc → 닫힘
 ## ⑦ 라디오 조작 (진짜 클릭·휠): 누름 단추 = 방송 자동·시골·주택가·도시 (안 가 본 장도)·다음 곡, 오른쪽 손잡이 = 방송 안 곡 넘기기 (앞·뒤·휠, 바늘이 그 곡 눈금),
-##    왼쪽 손잡이 = 크기 (설정 막대와 같은 값), 불 고리 = 끄기/켜기, 눈금 창 글 ("주택가 방송 · 1번 곡", 꺼짐), 효과음 (치직·딸깍, 크기 = 배경음), 저장·되살림, en
+##    왼쪽 손잡이 = 크기 (설정 막대와 같은 값), 불 고리 = 끄기/켜기, 눈금 창 글 ("주택가 방송 · 1번 곡", 꺼짐), 효과음 (치직·딸깍, 크기 = 배경음 × 0.06·0.3, U64b), 저장·되살림, en
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -296,8 +296,9 @@ func _radio_use() -> void:
 		var list: Array = Feel.BGM_MAPS[g.station_map()]
 		rows.append("%s '%s' '%s'" % [st, g.track, r.dial_label.text])
 		_check(Prefs.get_value("audio/bgm_station") == st and _cfg("audio", "bgm_station") == st and list.has(g.track) and g.sfx_player.stream == load(Feel.SFX_DIR + "radio_static.wav")
+				and is_equal_approx(g.sfx_player.volume_db, linear_to_db(Prefs.get_value("audio/bgm_volume") / 100.0 * 0.06))   # U64b 치직 = 배경음 × 0.06
 				and (st == "auto" or (g.station_map() == st and r.dial_label.text == tr("RADIO_DIAL") % [tr("RADIO_STATION_" + st.to_upper()), list.find(g.track) + 1])),
-				"단추 %d → 방송 %s (파일 %s) 곡 '%s' 글 '%s' 효과음 %s" % [order, Prefs.get_value("audio/bgm_station"), _cfg("audio", "bgm_station"), g.track, r.dial_label.text, g.sfx_player.stream])
+				"단추 %d → 방송 %s (파일 %s) 곡 '%s' 글 '%s' 효과음 %s %.1f dB" % [order, Prefs.get_value("audio/bgm_station"), _cfg("audio", "bgm_station"), g.track, r.dial_label.text, g.sfx_player.stream, g.sfx_player.volume_db])
 	print("    방송: %s" % [rows])
 	# 오른쪽 손잡이·다음 곡 단추: 지금 방송(자동 = 주택가) 안 곡 넘기기, 바늘
 	var list: Array = g.playlist()
@@ -328,11 +329,11 @@ func _radio_use() -> void:
 	if not r.visible:
 		Walk.click(self, m.music_button.get_global_rect().get_center())
 		await _frames(2)
-	# 불 고리 = 끄기/켜기 (딸깍, 크기 = 배경음)
+	# 불 고리 = 끄기/켜기 (딸깍, 크기 = 배경음 × 0.3)
 	Walk.click(self, r.lamp_global())
 	await _frames(3)
 	var off_ok: bool = not Prefs.get_value("audio/bgm_on") and g.track == "" and r.dial_label.text == tr("RADIO_OFF") and g.sfx_player.stream == load(Feel.SFX_DIR + "radio_click.wav") \
-			and is_equal_approx(g.sfx_player.volume_db, linear_to_db(0.5)) and r.drawn.has("radio_lamp_off")
+			and is_equal_approx(g.sfx_player.volume_db, linear_to_db(0.5 * 0.3)) and r.drawn.has("radio_lamp_off")   # U64b 딸깍 = 배경음 × 0.3
 	Walk.click(self, r.lamp_global())
 	await _frames(3)
 	_check(off_ok and Prefs.get_value("audio/bgm_on") and g.track != "" and r.drawn.has("radio_lamp_on"), "불 → 꺼짐 %s ('%s'), 다시 → 켜짐 '%s'" % [off_ok, r.dial_label.text, g.track])
