@@ -8,8 +8,9 @@
 ## ⑤ [설정] 배경음 줄: 막대 기본 60%·켜짐, 막대 → 크기·설정 파일, 끄기 → 안 틂, 켜기 → 다시, 다시 켜도 값 그대로, [기본값으로]
 ## ⑥ 라디오: 음표 아이콘 ([설정] 왼쪽, 2배 그림, 꺼지면 꺼짐 그림) → 판 열림 (오른쪽 위, 960×540·1440×810 캔버스 안, 위 단추·왼쪽 위 판과 안 겹침, 그림 조각 다 그림),
 ##    다시 누르기·밖 누르기·Esc → 닫힘
-## ⑦ 라디오 조작 (진짜 클릭·휠): 누름 단추 = 방송 자동·시골·주택가·도시 (안 가 본 장도)·다음 곡, 오른쪽 손잡이 = 방송 안 곡 넘기기 (앞·뒤·휠, 바늘이 그 곡 눈금),
-##    왼쪽 손잡이 = 크기 (설정 막대와 같은 값), 불 고리 = 끄기/켜기, 눈금 창 글 ("주택가 방송 · 1번 곡", 꺼짐), 효과음 (치직·딸깍, 크기 = 배경음 × 0.06·0.3, U64b), 저장·되살림, en
+## ⑦ 라디오 조작 (진짜 클릭·휠): 누름 단추 = 방송 자동·시골·주택가·도시 (안 가 본 장도)·다음 곡, 오른쪽 손잡이 = 방송 안 곡 넘기기 (바늘이 그 곡 눈금),
+##    U64c: 손잡이 왼쪽 반 = 앞·오른쪽 반 = 다음 (그림 밖 3칸까지, 끌기·오른쪽 단추 없음), 마우스를 올리면 양옆 ◀ ▶, 휠 = 판 어디서나 곡 (소리 손잡이 위만 크기),
+##    눈금 창 누르기 = 다음 곡, 왼쪽 손잡이 = 크기 (설정 막대와 같은 값), 불 고리 = 끄기/켜기, 눈금 창 글 ("주택가 방송 · 1번 곡", 꺼짐), 효과음 (치직·딸깍, 크기 = 배경음 × 0.06·0.3, U64b), 저장·되살림, en
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -62,7 +63,7 @@ func _run() -> void:
 	await _radio_open()
 	_report("⑥ 음표 아이콘 ([설정] 왼쪽, 2배 그림, 꺼짐 그림) → 라디오 판 (오른쪽 위, 960×540·1440×810 캔버스 안, 위 단추·왼쪽 위 판과 안 겹침, 그림 조각), 다시 누르기·밖·Esc → 닫힘")
 	await _radio_use()
-	_report("⑦ 라디오: 누름 단추 = 방송 4개 + 다음 곡, 오른쪽 손잡이 = 곡 넘기기 (앞·뒤·휠·바늘), 왼쪽 손잡이 = 크기 (설정과 같은 값), 불 = 끄기/켜기, 눈금 창 글, 효과음, 저장·되살림, en")
+	_report("⑦ 라디오: 누름 단추 = 방송 4개 + 다음 곡, 오른쪽 손잡이 = 곡 넘기기 (왼쪽 반 앞·오른쪽 반 다음·그림 밖 3칸·◀ ▶·휠은 판 어디서나·눈금 창·바늘), 왼쪽 손잡이 = 크기 (반쪽 누르기·그 위 휠, 설정과 같은 값), 불 = 끄기/켜기, 눈금 창 글, 효과음, 저장·되살림, en")
 
 	Engine.time_scale = 1.0
 	Save.delete_file(TEST_SAVE)
@@ -300,30 +301,61 @@ func _radio_use() -> void:
 				and (st == "auto" or (g.station_map() == st and r.dial_label.text == tr("RADIO_DIAL") % [tr("RADIO_STATION_" + st.to_upper()), list.find(g.track) + 1])),
 				"단추 %d → 방송 %s (파일 %s) 곡 '%s' 글 '%s' 효과음 %s %.1f dB" % [order, Prefs.get_value("audio/bgm_station"), _cfg("audio", "bgm_station"), g.track, r.dial_label.text, g.sfx_player.stream, g.sfx_player.volume_db])
 	print("    방송: %s" % [rows])
-	# 오른쪽 손잡이·다음 곡 단추: 지금 방송(자동 = 주택가) 안 곡 넘기기, 바늘
+	# 오른쪽 손잡이 (U64c: 왼쪽 반 = 앞 곡, 오른쪽 반 = 다음 곡, 그림 밖 RADIO_KNOB_HIT_PAD칸까지, 끌기·오른쪽 단추 없음)·휠 (판 어디서나)·눈금 창·
+	# 다음 곡 단추: 지금 방송(자동 = 주택가) 안 곡 넘기기, 바늘, 손잡이 그림 한 칸씩
 	var list: Array = g.playlist()
 	var i0: int = list.find(g.track)
-	var steps := [["누르기", func(): Walk.click(self, r.knob_global("channel")), 1], ["오른쪽 누르기", func(): Walk.click(self, r.knob_global("channel"), MOUSE_BUTTON_RIGHT), -1],
-			["휠 위", func(): _wheel(r.knob_global("channel"), true), 1], ["다음 곡 단추", func(): Walk.click(self, r.button_global(4)), 1]]
+	var ck: Vector2 = r.knob_global("channel")
+	var q: float = Feel.RADIO_KNOB_SIZE / 4.0 * r._k   # 손잡이 반의 가운데
+	var edge: float = (Feel.RADIO_KNOB_SIZE / 2.0 + Feel.RADIO_KNOB_HIT_PAD - 0.5) * r._k   # 그림 밖 넓이 끝 바로 안
+	var out: float = (Feel.RADIO_KNOB_SIZE / 2.0 + Feel.RADIO_KNOB_HIT_PAD + 1.0) * r._k   # 넓이 바로 밖 (몸통)
+	var body: Vector2 = r.global_position + Vector2(40, 52) * r._k   # 스피커 살 (손잡이·단추·불이 아닌 곳)
+	var steps := [["오른쪽 반 누르기", func(): Walk.click(self, ck + Vector2(q, 0)), 1], ["왼쪽 반 누르기", func(): Walk.click(self, ck - Vector2(q, 0)), -1],
+			["그림 밖 오른쪽 끝", func(): Walk.click(self, ck + Vector2(edge, 0)), 1], ["그림 밖 왼쪽 끝", func(): Walk.click(self, ck - Vector2(edge, 0)), -1],
+			["넓이 밖 몸통 (그대로)", func(): Walk.click(self, ck + Vector2(out, 0)), 0],
+			["몸통에서 휠 위", func(): _wheel(body, true), 1], ["손잡이 위 휠 아래", func(): _wheel(ck, false), -1],
+			["눈금 창 누르기", func(): Walk.click(self, r.global_position + Feel.RADIO_DIAL.get_center() * r._k), 1],
+			["다음 곡 단추", func(): Walk.click(self, r.button_global(4)), 1],
+			["오른쪽 단추 (없앰, 그대로)", func(): Walk.click(self, ck + Vector2(q, 0), MOUSE_BUTTON_RIGHT), 0],
+			["끌기 (없앰, 누른 한 칸만)", func(): _drag(ck + Vector2(q, 0), Vector2(Feel.RADIO_KNOB_SIZE * 3.0 * r._k, 0)), 1]]
 	var want := i0
 	for s: Array in steps:
+		var turns0: int = r.knob_turns
 		s[1].call()
 		want = (want + s[2] + list.size()) % list.size()
 		await _real(Feel.RADIO_NEEDLE_SECONDS + 0.1)
-		_check(g.track == list[want] and is_equal_approx(r.needle_x, Radio.needle_at(want, list.size())) and r.dial_label.text == tr("RADIO_DIAL_AUTO") % [tr("RADIO_MAP_" + g.station_map().to_upper()), want + 1],
-				"%s → 곡 '%s' (기대 '%s'), 바늘 %.1f (기대 %.1f), 글 '%s'" % [s[0], g.track, list[want], r.needle_x, Radio.needle_at(want, list.size()), r.dial_label.text])
-	# 왼쪽 손잡이 = 크기 (설정 막대와 같은 값)
-	Walk.click(self, r.knob_global("volume"))
+		_check(g.track == list[want] and is_equal_approx(r.needle_x, Radio.needle_at(want, list.size())) and r.knob_turns - turns0 == s[2]
+				and r.dial_label.text == tr("RADIO_DIAL_AUTO") % [tr("RADIO_MAP_" + g.station_map().to_upper()), want + 1],
+				"%s → 곡 '%s' (기대 '%s'), 바늘 %.1f (기대 %.1f), 손잡이 %+d칸 (기대 %+d), 글 '%s'" % [s[0], g.track, list[want], r.needle_x, Radio.needle_at(want, list.size()),
+				r.knob_turns - turns0, s[2], r.dial_label.text])
+	# U64c 마우스를 손잡이에 올리면 양옆 ◀ ▶, 몸통이면 없음
+	_move(ck + Vector2(q, 0))
+	await _frames(2)
+	var hint_on: bool = r.hover_knob == "channel" and r._hover_next and r.drawn.has("hint:channel")
+	_move(r.knob_global("volume") - Vector2(q, 0))
+	await _frames(2)
+	var hint_vol: bool = r.hover_knob == "volume" and not r._hover_next and r.drawn.has("hint:volume") and not r.drawn.has("hint:channel")
+	_move(body)
+	await _frames(2)
+	_check(hint_on and hint_vol and r.hover_knob == "" and not r.drawn.keys().any(func(n): return String(n).begins_with("hint:")),
+			"손잡이에 마우스 → ◀ ▶ (채널 %s, 소리 %s), 몸통 → 없음 (%s)" % [hint_on, hint_vol, r.hover_knob])
+	# 왼쪽 손잡이 = 크기 (설정 막대와 같은 값): 오른쪽 반 = 크게, 왼쪽 반 = 작게, 그 위 휠 = 크기 (곡은 그대로)
+	var vk: Vector2 = r.knob_global("volume")
+	var track0: String = g.track
+	Walk.click(self, vk + Vector2(q, 0))
 	await _frames(2)
 	var up: int = Prefs.get_value("audio/bgm_volume")
-	_wheel(r.knob_global("volume"), false)
-	_wheel(r.knob_global("volume"), false)
+	Walk.click(self, vk - Vector2(q, 0))
+	await _frames(2)
+	var left: int = Prefs.get_value("audio/bgm_volume")
+	_wheel(vk, false)
 	await _frames(2)
 	var down: int = Prefs.get_value("audio/bgm_volume")
 	m.open_settings()
 	await _frames(2)
-	_check(up == 70 and down == 50 and _cfg("audio", "bgm_volume") == 50 and m.settings.bgm_slider.value == 50.0,
-			"크기 손잡이: 누르기 → %d (기대 70), 휠 아래 두 번 → %d (기대 50), 파일 %s, 설정 막대 %s" % [up, down, _cfg("audio", "bgm_volume"), m.settings.bgm_slider.value])
+	_check(up == 70 and left == 60 and down == 50 and g.track == track0 and _cfg("audio", "bgm_volume") == 50 and m.settings.bgm_slider.value == 50.0,
+			"크기 손잡이: 오른쪽 반 → %d (기대 70), 왼쪽 반 → %d (기대 60), 그 위 휠 아래 → %d (기대 50), 곡 '%s' (그대로 '%s'), 파일 %s, 설정 막대 %s" % [
+			up, left, down, g.track, track0, _cfg("audio", "bgm_volume"), m.settings.bgm_slider.value])
 	m.close_settings()
 	await _frames(2)
 	if not r.visible:
@@ -366,6 +398,35 @@ func _cfg(section: String, key: String) -> Variant:
 	var cfg := ConfigFile.new()
 	cfg.load(TEST_SETTINGS)
 	return cfg.get_value(section, key, null)
+
+
+## U64c 끌기 (누름 → 4번 나눠 움직임 → 뗌): 끌기는 없앰 = 누른 한 칸만
+func _drag(from: Vector2, by: Vector2) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = from
+	e.global_position = from
+	root.push_input(e)
+	for i in 4:
+		var mv := InputEventMouseMotion.new()
+		mv.position = from + by * (i + 1) / 4.0
+		mv.global_position = mv.position
+		mv.relative = by / 4.0
+		mv.button_mask = MOUSE_BUTTON_MASK_LEFT
+		root.push_input(mv)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.position = from + by
+	up.global_position = up.position
+	root.push_input(up)
+
+
+func _move(pos: Vector2) -> void:
+	var mv := InputEventMouseMotion.new()
+	mv.position = pos
+	mv.global_position = pos
+	root.push_input(mv)
 
 
 func _wheel(pos: Vector2, up: bool) -> void:

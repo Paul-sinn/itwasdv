@@ -375,7 +375,8 @@ const RADIO_LAMP_CLICK := Rect2(14, 39, 11, 11)   ## 누르면 켜기/끄기 (�
 const RADIO_ICON := Vector2(12, 12)               ## icon_music(_off).png (위 단추 줄, 캔버스 2배 이상이면 2배)
 const MUSIC_BUTTON_PAD := 2.0         ## 음표 단추 위아래 여백 (픽셀, 아이콘 24 + 4 = 글자 단추 높이 28)
 const RADIO_FONT := 7.0               ## 눈금 창 글 (판 칸, 배수 곱함)
-const RADIO_DRAG_STEP := 12.0         ## [초안] 손잡이를 이 칸(판)만큼 끌면 한 칸
+const RADIO_KNOB_HIT_PAD := 3.0       ## U64c 손잡이를 누를 수 있는 넓이 = 그림 네모 + 사방 이 칸 (판. 눈금 창·단추·불과 안 겹침)
+const RADIO_HINT := Vector2(3, 5)     ## U64c 손잡이에 마우스를 올리면 양옆 ◀ ▶ (판 칸: 폭·높이, 누르는 넓이 바깥 끝에 뾰족한 끝)
 const RADIO_VOLUME_STEP := 10         ## 소리 크기 손잡이 한 칸·설정 막대 눈금 (%)
 const RADIO_NEEDLE_SECONDS := 0.3     ## 바늘이 눈금 끝에서 끝까지 가는 진짜 초 (움직임 줄이기면 바로)
 const RADIO_BUTTON_DOWN_SECONDS := 0.15   ## 다음 곡 단추가 눌려 보이는 진짜 초
@@ -391,6 +392,8 @@ const COLOR_RADIO_LAMP_ON := Color(0.90, 0.65, 0.25)
 const COLOR_RADIO_LAMP_OFF := Color(0.22, 0.11, 0.06)
 const COLOR_RADIO_BUTTON := Color(0.80, 0.73, 0.71)
 const COLOR_RADIO_BUTTON_DOWN := Color(0.55, 0.46, 0.48)
+const COLOR_RADIO_HINT := Color(1.0, 0.86, 0.45)         ## U64c ◀ ▶ 마우스가 있는 쪽 (어두운 몸통 위)
+const COLOR_RADIO_HINT_DIM := Color(1.0, 0.86, 0.45, 0.4) ##   반대쪽
 const SETTINGS_PANEL_WIDTH := 440.0   ## v8b [설정] 세 묶음 화면 폭 (같은 기준. 요일 고르기·NPC 창은 SETTINGS_WIDTH 그대로)
 const SETTINGS_ROW_GAP := 3.0          ## v8b [설정] 표 줄 사이 (1280x720에 세 묶음이 다 들어가게 촘촘히)
 

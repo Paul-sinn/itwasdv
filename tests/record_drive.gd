@@ -65,7 +65,7 @@
 ##   → DOLLAR_RANK초 사무실 [순위] → DOLLAR_DRIVE초 [뒤로] ×2 운전 화면 → DOLLAR_FOLD초 판 접기 (한 줄 알약). 12초 권장
 ## --board (v11 U60): 2번 마을 게시판 조각(v2_row_4)이 화면 왼쪽 끝에서 시작 (게시판 포스터 두 장 + 로고. --village 대신)
 ## --talk=<가게 id> (v11 U60): 그 가게에 처음 들어간 잡담 (판이 튀어나오는 움직임만 끝까지) → TALK_NEXT초마다 Enter (대사 묶음 다음 줄, 잡담이 끝나면 멈춤)
-## --radio (v11 U64): 큰 운전 화면 → RADIO_STEPS 차례로 음표 단추 (라디오 판) → 주택가 방송 → 곡 넘기기 → 도시 방송 → 소리 크기 → 끄기 → 켜기 → 자동 → 닫기.
+## --radio (v11 U64): 큰 운전 화면 → RADIO_STEPS 차례로 음표 단추 (라디오 판) → 주택가 방송 → 곡 넘기기 (U64c 손잡이 ◀ ▶) → 도시 방송 → 소리 크기 (◀ ▶) → 끄기 → 켜기 → 자동 → 닫기.
 ##   소리는 녹화에 안 들어감 (그림만). 14초 권장
 ## --scale=N (v11 U57): 큰 화면 창 배수 (기본 BIG_SCALE 2 = 960×540, 3 = 1440×810: 트럭·로고를 크게)
 ## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook·--aura·--pass·--fold·--logo는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
@@ -117,7 +117,8 @@ const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그�
 const GUIDE_TALK := 0.8          ## 정비소 대화 한 줄을 보여 주는 초 (U34 처음엔 사장 설명 6줄 + 용건)
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
-const RADIO_STEPS := [[1.0, "open"], [2.5, "press", 2], [4.0, "turn", 1], [5.5, "press", 3], [7.0, "volume", 1], [8.5, "power"], [10.0, "power"], [11.5, "press", 0], [13.0, "close"]]   ## --radio: [초, 할 일, 값]
+const RADIO_STEPS := [[1.0, "open"], [2.5, "press", 2], [4.0, "turn", 1], [4.5, "hover", "channel"], [5.3, "hover", ""], [5.5, "press", 3], [6.5, "hover", "volume"],
+	[7.0, "volume", 1], [7.8, "hover", ""], [8.5, "power"], [10.0, "power"], [11.5, "press", 0], [13.0, "close"]]   ## --radio: [초, 할 일, 값] (U64c hover = 손잡이 양옆 ◀ ▶)
 const TUNING_ODDS := 4.0         ## [?]를 누르는 초
 const TUNING_CLOSE := 7.0        ## 확률 창 [닫기]를 누르는 초
 const TUNING_GRAD := 8.0         ## U23 꾸민 졸업 결과 새 박스를 누르는 초
@@ -932,6 +933,9 @@ func _radio_show(m: Node) -> void:
 			"turn": r.turn("channel", s[2])
 			"volume": r.turn("volume", s[2])
 			"power": r.toggle_power()
+			"hover":   # U64c 마우스를 손잡이 오른쪽 반에 올린 모습
+				r.hover_knob = s[2]
+				r._hover_next = true
 		await process_frame
 		print("라디오 %s (%.1f초쯤, 프레임 %d쯤): 판 %s '%s' 곡 '%s' 크기 %s" % [s[1], _now_s(), floori(_now_s() / every), r.visible, r.dial_label.text, m.bgm.track, Prefs.get_value("audio/bgm_volume")])
 
