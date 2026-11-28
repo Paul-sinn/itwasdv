@@ -1,0 +1,20 @@
+{
+  "_about": "A6 자동차 라디오 조각 자리. 좌표는 radio_body.png 왼쪽 위 (0,0) 기준 칸, x·y = 조각 왼쪽 위. 그림 담당이 만듦 (build_radio.lua)",
+  "body": { "file": "radio_body.png", "w": 160, "h": 64 },
+  "dial": { "x": 34, "y": 13, "w": 92, "h": 19, "glass": "#fce2bd", "text": "#312c18", "_about": "눈금 창 빈 유리. 눈금·곡 이름은 화면이 씀 (어두운 글자 권함)" },
+  "needle": { "file": "radio_needle.png", "w": 2, "h": 17, "y": 14, "x_min": 36, "x_max": 122, "_about": "x_min(첫 채널) ~ x_max(끝 채널) 사이를 움직임" },
+  "knob": { "files": "radio_knob_0.png ~ radio_knob_7.png", "w": 21, "h": 21, "_about": "0 = 가리키는 줄이 12시, 1부터 시계 방향 45도씩. 두 손잡이가 같은 그림을 씀" },
+  "knob_volume": { "x": 9, "y": 12, "center": [19.5, 22.5], "_about": "왼쪽 = 소리 크기. 권함: 0%=5(7시 반) → 6 → 7 → 0 → 1 → 2 → 100%=3(4시 반)" },
+  "knob_channel": { "x": 130, "y": 12, "center": [140.5, 22.5], "_about": "오른쪽 = 채널. 한 칸 돌릴 때마다 다음 그림 (끝없이 돎)" },
+  "button": { "up": "radio_button_up.png", "down": "radio_button_down.png", "w": 14, "h": 12, "_about": "왼쪽부터 자동, 곡 1~4. 고른 채널만 down" },
+  "buttons": [
+    { "x": 76, "y": 39 },
+    { "x": 91, "y": 39 },
+    { "x": 106, "y": 39 },
+    { "x": 121, "y": 39 },
+    { "x": 136, "y": 39 }
+  ],
+  "lamp": { "on": "radio_lamp_on.png", "off": "radio_lamp_off.png", "x": 16, "y": 41, "w": 7, "h": 7, "click": [14, 39, 11, 11], "_about": "켜짐 불. 누르는 곳(click) = 크롬 고리 전체, 누르면 켜기/끄기" },
+  "grille": [32, 38, 40, 14],
+  "icon": { "on": "icon_music.png", "off": "icon_music_off.png", "w": 12, "h": 12, "_about": "위쪽 단추 줄 [설정] 왼쪽. 소리 꺼짐이면 off" }
+}

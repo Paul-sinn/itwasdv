@@ -1,0 +1,6 @@
+# A6 PixelLab create_image_pro (밑그림만, 손으로 다시 그림). style image = art/style/side/truck.png (upload:5b98419a-...), style_copy outline·detail·shading, palette = 게임 색
+radio_a 160x64 seed 1127 74366cdb-11e7-405d-b14e-2429572ececd
+radio_b 160x64 seed 1128 (나무 띠) 32c8459c-d008-4d35-92f3-160530c25a8c
+knob 32x32 seed 1127 e8ff86bc-6545-4313-a8fe-1cbd4aa38ce3
+note 16x16 seed 1127 bbaea55c-8a5d-4752-966e-33a61182cbe5
+# 고른 밑그림 (손으로 다시 그림, 그대로 쓴 칸 없음): radio_a/00 = 배치 (양 끝 손잡이·가운데 눈금 창·왼쪽 아래 불·스피커 살·누름 단추 5개), radio_b/01 = 위·아래 나무 띠, knob/18 = 테 골·뚜껑 대각선 반짝, note/02 = 꼬리 이은 8분음표 두 개
