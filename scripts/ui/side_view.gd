@@ -1522,6 +1522,11 @@ func _move_passer(real: float) -> void:
 
 
 ## 지나가는 차 크기 (그림, 없으면 도형 크기. 보조 트럭 = 우리 트럭)
+## 지나가는 차 바퀴 바닥 줄 = 길 숫자 위쪽 차선보다 SIDE_PASS_LIFT 위 (먼 차선, 우리 트럭과 겹쳐 뚫고 가 보이지 않게)
+func pass_wheel_y() -> float:
+	return road["wheel_y_pass"] - Feel.SIDE_PASS_LIFT
+
+
 func _passer_size(kind: String) -> Vector2:
 	if kind == Feel.SIDE_TRUCK:
 		return truck_rect().size
@@ -1529,7 +1534,7 @@ func _passer_size(kind: String) -> Vector2:
 	return Vector2(t.get_size()) if t != null else Feel.SIDE_PASSERS[kind][2]
 
 
-## 지나가는 차: 위쪽 차선 (바퀴 맨 아래 줄 = wheel_y_pass 줄, 그림 아래 투명 줄 뺌), 우리 트럭보다 먼저. 라이벌 트럭 = 시골 라이벌 로고, 보조 트럭 = 우리 로고 (뒤집어)
+## 지나가는 차: 위쪽(먼) 차선 (바퀴 맨 아래 줄 = pass_wheel_y, 그림 아래 투명 줄 뺌), 우리 트럭보다 먼저 (= 뒤에). 라이벌 트럭 = 시골 라이벌 로고, 보조 트럭 = 우리 로고 (뒤집어)
 func _draw_passer() -> void:
 	if passer.is_empty():
 		return
@@ -1537,7 +1542,7 @@ func _draw_passer() -> void:
 	var flip: bool = passer["helper"]
 	var t := tex(kind)
 	var size := _passer_size(kind)
-	var wheel: float = road["wheel_y_pass"]
+	var wheel := pass_wheel_y()
 	var r := Rect2(Vector2(floorf(passer["x"]), wheel + 1.0 - size.y + (_lift_of(t) if t != null else 0.0)), size)
 	if t != null:
 		_texture(t, r, Color.WHITE, flip)

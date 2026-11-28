@@ -18,13 +18,17 @@ static func base_enhance_cost(b: Balance, star: int) -> int:
 	return b.cost[star]
 
 
-## 지금 강화 1번 비용 = 기본 비용. 보험사 "제휴 할인" 날 가입했으면 round(기본 × (1 − partner_discount)) (모든 단계).
-## 화면이 보여 주는 비용 = 실제로 빠지는 돈 (Enhance.block_reason·try_enhance도 이것). 보험료는 따로 (insure_fee)
+## 지금 강화 1번 비용 = round(기본 × 할인들의 곱) (모든 단계). 할인: 보험사 "제휴 할인" 날 가입했으면 (1 − partner_discount),
+## 명장 "강화비 할인"이 와 있는 날 (state.active_bonus == cost_cut, v11 C30) (1 − cost_cut). 할인이 없으면 기본 비용 그대로.
+## 화면이 보여 주는 비용 = 실제로 빠지는 돈 (Enhance.block_reason·try_enhance·tries도 이것). 보험료는 따로 (insure_fee, 할인 전 값으로)
 static func enhance_cost(b: Balance, star: int, s: GameState) -> int:
 	var cost := base_enhance_cost(b, star)
+	var m := 1.0
 	if Visitor.is_insured(s) and Visitor.insurer_event(s) == "partner_discount":
-		cost = roundi(cost * (1.0 - b.partner_discount))
-	return cost
+		m *= 1.0 - b.partner_discount
+	if s.active_bonus == "cost_cut":
+		m *= 1.0 - b.master_bonuses["cost_cut"]
+	return cost if m == 1.0 else roundi(cost * m)
 
 
 ## 이 단계 강화를 보험이 덮나: 오늘 보험 가입(Visitor.is_insured)이고 그 단계 퍼짐 확률(표 값) > 0 (+18 이상)

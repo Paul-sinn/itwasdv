@@ -22,6 +22,7 @@
 ##   성공은 규칙을 안 바꾸고 씨앗으로: 뜸 동안만 Engine.time_scale 0 (바퀴·손님 굴리기가 m.rng를 안 씀, check_garage와 같은 방법) + 첫 난수가 성공인 씨앗.
 ##   강화 비용·스페어가 모자라면 시험 저장에 채움. 녹화 중 입력을 막아서 버튼은 pressed 신호로 누름. --speed는 최고 단계 아래
 ##   --garage=fail (v11 U50): 실패(유지) 씨앗. 계기판(U50) 조이기·긴장·결과가 [강화] 뒤에 그대로 찍힘
+##   --master (v11 U54, --garage와 같이): 오늘 명장이 와 있고 보너스 = 강화비 할인 (cost_cut) → 명장 줄·할인된 비용 + 옆에 작게 원래 값
 ##   --garage=destroy (U33): 성공 대신 퍼짐 씨앗, 스페어 GARAGE_DESTROY_SPARES개로 시작 → 위 줄 "스페어 1/10" → 퍼져서 줄며 깜빡 (--speed는 퍼질 수 있는 단계)
 ## --minigame=load|route|scratch (v11 U18): 그 미니게임 창을 진짜 클릭으로 열고 (녹화 MINI_START초) → MINI_SOLVE초에 걸쳐 진짜 끌기·클릭으로 풀어 결과 글자까지 (큰 화면).
 ##   load = 물류센터 [짐 싣기] 칸을 연 채 시작 → [짐 싣기 시작] → 상자를 하나씩 끌어 짐칸을 다 채움 → "다음 N바퀴 적재량 +M%"
@@ -168,6 +169,7 @@ var proto := 0       ## U37: 프로토타입 부품 수
 var aura := false    ## v11 U46: 구간마다 트럭 겉모습
 var pass_show := false   ## v11 U48: 라이벌 트럭 추월
 var fold := false        ## v11 U53: 왼쪽 위 판 접기·펼치기
+var master := false      ## v11 U54: --garage를 명장 강화비 할인 날로
 var hook := false    ## U39·U40: 다음 강화 줄 → 정비소 → 성공 → 운전 화면 트럭 위 글자
 var want: ScreenMode.Mode = ScreenMode.Mode.FULL   ## 녹화 중 있어야 할 화면 모드 (--garage small은 [작게] 때 바꿈)
 var _t0 := 0         ## 녹화 시작 (ticks usec)
@@ -232,13 +234,15 @@ func _initialize() -> void:
 			pass_show = true
 		elif a == "--fold":
 			fold = true
+		elif a == "--master":
+			master = true
 		else:   # 모르는 옵션 (오타) → 아래에서 멈춤
 			print("[멈춤] 모르는 옵션: %s" % a)
 			out_dir = ""
 	if out_dir == "" or not mode in ["big", "small"] or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 or not _job_ok() \
 			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)) \
 			or not minigame in ["", "load", "route", "scratch"] or (minigame != "" and (garage or depot)) \
-			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) + int(box) + int(map) + int(hook) + int(aura) + int(pass_show) + int(fold) > 1 or ((ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold) and (garage or depot)):
+			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) + int(box) + int(map) + int(hook) + int(aura) + int(pass_show) + int(fold) > 1 or (master and not garage) or ((ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold) and (garage or depot)):
 		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --job=highway|coast|desert|snow (--route=long만) --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch --ending --guide --tuning --persona --box --map (--depot·--fuel은 --gap·--garage와, --minigame·--ending·--guide·--tuning·--persona·--box·--map은 서로·--garage·--depot·--fuel과 같이 못 씀)")
 		quit(1)
 		return
@@ -383,6 +387,19 @@ func _run() -> void:
 		where += ", 대리점 + 보조 트럭 +최고, 내 트럭 꼴찌 → %.1f초 한 단계 (순위 오름) → %.1f초 강화 성공 글 (녹화 중 마우스를 창 위에 두지 말 것)" % [PASS_UP, PASS_SURGE]
 	if guide:
 		where += ", 새 게임 처음 안내 (첫 배달 → [마을로 가기] → 정비소 → [강화], 녹화 중 마우스를 창 위에 두지 말 것)"
+	if master:   # U54 이번 주 손님 = 명장, 오늘 = 고른 요일, 보너스 = 강화비 할인 (check_master_bonus와 같은 준비)
+		var now_t: int = m.now_local()
+		s.master_unlocked = true
+		s.visit_week = Master.week_index(now_t)
+		s.visit_who = "master"
+		s.visit_weekday = Master.weekday(now_t)
+		s.visit_status = ""
+		for k in 3:   # 명장이 온 날 보너스를 굴림 (Master.tick) → 그 뒤에 강화비 할인으로
+			await process_frame
+		s.master_bonus = "cost_cut"
+		for k in 3:
+			await process_frame
+		where += ", 명장 날 (보너스 '%s')" % s.active_bonus
 	if garage:   # 정비소 [강화]를 연 채로 녹화 시작 (잡담은 넘기고 판이 튀어나오는 움직임은 끝까지 = ui_walk.skip_talk와 같게)
 		s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))
 		if Enhance.needs_spare(b, t.star):

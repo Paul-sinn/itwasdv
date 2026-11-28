@@ -28,6 +28,7 @@ var _who: Label        ## "이번 주 손님: 마술사"
 var _day: Label        ## "방문일: 목요일" / "아직 안 골랐어요" / "목요일 · 못 만났어요"
 var _rule: Label       ## 명장 보너스 설명 + 셋
 var _bonus: Label      ## "이번 방문 보너스: …" (이번 주 명장이 와서 정해졌을 때만)
+var _others: Label     ## v11 U54 그 아래 작게 "다른 날엔: …"
 var _book_title: Label
 var _book_empty: Label
 var _book: VBoxContainer
@@ -45,6 +46,7 @@ func _ready() -> void:
 	_day = _label(_open_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_STAR)
 	_rule = _label(_open_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_bonus = _label(_open_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_MASTER)
+	_others = _label(_open_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_book_title = _label(_open_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_book_empty = _label(_open_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_book = VBoxContainer.new()
@@ -102,8 +104,10 @@ func refresh(b: Balance, s: GameState) -> void:
 	var bonus := Master.week_bonus(s)
 	_bonus.visible = bonus != ""   # 이번 주 명장이 와서 정해졌으면 그 보너스만, 아니면 셋 설명 (1280x720에서 칸이 넘치지 않게)
 	_rule.visible = not _bonus.visible
+	_others.visible = _bonus.visible
 	if _bonus.visible:
 		_bonus.text = tr("MASTER_BONUS_LINE") % Fmt.master_bonus(b.master_bonuses, bonus)
+		_others.text = Fmt.master_others(b.master_bonuses, b.master_bonus_ids, bonus)
 	else:
 		var lines := PackedStringArray([tr("VISIT_MASTER_RULE")])
 		for id: String in b.master_bonus_ids:

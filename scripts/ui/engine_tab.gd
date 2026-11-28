@@ -51,7 +51,9 @@ var times_label: Label           ## v11 U47 "처음보다 ×37.2배" (시간당 
 var _chances: Label
 var _danger: Label
 var _danger_note: Label          ## "퍼지면 스페어 엔진 1개를 써서 +15로"
-var _cost: Label                 ## "비용 N원" (제휴 할인 날 가입했으면 "(제휴 할인 50%)")
+var _cost: Label                 ## "비용 N원" (제휴 할인 날 가입했으면 "(제휴 할인 50%)"). 값은 할인된 값 (Economy.enhance_cost)
+var _cost_row: HBoxContainer     ## v11 U54 [비용 줄 | 옆에 작게 원래 값]
+var _cost_was: Label             ## U54 명장 "강화비 할인" 날: "원래 1.75억원 · 명장 할인 −20%" (Label은 줄 긋기가 없어 글로)
 var _insure: Label               ## 가입한 날 +18 이상: "보험 가입 중 · 보험료 +N원 · 합계 N원"
 var _tries: Label                ## "지금 돈이면 N번 시도 가능" (보험료 포함)
 var _wait: Label                 ## 못 누르는 이유: 스페어 없음 / 돈 모자람 (약 N분 뒤)
@@ -130,7 +132,13 @@ func _ready() -> void:
 	_chances = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_danger = _label(e, Feel.PANEL_DANGER_SIZE, Feel.COLOR_DANGER)
 	_danger_note = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
-	_cost = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	_cost_row = HBoxContainer.new()
+	e.add_child(_cost_row)
+	_cost = _label(_cost_row, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	_cost.autowrap_mode = TextServer.AUTOWRAP_OFF   # 짧은 줄 (옆 원래 값이 남은 폭에서 줄바꿈)
+	_cost_was = _label(_cost_row, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	_cost_was.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cost_was.size_flags_vertical = Control.SIZE_SHRINK_END   # 큰 비용 글 아랫줄에 맞춤
 	_insure = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_INSURED)
 	_tries = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_wait = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
@@ -253,7 +261,7 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	if at_max:
 		_income.text = tr("GARAGE_HOURLY") % Fmt.money(now)
 		times_label.text = tr("GARAGE_TIMES_MAX") % Power.times_num(b, s, truck)
-		_set_visible([_income], [_chances, _danger, _danger_note, _cost, _insure, _tries, _wait, _enhance_row, _enhance_button, to_car_button])
+		_set_visible([_income], [_chances, _danger, _danger_note, _cost_row, _insure, _tries, _wait, _enhance_row, _enhance_button, to_car_button])
 	else:
 		var c := Enhance.chances_for(b, s, truck)   # 오늘 보험이 덮으면 퍼짐 0 (그만큼 실패)
 		var insured := Economy.insured_at(b, t.star, s)
@@ -278,7 +286,7 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 		if Visitor.insurer_event(s) == "recovery":   # 오늘 복구 보험 (가입 안 하고 퍼져도 이 단계 밑으로 안 내려감)
 			notes.append(tr("GARAGE_RECOVERY_NOTE") % b.recovery_star)
 		_danger_note.text = "\n".join(notes)
-		var partner := cost < Economy.base_enhance_cost(b, t.star)   # 할인은 제휴 할인뿐 (가입한 날, 계산 쪽 Economy.enhance_cost)
+		var partner := Visitor.is_insured(s) and Visitor.insurer_event(s) == "partner_discount"   # 할인 까닭만 화면이 고름 (값은 계산 쪽 Economy.enhance_cost)
 		_cost.text = tr("GARAGE_COST_PARTNER") % [Fmt.money(cost), Fmt.percent(b.partner_discount)] if partner \
 				else tr("GARAGE_COST") % Fmt.money(cost)
 		_insure.text = tr("GARAGE_INSURE_LINE") % [Fmt.money(fee), Fmt.money(cost + fee)]
@@ -289,7 +297,10 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 			Enhance.Block.NO_MONEY:
 				_wait.text = tr("GARAGE_SHORT_WAIT") % Fmt.wait_text(Economy.seconds_to_afford(cost + fee, s.money, mine))
 		_enhance_button.disabled = block != Enhance.Block.NONE or _busy or locked
-		_set_visible([_income, _chances, _cost, _enhance_row, _enhance_button], [])
+		_cost_was.visible = s.active_bonus == "cost_cut"   # U54 명장 강화비 할인 날: 옆에 작게 원래 값
+		if _cost_was.visible:
+			_cost_was.text = tr("GARAGE_COST_WAS") % [Fmt.money(Economy.base_enhance_cost(b, t.star)), Fmt.percent(b.master_bonuses.get("cost_cut", 0.0))]
+		_set_visible([_income, _chances, _cost_row, _enhance_row, _enhance_button], [])
 		_insure.visible = fee > 0   # +17 이하·가입 안 함이면 보험료 줄 없음
 		_danger.visible = danger or insured
 		_danger_note.visible = danger
