@@ -400,28 +400,6 @@ func _run() -> void:
 		where += ", 대리점 + 보조 트럭 +최고, 내 트럭 꼴찌 → %.1f초 한 단계 (순위 오름) → %.1f초 강화 성공 글 (녹화 중 마우스를 창 위에 두지 말 것)" % [PASS_UP, PASS_SURGE]
 	if guide:
 		where += ", 새 게임 처음 안내 (첫 배달 → [마을로 가기] → 정비소 → [강화], 녹화 중 마우스를 창 위에 두지 말 것)"
-	if master:   # U54 이번 주 손님 = 명장, 오늘 = 고른 요일, 보너스 = 강화비 할인 (check_master_bonus와 같은 준비)
-		var now_t: int = m.now_local()
-		s.master_unlocked = true
-		s.visit_week = Master.week_index(now_t)
-		s.visit_who = "master"
-		s.visit_weekday = Master.weekday(now_t)
-		s.visit_status = ""
-		# 규칙 그대로 굴리되 첫 난수가 강화비 할인이 되는 씨앗 → 바로 Master.tick (방문 처리 = 이 주 첫 난수) → 알림도 그 보너스.
-		# (예전엔 굴린 뒤 master_bonus를 덮어써서 알림 "성공 확률 ×1.2"와 판 "강화 비용 20% 할인"이 어긋났음, 조율자 rec54 첫 프레임)
-		var want: int = b.master_bonus_ids.find("cost_cut")
-		var probe := RandomNumberGenerator.new()
-		for k in 10000:
-			probe.seed = k
-			if probe.randi_range(0, b.master_bonus_ids.size() - 1) == want:
-				m.rng.seed = k
-				break
-		Master.tick(s, b, now_t, m.rng)
-		if s.active_bonus != "cost_cut":
-			print("[주의] 명장 보너스가 '%s' (강화비 할인 씨앗 맞추기 실패)" % s.active_bonus)
-		for k in 3:
-			await process_frame
-		where += ", 명장 날 (보너스 '%s')" % s.active_bonus
 	if garage:   # 정비소 [강화]를 연 채로 녹화 시작 (잡담은 넘기고 판이 튀어나오는 움직임은 끝까지 = ui_walk.skip_talk와 같게)
 		s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))
 		if Enhance.needs_spare(b, t.star):
@@ -445,6 +423,20 @@ func _run() -> void:
 	want = ScreenMode.Mode.FULL if mode == "big" or scene else ScreenMode.Mode.SMALL
 	var switched: Array[int] = []   # 그래도 화면 모드가 바뀐 프레임 (입력을 막았으니 게임이 스스로 바꾼 것 → 게임 버그. 되돌리고 계속)
 	await create_timer(SETTLE, true, false, true).timeout
+	if master:   # U54·U56 이번 주 손님 = 명장, 오늘 = 고른 요일 → 방문 (보너스 셋 다, check_master_bonus와 같은 준비). 정비소를 연 뒤 녹화 바로 앞:
+		# 준비 중 쌓인 알림(업적 등)은 버림 → 방문 알림이 녹화 처음 몇 초 안에 (rec56: 줄이 바쁘면 0.8초씩이라 찍힘이 들쭉날쭉)
+		m.town._notice_queue.clear()
+		m.town._notice_make.clear()
+		var now_t: int = m.now_local()
+		s.master_unlocked = true
+		s.visit_week = Master.week_index(now_t)
+		s.visit_who = "master"
+		s.visit_weekday = Master.weekday(now_t)
+		s.visit_status = ""
+		Master.tick(s, b, now_t, m.rng)   # 방문 처리 → 알림 (게임 규칙 그대로, 덮어쓰지 않음: 조율자 rec54)
+		for k in 3:
+			await process_frame
+		where += ", 명장 날 (보너스 %s)" % [Visitor.master_bonuses_on(s, b)]
 	print("녹화: %s (창 %s), %s%s, 강화 +%d (×%.1f), %s초, %s초마다 → %s" % [mode, root.size, { "town": "시골", "city": "시내", "long": "고속도로" }[route], where, t.star,
 			Trip.speed_mult(b, s, 0), seconds, every, out_dir])
 	if Trip.route_id(s, 0) != route:

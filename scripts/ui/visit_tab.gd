@@ -1,13 +1,12 @@
 ## 튜닝숍 [방문] 칸 (v9, 옛 [명장] 칸). 세 번째 칸: [엔진 강화] [세팅 돌리기] [방문] [랩핑]
 ##   잠김: "엔진 +10을 달성하면 매주 손님이 찾아와요"
 ##   열림: 오늘 와 있으면 "오늘 ○○님이 와 있어요!", 이번 주 손님, 방문일 (안 고름 / 고른 요일 / 못 만남),
-##         명장 보너스 설명 (셋 중 하나) + 이번 주 명장 방문에서 정해진 보너스, 전화번호부 (명함 있는 NPC + [전화]) + 거절 멘트
+##         명장 보너스 설명 (셋 다) / 명장이 와 있으면 이번 방문 보너스 세 줄 (v11 U56), 전화번호부 (명함 있는 NPC + [전화]) + 거절 멘트
 ## 누가·언제·명함은 Visitor 함수로 읽기만. [전화]는 신호만 → main.gd → Visitor.recall (안 되면 main이 show_refused)
 extends VBoxContainer
 
 const Balance = preload("res://scripts/core/balance.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
-const Master = preload("res://scripts/core/master.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
@@ -27,8 +26,7 @@ var _today: Label      ## "오늘 마술사님이 와 있어요!"
 var _who: Label        ## "이번 주 손님: 마술사"
 var _day: Label        ## "방문일: 목요일" / "아직 안 골랐어요" / "목요일 · 못 만났어요"
 var _rule: Label       ## 명장 보너스 설명 + 셋
-var _bonus: Label      ## "이번 방문 보너스: …" (이번 주 명장이 와서 정해졌을 때만)
-var _others: Label     ## v11 U54 그 아래 작게 "다른 날엔: …"
+var _bonus: Label      ## "이번 방문 보너스:" + 세 줄 (명장이 와 있는 날만)
 var _book_title: Label
 var _book_empty: Label
 var _book: VBoxContainer
@@ -46,7 +44,6 @@ func _ready() -> void:
 	_day = _label(_open_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_STAR)
 	_rule = _label(_open_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_bonus = _label(_open_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_MASTER)
-	_others = _label(_open_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_book_title = _label(_open_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_book_empty = _label(_open_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_book = VBoxContainer.new()
@@ -101,18 +98,13 @@ func refresh(b: Balance, s: GameState) -> void:
 		_day.text = tr("VISIT_DAY") % Fmt.day_name(day)
 	else:
 		_day.text = tr("VISIT_DAY_NONE")
-	var bonus := Master.week_bonus(s)
-	_bonus.visible = bonus != ""   # 이번 주 명장이 와서 정해졌으면 그 보너스만, 아니면 셋 설명 (1280x720에서 칸이 넘치지 않게)
+	var on := Visitor.master_bonuses_on(s, b)
+	_bonus.visible = not on.is_empty()   # 명장이 와 있으면 지금 켜진 보너스, 아니면 셋 설명 (1280x720에서 칸이 넘치지 않게)
 	_rule.visible = not _bonus.visible
-	_others.visible = _bonus.visible
 	if _bonus.visible:
-		_bonus.text = tr("MASTER_BONUS_LINE") % Fmt.master_bonus(b.master_bonuses, bonus)
-		_others.text = Fmt.master_others(b.master_bonuses, b.master_bonus_ids, bonus)
+		_bonus.text = tr("MASTER_BONUS_LINE") + "\n" + Fmt.master_lines(b.master_bonuses, on)
 	else:
-		var lines := PackedStringArray([tr("VISIT_MASTER_RULE")])
-		for id: String in b.master_bonus_ids:
-			lines.append("· " + Fmt.master_bonus(b.master_bonuses, id))
-		_rule.text = "\n".join(lines)
+		_rule.text = tr("VISIT_MASTER_RULE") + "\n" + Fmt.master_lines(b.master_bonuses, b.master_bonus_ids)
 	var cards := Visitor.cards(s)
 	_book_empty.visible = cards.is_empty()
 	for id: String in cards:

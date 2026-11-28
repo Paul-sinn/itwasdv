@@ -30,7 +30,6 @@ var _face: ColorRect
 var _name: Label
 var _line: Label     ## 대사
 var _effect: Label   ## 오늘 효과 한 줄 (보험사는 오늘 이벤트)
-var _others: Label   ## v11 U54 명장: 그 아래 작게 "다른 날엔: …" (보너스가 셋이라는 걸 알게)
 var _rule: Label     ## 보험사: 보험료 규칙 한 줄
 var _status: Label   ## 보험사: 가입됨
 var _font_sizes := {}   ## 글자 → 배수 곱하기 전 크기
@@ -54,7 +53,6 @@ func _ready() -> void:
 	_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_line = _label(_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_effect = _label(_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_STAR)
-	_others = _label(_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_rule = _label(_box, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_status = _label(_box, Feel.PANEL_TEXT_SIZE, Feel.COLOR_INSURED)
 	_row = HBoxContainer.new()
@@ -80,7 +78,7 @@ func retranslate() -> void:
 	scratch_button.text = tr("MINIGAME_SCRATCH_OPEN")
 
 
-## info = main.gd _visitor_info(): { who, event(보험사 이벤트 id), insured, bonus(명장 보너스 id), scratch(복권을 긁을 수 있나) }
+## info = main.gd _visitor_info(): { who, event(보험사 이벤트 id), insured, bonuses(명장 보너스 id들, 명장 날 셋 다), scratch(복권을 긁을 수 있나) }
 func open(b: Balance, info: Dictionary) -> void:
 	who = info["who"]
 	var face: Color = Feel.NPC_FACE_COLORS[who]
@@ -92,7 +90,7 @@ func open(b: Balance, info: Dictionary) -> void:
 	var insured: bool = insurer and info.get("insured", false)
 	match who:
 		"master":
-			_effect.text = tr("NPC_EFFECT_MASTER") % Fmt.master_bonus(b.master_bonuses, info["bonus"])
+			_effect.text = tr("NPC_EFFECT_MASTER") + "\n" + Fmt.master_lines(b.master_bonuses, info.get("bonuses", []))
 		"magician":
 			_effect.text = tr("NPC_EFFECT_MAGICIAN") % Fmt.num(b.magician_up_mult)
 		"dealer":
@@ -104,8 +102,6 @@ func open(b: Balance, info: Dictionary) -> void:
 				_: _effect.text = ""
 			_rule.text = tr("NPC_INSURER_RULE") % Fmt.num(b.insure_fee_mult)
 	_effect.visible = _effect.text != ""
-	_others.text = Fmt.master_others(b.master_bonuses, b.master_bonus_ids, info["bonus"]) if who == "master" and info.get("bonus", "") != "" else ""
-	_others.visible = _others.text != ""
 	_rule.visible = insurer
 	_status.visible = insured
 	_row.visible = insurer and not insured

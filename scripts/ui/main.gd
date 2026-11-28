@@ -936,7 +936,8 @@ func _show_events(events: Array) -> void:
 				cur = { "head": func(): return tr("NOTICE_WEEKLY") % [Fmt.money(e["money"]), Fmt.count(e["xp"])] }
 			"visitor":   # NPC가 옴 (명장 포함. 그날 한 번. 부품상은 선물이 이미 들어옴)
 				_notify(cur)
-				cur = { "head": func(): return _visitor_notice(e) }
+				var on := Visitor.master_bonuses_on(state, balance)   # 방문 처리 바로 뒤 = 그날 켜진 명장 보너스 (알림 = 판, U56)
+				cur = { "head": func(): return _visitor_notice(e, on) }
 			"visit_missed":   # 방문을 놓침 (돈이 걸린 일이라 알림 끄기여도 띄움)
 				var missed: String = MISSED_KEYS[e["reason"]].pick_random()
 				town.notify(func(): return tr(missed) % _npc_name(e["who"]), true)
@@ -1387,10 +1388,10 @@ func _box_line(type: String, n: int, id: String) -> String:
 
 
 ## 오늘 와 있는 NPC: { who: "master" / "insurer" / "magician" / "dealer" / "", event: 보험사 이벤트 id, insured: 오늘 가입했나,
-##   bonus: 명장 보너스 id }. 한 주에 한 명 (계산 쪽 규칙). 효과 숫자는 대화 창이 balance에서 읽음
+##   bonuses: 명장 보너스 id들 (v11 U56 Visitor.master_bonuses_on, 명장 날 셋 다) }. 한 주에 한 명 (계산 쪽 규칙). 효과 숫자는 대화 창이 balance에서 읽음
 func _visitor_info() -> Dictionary:
 	return { "who": Visitor.today(state), "event": Visitor.insurer_event(state), "insured": Visitor.is_insured(state),
-			"bonus": state.active_bonus, "scratch": Minigame.scratch_ready(state, balance) }
+			"bonuses": Visitor.master_bonuses_on(state, balance), "scratch": Minigame.scratch_ready(state, balance) }
 
 
 ## NPC 이름 (대화 창과 같은 번역 키)
@@ -1398,11 +1399,11 @@ func _npc_name(id: String) -> String:
 	return tr(NpcDialog.NAMES[id])
 
 
-## NPC 방문 알림 한 줄 (계산 쪽 { "type": "visitor", "who", "event", "gift", "bonus" })
-func _visitor_notice(e: Dictionary) -> String:
+## NPC 방문 알림 (계산 쪽 { "type": "visitor", "who", "event", "gift" }). 명장은 머리 줄 + 켜진 보너스 줄들 (on = Visitor.master_bonuses_on)
+func _visitor_notice(e: Dictionary, on: Array) -> String:
 	match e["who"]:
 		"master":
-			return tr("NOTICE_MASTER_TODAY") % Fmt.master_bonus(balance.master_bonuses, e["bonus"])
+			return tr("NOTICE_MASTER_TODAY") + "\n" + Fmt.master_lines(balance.master_bonuses, on)
 		"insurer":
 			return tr("NOTICE_VISITOR_INSURER") % tr("NPC_EVENT_NAME_RECOVERY" if e["event"] == "recovery" else "NPC_EVENT_NAME_PARTNER_DISCOUNT")
 		"magician":

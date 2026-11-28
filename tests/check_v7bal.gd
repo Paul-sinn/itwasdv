@@ -111,9 +111,9 @@ func _letter_master(b: Balance) -> void:
 	var d = m.npc_dialog
 	_click(letter.get_global_rect().get_center())
 	await _frames(3)
-	var want_effect := "오늘 효과: " + Fmt.master_bonus(b.master_bonuses, m.state.active_bonus)
+	var want_effect := "오늘 효과:\n" + Fmt.master_lines(b.master_bonuses, Visitor.master_bonuses_on(m.state, b))   # v11 U56 셋 다
 	var open_ok: bool = m.is_full() and m.view == m.View.DRIVE and d.is_visible_in_tree() and d.who == "master" and d._name.text == "명장" \
-			and d._line.text == "오늘 하루, 엔진은 내가 봐 주지." and d._effect.text == want_effect and m.state.active_bonus != "" \
+			and d._line.text == "오늘 하루, 엔진은 내가 봐 주지." and d._effect.text == want_effect and Visitor.master_bonuses_on(m.state, b).size() == 3 \
 			and d.close_button.is_visible_in_tree() and not d.yes_button.is_visible_in_tree() and not d._rule.visible \
 			and letter.is_visible_in_tree() and not letter.alert and _in_canvas(m, d)
 	_click(d.close_button.get_global_rect().get_center())

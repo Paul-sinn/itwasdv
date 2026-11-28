@@ -40,7 +40,7 @@ var to_car_button: Button        ## 스페어가 없어 강화가 막혔을 때 
 var _engine_box: VBoxContainer   ## [강화]
 var _title_row: HBoxContainer    ## [엔진 +N] ... [스페어 엔진 N개]
 var _title: Label
-var _master_line: Label          ## "명장 방문 중: 강화 비용 20% 할인" (방문 중에만)
+var _master_line: Label          ## "명장 방문 중: a · b · c" 보너스 셋 한 줄 (v11 U56, 줄바꿈 됨, 방문 중에만)
 var _spares: Label               ## "스페어 엔진 N개"
 var _speed_row: HFlowContainer   ## U12 "속도 ×1.90 →" "×2.00" (판 폭을 넘으면 다음 줄로)
 var _speed: Label
@@ -237,9 +237,10 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	var at_max := t.star >= b.max_star
 	danger = false
 	_title.text = tr("GARAGE_TITLE_MAX" if at_max else "GARAGE_TITLE") % t.star
-	_master_line.visible = s.active_bonus != ""   # 방문 중에만 (Master.tick이 채움)
+	var master := Visitor.master_bonuses_on(s, b)   # 방문 중에만 셋 다 (v11 C32)
+	_master_line.visible = not master.is_empty()
 	if _master_line.visible:
-		_master_line.text = tr("GARAGE_MASTER_VISIT") % Fmt.master_bonus(b.master_bonuses, s.active_bonus)
+		_master_line.text = tr("GARAGE_MASTER_VISIT") + " " + Fmt.master_lines(b.master_bonuses, master, true)
 	_show_spares(b, s, t.star, at_max)
 	var pv := Enhance.preview(s, b, truck)   # U12: 배수·수익은 계산 쪽 값 그대로
 	_speed.text = tr("GARAGE_SPEED" if at_max else "GARAGE_SPEED_FROM") % Road.mult_text(pv["mult_now"])   # 운전 화면 배수 글자와 같은 숫자
@@ -297,7 +298,7 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 			Enhance.Block.NO_MONEY:
 				_wait.text = tr("GARAGE_SHORT_WAIT") % Fmt.wait_text(Economy.seconds_to_afford(cost + fee, s.money, mine))
 		_enhance_button.disabled = block != Enhance.Block.NONE or _busy or locked
-		_cost_was.visible = s.active_bonus == "cost_cut"   # U54 명장 강화비 할인 날: 옆에 작게 원래 값
+		_cost_was.visible = master.has("cost_cut")   # U54·U56 명장 날: 옆에 작게 원래 값
 		if _cost_was.visible:
 			_cost_was.text = tr("GARAGE_COST_WAS") % [Fmt.money(Economy.base_enhance_cost(b, t.star)), Fmt.percent(b.master_bonuses.get("cost_cut", 0.0))]
 		_set_visible([_income, _chances, _cost_row, _enhance_row, _enhance_button], [])

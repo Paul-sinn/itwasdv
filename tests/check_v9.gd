@@ -153,7 +153,7 @@ func _call(b: Balance) -> void:
 	var picked: bool = not dc.visible and m.is_full() and not town._calling and not phone.bar and Visitor.visit_day(m.state) == 6 and saved != null and saved.visit_weekday == 6 \
 			and _noticed(town, "명장님: 일요일에 뵙겠습니다")
 	var visit_now: bool = Visitor.today(m.state) == "master" and town.letter_button.is_visible_in_tree() and town.letter_button.alert \
-			and _noticed(town, "오늘 명장이 와 있어요: " + Fmt.master_bonus(b.master_bonuses, m.state.active_bonus))
+			and _noticed(town, "오늘 명장이 와 있어요!\n" + Fmt.master_lines(b.master_bonuses, Visitor.master_bonuses_on(m.state, b)))   # v11 U56 셋 다
 	_report(sun_days == [6] and picked and visit_now,
 			"① 일요일 요일 창 버튼 %s → [일] → 창 닫힘·전화 사라짐·저장·알림 '명장님: 일요일에 뵙겠습니다' → 오늘이라 바로 방문 (마을에 봉투 + 느낌표, 방문 알림)" % [sun_days])
 	await _close(m)
@@ -186,7 +186,7 @@ func _letters(b: Balance) -> void:
 		var ok: bool = alert and d.is_visible_in_tree() and d.who == id and d._name.text == tr(NpcDialog.NAMES[id]) \
 				and d._line.text == tr(NpcDialog.HELLOS[id]) and effect != "" and _in_window(m, d) and not letter.alert
 		if id == "master":
-			ok = ok and m.state.active_bonus != "" and effect == "오늘 효과: " + Fmt.master_bonus(b.master_bonuses, m.state.active_bonus)
+			ok = ok and Visitor.master_bonuses_on(m.state, b).size() == 3 and effect == "오늘 효과:\n" + Fmt.master_lines(b.master_bonuses, Visitor.master_bonuses_on(m.state, b))
 		if not ok:
 			bad.append("%s 봉투 %s 창 %s '%s'" % [id, alert, d.who, effect])
 		got.append("%s: %s" % [d._name.text, effect])
@@ -701,7 +701,6 @@ func _pending(m: Node, id: String) -> void:
 	s.visit_who = id
 	s.visit_weekday = -1
 	s.visit_status = ""
-	s.master_bonus = ""
 	await _frames(2)
 
 
