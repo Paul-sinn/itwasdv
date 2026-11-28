@@ -226,7 +226,7 @@ func _accept() -> void:
 	var lr := line.get_global_rect()
 	_check(line.is_visible_in_tree() and line.text == want and m.canvas_rect.encloses(lr), "의뢰 줄 '%s' (기대 '%s') %s" % [line.text, want, lr])
 	for x in [["왼쪽 위 줄", town._hud], ["×배", town._mult_label], ["시간당", town._hourly_label], ["배수", town._speed_label], ["기름값", town._fuel_label],
-			["보너스", town._buff_label], ["다음 할 일", town._quest_label], ["트럭 탭", town._tab_row], ["[마을로 가기]", m.to_village_button]]:
+			["보너스", town._buff_label], ["다음 할 일", town._quest_label], ["탈것 고르기", m.picker.button], ["[마을로 가기]", m.to_village_button]]:
 		if x[1].is_visible_in_tree() and lr.intersects(x[1].get_global_rect()):
 			_check(false, "의뢰 줄 %s ↔ %s %s" % [lr, x[0], x[1].get_global_rect()])
 	print("    의뢰 줄: '%s'" % line.text)

@@ -8,11 +8,11 @@
 ## ③ 운전 화면에서 무엇으로든 오름 → 위 버튼 줄 아래 가운데, 왼쪽 위 판·알림과 안 겹침
 ## ④ 내려감 → 두 줄 다 회색 "×b배 → ×a배" / "시간당 N원 ▼ −차이원", 드르륵 없음 (첫 프레임부터 끝 값)
 ## ⑤ 움직임 줄이기 → 오를 때도 첫 프레임부터 끝 값
-## ⑥ 트럭 탭을 바꾸면 그 트럭 ×배·시간당 (팝업 없음), 작은 창에서 바뀐 것은 팝업 없음 (큰 화면으로 와도)
+## ⑥ 트럭을 바꾸면 (v11 U63 위쪽 탈것 고르기) 그 트럭 ×배·시간당 (팝업 없음), 작은 창에서 바뀐 것은 팝업 없음 (큰 화면으로 와도)
 ## ⑦ U47 ×N배 = 2배 미만 소수 두 자리 (U49 rec49: 한 자리면 ×1.00 → ×1.04가 그대로 보임)·그 위 한 자리·100배부터 정수, 왼쪽 위·정비소 [강화] 줄
 ## ⑧ en 글에 한글·키·"power" 없음, strings.csv에 "배송력" 글·키 없음
 ## ⑨ U46 구간 (+5·+10·+15·+18·+20·+25)마다 옆모습 겹 (둘레 빛 +10, 잔상 +18, 불티 +20, 무지개 +25가 돎, 달리면 김 +5·불꽃 +15), 색 = 구간 색,
-##    트럭 탭 글자 색 = 구간 색, 작은 창 뒷모습 겹, 가게에서 구간을 처음 넘으면 운전 화면에 "+10 달성" + 번쩍 (다시 넘으면 없음, 움직임 줄이기면 글만)
+##    탈것 고르기 버튼 글자 색 = 구간 색, 작은 창 뒷모습 겹, 가게에서 구간을 처음 넘으면 운전 화면에 "+10 달성" + 번쩍 (다시 넘으면 없음, 움직임 줄이기면 글만)
 ## ⑩ U48 길 라이벌 트럭 = 순위표 내 바로 위 회사 (1위면 바로 아래): 이름·로고 (U55 Logos.rival)·빠르기 = 우리 배수 × 매출 비율 (0.6~1.6),
 ##    위 회사는 뒤에서 와서 나를 지나침, 1위면 아래 회사를 내가 따라잡음, 1장(순위 없음)은 예전 그대로. 순위가 오른 순간 넘은 회사 트럭이 나오고
 ##    내가 휙 지나가면 "○○ 추월! N위" + 치고 나감. 강화 성공 글이 뜨면 길 라이벌과 거리가 더 좁혀짐. en 글
@@ -79,7 +79,7 @@ func _run() -> void:
 	await _calm()
 	_report("⑤ 움직임 줄이기 → 오를 때도 바로 끝 값")
 	await _quiet()
-	_report("⑥ 트럭 탭 바꾸기·작은 창에서 바뀐 것은 팝업 없음, 탭을 바꾸면 그 트럭 ×배·시간당")
+	_report("⑥ 트럭 바꾸기 (탈것 고르기)·작은 창에서 바뀐 것은 팝업 없음, 바꾸면 그 트럭 ×배·시간당")
 	await _times()
 	_report("⑦ U47 ×N배 = 시간당 ÷ 새 게임 내 트럭 시간당 (2배 미만 두 자리·그 위 한 자리·100배부터 정수), 왼쪽 위·정비소 [강화]")
 	await _en()
@@ -287,12 +287,12 @@ func _quiet() -> void:
 	await _frames(3)
 	_clear()
 	var n: int = town.powers_shown.size()
-	await _click_held(town.truck_tabs[1].get_global_rect().get_center())
+	await Walk.pick_vehicle(self, m, 1)
 	await _frames(3)
 	_check(town.view_truck == 1 and town._mult_label.text == "×%s배" % _x(_power(1)) and town._hourly_label.text == "시간당 +%s" % Fmt.money(_power(1))
 			and _power(1) != _power(0) and town.powers_shown.size() == n,
-			"2호차 탭: '%s' '%s' (기대 ×%s배, 내 트럭 ×%s배), 팝업 %s" % [town._mult_label.text, town._hourly_label.text, _x(_power(1)), _x(_power(0)), town.powers_shown.slice(n)])
-	await _click_held(town.truck_tabs[0].get_global_rect().get_center())
+			"2호차 고르기: '%s' '%s' (기대 ×%s배, 내 트럭 ×%s배), 팝업 %s" % [town._mult_label.text, town._hourly_label.text, _x(_power(1)), _x(_power(0)), town.powers_shown.slice(n)])
+	await Walk.pick_vehicle(self, m, 0)
 	await _frames(3)
 	await Walk.to_small(self, m)
 	s.truck(0).star += 1
@@ -384,7 +384,7 @@ func _aura() -> void:
 		var n: int = want[star]
 		var fx: Array = town.side.fx_shown.filter(func(f): return f[0] == "aura")
 		if n == 0:
-			_check(fx.is_empty() and not town.truck_tabs[0].has_theme_color_override("font_color"), "+%d 겹이 있음 %s" % [star, fx])
+			_check(fx.is_empty() and m.picker.visible and not m.picker.button.has_theme_color_override("font_color"), "+%d 겹이 있음 %s (또는 탈것 고르기 글자 색)" % [star, fx])
 			continue
 		var layers: Array = fx[0][2] if not fx.is_empty() else []
 		var ok: bool = not fx.is_empty() and fx[0][1] == n and layers.has("glow") == (n >= 2) and layers.has("afterimage") == (n >= 4) \
@@ -399,7 +399,7 @@ func _aura() -> void:
 		_check(not ResourceLoader.exists("res://art/style/fx/aura_tier_01.png") or layers.has("aura_art"), "+%d 그림 오라(aura_tier)가 없음 %s" % [star, layers])   # U46 그림 (A1)
 		if n < 6:
 			_check(not fx.is_empty() and fx[0][3] == Feel.STAR_TIERS[n - 1][1], "+%d 겹 색 %s" % [star, fx[0][3] if not fx.is_empty() else null])
-		_check(town.truck_tabs[0].get_theme_color("font_color") == Power.tier_color(n), "+%d 탭 글자 색 %s" % [star, town.truck_tabs[0].get_theme_color("font_color")])
+		_check(m.picker.visible and m.picker.button.get_theme_color("font_color") == Power.tier_color(n), "+%d 탈것 고르기 글자 색 %s" % [star, m.picker.button.get_theme_color("font_color")])
 	_check(outlines.size() >= 2 and outlines.back() > outlines[0] and range(1, outlines.size()).all(func(k): return outlines[k] >= outlines[k - 1]),
 			"윤곽 빛이 구간 따라 안 두꺼워짐 %s" % [outlines])
 	if b.max_star >= 25:   # +25 무지개는 돎 (움직임 줄이기면 그대로). 옆 화면 연출 시계는 게임 배속을 따라서 이때만 1배로

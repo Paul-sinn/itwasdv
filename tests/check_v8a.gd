@@ -181,16 +181,15 @@ func _wrap_tab(b: Balance) -> void:
 	_report(wear_ok and small_ok and back_ok and off_ok,
 			"② [입히기] → 내 트럭 랩핑 '%s' (TruckState.wrap·저장, 큰 화면·작은 창 같은 트럭), '%s' + [벗기기] → 랩핑 없음 → [%s]" % [worn_wrap, worn_note, stripe.text])
 
-	# 2호차 탭 → 보조 트럭에만
+	# 2호차 고르기 (v11 U63 위쪽 탈것 고르기) → 보조 트럭에만
 	_agency_with_helpers(b, s, 1)
 	await _frames(3)
-	_click(p.truck_buttons[1].get_global_rect().get_center())
-	await _frames(2)
+	await Walk.pick_vehicle(self, m, 1)
 	_click(stripe.get_global_rect().get_center())
 	await _frames(2)
 	var helper_ok: bool = p.truck == 1 and w._truck == 1 and s.truck(1).wrap == "stripe" and s.truck(0).wrap == "" \
 			and town.trucks.size() == 2 and town.trucks[1].wrap == "stripe" and town.trucks[0].wrap == "" and stripe.text == "벗기기"
-	_report(helper_ok, "② 트럭 탭 [2호차] → [입히기] → 2호차만 랩핑 (운전 화면 2호차 '%s', 내 트럭 '%s'), 미리 보기는 2호차 색" % [
+	_report(helper_ok, "② 탈것 고르기 [2호차] → [입히기] → 2호차만 랩핑 (운전 화면 2호차 '%s', 내 트럭 '%s'), 미리 보기는 2호차 색" % [
 			town.trucks[1].wrap if town.trucks.size() > 1 else "?", town.trucks[0].wrap])
 	await _close(m)
 
@@ -573,7 +572,7 @@ func _fit_all(b: Balance, en: bool) -> Array:
 		await _frames(2)
 		en_texts.append_array(m.town.notices_shown + m.town._notice_queue)
 
-	# 대리점 + 보조 트럭 2대: [창고·할 일] (U52 [값] 그대로), 튜닝숍 [랩핑] (트럭 탭, 입는 중 · 가짐 · 값 · 업적 보상 카드)
+	# 대리점 + 보조 트럭 2대: [창고·할 일] (U52 [값] 그대로), 튜닝숍 [랩핑] (탈것 고르기, 입는 중 · 가짐 · 값 · 업적 보상 카드)
 	_agency_with_helpers(b, s, 2)
 	s.money = 0
 	s.truck(0).wrap = "flame"
@@ -596,7 +595,7 @@ func _fit_all(b: Balance, en: bool) -> Array:
 		await _frames(3)
 		await Walk.open_building(self, m, "wrap")
 		await _frames(3)
-		_fit(m, bad, "[랩핑]", size, w.is_visible_in_tree() and p.truck_buttons[2].is_visible_in_tree() and w.notes["flame"].is_visible_in_tree() \
+		_fit(m, bad, "[랩핑]", size, w.is_visible_in_tree() and m.picker.button.is_visible_in_tree() and m.picker.count() == 3 and w.notes["flame"].is_visible_in_tree() \
 				and w.notes["gold18"].is_visible_in_tree() and w.buttons["stripe"].is_visible_in_tree())
 	if en:
 		en_texts.append_array([p._tab_name.text, p.tab_buttons["driver"].text, w._note.text])

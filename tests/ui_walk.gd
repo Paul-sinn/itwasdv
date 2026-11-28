@@ -103,6 +103,24 @@ static func key(tree: SceneTree, code: Key) -> void:
 		tree.root.push_input(e)
 
 
+## v11 U63 위쪽 탈것 고르기로 탈것 i (진짜 클릭: 버튼 → 펼친 목록의 줄 i). 고르기가 안 보이면 아무것도 안 함
+static func pick_vehicle(tree: SceneTree, m: Node, i: int) -> void:
+	var p = m.picker
+	if not p.button.is_visible_in_tree():
+		return
+	if not p.list.visible:
+		click(tree, p.button.get_global_rect().get_center())
+		await frames(tree, 2)
+	if i < p.rows.size():
+		click(tree, p.rows[i].get_global_rect().get_center())
+		await frames(tree, 2)
+
+
+## v11 U63 탈것 고르기 목록 줄 글 ["내 트럭 +7", "2호차 +3", …] (이름 + 단계 칸)
+static func vehicle_names(m: Node) -> Array:
+	return m.picker.cells.map(func(c): return "%s %s" % [c[0].text, c[1].text])
+
+
 static func frames(tree: SceneTree, n: int) -> void:
 	for i in n:
 		await tree.process_frame

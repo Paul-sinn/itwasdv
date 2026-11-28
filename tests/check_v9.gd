@@ -600,7 +600,7 @@ func _rival_rows_bad(o: Node, sales, trucks: Array, names: Array) -> Array:   # 
 	return bad
 
 
-## ⑧ U2 화면 ko·en 큰 화면 5가지: [세팅] 사이드 스텝 고르는 화면 (가장 긴 때: 상하차 설명 + 3줄씩 + 트럭 탭 2개), [랩핑] 카드 5장이
+## ⑧ U2 화면 ko·en 큰 화면 5가지: [세팅] 사이드 스텝 고르는 화면 (가장 긴 때: 상하차 설명 + 3줄씩, v11 U63 탈것 고르기는 위쪽), [랩핑] 카드 5장이
 ##    캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침. en 글자에 한글·키 없음. U3·U5: 2호차 +0 (ECU·터보 잠김) 보통 (잠김 줄 보임) / 고르는 화면 (잠김 줄·지금 줄 숨김) 둘 다 겹침 판정
 func _fits_u2(b: Balance) -> void:
 	var bad := {}
@@ -658,8 +658,7 @@ func _fits_u2(b: Balance) -> void:
 				helper["pending"] = { "grade": 4, "lines": ["unload_speed", "speed", "fuel_cut"] } if choosing else null   # 준비
 				await Walk.open_setting(self, m)
 				await _frames(2)
-				_click(p.truck_buttons[1].get_global_rect().get_center())
-				await _frames(2)
+				await Walk.pick_vehicle(self, m, 1)
 				_click(p.setting.part_buttons["side_step"].get_global_rect().get_center())
 				await _frames(3)
 				var st = p.setting
@@ -674,8 +673,7 @@ func _fits_u2(b: Balance) -> void:
 					bad_helper[locale].append("%s 잠김 줄 %s 지금 줄 %s" % [where, st._lock_note.is_visible_in_tree(), st._lines.is_visible_in_tree()])
 				if locale == "en":
 					en_texts.append_array(_visible_texts(p))
-			_click(p.truck_buttons[0].get_global_rect().get_center())
-			await _frames(2)
+			await Walk.pick_vehicle(self, m, 0)
 		root.size = Vector2i(1600, 900)
 		await _frames(2)
 		await _close(m)
@@ -684,7 +682,7 @@ func _fits_u2(b: Balance) -> void:
 	_report(untranslated.is_empty() and en_texts.has("Side step") and en_texts.has("Rookie"),
 			"⑧ en [세팅] 사이드 스텝·[랩핑] 글자 %d개에 한글·키 없음 %s" % [en_texts.size(), untranslated])
 	_report(bad["ko"].is_empty() and bad["en"].is_empty(),
-			"⑧ ko·en 큰 화면 %d가지: [세팅] 사이드 스텝 (트럭 탭 2개, 상하차 설명 / 고르는 화면)·[랩핑] 카드 5장이 캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침 %s %s" % [
+			"⑧ ko·en 큰 화면 %d가지: [세팅] 사이드 스텝 (2호차, 상하차 설명 / 고르는 화면)·[랩핑] 카드 5장이 캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침 %s %s" % [
 			FIT_SIZES.size(), bad["ko"], bad["en"]])
 	_report(bad_helper["ko"].is_empty() and bad_helper["en"].is_empty(),
 			"⑧ (U3·U5) ko·en 큰 화면 %d가지: 대리점 뒤 2호차 +0 [세팅] 사이드 스텝 (돈 모자람) 고르기 전 = [ECU] 이름만 + 잠김 줄 2줄 (ECU·터보) 보임 / 고르는 화면 = 잠김 줄·지금 줄 숨김, 둘 다 캔버스 안·[뒤로]·[작게]·[설정]과 안 겹침 %s %s" % [

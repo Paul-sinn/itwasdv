@@ -16,9 +16,9 @@
 ##    [여기로 가기]는 사람 클릭으로 (씰에 올리기만 → 말풍선 버튼으로 옮김 → 누르고 몇 프레임 뒤 뗌: 예전엔 매 프레임 버튼을 껐다 켜서 이게 먹통) →
 ##    창 닫힘·시골 그림·알림 "시골로 왔어요 (보기만 바뀜)"
 ## ⑥ en 지도 글에 한글·키 없음
-## ⑧ U36 트럭마다 보이는 동네 (Company.truck_view_map·set_truck_view_map. C25 껍데기면 2호차 바꾸기는 [보류]): 2호차를 들이면 큰 운전 화면 탭 "내 트럭 +12" "2호차 +5",
-##    2호차 탭 진짜 클릭 → 그 트럭 동네 그림, 지도 = 지금 트럭 (트럭 표시 2개), 시골 말풍선 [2호차를 시골로] 사람 클릭 → 2호차만 시골 (내 트럭 그대로)·
-##    운전 장면 시골·알림 "2호차가 시골로 갔어요 (보기만 바뀜)", 내 트럭 탭 → 내 트럭 동네 그림, 지도의 "지금 여기예요"도 내 트럭 기준
+## ⑧ U36 트럭마다 보이는 동네 (Company.truck_view_map·set_truck_view_map. C25 껍데기면 2호차 바꾸기는 [보류]): 2호차를 들이면 큰 운전 화면 위쪽 탈것 고르기 (v11 U63) 줄 "내 트럭 +12" "2호차 +5",
+##    2호차 줄 진짜 클릭 → 그 트럭 동네 그림, 지도 = 지금 트럭 (트럭 표시 2개), 시골 말풍선 [2호차를 시골로] 사람 클릭 → 2호차만 시골 (내 트럭 그대로)·
+##    운전 장면 시골·알림 "2호차가 시골로 갔어요 (보기만 바뀜)", 내 트럭 줄 → 내 트럭 동네 그림, 지도의 "지금 여기예요"도 내 트럭 기준
 ## ⑦ 진짜 그림 (그림 지시 12, --import 뒤): world_map 480×270·씰 5개 32×32·seal_here 16×16이 텍스처로 읽히고 지도 창이 그 그림으로 그림 (도형 아님),
 ##    씰·트럭 자리 = 그림 담당 확인 그림 _reports/pixel12_map.png (3배, 위 = 처음 상태, 아래 = 다 열림): 씰 그림 칸을 ±4칸 옮겨 가며 가장 잘 맞는 곳이
 ##    feel.gd 자리 그대로 (옮김 0), 지도 그림도 같은 그림. 확인 그림이 없으면 (프로젝트 바깥) 자리 부분만 [보류]
@@ -84,7 +84,7 @@ func _run() -> void:
 	await _long_first()
 	_report("⑤ 장거리 의뢰 바퀴는 보는 동네가 시골이어도 의뢰 지역 맵")
 	await _trucks()
-	_report("⑧ U36 트럭마다 보이는 동네: 탭 '내 트럭 +12'·'2호차 +5', 2호차 탭 → 그 동네 그림, 지도 [2호차를 시골로] → 2호차만·알림, 내 트럭 탭 → 내 동네")
+	_report("⑧ U36 트럭마다 보이는 동네: 탈것 고르기 '내 트럭 +12'·'2호차 +5', 2호차 → 그 동네 그림, 지도 [2호차를 시골로] → 2호차만·알림, 내 트럭 → 내 동네")
 	await _en()
 	var bad := en_texts.filter(func(x): return _untranslated(String(x)))
 	_check(bad.is_empty() and en_texts.size() >= 8, "en 글자 %d개 중 한글·키 %s" % [en_texts.size(), bad])
@@ -387,12 +387,12 @@ func _trucks() -> void:
 	Company.set_truck_view_map(s, 0, "suburb")   # 준비: 내 트럭은 주택가
 	await _drive()
 	await _frames(3)
-	var tabs: Array = town.truck_tabs
-	_check(tabs.size() == 2 and tabs[0].text == "내 트럭 +12" and tabs[1].text == "2호차 +5" and tabs[1].is_visible_in_tree(), "탭 %s" % [tabs.map(func(x): return x.text)])
-	_click(tabs[1].get_global_rect().get_center())
-	await _frames(3)
+	var tabs: Array = Walk.vehicle_names(m)
+	_check(tabs == ["내 트럭 +12", "2호차 +5"] and m.picker.button.is_visible_in_tree() and m.picker.button.text == "내 트럭 +12", "탈것 고르기 %s '%s'" % [tabs, m.picker.button.text])
+	await Walk.pick_vehicle(self, m, 1)
+	await _frames(1)
 	_check(town.view_truck == 1 and town.picture.route == Feel.MAP_VIEW_ROUTES[Company.truck_view_map(s, 1)],
-			"2호차 탭: 보는 트럭 %d 그림 '%s' (2호차 동네 '%s')" % [town.view_truck, town.picture.route, Company.truck_view_map(s, 1)])
+			"2호차 고르기: 보는 트럭 %d 그림 '%s' (2호차 동네 '%s')" % [town.view_truck, town.picture.route, Company.truck_view_map(s, 1)])
 	_click(m.map_button.get_global_rect().get_center())
 	await _frames(2)
 	var shown_nums: Array = d.nums.filter(func(l): return l.visible).map(func(l): return l.text)
@@ -415,10 +415,10 @@ func _trucks() -> void:
 	_check(not d.visible and Company.truck_view_map(s, 1) == "rural" and Company.truck_view_map(s, 0) == "suburb" and town.picture.route == "town"
 			and notes.has("2호차가 시골로 갔어요 (보기만 바뀜)"),
 			"[2호차를 시골로] 뒤 창 %s 동네 %s/%s 그림 '%s' 알림 %s" % [d.visible, Company.truck_view_map(s, 0), Company.truck_view_map(s, 1), town.picture.route, notes])
-	_click(tabs[0].get_global_rect().get_center())
-	await _frames(3)
+	await Walk.pick_vehicle(self, m, 0)
+	await _frames(1)
 	var want0 := "long" if Trip.route_id(s, 0, b) == "long" else "city"   # 장거리 바퀴면 의뢰 지역이 먼저 (⑤에서 연 장거리)
-	_check(town.view_truck == 0 and town.picture.route == want0, "내 트럭 탭: 보는 트럭 %d 그림 '%s' (기대 '%s')" % [town.view_truck, town.picture.route, want0])
+	_check(town.view_truck == 0 and town.picture.route == want0, "내 트럭 고르기: 보는 트럭 %d 그림 '%s' (기대 '%s')" % [town.view_truck, town.picture.route, want0])
 	_click(m.map_button.get_global_rect().get_center())
 	await _frames(2)
 	_move(d.seal_global("suburb"))
@@ -446,7 +446,7 @@ func _en() -> void:
 	en_texts.append(tr("NOTICE_MAP_GO") % tr("CHAPTER_RURAL"))
 	en_texts.append(tr("NOTICE_MAP_GO_TRUCK") % [tr("TRUCK_TAB_HELPER") % 2, tr("CHAPTER_RURAL")])
 	en_texts.append(tr("MAP_GO_TRUCK") % [tr("TRUCK_TAB_HELPER") % 2, tr("CHAPTER_RURAL")])
-	en_texts.append_array(m.town.truck_tabs.map(func(x): return x.text))
+	en_texts.append_array(Walk.vehicle_names(m) + [m.picker.button.text])   # v11 U63 탈것 고르기
 	_click(d.close_button.get_global_rect().get_center())
 	await _frames(2)
 	TranslationServer.set_locale("ko")

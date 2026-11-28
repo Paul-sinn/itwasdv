@@ -381,6 +381,13 @@ const RADIO_VOLUME_STEP := 10         ## 소리 크기 손잡이 한 칸·설정
 const RADIO_NEEDLE_SECONDS := 0.3     ## 바늘이 눈금 끝에서 끝까지 가는 진짜 초 (움직임 줄이기면 바로)
 const RADIO_BUTTON_DOWN_SECONDS := 0.15   ## 다음 곡 단추가 눌려 보이는 진짜 초
 const SETTINGS_BGM_SLIDER := 90.0     ## [설정] 배경음 막대 폭 (패널 단위)
+# --- v11 U63 탈것 고르기 (위쪽 가운데 드롭다운, vehicle_picker.gd). 글자 = 위 버튼 줄과 같은 PANEL_BUTTON_SIZE, 아래 칸은 ui 배수를 곱함 ---
+const VEHICLE_ARROW := 0.3            ## 버튼 ▾ 높이 = 글자 크기 × 이것 (폭 = 2배 − 1)
+const VEHICLE_ARROW_GAP := 4.0        ## 글자와 ▾ 사이
+const VEHICLE_LIST_GAP := 3.0         ## 버튼 아래 끝과 목록 사이
+const VEHICLE_PAD := 4.0              ## 목록 판 안 여백
+const VEHICLE_ROW_GAP := 2.0          ## 줄 사이
+const VEHICLE_COL_GAP := 10.0         ## 칸 사이 (이름 · +단계 · 시간당 · 강화 가능)
 ## 음표 아이콘 (그림 icon_music이 없을 때만, # = 칸)
 const RADIO_NOTE := ["...#######", "...#######", "...#.....#", "...#.....#", "...#.....#", ".###...###", "####..####", "####..####", ".##....##.", ".........."]
 const COLOR_RADIO_TEXT := Color("#312c18")              ## 눈금 창 글·눈금 (A6 권함)
