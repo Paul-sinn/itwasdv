@@ -59,10 +59,10 @@ func skip(d: int) -> void:
 	_switch(list[(list.find(track) + d + list.size()) % list.size()])
 
 
-## 효과음 한 번 (art/style/sfx/<name>.wav, 배경음과 같은 크기. 켜짐과 상관없음 = 끄는 딸깍도 들림)
+## 효과음 한 번 (art/style/sfx/<name>.wav, 배경음 크기 × Feel.SFX_GAIN. 켜짐과 상관없음 = 끄는 딸깍도 들림)
 func sfx(name: String) -> void:
 	var p := Feel.SFX_DIR + name + ".wav"
-	var v: float = Prefs.get_value("audio/bgm_volume") / 100.0
+	var v: float = Prefs.get_value("audio/bgm_volume") / 100.0 * Feel.SFX_GAIN.get(name, 1.0)
 	if v <= 0.0 or not ResourceLoader.exists(p):
 		return
 	sfx_player.stream = _load(p)
