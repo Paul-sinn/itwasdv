@@ -187,7 +187,7 @@ func _visitors(b: Balance) -> void:
 	await _frames(2)
 	var line17: String = p.engine._cost.text
 	var ok17: bool = cost17 == roundi(Economy.base_enhance_cost(b, 17) * (1.0 - b.partner_discount)) and not p.engine._insure.visible \
-			and line17 == "비용 %s원 (제휴 할인 %s)" % [Fmt.money(cost17), Fmt.percent(b.partner_discount)] and Enhance.insure_fee(m.state, b, 0) == 0
+			and line17 == "비용 %s (제휴 할인 %s)" % [Fmt.money(cost17), Fmt.percent(b.partner_discount)] and Enhance.insure_fee(m.state, b, 0) == 0
 	t.star = 18
 	var cost := Economy.enhance_cost(b, 18, m.state)
 	var fee := Enhance.insure_fee(m.state, b, 0)
@@ -195,8 +195,8 @@ func _visitors(b: Balance) -> void:
 	await _frames(2)
 	var line18: String = p.engine._insure.text
 	var ok18: bool = fee > 0 and fee == roundi(Economy.base_enhance_cost(b, 18) * b.destroy[18] * b.insure_fee_mult) and p.engine._insure.is_visible_in_tree() \
-			and line18 == "보험 가입 중 · 보험료 +%s원 · 합계 %s원" % [Fmt.money(fee), Fmt.money(cost + fee)] \
-			and p.engine._cost.text == "비용 %s원 (제휴 할인 %s)" % [Fmt.money(cost), Fmt.percent(b.partner_discount)] \
+			and line18 == "보험 가입 중 · 보험료 +%s · 합계 %s" % [Fmt.money(fee), Fmt.money(cost + fee)] \
+			and p.engine._cost.text == "비용 %s (제휴 할인 %s)" % [Fmt.money(cost), Fmt.percent(b.partner_discount)] \
 			and p.engine._danger.text == "보험: 퍼져도 단계 유지" and Economy.tries(m.state, b, 0) == 2 and p.engine._tries.text == "지금 돈이면 2번 시도 가능" \
 			and not p.engine._enhance_button.disabled and not p.engine._danger_note.visible
 	var c18 := Enhance.chances(b, 18)   # 새 트럭 (세팅·명장 없음) = 굴리는 확률
@@ -207,7 +207,7 @@ func _visitors(b: Balance) -> void:
 	await _press_enhance(m)
 	var saved_text: String = p._result.text
 	_report(ok17 and ok18 and saved_text == "보험 덕분에 살았어요! (+18 그대로)" and t.star == 18 and m.state.spares == 0 and money0 - m.state.money == cost + fee,
-			"② 가입한 날 강화 칸: +17 '%s' (보험료 줄 없음) / +18 '%s' · '%s' · '%s', 스페어 0개로 눌러 퍼짐 → '%s', 빠진 돈 %s원 = 할인 비용 + 보험료" % [
+			"② 가입한 날 강화 칸: +17 '%s' (보험료 줄 없음) / +18 '%s' · '%s' · '%s', 스페어 0개로 눌러 퍼짐 → '%s', 빠진 돈 %s = 할인 비용 + 보험료" % [
 			line17, p.engine._cost.text, line18, p.engine._tries.text, saved_text, Fmt.money(money0 - m.state.money)])
 
 	# ③ 다음 날 보험사 (복구 보험, 가입 안 함): 이벤트 글 → 강화 칸 설명 줄 → 퍼짐 → "+17에서 다시"
@@ -227,7 +227,7 @@ func _visitors(b: Balance) -> void:
 	m.state.money = cost * 3
 	await _frames(2)
 	var rec_note: String = p.engine._danger_note.text
-	var rec_panel: bool = not p.engine._insure.visible and p.engine._cost.text == "비용 %s원" % Fmt.money(cost) \
+	var rec_panel: bool = not p.engine._insure.visible and p.engine._cost.text == "비용 %s" % Fmt.money(cost) \
 			and rec_note == "퍼지면 스페어 엔진 1개를 자동으로 써서 +%d로 (트럭은 계속 달림)\n오늘은 복구 보험: 가입 안 해도 퍼지면 +%d에서 다시" % [
 				Enhance.drop_to(m.state, b, 0), b.recovery_star] and Enhance.drop_to(m.state, b, 0) == b.recovery_star \
 			and p.engine._danger.text.begins_with("퍼질 확률")
@@ -373,11 +373,11 @@ func _weekly(b: Balance) -> void:
 	await _frames(2)
 	var reward := Weekly.reward_money(b, m.state)
 	var line: String = d._weekly.text
-	var want := "이번 주 %s / %s건 → 지금 %s원 + 경험치 %s" % [Fmt.count(Weekly.target(b) - 1), Fmt.count(Weekly.target(b)), Fmt.money(reward), Fmt.count(b.weekly_xp)]
+	var want := "이번 주 %s / %s건 → 지금 %s + 경험치 %s" % [Fmt.count(Weekly.target(b) - 1), Fmt.count(Weekly.target(b)), Fmt.money(reward), Fmt.count(b.weekly_xp)]
 	Engine.time_scale = Feel.CHEAT_TIME_SCALE
 	await _until(func(): return Weekly.is_done(m.state), 30.0)
 	Engine.time_scale = 0.0
-	var want_notice := "주간 배송 목표 달성! +%s원 · 경험치 +%s" % [Fmt.money(reward), Fmt.count(b.weekly_xp)]
+	var want_notice := "주간 배송 목표 달성! +%s · 경험치 +%s" % [Fmt.money(reward), Fmt.count(b.weekly_xp)]
 	await _until(func(): return _noticed_prefix(town, want_notice), 3.0)
 	_report(reward > 0 and line == want and _noticed_prefix(town, want_notice),
 			"⑧ 주간 목표 '%s' → 달성 알림 '%s'" % [line, want_notice])

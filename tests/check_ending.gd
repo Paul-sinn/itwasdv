@@ -118,7 +118,7 @@ func _ending_shows() -> void:
 	if info.has("my_sales"):
 		_check(e.bars[0].is_visible_in_tree() and is_equal_approx(e.bars[0].value, float(info["my_sales"])) and is_equal_approx(e.bars[1].value, float(info["top_rival_sales"])),
 				"막대 %s / %s (ending %s)" % [e.bars[0].value, e.bars[1].value, info])
-		_check(e.bar_labels[0].text == "우리 대리점 · 시간당 %s원" % Fmt.money(int(info["my_sales"])) and e.days_label.text == "%d일 걸렸어요" % int(info["days"]),
+		_check(e.bar_labels[0].text == "우리 대리점 · 시간당 %s" % Fmt.money(int(info["my_sales"])) and e.days_label.text == "%d일 걸렸어요" % int(info["days"]),
 				"막대 글 '%s' · 날 '%s'" % [e.bar_labels[0].text, e.days_label.text])
 	else:
 		_check(not e.bars[0].is_visible_in_tree() and not e.days_label.is_visible_in_tree(), "ending이 없는데 막대·날 줄이 보임")
@@ -200,7 +200,7 @@ func _rank_line() -> void:
 	var s = m.state
 	var rank := Company.rank(b, s)
 	var gap := Fmt.money(ceili(Company.next_gap(b, s)))
-	var want := "주택가 1위! [도시 진출]로 도시에 갈 수 있어요" if rank == 1 else ("1위까지 시간당 %s원" % gap if rank == 2 else "다음 순위까지 시간당 %s원" % gap)
+	var want := "주택가 1위! [도시 진출]로 도시에 갈 수 있어요" if rank == 1 else ("1위까지 시간당 %s" % gap if rank == 2 else "다음 순위까지 시간당 %s" % gap)
 	_check(o._rank_next.text == want, "[순위] 맨 위 '%s' (기대 '%s', %d위)" % [o._rank_next.text, want, rank])
 	print("    %d위: '%s'" % [rank, o._rank_next.text])
 

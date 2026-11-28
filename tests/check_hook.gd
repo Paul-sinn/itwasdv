@@ -108,7 +108,7 @@ func _line() -> void:
 	m.state.fuel_due = 13000
 	await _frames(2)
 	var cost := _cost(0)
-	var want := "다음 강화 +0 → +1 · %s원" % Fmt.money(cost)
+	var want := "다음 강화 +0 → +1 · %s" % Fmt.money(cost)
 	var sp: Rect2 = m.town._speed_label.get_global_rect()
 	var hr: Rect2 = m.town._hourly_label.get_global_rect()   # U53 "속도 ×N"은 시간당 줄 오른쪽 → 줄은 그 둘 아래, 왼쪽은 시간당에 맞춤
 	var r: Rect2 = nl.get_global_rect()
@@ -215,7 +215,7 @@ func _unlock() -> void:
 	var hide_fuel: bool = Trip.laps_to_fuel(b, s) != 1 and not town._fuel_label.is_visible_in_tree()
 	s.fuel_laps = b.fuel_every_laps - 1
 	await _frames(2)
-	var show_lap: bool = Trip.laps_to_fuel(b, s) == 1 and town._fuel_label.is_visible_in_tree() and town._fuel_label.text.contains("5,000")
+	var show_lap: bool = Trip.laps_to_fuel(b, s) == 1 and town._fuel_label.is_visible_in_tree() and town._fuel_label.text.contains(Fmt.money(5000))
 	s.fuel_laps = 0
 	s.fuel_debt = 2000
 	await _frames(2)
@@ -447,7 +447,7 @@ func _helper() -> void:
 	await _frames(3)
 	var nl = m.town.next_line
 	var cost := _cost(1)
-	var want := "다음 강화 +5 → +6 · %s원" % Fmt.money(cost)
+	var want := "다음 강화 +5 → +6 · %s" % Fmt.money(cost)
 	_check(m.town.view_truck == 1 and nl.label.text == want and nl.cost == cost and is_equal_approx(nl.bar.value, minf(1.0, 100000.0 / cost)),
 			"2호차 탭: 보는 트럭 %d '%s' (기대 '%s')" % [m.town.view_truck, nl.label.text, want])
 	await _click_held(nl.get_global_rect().get_center())

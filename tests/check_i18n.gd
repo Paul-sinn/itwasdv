@@ -30,9 +30,9 @@ const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_i18n_save.json"
 const TEST_SETTINGS := "user://test_i18n_settings.cfg"
 const MONEY_CASES := [9999, 12000, 123456789, 340000000, 1200000000000]
-const MONEY_WANT := {
-	"ko": ["9,999", "1.2만", "1.2억", "3.4억", "1.2조"],
-	"en": ["9.9K", "12K", "123M", "340M", "1.2T"],
+const MONEY_WANT := {   ## v11 U58 달러 (1,000원 = $1), 언어와 상관없이 같음
+	"ko": ["$9.99", "$12", "$123K", "$340K", "$1.2B"],
+	"en": ["$9.99", "$12", "$123K", "$340K", "$1.2B"],
 }
 
 var _all_ok := true
@@ -189,8 +189,8 @@ func _check_screen_ko() -> void:
 	TranslationServer.set_locale("ko")
 	var m := await _launch()
 	var p = m.panel
-	_report(m.town._star_label.text == "+0" and m.town._money_label.text == "0원",
-			"ko 작은 창 구석: '%s' '%s' (기대 '+0' '0원')" % [m.town._star_label.text, m.town._money_label.text])
+	_report(m.town._star_label.text == "+0" and m.town._money_label.text == "$0",
+			"ko 작은 창 구석: '%s' '%s' (기대 '+0' '$0')" % [m.town._star_label.text, m.town._money_label.text])
 	for i in 3:
 		_key(KEY_F4)
 	await _frames(1)
@@ -232,16 +232,16 @@ func _check_screen_ko() -> void:
 	await _close(m)
 
 
-## ⑦ en 진짜 화면 (U2 ⑤): 차고가 뜨고 보이는 글자에 한글·키가 없음, 돈은 ₩ + K/M
+## ⑦ en 진짜 화면 (U2 ⑤): 차고가 뜨고 보이는 글자에 한글·키가 없음, 돈은 $ (v11 U58)
 func _check_screen_en() -> void:
 	TranslationServer.set_locale("en")
 	var m := await _launch()
 	var p = m.panel
-	_report(m.town._star_label.text == "+0" and m.town._money_label.text == "₩0",
-			"en 작은 창 구석: '%s' '%s' (기대 '+0' '₩0')" % [m.town._star_label.text, m.town._money_label.text])
+	_report(m.town._star_label.text == "+0" and m.town._money_label.text == "$0",
+			"en 작은 창 구석: '%s' '%s' (기대 '+0' '$0')" % [m.town._star_label.text, m.town._money_label.text])
 	m.state.money = 12345
 	await _frames(1)
-	_report(m.town._money_label.text == "₩12.3K", "en 돈 표기 '%s' (기대 '₩12.3K')" % m.town._money_label.text)
+	_report(m.town._money_label.text == "$12", "en 돈 표기 '%s' (기대 '$12')" % m.town._money_label.text)
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	_report(m.is_full() and p.visible and p.engine._title.text == "Engine +0" and p.engine._enhance_button.text == "Upgrade",
 			"en 큰 화면 차고 제목 '%s', 버튼 '%s'" % [p.engine._title.text, p.engine._enhance_button.text])

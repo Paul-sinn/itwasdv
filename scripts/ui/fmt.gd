@@ -1,7 +1,6 @@
 ## 화면에 보여줄 글자 만들기 (숫자에 쉼표 등). 말은 번역 파일(locale/strings.csv) 키로
 extends RefCounted
 
-const Prefs = preload("res://scripts/ui/prefs.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 
 
@@ -10,11 +9,6 @@ static func _t(key: String) -> String:
 	return String(TranslationServer.translate(key))
 
 
-## 돈 표기 (기획서 15.4). 단위는 번역 파일(FMT_MONEY_GROUP 자리마다 FMT_MONEY_UNITS)을 따른다
-##   ko: 9999 → "9,999", 12000 → "1.2만", 340000000 → "3.4억", 1200000000000 → "1.2조"
-##   en: 999 → "999", 12000 → "12K", 340000000 → "340M", 1200000000000 → "1.2T"
-## 단위로 나눈 값이 100 미만이면 소수 첫째 자리까지 버림(".0"은 뗌), 100 이상이면 정수. "원"은 붙이지 않음 (번역 글에)
-## v8b: 설정 숫자 표기가 "만·억"(ko) / "K·M"(en)이면 지금 언어와 상관없이 그 언어의 단위로
 ## 한국어 줄바꿈을 낱말 단위로: 띄어쓰기가 아닌 글자 사이마다 WORD JOINER(U+2060, 폭 0)를 넣음.
 ## Godot 4.6.3 글자 줄바꿈(ICU)은 한글 글자 사이도 끊어서 "[순/위]"처럼 낱말 중간이 접힘 (keep-all 설정이 없음)
 static func keep_words(t: String) -> String:
@@ -30,33 +24,35 @@ const WORD_JOINER := "\u2060"
 const BREAKABLE := [" ", "\n"]   ## 이 글자 앞뒤는 그대로 끊을 수 있음
 
 
+## 돈 글자 한 곳 (v11 U58 달러, 사용자 결정 2026-11-27 "돈은 원화 말고 달러로"): 계산·저장·json은 원 그대로, 찍을 때 1,000원 = $1.
+## 언어와 상관없이 같은 모양. 늘 버림 (가진 돈보다 많아 보이지 않게). 번역 글에는 단위 없이 %s만 (원·₩ 안 붙임)
+##   $10 미만: 센트가 0이면 정수 "$5", 아니면 소수 둘째 자리 "$0.50" / $1000 미만: 정수 "$10", "$350"
+##   그 위: K·M·B·T 유효 숫자 3자리, 끝 0 뺌 "$3.2K", "$13.5K", "$210K", "$1.34M", "$2.1B" (T가 1000을 넘으면 "$1,234T")
+##   음수: "−$10" (빼기 부호 U+2212). 더하기는 번역 글 "+%s" → "+$10"
+const MONEY_UNITS := ["K", "M", "B", "T"]
+
 static func money(v: int) -> String:
 	if v < 0:
-		return "-" + money(-v)
-	var style: String = Prefs.get_value("ui/number_style")
-	var group := int(_unit_text(style, "FMT_MONEY_GROUP"))
-	var units := _unit_text(style, "FMT_MONEY_UNITS").split(",")
-	var i := units.size()
-	while i > 0 and v < int(pow(10.0, group * i)):
-		i -= 1
-	if i == 0:
-		return _commas(v)
-	var tenths := v / int(pow(10.0, group * i - 1))   # 단위의 1/10로 나눔 (v × 10은 int 끝에서 넘칠 수 있어서)
-	if tenths >= 1000:
-		return _commas(tenths / 10) + units[i - 1]
-	if tenths % 10 == 0:
-		return "%d%s" % [tenths / 10, units[i - 1]]
-	return "%d.%d%s" % [tenths / 10, tenths % 10, units[i - 1]]
+		return "−" + money(-v)
+	if v < 10000:
+		var cents := v / 10
+		return "$%d" % (cents / 100) if cents % 100 == 0 else "$%d.%02d" % [cents / 100, cents % 100]
+	var d := v / 1000   # 달러 (버림)
+	if d < 1000:
+		return "$%d" % d
+	var i := 0
+	while i < MONEY_UNITS.size() - 1 and d >= int(pow(1000.0, i + 2)):
+		i += 1
+	var unit := int(pow(1000.0, i + 1))
+	var whole := d / unit
+	if whole >= 1000:
+		return "$" + _commas(whole) + MONEY_UNITS[i]
+	var dec := 3 - str(whole).length()   # 유효 숫자 3자리 → 소수 2·1·0자리
+	var frac := str(d / (unit / int(pow(10.0, dec))) % int(pow(10.0, dec))).pad_zeros(dec).rstrip("0") if dec > 0 else ""
+	return "$%d%s%s" % [whole, "." + frac if frac != "" else "", MONEY_UNITS[i]]
 
 
-## 돈 단위 번역 글: "auto"면 지금 언어, 아니면 그 언어(ko / en) 번역에서
-static func _unit_text(style: String, key: String) -> String:
-	if style == "auto":
-		return _t(key)
-	return String(TranslationServer.get_translation_object(style).get_message(key))
-
-
-## 건수·경험치처럼 단위를 안 붙이는 수: 12340 → "12,340" (돈은 money: "1.2만")
+## 건수·경험치처럼 단위를 안 붙이는 수: 12340 → "12,340" (돈은 money: "$12")
 static func count(n: int) -> String:
 	return _commas(n)
 

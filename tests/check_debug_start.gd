@@ -125,7 +125,7 @@ func _want_text(f: String) -> String:
 	s.truck(0).star = v[1]
 	s.company_stage = v[2]
 	var b = m.balance
-	return "%d일째 · +%d · %s · 시간당 %s원 · %s원" % [int(f.get_slice("_d", 1).to_int()), v[1], tr("CHAPTER_" + Company.chapter_id(b, s).to_upper()),
+	return "%d일째 · +%d · %s · 시간당 %s · %s" % [int(f.get_slice("_d", 1).to_int()), v[1], tr("CHAPTER_" + Company.chapter_id(b, s).to_upper()),
 			Fmt.money(int(Company.hourly_net(b, s))), Fmt.money(v[0])]
 
 
@@ -177,7 +177,7 @@ func _pick() -> void:
 	var away: float = m.offline_report.get("away_seconds", -1.0)
 	_check(absf(away - 10800.0) < 30.0, "꺼 둔 시간 %.0f초 (기대 10800)" % away)
 	_check(m.popup.visible and m.popup._main_label.text != "" and not p.visible, "꺼 둔 동안 창 %s '%s', 페르소나 창 %s" % [m.popup.visible, m.popup._main_label.text, p.visible])
-	print("    b 3일째: 돈 %s원, 꺼 둔 %.0f초, 창 '%s'" % [Fmt.money(s.money), away, m.popup._main_label.text])
+	print("    b 3일째: 돈 %s, 꺼 둔 %.0f초, 창 '%s'" % [Fmt.money(s.money), away, m.popup._main_label.text])
 	_click_popup_away()
 	await _frames(2)
 

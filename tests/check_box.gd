@@ -177,7 +177,7 @@ func _depot_tab() -> void:
 
 func _animation() -> void:
 	var t = m.panel.driver.box
-	var lines := ["+1.2만원", "돌리기 무료권 1장"]
+	var lines := ["+$12", "돌리기 무료권 1장"]
 	var tickets0: int = t.grid.stacks[0][1]
 	t.show_opened("gold", lines, { "ticket": 1 })   # 연출 틀만 (내용은 ⑥에서 진짜 Box.open_at)
 	var seen := []
@@ -212,7 +212,7 @@ func _animation() -> void:
 			"줄 많을 때 %s" % [t.item_lines.map(func(l): return l.text)])
 	await _frames(60)
 	Prefs.set_value("ui/reduce_motion", true)
-	t.show_opened("brown", ["+1원"])
+	t.show_opened("brown", ["+$0"])
 	_check(t.stage.phase == "lid", "움직임 줄이기인데 흔들림부터 (%s)" % t.stage.phase)
 	await _frames(30)
 	Prefs.set_value("ui/reduce_motion", false)
@@ -224,10 +224,10 @@ func _lines() -> void:
 	var items := [{ "type": "money", "amount": 12000, "id": "" }, { "type": "ticket", "amount": 2, "id": "" }, { "type": "spare", "amount": 1, "id": "" },
 			{ "type": "junk", "amount": 0, "id": "rubber_duck" }, { "type": "master_call", "amount": 1, "id": "" }, { "type": "money", "amount": 3000, "id": "" }]
 	var one: Array = m.box_lines(items)
-	var want_one := ["+1.2만원", "돌리기 무료권 2장", "스페어 엔진 1개", "도감: 고무 오리", "명장 호출권 1장", "+3,000원"]
+	var want_one := ["+$12", "돌리기 무료권 2장", "스페어 엔진 1개", "도감: 고무 오리", "명장 호출권 1장", "+$3"]
 	_check(one == want_one, "하나씩 %s (기대 %s)" % [one, want_one])
 	var merged: Array = m.box_lines(items, true)
-	var want_merged := ["+1.5만원", "돌리기 무료권 2장", "스페어 엔진 1개", "명장 호출권 1장", "도감: 고무 오리"]
+	var want_merged := ["+$15", "돌리기 무료권 2장", "스페어 엔진 1개", "명장 호출권 1장", "도감: 고무 오리"]
 	_check(merged == want_merged, "합침 %s (기대 %s)" % [merged, want_merged])
 	_check(m.balance.box_junk.size() > 0 and m.balance.box_lost["items"].size() > 0, "json 잡동사니·분실물 목록이 비었음")
 	for id: String in m.balance.box_junk:   # json 잡동사니마다 이름 (번역 키 BOX_JUNK_<ID>)

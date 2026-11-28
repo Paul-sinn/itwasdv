@@ -584,7 +584,7 @@ func _rivals(b: Balance) -> void:
 			bad.append("%d주 뒤 %s %s" % [wk, got, rows])
 		tops.append(Fmt.money(int(got[-1])))
 	_report(n > 0 and bad.is_empty() and o.is_visible_in_tree(),
-			"⑦ 성장 0.1·%d주: 순위표 라이벌 = 창업 주 json ÷ 1.1^%d → %d주 뒤 json 매출에서 멈춤 (v9b: 그 뒤 ±%s~%s 흔들림) → %d주 뒤도 (가장 큰 라이벌 %s원) %s" % [
+			"⑦ 성장 0.1·%d주: 순위표 라이벌 = 창업 주 json ÷ 1.1^%d → %d주 뒤 json 매출에서 멈춤 (v9b: 그 뒤 ±%s~%s 흔들림) → %d주 뒤도 (가장 큰 라이벌 %s) %s" % [
 			n, n, n, Fmt.percent(mb.rival_wobble[0]), Fmt.percent(mb.rival_wobble[1]), n + 2, " → ".join(tops), bad])
 	await _close(m)
 
@@ -594,7 +594,7 @@ func _rival_rows_bad(o: Node, sales, trucks: Array, names: Array) -> Array:   # 
 	var rows: Array = o.rank_rows.map(func(l): return l.text)
 	var bad := []
 	for k in sales.size():
-		var want := "%s · 트럭 %d대 · 시간당 %s원" % [tr(names[k]), trucks[k], Fmt.money(int(sales[k]))]
+		var want := "%s · 트럭 %d대 · 시간당 %s" % [tr(names[k]), trucks[k], Fmt.money(int(sales[k]))]
 		if not rows.any(func(x): return String(x).ends_with(want)):
 			bad.append(want)
 	return bad

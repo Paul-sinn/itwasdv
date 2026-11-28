@@ -141,11 +141,11 @@ func _run() -> void:
 	var cost0 := Setting.roll_cost(b, 0, m.state)
 	m.state.money = cost0 - 1234
 	await _frames(3)
-	var short_ok: bool = st.roll_button.disabled and st._wait.visible and st._wait.text.begins_with(Fmt.money(1234) + "원 모자람")
+	var short_ok: bool = st.roll_button.disabled and st._wait.visible and st._wait.text.begins_with(Fmt.money(1234) + " 모자람")
 	_click(st.roll_button.get_global_rect().get_center())
 	await _until_rolled(m)
 	_report(short_ok and m.state.money == cost0 - 1234 and t.part("cargo_box")["pending"] == null,
-			"⑥ 돈이 %s원 모자라면 돌리기 버튼 꺼짐 + '%s', 눌러도 안 돌아감" % [Fmt.money(1234), st._wait.text])
+			"⑥ 돈이 %s 모자라면 돌리기 버튼 꺼짐 + '%s', 눌러도 안 돌아감" % [Fmt.money(1234), st._wait.text])
 
 	# ② 돌리기 → 돈 −roll_cost, 고르는 화면, 돌리기 버튼은 켜짐 (U9)  ⑧ 돌린 직후 저장
 	m.state.money = RICH
@@ -159,7 +159,7 @@ func _run() -> void:
 	var cp: Dictionary = t.part("cargo_box")
 	_report(in_suspense and m.state.money == RICH - cost0 and cp["pending"] != null and st._choose.visible and not st.roll_button.disabled
 			and not st._wait.visible,
-			"② 돌리기 → 돈 −%s원 (roll_cost), 고르는 화면이 뜸, 돌리기 버튼은 켜짐 (U9)" % Fmt.money(RICH - m.state.money))
+			"② 돌리기 → 돈 −%s (roll_cost), 고르는 화면이 뜸, 돌리기 버튼은 켜짐 (U9)" % Fmt.money(RICH - m.state.money))
 	var saved_roll = _saved_part("cargo_box", b)
 
 	# ③ 새 것 고르기 → 줄·등급 글자 반영. 처음(줄 없음)도 고르는 화면에 "줄 없음"
@@ -281,7 +281,7 @@ func _run() -> void:
 	_report(p.engine._danger.text == tr("GARAGE_DANGER") % Fmt.percent(c["destroy"]) and c["destroy"] < Enhance.chances(b, 20)["destroy"]
 			and p.engine._chances.text == tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])]
 			and p.engine._income.text.begins_with(tr("GARAGE_HOURLY") % Fmt.money(roundi(hourly))) and hourly != Trip.hourly_net(b, plain, 0),
-			"⑨ 강화 칸 '%s' / '%s' (엔진만이면 퍼짐 %s), '%s' (세팅 없으면 시간당 %s원)" % [
+			"⑨ 강화 칸 '%s' / '%s' (엔진만이면 퍼짐 %s), '%s' (세팅 없으면 시간당 %s)" % [
 			p.engine._danger.text, p.engine._chances.text, Fmt.percent(Enhance.chances(b, 20)["destroy"]), p.engine._income.text, Fmt.count(roundi(Trip.hourly_net(b, plain, 0)))])
 	await _close(m)
 

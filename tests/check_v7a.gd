@@ -79,7 +79,7 @@ func _run() -> void:
 	_click(d.found_button.get_global_rect().get_center())
 	await _frames(2)
 	var short_ok: bool = d._agency.is_visible_in_tree() and d.found_button.is_visible_in_tree() and d.found_button.disabled \
-			and short_text == "대리점 창업 %s원 · %s원 모자람" % [Fmt.money(price), Fmt.money(1000)] \
+			and short_text == "대리점 창업 %s · %s 모자람" % [Fmt.money(price), Fmt.money(1000)] \
 			and Company.stage(m.state) == 0
 	m.state.money = price + 12345   # 준비: 돈이 모임
 	await _frames(2)
@@ -100,7 +100,7 @@ func _run() -> void:
 			and not d.found_button.is_visible_in_tree() and _noticed(m.town, "대리점을 차렸어요! 보조 트럭·타이어·휠이 열렸어요") \
 			and saved != null and saved.company_stage == 1 and saved.money == 12345
 	_report(short_ok and armed_ok and expired_ok and founded_ok,
-			"① 창업 줄: 모자라면 '%s' [창업] 꺼짐 → 돈이 되면 한 번 누름 '%s', %.0f초 지나면 '창업'으로, 두 번 → 대리점·돈 −%s원, '%s', 알림, 저장(단계 %s)" % [
+			"① 창업 줄: 모자라면 '%s' [창업] 꺼짐 → 돈이 되면 한 번 누름 '%s', %.0f초 지나면 '창업'으로, 두 번 → 대리점·돈 −%s, '%s', 알림, 저장(단계 %s)" % [
 			short_text, armed_text, Feel.AGENCY_FOUND_ARM_SECONDS, Fmt.money(price), d._agency.text, saved.company_stage if saved != null else "없음"])
 
 	# ② 트럭 탭: 1대면 없음 → 보조 트럭 1대 (준비) → 탭 2개 → [2호차] 누르면 그 트럭 단계·세팅, [강화]·[돌리기]가 그 트럭에
@@ -125,7 +125,7 @@ func _run() -> void:
 	_click(p.truck_buttons[1].get_global_rect().get_center())
 	await _frames(2)
 	var title1: String = p.engine._title.text
-	var hourly_ok: bool = p.engine._income.text.begins_with("시간당 %s원" % Fmt.money(roundi(Trip.hourly_net(b, m.state, 1))))   # v11 U45·U49
+	var hourly_ok: bool = p.engine._income.text.begins_with("시간당 %s" % Fmt.money(roundi(Trip.hourly_net(b, m.state, 1))))   # v11 U45·U49
 	var money0: int = m.state.money
 	var cost1 := Economy.enhance_cost(b, 3, m.state)
 	m.suspense_scale = 0.01
@@ -150,7 +150,7 @@ func _run() -> void:
 	await _frames(2)
 	var back_ok: bool = st._grade.text == "적재함 · %s" % st.grade_name(2) and not st._choose.visible
 	_report(one_ok and two_ok and hourly_ok and enhance_ok and roll_ok and back_ok,
-			"② 트럭 1대: 탭 없음 / 2대: 탭 %s, [2호차] → '%s'·시간당 그 트럭, [강화] → 2호차만 누른 횟수 1 (내 트럭 0, +7 그대로)·돈 −%s원, [세팅] '%s' [돌리기] → 2호차만 고르는 화면, [내 트럭] → '%s'" % [
+			"② 트럭 1대: 탭 없음 / 2대: 탭 %s, [2호차] → '%s'·시간당 그 트럭, [강화] → 2호차만 누른 횟수 1 (내 트럭 0, +7 그대로)·돈 −%s, [세팅] '%s' [돌리기] → 2호차만 고르는 화면, [내 트럭] → '%s'" % [
 			tabs, title1, Fmt.money(cost1), grade1_text, st._grade.text])
 	await _close(m)
 
@@ -248,7 +248,7 @@ func _run() -> void:
 		await _open_big(m)
 		var r: Dictionary = m.offline_report
 		var note: String = m.popup.note_text()
-		var line := "직원 몫 −%s원 · 세금 −%s원" % [Fmt.money(r.get("staff", -1)), Fmt.money(r.get("tax", -1))]
+		var line := "직원 몫 −%s · 세금 −%s" % [Fmt.money(r.get("staff", -1)), Fmt.money(r.get("tax", -1))]
 		var fits: bool = m.popup.visible and m.canvas_rect.encloses(m.popup.get_global_rect())
 		if agency:
 			away_lines.append(note.split("\n"))
@@ -600,7 +600,7 @@ func _u2(b: Balance) -> void:
 	_click(o.buy_button.get_global_rect().get_center())
 	await _frames(2)
 	var short_ok: bool = o.buy_button.disabled and o._no_helper.is_visible_in_tree() and empty_text == "아직 보조 트럭이 없어요" \
-			and short_note == "%s원 모자람 · %s" % [Fmt.money(1), _wait_for(b, m.state, price1)] and buy_text == "보조 트럭 사기 (%s원)" % Fmt.money(price1) and m.state.trucks.size() == 1
+			and short_note == "%s 모자람 · %s" % [Fmt.money(1), _wait_for(b, m.state, price1)] and buy_text == "보조 트럭 사기 (%s)" % Fmt.money(price1) and m.state.trucks.size() == 1
 	m.state.money = price1 + 777
 	await _frames(2)
 	_click(o.buy_button.get_global_rect().get_center())
@@ -609,7 +609,7 @@ func _u2(b: Balance) -> void:
 	var line1: String = o.truck_lines[0].text if o.truck_lines.size() > 0 else ""
 	var buy1_ok: bool = m.state.trucks.size() == 2 and m.state.money == 777 and saved != null and saved.trucks.size() == 2 and saved.money == 777 \
 			and town.trucks.size() == 2 and not o._no_helper.visible \
-			and line1 == "2호차  +0 · 시간당 %s원" % Fmt.money(int(Trip.hourly_income(b, m.state, 1)))
+			and line1 == "2호차  +0 · 시간당 %s" % Fmt.money(int(Trip.hourly_income(b, m.state, 1)))
 	var price2 := Company.helper_price(b, m.state)
 	m.state.money = price2
 	await _frames(2)
@@ -620,7 +620,7 @@ func _u2(b: Balance) -> void:
 			and not o.buy_button.visible and o._buy_note.is_visible_in_tree() and o._buy_note.text == tr(Company.helper_lock(b, m.state)) \
 			and o.truck_lines[1].text.begins_with("3호차  +0")
 	_report(short_ok and buy1_ok and full_ok,
-			"U2 ② [트럭]: '%s', 모자라면 [%s] 꺼짐 + '%s' / 사기 → 돈 −%s원·트럭 2대·저장·운전 장면 트럭 2대, '%s' / 한 대 더 (−%s원) → 3대, 버튼 없어지고 '%s'" % [
+			"U2 ② [트럭]: '%s', 모자라면 [%s] 꺼짐 + '%s' / 사기 → 돈 −%s·트럭 2대·저장·운전 장면 트럭 2대, '%s' / 한 대 더 (−%s) → 3대, 버튼 없어지고 '%s'" % [
 			empty_text, buy_text, short_note, Fmt.money(price1), line1, Fmt.money(price2), o._buy_note.text])
 
 	# ③ [순위표]: 잠긴 줄 3개, 내 줄 = Company.rank, "다음 순위까지" = next_gap, 라이벌은 매출이 큰 순서. 시작(꼴찌 쪽)과 중간 두 경우
@@ -641,8 +641,8 @@ func _u2(b: Balance) -> void:
 		ranks_seen.append([rank, row + 1, o._rank_next.text])
 		rank_ok = rank_ok and o.rank_rows.size() == b.chapters[1]["rivals"].size() + 1 and row == rank - 1 \
 				and o.rank_rows[row].get_theme_color("font_color") == Feel.COLOR_STAR \
-				and o.rank_rows[row].text == "%d. 우리 대리점 · 시간당 %s원" % [rank, Fmt.money(int(Company.hourly_sales(b, m.state)))] \
-				and o._rank_next.text == "다음 순위까지 시간당 %s원" % Fmt.money(ceili(Company.next_gap(b, m.state))) \
+				and o.rank_rows[row].text == "%d. 우리 대리점 · 시간당 %s" % [rank, Fmt.money(int(Company.hourly_sales(b, m.state)))] \
+				and o._rank_next.text == "다음 순위까지 시간당 %s" % Fmt.money(ceili(Company.next_gap(b, m.state))) \
 				and _rivals_in_order(o.rank_rows, Company.rival_sales(b, m.state), Company.rival_trucks(b, m.state), row, Company.rival_names(b, m.state))
 	_report(rank_ok and ranks_seen[0][0] != ranks_seen[1][0],
 			"U2 ③ [순위표]: 잠긴 줄 %s, 내 줄 위치·Company.rank·다음 순위까지 %s, 라이벌 %d곳은 매출 큰 순서 (이름 balance 순서·금액 Company.rival_sales)" % [locked, ranks_seen, b.chapters[1]["rivals"].size()])
@@ -662,8 +662,8 @@ func _u2(b: Balance) -> void:
 		if o.tax_rows[i].get_theme_color("font_color") == Feel.COLOR_STAR:
 			lit.append(i)
 	var books_ok: bool = d["staff"] > 0 and d["tax"] > 0 and d["profit"] == d["sales"] - d["staff"] - d["tax"] and books == [
-			"매출 %s원" % Fmt.money(d["sales"]), "직원 몫 −%s원" % Fmt.money(d["staff"]), "세금 −%s원" % Fmt.money(d["tax"]),
-			"순이익 %s원" % Fmt.money(d["profit"])] \
+			"매출 %s" % Fmt.money(d["sales"]), "직원 몫 −%s" % Fmt.money(d["staff"]), "세금 −%s" % Fmt.money(d["tax"]),
+			"순이익 %s" % Fmt.money(d["profit"])] \
 			and taxes == ["개인 기사 · 0%", "대리점 · 3%", "지역 택배사 · 5%", "전국 택배사 · 7%", "글로벌 · 10%"] and lit == [1]
 	_report(books_ok, "U2 ④ [장부]: %s = Company.today, 세율표 %s, 강조 줄 %s (대리점)" % [books, taxes, lit])
 
@@ -861,7 +861,7 @@ func _rivals_in_order(rows: Array, sales: PackedFloat64Array, trucks: Array, min
 	for row in rows.size():
 		if row == mine:
 			continue
-		if rows[row].text != "%d. %s · 트럭 %d대 · 시간당 %s원" % [row + 1, tr(names[rival]), trucks[rival], Fmt.money(int(sales[rival]))]:
+		if rows[row].text != "%d. %s · 트럭 %d대 · 시간당 %s" % [row + 1, tr(names[rival]), trucks[rival], Fmt.money(int(sales[rival]))]:
 			return false
 		rival -= 1
 	return rival == -1
@@ -921,7 +921,7 @@ func _u3(b: Balance) -> void:
 	want["카센터"] = tr("CAR_SHORT") % [Fmt.money(sp - 1000), _wait_for(b, s, sp)]
 	var net := Company.hourly_net(b, s)
 	_report(got == want and net != Trip.hourly_income(b, s, 0),
-			"U3 대리점 트럭 3대: '약 N분 뒤' = seconds_to_afford(값, 돈, Company.hourly_net %s원/시간) (내 트럭 번 돈 %s원/시간 아님): %s" % [
+			"U3 대리점 트럭 3대: '약 N분 뒤' = seconds_to_afford(값, 돈, Company.hourly_net %s/시간) (내 트럭 번 돈 %s/시간 아님): %s" % [
 			Fmt.money(int(net)), Fmt.money(int(Trip.hourly_income(b, s, 0))), got])
 	await _close(m)
 

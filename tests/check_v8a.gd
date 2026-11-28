@@ -144,8 +144,8 @@ func _wrap_tab(b: Balance) -> void:
 	var flame: Button = w.buttons["flame"]
 	var gold_note: String = w.notes["gold18"].text
 	var band_note: String = w.notes["bandage"].text
-	var price_ok: bool = stripe.is_visible_in_tree() and not stripe.disabled and stripe.text == "%s원" % Fmt.money(Wrap.price(b, "stripe")) \
-			and flame.is_visible_in_tree() and flame.disabled and flame.text == "%s원" % Fmt.money(Wrap.price(b, "flame")) \
+	var price_ok: bool = stripe.is_visible_in_tree() and not stripe.disabled and stripe.text == "%s" % Fmt.money(Wrap.price(b, "stripe")) \
+			and flame.is_visible_in_tree() and flame.disabled and flame.text == "%s" % Fmt.money(Wrap.price(b, "flame")) \
 			and not w.buttons["gold18"].visible and not w.buttons["bandage"].visible \
 			and w.notes["gold18"].is_visible_in_tree() and gold_note == "업적 '꿈의 +18' 달성하면 받아요" \
 			and band_note == "업적 '괜찮아, 다시 하면 돼' 달성하면 받아요" and not w.notes["stripe"].visible
@@ -158,7 +158,7 @@ func _wrap_tab(b: Balance) -> void:
 	var buy_ok: bool = Wrap.owned(s, "stripe") and s.money == money0 - Wrap.price(b, "stripe") and stripe.text == "입히기" and not w.notes["stripe"].visible
 	_report(cards_ok and price_ok and short_ok and buy_ok,
 			"② [랩핑] 카드 %d개 %s (미리 보기), [%s] [%s 꺼짐 → 눌러도 그대로], 보상용 '%s' / '%s' 버튼 없음, [값] 클릭 → Wrap.buy·돈 −%s → [%s]" % [
-			w.buttons.size(), names, "%s원" % Fmt.money(Wrap.price(b, "stripe")), flame.text, gold_note, band_note, Fmt.money(Wrap.price(b, "stripe")), stripe.text])
+			w.buttons.size(), names, "%s" % Fmt.money(Wrap.price(b, "stripe")), flame.text, gold_note, band_note, Fmt.money(Wrap.price(b, "stripe")), stripe.text])
 
 	# [입히기] → 운전 화면 트럭 (큰 화면 · 작은 창), "입는 중" + [벗기기] → 없음
 	_click(stripe.get_global_rect().get_center())
@@ -248,7 +248,7 @@ func _record_tab(b: Balance) -> void:
 	for k: String in all:
 		got[k] = r.stat_values[k].text
 		stats_ok = stats_ok and r.stat_values[k].is_visible_in_tree() and got[k] == _stat_text(k, all[k])
-	stats_ok = stats_ok and got["parcels"] == "3,210건" and got["money_earned"] == "%s원" % Fmt.money(123456789) and got["seconds_on"] == "1시간 2분" \
+	stats_ok = stats_ok and got["parcels"] == "3,210건" and got["money_earned"] == "%s" % Fmt.money(123456789) and got["seconds_on"] == "1시간 2분" \
 			and got["best_star"] == "+12" and got["tries"] == "40번" and got["setting_rolls"] == "%d번" % (77 + rolls)
 	_report(stats_ok, "③ [기록] 통계 12줄 = Stats.get_all: %s" % [got.values()])
 
@@ -414,7 +414,7 @@ func _upgrades(b: Balance) -> void:
 		rows.append("%s / %s [%s]" % [d.center_titles[id].text, d.center_values[id].text, btn.text])
 		first_ok = first_ok and d.center_titles[id].is_visible_in_tree() and d.center_titles[id].text == want[id][0] \
 				and d.center_values[id].text == want[id][1] and btn.is_visible_in_tree() and not btn.disabled \
-				and btn.text == "올리기 (%s원)" % Fmt.money(Upgrade.price(b, s, id))
+				and btn.text == "올리기 (%s)" % Fmt.money(Upgrade.price(b, s, id))
 	_report(first_ok, "④ [창고·할 일] 업그레이드 3줄 %s" % [rows])
 
 	var money0 := s.money
@@ -426,7 +426,7 @@ func _upgrades(b: Balance) -> void:
 	var saved = _saved_state(b)
 	var bought_ok: bool = Upgrade.level(s, "zone") == 1 and saved != null and Upgrade.level(saved, "zone") == 1 and s.money == money0 - price1 and d.center_titles["zone"].text == "배송 구역 확장 Lv.1 / 5" \
 			and d.center_values["zone"].text == "배송 단가 %s → %s" % [_uv(b, "zone", 1), _uv(b, "zone", 2)] and _count_notice(m.town, notice) == 1 \
-			and zone.disabled and zone.text == "올리기 (%s원)" % Fmt.money(Upgrade.price(b, s, "zone"))
+			and zone.disabled and zone.text == "올리기 (%s)" % Fmt.money(Upgrade.price(b, s, "zone"))
 	var money1 := s.money
 	_click(zone.get_global_rect().get_center())   # 꺼짐 (돈 모자람)
 	await _frames(2)
@@ -445,7 +445,7 @@ func _upgrades(b: Balance) -> void:
 	await _frames(3)
 	var box_btn: Button = d.center_buttons["box"]
 	var agency_ok: bool = Company.stage(s) == GameState.AGENCY and zone.is_visible_in_tree() and box_btn.is_visible_in_tree() and zone.disabled and box_btn.disabled \
-			and not d.center_buttons["sort"].visible and box_btn.text == "올리기 (%s원)" % Fmt.money(Upgrade.price(b, s, "box")) \
+			and not d.center_buttons["sort"].visible and box_btn.text == "올리기 (%s)" % Fmt.money(Upgrade.price(b, s, "box")) \
 			and d.center_values["zone"].text == "배송 단가 %s → %s" % [_uv(b, "zone", 1), _uv(b, "zone", 2)] \
 			and d.center_values["box"].text == "한 바퀴 기본 적재량 %s → %s" % [_uv(b, "box", 0), _uv(b, "box", 1)]
 	s.money = Upgrade.price(b, s, "box")   # v11 U52·C29: 대리점에서 딱 맞는 돈 → 진짜 클릭으로 삼
@@ -513,7 +513,7 @@ func _upgrade_lap(b: Balance) -> void:
 	await _frames(2)
 	var hourly1 := Trip.hourly_net(b, s, 0)
 	var hour1: String = p.engine._income.text
-	var want1 := "시간당 %s원 → 성공하면 %s원" % [Fmt.money(roundi(hourly1)), Fmt.money(roundi(Trip.hourly_net_at(b, s, 0, 1)))]   # v11 U49
+	var want1 := "시간당 %s → 성공하면 %s" % [Fmt.money(roundi(hourly1)), Fmt.money(roundi(Trip.hourly_net_at(b, s, 0, 1)))]   # v11 U49
 	var hour_ok: bool = hour1 == want1 and hour1 != hour0 and hourly1 > hourly0
 	_report(bought and cargo_ok and frac_ok and hour_ok,
 			"④ 업그레이드 3개 (클릭) 산 뒤 화면 = 계산: [세팅] 적재함 '%s' → '%s' (Trip.cargo %s → %s, 소수 한 자리), 튜닝숍 '%s' → '%s' (Trip.hourly_net)" % [
@@ -622,7 +622,7 @@ func _stat_text(k: String, v) -> String:
 		"seconds_on":
 			return Fmt.away(v)
 		"money_earned":
-			return "%s원" % Fmt.money(v)
+			return "%s" % Fmt.money(v)
 		"best_star":
 			return "+%d" % v
 		"parcels":

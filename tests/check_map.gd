@@ -199,7 +199,7 @@ func _locked() -> void:
 	_check(d.entry("rural").get("viewing", false) and d.entry("rural").get("unlocked", false) and not d.entry("suburb").get("unlocked", true), "처음 목록 %s" % [d.entries])
 	_click(d.seal_global("suburb"))
 	await _frames(2)
-	var want := "주택가\n대리점을 차리면 열려요\n(%s원 / %s원)" % [Fmt.money(s.money), Fmt.money(Company.agency_price(b))]
+	var want := "주택가\n대리점을 차리면 열려요\n(%s / %s)" % [Fmt.money(s.money), Fmt.money(Company.agency_price(b))]
 	_check(d.picked == "suburb" and d.info.text == want and d.bar.is_visible_in_tree() and is_equal_approx(d.bar.value, minf(s.money, Company.agency_price(b)))
 			and not d.go_button.visible, "주택가 '%s' (기대 '%s') 막대 %s %s [여기로 가기] %s" % [d.info.text, want, d.bar.visible, d.bar.value, d.go_button.visible])
 	_bubble_ok(d, "suburb")

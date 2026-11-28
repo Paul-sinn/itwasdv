@@ -176,7 +176,7 @@ func _call() -> void:
 	var o: Dictionary = LongJob.offer(s, b)   # U26 울리는 의뢰 (C17 ①)
 	var title := "장거리 의뢰: %s" % Fmt.job_name(String(o.get("id", "")))
 	_check(o.has("id") and o.has("hours") and o.has("mult") and o.has("est_bonus") and Feel.SIDE_LONG_JOBS.has(o["id"]), "울리는 의뢰 offer %s" % [o])
-	var text := "%s · 수익 ×%s · 예상 보너스 +%s원 · 게임을 끄면 실패" % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)),
+	var text := "%s · 수익 ×%s · 예상 보너스 +%s · 게임을 끄면 실패" % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)),
 			Fmt.money(int(o.get("est_bonus", 0)))]
 	var note := "%s 안에 받아야 해요" % Fmt.duration(LongJob.ring_left(s, b))
 	_check(a.visible and a.reason == "call" and a._title.text == title and a._text.text == text and a._note.text == note and a._note.visible
@@ -222,7 +222,7 @@ func _accept() -> void:
 	await _frames(2)
 	var line: Label = town._long_label
 	var place := Fmt.job_name(LongJob.job_id(s))   # U26 지역 이름
-	var want := "%s 의뢰 %s 남음 · 보너스 +%s원" % [place, Fmt.duration(LongJob.left_seconds(s, b)), Fmt.money(LongJob.bonus_so_far(s))]
+	var want := "%s 의뢰 %s 남음 · 보너스 +%s" % [place, Fmt.duration(LongJob.left_seconds(s, b)), Fmt.money(LongJob.bonus_so_far(s))]
 	var lr := line.get_global_rect()
 	_check(line.is_visible_in_tree() and line.text == want and m.canvas_rect.encloses(lr), "의뢰 줄 '%s' (기대 '%s') %s" % [line.text, want, lr])
 	for x in [["왼쪽 위 줄", town._hud], ["×배", town._mult_label], ["시간당", town._hourly_label], ["배수", town._speed_label], ["기름값", town._fuel_label],
@@ -315,7 +315,7 @@ func _leave() -> void:
 	_click(o.advance_yes.get_global_rect().get_center())
 	await _frames(3)
 	var got: Array = (town.notices_shown + town._notice_queue).slice(log0)
-	var want := "장거리 의뢰 실패: 보너스 +%s원을 못 받았어요" % Fmt.money(lost)
+	var want := "장거리 의뢰 실패: 보너스 +%s를 못 받았어요" % Fmt.money(lost)
 	_check(not LongJob.active(s) and Company.chapter(s) == 3 and got.has(want), "[진출하기] 뒤 의뢰 %s 장 %d 알림 %s (기대 '%s')" % [LongJob.active(s), Company.chapter(s), got, want])
 	await _frames(2)
 	if m.ending.visible:   # 도시 1위 엔딩이 바로 뜨면 닫음
@@ -364,7 +364,7 @@ func _done() -> void:
 	Engine.time_scale = 0.0
 	await _frames(2)
 	var bonus: int = LongJob.bonus_so_far(s)
-	var line_want := "%s 의뢰 %s 남음 · 보너스 +%s원" % [Fmt.job_name(LongJob.job_id(s)), Fmt.duration(LongJob.left_seconds(s, b)), Fmt.money(bonus)]
+	var line_want := "%s 의뢰 %s 남음 · 보너스 +%s" % [Fmt.job_name(LongJob.job_id(s)), Fmt.duration(LongJob.left_seconds(s, b)), Fmt.money(bonus)]
 	_check(bonus > 0 and Trip.route_id(s, 0, b) == "long" and town._long_label.is_visible_in_tree() and town._long_label.text == line_want,
 			"달린 뒤 보너스 %d 노선 '%s', 줄 보임 %s (화면 %s, 창 %s) '%s' (기대 '%s')" % [bonus, Trip.route_id(s, 0, b), town._long_label.is_visible_in_tree(),
 			town.view, [m.ending.visible, m.ask.visible, m.popup.visible], town._long_label.text, line_want])
@@ -375,13 +375,13 @@ func _done() -> void:
 	await _frames(2)
 	var done: Array = events.filter(func(e): return e["type"] == "long_done")
 	var pay: int = done[0]["pay"] if not done.is_empty() else -1
-	var want := "장거리 의뢰 완료! 보너스 +%s원" % Fmt.money(pay)
+	var want := "장거리 의뢰 완료! 보너스 +%s" % Fmt.money(pay)
 	var got: Array = (town.notices_shown + town._notice_queue).slice(log0)
 	_check(not done.is_empty() and done[0]["bonus"] == bonus and s.money - money0 == pay and got.count(want) == 1,
 			"완료: 알림 %s (기대 '%s' 한 번), 쌓인 몫 %s → 받은 돈 %s (돈 +%s)" % [got, want, bonus, pay, s.money - money0])
 	_check(not LongJob.active(s) and not town._long_label.visible and not m.screen.quit_held,
 			"완료 뒤 의뢰 %s 줄 %s 붙잡음 %s" % [LongJob.active(s), town._long_label.visible, m.screen.quit_held])
-	print("    완료: 쌓인 몫 %s원 → 세금 떼고 %s원 '%s'" % [Fmt.money(bonus), Fmt.money(pay), want])
+	print("    완료: 쌓인 몫 %s → 세금 떼고 %s '%s'" % [Fmt.money(bonus), Fmt.money(pay), want])
 
 
 # ---------------- ⑦ ----------------

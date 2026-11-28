@@ -233,7 +233,7 @@ func _settings_values() -> void:
 	var st = m.settings
 	var heads := _visible_texts(st)
 	var groups: bool = ["SETTINGS_GROUP_SMALL", "SETTINGS_GROUP_BIG", "SETTINGS_GROUP_OTHER"].all(func(k): return heads.has(tr(k)))
-	var rows: bool = ["SETTINGS_SMALL_SIZE", "SETTINGS_SMALL_ON_TOP", "SETTINGS_SCREEN", "SETTINGS_WINDOW_SIZE", "SETTINGS_LANGUAGE", "SETTINGS_NUMBERS",
+	var rows: bool = ["SETTINGS_SMALL_SIZE", "SETTINGS_SMALL_ON_TOP", "SETTINGS_SCREEN", "SETTINGS_WINDOW_SIZE", "SETTINGS_LANGUAGE",
 			"SETTINGS_NOTICES", "SETTINGS_RUSH", "SETTINGS_REDUCE_MOTION", "SETTINGS_DEFAULTS"].all(func(k): return heads.has(tr(k)))
 	var first := [st.small_scale_buttons[1].button_pressed, st.on_top_on_button.button_pressed, st.windowed_button.button_pressed,
 			st.big_scale_buttons.keys(), st.big_scale_buttons[m.screen.big_scale_now()].button_pressed, st.pref_buttons["ui/reduce_motion"][false].button_pressed]

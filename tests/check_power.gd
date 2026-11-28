@@ -125,7 +125,7 @@ func _pair(a: int, b: int) -> String:
 
 ## 팝업 두 줄 (다 올라간 뒤)
 func _pop_want(old: int, new: int) -> String:
-	return _pair(old, new) + "\n" + ("시간당 %s원 ▲ +%s원" if new > old else "시간당 %s원 ▼ −%s원") % [Fmt.money(new), Fmt.money(absi(new - old))]
+	return _pair(old, new) + "\n" + ("시간당 %s ▲ +%s" if new > old else "시간당 %s ▼ −%s") % [Fmt.money(new), Fmt.money(absi(new - old))]
 
 
 func _pop_text() -> String:
@@ -145,17 +145,17 @@ func _text() -> void:
 	await _frames(2)
 	var hud := [town._mult_label.text, town._hourly_label.text, town._speed_label.text]
 	var fs := func(l: Label) -> int: return l.get_theme_font_size("font_size")
-	_check(town._mult_label.is_visible_in_tree() and hud[0] == "×%s배" % _x(_power()) and hud[1] == "시간당 +%s원" % Fmt.money(_power()) and hud[2].begins_with("속도 ×")
+	_check(town._mult_label.is_visible_in_tree() and hud[0] == "×%s배" % _x(_power()) and hud[1] == "시간당 +%s" % Fmt.money(_power()) and hud[2].begins_with("속도 ×")
 			and town._mult_label.get_global_rect().position.y >= town._hud.get_global_rect().end.y - 1.0 - roundf(Feel.HUD_LINE_PULL * town.text_scale)   # U53 글꼴 빈 여백만큼 겹침
 			and town._hourly_label.get_global_rect().position.y >= town._mult_label.get_global_rect().end.y - 1.0 - roundf(Feel.HUD_LINE_PULL * town.text_scale)
 			and fs.call(town._mult_label) > fs.call(town._money_label) and fs.call(town._mult_label) < fs.call(town._star_label)
 			and town._mult_label.get_theme_color("font_color") == Feel.COLOR_STAR,
-			"운전 화면 왼쪽 위 %s (기대 '×%s배', '시간당 +%s원', '속도 ×…'), 글 크기 +N %d ×배 %d 돈 %d" % [
+			"운전 화면 왼쪽 위 %s (기대 '×%s배', '시간당 +%s', '속도 ×…'), 글 크기 +N %d ×배 %d 돈 %d" % [
 			hud, _x(_power()), Fmt.money(_power()), fs.call(town._star_label), fs.call(town._mult_label), fs.call(town._money_label)])
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
 	var nxt := roundi(Trip.hourly_net_at(b, s, 0, 4))
-	var want := ["시간당 %s원 → 성공하면 %s원" % [Fmt.money(_power()), Fmt.money(nxt)], "처음보다 " + _pair(_power(), nxt)]
+	var want := ["시간당 %s → 성공하면 %s" % [Fmt.money(_power()), Fmt.money(nxt)], "처음보다 " + _pair(_power(), nxt)]
 	var got := [m.panel.engine._income.text, m.panel.engine.times_label.text]
 	_check(got == want, "정비소 %s (기대 %s)" % [got, want])
 	t.star = 0   # 초반 한 단계 (×1.00 → ×1.04쯤): 2배 미만은 두 자리라 오른 게 보임
@@ -166,7 +166,7 @@ func _text() -> void:
 	t.star = b.max_star
 	await _frames(2)
 	got = [m.panel.engine._income.text, m.panel.engine.times_label.text]
-	want = ["시간당 %s원" % Fmt.money(_power()), "처음보다 ×%s배" % _x(_power())]
+	want = ["시간당 %s" % Fmt.money(_power()), "처음보다 ×%s배" % _x(_power())]
 	_check(got == want, "최고 단계 정비소 %s (기대 %s)" % [got, want])
 	t.star = 3
 	await _drive()
@@ -289,7 +289,7 @@ func _quiet() -> void:
 	var n: int = town.powers_shown.size()
 	await _click_held(town.truck_tabs[1].get_global_rect().get_center())
 	await _frames(3)
-	_check(town.view_truck == 1 and town._mult_label.text == "×%s배" % _x(_power(1)) and town._hourly_label.text == "시간당 +%s원" % Fmt.money(_power(1))
+	_check(town.view_truck == 1 and town._mult_label.text == "×%s배" % _x(_power(1)) and town._hourly_label.text == "시간당 +%s" % Fmt.money(_power(1))
 			and _power(1) != _power(0) and town.powers_shown.size() == n,
 			"2호차 탭: '%s' '%s' (기대 ×%s배, 내 트럭 ×%s배), 팝업 %s" % [town._mult_label.text, town._hourly_label.text, _x(_power(1)), _x(_power(0)), town.powers_shown.slice(n)])
 	await _click_held(town.truck_tabs[0].get_global_rect().get_center())

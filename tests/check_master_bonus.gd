@@ -152,8 +152,8 @@ func _garage() -> void:
 	_check(ml.is_visible_in_tree() and ml.text == "명장 방문 중: " + INLINE_KO and ml.get_line_count() <= 2 and pr.encloses(mr) and sr.encloses(mr),
 			"명장 줄 '%s' %d줄 %s (판 %s, 스크롤 칸 %s)" % [ml.text, ml.get_line_count(), mr, pr, sr])
 	_check(sr.encloses(cr) and sr.encloses(wr), "비용 줄 %s·원래 값 %s가 처음 보이는 칸 %s 밖 (명장 줄에 밀림)" % [cr, wr, sr])
-	_check(e._cost.is_visible_in_tree() and e._cost.text == "비용 %s원" % Fmt.money(cost), "비용 줄 '%s' (기대 할인된 %s)" % [e._cost.text, Fmt.money(cost)])
-	_check(e._cost_was.is_visible_in_tree() and e._cost_was.text == "원래 %s원 · 명장 할인 −20%%" % Fmt.money(base)
+	_check(e._cost.is_visible_in_tree() and e._cost.text == "비용 %s" % Fmt.money(cost), "비용 줄 '%s' (기대 할인된 %s)" % [e._cost.text, Fmt.money(cost)])
+	_check(e._cost_was.is_visible_in_tree() and e._cost_was.text == "원래 %s · 명장 할인 −20%%" % Fmt.money(base)
 			and wr.position.x >= cr.end.x and wr.position.y < cr.end.y and wr.end.y > cr.position.y and pr.encloses(wr),
 			"원래 값 '%s' %s (비용 줄 %s, 판 %s)" % [e._cost_was.text, wr, cr, pr])
 	var c: Dictionary = Enhance.chances_for(b, s, 0)
@@ -178,7 +178,7 @@ func _garage() -> void:
 	m.now_local_override += DAY
 	await _frames(3)
 	var c2: Dictionary = Enhance.chances_for(b, s, 0)
-	_check(Visitor.master_bonuses_on(s, b).is_empty() and not ml.visible and not e._cost_was.visible and e._cost.text == "비용 %s원" % Fmt.money(base)
+	_check(Visitor.master_bonuses_on(s, b).is_empty() and not ml.visible and not e._cost_was.visible and e._cost.text == "비용 %s" % Fmt.money(base)
 			and c2["success"] == b.success[STAR] and e._chances.text == tr("GARAGE_CHANCES") % [Fmt.percent(c2["success"]), Fmt.percent(c2["fail"]), Fmt.percent(c2["destroy"])],
 			"다음 날: 켜진 보너스 %s, 명장 줄 %s, 원래 값 %s, 비용 '%s' (기대 %s), 성공 '%s'" % [Visitor.master_bonuses_on(s, b), ml.visible, e._cost_was.visible, e._cost.text, Fmt.money(base), e._chances.text])
 	m.now_local_override -= DAY

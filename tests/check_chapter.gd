@@ -123,9 +123,9 @@ func _rank_shows(head: String, locked: Array) -> void:
 	var r := sales.size() - 1
 	for row in sales.size() + 1:
 		if row == rank - 1:
-			want.append("%d. 우리 대리점 · 시간당 %s원" % [row + 1, Fmt.money(int(Company.hourly_sales(b, s)))])
+			want.append("%d. 우리 대리점 · 시간당 %s" % [row + 1, Fmt.money(int(Company.hourly_sales(b, s)))])
 		else:
-			want.append("%d. %s · 트럭 %d대 · 시간당 %s원" % [row + 1, tr(names[r]), trucks[r], Fmt.money(int(sales[r]))])
+			want.append("%d. %s · 트럭 %d대 · 시간당 %s" % [row + 1, tr(names[r]), trucks[r], Fmt.money(int(sales[r]))])
 			r -= 1
 	_check(names.size() == sales.size() and not names.is_empty() and rows == want, "순위 줄 %s\n        (기대 %s)" % [rows, want])
 	print("    %s: %s" % [head, rows])

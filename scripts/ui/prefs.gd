@@ -1,7 +1,8 @@
 ## v8b 설정 한 곳: 설정 파일(ScreenMode.settings_path)의 [ui] 값을 읽고 쓰고, 기본값·틀린 값을 맡는다.
 ## (v10a: 띠 [strip] 값은 띠 모드와 같이 지움. 작은 창 크기·자리는 ScreenMode [small])
 ## 다른 화면 코드는 Prefs.get_value / set_value / reset만 부른다 (ConfigFile을 직접 열지 않는다).
-## 켤 때(main._ready) read_file()로 한 번 읽어 들고 있다 (Fmt.money가 매 프레임 여러 번 읽어서).
+## 켤 때(main._ready) read_file()로 한 번 읽어 들고 있다 (화면이 매 프레임 여러 번 읽어서).
+## v11 U58: 숫자 표기(ui/number_style, 만·억 / K·M)는 지움 (돈은 언어와 상관없이 달러). 옛 설정 파일에 남은 값은 안 읽음
 ## 큰 화면 방식([screen] full_style)은 그대로 ScreenMode, 급송 전화는 게임 저장(state.rush_enabled).
 extends RefCounted
 
@@ -10,7 +11,6 @@ const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 ## "묶음/이름" → 기본값 (기본값이면 지금과 똑같이 보이고 동작함)
 const DEFAULTS := {
 	"ui/locale": "",             ## "" = 안 골랐음 → PC 언어 (한국어가 아니면 English)
-	"ui/number_style": "auto",   ## auto = 언어 따라, ko = 만·억, en = K·M (그 언어 번역의 돈 단위를 씀)
 	"ui/notices": true,          ## 끄면 알림 글이 안 뜸 (아이콘·"+돈"은 그대로)
 	"ui/reduce_motion": false,   ## v10d 움직임 줄이기: 켜면 속도 단계 효과·흔들림·번쩍임 끔, 길 흐름 1배 (UI_PLAN 9.2)
 	"ui/guide": true,            ## v11 U19 처음 10분 안내 (끄면 안 가리킴)
@@ -20,7 +20,6 @@ const DEFAULTS := {
 ## 고를 수 있는 값. 여기 없는 값(손으로 고친 파일)은 기본값으로 읽는다
 const CHOICES := {
 	"ui/locale": ["ko", "en"],
-	"ui/number_style": ["auto", "ko", "en"],
 	"ui/notices": [true, false],
 	"ui/reduce_motion": [true, false],
 	"ui/guide": [true, false],

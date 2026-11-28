@@ -941,7 +941,7 @@ func _reroll_same() -> void:
 		b_seq.append(t.part("cargo_box")["pending"].duplicate(true))
 	var bb := [money0 - s.money, t.part("cargo_box")["counters"].duplicate()]
 	_check(a == bb and a_seq == b_seq and a_seq.size() == 10, "돈·천장 카운터: 안 고름 %s / 왼쪽 고름 %s, 새 결과 10개 같음 %s" % [a, bb, a_seq == b_seq])
-	print("    11번 돌리기: 쓴 돈 %s원, 천장 카운터 %s (안 고름 = 왼쪽 고름)" % [a[0], a[1]])
+	print("    11번 돌리기: 쓴 돈 %s, 천장 카운터 %s (안 고름 = 왼쪽 고름)" % [a[0], a[1]])
 	_cube_done()
 
 
@@ -1114,7 +1114,7 @@ func _garage_intro() -> void:
 	var cost := Economy.enhance_cost(b, 0, s)
 	var want := {
 		"SHOP_INTRO_GARAGE_4": "다만 +%d부터는 엔진이 퍼질 수 있어. 퍼지면 +%d로 내려가." % [first, b.broken_drop_to],
-		"SHOP_INTRO_GARAGE_6": "첫 강화는 %s원이야. 돈이 모이면 다시 와. 그동안 마을 구경이나 해." % Fmt.money(cost),
+		"SHOP_INTRO_GARAGE_6": "첫 강화는 %s야. 돈이 모이면 다시 와. 그동안 마을 구경이나 해." % Fmt.money(cost),
 	}
 	var steps_ok := true
 	var bad := []
@@ -1144,7 +1144,7 @@ func _garage_intro() -> void:
 	for i in Shop.GARAGE_INTRO.size() - 1:
 		_key(KEY_ENTER)
 		await _frames(1)
-	var ready_text := "첫 강화는 %s원이야. 지금 바로 해 볼래?" % Fmt.money(cost)
+	var ready_text := "첫 강화는 %s야. 지금 바로 해 볼래?" % Fmt.money(cost)
 	_check(p._talk_key == "SHOP_INTRO_GARAGE_6" and p._talk.text == ready_text, "돈이 있을 때 6번째 '%s' (기대 '%s')" % [p._talk.text, ready_text])
 	await Walk.skip_talk(self, m)
 	_click(p.replay_button.get_global_rect().get_center())

@@ -169,7 +169,7 @@ func _long_stops(b: Balance) -> void:
 	var parcels: int = m.parcels_total - parcels0
 	_report(city_ok and done and Trip.route_id(s, 0) == "long" and stops < n and entries.size() == stops and mine_ok and parcels == n
 			and s.money - money0 == shown,
-			"③ %s / 장거리 바퀴: 실은 %d건 → '+돈' %d개 = Trip.stops %d (한 곳 %d개), 전부 내 트럭 %s, 배송 %d건, '+돈'·팁 합 %s원 = 늘어난 돈 %s원" % [
+			"③ %s / 장거리 바퀴: 실은 %d건 → '+돈' %d개 = Trip.stops %d (한 곳 %d개), 전부 내 트럭 %s, 배송 %d건, '+돈'·팁 합 %s = 늘어난 돈 %s" % [
 			city_text, n, entries.size(), stops, b.routes["long"]["boxes_per_stop"], mine_ok, parcels, Fmt.money(shown), Fmt.money(s.money - money0)])
 	await _close(m)
 

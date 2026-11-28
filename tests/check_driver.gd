@@ -88,7 +88,7 @@ func _run() -> void:
 			and d._xp.text == "경험치 %d / %d" % [xp3, need3] and d._points.text.contains("포인트 2")
 			and d._quest_head.text == "다음 할 일 · 끝낸 것 1/%d" % Quest.count(b) and d._quest_name.text == "배송 20건"
 			and d._quest_desc.text == Fmt.quest_desc("parcels_20") and d._quest_desc.visible
-			and d._quest_progress.text == "진행 3/20 · 보상 +%s원 · 경험치 +%d" % [Fmt.money(q["money"]), q["xp"]],
+			and d._quest_progress.text == "진행 3/20 · 보상 +%s · 경험치 +%d" % [Fmt.money(q["money"]), q["xp"]],
 			"② [%s] 화면: '%s', 막대 %d/%d, '%s', '%s', '%s' / '%s' / '%s' / '%s'" % [
 			p._tab_name.text, d._level.text, d._xp_bar.value, d._xp_bar.max_value, d._xp.text, d._points.text,
 			d._quest_head.text, d._quest_name.text, d._quest_desc.text, d._quest_progress.text])
@@ -106,13 +106,13 @@ func _run() -> void:
 	_click(w_btn.get_global_rect().get_center())
 	var money_ok: bool = m.state.money == 5000 + wq["money"] and m.state.warehouse_level == 2
 	var saved_lv = _saved_state(b)
-	var want3 := "할 일 끝! 창고 확장  +%s원 · 경험치 +%d\nLv.4! 포인트 +1" % [Fmt.money(wq["money"]), wq["xp"]]
+	var want3 := "할 일 끝! 창고 확장  +%s · 경험치 +%d\nLv.4! 포인트 +1" % [Fmt.money(wq["money"]), wq["xp"]]
 	var shown3 := await _until(func(): return town.notices_shown.has(want3), 6.0)
 	await _frames(2)
 	var next3 := Fmt.quest_name(b.quests[_qi(b, "warehouse_2") + 1]["id"])   # 다음 할 일 (v11 C20에서 순서가 바뀌어 json 순서대로)
 	_report(money_ok and shown3 and town._notice.visible and town._notice.text == want3
 			and d._quest_name.text == next3 and town._quest_label.text.begins_with("다음 할 일: " + next3),
-			"③ 창고 확장 [올리기] → 돈 %s원 (가격 −%s, 보상 +%s), 알림 '%s', 다음 할 일 '%s' / 운전 화면 줄 '%s'" % [
+			"③ 창고 확장 [올리기] → 돈 %s (가격 −%s, 보상 +%s), 알림 '%s', 다음 할 일 '%s' / 운전 화면 줄 '%s'" % [
 			Fmt.money(m.state.money), Fmt.money(w_price), Fmt.money(wq["money"]), town._notice.text.replace("\n", " / "),
 			d._quest_name.text, town._quest_label.text])
 
@@ -122,7 +122,7 @@ func _run() -> void:
 	m.state.quest_index = _qi(b, "level_20")
 	var lq := Quest.current(b, m.state)
 	var points50: int = b.driver_points_per_level + b.driver_bonus_points_every_10
-	var want4 := "할 일 끝! 기사 Lv.20  +%s원 · 경험치 +%d\nLv.50! 포인트 +%d\nLv.50 만렙! 이제 경험치는 회사 평판으로" % [
+	var want4 := "할 일 끝! 기사 Lv.20  +%s · 경험치 +%d\nLv.50! 포인트 +%d\nLv.50 만렙! 이제 경험치는 회사 평판으로" % [
 			Fmt.money(lq["money"]), lq["xp"], points50]
 	var shown4 := await _until(func(): return town._notice.visible and town._notice.text == want4, 8.0)
 	_report(shown3 and shown4 and d._level.text == "기사 Lv.50 (만렙)" and d._xp_bar.value == d._xp_bar.max_value
@@ -136,7 +136,7 @@ func _run() -> void:
 	var p2 := Depot.price(b, m.state, "warehouse")
 	m.state.money = p2 - 1234
 	await _frames(2)
-	var short_ok: bool = w_btn.disabled and d._waits["warehouse"].visible and d._waits["warehouse"].text.begins_with("1,234원 모자람")
+	var short_ok: bool = w_btn.disabled and d._waits["warehouse"].visible and d._waits["warehouse"].text.begins_with("$1.23 모자람")
 	var short_text: String = d._waits["warehouse"].text
 	_click(w_btn.get_global_rect().get_center())
 	short_ok = short_ok and m.state.money == p2 - 1234 and m.state.warehouse_level == 2
@@ -155,14 +155,14 @@ func _run() -> void:
 		var price := Depot.price(b, m.state, "night")
 		var lv: int = m.state.night_level
 		var before := _night_value_text(b, lv)
-		night_ok = night_ok and d._values["night"].text == before and n_btn.text == "올리기 (%s원)" % Fmt.money(price)
+		night_ok = night_ok and d._values["night"].text == before and n_btn.text == "올리기 (%s)" % Fmt.money(price)
 		m.state.money = price
 		await _frames(2)
 		_click(n_btn.get_global_rect().get_center())
 		night_ok = night_ok and m.state.money == 0 and m.state.night_level == lv + 1
 		night_steps.append("%s → Lv.%d" % [before, m.state.night_level])
 		await _frames(2)
-	_report(w2_value == "꺼둔 동안 쌓이는 시간 6시간 → 8시간" and w2_button == "올리기 (%s원)" % Fmt.money(p2) and short_ok and bought_ok
+	_report(w2_value == "꺼둔 동안 쌓이는 시간 6시간 → 8시간" and w2_button == "올리기 (%s)" % Fmt.money(p2) and short_ok and bought_ok
 			and not w_btn.visible and w3_value == "꺼둔 동안 쌓이는 시간 8시간 · 다음(12시간)은 대리점부터"
 			and night_ok and not n_btn.visible and d._values["night"].text == "꺼둔 동안 버는 비율 %s (최고 단계)" % Fmt.percent(Depot.value_at(b, "night", Depot.top_level(b, "night"))),
 			"⑤ 창고 '%s' [%s], 돈 1,234원 모자라면 꺼짐 '%s', 사면 돈 −가격·Lv.3 → '%s', 야간팀 %s → '%s'" % [
@@ -277,16 +277,16 @@ func _check_return(b: Balance) -> void:
 		var this_ok: bool
 		match c["name"]:
 			"3시간":
-				this_ok = m.popup.visible and fits and not r["full"] and main_text == "자리 비운 3시간 동안 +%s원" % Fmt.money(r["money"]) \
+				this_ok = m.popup.visible and fits and not r["full"] and main_text == "자리 비운 3시간 동안 +%s" % Fmt.money(r["money"]) \
 						and note == "배송 %d건 · 스페어 엔진 +%d개\n꺼둔 동안은 %s만, 최대 %s시간치까지 쌓입니다." % [r["parcels"], r["spares"], rate, Fmt.num(cap)] \
 						and m.state.money == 1000 + r["money"] and r["money"] > 0
 			"20시간":
-				this_ok = m.popup.visible and fits and r["full"] and r["hours"] == cap and main_text == "자리 비운 20시간 동안 +%s원" % Fmt.money(r["money"]) \
+				this_ok = m.popup.visible and fits and r["full"] and r["hours"] == cap and main_text == "자리 비운 20시간 동안 +%s" % Fmt.money(r["money"]) \
 						and note.ends_with("창고가 꽉 참: %s시간치까지만 쌓였어요 (꺼둔 동안은 %s만)" % [Fmt.num(cap), rate])
 			"179초":
 				this_ok = not m.popup.visible and r["ignored"] and m.state.money == 1000
 			_:
-				this_ok = m.popup.visible and fits and main_text == "자리 비운 동안 +0원" and note.contains("시계") and m.state.money == 1000
+				this_ok = m.popup.visible and fits and main_text == "자리 비운 동안 +$0" and note.contains("시계") and m.state.money == 1000
 		ok = ok and this_ok
 		lines.append("%s: %s" % [c["name"], ("'%s' / '%s'" % [main_text, note.replace("\n", " / ")]) if m.popup.visible else "창 없음, 돈 그대로"])
 		await _close(m)

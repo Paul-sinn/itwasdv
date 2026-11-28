@@ -2,7 +2,7 @@
 ## U1: ① [설정] 묶음(v10d: 작은 창·큰 화면·그 밖)과 버튼 전부가 ko·en 큰 화면 5가지 크기(3배 이상)에서 캔버스 안, [닫기]로 닫힘
 ##     ② [설정] 언어를 누르면 열려 있는 화면(설정 창, 운전 화면 글자, 튜닝숍, 이미 한 번 연 물류센터 [능력치]·[기록])이
 ##        그 자리에서 새 언어 (한글·키 없음), 다시 켜도 유지, 다시 한국어로
-##     ③ 숫자 표기 3가지 × 언어 2가지: 언어 따라 / 만·억 / K·M ("1.2만" / "12K"), 다시 켜도 유지
+##     ③ (v11 U58) 숫자 표기 줄 없음: 돈은 언어와 상관없이 달러 ("$12"), 옛 설정 파일의 숫자 표기 값은 안 읽음
 ##     ④ 알림 끄기: 물류센터 업그레이드 알림 글이 안 뜸, 급송 전화 아이콘·"+금액"은 뜸, 다시 켜도 꺼짐
 ##     ⑧ 틀린 설정값(손으로 고친 파일) → 기본값, 맞는 값은 그대로 읽힘 (큰 화면 방식 같은 다른 값도)
 ##     ⑨ [기본값으로]: 설정 파일의 [ui] 값이 지워지고 기본값이 눌린 모양, 언어 = PC 언어, 큰 화면 = 창 모드,
@@ -102,7 +102,7 @@ func _fit() -> void:
 		await _frames(2)
 		var texts := _visible_texts(st)
 		var heads := ["SETTINGS_GROUP_SMALL", "SETTINGS_GROUP_BIG", "SETTINGS_GROUP_OTHER"].map(func(k): return tr(k))
-		var rows := ["SETTINGS_SMALL_SIZE", "SETTINGS_SMALL_ON_TOP", "SETTINGS_SCREEN", "SETTINGS_WINDOW_SIZE", "SETTINGS_LANGUAGE", "SETTINGS_NUMBERS",
+		var rows := ["SETTINGS_SMALL_SIZE", "SETTINGS_SMALL_ON_TOP", "SETTINGS_SCREEN", "SETTINGS_WINDOW_SIZE", "SETTINGS_LANGUAGE",
 				"SETTINGS_NOTICES", "SETTINGS_RUSH", "SETTINGS_REDUCE_MOTION"].map(func(k): return tr(k))
 		var all_there: bool = (heads + rows + [tr("SETTINGS_DEFAULTS"), tr("SETTINGS_CLOSE")]).all(func(t): return texts.has(t))
 		var odd := texts.filter(func(t): return _untranslated(t, loc == "en"))
@@ -142,7 +142,7 @@ func _language() -> void:
 	var corner := [m.town._star_label.text, m.town._money_label.text, m.town._level_label.text, m.town._quest_label.text]
 	var shop := _visible_texts(p)
 	var now_ok: bool = TranslationServer.get_locale() == "en" and st.visible and st.pref_buttons["ui/locale"]["en"].button_pressed \
-			and st.close_button.text == "Close" and m.settings_button.text == "Settings" and m.town._money_label.text == "₩12K" \
+			and st.close_button.text == "Close" and m.settings_button.text == "Settings" and m.town._money_label.text == "$12" \
 			and p.tab_buttons["enhance"].text != ko_shop and p.tab_buttons["enhance"].text == tr("SHOP_TAB_ENHANCE")
 	var bad := (set_texts + corner + shop).filter(func(t): return _untranslated(t, true))
 	_report(ko_built and now_ok and bad.is_empty() and set_texts.size() > 20 and shop.size() > 8,
@@ -170,7 +170,7 @@ func _language() -> void:
 	m = await _launch()
 	m.state.money = 12000
 	await _frames(2)
-	var kept: bool = TranslationServer.get_locale() == "en" and Prefs.get_value("ui/locale") == "en" and m.town._money_label.text == "₩12K" \
+	var kept: bool = TranslationServer.get_locale() == "en" and Prefs.get_value("ui/locale") == "en" and m.town._money_label.text == "$12" \
 			and _hangul.search(m.town._quest_label.text) == null
 	await _go_full(m)
 	_click(m.settings_button.get_global_rect().get_center())
@@ -178,10 +178,10 @@ func _language() -> void:
 	kept = kept and m.settings_button.text == "Settings" and m.settings.pref_buttons["ui/locale"]["en"].button_pressed
 	_click(m.settings.pref_buttons["ui/locale"]["ko"].get_global_rect().get_center())
 	await _frames(2)
-	var back: bool = TranslationServer.get_locale() == "ko" and m.settings_button.text == "설정" and m.town._money_label.text == "1.2만원" \
+	var back: bool = TranslationServer.get_locale() == "ko" and m.settings_button.text == "설정" and m.town._money_label.text == "$12" \
 			and m.settings.close_button.text == "닫기" and m.panel.tab_buttons["enhance"].text == ko_shop
 	_report(kept and back, "② 다시 켜도 영어 (구석 '%s'), [%s] → 다시 한국어 ('%s', 정비소 탭 '%s')" % [
-			"₩12K" if kept else "?", m.settings.pref_buttons["ui/locale"]["ko"].text, m.settings_button.text, m.panel.tab_buttons["enhance"].text])
+			"$12" if kept else "?", m.settings.pref_buttons["ui/locale"]["ko"].text, m.settings_button.text, m.panel.tab_buttons["enhance"].text])
 	await _close(m)
 
 
@@ -190,36 +190,25 @@ func _language() -> void:
 func _numbers() -> void:
 	TranslationServer.set_locale("ko")
 	_clean()
+	ScreenMode.save_value("ui", "number_style", "ko")   # 준비: 옛 설정 파일에 남은 숫자 표기 (만·억) → 안 읽음
 	var m := await _launch()
 	m.state.money = 12000
 	await _go_full(m)
 	_click(m.settings_button.get_global_rect().get_center())
 	await _frames(2)
 	var st = m.settings
-	var want := {
-		"ko": { "auto": "1.2만원", "ko": "1.2만원", "en": "12K원" },
-		"en": { "auto": "₩12K", "ko": "₩1.2만", "en": "₩12K" },
-	}
 	var got := []
-	var ok: bool = st.pref_buttons["ui/number_style"]["auto"].button_pressed
-	for loc: String in want:
+	for loc: String in ["ko", "en"]:
 		_click(st.pref_buttons["ui/locale"][loc].get_global_rect().get_center())
 		await _frames(2)
-		for style: String in want[loc]:
-			_click(st.pref_buttons["ui/number_style"][style].get_global_rect().get_center())
-			await _frames(2)
-			var text: String = m.town._money_label.text
-			got.append("%s/%s '%s'" % [loc, st.pref_buttons["ui/number_style"][style].text, text])
-			ok = ok and text == want[loc][style] and Prefs.get_value("ui/number_style") == style and st.pref_buttons["ui/number_style"][style].button_pressed
+		got.append(m.town._money_label.text)
+	var texts := _visible_texts(st)
+	var no_row: bool = not st.pref_buttons.has("ui/number_style") and not Prefs.DEFAULTS.has("ui/number_style") and not _csv_keys.has("SETTINGS_NUMBERS") \
+			and not texts.has("숫자 표기") and not texts.has("Numbers")
 	_click(st.pref_buttons["ui/locale"]["ko"].get_global_rect().get_center())
-	_click(st.pref_buttons["ui/number_style"]["en"].get_global_rect().get_center())
 	await _frames(2)
-	await _close(m)
-	m = await _launch()
-	m.state.money = 12000
-	await _frames(2)
-	var kept: bool = m.town._money_label.text == "12K원" and Fmt.money(340000000) == "340M"
-	_report(ok and kept, "③ 숫자 표기 언어 2 × 3가지 %s, 다시 켜도 K·M ('%s')" % [got, m.town._money_label.text])
+	_report(got == ["$12", "$12"] and no_row and Fmt.money(340000000) == "$340K",
+			"③ (U58) 돈은 언어와 상관없이 달러 %s, 숫자 표기 줄·키 없음 %s (옛 설정 파일 값도 안 읽음)" % [got, no_row])
 	await _close(m)
 
 
@@ -306,7 +295,7 @@ func _bad_values() -> void:
 	_clean()
 	var cfg := ConfigFile.new()
 	cfg.set_value("screen", "full_style", "fullscreen")   # 다른 값은 그대로 읽혀야 함 (기본값이 창 모드라 전체 화면으로)
-	var bad := { "ui/locale": "fr", "ui/number_style": "xyz", "ui/notices": "yes" }
+	var bad := { "ui/locale": "fr", "ui/notices": "yes" }
 	for key: String in bad:
 		cfg.set_value(key.get_slice("/", 0), key.get_slice("/", 1), bad[key])
 	cfg.save(TEST_SETTINGS)
@@ -315,17 +304,17 @@ func _bad_values() -> void:
 	for key: String in Prefs.DEFAULTS:
 		if Prefs.get_value(key) != Prefs.DEFAULTS[key] or typeof(Prefs.get_value(key)) != typeof(Prefs.DEFAULTS[key]):
 			wrong.append("%s=%s" % [key, Prefs.get_value(key)])
-	var refused: bool = not Prefs.set_value("ui/number_style", "jp") and not Prefs.set_value("ui/locale", "ja") and Prefs.get_value("ui/number_style") == "auto"
+	var refused: bool = not Prefs.set_value("ui/notices", "yes") and not Prefs.set_value("ui/locale", "ja") and Prefs.get_value("ui/notices") == true
 	TranslationServer.set_locale("ko")
 	var m := await _launch()
 	m.state.money = 12000
 	await _frames(2)
-	var game_ok: bool = TranslationServer.get_locale() == "ko" and m.town._money_label.text == "1.2만원" and m.screen.full_style == ScreenMode.FullStyle.FULLSCREEN
+	var game_ok: bool = TranslationServer.get_locale() == "ko" and m.town._money_label.text == "$12" and m.screen.full_style == ScreenMode.FullStyle.FULLSCREEN
 	await _close(m)
 
 	# 맞는 값은 그대로
 	_clean()
-	var good := { "ui/locale": "en", "ui/number_style": "ko", "ui/notices": false }
+	var good := { "ui/locale": "en", "ui/notices": false }
 	for key: String in good:
 		Prefs.set_value(key, good[key])
 	Prefs.read_file()
@@ -351,7 +340,7 @@ func _defaults() -> void:
 	_click(m.settings_button.get_global_rect().get_center())
 	await _frames(2)
 	var st = m.settings
-	var picks := [["ui/locale", "en"], ["ui/number_style", "en"], ["ui/notices", false]]
+	var picks := [["ui/locale", "en"], ["ui/notices", false]]
 	for pk: Array in picks:
 		_click(st.pref_buttons[pk[0]][pk[1]].get_global_rect().get_center())
 		await _frames(2)

@@ -21,11 +21,10 @@ signal big_scale_picked(k: int)     ## 큰 화면 창 크기 배수
 signal logo_pressed                 ## v11 U55 회사 로고 [바꾸기] → main이 고르는 창
 
 ## 그 밖 묶음 Prefs 줄 [이름 번역 키, Prefs 키] (급송 전화 줄 앞). 값 버튼은 Prefs.CHOICES 순서
-const OTHER_ROWS := [["SETTINGS_LANGUAGE", "ui/locale"], ["SETTINGS_NUMBERS", "ui/number_style"], ["SETTINGS_NOTICES", "ui/notices"]]
+const OTHER_ROWS := [["SETTINGS_LANGUAGE", "ui/locale"], ["SETTINGS_NOTICES", "ui/notices"]]   ## v11 U58 숫자 표기 줄 지움 (돈은 늘 달러)
 ## 값 버튼 글 번역 키 (켜기/끄기는 _value_text가 만듦)
 const VALUE_KEYS := {
 	"ui/locale": { "ko": "SETTINGS_LOCALE_KO", "en": "SETTINGS_LOCALE_EN" },
-	"ui/number_style": { "auto": "SETTINGS_NUMBERS_AUTO", "ko": "SETTINGS_NUMBERS_KO", "en": "SETTINGS_NUMBERS_EN" },
 }
 
 var fullscreen_button: Button

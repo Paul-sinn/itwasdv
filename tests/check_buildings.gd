@@ -154,7 +154,7 @@ func _run() -> void:
 	await Walk.open_tab(self, m, "car_center", "store")
 	var price := Economy.spare_price(b)
 	var car_ok: bool = p.engine._car_spares.is_visible_in_tree() and p.engine._car_spares.text == "스페어 엔진 2개" \
-			and p.engine._spare_button.is_visible_in_tree() and p.engine._spare_button.text == "스페어 엔진 사기 (%s원)" % Fmt.money(price) \
+			and p.engine._spare_button.is_visible_in_tree() and p.engine._spare_button.text == "스페어 엔진 사기 (%s)" % Fmt.money(price) \
 			and p.engine._car_note.text.begins_with("+")
 	_report(tuning_ok and depot_ok and car_ok,
 			"⑦ 정비소 [%s] [%s], 튜닝숍 부품 탭 [%s], 물류센터 '%s' · '%s' · '%s' · '%s', [상점] '%s' [%s] '%s'" % [
@@ -170,12 +170,12 @@ func _run() -> void:
 	await _frames(2)
 	m.state.money = price - 1234
 	await _frames(2)
-	var short_ok: bool = p.engine._spare_button.disabled and p.engine._car_wait.visible and p.engine._car_wait.text.begins_with("1,234원 모자람")
+	var short_ok: bool = p.engine._spare_button.disabled and p.engine._car_wait.visible and p.engine._car_wait.text.begins_with("$1.23 모자람")
 	var short_text: String = p.engine._car_wait.text
 	_click(p.engine._spare_button.get_global_rect().get_center())
 	short_ok = short_ok and m.state.money == price - 1234 and m.state.spares == 3
 	_report(bought_ok and saved != null and saved.spares == 3 and p.engine._car_result.text.contains("3") and short_ok,
-			"⑧ [상점] [사기] → 돈 −%s원, 스페어 2 → 3개, 저장 파일 %s개, '%s' / 모자라면 꺼짐 '%s'" % [
+			"⑧ [상점] [사기] → 돈 −%s, 스페어 2 → 3개, 저장 파일 %s개, '%s' / 모자라면 꺼짐 '%s'" % [
 			Fmt.money(price), saved.spares if saved != null else -1, p.engine._car_result.text, short_text])
 
 	# ⑨ +18 스페어 0개: [강화]에 이유 글 + [상점으로] → [상점]

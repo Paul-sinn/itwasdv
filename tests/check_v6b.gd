@@ -190,12 +190,12 @@ func _run() -> void:
 	await _frames(2)
 	var line0: String = d._weekly.text
 	var reward := Weekly.reward_money(b, m.state)   # 지금 받으면 (하루치 내 돈. 단계가 그대로라 달성 때도 같음)
-	var want0 := "이번 주 12,340 / %s건 → 지금 %s원 + 경험치 %s" % [Fmt.count(Weekly.target(b)), Fmt.money(reward), Fmt.count(b.weekly_xp)]
+	var want0 := "이번 주 12,340 / %s건 → 지금 %s + 경험치 %s" % [Fmt.count(Weekly.target(b)), Fmt.money(reward), Fmt.count(b.weekly_xp)]
 	m.state.weekly_parcels = Weekly.target(b) - 1   # 준비: 한 건 남음
 	Engine.time_scale = Feel.CHEAT_TIME_SCALE
 	await _until(func(): return Weekly.is_done(m.state), 30.0)
 	Engine.time_scale = 0.0
-	var want_notice := "주간 배송 목표 달성! +%s원 · 경험치 +%s" % [Fmt.money(reward), Fmt.count(b.weekly_xp)]
+	var want_notice := "주간 배송 목표 달성! +%s · 경험치 +%s" % [Fmt.money(reward), Fmt.count(b.weekly_xp)]
 	await _until(func(): return town.notices_shown.any(func(x): return String(x).begins_with(want_notice)), 3.0)
 	await _frames(2)
 	var line1: String = d._weekly.text
@@ -440,7 +440,7 @@ func _u2(b: Balance) -> void:
 	await _frames(2)
 	var line: String = p.engine._master_line.text
 	var c: Dictionary = Enhance.chances_for(b, m.state, 0)
-	var visit_ok: bool = p.engine._cost.text == "비용 %s원" % Fmt.money(cost) and not p.engine._insure.visible and p.engine._danger.text.begins_with("퍼질 확률") \
+	var visit_ok: bool = p.engine._cost.text == "비용 %s" % Fmt.money(cost) and not p.engine._insure.visible and p.engine._danger.text.begins_with("퍼질 확률") \
 			and p.engine._chances.text == tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])] \
 			and c["destroy"] > 0.0 and not p.engine._enhance_button.disabled and Enhance.insure_fee(m.state, b, 0) == 0
 	var fail_from: float = c["success"] + c["destroy"]
@@ -449,7 +449,7 @@ func _u2(b: Balance) -> void:
 	await _press_enhance(m)
 	var paid: int = money0 - m.state.money
 	_report(line == "명장 방문 중: " + Fmt.master_lines(b.master_bonuses, on, true) and visit_ok and paid == cost and t.star == 18,
-			"④ 방문 중 '%s', 보험료 줄 없음 · '%s' · '%s', [강화] 빠진 돈 %s원 = 비용 (명장 날엔 보험 없음)" % [
+			"④ 방문 중 '%s', 보험료 줄 없음 · '%s' · '%s', [강화] 빠진 돈 %s = 비용 (명장 날엔 보험 없음)" % [
 			line, p.engine._cost.text, p.engine._danger.text, Fmt.money(paid)])
 
 	# ⑦ 목요일(방문 중, v11 C32 셋 다라 "한 단계 더"도 켜짐) + 성공하고 한 번 더 뜨는 씨앗 → "+2!  +18 → +20"

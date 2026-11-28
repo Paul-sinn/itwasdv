@@ -61,6 +61,8 @@
 ## --logo (v11 U55): 새 게임 큰 화면 → "우리 회사 로고를 고르세요" 창 (main.logo_ask = 1) → LOGO_PICK_A초·LOGO_PICK_B초에 로고를 바꿔 고름 (미리보기 트럭) →
 ##   LOGO_GO초 [이걸로 시작] → 운전 화면 우리 트럭 옆면 = 고른 로고 → LOGO_RIVAL초 시골 라이벌 트럭 (다른 로고)이 지나감 →
 ##   LOGO_HELPER초 보조 트럭 (뒤집은 그림 + 우리 로고, U57 짐칸 가운데 보기용. 시골이라 원래는 없음). 버튼은 pressed 신호로
+## --dollar (v11 U58): 대리점(주택가) 큰 운전 화면 (왼쪽 위 판 돈·시간당·다음 강화 $, "+$" 배송) → DOLLAR_GARAGE초 정비소 [강화] (비용·시간당 줄)
+##   → DOLLAR_RANK초 사무실 [순위] → DOLLAR_DRIVE초 [뒤로] ×2 운전 화면 → DOLLAR_FOLD초 판 접기 (한 줄 알약). 12초 권장
 ## --scale=N (v11 U57): 큰 화면 창 배수 (기본 BIG_SCALE 2 = 960×540, 3 = 1440×810: 트럭·로고를 크게)
 ## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook·--aura·--pass·--fold·--logo는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
@@ -147,6 +149,10 @@ const LOGO_PICK_B := 2.2         ## --logo: 다른 로고로 바꾸는 초
 const LOGO_GO := 3.5             ## --logo: [이걸로 시작]
 const LOGO_RIVAL := 4.5          ## --logo: 시골 라이벌 트럭을 내보내는 초
 const LOGO_HELPER := 7.0         ## --logo: 보조 트럭을 내보내는 초 (U57)
+const DOLLAR_GARAGE := 3.0       ## --dollar: 정비소 [강화]를 여는 초 (U58)
+const DOLLAR_RANK := 6.0         ## --dollar: 사무실 [순위]
+const DOLLAR_DRIVE := 9.0        ## --dollar: [뒤로] ×2 운전 화면
+const DOLLAR_FOLD := 10.5        ## --dollar: 왼쪽 위 판 접기
 const LOGO_CHOICES := [12, 5]    ## --logo: 차례로 누를 로고 (펭귄 → 별똥별)
 const HOLD_FRAMES := 6           ## --map: 사람 클릭처럼 마우스를 옮긴 뒤 누르고 이만큼 프레임 뒤에 뗌 (U32: 누름·뗌이 한 프레임이면 못 잡는 버그가 있었음)
 const Box = preload("res://scripts/core/box.gd")
@@ -180,6 +186,7 @@ var proto := 0       ## U37: 프로토타입 부품 수
 var aura := false    ## v11 U46: 구간마다 트럭 겉모습
 var pass_show := false   ## v11 U48: 라이벌 트럭 추월
 var fold := false        ## v11 U53: 왼쪽 위 판 접기·펼치기
+var dollar := false      ## v11 U58: 달러 글자 (운전 화면 → 정비소 → 순위표)
 var master := false      ## v11 U54: --garage를 명장 강화비 할인 날로
 var logo := false        ## v11 U55: 새 게임 로고 고르기
 var hook := false    ## U39·U40: 다음 강화 줄 → 정비소 → 성공 → 운전 화면 트럭 위 글자
@@ -248,6 +255,8 @@ func _initialize() -> void:
 			pass_show = true
 		elif a == "--fold":
 			fold = true
+		elif a == "--dollar":
+			dollar = true
 		elif a == "--master":
 			master = true
 		elif a == "--logo":
@@ -258,7 +267,7 @@ func _initialize() -> void:
 	if out_dir == "" or not mode in ["big", "small"] or big_scale < 1 or seconds <= 0.0 or every <= 0.0 or speed < 0 or not Feel.SIDE_ROUTE_VILLAGES.has(route) or village < 0 or not _job_ok() \
 			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)) \
 			or not minigame in ["", "load", "route", "scratch"] or (minigame != "" and (garage or depot)) \
-			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) + int(box) + int(map) + int(hook) + int(aura) + int(pass_show) + int(fold) + int(logo) > 1 or (master and not garage) or (logo and (garage or depot)) or ((ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold) and (garage or depot)):
+			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) + int(box) + int(map) + int(hook) + int(aura) + int(pass_show) + int(fold) + int(logo) + int(dollar) > 1 or (master and not garage) or (logo and (garage or depot)) or ((ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or dollar) and (garage or depot)):
 		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --job=highway|coast|desert|snow (--route=long만) --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch --ending --guide --tuning --persona --box --map (--depot·--fuel은 --gap·--garage와, --minigame·--ending·--guide·--tuning·--persona·--box·--map은 서로·--garage·--depot·--fuel과 같이 못 씀)")
 		quit(1)
 		return
@@ -362,7 +371,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(big_scale)
 		m.screen.enter_full()
@@ -400,7 +409,13 @@ func _run() -> void:
 		where += ", %.1f초 판 접기 → %.1f초 한 단계 오름 (×배 팝업) → %.1f초 판 펼치기" % [FOLD_CLOSE, FOLD_UP, FOLD_OPEN]
 	if logo:
 		where += ", 로고 고르는 창 → %.1f초·%.1f초 로고 %s → %.1f초 [이걸로 시작] → %.1f초 시골 라이벌 트럭" % [LOGO_PICK_A, LOGO_PICK_B, LOGO_CHOICES, LOGO_GO, LOGO_RIVAL]
-	if aura or pass_show or garage or fold or logo:   # 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
+	if dollar:   # 대리점 (사무실 [순위]), 돈 = 다음 강화 비용의 HOOK_START배 ("다음 강화 $…" 줄 + 막대)
+		s.money += Company.agency_price(b)
+		Company.found(b, s)
+		s.spares = maxi(s.spares, 1)   # +15 위면 "스페어 필요" 대신 비용이 보이게
+		s.money = roundi((Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0)) * HOOK_START)
+		where += ", 대리점 운전 화면 → %.1f초 정비소 [강화] → %.1f초 사무실 [순위] → %.1f초 운전 화면 → %.1f초 판 접기" % [DOLLAR_GARAGE, DOLLAR_RANK, DOLLAR_DRIVE, DOLLAR_FOLD]
+	if aura or pass_show or garage or fold or logo or dollar:   # 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
 		Prefs.set_value("ui/guide", false)
 	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)
 		where += ", 대리점 + 보조 트럭 +최고, 내 트럭 꼴찌 → %.1f초 한 단계 (순위 오름) → %.1f초 강화 성공 글 (녹화 중 마우스를 창 위에 두지 말 것)" % [PASS_UP, PASS_SURGE]
@@ -479,6 +494,8 @@ func _run() -> void:
 		_pass_show(m)
 	if fold:
 		_fold_show(m)
+	if dollar:
+		_dollar_show(m)
 	if logo:
 		_logo_show(m)
 	while true:
@@ -750,6 +767,38 @@ func _logo_show(m: Node) -> void:
 		side.spawn_passer(Feel.SIDE_TRUCK, true)   # 보조 트럭 (반대 차선 왼쪽으로, 뒤집은 그림 + 우리 로고)
 		side.passer["x"] = 300.0
 		print("보조 트럭 (%.1f초쯤, 프레임 %d쯤): 로고 %d번 (뒤집음)" % [_now_s(), floori(_now_s() / every), m.state.logo])
+
+
+## --dollar: 운전 화면 → 정비소 [강화] → 사무실 [순위] → 운전 화면 → 판 접기 (U58 달러 글자)
+func _dollar_show(m: Node) -> void:
+	var town = m.town
+	print("운전 화면 (%.1f초쯤): '%s' '%s' '%s'" % [_now_s(), town._money_label.text, town._hourly_label.text, town.next_line.label.text])
+	await _until(DOLLAR_GARAGE)
+	_open_tab(m, "car_center", "enhance")
+	await process_frame
+	print("정비소 (%.1f초쯤, 프레임 %d쯤): '%s' '%s'" % [_now_s(), floori(_now_s() / every), m.panel.engine._cost.text, m.panel.engine._income.text])
+	await _until(DOLLAR_RANK)
+	_open_tab(m, "office", "rank")
+	await process_frame
+	print("순위 (%.1f초쯤, 프레임 %d쯤): %s" % [_now_s(), floori(_now_s() / every), m.panel.office.rank_rows.filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)])
+	await _until(DOLLAR_DRIVE)
+	m.back_button.pressed.emit()   # 가게 → 마을
+	await process_frame
+	m.back_button.pressed.emit()   # 마을 → 운전 화면
+	await _until(DOLLAR_FOLD)
+	town.fold_button.pressed.emit()
+	await _until(DOLLAR_FOLD + 0.4)
+	print("접힘 (%.1f초쯤, 프레임 %d쯤): '%s %s %s %s'" % [_now_s(), floori(_now_s() / every), town._star_label.text, town._money_label.text, town._fold_mult.text, town._fold_hourly.text])
+
+
+## 가게 building의 tab을 잡담 넘기고 판 움직임 끝까지 (--garage 준비와 같게)
+func _open_tab(m: Node, building: String, tab: String) -> void:
+	m.open_building(building)
+	while m.panel.intro:
+		m.panel.skip_talk()
+	if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+		m.panel._open_tween.custom_step(1.0)
+	m.panel.show_tab(tab)
 
 
 ## --fold: 판 접기 → 접힌 채 한 단계 오름 → 판 펼치기

@@ -103,7 +103,7 @@ func _run() -> void:
 		if c.has("note"):
 			shown = shown and main_text == tr("RETURN_MAIN_ZERO") and note.contains(c["note"])
 		else:
-			shown = shown and main_text.contains("+" + Fmt.money(r["money"]) + "원") \
+			shown = shown and main_text.contains("+" + Fmt.money(r["money"])) \
 					and note.contains(tr("RETURN_DETAIL") % [r["parcels"], r["spares"]]) \
 					and note.contains(tr("RETURN_XP") % r["xp"]) == (r["xp"] > 0)   # 노하우 경험치 줄은 있을 때만
 		_report(ok and shown, "③ %s: 돈 +%d (Trip.apply_offline %d), 배송 %d건, 스페어 +%d개 → 복귀 창 '%s' / '%s'" % [

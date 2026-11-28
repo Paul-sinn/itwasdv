@@ -102,7 +102,7 @@ func _office_trucks(b: Balance) -> void:
 	var lines: Array = [o.mine_line] + o.truck_lines
 	var want := []
 	for i in 3:
-		want.append("%s  +0 · 시간당 %s원" % ["내 트럭" if i == 0 else "%d호차" % (i + 1), Fmt.money(int(Trip.hourly_income(b, s, i)))])
+		want.append("%s  +0 · 시간당 %s" % ["내 트럭" if i == 0 else "%d호차" % (i + 1), Fmt.money(int(Trip.hourly_income(b, s, i)))])
 	var shown: Array = lines.map(func(l): return l.text if l.is_visible_in_tree() else "(안 보임)")
 	var lock := "장거리 의뢰는 엔진 +%d부터" % b.routes["long"]["unlock_star"]
 	var buttons: Array = o._pages[o.Page.TRUCKS].find_children("*", "Button", true, false)
@@ -158,7 +158,7 @@ func _long_money_xp(b: Balance) -> void:
 		await process_frame
 	noticed_once = noticed_once and _count_notice(town, LONG_NOTICE) == 1
 	_report(took and Trip.route_id(s, 0, b) == "long" and noticed_once and mine_ok and money_ok and xp_ok,
-			"② 장거리 의뢰 받음 %s, 내 트럭 장거리 바퀴: 알림 '%s' 한 번 / 배송 %d건 '+금액' %d개 (전부 내 트럭 것), '+금액'·팁 합 %s원 = 늘어난 돈 %s원 / 경험치 %d × %d건 = 평판 +%d, 물류센터 '%s'" % [
+			"② 장거리 의뢰 받음 %s, 내 트럭 장거리 바퀴: 알림 '%s' 한 번 / 배송 %d건 '+금액' %d개 (전부 내 트럭 것), '+금액'·팁 합 %s = 늘어난 돈 %s / 경험치 %d × %d건 = 평판 +%d, 물류센터 '%s'" % [
 			took, LONG_NOTICE, parcels, entries.size(), Fmt.money(shown), Fmt.money(s.money - money0), xp_each, parcels, s.reputation - rep0, xp_text])
 	await _close(m)
 
@@ -271,8 +271,8 @@ func _u2(b: Balance) -> void:
 	var need: int = Contract.next_reputation(b, s) - s.reputation
 	var books := [o._sales.text, o._contract.text, o._contracts.text, o._contract_next.text]
 	var books_ok: bool = d["contract"] > 0 and d["sales"] > d["contract"] and o._contract_next.is_visible_in_tree() and books == [
-			"매출 %s원" % Fmt.money(d["sales"]), "· 그중 기업 계약 %s원" % Fmt.money(d["contract"]),
-			"기업 계약 1 / %d · 시간당 %s원" % [b.contract_reputation.size(), Fmt.money(int(Contract.hourly(b, s)))],
+			"매출 %s" % Fmt.money(d["sales"]), "· 그중 기업 계약 %s" % Fmt.money(d["contract"]),
+			"기업 계약 1 / %d · 시간당 %s" % [b.contract_reputation.size(), Fmt.money(int(Contract.hourly(b, s)))],
 			"다음 계약까지 회사 평판 %s" % Fmt.count(need)]
 	s.reputation = b.contract_reputation[-1]   # 준비: 마지막 기준 → 프레임마다 하나씩 나머지 계약
 	await _frames(4)
@@ -317,7 +317,7 @@ func _u2(b: Balance) -> void:
 			en_texts.append_array(lines)
 		elif c[1]:
 			away = lines
-			var line := "기업 계약 +%s원" % Fmt.money(r.get("contract", -1))
+			var line := "기업 계약 +%s" % Fmt.money(r.get("contract", -1))
 			var at := lines.find(line)
 			if r.get("contract", 0) <= 0 or at < 0 or not lines[at + 1].begins_with("직원 몫"):
 				bad.append("요약에 '%s' 없음 (세금 줄 앞): %s" % [line, lines])
@@ -399,7 +399,7 @@ func _u2(b: Balance) -> void:
 func _contract_notice(b: Balance, s: GameState, k: int) -> String:
 	if k >= Contract.count(s):
 		return "(계약 %d 없음)" % k
-	return "기업 계약 체결! 시간당 +%s원" % Fmt.money(floori(Contract.hourly_of(b, s, k)))
+	return "기업 계약 체결! 시간당 +%s" % Fmt.money(floori(Contract.hourly_of(b, s, k)))
 
 
 # ---------------- ⑤ 사무실 [트럭] 창 크기 ----------------
