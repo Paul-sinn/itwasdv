@@ -22,6 +22,8 @@
 ## ⑦ 진짜 그림 (그림 지시 12, --import 뒤): world_map 480×270·씰 5개 32×32·seal_here 16×16이 텍스처로 읽히고 지도 창이 그 그림으로 그림 (도형 아님),
 ##    씰·트럭 자리 = 그림 담당 확인 그림 _reports/pixel12_map.png (3배, 위 = 처음 상태, 아래 = 다 열림): 씰 그림 칸을 ±4칸 옮겨 가며 가장 잘 맞는 곳이
 ##    feel.gd 자리 그대로 (옮김 0), 지도 그림도 같은 그림. 확인 그림이 없으면 (프로젝트 바깥) 자리 부분만 [보류]
+## ⑨ U65 보는 동네만 바꿔도 옆 화면 땅이 초당 흐르는 칸이 같음 (±5%): 창업 뒤 (돈 버는 노선 주택가) 내 트럭, 같은 바퀴 시계 구간을 주택가로 보기·시골로 보기 두 번
+##    (이상 땅·그린 땅 둘 다). 그림은 보는 동네 것 (옆 화면 노선 city / town). 두 동네 다 문에 맞춰 선 곳은 문이 트럭 옆 (±2칸), 선 곳 수 같음
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -44,6 +46,9 @@ const TEST_SAVE := "user://test_map.json"
 const TEST_SETTINGS := "user://test_map_settings.cfg"
 const BIG_SIZE := Vector2i(1440, 810)
 const SIZES := { 2: Vector2i(960, 540), 3: Vector2i(1440, 810), 5: Vector2i(2400, 1350) }
+const VIEW_STEP := 0.1      ## ⑨ 바퀴 시계를 한 프레임에 넘기는 게임 초
+const VIEW_SECONDS := 30.0  ## ⑨ 잴 구간 (게임 초, 바퀴가 짧으면 바퀴 끝 전까지)
+const VIEW_TOL := 0.05      ## ⑨ 두 동네 흐름 빠르기 차이 한도
 
 var m: Node
 var checks := 0
@@ -74,6 +79,8 @@ func _run() -> void:
 	_report("③ 새 게임: 시골 보는 중 (트럭), 주택가 조건 줄 + 돈 막대·[여기로 가기] 없음, 도시 조건, 구름 준비 중, 올리기만 해도 같은 줄")
 	await _revisit()
 	_report("④ 창업 → 보는 동네 주택가 (자동) → 시골 [여기로 가기] → 보기만 시골 (저장에도, 노선 town, 시간당·순위 그대로), 도시 조건 '지금 N위'")
+	await _view_speed()
+	_report("⑨ U65 보는 동네만 바꿔도 옆 화면 땅이 초당 흐르는 칸 같음 (±5%), 그림은 보는 동네, 문에 맞춘 곳은 문이 트럭 옆, 선 곳 수 같음")
 	await _long_first()
 	_report("⑤ 장거리 의뢰 바퀴는 보는 동네가 시골이어도 의뢰 지역 맵")
 	await _trucks()
@@ -102,6 +109,82 @@ func _launch() -> Node:
 	await _frames(3)
 	Engine.time_scale = 0.0
 	return main
+
+
+# ---------------- ⑨ ----------------
+
+## U65 같은 바퀴 시계 구간 [c0, c0 + w]을 보는 동네만 바꿔 두 번: 게임 시간은 멈춘 채 바퀴 시계를 VIEW_STEP초씩 넘김 (main이 매 프레임 진행도를 넣음).
+## 초당 칸 = (끝 땅 − 처음 땅) ÷ w, 이상 땅 (side.ideal = 진행 × 구간 길이)·그린 땅 (side.travel = 문에 맞춘 계획) 둘 다
+func _view_speed() -> void:
+	var b = m.balance
+	var s = m.state
+	var side = m.town.side
+	if side == null:
+		print("[보류] ⑨ 옆 화면이 아님 (drive_view %s)" % m.drive_view)
+		return
+	await _drive()
+	var tk = s.truck(0)
+	var keep_clock: float = tk.lap_clock
+	var keep_view: String = Company.truck_view_map(s, 0)
+	var lap: float = Trip.lap_seconds(b, s, 0)
+	var c0 := 0.0
+	tk.lap_clock = c0
+	while c0 < lap and Trip.phase(b, s, 0) != "drive":   # 짐 싣기 끝 = 처음 달리는 때
+		c0 += VIEW_STEP
+		tk.lap_clock = c0
+	var w := minf(VIEW_SECONDS, lap - c0 - 1.0)
+	var rows := {}
+	for view: String in ["suburb", "rural"]:
+		Company.set_truck_view_map(s, 0, view)
+		tk.lap_clock = c0
+		await _frames(3)   # 동네·시계가 바뀐 첫 프레임은 그 자리에서 다시 계획 (땅 안 더함)
+		var i0: float = side.ideal
+		var t0: float = side.travel
+		var stops := 0
+		var at_door := 0
+		var door_bad := []
+		var was := Trip.phase(b, s, 0)
+		var c := c0
+		while c < c0 + w - 0.0001:
+			c = minf(c + VIEW_STEP, c0 + w)
+			tk.lap_clock = c
+			await _frames(1)
+			var ph := Trip.phase(b, s, 0)
+			var gap: bool = side.section(floori((floorf(side.travel * 0.8) + side.door_x()) / 480.0))[1]
+			if ph == "stop" and was != "stop" and not gap:
+				stops += 1
+				var near := _nearest_door(side)
+				if side.last_stop.size() > 5 and side.last_stop[5]:   # 문에 맞춘 계획이면 문이 트럭 옆
+					if absf(near - side.door_x()) <= 2.0:
+						at_door += 1
+					else:
+						door_bad.append("%.1f초: 트럭 옆 %.1f 문 %.1f" % [c, side.door_x(), near])
+			was = ph
+		rows[view] = { "ideal": (side.ideal - i0) / w, "travel": (side.travel - t0) / w, "leg": side.leg_len, "route": side.route_now,
+				"stops": stops, "at_door": at_door, "door_bad": door_bad }
+	var a: Dictionary = rows["suburb"]
+	var r: Dictionary = rows["rural"]
+	print("    ⑨ 돈 버는 노선 '%s', 바퀴 %.1f초 중 %.1f~%.1f초: 주택가로 보기 %s / 시골로 보기 %s" % [Trip.route_id(s, 0, b), lap, c0, c0 + w, a, r])
+	_check(Trip.route_id(s, 0, b) == "city" and a["route"] == "city" and r["route"] == "town",
+			"준비: 돈 버는 노선 '%s' (기대 city), 옆 화면 그림 주택가 '%s' 시골 '%s'" % [Trip.route_id(s, 0, b), a["route"], r["route"]])
+	for k: String in ["ideal", "travel"]:
+		_check(a[k] > 0.0 and absf(r[k] / a[k] - 1.0) <= VIEW_TOL,
+				"초당 흐르는 칸 (%s): 주택가로 보기 %.2f, 시골로 보기 %.2f (%.0f%%, 한도 ±%.0f%%)" % [k, a[k], r[k], (r[k] / maxf(a[k], 0.0001) - 1.0) * 100.0, VIEW_TOL * 100.0])
+	# 문에 맞춘 계획이면 문이 트럭 옆 (주택가 노선은 서는 곳이 촘촘해 (구간 68칸) 문 사이보다 짧아서 주택가로 볼 때도 문 앞에 서는 곳이 드묾 → 몇 곳인지는 찍기만)
+	_check(a["door_bad"].is_empty() and r["door_bad"].is_empty() and r["stops"] == a["stops"] and r["stops"] > 0,
+			"문에 맞춘 곳 어긋남: 주택가로 보기 %s, 시골로 보기 %s (마을에서 선 곳 %d / %d)" % [a["door_bad"], r["door_bad"], a["stops"], r["stops"]])
+	Company.set_truck_view_map(s, 0, keep_view)
+	tk.lap_clock = keep_clock
+	await _frames(3)
+
+
+## 화면 속 문 중 트럭 옆(door_x)에 가장 가까운 x (없으면 −1000)
+func _nearest_door(side) -> float:
+	var best := -1000.0
+	for d: Vector2 in side.doors_shown:
+		if absf(d.x - side.door_x()) < absf(best - side.door_x()):
+			best = d.x
+	return best
 
 
 # ---------------- ① ----------------

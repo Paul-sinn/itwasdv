@@ -463,6 +463,7 @@ var side_show: SideShow       ## side_stage 그림을 운전 캔버스에 붙이
 var truck: Truck              ## 내 트럭 (= trucks[0])
 var trucks: Array[Truck] = []   ## 계산 쪽 트럭 번호 순 (1~ = 보조 트럭). 운전 장면에는 view_truck 하나만 보임
 var view_truck := 0           ## 운전 장면에 보이는 트럭 (작은 창은 늘 0, 큰 화면은 위쪽 트럭 탭)
+var lap_route := ""           ## v11 U65 돈 버는 노선 (Trip.route_id, main이 set_drive 전에). 옆 화면 땅 빠르기는 이 노선 길이로 (보는 동네는 그림만)
 var long_map := "long"        ## U26 장거리 바퀴 옆 화면 노선 키 (main.gd: 의뢰 중이면 LongJob.job_id → Feel.SIDE_LONG_JOBS. 끝나도 그 바퀴 끝까지 그대로)
 var view := "small"           ## "small" / "drive" / "village" / "shop" (main.gd가 layout으로)
 var origin := Vector2.ZERO    ## 캔버스 (0,0)이 화면 어디에 오나
@@ -937,6 +938,7 @@ func set_drive(route: String, mult: float, phase: String, unload_left: float, bo
 	picture.truck_ground = t.ground_rect()   # U14: set_state가 서는 곳을 이 바퀴 바닥 깊이에 놓아서 먼저
 	picture.set_state(route, mult, phase, Road.delivery_stage(unload_left), incident, progress, places, chain)
 	if side:   # v11 옆 화면도 같은 진행도·하는 일로 (U2 배달 문·배달 모습·돌발·연속 배송. 트럭 도형이면 보이는 트럭의 짐칸 색·랩핑)
+		side.lap_route = lap_route
 		side.set_state(long_map if route == "long" else route, mult, progress, places, phase, picture.delivery, incident, chain, clock, fuel)   # U26 지역 맵
 		side.box_color = t.box_color
 		side.wrap = t.wrap

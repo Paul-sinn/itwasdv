@@ -677,6 +677,7 @@ func _process(delta: float) -> void:
 	if music_button.icon != note:
 		music_button.icon = note
 	var route := Trip.route_id(state, v, balance)
+	town.lap_route = route   # v11 U65 옆 화면 땅 빠르기는 돈 버는 노선 길이 (보는 동네는 그림만: 시골을 봐도 주택가 빠르기)
 	if route != "long":   # U28 보기만: 보는 동네 그림 (장거리 바퀴는 의뢰 지역이 먼저)
 		route = Feel.MAP_VIEW_ROUTES.get(Company.truck_view_map(state, v), route)   # U36 트럭마다 보이는 동네
 	town.set_drive(route, Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
