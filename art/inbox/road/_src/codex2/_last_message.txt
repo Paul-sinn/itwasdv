@@ -1,0 +1,5 @@
+Created all nine round 2 road strips in `codex2/` using built-in ImageGen. Each strip is an opaque 1672 × 101 RGB PNG with seven detail placements, the exact town base color, and clear center and side margins. I reviewed all nine at the game’s 480 × 29 size.
+
+[Stacked preview](codex2/_check.png) · [DONE.txt](codex2/DONE.txt)
+
+Some tapered strokes are thinner than specified, and the city utility patches have chipped corners. Exact shade counts, contrast ratios, and individual gravel sizes were left approximate.

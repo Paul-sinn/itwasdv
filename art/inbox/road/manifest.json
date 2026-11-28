@@ -1,0 +1,23 @@
+{
+  "_about": "A7 도로 띠: 옆 화면 아스팔트 위에 겹치는 무늬 (얼룩·맨홀·금·타이어 자국·길가 풀). 바탕은 투명, 점선·연석은 지금 길 그림 그대로. 길 층 바로 뒤·트럭 앞에, 길과 같은 빠르기(1.0)로 흘림. 조각마다 폭 480, 어느 차례로 이어도 됨 (양끝 4칸 빔)",
+  "w": 480, "h": 29, "y": 187, "speed": 1.0,
+  "draw": "road 층 그림 다음, 트럭 전. 흐른 칸 = floor(travel × 1.0) (길 층과 같은 off), 조각 k를 x = k × 480 − off 에",
+  "clear_rows": [200, 202], "clear_edge_px": 4,
+  "towns": {
+    "rural": { "road": "road", "side_villages": [0, 1, 2], "routes": ["town"], "files": ["marks_rural_a.png", "marks_rural_b.png", "marks_rural_c.png"] },
+    "suburb": { "road": "s1_road", "side_villages": [3], "routes": ["city"], "files": ["marks_suburb_a.png", "marks_suburb_b.png", "marks_suburb_c.png"] },
+    "city": { "road": "d1_road", "side_villages": [5], "routes": ["downtown"], "files": ["marks_city_a.png", "marks_city_b.png", "marks_city_c.png"] }
+  },
+  "mix": "권함: 동네마다 조각 번호 k → 파일을 고르게 섞되 같은 장이 바로 이어지지 않게 (예: 차례 a, b, a, c, b, c 되풀이). 빈 조각(무늬 없음)을 사이에 끼우면 더 드문드문해짐",
+  "files": [
+    { "file": "marks_rural_a.png", "town": "rural", "w": 480, "h": 29, "y": 187, "pixels": 317, "colors": ["#312c18", "#316d39", "#41445a", "#6a5052", "#6a8d39", "#83a531", "#8b7541", "#a4ae20"] },
+    { "file": "marks_rural_b.png", "town": "rural", "w": 480, "h": 29, "y": 187, "pixels": 664, "colors": ["#312c18", "#316d39", "#41445a", "#6a5052", "#6a8d39", "#836d6a", "#83a531", "#8b7541", "#947594", "#a4898b", "#a4ae20"] },
+    { "file": "marks_rural_c.png", "town": "rural", "w": 480, "h": 29, "y": 187, "pixels": 966, "colors": ["#312c18", "#316d39", "#41445a", "#6a5052", "#6a8d39", "#7d6c7f", "#83a531", "#8b7541", "#a4ae20"] },
+    { "file": "marks_suburb_a.png", "town": "suburb", "w": 480, "h": 29, "y": 187, "pixels": 282, "colors": ["#312c18", "#316d39", "#41445a", "#62557b", "#6a8d39", "#83a531", "#8b5939", "#a4ae20", "#d57539"] },
+    { "file": "marks_suburb_b.png", "town": "suburb", "w": 480, "h": 29, "y": 187, "pixels": 728, "colors": ["#312c18", "#316d39", "#41445a", "#62557b", "#6a8d39", "#83a531", "#a4ae20", "#d57539", "#e6a541"] },
+    { "file": "marks_suburb_c.png", "town": "suburb", "w": 480, "h": 29, "y": 187, "pixels": 871, "colors": ["#312c18", "#316d39", "#41445a", "#62557b", "#6a8d39", "#7d6c7f", "#83a531", "#8b757b", "#947594", "#a4898b", "#a4ae20", "#e6a541"] },
+    { "file": "marks_city_a.png", "town": "city", "w": 480, "h": 29, "y": 187, "pixels": 622, "colors": ["#312c18", "#316d39", "#34406a", "#42526a", "#6a8d39", "#7884a1", "#83a531", "#a4ae20"] },
+    { "file": "marks_city_b.png", "town": "city", "w": 480, "h": 29, "y": 187, "pixels": 889, "colors": ["#312c18", "#316d39", "#34406a", "#42526a", "#6a8d39", "#83a531", "#a4ae20"] },
+    { "file": "marks_city_c.png", "town": "city", "w": 480, "h": 29, "y": 187, "pixels": 1336, "colors": ["#312c18", "#316d39", "#34406a", "#42526a", "#6a8d39", "#7884a1", "#83a531", "#a4ae20"] }
+  ]
+}

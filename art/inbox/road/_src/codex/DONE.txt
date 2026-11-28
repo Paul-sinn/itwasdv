@@ -1,0 +1,14 @@
+﻿rural_a.png | 1672 x 101 | Hairline crack, gravel scatter, and a grass tuft at each edge.
+rural_b.png | 1672 x 101 | Muddy tractor smear, tread, gravel, and weeds at both edges.
+rural_c.png | 1672 x 101 | Old tar-filled pothole, crack, tractor tread, and two edge tufts.
+suburb_a.png | 1672 x 101 | Oil spots, sealed tar crack, two fallen leaves, and edge grass.
+suburb_b.png | 1672 x 101 | Rectangular asphalt repair, oil stain, sealed crack, and two fallen leaves.
+suburb_c.png | 1672 x 101 | Approximately 40 x 13 manhole, sealed crack, rectangular patch, fallen leaf, and edge weed.
+city_a.png | 1672 x 101 | Two thin cracks, oil stain, rectangular utility repair, and tiny edge weeds.
+city_b.png | 1672 x 101 | Manhole, skid marks, utility-cut rectangle, hairline crack, and oil stain.
+city_c.png | 1672 x 101 | Bottom-edge storm drain, manhole, thin crack, two rectangular utility access plates, and tiny edge weed.
+_check.png | 1672 x 973 | Nine strips in the order above, with eight 8 px magenta gaps.
+
+Verified opaque RGB PNGs, exact base colors on the center band and side margins, and 93.3% to 98.6% exact base color per strip.
+Deviations: Some painted feature crops retain a faint rectangular tone shift at their boundaries. City C's two rectangular utility details read as metal access plates instead of asphalt-only cuts. Its storm drain extends through the normally plain bottom rows to meet the required bottom edge.
+Painted with built-in image generation. Prompts specified sparse top-down pixel-art road details on each town's hex color, with the middle and sides reserved. Cropped, squashed, and stacked the generated art to fit the strip layout.

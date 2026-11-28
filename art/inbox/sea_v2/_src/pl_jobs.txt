@@ -1,0 +1,22 @@
+A9 PixelLab 작업
+[나] create_image_pro, 스타일 참조 = 지금 게임 그림 (art/style/side), palette = side_palette 168색
+na_sea  88392c9f-2906-46a6-bd34-2648ee002641  480x62 불투명, 스타일 v3_sea, 15 생성, 1장
+na_far  1ebc8948-aca2-46e7-a933-bde931136c4c  480x40 투명, 스타일 v3_far, 15 생성, 1장
+na_row  6b270571-7f73-47ce-9a2e-ffdf32045890  480x140 투명, 스타일 v3_row_5, 15 생성, 1장
+na_boat 38ccc38f-b100-44b9-a6de-b90670442c69  48x32 투명, 스타일 v3_row_2, 10 생성, 36장
+na_gull 88598b18-3e70-497d-a9f8-08fc314e6a21  16x16 투명, 스타일 v3_gull, 10 생성, 64장
+na_far2 51407ef5-9a76-4f13-a0c1-cee1aaa1d3ee  480x48 투명, 스타일 v3_far, 15 생성, 1장 (na_far가 등대 머리만 떠 있어 다시)
+[가] image_to_pixelart (faithful, init 200), Codex 원본 → 게임 크기, 1 생성씩
+ga_sea  a8053a6e-ed97-4fbe-a149-828be4685a7e  1672x941 → 480x270
+ga_far  d46b5ebd-29df-42c8-bf81-071abc34a1fe  1672x941 → 480x270
+ga_row  75020e74-603b-4f23-873b-344bc2ec4de0  1672x941 → 480x270
+ga_boat a05557e3-6434-4c0a-b431-d97a9bdf0f1e  150x90 → 43x26
+ga_gull_1 5ac784d9-60a9-4781-b8b2-c5754115b7ab 45x40 → 16x16 (출력 최소 16)
+ga_gull_2 a35dabba-4052-4016-82cc-c2babe29b823 45x40 → 16x16
+na_wall 260db657-b3ae-4452-a9b5-57b9eed2cd56  160x48 투명, 스타일 v3_row_5, 10 생성, 4장 (방파제 토막 → 3장 이어 480)
+na_lighthouse bbc7c8fa-e4e0-43a1-9803-bf6ad187082f  24x48 투명, 스타일 v3_far, 10 생성, 49장
+[가] 작은 낱개 다시 (첫 변환이 크게 망가져서): 1 생성씩
+ga_boat_s300 9f943eac-b379-48da-9af8-ec7d6d5e7b15  faithful 300, 43x26
+ga_boat_free 69fdb0ef-1c1e-458f-af6f-5fc570a15104  faithful 끔, 0, 43x26
+ga_gull_1_s300 18e46c41-eeec-4556-89e9-41539691eb3f faithful 300, 18x16 (원본 비율)
+ga_gull_2_s300 8bb31b3d-1104-4b3c-ae0d-708421bb1aff faithful 300, 18x16

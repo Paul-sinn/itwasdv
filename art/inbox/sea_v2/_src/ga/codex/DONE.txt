@@ -1,0 +1,10 @@
+sea.png — 383238 bytes. 1672 x 941 px. Calm open sea, opaque at y=167 through y=383.
+far.png — 446302 bytes. 1672 x 941 px. Gray stone breakwater, concrete tetrapods, and one red-and-white lighthouse.
+row_market.png — 1567106 bytes. 1672 x 941 px. Two blue-roof cottages flank a fish stall and its wooden delivery door with a blue ice box. Sidewalk baseline y=648.
+boat.png — 23700 bytes. 150 x 90 px. Side-view white Korean fishing boat with a blue stripe, cabin, and flag.
+gull_1.png — 4118 bytes. 45 x 40 px. Right-facing gull in the upstroke pose.
+gull_2.png — 3365 bytes. 45 x 40 px. Right-facing gull in the downstroke pose.
+_check.png — 1546397 bytes. 1672 x 941 px. Composite of the three layers, boat, and gulls over a light blue sky.
+DONE.txt — 1004 bytes. Asset sizes, descriptions, and verification notes.
+
+Repeat seams: the sea has a slight change in wave streaks at the join. The breakwater masonry and market wall meet visually, with minor texture differences at the cuts.

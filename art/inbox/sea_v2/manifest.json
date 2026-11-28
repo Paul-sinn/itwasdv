@@ -1,0 +1,23 @@
+{
+  "_about": "A9 어촌 바다 장면 비교 시안. ga_ = Codex → PixelLab image_to_pixelart → Aseprite, na_ = PixelLab create_image_pro만 → Aseprite. 층은 지금 어촌(v3)과 같은 틀: sea = 바다 층(v3_sea 자리, 불투명, 맨 윗줄 = 수평선), wave_1~3 = 바다 위에 차례로 겹치는 물결(밝은 칸만), far = 먼 방파제·등대, row_market = 집 줄 조각(아래 끝 186), boat·gull = 낱개(배는 바다 위에서 위아래 1칸 흔들기, 갈매기는 1·2 번갈아 날갯짓). y = 캔버스 y, doors = 조각 안 {문 가운데 x, 문 아래 y}",
+  "files": [
+    { "file": "ga_sea.png", "w": 480, "h": 62, "y": 48, "horizon": "#0075e1" },
+    { "file": "ga_wave_1.png", "w": 480, "h": 62, "y": 48, "anim": "wave" },
+    { "file": "ga_wave_2.png", "w": 480, "h": 62, "y": 48, "anim": "wave" },
+    { "file": "ga_wave_3.png", "w": 480, "h": 62, "y": 48, "anim": "wave" },
+    { "file": "ga_far.png", "w": 480, "h": 37, "y": 73 },
+    { "file": "ga_row_market.png", "w": 480, "h": 138, "y": 48, "doors": [[240, 135]], "icebox": [[290, 132]] },
+    { "file": "ga_boat.png", "w": 43, "h": 25 },
+    { "file": "ga_gull_1.png", "w": 13, "h": 8 },
+    { "file": "ga_gull_2.png", "w": 13, "h": 10 },
+    { "file": "na_sea.png", "w": 480, "h": 62, "y": 48, "horizon": "#036bc1" },
+    { "file": "na_wave_1.png", "w": 480, "h": 62, "y": 48, "anim": "wave" },
+    { "file": "na_wave_2.png", "w": 480, "h": 62, "y": 48, "anim": "wave" },
+    { "file": "na_wave_3.png", "w": 480, "h": 62, "y": 48, "anim": "wave" },
+    { "file": "na_far.png", "w": 480, "h": 59, "y": 52 },
+    { "file": "na_row_market.png", "w": 480, "h": 140, "y": 46, "doors": [[303, 139]], "icebox": [[325, 139]] },
+    { "file": "na_boat.png", "w": 40, "h": 27 },
+    { "file": "na_gull_1.png", "w": 12, "h": 12 },
+    { "file": "na_gull_2.png", "w": 13, "h": 7 }
+  ]
+}

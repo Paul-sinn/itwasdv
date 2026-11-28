@@ -1,0 +1,14 @@
+﻿rural_a.png | 1672 x 101 | Small mud smear, branched crack, two gravel scatters and three edge tufts.
+rural_b.png | 1672 x 101 | Tractor mud smear and tread, gravel, branched crack and three edge tufts.
+rural_c.png | 1672 x 101 | Tar-filled pothole, broad tractor tread, gravel, branched crack and three edge tufts.
+suburb_a.png | 1672 x 101 | Two oil stains, a sealed crack, two leaves and two edge tufts.
+suburb_b.png | 1672 x 101 | Asphalt patch, oil stain, sealed crack, two leaves, gravel and an edge tuft.
+suburb_c.png | 1672 x 101 | Oval manhole, wide asphalt patch, sealed crack, oil stain, two leaves and an edge tuft.
+city_a.png | 1672 x 101 | Utility patch, two cracks, two oil stains and two edge weeds.
+city_b.png | 1672 x 101 | Oval manhole, paired skid marks, utility patch, crack, oil stain and two edge weeds.
+city_c.png | 1672 x 101 | Bottom-edge storm drain, oval manhole, two utility patches, crack, oil stain and an edge weed.
+_check.png | 1672 x 973 | Nine strips in the order above with eight 8 px magenta gaps.
+
+Verified opaque 8-bit RGB PNGs, exact base colors in the full center band and both 40 px side margins, and 91.3% to 98.3% flat base per strip. Seven feature placements per strip. Longest horizontal stretch of untouched base across the strip is 224 px. Reviewed all strips at 480 x 29.
+Deviations: Painted silhouettes have tapered tips and some strokes are narrower than specified. Exact per-feature shade counts, contrast ratios and individual gravel stone sizes were not enforced. City utility patch edges are roughly rectangular with chipped corners.
+Built-in ImageGen painted transparent pixel-art atlases using the three town colors as palette references. Prompts requested shallow overhead perspective, isolated silhouettes, crisp darker outlines, chunky flat tones and strong contrast. The generated sprites were cropped, resized and composited onto exact-color bases.

@@ -1,0 +1,3 @@
+Created six game sprites with the built-in image generation tool, assembled the [layered preview](<C:/Users/PAUL SHIN/OneDrive/바탕 화면/itwasdeliverd/itwasdv-merge/art/inbox/sea_v2/_src/ga/codex/_check.png>), and wrote [DONE.txt](<C:/Users/PAUL SHIN/OneDrive/바탕 화면/itwasdeliverd/itwasdv-merge/art/inbox/sea_v2/_src/ga/codex/DONE.txt>).
+
+I verified the frame sizes, sprite transparency, sea horizon at y=167, and sidewalk baseline at y=648. The horizontal joins have minor texture differences, most visible where wave streaks meet.
