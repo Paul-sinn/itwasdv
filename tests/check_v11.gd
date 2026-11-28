@@ -464,8 +464,9 @@ func _doors() -> void:
 					var gap: bool = side.section(floori((floorf(side.travel * 0.8) + side.door_x()) / 480.0))[1]
 					if spray:   # U10: 닿는 순간 상자 하나 (사이 구간은 안 뿌림)
 						sprays += 1
-						if (side._tosses.size() > tossed) == gap:
-							spray_bad.append("씨앗 %d +%d 곳 %s: 상자 %d → %d (사이 구간 %s)" % [seed, star, p, tossed, side._tosses.size(), gap])
+						var now_tossed: bool = side._tosses.size() > tossed   # v11 U72 손 닿는 문이 없으면 그 문이 올 때까지 기다림 (_toss_since)
+						if (now_tossed and gap) or (not gap and not now_tossed and side._toss_since < 0.0):
+							spray_bad.append("씨앗 %d +%d 곳 %s: 상자 %d → %d (사이 구간 %s, 기다림 %s)" % [seed, star, p, tossed, side._tosses.size(), gap, side._toss_since])
 					else:
 						quiet_n += 1   # U7: 배달 모습 0 (이 확인의 트럭은 상하차 그대로) = 트럭만 멈춤
 						if not shown.is_empty():
@@ -832,6 +833,8 @@ func _fuel_stop() -> void:
 		var shown0: int = t.fuel_shown.size()
 		m._advance_truck(0, 0.02)
 		await _frames(2)
+		tk.lap_clock = Feel.SIDE_DOCK_MOVE + 0.1   # v11 U72 도착 자리 → 주유기 앞으로 옮겨 댄 뒤 (전엔 순간 이동)
+		await _frames(2)
 		var paid := mini(c[1], c[0])
 		var want := tr("DRIVE_FUEL_PAID") % Fmt.money(paid) + ("\n" + tr("DRIVE_FUEL_DEBT") % Fmt.money(c[1] - paid) if c[1] > paid else "")
 		var center: float = side.truck_rect().get_center().x
@@ -1026,7 +1029,7 @@ func _delivery_looks() -> void:
 		var t0: float = side.travel
 		var off0: int = side.layers_shown[row][2]
 		var sent: Array = side.fx_shown.filter(func(f): return f[0] == "parcel").map(func(f): return f[2])
-		var near: Vector2 = side._toss_to()
+		var near: Array = side.toss_doors()   # v11 U72 손 닿는 문 (가까운 것부터. 없으면 문이 올 때까지 안 뿌림)
 		var acts_stop: Array = side.acts.duplicate()
 		for i in 6:   # 선 채로 0.3초
 			side.set_state("town", mm, h, n, "stop", d)
@@ -1049,9 +1052,9 @@ func _delivery_looks() -> void:
 			if not sent.is_empty() or not flying.is_empty() or off1 != off0:
 				bad.append("×%s 모습 %d: 트럭만 멈춰야 하는데 상자 %s·%s, 집 줄 %d → %d" % [mm, d, sent, flying, off0, off1])
 		else:
-			var count := 2 if Feel.STOP_FLOW[d] >= 1.0 else 1
-			var follow := flying.size() == sent.size() and range(sent.size()).all(func(i): return absf(flying[i].x - (sent[i].x - (off1 - off0))) < 0.01)
-			if sent.size() != count or sent[0] != near or off1 <= off0 or not follow or acts_stop != acts_drive or side.look != "drive":
+			var count := mini(2 if Feel.STOP_FLOW[d] >= 1.0 else 1, near.size())
+			var follow := near.is_empty() or (flying.size() == sent.size() and range(sent.size()).all(func(i): return absf(flying[i].x - (sent[i].x - (off1 - off0))) < 0.01))
+			if sent.size() != count or (count > 0 and sent[0] != near[0]) or off1 <= off0 or not follow or acts_stop != acts_drive or side.look != "drive":
 				bad.append("×%s 모습 %d: 상자 %s (가장 가까운 문 %s, %d개), 0.3초 뒤 %s, 집 줄 %d → %d, 연출 달릴 때 %s / 선 곳 %s" % [mm, d, sent, near, count, flying, off0, off1, acts_drive, acts_stop])
 	side._tosses.clear()
 	side.set_state("town", 1.0, p, n, "incident", 0, "flat")

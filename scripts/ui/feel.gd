@@ -698,12 +698,14 @@ const COLOR_SIDE_DEPOT := Color(0.78, 0.74, 0.66)   ## U8 도형 물류센터 �
 const SIDE_GAS := "gas_row"             ## U11 주유소 조각 그림 이름 (집 줄. 주유하는 바퀴 끝에 물류센터 바로 앞. 없으면 도형)
 const SIDE_GAS_PUMP_X := 360.0          ## U11 그림이 없을 때(또는 manifest pump가 없을 때) 조각 안 주유기 x = 트럭 가운데가 설 자리
 const SIDE_GAS_SECONDS := 3.0           ## [초안] U11 짐 싣기 처음 이만큼 주유기 옆 ("주유 중", 계산 시간은 안 늘림)
+const SIDE_DOCK_MOVE := 1.0            ## v11 U72 바퀴 끝에 셔터를 지나치거나 못 미쳐 섰으면 짐 싣기 처음 이 초 동안 셔터 앞으로 옮겨 댐 (주유면 주유기 앞)
 const SIDE_GAS_MOVE := 2.5              ## [초안] U11 그다음 이만큼 동안 주유기 → 물류센터 셔터로 (그 뒤 "짐 싣는 중")
 const COLOR_SIDE_GAS := Color(0.86, 0.28, 0.24)     ## U11 도형 주유소 지붕·주유기
 const COLOR_FUEL_PAID := Color(1.0, 0.45, 0.40)     ## U11 주유 "-N원"·"외상 N원" (빨간 계열, "+돈" 초록과 구분)
 const FUEL_TEXT_HOLD := 1.5             ## U14 주유 글자가 흐려지기 전 또렷이 있는 초 (그 뒤 SIDE_GAS_SECONDS까지 흐려짐. 진짜 창 녹화: 처음부터 흐려져 안 읽힘)
 const FUEL_TEXT_GAP := 3.0              ## U14 주유 글자 아래 끝 ↔ "주유 중" 말풍선 위 끝 (칸 × 글자 배수. 테두리 반쯤이 글자 네모 밖으로 나가서)
 const COLOR_FUEL_DUE := Color(0.95, 0.72, 0.62)     ## U11 큰 운전 화면 "기름값 N원 쌓임"
+const SIDE_TOSS_WAIT := 1.5            ## v11 U72 뿌릴 상자가 손 닿는 문을 기다리는 옆 화면 초 (물류센터 앞뒤 등 문 없는 곳. 넘으면 안 뿌림 = 풀숲에 안 던짐)
 const SIDE_TOSS_REACH := 120.0          ## [초안] 빠른 배달(U7)로 뿌리는 상자가 가는 문은 트럭 옆에서 이 칸 안 (가장 가까운 문이 더 멀면 그쪽 보도로 여기까지만)
 const SIDE_SPRAY_MULT := 3.0            ## [초안] U10: 진짜 배수가 이 이상이면 옆 화면 트럭은 서는 곳에서도 안 서고 상자를 뿌림 (= 화면 흐름 상한에 닿는 배수). 옆 화면은 배달 모습 단계(DELIVERY_STAGE_AT)보다 이 규칙이 우선
 ## 그림이 없는 도형 조각의 낱개 자리 [종류 (sit 담 위 / stand 길가 / hang 빨래 → 마을마다 SIDE_PROP_KINDS), 조각 안 x (가운데), 발 캔버스 y].

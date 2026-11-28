@@ -13,6 +13,7 @@
 ## v11 옆 화면 (Feel.DRIVE_VIEW "side"): --village=1|2|3 = 그 노선 그 마을 첫 조각이 화면 왼쪽 끝에서 시작 (그 뒤는 게임 진행대로 달림. 시내는 1 주택가·2 도시, 고속도로는 1개),
 ##   --gap = 그 마을(없으면 1번) 뒤 사이 구간이 오른쪽 끝에서 들어와 녹화 시간 안에 다 지나가게 — 녹화 동안 진행 대신 일정한 빠르기로 달림
 ##   (side_view.cruise. 사이 구간 2조각 + 화면 한 장 = 땅 1,800칸 ÷ 녹화 초 → 10초면 약 190칸/초 = 1배의 약 6배, 서지 않음)
+##   --leave (v11 U72) = 짐 싣는 중 (물류센터 셔터 앞)에서 시작해 LEAVE_BEFORE초 뒤 떠남 → 싣기 직후 첫 배송 (--speed=20이면 뿌리기)
 ##   --depot (U10) = 마지막 서는 곳 뒤 복귀 길에서 시작해 녹화 40%쯤에 바퀴가 끝나고 물류센터 앞에서 "짐 싣는 중" (땅을 그 물류센터 셔터가 바퀴 끝에 트럭 옆으로 오게 옮김)
 ##   --fuel (U13) = --depot처럼 복귀 길에서, 단 이번 바퀴가 주유하는 바퀴 (fuel_laps = fuel_every_laps − 1 → Trip.laps_to_fuel 1)이고 기름값이 쌓여 있어
 ##     녹화 30%쯤 바퀴 끝에 주유소 주유기 옆 "주유 중" + "-N원" → SIDE_GAS_SECONDS 뒤 물류센터로 → "짐 싣는 중" (10초면 끝 1.5초쯤).
@@ -124,6 +125,7 @@ const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그�
 const GUIDE_TALK := 0.8          ## 정비소 대화 한 줄을 보여 주는 초 (U34 처음엔 사장 설명 6줄 + 용건)
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
+const LEAVE_BEFORE := 1.5        ## --leave: 짐 싣기가 끝나기 이 초 전부터
 const RURAL_STEPS := [[0.3, "weak"], [1.5, "office"], [4.0, "depot"], [6.0, "drive"], [6.5, "max"], [9.5, "close"], [10.0, "long"], [10.5, "weak"], [11.0, "found"], [13.0, "yes"], [14.5, "drive"]]   ## --rural
 const RANKUP_STEPS := [[0.3, "weak"], [1.0, "office"], [3.5, "drive"], [4.0, "up"], [7.0, "up"], [10.0, "up"], [12.5, "office"]]   ## --rankup ("up" = 한 칸 오를 때까지 힘 +1, 작은 창 연출은 check_rank ②)
 const VEHICLE_STEPS := [[1.0, "open"], [1.8, "hover", 2], [2.6, "row", 2], [3.6, "key", KEY_RIGHT], [4.4, "key", KEY_1], [5.2, "garage"], [6.2, "open"],
@@ -189,6 +191,7 @@ var route := "town"  ## U15: town / city / long
 var job := ""        ## U26 --route=long 의뢰 지역 ("" = 처음 울린 것)
 var gap := false   ## v11: 사이 구간을 녹화 시간 안에
 var depot := false   ## U10: 녹화 시간 안에 바퀴 끝 물류센터 짐 싣기
+var leave := false   ## v11 U72: 짐 싣기 끝 LEAVE_BEFORE초 전부터 (떠나서 싣기 직후 첫 배송)
 var fuel := ""       ## U13: "" / "paid" / "debt" (켜면 depot도 켬)
 var garage := false  ## U13: 정비소 [강화] 성공 → 운전 화면 배수 글자
 var garage_destroy := false   ## U33 --garage=destroy: 퍼짐
@@ -240,6 +243,8 @@ func _initialize() -> void:
 			gap = true
 		elif a == "--depot":
 			depot = true
+		elif a == "--leave":
+			leave = true
 		elif a == "--fuel" or a == "--fuel=debt":
 			fuel = "debt" if a == "--fuel=debt" else "paid"
 			depot = true
@@ -394,6 +399,15 @@ func _run() -> void:
 		side.travel = (k * Feel.BIG_CANVAS.x + 0.5) / side._layer("row")[1]
 		side.plan = []
 		where += ", 2번 마을 게시판 조각 %d부터" % k
+	if leave and side != null:   # v11 U72 짐 싣는 중 (켜면 가장 가까운 조각이 물류센터) → LEAVE_BEFORE초 뒤 떠남 → 싣기 직후 첫 배송
+		var c := 0.0
+		t.lap_clock = c
+		while Trip.phase(b, s, 0) == "load" and c < Trip.lap_seconds(b, s, 0):
+			c += 0.01
+			t.lap_clock = c
+		t.lap_clock = maxf(0.0, c - LEAVE_BEFORE)
+		side.plan = []
+		where += ", 짐 싣기 끝 %.1f초 전부터 (떠나서 첫 배송)" % LEAVE_BEFORE
 	if depot and side == null:
 		print("[주의] 옆 화면이 아니라 (DRIVE_VIEW \"back\") --depot은 무시")
 	elif depot:   # 바퀴 끝 = 창이 자리 잡은 뒤 녹화 40%쯤, 마지막 서는 곳보다 뒤 (남은 정차 없음 → 옮긴 땅 그대로 물류센터에 닿음)
