@@ -66,6 +66,11 @@ func set_rivals(d: Dictionary, rivals: Array, k := 1) -> void:
 			q["target"] = mini(q["target"], rivals.size())
 
 
+## v11 C34 창업 조건인 시골 1위를 한 것으로 (Company.check_first가 남기는 chapter_firsts[1]). 창업이 시험 준비일 때 Company.found 전에
+func rural_first(s) -> void:
+	s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }
+
+
 ## v11 C4 주유소: 예전 식의 내 돈 = 돈 − 아직 안 낸 기름값 (켜 둔 동안 배송 돈에 기름값이 들어 있다가 주유 때 빠지므로)
 func net_money(s) -> int:
 	return s.money - s.fuel_due

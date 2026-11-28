@@ -67,16 +67,19 @@ func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
 	check_eq(b.company_stages, PackedStringArray(["solo", "agency", "regional", "national", "global"]), "회사 단계")
 	check_eq(b.tax_rates, PackedFloat64Array([0.0, 0.03, 0.05, 0.07, 0.10]), "세율표")
-	check_eq([b.agency_price, b.staff_share, b.city_xp_per_parcel], [13500000, 0.3, 15], "창업 1,350만 (v11 C28),  직원 몫 30%, 시내 경험치 15")
+	check_eq([b.agency_price, b.staff_share, b.city_xp_per_parcel], [3000000, 0.3, 15], "창업 300만 (v11 C34: 시골 1위 무렵 40분치),  직원 몫 30%, 시내 경험치 15")
 	check_eq(b.helper_prices, PackedInt64Array([350000000, 600000000, 900000000, 1300000000]), "보조 트럭 3.5억·6억·9억·13억 (v11 C9 안 D: 2장 1대, 3장 4대까지)")
 	check_eq(b.chapters.map(func(c): return [c["id"], c["stage"], c["route"], c["helpers"], c["rivals"].size()]),
-			[["rural", 0, "town", 0, 0], ["suburb", 1, "city", 1, 5], ["downtown", 2, "downtown", 4, 8]], "장 3개 (v11 C9 안 D)")
-	check_eq(b.chapters[1]["rivals"], PackedFloat64Array([25720000, 34650000, 41480000, 48820000, 57220000]),
-			"주택가 라이벌 5곳 (안 D × 1.45를 깔끔하게 v11 C14, × 1.05 만 원 단위 v11 C18 허락)")
-	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([73500000, 82950000, 92400000, 101850000, 111300000, 119700000, 127050000, 134400000]),
-			"도시 라이벌 8곳 (안 D × 1.65를 깔끔하게 v11 C14, × 1.05 v11 C18 허락)")
-	check_eq([b.chapters[1]["rival_trucks"], b.chapters[2]["rival_trucks"]], [PackedInt64Array([1, 1, 1, 2, 2]), PackedInt64Array([1, 2, 2, 2, 3, 3, 4, 4])],
-			"라이벌 트럭 수")
+			[["rural", 0, "town", 0, 10], ["suburb", 1, "city", 1, 5], ["downtown", 2, "downtown", 4, 8]], "장 3개 (v11 C9 안 D, v11 C34 시골 라이벌 10곳)")
+	check_eq(b.chapters[0]["rivals"], PackedFloat64Array([1600000, 2270000, 2530000, 2700000, 2870000, 3080000, 3350000, 3670000, 3860000, 4640000]),
+			"시골 라이벌 10곳 (v11 C34: A 켜 둔 1.5~17.5시간 매출에 맞춤, 1위 = 464만)")
+	check_eq(b.chapters[0]["rival_names"], PackedStringArray(range(10).map(func(k): return "RIVAL_%d" % k)), "시골 라이벌 이름 = 게시판 RIVAL_0~9")
+	check_eq(b.chapters[1]["rivals"], PackedFloat64Array([24430000, 32920000, 39410000, 46380000, 54360000]),
+			"주택가 라이벌 5곳 (v11 C34: 0.54 값 × 0.95, 만 원 단위)")
+	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([72030000, 81290000, 90550000, 99810000, 109070000, 117310000, 124510000, 131710000]),
+			"도시 라이벌 8곳 (v11 C34: 0.54 값 × 0.98, 만 원 단위)")
+	check_eq([b.chapters[0]["rival_trucks"], b.chapters[1]["rival_trucks"], b.chapters[2]["rival_trucks"]],
+			[PackedInt64Array([1, 1, 1, 1, 1, 1, 1, 1, 2, 2]), PackedInt64Array([1, 1, 1, 2, 2]), PackedInt64Array([1, 2, 2, 2, 3, 3, 4, 4])], "라이벌 트럭 수")
 	check_eq(b.routes["downtown"]["price_mult"], 1.5, "도시 노선 단가 ×1.5 (주택가 ×1.2)")
 	check_eq([Setting.unlock_star(b, "tire"), Setting.unlock_stage(b, "tire"), Setting.unlock_stage(b, "ecu")], [0, 1, 0], "타이어 = 대리점에 열림")
 	check_eq(b.setting_parts["tire"]["options"], PackedStringArray(["speed", "fuel_cut", "maint_cut", "lost_find", "city_fare", "downtown_fare",
@@ -104,7 +107,7 @@ func test_bad_numbers() -> void:
 		[func(d): d["company"]["helper_prices"] = [20000000, 5000000], "company.helper_prices[1]"],
 		[func(d): d["company"]["chapters"][1]["rivals"] = [], "company.chapters[1].rivals = []"],
 		[func(d): set_rivals(d, [9000000, 8000000]), "company.chapters[1].rivals[1]"],
-		[func(d): d["company"]["chapters"][0]["rivals"] = [1000000], "company.chapters[0].rivals"],
+		[func(d): d["company"]["chapters"][0]["rivals"] = [], "company.chapters[0].rivals = []"],   # v11 C34 시골도 라이벌 1곳 이상
 		[func(d): d["company"]["chapters"][2]["stage"] = "national", "company.chapters[2].stage = national"],
 		[func(d): d["company"]["chapters"][2]["route"] = "long", "company.chapters[2].route = long"],
 		[func(d): d["company"]["chapters"][2]["helpers"] = 0, "company.chapters[2].helpers = 0"],
@@ -114,7 +117,7 @@ func test_bad_numbers() -> void:
 		[func(d): d["company"]["chapters"] = [d["company"]["chapters"][0]], "company.chapters 가"],
 		[func(d): d["routes"].erase("downtown"), "routes.downtown 가 없거나"],
 		[func(d): d["quests"][Quest.index_of(b, "downtown_first")]["target"] = 9, "quests[%d].target = 9" % Quest.index_of(b, "downtown_first")],
-		[func(d): d["quests"][Quest.index_of(b, "suburb_first")]["part"] = "rural", "quests[%d].part = rural" % Quest.index_of(b, "suburb_first")],
+		[func(d): d["quests"][Quest.index_of(b, "suburb_first")]["part"] = "nowhere", "quests[%d].part = nowhere" % Quest.index_of(b, "suburb_first")],
 		[func(d): d["quests"][Quest.index_of(b, "go_downtown")]["target"] = 4, "quests[%d].target = 4" % Quest.index_of(b, "go_downtown")],
 		[func(d): d["company"]["city_xp_per_parcel"] = 1.5, "company.city_xp_per_parcel = 1.5"],
 		[func(d): d["setting"]["parts"]["tire"]["unlock"] = "boss", "setting.parts.tire.unlock = boss"],
@@ -134,12 +137,24 @@ func test_bad_numbers() -> void:
 	note("찾은 문제: %s" % " / ".join(found))
 
 
-## ① 돈이 모자라면 창업 못 함, 창업하면 돈 −창업 가격·단계 1·이벤트 한 번, 두 번 못 함
+## ① v11 C34 시골 1위 전엔 돈이 있어도 못 함 (까닭 rank1), 1위 뒤 돈이 모자라면 못 함 (money), 창업하면 돈 −창업 가격·단계 1·이벤트 한 번, 두 번 못 함 (founded)
 func test_found_agency() -> void:
 	var s := _game([0], false)
 	var price := Company.agency_price(b)
-	check_eq(price, 13500000, "창업 가격 (v11 C28 1,350만)")
+	check_eq(price, 3000000, "창업 가격 (v11 C34 300만)")
+	s.money = price * 10
+	check_eq([Company.found_lock(b, s), Company.can_found(b, s), Company.found(b, s)], ["rank1", false, false], "시골 1위 전: 돈이 있어도 못 함")
+	check_eq([s.money, Company.stage(s), s.take_events()], [price * 10, 0, []], "1위 전: 그대로")
+	var d := real_balance_dict()
+	set_rivals(d, [1.0, 2.0], 0)   # 시골 라이벌을 아주 작게 → 배송 한 번에 시골 1위
+	var bt: Balance = Balance.from_dict(d)
+	check(bt.is_ok(), "시험 json: %s" % [bt.errors])
+	Trip.advance(s, bt, 0, 1.0, _rng(1))
+	check_eq([s.chapter_firsts.has(1), _events(s, "chapter_first"), Company.rank(bt, s)], [true, [{ "type": "chapter_first", "chapter": 1 }], 1],
+			"시골 1위: chapter_firsts[1] + 알림 (Trip.advance → check_first)")
+	check_eq(Company.found_lock(b, s), "", "1위 기록은 진짜 json으로 순위가 밀려도 남음 → 창업 가능")
 	s.money = price - 1
+	check_eq(Company.found_lock(b, s), "money", "1위 뒤 1원 모자람")
 	check(not Company.can_found(b, s), "1원 모자란데 창업 가능")
 	check(not Company.found(b, s), "1원 모자란데 창업됨")
 	check_eq([s.money, Company.stage(s), s.take_events()], [price - 1, 0, []], "못 했으면 그대로")
@@ -150,6 +165,7 @@ func test_found_agency() -> void:
 	check_eq(s.take_events(), [{ "type": "agency_founded" }], "이벤트 한 번")
 	s.money = price * 2
 	check(not Company.can_found(b, s), "두 번째 창업 가능")
+	check_eq(Company.found_lock(b, s), "founded", "창업 뒤 까닭")
 	check(not Company.found(b, s), "두 번째 창업됨")
 	check_eq([s.money, Company.stage(s), s.take_events()], [price * 2, 1, []], "두 번째: 그대로")
 
@@ -168,6 +184,7 @@ func test_locked_before_agency() -> void:
 	check_eq([Depot.buyable_level(b, s, "warehouse"), Depot.price(b, s, "warehouse"), Depot.can_upgrade(b, s, "warehouse")], [3, 0, false],
 			"창업 전 창고 Lv3까지")
 	s.money = RICH + b.agency_price
+	rural_first(s)
 	check(Company.found(b, s), "창업 안 됨")
 	check_eq(Company.helper_price(b, s), b.helper_prices[0], "창업 뒤 보조 트럭 값")
 	check(Setting.unlocked(b, s, 0, "tire"), "창업 뒤 타이어 잠김")
@@ -367,8 +384,12 @@ func test_today() -> void:
 
 ## ⑩ 순위: 매출이 라이벌 사이면 그 순위, next_gap 맞음, 전부 넘으면 1위·이벤트 한 번
 func test_rank() -> void:
-	var solo := _game([10], false)
-	check_eq([Company.rank(b, solo), Company.next_gap(b, solo)], [0, 0.0], "대리점 전: 순위 0, gap 0")
+	var solo := _game([0], false)
+	var rural: PackedFloat64Array = b.chapters[0]["rivals"]
+	var solo_sales := Company.hourly_sales(b, solo)
+	check(solo_sales < rural[0], "시험 준비: +0 매출 < 시골 꼴찌 라이벌")
+	check_eq([Company.rank(b, solo), Company.next_gap(b, solo), Company.rival_sales(b, solo)], [rural.size() + 1, rural[0] - solo_sales, rural],
+			"v11 C34 시골 +0: 꼴찌 (11위), 첫 라이벌까지, 장 시작 주를 모르면 json 그대로")
 	var s := _game([10], true)
 	var mine := Company.hourly_sales(b, s)
 	var n: int = b.chapters[1]["rivals"].size()
@@ -386,7 +407,7 @@ func test_rank() -> void:
 	check_eq([Company.rank(b3, s), Company.next_gap(b3, s)], [1, 0.0], "전부 넘으면 1위, gap 0")
 	var solo3 := _game([10], false)
 	Trip.advance(solo3, b3, 0, 1.0, _rng(10))
-	check(_events(solo3, "rank_first").is_empty(), "대리점 전에 1위 이벤트")
+	check(_events(solo3, "rank_first").is_empty() and not solo3.chapter_firsts.has(1), "시골은 시골 라이벌로 (주택가 라이벌을 넘어도 시골 1위 아님)")
 	Trip.advance(s, b3, 0, 1.0, _rng(11))
 	check_eq([_events(s, "rank_first").size(), s.rank_first_done], [1, true], "1위 이벤트 한 번")
 	Trip.advance(s, b3, 0, 1.0, _rng(12))
@@ -505,6 +526,7 @@ func test_quests() -> void:
 	s.money = b.agency_price
 	check_eq([Quest.current(b, s)["id"], Quest.progress(b, s)], ["found_agency", [0, 1]], "창업 전")
 	check(not Quest.check(s, b), "창업 전에 끝남")
+	rural_first(s)
 	Company.found(b, s)
 	check(Quest.check(s, b), "창업했는데 안 끝남")
 	check_eq(s.money, 5000000, "창업 퀘스트 보상 500만")
@@ -610,6 +632,9 @@ func test_ending() -> void:
 	check_eq(r["status"], Save.Status.OK, "읽기 (%s)" % r["error"])
 	var t: GameState = r["state"]
 	check_eq([t.start_day, t.chapter_firsts.keys(), t.company_stage, t.chapter_week], [20000, [2, 3], 2, s.chapter_week], "저장 왕복 (장 시작 주)")
+	s.chapter_firsts[1] = { "day": 19990, "sales": 4.0, "rival": 3.0 }   # v11 C34 시골 1위도 남음 (형식 그대로)
+	t = Save.from_dict(JSON.parse_string(JSON.stringify(Save.to_dict(s, 1_700_000_000), "", false, true)), b)["state"]
+	check_eq([t.chapter_firsts.size(), t.chapter_firsts.get(1)], [3, { "day": 19990, "sales": 4.0, "rival": 3.0 }], "저장 왕복: 시골 1위도 남음 (v11 C34, 장 1·2·3)")
 	for k in [2, 3]:   # JSON 왕복은 마지막 자리가 다를 수 있음
 		check_eq(t.chapter_firsts.get(k, {}).get("day"), s.chapter_firsts[k]["day"], "%d장 1위 날 왕복" % k)
 		check_near(t.chapter_firsts.get(k, {}).get("sales", -1.0), s.chapter_firsts[k]["sales"], 1e-6, "%d장 1위 내 매출 왕복" % k)
@@ -635,10 +660,18 @@ func test_ending() -> void:
 ## ⑯ v11 C9 장: 장 번호·id·노선·세금·라이벌·이름, 1위 → [도시 진출] → 도시 라이벌(그 주부터 다시 자람), 마지막 장은 더 못 넘어감, 할 일 "rank"·"chapter"
 func test_chapters() -> void:
 	var s := _game([10], false)
+	var mine0 := Company.hourly_sales(b, s)
+	var above := Array(b.chapters[0]["rivals"]).filter(func(r): return r > mine0).size()
 	check_eq([Company.chapter(s), Company.chapter_id(b, s), Trip.route_id(s, 0, b), Company.rival_sales(b, s).size(), Company.rank(b, s),
-			Company.rival_names(b, s), Company.can_advance(b, s)], [1, "rural", "town", 0, 0, [], false], "1장: 시골, 라이벌 없음")
+			Company.rival_names(b, s), Company.can_advance(b, s)], [1, "rural", "town", 10, above + 1, Array(b.chapters[0]["rival_names"]), false],
+			"1장: 시골, 라이벌 10곳 (v11 C34), [도시 진출]은 없음 (2장은 창업)")
 	s.money = b.agency_price
 	Master.tick(s, b, MON_1116 + 60, _rng(1))
+	check_eq(s.chapter_week, s.weekly_week, "v11 C34 새 게임: 첫 tick 주 = 1장 시작 주")
+	check_near(Company.rival_sales(b, s)[9], b.chapters[0]["rivals"][9] / pow(1.0 + b.rival_growth, b.rival_growth_weeks), 1e-6,
+			"시골 라이벌도 시작 주에 낮게 (자람 규칙 같음)")
+	check(not Company.found(b, s), "시골 1위 전 창업")
+	rural_first(s)
 	check(Company.found(b, s), "창업")
 	var w0 := s.weekly_week
 	check_eq([Company.chapter(s), Company.chapter_id(b, s), Trip.route_id(s, 0, b), Trip.route_id(s, 0), s.chapter_week, Company.tax_rate(b, s)],

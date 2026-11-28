@@ -188,7 +188,7 @@ var staff_share: float                    ## 보조 트럭이 번 돈에서 떼�
 var helper_prices: PackedInt64Array       ## [이미 산 보조 트럭 수] = 다음 보조 트럭 값 (길이 = 살 수 있는 보조 트럭 수)
 var city_xp_per_parcel: int               ## 대리점(시내) 뒤 내 트럭 배송 1건 경험치
 ## v11 C9 장 (Company.chapter): [k] = k+1장 = 회사 단계 k. { "id": String, "stage": int (= k), "route": 그 장 기본 노선 id,
-##   "helpers": 그 장까지 살 수 있는 보조 트럭 수 (helper_prices 길이까지), "rivals": PackedFloat64Array 순위표 라이벌 시간당 매출 (오름차순, 다 자란 값, 1장은 빈 목록),
+##   "helpers": 그 장까지 살 수 있는 보조 트럭 수 (helper_prices 길이까지), "rivals": PackedFloat64Array 순위표 라이벌 시간당 매출 (오름차순, 다 자란 값, 1장 시골도 v11 C34),
 ##   "rival_trucks": PackedInt64Array 라이벌마다 보이는 트럭 수 (표시용), "rival_names": PackedStringArray 라이벌 이름 번역 키 }
 var chapters: Array = []
 var rival_growth: float                   ## 장을 시작한 주부터 라이벌 매출이 매주 × (1 + 이것) (복리, v9 Company.rival_sales)
@@ -923,7 +923,7 @@ static func _validate_company(c: Dictionary, errs: PackedStringArray) -> bool:
 
 
 ## company.chapters 검사 (v11 C9): 장 k = 회사 단계 k (stage = stages[k]), 2개(개인 기사·대리점) ~ 단계 수, id 겹침 없음,
-## route = 장거리 말고 노선 id, helpers 0 이상 정수·줄지 않음, 1장은 라이벌 없음, 2장~는 라이벌 1곳 이상 (0보다 큼, 오르락내리락 ±wobble에도
+## route = 장거리 말고 노선 id, helpers 0 이상 정수·줄지 않음, 장마다 라이벌 1곳 이상 (v11 C34 시골도. 0보다 큼, 오르락내리락 ±wobble에도
 ## 순서가 안 바뀌는 간격), rival_trucks(1 이상 정수)·rival_names(빈 글자 아님)는 라이벌 수와 같은 길이
 static func _validate_chapters(c: Dictionary, stages: Array, wobble: float, errs: PackedStringArray) -> void:
 	var whole := func(v): return v >= 0.0 and v == floorf(v)
@@ -953,8 +953,8 @@ static func _validate_chapters(c: Dictionary, stages: Array, wobble: float, errs
 				errs.append("%s.helpers = %s (앞 장 %d보다 줄면 안 됨)" % [where, ch["helpers"], helpers_before])
 			helpers_before = int(ch["helpers"])
 		var rivals = ch.get("rivals", [])
-		if typeof(rivals) != TYPE_ARRAY or (k == 0) != rivals.is_empty():
-			errs.append("%s.rivals = %s (1장은 빈 목록, 그 뒤 장은 라이벌 1곳 이상)" % [where, rivals])
+		if typeof(rivals) != TYPE_ARRAY or rivals.is_empty():
+			errs.append("%s.rivals = %s (장마다 라이벌 1곳 이상, v11 C34 시골도)" % [where, rivals])
 			continue
 		if rivals.is_empty() or not _check_list(ch, where, "rivals", rivals.size(), "", errs, "0보다 커야 함", func(v): return v > 0.0):
 			continue

@@ -29,7 +29,7 @@ var today_sales: int = 0          ## 오늘 번 돈 (모든 트럭, 직원 몫·
 var today_staff: int = 0          ## 오늘 직원 몫
 var today_tax: int = 0            ## 오늘 세금
 var rank_first_done: bool = false ## 어느 장이든 처음 1위 알림(rank_first)을 보냈나 (한 번만. 업적 "1위")
-var chapter_week: int = -1        ## 지금 장을 시작한 주 (창업·도시 진출, Master.week_index, v9 라이벌 성장·v11 C9). -1 = 개인 기사 또는 모름 → Master.tick이 그 주로
+var chapter_week: int = -1        ## 지금 장을 시작한 주 (처음 켠 주 = 1장 시골 v11 C34·창업·도시 진출, Master.week_index, v9 라이벌 성장·v11 C9). -1 = 모름 → Master.tick이 그 주로
 
 # --- v11 C8/C9 장 1위·엔딩 (Company.check_first·ending). 전부 저장 ---
 var start_day: int = -1           ## 처음 켠 날 (현지 날짜 번호, Master.tick이 처음 채움. 옛 저장은 다음에 켠 날)

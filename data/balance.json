@@ -1,5 +1,5 @@
 {
-  "version": "0.54",
+  "version": "0.55",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -166,17 +166,19 @@
   "company": {
     "stages": ["solo", "agency", "regional", "national", "global"],
     "tax_rates": [0.0, 0.03, 0.05, 0.07, 0.10],
-    "agency_price": 13500000,
+    "agency_price": 3000000,
     "staff_share": 0.3,
     "helper_prices": [350000000, 600000000, 900000000, 1300000000],
     "city_xp_per_parcel": 15,
     "chapters": [
-      { "id": "rural", "stage": "solo", "route": "town", "helpers": 0, "rivals": [] },
+      { "id": "rural", "stage": "solo", "route": "town", "helpers": 0, "rivals": [1600000, 2270000, 2530000, 2700000, 2870000, 3080000, 3350000, 3670000, 3860000, 4640000],
+        "rival_trucks": [1, 1, 1, 1, 1, 1, 1, 1, 2, 2],
+        "rival_names": ["RIVAL_0", "RIVAL_1", "RIVAL_2", "RIVAL_3", "RIVAL_4", "RIVAL_5", "RIVAL_6", "RIVAL_7", "RIVAL_8", "RIVAL_9"] },
       { "id": "suburb", "stage": "agency", "route": "city", "helpers": 1,
-        "rivals": [25720000, 34650000, 41480000, 48820000, 57220000], "rival_trucks": [1, 1, 1, 2, 2],
+        "rivals": [24430000, 32920000, 39410000, 46380000, 54360000], "rival_trucks": [1, 1, 1, 2, 2],
         "rival_names": ["RIVAL_SUBURB_0", "RIVAL_SUBURB_1", "RIVAL_SUBURB_2", "RIVAL_SUBURB_3", "RIVAL_SUBURB_4"] },
       { "id": "downtown", "stage": "regional", "route": "downtown", "helpers": 4,
-        "rivals": [73500000, 82950000, 92400000, 101850000, 111300000, 119700000, 127050000, 134400000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
+        "rivals": [72030000, 81290000, 90550000, 99810000, 109070000, 117310000, 124510000, 131710000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
         "rival_names": ["RIVAL_DOWNTOWN_0", "RIVAL_DOWNTOWN_1", "RIVAL_DOWNTOWN_2", "RIVAL_DOWNTOWN_3", "RIVAL_DOWNTOWN_4", "RIVAL_DOWNTOWN_5",
           "RIVAL_DOWNTOWN_6", "RIVAL_DOWNTOWN_7"] }
     ],

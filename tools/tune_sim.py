@@ -100,7 +100,8 @@ special / rush / weekly / master / visitors / routes / contracts / depot_upgrade
 판정 (v11 C9, 밸런스 틀 보고 6번): 가볍게 유저(하루 2.5시간) 켜 둔 시간 중앙값 창업 8~12 / 주택가 1위 35~45 / 도시 1위 70~80시간,
   도시 1위 하위·상위 10%가 중앙의 −40% ~ +30% 안 ("장 판정" 줄). "30일" 지금 단계는 참고 줄. 최고 도달 단계는 참고만.
   함께 보는 줄 (판정 아님): 열심히 유저 도시 1위 날 ≤ 가볍게 날 × 0.75, 장 안 살 게 없는 구간 (2장 120분·3장 60분 안).
-  장 모델 (Company v11 C9): 1장 시골(라이벌 없음) → 창업 = 2장 주택가 → 그 장 1위 = 바로 [도시 진출] 3장 도시 (세금·노선·라이벌·보조 트럭 수가 장마다)
+  장 모델 (Company v11 C9·C34): 1장 시골 1위 → 창업 = 2장 주택가 → 그 장 1위 = 바로 [도시 진출] 3장 도시 (세금·노선·라이벌·보조 트럭 수가 장마다).
+    v11 C34: 시골도 라이벌 (처음 켠 주부터 자람), 창업은 시골 1위를 한 적 있어야 (Company.found_lock)
 v4 숫자 비교: 같은 유저를 꺼둔 동안 V4_OFFLINE(8시간 × 50%) 고정, 창고·야간팀·퀘스트 없이(= v4 게임) 돌린 결과.
 
 플레이어 가정 (시뮬 전용. 게임 숫자 아님):
@@ -147,8 +148,8 @@ v4 숫자 비교: 같은 유저를 꺼둔 동안 V4_OFFLINE(8시간 × 50%) 고�
       보험사 이벤트 50:50. normal = 보험 가입 안 함, insure = 보험사 날 늘 가입 (그날은 모은 돈으로 버는 족족 강화). 고급 스페어는 늘 켜 둠
   - 퍼진 뒤 회복 비용: 퍼진 순간부터 원래 단계로 다시 올라갈 때까지 (내 트럭) 강화·스페어에 쓴 돈을
     "원래 단계에서의 하루 수입(켜 둔 시간 + 꺼둔 동안)"으로 나눈 값. 퍼질 때 쓴 스페어 1개와 세팅 돈, 보조 트럭에 쓴 돈은 안 셈
-  - v7a 창업 규칙: 개인 기사인 동안 강화 몫 돈(번 돈 − 세팅 몫)의 SAVE_SHARE(--save)를 창업 자금으로 따로 모은다 (1일째부터).
-      자금이 agency_price 이상이면 살펴볼 때 창업하고 남은 자금은 강화 몫으로. 창업 뒤에는 안 모음
+  - v7a 창업 규칙 (v11 C34): 시골 1위를 한 뒤부터 강화 몫 돈(번 돈 − 세팅 몫)의 SAVE_SHARE(--save)를 창업 자금으로 따로 모은다
+      (1위 전에는 창업을 못 해서 안 모음). 자금 + 강화 몫 돈이 agency_price 이상이면 살펴볼 때 창업 (자금부터 씀), 남은 자금은 강화 몫으로
   - v7a 보조 트럭 규칙: 대리점이면 살펴볼 때 강화보다 먼저, 강화 몫 돈이 다음 보조 트럭 값 이상이면 산다 (+0, 세팅 없음)
   - v7a 강화 규칙 (트럭 여러 대): 누를 때마다 단계가 가장 낮은 트럭을 누른다 (같으면 내 트럭 먼저) = 돈을 트럭끼리 나눠 강화.
       스페어는 함께 씀. 명장 보너스·보험은 누르는 트럭 단계로. 판정("30일 지금 단계")은 내 트럭
@@ -199,7 +200,8 @@ SIM_DAYS = 90             # 판정은 30일. 그 뒤는 참고 + 후반 퍼짐 �
 SNAP_DAYS = [1, 3, 7, 14, 30, 60, 90]
 JUDGE_DAY = 30            # v11 C9부터 참고 줄 (판정은 아래 장 판정)
 # v11 C9 장 줄 (이름, 장, 최소, 최대). v11 C14부터 판정은 페르소나 A (PERSONAS "a", JUDGE_PERSONA = 같은 칸) — 하루 JUDGE_HOURS시간 유저는 참고 줄
-CHAPTER_JUDGE = [("창업 (1장 끝)", 1, 8.0, 12.0), ("주택가 1위 (2장 끝)", 2, 35.0, 45.0), ("도시 1위 (3장 끝 = 출시 엔딩)", 3, 70.0, 85.0)]
+# v11 C34 (사용자 2026-11-27 "시골 18h / 주택가 28h / 도시 34h"): A 켜 둔 시간 누적 18 / 46 / 80h. 창업 = 시골 1위 + 창업 값
+CHAPTER_JUDGE = [("창업 (1장 끝 = 시골 1위 뒤)", 1, 16.0, 20.0), ("주택가 1위 (2장 끝)", 2, 43.0, 49.0), ("도시 1위 (3장 끝 = 출시 엔딩)", 3, 76.0, 84.0)]
 JUDGE_HOURS = 2.5
 END_SPREAD = (-0.40, 0.30)       # 마지막 장 끝 10% ~ 90%가 중앙값의 이 비율 안
 WAIT_LIMIT_MIN = {2: 120, 3: 60} # 함께 보는 줄: 장 안 "다음 살 것까지" 가장 긴 것 (10분 넘는 것만) 중앙값이 이 분 안
@@ -230,7 +232,7 @@ SIM_WEEK0 = 2920          # v9b: 1일째의 주 번호 (Master.week_index, 2025-
 INSURER_EVENTS = ["partner_discount", "recovery"]           # Visitor.INSURER_EVENTS (고르게)
 MASTER_DAY = 5            # 가상 유저가 전화를 받으면 고르는 요일 (0 = 월 … 5 = 토. 이미 지났으면 오늘)
 RUSH_ACCEPT = 0.5         # 급송 전화를 받는 비율 (지시서 기본 50%)
-SAVE_SHARE = 0.5          # v7a 창업 전: 강화 몫 돈 중 창업 자금으로 모으는 비율 (--save. 0 = 창업 안 함)
+SAVE_SHARE = 1.0          # v7a 창업 전: 강화 몫 돈 중 창업 자금으로 모으는 비율 (--save. 0 = 창업 안 함). v11 C34: 시골 1위 뒤에만 모음 → 창업이 먼저 (다 모음, 전 0.5)
 WEEK_DAYS = [7 * w for w in range(1, SIM_DAYS // 7 + 1)]   # 주차별 매출 출력용
 WRAP_DAYS = 0.5           # v8a 구매용 랩핑: 값이 하루 내 돈의 몇 배 이하면 사나 ("살 만한 값". 외형이라 창고·야간팀(1배)보다 낮게)
 UP_NAMES = {"zone": "배송 구역", "sort": "분류 속도", "box": "기본 적재함"}   # 출력용
@@ -384,7 +386,7 @@ class Bal:
         self.helper_prices = [int(x) for x in co["helper_prices"]]
         self.city_xp = int(co["city_xp_per_parcel"])
         # v11 C9 장 (Company.chapter): [k] = k+1장. stage = 회사 단계 번호 (= k), route = 그 장 기본 노선, helpers = 그 장까지 살 수 있는 보조 트럭 수,
-        # rivals = 그 장 라이벌 (다 자란 값, 오름차순. 1장은 없음)
+        # rivals = 그 장 라이벌 (다 자란 값, 오름차순. 1장 시골도 v11 C34)
         self.chapters = [{"id": c["id"], "stage": self.stages.index(c["stage"]), "route": c["route"], "helpers": int(c.get("helpers", 0)),
                           "rivals": [float(x) for x in c.get("rivals", [])]} for c in co["chapters"]]
         self.rivals = self.chapters[-1]["rivals"]   # 마지막 장 라이벌 (옛 표·곱셈 폭주 점검용)
@@ -741,7 +743,7 @@ class Player:
         self.stage = 0            # 회사 단계 = 장 − 1 (v11 C9)
         self.rb = {rid: b.routed(rid) for rid in b.routes}   # 노선별 숫자 (bt(트럭) = 그 트럭 노선: 장 기본 노선 또는 장거리)
         self.b0, self.bc, self.bl = self.rb["town"], self.rb["city"], self.rb["long"]
-        self.chapter_day = None   # v11 C9 지금 장을 시작한 때 (창업·도시 진출, 0일 0시부터 날 수. Company.rival_sales 기준 주)
+        self.chapter_day = 0.0    # v11 C9 지금 장을 시작한 때 (처음 켠 때 = 1장 시골 v11 C34·창업·도시 진출, 0일 0시부터 날 수. Company.rival_sales 기준 주)
         self.found_on = None      # 창업한 켜 둔 시간
         self.ch_first = {}        # 장 → (처음 1위가 된 켜 둔 시간, 날 수). 마지막 장 = 출시 엔딩
         self.waits = []           # (켜 둔 시간, 다음 살 것까지 시간, 장): 살펴볼 때마다, 엔딩 전까지 ("살 게 없는 구간")
@@ -801,6 +803,8 @@ class Player:
         self.junk_triples = set()
         self.master_visits = 0
         self.events = []          # (켜 둔 시간, "quest"/"upgrade"/"achievement", id) 첫 3시간 표용
+        self.rural_rank = math.inf
+        self.rank_ups = []        # v11 C34 시골 순위가 오른 켜 둔 시간 (라이벌을 앞지름 = 화면의 '새로운 것', 시골 1위까지)
         self.daily_log = {}       # 날 → 그날 켜 둔 시간이 끝날 때 하루 내 돈 (daily_all)
         self.step = None          # 첫 3시간 표: 살펴보는 간격·구간 최대 (시간). None = CHECK_HOURS
         # v6b: 명장·주간 목표·급송 / v7-bal: 특별 NPC·보험
@@ -881,7 +885,7 @@ class Player:
     def _income(self, amount):
         self.all_earned += amount
         keep = amount * (1.0 - self.share)
-        if self.stage == 0 and self.save > 0:   # 창업 전: 강화 몫의 일부를 창업 자금으로
+        if self._saving():   # 시골 1위 뒤 창업 전: 강화 몫의 일부를 창업 자금으로
             self.fund += keep * self.save
             keep *= 1.0 - self.save
         self.money += keep
@@ -911,20 +915,28 @@ class Player:
 
     def _chapter_check(self):
         """Company.check_first + [도시 진출] (v11 C9): 지금 장 1위(가장 큰 라이벌 이상)면 그 장 처음 1위를 적고, 다음 장이 있으면
-        바로 넘어감 (가상 유저는 버튼을 바로 누름). 마지막 장 1위 = 출시 엔딩 (rank1_day). 살펴볼 때·켜 둔 구간 끝마다"""
+        바로 넘어감 (가상 유저는 버튼을 바로 누름). 마지막 장 1위 = 출시 엔딩 (rank1_day). 살펴볼 때·켜 둔 구간 끝마다.
+        v11 C34: 1장 시골 1위는 적기만 (다음 장은 창업 _found)"""
         ch = self.stage + 1
-        if self.stage < 1 or (ch in self.ch_first and ch >= len(self.b0.chapters)):
+        if ch in self.ch_first and (ch >= len(self.b0.chapters) or self.stage == 0):
             return
         if ch not in self.ch_first:
             day = int(self.t_day) + 1
-            if self.sales() < max(self.rival_vals(day)):
+            vals = self.rival_vals(day)
+            mine = self.sales()
+            if self.stage == 0:   # v11 C34 시골 순위가 오른 때 (Company.rank: 나보다 큰 라이벌 수 + 1)
+                rk = 1 + sum(1 for v in vals if v > mine)
+                if rk < self.rural_rank:
+                    self.rural_rank = rk
+                    self.rank_ups.append(self.on_hours)
+            if mine < max(vals):
                 return
             self.ch_first[ch] = (self.on_hours, self.t_day)
             if ch >= len(self.b0.chapters):
                 self.rank1_day = day
                 self.off_share_end = self.off_earned / max(self.all_earned, 1.0)
                 return
-        if self._may_advance():   # v11 C15: 장거리 의뢰 중이면 [도시 진출]을 끝난 뒤로 (1위 순간은 그대로 적음)
+        if self.stage >= 1 and self._may_advance():   # v11 C15: 장거리 의뢰 중이면 [도시 진출]을 끝난 뒤로 (1위 순간은 그대로 적음)
             self.stage += 1
             self.chapter_day = self.t_day
 
@@ -996,15 +1008,19 @@ class Player:
 
     # ---------- v7a 창업·보조 트럭 ----------
     def _found(self):
-        """창업 자금이 가격 이상이면 창업 (Company.found). 남은 자금은 강화 몫으로"""
+        """시골 1위를 한 적 있고 창업 자금 + 강화 몫 돈이 가격 이상이면 창업 (Company.found, v11 C34 found_lock). 자금부터 쓰고 남은 자금은 강화 몫으로"""
         b = self.b
-        if self.stage == 0 and self.save > 0 and self.fund >= b.agency_price:
+        if self._saving() and self.fund + self.money >= b.agency_price:
             self.agency_daily = self.daily_all()
             self.money += self.fund - b.agency_price
             self.fund = 0.0
             self.stage = 1
             self.agency_day = self.chapter_day = self.t_day
             self.found_on = self.on_hours
+
+    def _saving(self):
+        """창업 자금을 모으는 때: 개인 기사 + 시골 1위를 한 적 있음 (v11 C34) + 창업하는 유저 (--save > 0)"""
+        return self.stage == 0 and self.save > 0 and 1 in self.ch_first
 
     def _helper_next(self):
         """다음 보조 트럭 ("helper", 값). 대리점 전이거나 다 샀거나 지금 장에서 더 못 사면 None (Company.helper_price, v11 C9 chapters[장].helpers)"""
@@ -1788,7 +1804,7 @@ class Player:
         if rate > 0:
             pay += (sum(self.bt(t).hourly(t.star, t.tot, None, (True, self.stage)) for t in self.trucks[1:])
                     + self._contract_net(self.contract_hourly())) / rate
-        save = self.save if self.stage == 0 else 0.0
+        save = self.save if self._saving() else 0.0
         keep = pay * (1.0 - self.share)
         pool = keep * (1.0 - save)
         wait = math.inf
@@ -1808,7 +1824,7 @@ class Player:
             if nxt is not None:
                 wait = min(wait, self._hours_until(nxt[1] - self.money, pool, rate))
         if save > 0:
-            wait = min(wait, self._hours_until(b.agency_price - self.fund, keep * save, rate))
+            wait = min(wait, self._hours_until(b.agency_price - self.fund - self.money, keep, rate))   # 자금 + 강화 몫 (둘 다 쌓임)
         return wait
 
     # --- v11 C10 페르소나 고리 (PersonaPlayer가 바꿈. 기본 = 하루 H시간, 0시부터 살펴봄, CHECK_HOURS 칸) ---
@@ -2566,7 +2582,7 @@ def main():
                     help="명장 유저: " + ", ".join(f"{k}={v}" for k, v in STYLES.items()) + f" (기본 {DEFAULT_STYLE})")
     ap.add_argument("--rush-accept", type=float, default=RUSH_ACCEPT, help=f"급송 전화를 받는 비율 0~1 (기본 {RUSH_ACCEPT})")
     ap.add_argument("--save", type=float, default=SAVE_SHARE,
-                    help=f"창업 전 강화 몫 돈 중 창업 자금으로 모으는 비율 0~1 (기본 {SAVE_SHARE}, 0 = 창업 안 함)")
+                    help=f"시골 1위 뒤 창업 전 강화 몫 돈 중 창업 자금으로 모으는 비율 0~1 (기본 {SAVE_SHARE}, 0 = 창업 안 함, v11 C34)")
     ap.add_argument("--quick", action="store_true", help="세팅 없음·v4 비교 줄을 안 돌림")
     ap.add_argument("--build", choices=list(BUILDS), default=DEFAULT_BUILD,
                     help="능력치 빌드: " + ", ".join(f"{k}={v[0]}" for k, v in BUILDS.items()) + f" (기본 {DEFAULT_BUILD})")
@@ -2588,8 +2604,8 @@ def main():
         ap.error("--hours 는 0보다 크고 24 이하")
     if not 0.0 <= a.rush_accept <= 1.0:
         ap.error("--rush-accept 는 0~1")
-    if not 0.0 <= a.save < 1.0:
-        ap.error("--save 는 0 이상 1 미만")
+    if not 0.0 <= a.save <= 1.0:
+        ap.error("--save 는 0 이상 1 이하")
     global LONG_MODE, BOX_ON
     LONG_MODE = a.long_job
     BOX_ON = a.box == "on"   # Bal 전에 (뽑기표가 보관함 옵션을 넣을지 봄)
@@ -2944,7 +2960,16 @@ def persona_rows(ps):
     eng = [p.end_engine for p in ps if p.end_engine is not None]
     out["engine"] = st.median(eng) if eng else math.nan
     gap = lambda p, ch: max([w for h, w, c in p.waits if c == ch and 10.0 / 60.0 < w < math.inf] or [0.0]) * 60.0
-    out["wait"] = (st.median(gap(p, 2) for p in ps), st.median(gap(p, 3) for p in ps))
+    out["wait"] = (st.median(gap(p, 1) for p in ps), st.median(gap(p, 2) for p in ps), st.median(gap(p, 3) for p in ps))
+    r1 = [p.ch_first[1][0] if 1 in p.ch_first else math.inf for p in ps]   # v11 C34 시골 1위
+    w1 = [p.found_on - p.ch_first[1][0] for p in ps if p.found_on is not None and 1 in p.ch_first]
+    out["rural1"] = (pct(r1, 0.5), pct(r1, 0.1), pct(r1, 0.9), st.median(w1) * 60.0 if w1 else math.nan, pct(w1, 0.9) * 60.0 if w1 else math.nan)
+
+    def rural_gap(p, ranks):   # 시골 안 (창업까지) 새로운 것 사이 가장 긴 간격 (분): 할 일·업그레이드·업적 (첫 3시간 표와 같음) (+ 순위 오름)
+        end = p.found_on if p.found_on is not None else p.on_hours
+        ts = sorted([t for t, k, e in p.events if t <= end] + ([t for t in p.rank_ups if t <= end] if ranks else []))
+        return max(b2 - a2 for a2, b2 in zip([0.0] + ts, ts + [end])) * 60.0
+    out["rural_gap"] = [(pct(g, 0.5), pct(g, 0.1), pct(g, 0.9)) for g in ([rural_gap(p, False) for p in ps], [rural_gap(p, True) for p in ps])]
     offs = [p.off_share_end if p.off_share_end is not None else p.off_earned / max(p.all_earned, 1.0) for p in ps]
     out["off"] = st.median(offs)
     out["on"] = st.median(p.on_hours / max(p.t_day, 1e-9) for p in ps)   # 하루 평균 켜 둔 시간 (안 켜는 날 포함)
@@ -3011,7 +3036,12 @@ def report_persona(b, key, n, seed, after_end=False):
     zh, zd, zr, zb = r["zero"]
     print(f"  0초 (합 {b.unload_zero_at * 100:g}%): 켜 둔 {fh(zh)} · {fd(zd)}, {'90일' if after_end else '엔딩까지'} 안에 닿은 {zr * 100:.0f}% "
           f"(엔딩 전에 닿은 {zb * 100:.0f}%) | 엔진 몫 (엔딩 때, 모든 트럭 +0이면 잃는 몫) {r['engine'] * 100:.0f}%")
-    print(f"  가장 긴 살 게 없는 구간 중앙값: 2장 {r['wait'][0]:.0f}분 · 3장 {r['wait'][1]:.0f}분 | 꺼 둔 동안 번 돈 몫 {r['off'] * 100:.0f}% | "
+    m1, lo1, hi1, w50, w90 = r["rural1"]
+    print(f"  시골 1위 (v11 C34): {fh(m1)} [{fh(lo1)} ~ {fh(hi1)}] | 1위 → 창업 기다린 켜 둔 시간 중앙값 {w50:.0f}분 (상위 10% {w90:.0f}분)")
+    (g0, g0lo, g0hi), (g1, g1lo, g1hi) = r["rural_gap"]
+    print(f"  시골 안 새로운 것 사이 가장 긴 간격 (할 일·업그레이드·업적): 중앙값 {g0:.0f}분 [{g0lo:.0f} ~ {g0hi:.0f}] | "
+          f"순위 오름까지 넣으면 {g1:.0f}분 [{g1lo:.0f} ~ {g1hi:.0f}]")
+    print(f"  가장 긴 살 게 없는 구간 중앙값: 1장 {r['wait'][0]:.0f}분 · 2장 {r['wait'][1]:.0f}분 · 3장 {r['wait'][2]:.0f}분 | 꺼 둔 동안 번 돈 몫 {r['off'] * 100:.0f}% | "
           f"하루 평균 켜 둔 {r['on']:.2f}시간")
     print_long(cfg, r["long"])
     print_box(r["box"])

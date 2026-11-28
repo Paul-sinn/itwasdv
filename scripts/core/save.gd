@@ -594,12 +594,12 @@ static func _v18_from(d: Dictionary, b: Balance, s: GameState) -> String:
 		if typeof(v) != TYPE_DICTIONARY or not FIRST_KEYS.all(func(k): return _is_finite_number(v.get(k))):
 			return "chapter_firsts.%s 모양이 틀림: %s" % [key, v]
 		var k := int(key) if String(key).is_valid_int() else -1
-		if k >= GameState.AGENCY + 1 and k <= b.chapters.size():   # 모르는 장은 버림
+		if k >= GameState.SOLO + 1 and k <= b.chapters.size():   # 모르는 장은 버림 (v11 C34: 1장 시골 1위 = 창업 조건이라 남김)
 			s.chapter_firsts[k] = { "day": floori(v["day"]), "sales": maxf(0.0, float(v["sales"])), "rival": maxf(0.0, float(v["rival"])) }
 	return ""
 
 
-## 장마다 1위 순간 → 저장 묶음 (JSON 키는 글자: "2", "3")
+## 장마다 1위 순간 → 저장 묶음 (JSON 키는 글자: "1" 시골 v11 C34, "2", "3")
 static func _firsts_to_dict(s: GameState) -> Dictionary:
 	var out := {}
 	for k in s.chapter_firsts:
