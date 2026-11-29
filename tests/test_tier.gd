@@ -134,6 +134,34 @@ func test_keep_and_trucks() -> void:
 	check_eq(Tier.note(u, bt, 0, 16), [], "다시 부르면 없음")
 
 
+## v11 C43 "성공하면 시간당" (Trip.hourly_income_at·hourly_net_at → Enhance.preview, 정비소): 그 단계에서 처음 닿는 구간 덤도 넣음 (전에는 빠짐).
+## 상태는 그대로, 더 낮은 단계면 닿은 구간이 남음, 보조 트럭도 (진짜 json: +20 적재 +1건)
+func test_preview_tiers() -> void:
+	var s := _game(19)
+	var t := s.truck(0)
+	t.top_star = 19
+	var real := _game(20)
+	real.truck(0).top_star = 20
+	check_near(Trip.hourly_income_at(b, s, 0, 20), Trip.hourly_income(b, real, 0), 1e-9, "+19 → +20 미리 보기 = 진짜 +20 (구간 덤 적재 +1건 포함)")
+	check(Trip.hourly_income_at(b, s, 0, 20) > Trip._hourly(b, s, 0, 20, false), "예전 식(구간 덤 빠짐)보다 큼")
+	check_near(Trip.hourly_net_at(b, s, 0, 20), Trip.hourly_net(b, real, 0), 1e-9, "내 돈도")
+	check_near(Enhance.preview(s, b, 0)["income_gain"], Trip.hourly_net(b, real, 0) / Trip.hourly_net(b, s, 0) - 1.0, 1e-12, "정비소 증가 몫도")
+	check_eq([t.star, t.top_star, Tier.reached(b, t)], [19, 19, 3], "미리 보기가 상태를 안 바꿈")
+	var low := _game(15)
+	low.truck(0).top_star = 20
+	check_near(Trip.hourly_income_at(b, real, 0, 15), Trip.hourly_income(b, low, 0), 1e-9, "+20 트럭의 +15 = 구간 덤 4개 남음 (퍼짐과 같음)")
+	var h := TruckState.new()
+	h.star = 19
+	h.top_star = 19
+	s.trucks.append(h)
+	var h2 := TruckState.new()
+	h2.star = 20
+	h2.top_star = 20
+	real.trucks.append(h2)
+	check_near(Trip.hourly_net_at(b, s, 1, 20), Trip.hourly_net(b, real, 1), 1e-9, "보조 트럭도 (직원 몫 뗀 내 돈)")
+	check_eq(h.top_star, 19, "보조 트럭 상태 그대로")
+
+
 func test_save() -> void:
 	var bt := _tiered()
 	var s := _game(17)
