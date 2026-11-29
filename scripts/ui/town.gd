@@ -498,6 +498,7 @@ var ranks_shown: Array[String] = []    ## U62 띄운 순위 오름 ("N위 달성
 var _rank_pop := {}           ## U62 떠 있는 순위 오름 { rank, money } (떠 있는 동안 또 오르면 합침)
 var passes_shown: Array[String] = []   ## v11 U48 띄운 "○○ 추월! N위" (같은 글 자리, 확인용)
 var _overtake := {}           ## U48 순위를 올린 순간 넘은 회사 (옆 화면이 생기면 넘김)
+var _pass_pend := ""          ## v11 U87 덧 2 띄울 "○○ 추월! N위" (운전 화면·작은 창에서, 순위 오름 글이 떠 있으면 그 글 뒤)
 var _tier_pend := {}          ## U46 { truck, star } 가게에서 구간을 처음 넘음 (운전 화면이 뜰 때 보여 줌)
 var _tier_left := 0.0         ## U46 글 남은 진짜 초
 var _tier_at := 0             ## U46 글이 뜬 벽시계 (Time.get_ticks_msec)
@@ -1058,6 +1059,7 @@ func _process(delta: float) -> void:
 		_tier_left = Feel.TIER_SECONDS - (Time.get_ticks_msec() - _tier_at) / 1000.0
 		if _tier_left <= 0.0:
 			_apply_visibility()
+	_show_pass()
 	if _power_left > 0.0:   # U45 ×배 팝업 (벽시계 초: 강화 뜸 동안 진행을 멈춰도 드르륵·사라짐은 그대로)
 		var gone := (Time.get_ticks_msec() - _power_at) / 1000.0
 		_power_t = maxf(_power_t, gone)
@@ -1480,8 +1482,18 @@ func pend_overtake(o: Dictionary) -> void:
 
 
 func _on_overtook(name: String, rank: int) -> void:
-	_show_big(tr("DRIVE_OVERTAKE") % [name, rank], Feel.COLOR_STAR)
-	passes_shown.append(tier_label.text)
+	_pass_pend = tr("DRIVE_OVERTAKE") % [name, rank]
+	_show_pass()
+
+
+## v11 U87 덧 2 추월 글은 같은 오름의 "N위 달성! 보너스 +$…"를 안 덮음 (main은 한 프레임에 알림 → 순위 순서라 같이 오면 덮었음):
+## 순위 오름 글이 끝난 뒤, 가게·마을이면 운전 화면·작은 창으로 돌아온 뒤 (하나만, 마지막 것)
+func _show_pass() -> void:
+	if _pass_pend == "" or not (view == "small" or view == "drive") or (_tier_left > 0.0 and not _rank_pop.is_empty()):
+		return
+	_show_big(_pass_pend, Feel.COLOR_STAR)
+	passes_shown.append(_pass_pend)
+	_pass_pend = ""
 
 
 ## U46·U48 운전 장면 가운데 큰 글 (구간 달성·추월) TIER_SECONDS초
@@ -1503,6 +1515,8 @@ func show_rank_up(rank: int, money: int) -> void:
 		if _tier_left > 0.0 and not _rank_pop.is_empty():
 			rank = mini(rank, _rank_pop["rank"])
 			money += _rank_pop["money"]
+		elif _tier_left > 0.0 and not passes_shown.is_empty() and tier_label.text == passes_shown[-1]:
+			_pass_pend = tier_label.text   # U87 덧 2 떠 있던 추월 글은 이 글 뒤에 다시
 		_show_big(tr("RANK_UP") % rank, Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_STAR)
 		_rank_pop = { "rank": rank, "money": money }
 		tier_sub.text = tr("RANK_UP_BONUS") % Fmt.money(money) if money > 0 else ""

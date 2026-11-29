@@ -5,7 +5,8 @@
 ##    다시 [창업] → [계속] → LongJob.fail("leave") (실패 알림) → 대리점 (2장), 의뢰 없음
 ## ② U62 순위 오름 연출 (rank_up 알림 → town.show_rank_up): 운전 화면 가운데 "N위 달성!" + 아래 "보너스 +$…" (Fmt.money, 캔버스 안), 돈 0이면 아래 줄 없음,
 ##    작은 창에서도, 가게면 오른쪽 위 알림 한 줄. 진짜 json (C36 0.57: rank_reward_hours 0.5·rank_reward_top_hours 2 = 사용자 결정 값) 진짜 계산 길:
-##    rank_best = 지금 순위로 두고 힘을 채우면 한 번에 1위 → 한 번 뜬 "1위 달성!" + 보너스 = 오른 칸 rank_reward 합 = 늘어난 돈
+##    rank_best = 지금 순위로 두고 힘을 채우면 한 번에 1위 → 한 번 뜬 "1위 달성!" + 보너스 = 오른 칸 rank_reward 합 = 늘어난 돈.
+##    U87 덧 2: 같은 오름의 "○○ 추월! 1위"는 그 글을 안 덮고 끝난 뒤 뜸, 거꾸로 (추월 글 위에 순위 오름)면 순위 오름 글 뒤에 추월 글 다시
 ## ③ U62 사무실 [순위] 라이벌 줄 " · 넘으면 +$…" = Company.rank_reward (위 순위만, 내 줄·아래 줄 없음), 오른 뒤엔 없음, json 숫자 0이면 없음
 ## ④ U63 보고 7: 왼쪽 위 판 큰 "+N" = 보는 탈것 단계 (탈것 고르기로 바꾸면 따라감)
 ## ⑤ U63 보고 6: 닫힌 탈것 버튼 오른쪽 위 작은 금색 점 = 지금 탈것 말고 강화할 수 있는 탈것이 있음 (목록을 펼치면 숨김, 없으면 숨김)
@@ -197,6 +198,7 @@ func _rank_up_show() -> void:
 		want += Company.rank_reward(b, s, r)
 	await _real(Feel.TIER_SECONDS + 0.1)
 	var shown0: int = town.ranks_shown.size()
+	var pass0: int = town.passes_shown.size()
 	var money0: int = s.money
 	_max()
 	for i in 10:
@@ -208,12 +210,31 @@ func _rank_up_show() -> void:
 	print("    진짜 길: %d위 → %d위, 보너스 합 %s, 띄운 것 %s, 돈 %s → %s" % [r0, Company.rank(b, s), Fmt.money(want), town.ranks_shown.slice(shown0), Fmt.money(money0), Fmt.money(s.money)])
 	_check(r0 > 1 and want > 0 and Company.rank(b, s) == 1 and s.rank_best == 1 and town.ranks_shown.size() > shown0 and town.ranks_shown[-1] == line
 			and town.tier_label.text == "1위 달성!" and town.tier_sub.text == "보너스 +%s" % Fmt.money(want) and s.money - money0 >= want,
-			"진짜 길: %d위 → %d위 (rank_best %d), 마지막 '%s' (기대 '%s'), 돈 +%s (보너스 %s)" % [r0, Company.rank(b, s), s.rank_best,
-			town.ranks_shown[-1] if not town.ranks_shown.is_empty() else "", line, Fmt.money(s.money - money0), Fmt.money(want)])
+			"진짜 길: %d위 → %d위 (rank_best %d), 마지막 '%s' (기대 '%s'), 큰 글 '%s'·'%s', 돈 +%d (보너스 %d)" % [r0, Company.rank(b, s), s.rank_best,
+			town.ranks_shown[-1] if not town.ranks_shown.is_empty() else "", line, town.tier_label.text, town.tier_sub.text, s.money - money0, want])
 	if m.ending.visible:   # 주택가 1위 작은 축하
 		_click(m.ending.close_button.get_global_rect().get_center())
 		await _frames(2)
 	await Walk.to_drive(self, m)
+	# U87 덧 2: 같은 오름의 "○○ 추월! 1위" (main은 알림 → 순위 순서)는 위 글을 안 덮고, 그 글이 끝난 뒤 뜸
+	var names := Company.rival_names(b, s)
+	var pass_want := tr("DRIVE_OVERTAKE") % [tr(names[names.size() - 1]), 1]
+	_check(town.passes_shown.size() == pass0 and town._pass_pend == pass_want, "추월 글이 순위 오름 글 뒤로: 그때까지 띄운 것 %s, 기다리는 것 '%s' (기대 '%s')" % [
+			town.passes_shown.slice(pass0), town._pass_pend, pass_want])
+	await _real(Feel.TIER_SECONDS + 0.2)
+	_check(town.passes_shown.slice(pass0) == [pass_want] and town.tier_label.is_visible_in_tree() and town.tier_label.text == pass_want and town.tier_sub.text == "",
+			"순위 오름 글이 끝난 뒤 추월 글: 띄운 것 %s 큰 글 '%s' %s 아래 줄 '%s'" % [town.passes_shown.slice(pass0), town.tier_label.text, town.tier_label.is_visible_in_tree(), town.tier_sub.text])
+	# 거꾸로 (추월 글이 떠 있는데 순위 오름 알림): 순위 오름 글이 덮고, 추월 글은 그 뒤에 다시
+	await _real(Feel.TIER_SECONDS + 0.1)
+	pass0 = town.passes_shown.size()
+	town._on_overtook("x", 2)
+	town.show_rank_up(2, 0)
+	await _frames(1)
+	var back_want := tr("DRIVE_OVERTAKE") % ["x", 2]
+	_check(town.tier_label.text == tr("RANK_UP") % 2 and town._pass_pend == back_want, "거꾸로: 큰 글 '%s' 기다리는 것 '%s'" % [town.tier_label.text, town._pass_pend])
+	await _real(Feel.TIER_SECONDS + 0.2)
+	_check(town.passes_shown.slice(pass0) == [back_want, back_want] and town.tier_label.text == back_want,
+			"거꾸로: 순위 오름 글 뒤 추월 글 다시 %s 큰 글 '%s'" % [town.passes_shown.slice(pass0), town.tier_label.text])
 
 
 # ---------------- ③ ----------------
