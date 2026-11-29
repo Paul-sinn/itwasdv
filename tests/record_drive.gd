@@ -24,6 +24,7 @@
 ##   강화 비용·스페어가 모자라면 시험 저장에 채움. 녹화 중 입력을 막아서 버튼은 pressed 신호로 누름. --speed는 최고 단계 아래
 ##   --garage=fail (v11 U50): 실패(유지) 씨앗. 계기판(U50) 조이기·긴장·결과가 [강화] 뒤에 그대로 찍힘
 ##   --master (v11 U54, --garage와 같이): 오늘 명장이 와 있고 보너스 = 강화비 할인 (cost_cut) → 명장 줄·할인된 비용 + 옆에 작게 원래 값
+##   --garage=insured·--garage=premium (v11 U70): 보험이 막음 (계기판 방패 "보험이 막았다!") / 고급 스페어로 +17 (금색 "고급 스페어가 받쳤다 +17"). --speed는 퍼질 수 있는 단계
 ##   --garage=destroy (U33): 성공 대신 퍼짐 씨앗, 스페어 GARAGE_DESTROY_SPARES개로 시작 → 위 줄 "스페어 1/10" → 퍼져서 줄며 깜빡 (--speed는 퍼질 수 있는 단계)
 ## --minigame=load|route|scratch (v11 U18): 그 미니게임 창을 진짜 클릭으로 열고 (녹화 MINI_START초) → MINI_SOLVE초에 걸쳐 진짜 끌기·클릭으로 풀어 결과 글자까지 (큰 화면).
 ##   load = 물류센터 [짐 싣기] 칸을 연 채 시작 → [짐 싣기 시작] → 상자를 하나씩 끌어 짐칸을 다 채움 → "다음 N바퀴 적재량 +M%"
@@ -208,6 +209,8 @@ var fuel := ""       ## U13: "" / "paid" / "debt" (켜면 depot도 켬)
 var garage := false  ## U13: 정비소 [강화] 성공 → 운전 화면 배수 글자
 var garage_destroy := false   ## U33 --garage=destroy: 퍼짐
 var garage_fail := false      ## v11 U50 --garage=fail: 실패(유지) 씨앗 (계기판 바늘이 떨어짐)
+var garage_insured := false   ## v11 U70 --garage=insured: 오늘 보험 가입 + 보험이 없으면 퍼질 씨앗 → 보험이 막음 (방패)
+var garage_premium := false   ## v11 U70 --garage=premium: 고급 스페어 1개 (쓰기 켬)·보통 스페어 0 + 퍼짐 씨앗 → +17
 var minigame := ""   ## U18: "" / "load" / "route" / "scratch"
 var ending := false  ## U19: 1장 엔딩 창이 뜨는 장면
 var guide := false   ## U19: 새 게임 처음 안내
@@ -277,6 +280,11 @@ func _initialize() -> void:
 		elif a == "--garage=fail":
 			garage = true
 			garage_fail = true
+		elif a == "--garage=insured" or a == "--garage=premium":
+			garage = true
+			garage_destroy = true
+			garage_insured = a == "--garage=insured"
+			garage_premium = a == "--garage=premium"
 		elif a.begins_with("--minigame="):
 			minigame = a.trim_prefix("--minigame=")
 		elif a == "--ending":
@@ -543,6 +551,22 @@ func _run() -> void:
 		s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))
 		if Enhance.needs_spare(b, t.star):
 			s.spares = maxi(s.spares, GARAGE_DESTROY_SPARES if garage_destroy else 1)
+		if garage_insured:   # v11 U70 오늘 보험사가 와서 가입함 (check_insure와 같음)
+			var now: int = m.now_local()
+			s.master_unlocked = true
+			s.visit_week = Master.week_index(now)
+			s.visit_who = "insurer"
+			s.visit_weekday = Master.weekday(now)
+			s.visit_status = ""
+			Visitor.tick(s, b, now, m.rng)
+			s.insured_day = s.visitor_day
+			s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))   # 가입하면 보험료가 붙음
+			where += ", 오늘 보험 가입 (보험사)"
+		if garage_premium:
+			s.spares = 0
+			s.premium_spares = 1
+			s.use_premium = true
+			where += ", 고급 스페어 1개 (쓰기 켬)·보통 스페어 0"
 		m.open_building("car_center")
 		while m.panel.intro:
 			m.panel.skip_talk()
@@ -1580,7 +1604,7 @@ func _wait(secs: float) -> void:
 
 ## 다음 강화 굴리기(try_enhance의 첫 난수)가 성공이 나오는 씨앗을 m.rng에 (굴리는 확률 = Enhance.chances_for의 성공 몫 그대로)
 func _seed_result(m: Node, want_result: Enhance.Result) -> bool:
-	var c := Enhance.chances_for(m.balance, m.state, 0)
+	var c := Enhance.chances_for(m.balance, m.state, 0) if not garage_insured else Enhance._rolled(m.balance, m.state, 0)   # v11 U70 보험이면 보험 없는 굴림으로 (퍼짐 → 보험이 막음)
 	var probe := RandomNumberGenerator.new()
 	for k in 100000:
 		probe.seed = k

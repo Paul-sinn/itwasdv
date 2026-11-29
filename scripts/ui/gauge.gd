@@ -221,8 +221,11 @@ func needle() -> float:
 			match result:
 				"success":
 					return lerpf(Feel.GAUGE_HOLD_AT, 1.0, ease(p, 0.5))
-				"destroy":
+				"destroy", "premium":
 					return lerpf(Feel.GAUGE_HOLD_AT, Feel.GAUGE_OVER, ease(p, 0.5))
+				"insured":   # v11 U70 끝을 넘어갔다가 방패가 뜨면 제자리로 밀려 돌아옴
+					var back := clampf((t - Feel.GAUGE_SWING * Feel.GAUGE_SAVE_AT) / (Feel.GAUGE_SWING * 2.0), 0.0, 1.0)
+					return lerpf(lerpf(Feel.GAUGE_HOLD_AT, Feel.GAUGE_OVER, ease(p, 0.5)), Feel.GAUGE_HOLD_AT, ease(back, 0.5))
 				_:
 					return lerpf(Feel.GAUGE_HOLD_AT, 0.0, ease(clampf(t / (Feel.GAUGE_SWING * 1.5), 0.0, 1.0), 2.0))
 	return Feel.GAUGE_HOLD_AT
@@ -290,7 +293,7 @@ func _draw() -> void:
 		var d := Vector2.from_angle(angle(v))
 		draw_line(c + d * r * 0.72, c + d * r * 0.92, Color(Feel.COLOR_GAUGE_RED if v >= Feel.GAUGE_RED_FROM else Feel.COLOR_GAUGE_TICK, a), maxf(1.0, r * 0.04))
 	if danger:   # 퍼짐 확률이 있으면 경고등 (긴장 중 깜빡, 퍼지면 켜짐)
-		var on := (phase == "result" and result == "destroy") or still or fmod(t, 0.4) < 0.2
+		var on := (phase == "result" and result in ["destroy", "premium"]) or still or fmod(t, 0.4) < 0.2
 		draw_circle(c + Vector2(r * 0.42, -r * 0.42), r * 0.11, Color(Feel.COLOR_GAUGE_RED if on else Feel.COLOR_GAUGE_RED.darkened(0.6), a))
 		fx_shown.append(["lamp"])
 	var v := needle()
@@ -327,7 +330,9 @@ func _draw() -> void:
 				var at := c + Vector2(side * r * (0.95 + 0.45 * p + 0.12 * j), r * (0.15 - 0.28 * j) - r * 0.3 * p)
 				draw_circle(at, r * (0.12 + 0.16 * p), Color(1, 1, 1, 0.6 * a * (1.0 - p)))
 			fx_shown.append(["puff"])
-		"destroy":   # 바늘이 끝을 넘어 유리가 깨짐 → 검은 연기·화면 빨갛게
+		"insured":
+			_draw_insured(c, r, t, a, full)
+		"destroy", "premium":   # 바늘이 끝을 넘어 유리가 깨짐 → 검은 연기·화면 빨갛게 (v11 U70 고급 스페어도 같은 그림, 글만 금색)
 			if t >= Feel.GAUGE_SWING * 0.8:
 				for d: Vector2 in [Vector2(0.9, -0.3), Vector2(-0.6, -0.8), Vector2(-0.8, 0.5), Vector2(0.4, 0.9), Vector2(0.95, 0.35)]:
 					draw_line(tip.lerp(c, 0.3), c + d * r * 0.98, Color(1, 1, 1, 0.8 * a), maxf(1.0, r * 0.025))
@@ -357,6 +362,31 @@ static func rim_cells() -> Array:
 	return _rim
 
 
+## v11 U70 보험이 막음: 바늘이 끝을 넘는 동안 빨간 번쩍 (터질 뻔) → GAUGE_SAVE_AT에 파란 방패가 커지며 튀어나옴 + 파란 번쩍 → 방패가 그대로 있다 흐려짐
+func _draw_insured(c: Vector2, r: float, t: float, a: float, full: Rect2) -> void:
+	var save_t := Feel.GAUGE_SWING * Feel.GAUGE_SAVE_AT
+	if t >= Feel.GAUGE_SWING * 0.8 and t < save_t:
+		var k := (t - Feel.GAUGE_SWING * 0.8) / maxf(save_t - Feel.GAUGE_SWING * 0.8, 0.001)
+		draw_rect(full, Color(Feel.COLOR_GAUGE_RED, 0.32 * a * (0.6 + 0.4 * sin(k * TAU * 2.0))))
+		fx_shown.append(["danger"])
+	if t < save_t:
+		return
+	var q := clampf((t - save_t) / Feel.GAUGE_SHIELD_POP, 0.0, 1.0)
+	var fl := 1.0 - clampf((t - save_t) / 0.3, 0.0, 1.0)
+	if fl > 0.0:
+		draw_rect(full, Color(Feel.COLOR_GAUGE_SHIELD, 0.35 * fl * a))
+	var s := r * Feel.GAUGE_SHIELD_K * (0.4 + 0.6 * ease(q, 0.3)) * (1.0 + 0.12 * sin(q * PI))
+	var at := c + Vector2(0, -r * 0.18)
+	var pts := PackedVector2Array([at + Vector2(-0.8, -0.85) * s, at + Vector2(0, -1.0) * s, at + Vector2(0.8, -0.85) * s,
+			at + Vector2(0.8, 0.05) * s, at + Vector2(0, 1.0) * s, at + Vector2(-0.8, 0.05) * s])
+	draw_colored_polygon(pts, Color(Feel.COLOR_GAUGE_SHIELD, 0.92 * a))
+	var edge := pts.duplicate()
+	edge.append(pts[0])
+	draw_polyline(edge, Color(1, 1, 1, a), maxf(2.0, r * 0.05))
+	draw_polyline(PackedVector2Array([at + Vector2(-0.35, 0.0) * s, at + Vector2(-0.05, 0.3) * s, at + Vector2(0.4, -0.3) * s]), Color(1, 1, 1, a), maxf(2.0, r * 0.07))   # 체크 표시
+	fx_shown.append(["shield", q])
+
+
 ## 그림 계기판 (도형과 같은 순서·같은 fx_shown): 몸통 → 깨진 유리 → 빨간 둘레 → 경고등 → 바늘 → 결과 그림 (불꽃·김·폭발)
 func _draw_art(c: Vector2, r: float, t: float, still: bool, a: float, full: Rect2) -> void:
 	var ak := art_scale()
@@ -366,7 +396,7 @@ func _draw_art(c: Vector2, r: float, t: float, still: bool, a: float, full: Rect
 		draw_rect(Rect2(c + (Vector2(cell[0]) - axis) * ak, Vector2.ONE * ak), Color(cell[1], a))
 	fx_shown.append(["rim_fill", rim_cells().size()])
 	_blit(fx("gauge_base"), c, axis, ak, col)
-	if phase == "result" and result == "destroy" and not still and t >= Feel.GAUGE_SWING * 0.8:   # 바늘이 끝을 넘으면 유리 금 1 → 3
+	if phase == "result" and result in ["destroy", "premium"] and not still and t >= Feel.GAUGE_SWING * 0.8:   # 바늘이 끝을 넘으면 유리 금 1 → 3
 		var cm: Dictionary = man().get("gauge_crack", {})
 		var ci := clampi(floori((t - Feel.GAUGE_SWING * 0.8) / Feel.GAUGE_CRACK_STEP), 0, int(cm.get("frames", 3)) - 1)
 		var crack := fx(str(cm.get("pattern", "gauge_crack_%d")) % (ci + 1))
@@ -377,7 +407,7 @@ func _draw_art(c: Vector2, r: float, t: float, still: bool, a: float, full: Rect
 		draw_arc(c, r * 1.02, 0.0, TAU, 64, Color(Feel.COLOR_GAUGE_RED, a), maxf(2.0, r * 0.07))
 		fx_shown.append(["rim"])
 	if danger:   # 경고등 (긴장 중 깜빡, 퍼지면 켜짐, 움직임 줄이기면 켜진 채)
-		var on := (phase == "result" and result == "destroy") or still or fmod(t, 0.4) < 0.2
+		var on := (phase == "result" and result in ["destroy", "premium"]) or still or fmod(t, 0.4) < 0.2
 		var lamp := fx(str(man().get("warn_lamp", {}).get("on" if on else "off", "")))
 		if lamp != null:
 			_blit(lamp, c + Vector2(r * 0.78, -r * 0.78), lamp.get_size() / 2.0, maxi(1, ak / 2), col)
@@ -409,7 +439,9 @@ func _draw_art(c: Vector2, r: float, t: float, still: bool, a: float, full: Rect
 				_blit(f, c + Vector2(r * 0.95, -r * 0.1), piv, ak, col)
 				_blit(f, c + Vector2(-r * 0.95, -r * 0.1), piv, ak, col, 0.0, true)
 				fx_shown.append(["puff"])
-		"destroy":   # 유리가 깨진 뒤 폭발·검은 연기 + 화면 빨갛게
+		"insured":
+			_draw_insured(c, r, t, a, full)
+		"destroy", "premium":   # 유리가 깨진 뒤 폭발·검은 연기 + 화면 빨갛게
 			if t >= Feel.GAUGE_SWING * 0.8:
 				var p := clampf((t - Feel.GAUGE_SWING) / maxf(_hold, 0.001), 0.0, 1.0)
 				draw_rect(full, Color(Feel.COLOR_GAUGE_RED, 0.35 * a * (1.0 - p * 0.5)))

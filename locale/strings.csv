@@ -938,3 +938,5 @@ SETTING_PAIR_MAINT_CUT,정비비,upkeep
 SETTINGS_TRUCK_FX,트럭 이펙트,Truck effects
 RETURN_RANK_UP,순위 %d위 → %d위로 올랐어요,Rank up: #%d → #%d
 RETURN_LEVEL_UP,기사 레벨 %d → %d,Driver level %d → %d
+GAUGE_INSURED,보험이 막았다!,Insurance blocked it!
+GAUGE_PREMIUM,고급 스페어가 받쳤다 +%d,Premium spare caught it at +%d

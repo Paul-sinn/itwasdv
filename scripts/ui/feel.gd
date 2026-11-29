@@ -1056,7 +1056,7 @@ const TIER_FLASH_SECONDS := 0.7                 ##   그때 트럭이 한 번 �
 ## 굴리기는 조이기 + 긴장이 끝날 때 (예전 뜸 자리). 결과는 계산이 정한 것을 늦게 보여 줄 뿐
 const GAUGE_TIGHTEN := 0.5                      ##   1 조이기: 화면 살짝 어두워짐, 계기판이 올라오고 바늘이 오르기 시작
 const GAUGE_TENSION := [[0, 0.3], [10, 0.8], [18, 1.8]]   ##   2 긴장 [이 단계부터, 초]: 바늘이 빨간 구역 앞에서 떨림. 마지막 줄부터 둘레가 빨갛게 깜빡 (지시서 표)
-const GAUGE_HOLD := { "success": 0.9, "fail": 0.6, "destroy": 1.1 }   ##   3 결과를 보여 주는 초 (퍼짐은 이 뒤에 예전 퍼짐 연출)
+const GAUGE_HOLD := { "success": 0.9, "fail": 0.6, "destroy": 1.1, "insured": 1.3, "premium": 1.1 }   # v11 U70 insured = 보험이 막음, premium = 고급 스페어 퍼짐   ##   3 결과를 보여 주는 초 (퍼짐은 이 뒤에 예전 퍼짐 연출)
 const GAUGE_FIRST_TIER_SLOW := 0.3              ##     구간을 처음 넘은 성공은 이만큼 더 (불꽃 2배 + 느린 화면)
 const GAUGE_SWING := 0.2                        ##     결과 때 바늘이 끝까지 가는 초 (유지는 1.5배 걸려 떨어짐)
 const GAUGE_FADE := 0.25                        ##     다 보여 준 뒤 사라지는 초
@@ -1084,7 +1084,13 @@ const COLOR_GAUGE_RIM := Color(0.62, 0.64, 0.68)
 const COLOR_GAUGE_TICK := Color(0.85, 0.87, 0.90)
 const COLOR_GAUGE_NEEDLE := Color(1.0, 0.45, 0.20)
 const COLOR_GAUGE_RED := Color(0.92, 0.18, 0.15)
-const COLOR_GAUGE_TEXT := { "success": Color(1.0, 0.85, 0.30), "fail": Color(0.85, 0.86, 0.90), "destroy": Color(1.0, 0.35, 0.30) }
+const COLOR_GAUGE_TEXT := { "success": Color(1.0, 0.85, 0.30), "fail": Color(0.85, 0.86, 0.90), "destroy": Color(1.0, 0.35, 0.30),
+		"insured": Color(0.55, 0.85, 1.0), "premium": Color(1.0, 0.80, 0.35) }
+## v11 U70 보험이 막음 (터질 뻔): 바늘이 끝을 넘어감 + 빨간 번쩍 → SWING × GAUGE_SAVE_AT초에 파란 방패가 튀어나오며 파란 번쩍, 바늘이 제자리로 밀려 돌아옴
+const GAUGE_SAVE_AT := 2.0          ##   방패가 뜨는 때 (GAUGE_SWING의 몇 배)
+const GAUGE_SHIELD_K := 0.5         ##   방패 크기 (계기판 반지름 × 이것)
+const GAUGE_SHIELD_POP := 0.3       ##   방패가 커지며 튀어나오는 초
+const COLOR_GAUGE_SHIELD := Color(0.30, 0.60, 1.0)
 ## v11 U51 작은 창 트럭 옆 "+N" (스크린샷·방송에 단계가 보이게. 색 = 구간 색 Power.tier_color, +0~+4는 흰색)
 const SMALL_STAR_FONT_SIZE := 18                ##   글자 (글자 배수 1 기준. rec51: 14는 스크린샷에서 작음)
 const SMALL_STAR_OUTLINE := 4                   ##   어두운 외곽선 두께

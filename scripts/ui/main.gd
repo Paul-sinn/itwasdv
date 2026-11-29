@@ -1845,6 +1845,8 @@ func _on_enhance_pressed() -> void:
 			var n := Power.tier(t.star)
 			gauge.reveal("success", tr("DRIVE_HOOK_UP") % [star_before, t.star], "", Power.tier_color(n) if n > 0 else Feel.COLOR_STAR,
 					n > Power.tier(best_before), suspense_scale)
+		Enhance.Result.FAIL when r["insured"]:   # v11 U70 퍼짐이 떴지만 보험이 막음 = 터질 뻔 → 방패
+			gauge.reveal("insured", tr("GAUGE_INSURED"), tr("DRIVE_HOOK_KEEP") % t.star, Feel.COLOR_INSURED, false, suspense_scale)
 		Enhance.Result.FAIL:
 			gauge.reveal("fail", tr("DRIVE_HOOK_KEEP") % t.star, "", Color.WHITE, false, suspense_scale)
 		Enhance.Result.BLOCKED:
@@ -1877,7 +1879,10 @@ func _on_enhance_pressed() -> void:
 				note = tr("RESULT_DESTROY_PREMIUM") % [r["drop_to"], state.premium_spares]
 			elif r["drop_to"] > balance.broken_drop_to:   # 복구 보험 날 (보통 스페어를 쓰고도 덜 내려감)
 				note = tr("RESULT_DESTROY_RECOVERY") % [r["drop_to"], state.spares]
-			gauge.reveal("destroy", tr("GAUGE_DESTROY") % r["drop_to"], note, Color.WHITE, false, suspense_scale)
+			if r["premium"]:   # v11 U70 고급 스페어로 +17에 멈춤 = 보통 퍼짐과 다른 금색 한 줄
+				gauge.reveal("premium", tr("GAUGE_PREMIUM") % r["drop_to"], note, Color.WHITE, false, suspense_scale)
+			else:
+				gauge.reveal("destroy", tr("GAUGE_DESTROY") % r["drop_to"], note, Color.WHITE, false, suspense_scale)
 			await gauge.revealed   # U50 계기판 유리가 깨지는 것을 다 본 뒤 예전 퍼짐 연출 그대로 (눌러서 건너뛰면 바로)
 			panel.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, note, false)   # 퍼진 직후 사장은 웃지 않음
 			town.clear_hook()   # U40 퍼짐은 지금 연출 그대로 (트럭 위 글자 없음)
