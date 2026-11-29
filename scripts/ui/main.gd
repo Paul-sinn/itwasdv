@@ -711,7 +711,7 @@ func _process(delta: float) -> void:
 			v == TRUCK and Trip.laps_to_fuel(balance, state) == 1)   # v11 U11: 이번 바퀴 끝에 주유 → 옆 화면 물류센터 앞 주유소
 	if town.side:   # v11 U23 보이는 트럭 짐칸 옆 졸업 스티커 (TruckState.stickers 차례)
 		town.side.stickers = vt.stickers.map(func(k): return [k["kind"], k["perfect"]])
-		town.side.proto_trail = proto_parts(v) >= Feel.PROTO_TRAIL_PARTS   # U37 빛 꼬리
+		town.side.proto_trail = proto_parts(v) >= Feel.PROTO_TRAIL_PARTS and Prefs.get_value("ui/truck_fx")   # U37 빛 꼬리 (v11 U77 트럭 이펙트를 끄면 없음)
 	_show_events(state.take_events())
 	screen.hold_quit(LongJob.active(state))
 	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state), Fmt.job_name(LongJob.job_id(state)))

@@ -1120,10 +1120,11 @@ func set_logo(n: int) -> void:
 
 ## U36 트럭마다 강화 단계 (main.gd가 매 프레임): 구간 겹·작은 창 "+N" (v11 U63 위쪽 탈것 고르기 글·색은 main.picker)
 func set_truck_stars(stars: Array) -> void:
+	var fx: bool = Prefs.get_value("ui/truck_fx")   # v11 U77 트럭 이펙트를 끄면 겹 없음 (아래 "+N" 글 색은 그대로)
 	for i in mini(stars.size(), trucks.size()):   # v11 U46 작은 창 뒷모습 겹, 옆모습은 보는 트럭 (탭·화면이 바뀌어도 매 프레임)
-		trucks[i].tier = Power.tier(stars[i])
+		trucks[i].tier = Power.tier(stars[i]) if fx else 0
 	if side:
-		side.aura_tier = Power.tier(stars[view_truck]) if view_truck < stars.size() else 0
+		side.aura_tier = Power.tier(stars[view_truck]) if view_truck < stars.size() and fx else 0
 	var tag := "+%d" % int(stars[view_truck]) if view_truck < stars.size() else ""   # U51 작은 창 "+N"
 	if star_tag.text != tag:
 		star_tag.text = tag
