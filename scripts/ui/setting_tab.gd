@@ -85,6 +85,17 @@ var _result := ""          ## 결과 한마디 (가게 대화창에 뜬 글)
 var _busy := false          ## 돌리기 뜸 중
 var _reveal := -1           ## U23 새 박스에 보이는 줄 수 (돌린 직후 0부터 하나씩. −1 = 다 보임)
 var _reveal_key := []       ## 공개 중인 [트럭, 부품] (공개 중에 다른 부품을 골라도 그 부품 박스는 그대로)
+var _skip := false          ## v11 U68 공개 건너뛰기 (공개 중 클릭·[돌리기]) → 남은 줄 바로
+var _gradeup := false       ## v11 U68 등급업 큰 연출 중 (건너뛸 수 없음)
+var _grade_hold := -1       ## U68 등급업 터지기 전까지 새 박스에 보일 등급 (−1 = 새 등급 그대로)
+var _leaks := {}            ## U68 빛이 새는 줄 Label → 등급 색
+var _flips: Array = []      ## U68 뒤집히는 중인 Tween
+var _fx := {}               ## U68 위 층 연출 { "kind": "burst"/"cut", "t0": ms, "color": Color, "secs": 초 }
+var _fx_layer: Control      ## U68 탭 위에 그리는 층 (터짐·트럭 끼우기 컷)
+var _ceil_heat := 0.0       ## U68 천장 달아오름 0~1 (0 = 아님)
+var flips_shown: Array = [] ## 확인: 이번 공개 줄마다 [i, 빛 샘, 뒤집기 시작 ms]
+var gradeups_shown: Array = []   ## 확인: 등급업 연출 [전, 후, 천장, 시작 ms, 터짐 ms, 컷 ms, 끝 ms]
+var skips := 0              ## 확인: 건너뛴 수
 var revealed: Array[int] = []   ## 확인용: 줄이 나온 진짜 시각 (ms, 줄 순서)
 var grad_frames := {}       ## U23 부품 탭 버튼 → 졸업 금 테두리 Panel (보이면 졸업)
 var proto_frames := {}      ## U37 부품 탭 버튼 → 프로토타입 테두리 (보이면 프로토타입 등급)
@@ -95,6 +106,12 @@ var _font_sizes := {}       ## 글자 → 배수 곱하기 전 크기
 
 
 func _ready() -> void:
+	_fx_layer = Control.new()   # v11 U68 터짐·컷 (탭 배치와 상관없이 위에)
+	_fx_layer.top_level = true
+	_fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fx_layer.visible = false
+	_fx_layer.draw.connect(_draw_fx)
+	add_child.call_deferred(_fx_layer)
 	_lock_note = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_grade = _label(self, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
 	_grade.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 글자 폭만큼만 (커질 때 기준점이 글자에 맞게)
@@ -222,23 +239,194 @@ func end_suspense() -> void:
 
 ## U23 돌린 직후 새 박스 줄을 하나씩 (n줄, 셋째 줄 전엔 더 뜸). 움직임 줄이기면 바로 다. on_line(i)는 i번째 줄이 보인 순간 (특수 번쩍 등)
 ## 공개 중엔 [돌리기]·박스가 안 눌림. k = main.suspense_scale (확인이 빨리 돌림)
-func reveal_lines(n: int, k: float, on_line: Callable) -> void:
+## v11 U68 줄마다 SETTING_FLIP_STEP 사이로 위에서부터 뒤집어 깜 (가로 0 → 1). grades[i] ≥ SETTING_LEAK_GRADE 줄은 뒤집히기 직전 등급 색 빛이 먼저 샘.
+## 공개 중 아무 데나 누르기·[돌리기] = 건너뛰기 (남은 줄 바로, _input)
+func reveal_lines(n: int, k: float, on_line: Callable, grades := []) -> void:
 	_reveal_key = [truck, selected]
 	_reveal = 0
+	_skip = false
 	revealed.clear()
-	roll_button.disabled = true
-	if not Prefs.get_value("ui/reduce_motion"):   # main이 방금 refresh로 다 보였으니 이번 프레임부터 숨김 (줄이기면 그대로 다)
-		for l: Label in _new_lines.get_children():
+	flips_shown.clear()
+	var calm: bool = Prefs.get_value("ui/reduce_motion")
+	var labels := _new_lines.get_children()
+	if not calm:   # main이 방금 refresh로 다 보였으니 이번 프레임부터 숨김 (줄이기면 그대로 다)
+		for l: Label in labels:
 			l.modulate.a = 0.0
 		_new_gain.visible = false
 	for i in n:
-		if not Prefs.get_value("ui/reduce_motion"):
-			var wait := Feel.SETTING_REVEAL_STEP + (Feel.SETTING_REVEAL_PAUSE if i == 2 else 0.0)
-			await get_tree().create_timer(wait * k, true, false, true).timeout   # 진짜 시간
+		var l: Label = labels[i] if i < labels.size() else null
+		var g: int = grades[i] if i < grades.size() else 0
+		var leak: bool = not calm and not _skip and g >= Feel.SETTING_LEAK_GRADE and l != null
+		if not calm:
+			await _hold((Feel.SETTING_FLIP_STEP - (Feel.SETTING_LEAK_SECONDS if leak else 0.0)) * k, true)
+			if leak and not _skip:
+				_leaks[l] = Feel.SETTING_GRADE_COLORS[g]
+				await _hold(Feel.SETTING_LEAK_SECONDS * k, true)
+			_leaks.erase(l)
 		_reveal = i + 1
 		revealed.append(Time.get_ticks_msec())
+		flips_shown.append([i, leak, Time.get_ticks_msec()])
+		if l != null and not calm and not _skip:
+			_flip(l, k)
 		on_line.call(i)
+	_leaks.clear()
 	_reveal = -1
+
+
+## U68 한 줄 뒤집기: 가운데를 축으로 가로 0 → 1 (건너뛰면 바로 1)
+func _flip(l: Label, k: float) -> void:
+	l.pivot_offset = l.size / 2.0
+	l.scale.x = 0.0
+	var tw := l.create_tween().set_ignore_time_scale(true)
+	tw.tween_property(l, "scale:x", 1.0, maxf(Feel.SETTING_FLIP_SECONDS * k, 0.001)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_flips.append(tw)
+
+
+## U68 건너뛰기: 공개 중이고 등급업 연출 중이 아니면 남은 줄을 바로 (뒤집는 중인 줄도 끝으로). 여러 번 눌러도 한 번
+func skip_reveal() -> void:
+	if not is_revealing() or _gradeup or _skip:
+		return
+	_skip = true
+	skips += 1
+	for tw: Tween in _flips:
+		if tw.is_valid():
+			tw.kill()
+	_flips.clear()
+	for l: Label in _new_lines.get_children():
+		l.scale.x = 1.0
+	_leaks.clear()
+
+
+## U68 진짜 초 sec 기다림 (건너뛸 수 있으면 건너뛰는 순간 끝)
+func _hold(sec: float, skippable: bool) -> void:
+	var end := Time.get_ticks_msec() + int(sec * 1000.0)
+	while Time.get_ticks_msec() < end and not (skippable and _skip):
+		await get_tree().process_frame
+
+
+## v11 U68 등급업 큰 연출 (건너뛸 수 없음): 새 박스 줄을 숨긴 채 잠깐 멈춤 (새 박스 등급 = 전 등급) → on_burst (main: 결과 글·번쩍·소리) + 등급 색 터짐,
+## 새 박스 등급 글자·배지가 새 등급으로 튐 → 트럭에 부품이 끼워지는 짧은 컷. 움직임 줄이기면 멈춤·터짐·컷 없이 바로 새 등급
+func grade_up_show(before: int, after: int, pity: bool, k: float, on_burst: Callable) -> void:
+	_reveal_key = [truck, selected]
+	_reveal = 0   # 줄은 숨김 (공개 전), 박스·[돌리기] 잠김
+	_gradeup = true
+	_grade_hold = before
+	for l: Label in _new_lines.get_children():   # main이 방금 refresh로 새 등급·줄을 보였으니 이번 프레임부터 (다음 refresh를 안 기다림)
+		l.modulate.a = 0.0
+	_new_gain.visible = false
+	_new_grade.text = grade_name(before)
+	_new_grade.add_theme_color_override("font_color", Feel.SETTING_GRADE_COLORS[before])
+	_set_icon(_new_grade, before)
+	var row := [before, after, pity, Time.get_ticks_msec(), 0, 0, 0]
+	var calm: bool = Prefs.get_value("ui/reduce_motion")
+	if not calm:
+		await _hold(Feel.SETTING_UP_PAUSE * k, false)
+	_grade_hold = -1
+	row[4] = Time.get_ticks_msec()
+	on_burst.call()
+	Town.pop(_new_grade, Feel.POP_PIVOT_LEFT)
+	if pity:   # 천장으로 오른 순간 천장 글도 튐
+		Town.pop(_up, Feel.POP_PIVOT_LEFT)
+	if not calm:
+		_fx = { "kind": "burst", "t0": Time.get_ticks_msec(), "color": Feel.SETTING_GRADE_COLORS[after], "secs": Feel.SETTING_UP_BURST * k }
+		await _hold(Feel.SETTING_UP_BURST * k, false)
+		row[5] = Time.get_ticks_msec()
+		_fx = { "kind": "cut", "t0": Time.get_ticks_msec(), "color": Feel.SETTING_GRADE_COLORS[after], "secs": Feel.SETTING_UP_CUT * k }
+		await _hold(Feel.SETTING_UP_CUT * k, false)
+	_fx = {}
+	row[6] = Time.get_ticks_msec()
+	gradeups_shown.append(row)
+	_gradeup = false
+	_reveal = -1
+
+
+## U68 공개 중 아무 데나 누르기 = 건너뛰기 (누른 것은 여기서 끝: 박스·버튼이 안 눌림). 등급업 연출 중은 그냥 막음
+func _input(e: InputEvent) -> void:
+	if is_visible_in_tree() and is_revealing() and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		skip_reveal()
+		get_viewport().set_input_as_handled()
+
+
+func _process(_dt: float) -> void:
+	var still: bool = Prefs.get_value("ui/reduce_motion")
+	_up.pivot_offset = _up.size / 2.0
+	_up.rotation_degrees = 0.0 if _ceil_heat <= 0.0 or still else sin(Time.get_ticks_msec() / 1000.0 * 40.0) * Feel.SETTING_CEIL_SHAKE * _ceil_heat
+	if not _leaks.is_empty() or not _fx.is_empty():
+		queue_redraw()
+	if _fx_layer != null:
+		_fx_layer.visible = not _fx.is_empty()
+		if _fx_layer.visible:
+			_fx_layer.global_position = global_position
+			_fx_layer.size = size
+			_fx_layer.queue_redraw()
+
+
+## U68 빛이 새는 줄: 줄 자리 뒤에 등급 색 빛 (탭이 줄보다 먼저 그려서 글 뒤)
+func _draw() -> void:
+	for l: Label in _leaks:
+		if not is_instance_valid(l) or not l.is_visible_in_tree():
+			continue
+		var c: Color = _leaks[l]
+		c.a = Feel.SETTING_LEAK_ALPHA * (0.6 + 0.4 * sin(Time.get_ticks_msec() / 1000.0 * 30.0))
+		draw_rect(Rect2(l.global_position - global_position, l.size).grow(_scale * 2.0), c)
+
+
+## U68 위 층: 터짐 = 새 박스 등급 글자에서 등급 색 고리 + 불티, 컷 = 트럭 옆모습에 등급 색 부품 조각이 날아와 끼워지며 번쩍
+func _draw_fx() -> void:
+	if _fx.is_empty():
+		return
+	var q := clampf((Time.get_ticks_msec() - int(_fx["t0"])) / 1000.0 / maxf(float(_fx["secs"]), 0.001), 0.0, 1.0)
+	var c: Color = _fx["color"]
+	var box := Rect2(_new_box_rect().position - global_position, _new_box_rect().size)
+	if _fx["kind"] == "burst":
+		var at := _new_grade.global_position - global_position + _new_grade.size / 2.0
+		var r := box.size.x * 0.5 * ease(q, 0.4)
+		var ring := c
+		ring.a = 1.0 - q
+		_fx_layer.draw_arc(at, r, 0.0, TAU, 48, ring, maxf(2.0, _scale * 3.0))
+		for k in Feel.SETTING_UP_SPARKS:
+			var d := Vector2.from_angle(TAU * k / Feel.SETTING_UP_SPARKS + sin(k * 1.7) * 0.3)
+			var p := at + d * r * (0.6 + 0.4 * float(k % 3) / 2.0)
+			var sc: Color = [c, Color.WHITE, Feel.COLOR_STAR][k % 3]
+			sc.a = 1.0 - q * q
+			var sz := _scale * 3.0 * (1.0 - 0.5 * q)
+			_fx_layer.draw_rect(Rect2(p - Vector2.ONE * sz / 2.0, Vector2.ONE * sz), sc)
+		return
+	# 컷: 새 박스 가운데에 트럭 (정수배), 오른쪽에서 부품 조각이 날아와 짐칸 옆에 끼워짐 → 번쩍 → 흐려짐
+	var shade := Color(0, 0, 0, 0.55 * (1.0 - maxf(0.0, q - 0.8) / 0.2))
+	_fx_layer.draw_rect(box, shade)
+	var body: Texture2D = _truck_art()
+	var k2 := maxi(1, floori(minf(box.size.x * 0.7 / 73.0, box.size.y * 0.7 / 43.0)))
+	var tsize := Vector2(73, 43) * k2 if body == null else Vector2(body.get_size()) * k2
+	var tpos := (box.get_center() - tsize / 2.0).round()
+	var fade := 1.0 - maxf(0.0, q - 0.8) / 0.2
+	if body != null:
+		_fx_layer.draw_texture_rect(body, Rect2(tpos, tsize), false, Color(1, 1, 1, fade))
+	else:
+		_fx_layer.draw_rect(Rect2(tpos, tsize), Color(0.9, 0.9, 0.9, fade))
+	var dock := tpos + Vector2(tsize.x * 0.35, tsize.y * 0.45)   # 짐칸 옆면 가운데쯤
+	var fly := clampf(q / 0.45, 0.0, 1.0)
+	var chip := dock.lerp(Vector2(box.end.x, dock.y - tsize.y * 0.3), 1.0 - ease(fly, 0.3))
+	var cs := Vector2(tsize.x * 0.22, tsize.y * 0.22)
+	var cc := c
+	cc.a = fade
+	_fx_layer.draw_rect(Rect2(chip - cs / 2.0, cs), cc)
+	if fly >= 1.0:   # 끼워진 순간 흰 번쩍 (커지며 사라짐)
+		var f := clampf((q - 0.45) / 0.3, 0.0, 1.0)
+		_fx_layer.draw_arc(dock, cs.x * (0.6 + 1.6 * f), 0.0, TAU, 32, Color(1, 1, 1, 1.0 - f), maxf(2.0, _scale * 2.0))
+
+
+## U68 새 박스 자리 (창 좌표)
+func _new_box_rect() -> Rect2:
+	return new_box.get_global_rect()
+
+
+static var _truck_tex = null
+static func _truck_art() -> Texture2D:
+	if _truck_tex == null:
+		var p: String = Feel.SIDE_DIR + Feel.SIDE_TRUCK + ".png"
+		_truck_tex = load(p) if ResourceLoader.exists(p) else false
+	return _truck_tex if _truck_tex is Texture2D else null
 
 
 func is_revealing() -> bool:
@@ -316,6 +504,11 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	_set_icon(_grade, grade)
 	_show_lines(_lines, b, grade, p["lines"])
 	_up.text = up_text(b, s, grade, p["counters"][grade] if grade < Setting.max_grade(b) else 0)
+	var cap := Setting.ceiling(b, grade) if grade < Setting.max_grade(b) else 0   # v11 U68 천장이 가까우면 달아오름 (80이면 70부터)
+	var ctr: int = p["counters"][grade] if cap > 0 else 0
+	var hot_from := cap * Feel.SETTING_CEIL_HOT
+	_ceil_heat = clampf((ctr - hot_from) / maxf(cap - hot_from, 1.0) * 0.7 + 0.3, 0.0, 1.0) if cap > 0 and ctr >= hot_from else 0.0
+	_up.add_theme_color_override("font_color", Feel.COLOR_TEXT.lerp(Feel.COLOR_SETTING_CEIL_HOT, _ceil_heat))
 	var parts := PackedStringArray()
 	var chances := Setting.option_chances(b, selected, grade, s)
 	for op: String in chances:
@@ -345,7 +538,7 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	if block == Setting.Block.NO_MONEY:
 		_wait.text = tr("SETTING_SHORT") % [Fmt.money(cost - s.money), Fmt.wait_text(Economy.seconds_to_afford(cost, s.money, Company.hourly_net(b, s)))]
 	_wait.visible = block == Setting.Block.NO_MONEY
-	roll_button.disabled = block != Setting.Block.NONE or locked or _busy or is_revealing()
+	roll_button.disabled = block != Setting.Block.NONE or locked or _busy or _gradeup   # v11 U68 공개 중엔 눌러도 됨 (= 건너뛰기, _input)
 
 	# 고르는 화면: 예전 상태가 "줄 없음"(처음)이어도 같은 모양
 	var pending = p["pending"]
@@ -376,6 +569,7 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		_old_grade.add_theme_color_override("font_color", Feel.SETTING_GRADE_COLORS[grade])
 		_set_icon(_old_grade, grade)
 		_show_lines(_old_lines, b, grade, p["lines"])
+		new_grade = _grade_hold if _grade_hold >= 0 else new_grade   # v11 U68 등급업이 터지기 전엔 전 등급
 		_new_title.text = tr("SETTING_NEW") + ("  " + tr("SETTING_GRADE_UP") if new_grade > grade else "")
 		_new_grade.text = grade_name(new_grade)
 		_new_grade.add_theme_color_override("font_color", Feel.SETTING_GRADE_COLORS[new_grade])

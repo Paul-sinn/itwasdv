@@ -459,29 +459,21 @@ func _u23_reveal(m: Node) -> void:
 		await _frames(2)
 		_click(st.roll_button.get_global_rect().get_center())
 		var counts := []   # 프레임마다 새 박스에 보이는(투명 아닌) 줄 수
-		var clicked := false
-		while m.rolling:
+		while m.rolling:   # v11 U68: 공개 중 누르기 = 건너뛰기 (check_tuning_fx)라 여기선 안 누름
 			await _frames(1)
 			if cp["pending"] == null:
 				continue
 			var n: int = st._new_lines.get_children().filter(func(l): return l.visible and l.modulate.a > 0.5).size()
 			if counts.is_empty() or counts[-1] != n:
 				counts.append(n)
-			if st.is_revealing() and not clicked:   # 공개 중 [돌리기]·새 박스 누르기 → 아무 일 없음
-				clicked = true
-				if not st.roll_button.disabled:
-					bad.append("공개 중 [돌리기] 켜짐")
-				_click(st.new_box.get_global_rect().get_center())
-				await _frames(2)
-				if cp["pending"] == null:
-					bad.append("공개 중 박스가 눌림")
 		await _frames(1)   # 마지막 줄이 나온 프레임에 rolling이 끝나서 한 번 더
 		var last: int = st._new_lines.get_children().filter(func(l): return l.visible and l.modulate.a > 0.5).size()
 		if counts.is_empty() or counts[-1] != last:
 			counts.append(last)
 		var t: Array = st.revealed
 		gaps[reduce] = [t[1] - t[0], t[2] - t[1]] if t.size() == 3 else []
-		if not reduce and (counts != [0, 1, 2, 3] or gaps[reduce].is_empty() or gaps[reduce][1] <= gaps[reduce][0] or not clicked):
+		var step_ms := Feel.SETTING_FLIP_STEP * 1000.0   # v11 U68 줄 사이가 고름 (셋째 전 뜸 없음)
+		if not reduce and (counts != [0, 1, 2, 3] or gaps[reduce].is_empty() or gaps[reduce].any(func(g): return g < step_ms * 0.7 or g > step_ms * 1.8)):
 			bad.append("공개 줄 수 %s, 사이 ms %s" % [counts, gaps[reduce]])
 		if reduce and (counts.is_empty() or counts[0] != 3):
 			bad.append("움직임 줄이기: 줄 수 %s" % [counts])
@@ -489,7 +481,7 @@ func _u23_reveal(m: Node) -> void:
 		await _frames(2)
 	Prefs.set_value("ui/reduce_motion", keep)
 	m.suspense_scale = 0.1
-	_report(bad.is_empty(), "U23 ① 줄 하나씩 공개: 새 박스 0→1→2→3줄, 둘째·셋째 줄 전 사이 %s ms (셋째 전이 더 김), 공개 중 [돌리기]·박스 안 눌림, 움직임 줄이기면 한 번에 %s" % [gaps.get(false), bad])
+	_report(bad.is_empty(), "U23 ①·U68 줄 하나씩 공개: 새 박스 0→1→2→3줄, 줄 사이 %s ms (고르게 약 %.0f ms), 움직임 줄이기면 한 번에 %s" % [gaps.get(false), Feel.SETTING_FLIP_STEP * 1000.0, bad])
 
 
 ## U23 ② 특수 옵션 번쩍 ④ 줄 옆 실제 수익 ⑤ [?] 창 설명 ③ 졸업 축하·탭 테두리·트럭 스티커 (진짜 클릭. 끝나면 다시 [세팅] 칸)

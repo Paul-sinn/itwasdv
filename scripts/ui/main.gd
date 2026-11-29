@@ -1901,20 +1901,26 @@ func _on_roll_pressed(part: String) -> void:
 	var before: int = state.truck(i).part(part)["grade"]
 	var r := Setting.try_reroll(state, balance, i, part, rng)
 	panel.setting.end_suspense()
+	var after := before
 	if r["ok"]:
-		var after: int = state.truck(i).part(part)["pending"]["grade"]
-		panel.setting.show_roll_result(part, before, after, r["pity"])
+		after = state.truck(i).part(part)["pending"]["grade"]
+		if not r["grade_up"]:
+			panel.setting.show_roll_result(part, before, after, r["pity"])
 		panel.picture.bounce()
-		if r["grade_up"]:
-			var c: Color = Feel.SETTING_GRADE_COLORS[after]
-			c.a = Feel.SETTING_FLASH_ALPHA
-			panel.flash(c, Feel.SETTING_FLASH_DURATION)
 		Quest.check(state, balance)
 		_save()   # 돌린 직후 저장 (고르기 전에 꺼도 다음에 고름)
 	panel.refresh(balance, state)
 	if r["ok"]:   # U23 새 박스 줄을 하나씩 → U22 세 줄이 전부 부품 등급이면 반짝임 (다 나온 뒤)
 		var pend: Dictionary = state.truck(i).part(part)["pending"]
-		await panel.setting.reveal_lines(pend["lines"].size(), suspense_scale, _on_line_revealed.bind(pend))
+		if r["grade_up"]:   # v11 U68 등급업 큰 연출 (건너뛸 수 없음): 멈춤 → 터짐 (결과 글·등급 색 번쩍·소리) → 새 등급 → 트럭에 끼우는 컷
+			await panel.setting.grade_up_show(before, after, r["pity"], suspense_scale, func():
+				panel.setting.show_roll_result(part, before, after, r["pity"])
+				var c: Color = Feel.SETTING_GRADE_COLORS[after]
+				c.a = Feel.SETTING_FLASH_ALPHA
+				panel.flash(c, Feel.SETTING_FLASH_DURATION)
+				bgm.sfx("setting_gradeup"))
+		await panel.setting.reveal_lines(pend["lines"].size(), suspense_scale, _on_line_revealed.bind(pend),
+				pend["lines"].map(func(l): return Setting.line_grade(l, pend["grade"])))
 		if SettingTab.all_top(pend["lines"], pend["grade"]):
 			panel.setting.sparkle()
 	rolling = false

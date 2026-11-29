@@ -127,6 +127,9 @@ const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그�
 ##   다시 열고 Esc → 튜닝숍 사이드 스텝 (잡옵 줄 "(상하차 +3%)"). 진짜 클릭·키. 16초 권장
 const SPEC_STEPS := [[1.0, "hover"], [2.0, "truck"], [5.0, "pick", 1], [7.5, "pick", 0], [9.0, "zero"], [11.0, "outside"], [12.0, "truck"], [13.2, "esc"], [13.8, "tune"]]   ## --spec
 const SPEC_LINES := [["side_step", [["unload_speed", 2], ["junk_scent", 2]]], ["ecu", [["speed", 3], ["overboost", 1]]], ["cargo_box", [["fare_all", 2]]]]   ## --spec 내 트럭 세팅 줄 (부품, [옵션, 등급])
+## --tuning68 (v11 U68): 튜닝숍 적재함 레이싱 (--tuning과 같은 준비) → TUNING68_STEPS: [돌리기] (줄 뒤집기·높은 등급 빛 샘) → 예전 것 →
+##   천장 바로 앞에서 [돌리기] (등급업 큰 연출: 멈춤 → 터짐 → 새 등급 → 트럭 끼우기 컷) → 예전 것 → 천장 74/80쯤 (달아오름) → [돌리기] 뒤 첫 줄에서 왼쪽 그림 누르기 (건너뛰기). 12초 권장
+const TUNING68_STEPS := [[0.8, "roll"], [2.8, "old"], [3.3, "ceiling"], [3.4, "roll"], [6.6, "old"], [7.0, "hot"], [9.0, "roll_skip"]]
 ## --fxoff (v11 U77): [설정] 트럭 이펙트 끔으로 녹화 (구간 겹·금빛 꼬리 없음. 같은 --speed로 켬/끔 한 쌍을 찍어 견줌)
 ## --passers (v11 U78): PASSER_STEPS 초마다 지나가는 차를 차례로 (자전거 → 경운기 → 라이벌 트럭). 지나가는 차 뽑기는 그대로 두고 그 순간만 바꿔 넣음. 13초 권장
 const PASSER_STEPS := [[0.5, "bicycle"], [5.0, "cultivator"], [9.5, "rival_truck"]]
@@ -214,6 +217,7 @@ var vehicle := false ## U63: 탈것 고르기
 var spec := false    ## U66: 트럭 스펙 판
 var passers := false ## U78: 지나가는 차 차례로
 var fx_off := false  ## U77: [설정] 트럭 이펙트 끔 (시험 설정 파일에서만)
+var tuning68 := false  ## U68: 튜닝 연출
 var rural := false   ## U61: 시골 순위·1위·창업 경고
 var rankup := false  ## U62: 순위 오름 연출
 var persona := false ## U21: F7 페르소나로 시작 창
@@ -293,6 +297,8 @@ func _initialize() -> void:
 			passers = true
 		elif a == "--fxoff":
 			fx_off = true
+		elif a == "--tuning68":
+			tuning68 = true
 		elif a.begins_with("--talk="):
 			talk = a.trim_prefix("--talk=")
 		elif a == "--persona":
@@ -445,7 +451,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup or spec   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup or spec or tuning68   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(big_scale)
 		m.screen.enter_full()
@@ -479,7 +485,7 @@ func _run() -> void:
 		Company.buy_helper(b, s)
 		s.truck(1).star = maxi(0, speed - 3)
 		where += ", 2호차"
-	if tuning:
+	if tuning or tuning68:
 		where += _tuning_setup(m)
 	if talk != "":
 		m.open_building(talk)
@@ -539,7 +545,7 @@ func _run() -> void:
 	# 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음. 작은 창은 오른쪽 아래에 늘 위라, 그 밑 터미널 등을 누르면
 	# 게임 규칙대로 "작은 창 짧게 누름 = 큰 화면"이 됨 (2026-11-19 첫 rec_small: 프레임 10부터 큰 화면)
 	m.set_process_unhandled_input(guide or persona or vehicle or spec)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에, U63 --vehicle은 숫자·화살표 키에 씀)
-	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook and not vehicle and not spec   # 버튼·아이콘 (진짜 클릭을 넣는 녹화는 켜 둠)
+	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook and not vehicle and not spec and not tuning68   # 버튼·아이콘 (진짜 클릭을 넣는 녹화는 켜 둠)
 	if m.screen.tray != null:              # 알림 영역 아이콘 클릭·메뉴 (큰 화면·설정)
 		m.screen.tray.queue_free()
 		m.screen.tray = null
@@ -592,6 +598,8 @@ func _run() -> void:
 		_spec_show(m)
 	if passers:
 		_passers_show(m)
+	if tuning68:
+		_tuning68_show(m)
 	if rural:
 		_rural_show(m)
 	if rankup:
@@ -1119,6 +1127,38 @@ func _rankup_show(m: Node) -> void:
 
 
 ## --vehicle: VEHICLE_STEPS (탈것 고르기는 진짜 클릭·키, 가게·[뒤로]·라디오·언어는 함수)
+## --tuning68: TUNING68_STEPS (진짜 클릭)
+func _tuning68_show(m: Node) -> void:
+	var st = m.panel.setting
+	var b = m.balance
+	var cp: Dictionary = m.state.truck(0).part("cargo_box")
+	for s: Array in TUNING68_STEPS:
+		await _until(s[0])
+		st = m.panel.setting   # 탭을 다시 만드는 때가 있어서 차례마다 새로
+		match s[1]:
+			"roll", "roll_skip":
+				_tap(st.roll_button.get_global_rect().get_center())
+				if s[1] == "roll_skip":
+					var w := 0
+					while w < 300 and is_instance_valid(m) and not (is_instance_valid(m.panel.setting) and m.panel.setting.is_revealing() and m.panel.setting.flips_shown.size() >= 1):
+						await process_frame
+						w += 1
+					st = m.panel.setting
+					_tap(m.canvas_rect.position + m.canvas_rect.size * Vector2(0.25, 0.4))   # 왼쪽 그림 아무 데나
+			"old":
+				if st.old_box.is_visible_in_tree():
+					_tap(st.old_box.get_global_rect().get_center())
+			"ceiling":
+				cp["counters"][cp["grade"]] = Setting.ceiling(b, cp["grade"]) - 1
+			"hot":
+				cp["counters"][cp["grade"]] = ceili(Setting.ceiling(b, cp["grade"]) * 0.93)
+				m.state.money = maxi(m.state.money, Setting.roll_cost(b, cp["grade"], m.state) * 3)   # 준비(--tuning)는 두 번 치만 줌
+		await process_frame
+		st = m.panel.setting
+		print("튜닝 %s (%.1f초쯤, 프레임 %d쯤): 부품 등급 %d, 천장 '%s', 등급업 연출 %d번, 뒤집기 %s, 건너뜀 %d" % [s[1], _now_s(), floori(_now_s() / every), cp["grade"], st._up.text,
+				st.gradeups_shown.size(), st.flips_shown.map(func(x): return x[1]), st.skips])
+
+
 ## --passers: PASSER_STEPS 초에 그 차를 화면 끝에서 (지나가는 차 빠르기·그림은 게임 그대로)
 func _passers_show(m: Node) -> void:
 	var side = m.town.side

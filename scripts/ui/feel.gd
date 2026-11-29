@@ -352,7 +352,7 @@ const SETTINGS_WIDTH := 300.0     ## [설정] 화면 폭 (v0 패널 크기 기�
 # --- v11 U64 배경음 + 자동차 라디오 (다듬기 13·더함·더함 2). 라디오 그림 = A6 art/style/radio, 조각 자리는 radio_layout.json을 옮겨 적음 (check_bgm 대조) ---
 const BGM_DIR := "res://art/style/bgm/"
 const SFX_DIR := "res://art/style/sfx/"       ## radio_static (방송·곡을 손으로 바꿀 때 치직), radio_click (누름 단추·켜짐 딸깍). 크기 = 배경음 크기 × SFX_GAIN
-const SFX_GAIN := { "radio_static": 0.06, "radio_click": 0.3, "enhance_up": 0.5, "enhance_tier": 0.6 }   ## v11 U67 enhance_up·enhance_tier = 강화 성공·구간 처음 넘음 [초안] (그림 담당이 소리 파일을 넣으면 남. 없으면 조용함)   ## U64b 효과음 크기 = 배경음 크기 × 이것 (치직 0.06 ≈ −24dB "들릴까 말까", 딸깍 0.3 ≈ −10dB. 사용자: 치직이 커서 놀람)
+const SFX_GAIN := { "radio_static": 0.06, "radio_click": 0.3, "enhance_up": 0.5, "enhance_tier": 0.6, "setting_gradeup": 0.6 }   ## v11 U67 enhance_up·enhance_tier = 강화 성공·구간 처음 넘음 [초안] (그림 담당이 소리 파일을 넣으면 남. 없으면 조용함)   ## U64b 효과음 크기 = 배경음 크기 × 이것 (치직 0.06 ≈ −24dB "들릴까 말까", 딸깍 0.3 ≈ −10dB. 사용자: 치직이 커서 놀람)
 ## 방송 = 맵 id (Company.truck_view_map) → 곡 목록 (차례대로, 끝나면 처음). 사용자가 빼라는 곡은 여기서만 뺌
 const BGM_MAPS := { "rural": ["rural_1", "rural_2", "rural_3"], "suburb": ["suburb_1", "suburb_2", "suburb_3", "suburb_4", "suburb_5"],
 	"downtown": ["downtown_1", "downtown_2", "downtown_3", "downtown_4"] }
@@ -442,9 +442,21 @@ const COLOR_SETTING_SPARKLE := Color(1.0, 0.97, 0.75)
 const SETTING_ODDS_WIDTH := 380.0      ## U22 [?] 확률 창 폭 (v0 패널 기준. U24 글자를 키워서 320 → 380)
 const SETTING_ODDS_SCROLL_HEIGHT := 400.0   ## U24 [?] 창 가운데(줄 등급·옵션 표·설명) 높이. 넘치면 굴림 (창 전체를 줄이지 않게)
 const COLOR_SETTING_BOX_BG := Color(1, 1, 1, 0.04)   ## U9 고르는 박스 바탕 (테두리는 패널 테두리 색, 마우스를 올리면 COLOR_STAR)
-## v11 U23 줄 하나씩 공개 (돌린 직후 새 박스. 움직임 줄이기면 바로 다). 초는 진짜 시간 × main.suspense_scale [초안]
-const SETTING_REVEAL_STEP := 0.25      ## 줄 하나 나오는 사이
-const SETTING_REVEAL_PAUSE := 0.45     ## 셋째 줄 전에 더 뜸
+## v11 U23 → U68 줄 하나씩 뒤집어 깜 (돌린 직후 새 박스, 위에서부터. 움직임 줄이기면 바로 다). 초는 진짜 시간 × main.suspense_scale [초안]
+const SETTING_FLIP_STEP := 0.2         ## 줄 하나 사이 (세 줄 합 약 0.6초, 빛 샘 포함)
+const SETTING_FLIP_SECONDS := 0.12     ## 한 줄이 뒤집히는 초 (가로 0 → 1)
+const SETTING_LEAK_GRADE := 3          ## U68 이 등급(레이싱) 이상 줄은 뒤집히기 직전 등급 색 빛이 먼저 샘 (낮은 등급은 없음)
+const SETTING_LEAK_SECONDS := 0.12     ##   빛이 새는 초 (그 줄 사이 안)
+const SETTING_LEAK_ALPHA := 0.55       ##   가장 밝을 때
+## v11 U68 등급업 큰 연출 (건너뛸 수 없음, 합 2초 안): 잠깐 멈춤 → 등급 색 터짐 (번쩍·불티·소리 setting_gradeup) → 새 등급 글자·배지 → 트럭에 부품이 끼워지는 컷
+const SETTING_UP_PAUSE := 0.3
+const SETTING_UP_BURST := 0.5
+const SETTING_UP_CUT := 0.8
+const SETTING_UP_SPARKS := 16          ##   터질 때 퍼지는 불티 수
+## v11 U68 천장 달아오름: 천장 카운터 ≥ 천장 × 이것 (80이면 70부터) → 천장 글이 떨리고 색이 진해짐 (움직임 줄이기면 색만), 천장으로 오른 순간 글이 튐
+const SETTING_CEIL_HOT := 0.875
+const COLOR_SETTING_CEIL_HOT := Color(1.0, 0.42, 0.18)
+const SETTING_CEIL_SHAKE := 1.5        ##   떨림 각도 (도)
 const COLOR_SETTING_LINE_TOP := Color(1.00, 0.84, 0.35)   ## U23 부품 등급과 같은 줄 (금색)
 const COLOR_SETTING_LINE_LOW := Color(0.62, 0.64, 0.68)   ## U23 한 단계 아래 줄 (회색)
 const COLOR_SETTING_SPECIAL_FLASH := Color(1, 1, 1, 0.7)  ## U23 특수 옵션이 뜬 순간 가게 화면 번쩍 (처음 밝기)
