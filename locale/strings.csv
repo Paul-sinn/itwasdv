@@ -942,3 +942,16 @@ GAUGE_INSURED,보험이 막았다!,Insurance blocked it!
 GAUGE_PREMIUM,고급 스페어가 받쳤다 +%d,Premium spare caught it at +%d
 CHEER_STREAK,%d연속 성공!,%d in a row!
 CHEER_MONEY,누적 수익 %s 돌파!,Total earnings passed %s!
+TIER_PERK_CARGO,적재 +%d건,+%d cargo
+TIER_PERK_INCOME,수익 +%s,income +%s
+TIER_PERK_ENHANCE_CUT,강화비 −%s,upgrade cost −%s
+TIER_PERK_OVERBOOST,오버부스트 +%s,overboost +%s
+TIER_PERK_LONG_JOB,장거리 의뢰,long-haul jobs
+GARAGE_TIER_NEXT,다음 구간 +%d까지 %d단계 · %s,Next tier +%d in %d steps · %s
+GARAGE_TIER_PREVIEW,다음 성공이면 구간 +%d · %s,Next success reaches tier +%d · %s
+GARAGE_TIER_ALL,구간 덤을 다 받았어요 · %s,All tier bonuses earned · %s
+TIER_REACHED,구간 달성: %s,Tier reached: %s
+NOTICE_TIER,%s 엔진 +%d 구간 달성 · %s,%s engine +%d tier reached · %s
+SPEC_TIER,엔진 구간,Engine tier
+SPEC_TIER_NONE,아직 없음,None yet
+SPEC_TIER_NOTE,다음 +%d까지 %d단계 · %s,Next +%d in %d steps · %s

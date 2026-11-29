@@ -86,6 +86,8 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Setting = preload("res://scripts/core/setting.gd")
+const Tier = preload("res://scripts/core/tier.gd")
+const EngineTab = preload("res://scripts/ui/engine_tab.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Upgrade = preload("res://scripts/core/upgrade.gd")
 const Wrap = preload("res://scripts/core/wrap.gd")
@@ -1010,6 +1012,10 @@ func _show_events(events: Array) -> void:
 	var achieved := []   # 이번 프레임에 달성한 업적 (마지막에 한 알림으로)
 	for e: Dictionary in events:
 		match e["type"]:
+			"tier_reached":   # v11 U67 엔진 구간에 처음 닿음 (그 트럭)
+				var tk: int = Tier.list(balance).map(func(x): return int(x["star"])).find(int(e["star"]))
+				var who: String = tr("TRUCK_TAB_MINE") if int(e["truck"]) == 0 else tr("TRUCK_TAB_HELPER") % (int(e["truck"]) + 1)
+				town.notify(tr("NOTICE_TIER") % [who, int(e["star"]), Fmt.tier_perks(Tier.perks(balance, tk))])
 			"achievement":
 				achieved.append(e)
 			"quest_done":
@@ -1846,6 +1852,10 @@ func _on_enhance_pressed() -> void:
 		streaks[i] = 0
 	var streak: int = streaks.get(i, 0)
 	var cheer := tr("CHEER_STREAK") % streak if streak >= Feel.CHEER_STREAK_FROM else ""
+	var reached: Array = r.get("tiers", [])   # v11 U67 이번 성공으로 처음 닿은 구간 단계들 → 계기판 큰 불꽃 + 아래 글 "구간 달성: 적재 +1건"
+	if not reached.is_empty():
+		var tk: int = Tier.list(balance).map(func(x): return int(x["star"])).find(int(reached[-1]))
+		cheer = tr("TIER_REACHED") % Fmt.tier_perks(Tier.perks(balance, tk)) + ("  " + cheer if cheer != "" else "")
 	if cheer != "":
 		cheers_shown.append(cheer)
 	panel.end_suspense()
@@ -1856,7 +1866,7 @@ func _on_enhance_pressed() -> void:
 		Enhance.Result.SUCCESS:
 			var n := Power.tier(t.star)
 			gauge.reveal("success", tr("DRIVE_HOOK_UP") % [star_before, t.star], cheer, Power.tier_color(n) if n > 0 else Feel.COLOR_STAR,
-					n > Power.tier(best_before), suspense_scale)
+					n > Power.tier(best_before) or not reached.is_empty(), suspense_scale)
 		Enhance.Result.FAIL when r["insured"]:   # v11 U70 퍼짐이 떴지만 보험이 막음 = 터질 뻔 → 방패
 			gauge.reveal("insured", tr("GAUGE_INSURED"), tr("DRIVE_HOOK_KEEP") % t.star, Feel.COLOR_INSURED, false, suspense_scale)
 		Enhance.Result.FAIL:
@@ -2210,6 +2220,13 @@ func _spec_data(i: int) -> Dictionary:
 			"color": Feel.COLOR_UNLOAD_ZERO if zero else null },
 		{ "name": tr("SPEC_SPEED"), "value": "+" + Fmt.percent(Setting.total(b, t, "speed")) },
 	]
+	if not Tier.list(b).is_empty():   # v11 U67 엔진 구간 줄: 받은 덤 합 + 다음 구간
+		var cur := Tier.current_star(b, t)
+		var got := Fmt.tier_perks(EngineTab._tier_sum(b, t))
+		var nx := Tier.next_star(b, t)
+		var nk: int = Tier.list(b).map(func(x): return int(x["star"])).find(nx)
+		rows.insert(1, { "name": tr("SPEC_TIER"), "value": ("+%d · %s" % [cur, got]) if cur > 0 else tr("SPEC_TIER_NONE"),
+				"note": tr("SPEC_TIER_NOTE") % [nx, Tier.steps_left(b, t), Fmt.tier_perks(Tier.perks(b, nk))] if nx >= 0 else "" })
 	var route := Trip.route_id(state, i, b)
 	var fare_all := Setting.total(b, t, "fare_all")
 	var fare_route := Setting.total(b, t, route + "_fare") if b.setting_options.has(route + "_fare") else 0.0

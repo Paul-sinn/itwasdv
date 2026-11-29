@@ -29,6 +29,7 @@ const Balance = preload("res://scripts/core/balance.gd")
 const Enhance = preload("res://scripts/core/enhance.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Setting = preload("res://scripts/core/setting.gd")
+const Tier = preload("res://scripts/core/tier.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
@@ -122,7 +123,8 @@ func _run() -> void:
 	await _frames(3)
 	var cargo_texts := []
 	var cargo_avgs := []
-	var want_cargo := 20.0 * (1.0 + Setting.option_value(b, "cargo", 1))   # 스트리트 적재량 한 줄 (v7-bal: 5.5% → 21.1건)
+	var base := 20.0 + Tier.value(b, t, "cargo")   # v11 C39 엔진 구간마다 기본 적재 +1건 (적재량 % 앞)
+	var want_cargo := base * (1.0 + Setting.option_value(b, "cargo", 1))   # 스트리트 적재량 한 줄 (v7-bal: 5.5% → 21.1건)
 	for setup in [[0, []], [1, ["cargo"]]]:   # 줄 없음 = 20건, 스트리트 적재량 한 줄
 		t.part("cargo_box")["grade"] = setup[0]
 		t.part("cargo_box")["lines"] = setup[1]
@@ -131,8 +133,8 @@ func _run() -> void:
 		cargo_avgs.append(Trip.cargo(b, m.state, 0))
 	t.part("cargo_box").merge(cargo_was, true)
 	await _frames(2)
-	_report(st._effect.is_visible_in_tree() and cargo_texts == ["한 바퀴 적재량 20건", "한 바퀴 적재량 %s건" % Fmt.num(want_cargo, 1)]
-			and is_equal_approx(cargo_avgs[0], 20.0) and is_equal_approx(cargo_avgs[1], want_cargo),
+	_report(st._effect.is_visible_in_tree() and cargo_texts == ["한 바퀴 적재량 %s건" % Fmt.num(base, 1), "한 바퀴 적재량 %s건" % Fmt.num(want_cargo, 1)]
+			and is_equal_approx(cargo_avgs[0], base) and is_equal_approx(cargo_avgs[1], want_cargo),
 			"v6-bal U1 ③ 적재함 평균 적재량 %s → %s" % [cargo_avgs, cargo_texts])
 	_click(cargo_btn.get_global_rect().get_center())
 	await _frames(3)
