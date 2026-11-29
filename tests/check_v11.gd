@@ -833,7 +833,8 @@ func _fuel_stop() -> void:
 		var shown0: int = t.fuel_shown.size()
 		m._advance_truck(0, 0.02)
 		await _frames(2)
-		tk.lap_clock = Feel.SIDE_DOCK_MOVE + 0.1   # v11 U72 도착 자리 → 주유기 앞으로 옮겨 댄 뒤 (전엔 순간 이동)
+		# v11 U72 도착 자리 → 주유기 앞으로 옮겨 댄 뒤 (전엔 순간 이동). U74부터 옮겨 대는 초 = 거리 ÷ SIDE_DOCK_SPEED (_gas_now[4], 1초 ~ 주유 시간 − 0.2초)
+		tk.lap_clock = (side._gas_now[4] if side._gas_now.size() > 4 else Feel.SIDE_DOCK_MOVE) + 0.1
 		await _frames(2)
 		var paid := mini(c[1], c[0])
 		var want := tr("DRIVE_FUEL_PAID") % Fmt.money(paid) + ("\n" + tr("DRIVE_FUEL_DEBT") % Fmt.money(c[1] - paid) if c[1] > paid else "")
