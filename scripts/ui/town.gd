@@ -1518,7 +1518,7 @@ func _show_hook() -> void:
 	if up and side:   # U48 길 라이벌 트럭과 거리가 눈에 띄게 좁혀짐 (움직임 줄이기여도: 그림 속 빠르기)
 		side.surge()
 	if up and side and not Prefs.get_value("ui/reduce_motion"):
-		side.kick()
+		side.kick(true)   # v11 U67 치고 나가며 반짝
 	_hook = {}
 	_hook_left = Feel.HOOK_SECONDS
 	_apply_visibility()

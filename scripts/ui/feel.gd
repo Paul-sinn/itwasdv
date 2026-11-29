@@ -352,7 +352,7 @@ const SETTINGS_WIDTH := 300.0     ## [설정] 화면 폭 (v0 패널 크기 기�
 # --- v11 U64 배경음 + 자동차 라디오 (다듬기 13·더함·더함 2). 라디오 그림 = A6 art/style/radio, 조각 자리는 radio_layout.json을 옮겨 적음 (check_bgm 대조) ---
 const BGM_DIR := "res://art/style/bgm/"
 const SFX_DIR := "res://art/style/sfx/"       ## radio_static (방송·곡을 손으로 바꿀 때 치직), radio_click (누름 단추·켜짐 딸깍). 크기 = 배경음 크기 × SFX_GAIN
-const SFX_GAIN := { "radio_static": 0.06, "radio_click": 0.3 }   ## U64b 효과음 크기 = 배경음 크기 × 이것 (치직 0.06 ≈ −24dB "들릴까 말까", 딸깍 0.3 ≈ −10dB. 사용자: 치직이 커서 놀람)
+const SFX_GAIN := { "radio_static": 0.06, "radio_click": 0.3, "enhance_up": 0.5, "enhance_tier": 0.6 }   ## v11 U67 enhance_up·enhance_tier = 강화 성공·구간 처음 넘음 [초안] (그림 담당이 소리 파일을 넣으면 남. 없으면 조용함)   ## U64b 효과음 크기 = 배경음 크기 × 이것 (치직 0.06 ≈ −24dB "들릴까 말까", 딸깍 0.3 ≈ −10dB. 사용자: 치직이 커서 놀람)
 ## 방송 = 맵 id (Company.truck_view_map) → 곡 목록 (차례대로, 끝나면 처음). 사용자가 빼라는 곡은 여기서만 뺌
 const BGM_MAPS := { "rural": ["rural_1", "rural_2", "rural_3"], "suburb": ["suburb_1", "suburb_2", "suburb_3", "suburb_4", "suburb_5"],
 	"downtown": ["downtown_1", "downtown_2", "downtown_3", "downtown_4"] }
@@ -1038,6 +1038,10 @@ const GAUGE_SWING := 0.2                        ##     결과 때 바늘이 끝�
 const GAUGE_FADE := 0.25                        ##     다 보여 준 뒤 사라지는 초
 const GAUGE_SHORT := 0.3                        ##   "강화 연출 짧게": 조이기·긴장·결과 각각 이 초
 const GAUGE_RADIUS := 0.24                      ##   계기판 반지름 = 큰 화면 왼쪽 그림(캔버스 왼쪽 절반) 짧은 변 × 이것
+## v11 U67 그림 계기판 둥근 테 (gauge_base 칸 좌표 [가운데 x, 가운데 y, 반지름]: 그림 가장자리 188점에 맞춘 원. 그림 틀 96칸 밖으로 위 4.75칸 잘림 → gauge.rim_cells가 채움)
+const GAUGE_ART_RIM := [48.5, 46.25, 51.0]
+const COLOR_GAUGE_ART_EDGE := Color("0f1526")    ##   테 바깥 어두운 선 (그림 왼쪽 끝 칸 색)
+const COLOR_GAUGE_ART_SHINE := Color("dfeaec")   ##   밝은 테 (그림 위쪽 테 색. 맨 윗줄 가운데 505a6e는 볼트 홈이라 안 씀 — rec67 1차에서 회색 줄로 보임)
 const GAUGE_CENTER_Y := 0.40                    ##     가운데 높이 (왼쪽 그림 높이의 비율, 아래 사장 대화창을 안 가리게)
 const GAUGE_HOLD_AT := 0.83                     ##   긴장 때 바늘이 머무는 값 (빨간 구역 바로 앞)
 const GAUGE_RED_FROM := 0.875                   ##   빨간 구역 시작 (바늘 0~1 = 그림 눈금 0~8, 빨간 구역 7~8)
@@ -1087,4 +1091,8 @@ const SPEC_NOTE_SIZE := 11
 const SPEC_BAR_H := 5.0
 const COLOR_SPEC_HOVER := Color(1.0, 1.0, 1.0, 0.55)   ## 옆 화면 트럭에 마우스를 올렸을 때 테두리
 const SIDE_KICK_SECONDS := 0.9                 ## U40 강화 성공 뒤 트럭이 한 번 치고 나감 (앞으로 갔다 돌아옴, 잔상). 움직임 줄이기면 안 함
+const SIDE_GLINT_SECONDS := 0.6               ## v11 U67 강화 성공으로 치고 나갈 때 트럭 반짝임 (흰 윤곽 번쩍 + 지붕 위 별 셋 차례로). 치고 나감(0.9초) 안에 끝남
+const SIDE_GLINT_ALPHA := 0.7                  ##   흰 윤곽 처음 진하기 (→ 0)
+const SIDE_GLINT_STARS := [[0.22, 0.0], [0.55, 0.18], [0.85, 0.08]]   ##   별 [트럭 폭 비율 x, 나오는 때 (반짝임 비율)]
+const SIDE_GLINT_STAR_PX := 4.0                ##   별 팔 길이 (캔버스 칸, 가장 클 때)
 const SIDE_KICK_PX := 14.0                     ##   가장 멀리 나가는 칸 (캔버스)

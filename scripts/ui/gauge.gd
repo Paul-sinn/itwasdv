@@ -12,9 +12,11 @@ const FX_DIR := "res://art/style/fx/"
 
 static var _tex := {}     ## 그림 이름 → Texture2D (없으면 null)
 static var _man = null    ## manifest.json
+static var _rim: Array = []   ## v11 U67 그림 틀 밖으로 잘린 둥근 테 칸 [Vector2i (그림 칸), 색] (한 번 만듦)
 
 signal built      ## 조이기·긴장이 끝남 (또는 눌러서 건너뜀) → main이 굴림
 signal revealed   ## 결과를 다 보여 줌 (또는 눌러서 닫음). 퍼짐은 main이 이걸 기다린 뒤 예전 퍼짐 연출
+signal burst(first: bool)   ## v11 U67 성공 불꽃이 터지는 순간 (바늘이 다 간 뒤, 한 번). main이 효과음
 
 var phase := ""          ## "" 없음 / "build" 조이기·긴장 / "wait" 굴리는 중 / "result" 결과
 var dial := Rect2()      ## 계기판 자리 (화면 좌표, main이 큰 화면 왼쪽 그림에 맞춰 줌)
@@ -32,6 +34,7 @@ var _at := 0             ## 지금 단계가 시작된 벽시계 (ms)
 var _tighten := 0.0
 var _hold := 0.0
 var _told := false       ## 이번 결과에 revealed를 보냈나
+var _burst_told := false ## v11 U67 이번 성공에 burst를 보냈나
 
 
 func _ready() -> void:
@@ -141,6 +144,7 @@ func reveal(kind: String, big: String, small: String, c: Color, first: bool, k: 
 	_hold = (Feel.GAUGE_SHORT if short() else Feel.GAUGE_HOLD[kind] + (Feel.GAUGE_FIRST_TIER_SLOW if first else 0.0)) * k
 	phase = "result"
 	_told = false
+	_burst_told = false
 	_at = Time.get_ticks_msec()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE   # 결과 중엔 [강화]를 바로 다시 누를 수 있게 (+0~+9 연달아). 다른 곳을 누르면 _input이 닫음
 
@@ -190,6 +194,9 @@ func _process(_delta: float) -> void:
 	if phase == "build" and t >= build_seconds:
 		_built()
 	elif phase == "result":
+		if result == "success" and not _burst_told and t >= Feel.GAUGE_SWING:
+			_burst_told = true
+			burst.emit(first_tier)
 		if t >= _hold and not _told:   # 결과를 다 보여 줌 → 퍼짐이면 main이 예전 퍼짐 연출을 이어 감 (계기판은 사라지는 중)
 			_told = true
 			revealed.emit()
@@ -333,11 +340,31 @@ func _draw() -> void:
 				fx_shown.append(["red"])
 
 
+## v11 U67 계기판 그림(gauge_base 96칸, A1 생성 크기 그대로)은 둥근 테가 틀 밖으로 잘려 있음 (위 약 5칸·옆 2~4칸·아래 1칸 → 원 위쪽이 납작).
+## 틀 밖이면서 원(Feel.GAUGE_ART_RIM = 그림 가장자리에 맞춘 가운데·반지름) 안인 칸 → 바깥 어두운 선 1칸 + 안쪽 밝은 테 (그림 테와 같은 색)
+static func rim_cells() -> Array:
+	var base := fx("gauge_base")
+	if _rim.is_empty() and base != null:
+		var g: Array = Feel.GAUGE_ART_RIM
+		var cc := Vector2(g[0], g[1])
+		var rr: float = g[2]
+		for y in range(floori(cc.y - rr) - 1, ceili(cc.y + rr) + 1):
+			for x in range(floori(cc.x - rr) - 1, ceili(cc.x + rr) + 1):
+				var d := Vector2(x + 0.5, y + 0.5).distance_to(cc)
+				if d > rr or Rect2i(Vector2i.ZERO, base.get_size()).has_point(Vector2i(x, y)):
+					continue
+				_rim.append([Vector2i(x, y), Feel.COLOR_GAUGE_ART_EDGE if d > rr - 1.0 else Feel.COLOR_GAUGE_ART_SHINE])
+	return _rim
+
+
 ## 그림 계기판 (도형과 같은 순서·같은 fx_shown): 몸통 → 깨진 유리 → 빨간 둘레 → 경고등 → 바늘 → 결과 그림 (불꽃·김·폭발)
 func _draw_art(c: Vector2, r: float, t: float, still: bool, a: float, full: Rect2) -> void:
 	var ak := art_scale()
 	var col := Color(1, 1, 1, a)
 	var axis := _v2(man().get("gauge_base", {}).get("axis"), Vector2(48, 48))
+	for cell: Array in rim_cells():   # v11 U67 틀 밖으로 잘린 둥근 테를 그림 칸 단위로 채움 (원 위쪽이 납작하게 안 잘려 보이게)
+		draw_rect(Rect2(c + (Vector2(cell[0]) - axis) * ak, Vector2.ONE * ak), Color(cell[1], a))
+	fx_shown.append(["rim_fill", rim_cells().size()])
 	_blit(fx("gauge_base"), c, axis, ak, col)
 	if phase == "result" and result == "destroy" and not still and t >= Feel.GAUGE_SWING * 0.8:   # 바늘이 끝을 넘으면 유리 금 1 → 3
 		var cm: Dictionary = man().get("gauge_crack", {})

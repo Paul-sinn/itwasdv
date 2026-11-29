@@ -391,6 +391,7 @@ func _ready() -> void:
 	guide = Guide.new()   # 가게·마을·운전 화면 위, 창들(설정·대화·미니게임·엔딩) 아래
 	add_child(guide)
 	gauge = Gauge.new()   # U50 안내 말풍선 위
+	gauge.burst.connect(func(first: bool): bgm.sfx("enhance_tier" if first else "enhance_up"))   # v11 U67 성공 불꽃 순간 효과음 (파일이 없으면 조용함)
 	add_child(gauge)
 
 	settings = SettingsPanel.new()

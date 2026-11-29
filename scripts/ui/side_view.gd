@@ -126,6 +126,7 @@ var posters_shown: Array = []  ## 게시판 포스터 [회사, 그림 이름, Re
 var logos_shown: Array = []    ## 로고 [회사, Rect2, 그림 경로 또는 "color"] (확인)
 var my_logo := 0               ## v11 U55 우리 회사 로고 번호 (GameState.logo, town.set_logo가 매 프레임)
 var kick_left := 0.0           ## U40 강화 성공 뒤 치고 나감 남은 진짜 초 (kick)
+var glint_left := 0.0          ## v11 U67 강화 성공 반짝임 남은 진짜 초 (kick(true))
 var road_rival := {}          ## v11 U48 길 라이벌 트럭 = 순위표 내 바로 위 회사 (1위면 바로 아래) { name, logo (그림 번호, −1 = 없음), ratio } (main → town). 비면 예전 (시골 라이벌 고정 배수)
 var overtake := {}            ## U48 순위를 올린 순간 넘은 회사 { name, logo, rank }: 다음 라이벌 트럭 = 그 회사, 내가 휙 지나감
 var surge_until := 0          ## U48 강화 성공 뒤 이 벽시계까지 (Time.get_ticks_msec) 길 라이벌 트럭과 거리가 눈에 띄게 좁혀짐 (surge)
@@ -619,6 +620,7 @@ func _process(delta: float) -> void:
 	var real := delta / Engine.time_scale if Engine.time_scale > 0.0 else delta
 	_t += real
 	kick_left = maxf(0.0, kick_left - real)
+	glint_left = maxf(0.0, glint_left - real)
 	if cruise > 0.0:   # 녹화 도우미: 땅은 이 빠르기로만 (U10: 사이 구간 정차에서 아래처럼 또 더해 2배가 됐음)
 		travel += cruise * real
 		plan = []
@@ -1104,8 +1106,10 @@ func tier_flash(c: Color) -> void:
 	_flash_color = c
 
 
-func kick() -> void:
+func kick(glint := false) -> void:
 	kick_left = Feel.SIDE_KICK_SECONDS
+	if glint:   # v11 U67 강화 성공이면 반짝임도 (길 라이벌을 지날 때는 치고 나가기만)
+		glint_left = Feel.SIDE_GLINT_SECONDS
 
 
 ## v11 U73 트럭 앞뒤 칸: 출발 = 앞으로 나갔다 돌아옴, 섬 = 살짝 밀렸다 멈춤, 달림 = 흐름 빠르기만큼 천천히 앞뒤 (출발이 끝나며 커짐).
@@ -1325,6 +1329,21 @@ func _aura_art(still: bool) -> Texture2D:
 
 ## 트럭 위에: 뿌리는 상자 (U7 빠른 배달), 바람선 (단계 1+), 터보 불꽃 (단계 2+), U46 구간 번쩍임 (트럭 둘레로 퍼지는 빛 테)
 func _draw_over(r: Rect2) -> void:
+	if glint_left > 0.0:   # v11 U67 강화 성공 반짝임: 흰 윤곽이 번쩍였다 흐려짐 + 지붕 위 금빛 별 셋이 차례로 반짝
+		var g := 1.0 - glint_left / Feel.SIDE_GLINT_SECONDS   # 0 → 1
+		var body := tex(Feel.SIDE_TRUCK)
+		if body != null:
+			_texture(Power.silhouette(body), r, Color(1, 1, 1, Feel.SIDE_GLINT_ALPHA * (1.0 - g)))
+		for s: Array in Feel.SIDE_GLINT_STARS:
+			var q: float = clampf((g - s[1]) / 0.45, 0.0, 1.0)
+			if q <= 0.0 or q >= 1.0:
+				continue
+			var arm := roundf(Feel.SIDE_GLINT_STAR_PX * sin(PI * q))
+			var at := Vector2(roundf(r.position.x + r.size.x * s[0]), roundf(r.position.y) + 1.0)
+			var sc := Feel.COLOR_STAR.lerp(Color.WHITE, 0.5)
+			_rect(Rect2(at.x - arm, at.y, arm * 2.0 + 1.0, 1.0), sc)
+			_rect(Rect2(at.x, at.y - arm, 1.0, arm * 2.0 + 1.0), sc)
+		fx_shown.append(["glint", g])
 	var fk := (Time.get_ticks_msec() - _flash_at) / 1000.0 / Feel.TIER_FLASH_SECONDS if _flash_at >= 0 else 1.0   # 0 → 1
 	if fk < 1.0:   # 트럭 가운데서 구간 색 빛 점이 사방으로 퍼지며 흐려짐 (안쪽 점은 흰빛)
 		var mid := r.get_center()
