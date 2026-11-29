@@ -127,6 +127,8 @@ const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그�
 ##   다시 열고 Esc → 튜닝숍 사이드 스텝 (잡옵 줄 "(상하차 +3%)"). 진짜 클릭·키. 16초 권장
 const SPEC_STEPS := [[1.0, "hover"], [2.0, "truck"], [5.0, "pick", 1], [7.5, "pick", 0], [9.0, "zero"], [11.0, "outside"], [12.0, "truck"], [13.2, "esc"], [13.8, "tune"]]   ## --spec
 const SPEC_LINES := [["side_step", [["unload_speed", 2], ["junk_scent", 2]]], ["ecu", [["speed", 3], ["overboost", 1]]], ["cargo_box", [["fare_all", 2]]]]   ## --spec 내 트럭 세팅 줄 (부품, [옵션, 등급])
+## --passers (v11 U78): PASSER_STEPS 초마다 지나가는 차를 차례로 (자전거 → 경운기 → 라이벌 트럭). 지나가는 차 뽑기는 그대로 두고 그 순간만 바꿔 넣음. 13초 권장
+const PASSER_STEPS := [[0.5, "bicycle"], [5.0, "cultivator"], [9.5, "rival_truck"]]
 const GUIDE_TALK := 0.8          ## 정비소 대화 한 줄을 보여 주는 초 (U34 처음엔 사장 설명 6줄 + 용건)
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
@@ -209,6 +211,7 @@ var talk := ""       ## U60: 가게 잡담 (가게 id)
 var radio := false   ## U64: 라디오 판
 var vehicle := false ## U63: 탈것 고르기
 var spec := false    ## U66: 트럭 스펙 판
+var passers := false ## U78: 지나가는 차 차례로
 var rural := false   ## U61: 시골 순위·1위·창업 경고
 var rankup := false  ## U62: 순위 오름 연출
 var persona := false ## U21: F7 페르소나로 시작 창
@@ -284,6 +287,8 @@ func _initialize() -> void:
 			vehicle = true
 		elif a == "--spec":
 			spec = true
+		elif a == "--passers":
+			passers = true
 		elif a.begins_with("--talk="):
 			talk = a.trim_prefix("--talk=")
 		elif a == "--persona":
@@ -580,6 +585,8 @@ func _run() -> void:
 		_vehicle_show(m)
 	if spec:
 		_spec_show(m)
+	if passers:
+		_passers_show(m)
 	if rural:
 		_rural_show(m)
 	if rankup:
@@ -1107,6 +1114,16 @@ func _rankup_show(m: Node) -> void:
 
 
 ## --vehicle: VEHICLE_STEPS (탈것 고르기는 진짜 클릭·키, 가게·[뒤로]·라디오·언어는 함수)
+## --passers: PASSER_STEPS 초에 그 차를 화면 끝에서 (지나가는 차 빠르기·그림은 게임 그대로)
+func _passers_show(m: Node) -> void:
+	var side = m.town.side
+	for s: Array in PASSER_STEPS:
+		await _until(s[0])
+		side.passer = {}
+		side.spawn_passer(s[1])
+		print("지나가는 차 %s (%.1f초쯤, 프레임 %d쯤): 화면 빠르기 %.1f 칸/초" % [s[1], _now_s(), floori(_now_s() / every), side.passer["v"]])
+
+
 ## --spec: SPEC_STEPS (진짜 마우스·키)
 func _spec_show(m: Node) -> void:
 	var p = m.picker

@@ -668,10 +668,10 @@ const SIDE_LAYERS := [
 	["sky", 0.05, ["sky"], [0, 95, Color(0.40, 0.66, 0.96)]],
 	["mountain", 0.15, ["v1_mountain"], [40, 105, Color(0.30, 0.52, 0.42)]],
 	["far", 0.3, ["v1_far"], [95, 110, Color(0.42, 0.62, 0.36)]],
-	["mid", 0.8, ["v1_mid"], [105, 185, Color(0.52, 0.74, 0.32)]],
-	["row", 0.8, ["v1_row_1", "v1_row_2", "v1_row_3", "v1_row_4", "v1_row_5"], [80, 182, Color(0.62, 0.62, 0.60)]],
+	["mid", 1.0, ["v1_mid"], [105, 185, Color(0.52, 0.74, 0.32)]],   # v11 U78 0.8 → 1.0: 집 줄·바탕이 길과 같이 (보도 이음매에서 길만 미끄러지는 런닝머신 느낌)
+	["row", 1.0, ["v1_row_1", "v1_row_2", "v1_row_3", "v1_row_4", "v1_row_5"], [80, 182, Color(0.62, 0.62, 0.60)]],
 	["road", 1.0, ["road"], [184, 221, Color(0.40, 0.38, 0.45)]],
-	["front", 1.3, ["v1_front_1", "v1_front_2"], [219, 270, Color(0.44, 0.66, 0.26)]],   # 도형 위 = 길 아래 끝 (틈 없이)
+	["front", 1.1, ["v1_front_1", "v1_front_2"], [219, 270, Color(0.44, 0.66, 0.26)]],   # 도형 위 = 길 아래 끝 (틈 없이). v11 U78 1.3 → 1.1 [초안] (길이 빨려 들어가 보임)
 ]
 ## 길 숫자 (캔버스 y, BRIEF_pixel.md 4번 [초안]. manifest "road"·맨 위가 있으면 그 값): 우리 트럭 바퀴 = 아래쪽 차선, 지나가는 차 = 위쪽 차선 (U3).
 ## wheel_y_* = 차 그림 맨 아래 줄(바퀴 바닥)이 오는 줄, cap_bottom = 담 끝 조각 바로 아래 줄 (= 보도 윗줄. manifest notes와 같은 뜻, U4)
@@ -828,10 +828,22 @@ const COLOR_SIDE_ROOF_V := { "v2": Color(0.86, 0.42, 0.22), "v3": Color(0.20, 0.
 const COLOR_SIDE_TREE := Color(0.26, 0.50, 0.24)   ## 도형 사이 구간: 나무
 ## 지나가는 차 [초안]: 종류 (그림 이름) → [자기 배수, 뽑기 무게, 도형 크기, 도형 색]. 위쪽 차선 (바퀴 바닥 = 길 숫자 wheel_y_pass), 우리 트럭보다 먼저 그림 (우리 바퀴 안 가림)
 const SIDE_PASSERS := {
-	"bicycle": [0.5, 3, Vector2(45, 45), Color(0.30, 0.62, 0.45)],
-	"cultivator": [0.3, 2, Vector2(92, 42), Color(0.78, 0.22, 0.18)],
+	"bicycle": [0.8, 3, Vector2(45, 45), Color(0.30, 0.62, 0.45)],      # v11 U78 자기 빠르기 (땅에 대해, SIDE_SELF_PASSERS) 0.5 → 0.8 [초안]
+	"cultivator": [0.5, 2, Vector2(92, 42), Color(0.78, 0.22, 0.18)],   # v11 U78 0.3 → 0.5 [초안]
 	"rival_truck": [1.6, 2, Vector2(74, 42), Color(0.20, 0.62, 0.62)],
 }
+## v11 U78 스스로 가는 지나가는 차: 자기 빠르기 = 배수 × SIDE_PASS_PX 칸/초 (땅에 대해). 화면 빠르기 = 그것 − 지금 땅이 흐르는 칸/초 (Road.flow × SIDE_PASS_PX, 3배 상한 그대로)
+##   → 땅보다 빨리 뒤로 빨려 가지 않음 (U3 식은 우리 진짜 배수를 상한 없이 빼서 ×3 넘으면 길보다 빨리 뒤로 감). 라이벌 트럭·보조 트럭은 U3·U48 식 그대로
+const SIDE_SELF_PASSERS := ["bicycle", "cultivator"]
+## v11 U78 바퀴 [그림 칸 가운데 x, y, 바큇살 반지름] [초안] (그림에서 잼). 바큇살 = 굴러간 칸 ÷ SIDE_WHEEL_R만큼 돎 (움직임 줄이기면 멈춤). 그림 담당이 바퀴 프레임을 주면 바꿈
+const SIDE_WHEELS := { "truck": [[18.4, 37.0, 2.5], [56.2, 37.0, 2.5]], "bicycle": [[8.75, 35.3, 5.5], [35.6, 35.3, 5.5]], "cultivator": [[18.0, 33.5, 3.5], [68.0, 33.0, 4.5]] }
+const SIDE_WHEEL_R := { "truck": 5.8, "bicycle": 7.3, "cultivator": 6.0 }   ## 구르는 빠르기용 바퀴 반지름 (칸)
+const COLOR_SIDE_SPOKE := { "truck": Color(0.22, 0.20, 0.24), "bicycle": Color(0.55, 0.55, 0.62), "cultivator": Color(0.24, 0.20, 0.22) }
+const SIDE_SPIN_MAX := 9.0          ## 바큇살 도는 빠르기 상한 (라디안/초). 빠르면 프레임마다 건너뛰어 거꾸로 도는 것처럼 보여서
+const SIDE_SHADOW_ALPHA := 0.28     ## v11 U78 차 밑 그림자 (바퀴 바닥 줄부터 2줄, 차 폭의 88%)
+const SIDE_TILLER_SECONDS := 0.16   ## 경운기 엔진 덜컹 한 번 (1칸 오르내림)
+const SIDE_TILLER_EXHAUST := Vector2(79, 15)   ## 경운기 배기 연기가 나오는 칸 (그림 안)
+const SIDE_TILLER_PUFF_SECONDS := 0.9          ##   연기 한 덩이가 오르며 사라지는 초 (세 덩이)
 const SIDE_HELPER_MULT := 1.0       ## [초안] 보조 트럭 (반대 차선, 왼쪽으로) 자기 배수. 그림 = 우리 트럭 그림 뒤집어서 + 우리 로고
 const SIDE_HELPER_CHANCE := 0.35    ## [초안] 보조 트럭을 샀으면 지나가는 차 중 이만큼이 보조 트럭
 const SIDE_PASS_EVERY := Vector2(6, 16)   ## [초안] 차가 다 지나간 뒤 다음 차까지 진짜 초 (사이 무작위)
