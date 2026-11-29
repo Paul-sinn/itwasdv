@@ -347,6 +347,7 @@ func _ready() -> void:
 	panel.engine.spare_pressed.connect(_on_spare_pressed)
 	panel.replay_pressed.connect(_replay_garage)   # U34
 	panel.engine.premium_toggled.connect(_on_premium_toggled)
+	panel.engine.help_pressed.connect(_open_engine_help)   # v11 U82
 	panel.setting.roll_pressed.connect(_on_roll_pressed)
 	panel.setting.choose_pressed.connect(_on_choose_pressed)
 	panel.driver.upgrade_pressed.connect(_on_upgrade_pressed)
@@ -2440,6 +2441,12 @@ func _go_enhance() -> void:
 func _replay_garage() -> void:
 	panel.talk_args = _garage_talk()
 	panel.show_building("car_center", true)
+
+
+## v11 U82 정비소 [강화] [?] → 판에서 뺀 숫자 창 (확률 창을 글 줄로)
+func _open_engine_help() -> void:
+	odds.open_lines(tr("GARAGE_DETAIL_TITLE") % state.truck(panel.truck).star, panel.engine.detail_lines())
+	_fit(odds)
 
 
 ## U22 튜닝숍 [?] → 그 트럭·부품 확률 창

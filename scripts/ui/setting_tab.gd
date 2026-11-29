@@ -66,7 +66,11 @@ var _lines: VBoxContainer   ## 지금 쓰는 줄
 var _effect: Label          ## 이 부품에서 나오는 옵션의 효과: "한 바퀴 적재량 21.6건" / 오버부스트 설명 (고르는 중엔 숨김)
 var unload: UnloadBar       ## U24 상하차 줄임 합계 줄 + 막대 (사이드 스텝, 고르는 중엔 숨김)
 var _unload_guided := false ## U24 이번 실행에서 처음 안내를 따져 봤나 (매 프레임 설정 파일을 안 읽게)
-var _up: Label              ## "등급업 확률 8% · 천장 3/20"
+var _up: Label              ## v11 U82 천장 막대 옆 작은 "3/20" (최고 등급이면 "최고 등급"). 등급업 확률은 [?] 창에만 (전엔 "등급업 확률 8% · 천장 3/20")
+var _ceil_row: HBoxContainer   ## U82 [천장] [막대] [3/20]
+var _ceil_name: Label
+var ceil_bar: ProgressBar      ## U82 천장 카운터 ÷ 천장 (확인)
+var _ceil_fill: StyleBoxFlat
 var _chances: Label         ## "한 줄에 나올 확률: …"
 var _cost: Label
 var _roll_row: HBoxContainer   ## 비용 + [돌리기]
@@ -122,7 +126,24 @@ func _ready() -> void:
 	_effect = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	unload = UnloadBar.new()
 	add_child(unload)
-	_up = _label(self, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	_ceil_row = HBoxContainer.new()   # v11 U82 천장 = 막대 + 옆에 작은 숫자
+	add_child(_ceil_row)
+	_ceil_name = _label(_ceil_row, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	ceil_bar = ProgressBar.new()
+	ceil_bar.show_percentage = false
+	ceil_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ceil_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ceil_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var ceil_bg := StyleBoxFlat.new()
+	ceil_bg.bg_color = Feel.COLOR_UNLOAD_BAR_BG
+	_ceil_fill = StyleBoxFlat.new()
+	ceil_bar.add_theme_stylebox_override("background", ceil_bg)
+	ceil_bar.add_theme_stylebox_override("fill", _ceil_fill)
+	_ceil_row.add_child(ceil_bar)
+	_up = _label(_ceil_row, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
+	for l: Label in [_ceil_name, _up]:
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_chances = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	# 비용과 [돌리기]는 한 줄 (v9c: 사이드 스텝 확률 목록이 11개로 길어져 줄 하나를 아낌)
 	_roll_row = HBoxContainer.new()
@@ -349,8 +370,8 @@ func _input(e: InputEvent) -> void:
 
 func _process(_dt: float) -> void:
 	var still: bool = Prefs.get_value("ui/reduce_motion")
-	_up.pivot_offset = _up.size / 2.0
-	_up.rotation_degrees = 0.0 if _ceil_heat <= 0.0 or still else sin(Time.get_ticks_msec() / 1000.0 * 40.0) * Feel.SETTING_CEIL_SHAKE * _ceil_heat
+	_ceil_row.pivot_offset = _ceil_row.size / 2.0   # v11 U82 천장 줄 (막대 + 숫자)이 달아오르면 떨림
+	_ceil_row.rotation_degrees = 0.0 if _ceil_heat <= 0.0 or still else sin(Time.get_ticks_msec() / 1000.0 * 40.0) * Feel.SETTING_CEIL_SHAKE * _ceil_heat
 	if not _leaks.is_empty() or not _fx.is_empty():
 		queue_redraw()
 	if _fx_layer != null:
@@ -503,12 +524,20 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	_grade.add_theme_color_override("font_color", Feel.SETTING_GRADE_COLORS[grade])
 	_set_icon(_grade, grade)
 	_show_lines(_lines, b, grade, p["lines"])
-	_up.text = up_text(b, s, grade, p["counters"][grade] if grade < Setting.max_grade(b) else 0)
 	var cap := Setting.ceiling(b, grade) if grade < Setting.max_grade(b) else 0   # v11 U68 천장이 가까우면 달아오름 (80이면 70부터)
 	var ctr: int = p["counters"][grade] if cap > 0 else 0
+	_ceil_name.text = tr("SETTING_CEILING_NAME")   # v11 U82 천장 막대 (등급업 확률은 [?] 창 up_text에만)
+	var top := grade >= Setting.max_grade(b)
+	_up.text = "%d/%d" % [ctr, cap] if cap > 0 else (tr("SETTING_MAX_GRADE") if top else "")
+	_ceil_row.visible = cap > 0 or top   # 천장이 없는 등급 (순정 등)은 줄 없음
+	_ceil_name.visible = cap > 0
+	ceil_bar.visible = cap > 0
+	ceil_bar.value = float(ctr) / float(cap) * 100.0 if cap > 0 else 0.0
+	ceil_bar.custom_minimum_size = Vector2(0, roundf(Feel.SETTING_CEIL_BAR_H * _scale))
 	var hot_from := cap * Feel.SETTING_CEIL_HOT
 	_ceil_heat = clampf((ctr - hot_from) / maxf(cap - hot_from, 1.0) * 0.7 + 0.3, 0.0, 1.0) if cap > 0 and ctr >= hot_from else 0.0
 	_up.add_theme_color_override("font_color", Feel.COLOR_TEXT.lerp(Feel.COLOR_SETTING_CEIL_HOT, _ceil_heat))
+	_ceil_fill.bg_color = Feel.COLOR_SETTING_CEIL_BAR.lerp(Feel.COLOR_SETTING_CEIL_HOT, _ceil_heat)
 	var parts := PackedStringArray()
 	var chances := Setting.option_chances(b, selected, grade, s)
 	for op: String in chances:

@@ -88,6 +88,10 @@ SETTING_OPT_JUNK_GLOSS,외관 광택,Shiny paint
 SETTING_LOCKED,%s · 엔진 +%d에 열려요,%s · opens at engine +%d
 SETTING_UP_CHANCE,등급업 확률 %s,Grade-up chance %s
 SETTING_CEILING,천장 %d/%d,Pity %d/%d
+SETTING_CEILING_NAME,천장,Pity
+GARAGE_TITLE_TO,→ +%d,→ +%d
+GARAGE_SUCCESS,성공 확률 %s,Success chance %s
+GARAGE_DETAIL_TITLE,엔진 +%d 자세히,Engine +%d details
 SETTING_MAX_GRADE,최고 등급 (등급업 없음),Top grade (no more grade-ups)
 SETTING_CHANCES,한 줄에 나올 확률: %s,Chance per line: %s
 SETTING_ODDS_TITLE,%s · %s 확률,%s · %s odds

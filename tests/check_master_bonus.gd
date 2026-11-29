@@ -149,17 +149,16 @@ func _garage() -> void:
 	var wr: Rect2 = e._cost_was.get_global_rect()
 	var pr: Rect2 = m.panel.get_global_rect()
 	_check(cost == roundi(base * (1.0 - b.master_bonuses["cost_cut"])) and cost < base, "비용 %d (기본 %d)" % [cost, base])
-	_check(ml.is_visible_in_tree() and ml.text == "명장 방문 중: " + INLINE_KO and ml.get_line_count() <= 2 and pr.encloses(mr) and sr.encloses(mr),
+	_check(ml.visible and ml.text == "명장 방문 중: " + INLINE_KO and e.detail_lines().has(ml.text),   # v11 U82 명장 줄은 [?] 창
 			"명장 줄 '%s' %d줄 %s (판 %s, 스크롤 칸 %s)" % [ml.text, ml.get_line_count(), mr, pr, sr])
-	_check(sr.encloses(cr) and sr.encloses(wr), "비용 줄 %s·원래 값 %s가 처음 보이는 칸 %s 밖 (명장 줄에 밀림)" % [cr, wr, sr])
+	_check(sr.encloses(cr), "비용 줄 %s·원래 값 %s가 처음 보이는 칸 %s 밖 (명장 줄에 밀림)" % [cr, wr, sr])
 	_check(e._cost.is_visible_in_tree() and e._cost.text == "비용 %s" % Fmt.money(cost), "비용 줄 '%s' (기대 할인된 %s)" % [e._cost.text, Fmt.money(cost)])
-	_check(e._cost_was.is_visible_in_tree() and e._cost_was.text == "원래 %s · 명장 할인 −20%%" % Fmt.money(base)
-			and wr.position.x >= cr.end.x and wr.position.y < cr.end.y and wr.end.y > cr.position.y and pr.encloses(wr),
+	_check(e._cost_was.visible and e._cost_was.text == "원래 %s · 명장 할인 −20%%" % Fmt.money(base) and e.detail_lines().has(e._cost_was.text),   # v11 U82 원래 값은 [?] 창
 			"원래 값 '%s' %s (비용 줄 %s, 판 %s)" % [e._cost_was.text, wr, cr, pr])
 	var c: Dictionary = Enhance.chances_for(b, s, 0)
 	var want_s: float = minf(b.success[STAR] * b.master_bonuses["success_mult"], 1.0 - c["destroy"])
 	_check(absf(c["success"] - want_s) < 1e-9 and c["success"] > b.success[STAR]
-			and e._chances.text == tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])],
+			and e._chances_all.text == tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])],
 			"성공 확률 %s (기본 %s × %s) 줄 '%s'" % [c["success"], b.success[STAR], b.master_bonuses["success_mult"], e._chances.text])
 	print("    '%s' / '%s'  '%s'  '%s'" % [ml.text.replace("\n", " / "), e._cost.text, e._cost_was.text, e._chances.text])
 	# [강화] 진짜 클릭 → 빠진 돈 = 보여 준 비용 (+ 보험료, 명장 날엔 0)
@@ -179,7 +178,7 @@ func _garage() -> void:
 	await _frames(3)
 	var c2: Dictionary = Enhance.chances_for(b, s, 0)
 	_check(Visitor.master_bonuses_on(s, b).is_empty() and not ml.visible and not e._cost_was.visible and e._cost.text == "비용 %s" % Fmt.money(base)
-			and c2["success"] == b.success[STAR] and e._chances.text == tr("GARAGE_CHANCES") % [Fmt.percent(c2["success"]), Fmt.percent(c2["fail"]), Fmt.percent(c2["destroy"])],
+			and c2["success"] == b.success[STAR] and e._chances_all.text == tr("GARAGE_CHANCES") % [Fmt.percent(c2["success"]), Fmt.percent(c2["fail"]), Fmt.percent(c2["destroy"])],
 			"다음 날: 켜진 보너스 %s, 명장 줄 %s, 원래 값 %s, 비용 '%s' (기대 %s), 성공 '%s'" % [Visitor.master_bonuses_on(s, b), ml.visible, e._cost_was.visible, e._cost.text, Fmt.money(base), e._chances.text])
 	m.now_local_override -= DAY
 	await _frames(3)
@@ -229,8 +228,7 @@ func _en() -> void:
 	texts.append_array([e._cost.text, e._cost_was.text, ml.text, e._chances.text])
 	var pr: Rect2 = m.panel.get_global_rect()
 	var bad := texts.filter(func(x): return _hangul.search(x) != null or x.contains("MASTER_") or x.contains("GARAGE_") or x.contains("NOTICE_"))
-	_check(bad.is_empty() and on.size() == 3 and ml.is_visible_in_tree() and ml.get_line_count() <= 2 and pr.encloses(ml.get_global_rect())
-			and e._cost_was.is_visible_in_tree() and pr.encloses(e._cost_was.get_global_rect()) and pr.encloses(e._cost.get_global_rect()),
+	_check(bad.is_empty() and on.size() == 3 and e.detail_lines().has(ml.text) and e.detail_lines().has(e._cost_was.text) and pr.encloses(e._cost.get_global_rect()),   # v11 U82 [?] 창
 			"en 글 %s (안 맞는 것 %s), 명장 줄 %d줄 %s, 원래 값 %s 판 %s" % [texts, bad, ml.get_line_count(), ml.get_global_rect(), e._cost_was.get_global_rect(), pr])
 	print("    en: %s" % [texts])
 	TranslationServer.set_locale("ko")

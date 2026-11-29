@@ -30,6 +30,7 @@ signal enhance_pressed
 signal spare_pressed
 signal premium_toggled(on: bool)   ## [고급 스페어 쓰기] (main이 state.use_premium에 넣고 저장)
 signal to_store_pressed            ## 스페어가 없어 막혔을 때 [상점으로]
+signal help_pressed                 ## v11 U82 제목 줄 [?] → main이 자세히 창 (detail_lines)
 
 enum Page { ENHANCE, STORE }
 
@@ -74,6 +75,10 @@ var _last_have := -1             ## 지난 refresh의 쓸 수 있는 스페어 �
 var _scale := 1.0
 var _font_sizes := {}            ## 글자 → 배수 곱하기 전 크기
 var _bar: PowerBar               ## v11 U12 엔진 힘 막대
+var help_button: Button          ## v11 U82 [?] (판에서 뺀 숫자 = detail_lines)
+var _title_next: Label           ## U82 제목 옆 "→ +N+1" (최고 단계면 숨김)
+var _more: VBoxContainer         ## U82 판에서 뺀 줄들을 담는 숨긴 칸 (각 줄 visible = 그 줄이 지금 뜻이 있나 → [?] 창에 그 줄)
+var _chances_all: Label          ## U82 "성공 18% · 실패(유지) 80% · 퍼짐 2%" ([?] 창, 판은 _chances = 성공 확률만)
 
 
 ## v11 U12 엔진 힘 막대: 칸 = +0~+최고 단계, 지금 단계까지 채움, 다음 칸 깜빡임 (움직임 줄이기면 켜 둔 채),
@@ -118,6 +123,11 @@ func _ready() -> void:
 	_spares.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_spares.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_spares.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_title_next = _label(_title_row, Feel.PANEL_TITLE_SIZE, Feel.COLOR_SETTING_GAIN_BETTER)   # v11 U82 지금 단계 → 다음 단계
+	_title_next.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_title_row.move_child(_title_next, 1)
+	help_button = _button(_title_row, "?")   # v11 U82
+	help_button.pressed.connect(func(): help_pressed.emit())
 	_speed_row = HFlowContainer.new()
 	e.add_child(_speed_row)
 	_speed = _label(_speed_row, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
@@ -160,6 +170,14 @@ func _ready() -> void:
 	for btn in [_enhance_button, premium_button, to_car_button]:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stats = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	_more = VBoxContainer.new()   # v11 U82 판에서 뺀 줄들 (숨김. [?] 창이 읽음): 속도·시간당 %·명장·시간당·배수·실패/퍼짐 세부·퍼짐 뒤·원래 값·시도 수·누른 횟수
+	_more.visible = false
+	e.add_child(_more)
+	_chances_all = _label(_more, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	for c: Control in [_speed_row, _gain, _master_line, _income, times_label, _danger_note, _cost_was, _tries, _stats]:
+		c.reparent(_more)
+	_more.move_child(_chances_all, _more.get_child_count() - 1)
+	_more.move_child(_stats, _more.get_child_count() - 1)
 	tier_label = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)   # v11 U67 다음 구간 (맨 아래: [강화] 위에 두면 960×540에서 +18 퍼짐 줄과 함께 [강화]가 판 아래 끝으로 밀려 안 눌림, [강화]와 "누른 횟수" 사이면 U44 안내 말풍선이 위로 올라가 비용 줄을 가림)
 
 	_car_box = VBoxContainer.new()
@@ -240,6 +258,8 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	var at_max := t.star >= b.max_star
 	danger = false
 	_title.text = tr("GARAGE_TITLE_MAX" if at_max else "GARAGE_TITLE") % t.star
+	_title_next.text = tr("GARAGE_TITLE_TO") % (t.star + 1)   # v11 U82 지금 단계 → 다음 단계
+	_title_next.visible = not at_max
 	var master := Visitor.master_bonuses_on(s, b)   # 방문 중에만 셋 다 (v11 C32)
 	_master_line.visible = not master.is_empty()
 	if _master_line.visible:
@@ -276,8 +296,8 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 		var nxt := roundi(Trip.hourly_net_at(b, s, truck, t.star + 1))
 		_income.text = tr("GARAGE_HOURLY_NEXT") % [Fmt.money(now), Fmt.money(nxt)]   # v11 U49 예전 글로 (값은 U45 그대로)
 		times_label.text = tr("GARAGE_TIMES") % Power.times_pair(now, nxt, Power.base(b))   # U49 "처음보다 ×1.0배 → ×1.04배"
-		_chances.text = tr("GARAGE_CHANCES") % [
-			Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])]
+		_chances.text = tr("GARAGE_SUCCESS") % Fmt.percent(c["success"])   # v11 U82 판은 성공 확률만 (실패·퍼짐 세부는 [?])
+		_chances_all.text = tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])]
 		danger = c["destroy"] > 0.0
 		if insured:   # 퍼짐 확률 자리에 "보험: 퍼져도 단계 유지"
 			_danger.text = tr("GARAGE_INSURED_SAFE")
@@ -312,6 +332,12 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 		_wait.visible = block != Enhance.Block.NONE
 		_tries.visible = not _wait.visible   # 못 누르면 이유 줄이 대신 (0번 줄은 안 보여 줌)
 		to_car_button.visible = block == Enhance.Block.NO_SPARE
+	# v11 U82 경고는 판에 한 줄: 스페어 필요 > 퍼짐 위험·보험 > 돈 모자람 (나머지 숫자는 _more → [?] 창)
+	_chances_all.visible = not at_max
+	if not at_max:
+		var no_spare := Enhance.block_reason(s, b, truck) == Enhance.Block.NO_SPARE
+		_danger.visible = _danger.visible and not no_spare
+		_wait.visible = _wait.visible and (no_spare or not _danger.visible)
 	premium_button.visible = s.premium_spares > 0   # 부품상 선물을 받은 뒤에만
 	_stats.text = tr("GARAGE_STATS") % [
 		t.success_count + t.fail_count + t.destroy_count, t.success_count, t.fail_count, t.destroy_count]
@@ -325,6 +351,17 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	_car_wait.visible = _spare_button.disabled
 	if _car_wait.visible:
 		_car_wait.text = tr("CAR_SHORT") % [Fmt.money(price - s.money), Fmt.wait_text(Economy.seconds_to_afford(price, s.money, mine))]
+
+
+## v11 U82 [?] 창 줄들 = 숨긴 칸(_more)에서 지금 뜻이 있는 줄 (지난 refresh 값, 계산은 refresh가 계산 함수로)
+func detail_lines() -> PackedStringArray:
+	var out := PackedStringArray()
+	for c: Node in _more.get_children():
+		if c is Label and c.visible and c.text != "":
+			out.append(c.text)
+		elif c is Container and c.visible:   # 속도 줄 "속도 ×1.90 → ×2.00"
+			out.append(" ".join(c.get_children().filter(func(l): return l is Label and l.visible).map(func(l): return l.text)))
+	return out
 
 
 ## U33 위 줄 스페어 "필요/가진 수". 가진 수 = 쓸 수 있는 스페어 (보통 + 켜 둔 고급, Enhance.block_reason과 같음).

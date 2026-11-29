@@ -333,7 +333,7 @@ func _times() -> void:
 		await Walk.open_tab(self, m, "car_center", "enhance")
 		await _frames(2)
 		var want := "처음보다 " + (_pair(_power(), roundi(Trip.hourly_net_at(b, s, 0, k + 1))) if k < b.max_star else "×%s배" % _x(_power()))
-		_check(m.panel.engine.times_label.is_visible_in_tree() and m.panel.engine.times_label.text == want, "+%d 정비소 '%s' (기대 '%s')" % [k, m.panel.engine.times_label.text, want])
+		_check(m.panel.engine.detail_lines().has(want) and m.panel.engine.times_label.text == want, "+%d 정비소 '%s' (기대 '%s')" % [k, m.panel.engine.times_label.text, want])
 		await _drive()
 		_clear()
 	if hundred < 0:

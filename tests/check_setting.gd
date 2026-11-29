@@ -94,7 +94,7 @@ func _run() -> void:
 	for part in ["cargo_box", "ecu"]:
 		_click(st.part_buttons[part].get_global_rect().get_center())
 		await _frames(3)
-		prob_ok = prob_ok and st.selected == part and st._up.text.contains("등급업 확률 " + Fmt.percent(Setting.up_chance(b, 0, m.state)))
+		prob_ok = prob_ok and st.selected == part and not st._up.text.contains("등급업") and SettingTab.up_text(b, m.state, 0, 0).contains("등급업 확률 " + Fmt.percent(Setting.up_chance(b, 0, m.state)))
 		var chances := Setting.option_chances(b, part, 0, m.state)   # v9c: 지금 회사 단계 (창업 전엔 운임 두 개 빠짐)
 		for op in chances:
 			if not st._chances.text.contains("%s %s" % [st.option_name(op), Fmt.percent(chances[op])]):
@@ -200,7 +200,7 @@ func _run() -> void:
 	for i in Setting.ceiling(b, cp["grade"]) + 2:
 		var g: int = cp["grade"]
 		var n: int = cp["counters"][g]
-		ceil_ok = ceil_ok and st._up.text.contains("천장 %d/%d" % [n, Setting.ceiling(b, g)])
+		ceil_ok = ceil_ok and st._up.text == "%d/%d" % [n, Setting.ceiling(b, g)] and is_equal_approx(st.ceil_bar.value, 100.0 * n / Setting.ceiling(b, g))   # v11 U82 천장 = 막대 + 옆 숫자
 		_click(st.roll_button.get_global_rect().get_center())
 		await _until_rolled(m)
 		await _frames(3)
@@ -208,11 +208,11 @@ func _run() -> void:
 			ceil_ok = ceil_ok and st.result_text().contains("등급업") and st._new_title.text.contains(tr("SETTING_GRADE_UP"))
 			_click(st.new_box.get_global_rect().get_center())
 			await _frames(3)
-			ceil_ok = ceil_ok and st._up.text.contains("천장 0/%d" % Setting.ceiling(b, g + 1))
+			ceil_ok = ceil_ok and st._up.text == "0/%d" % Setting.ceiling(b, g + 1)
 			upgraded = true
 			print("    %d번째에 등급업 → '%s'" % [i + 1, st._up.text])
 			break
-		ceil_ok = ceil_ok and st._up.text.contains("천장 %d/%d" % [n + 1, Setting.ceiling(b, g)])
+		ceil_ok = ceil_ok and st._up.text == "%d/%d" % [n + 1, Setting.ceiling(b, g)] and is_equal_approx(st.ceil_bar.value, 100.0 * (n + 1) / Setting.ceiling(b, g))
 		steps += 1
 		_click(st.old_box.get_global_rect().get_center())
 		await _frames(3)
@@ -281,7 +281,7 @@ func _run() -> void:
 	plain.truck(0).star = t.star
 	var hourly := Trip.hourly_net(b, m.state, 0)   # v11 U45 시간당
 	_report(p.engine._danger.text == tr("GARAGE_DANGER") % Fmt.percent(c["destroy"]) and c["destroy"] < Enhance.chances(b, 20)["destroy"]
-			and p.engine._chances.text == tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])]
+			and p.engine._chances_all.text == tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])]
 			and p.engine._income.text.begins_with(tr("GARAGE_HOURLY") % Fmt.money(roundi(hourly))) and hourly != Trip.hourly_net(b, plain, 0),
 			"⑨ 강화 칸 '%s' / '%s' (엔진만이면 퍼짐 %s), '%s' (세팅 없으면 시간당 %s)" % [
 			p.engine._danger.text, p.engine._chances.text, Fmt.percent(Enhance.chances(b, 20)["destroy"]), p.engine._income.text, Fmt.count(roundi(Trip.hourly_net(b, plain, 0)))])
@@ -411,7 +411,7 @@ func _u22(m: Node, b: Balance) -> void:
 	for i in o.option_names.size():
 		if o.option_names[i].visible:
 			got_ops.append("%s %s" % [o.option_names[i].text, o.option_chances[i].text])
-	var odds_ok: bool = o.visible and o.title.text == "적재함 · 레이싱 확률" and o.up_label.text == st._up.text and got_lines == want_lines and got_ops == want_ops and m.canvas_rect.encloses(o.get_global_rect())
+	var odds_ok: bool = o.visible and o.title.text == "적재함 · 레이싱 확률" and o.up_label.text.contains("등급업 확률") and o.up_label.text.ends_with(st._up.text) and got_lines == want_lines and got_ops == want_ops and m.canvas_rect.encloses(o.get_global_rect())
 	print("    [?] 창: %s / %s / %s / %s" % [o.title.text, o.up_label.text, got_lines, got_ops])
 	_key(KEY_ESCAPE)
 	await _frames(2)
@@ -650,7 +650,7 @@ func _u24(m: Node, b: Balance) -> void:
 	var want := "상하차 속도 합계 %s / %s (%s 이상이면 싣기·정차 0초)" % [Fmt.percent(cut), at, at]   # v11 U80 이름 "상하차 속도"
 	if not u.is_visible_in_tree() or u.text.text != want or Trip.unload_zero(b, s, 0) or u.text.get_theme_color("font_color") != Feel.COLOR_DIM \
 			or not is_equal_approx(u.bar.value, minf(cut, b.unload_zero_at)) or not is_equal_approx(u.bar.max_value, b.unload_zero_at) \
-			or u.get_index() <= st._effect.get_index() or u.get_index() >= st._up.get_index():
+			or u.get_index() <= st._effect.get_index() or u.get_index() >= st._ceil_row.get_index():
 		bad.append("보통: '%s' (기대 '%s'), 막대 %s/%s, 자리 %d" % [u.text.text, want, u.bar.value, u.bar.max_value, u.get_index()])
 	var normal_text: String = u.text.text
 	# 0초: 상하차 3줄 프로토 + 능력치 상하차 최대
