@@ -1,7 +1,8 @@
 ## v11 완료 기준 자동 확인 (옆 화면 = 횡스크롤, docs/PROTOTYPE_V11.md "화면 없는 확인"). 진짜 게임 화면(main.tscn)에 진짜 클릭을 넣어서 본다.
 ## U1·U2·U3:
 ## ① 층 6개 + 바탕: 그리는 순서 하늘 → 먼 산 → 먼 마을 → 바탕 → 집 줄 → 길 → 앞쪽, 달릴 때 흐른 칸 = 땅 거리 × 빠르기 (±1칸)이고 먼 것일수록 적음.
-##    바퀴 규칙: 트럭 바퀴 맨 아래 줄 = 아래쪽 차선 (wheel_y_own 줄 ±1, 점선 아래·아스팔트 안), 앞쪽 층 위 끝 ≥ 길 아래 끝 (트럭 뒤에 그리는 것은 앞쪽뿐), 트럭은 왼쪽 3분의 1
+##    바퀴 규칙: 트럭 바퀴 맨 아래 줄 = 아래쪽 차선 (wheel_y_own 줄 ±1, 점선 아래·아스팔트 안), 앞쪽 층 위 끝 > 바퀴 (트럭 뒤에 그리는 것은 앞쪽뿐, v11 U85 A11 시골 앞 풀은
+##    길 아래 끝 7줄을 덮으므로 길 아래 끝 기준은 뺌), 트럭은 왼쪽 3분의 1
 ## ② 작은 창 = 가로 480x270 창 (사용자 확정 2026-11-19, 지시서 "작은 창 = 가로 480×270 창"): 1배 480x270·2배 960x540 정수배만 (줄이기 없음),
 ##    큰 화면과 같은 옆 화면 캔버스 그대로 (작은 창 누르기 → 큰 화면 → 마을 → 운전 → [작게]), 층마다 캔버스 0~480을 다 그림.
 ##    글자는 그림 위 왼쪽 위에 돈 → 배수 (시간당 없음), 알림 아이콘은 오른쪽 위. 창 자리 계산(DesktopWindow.small_rect)도 480x270·960x540
@@ -163,8 +164,8 @@ func _layers() -> void:
 	var fronts: Array = side.pieces_shown.filter(func(p): return p[0] == "front").map(func(p): return p[3].position.y)
 	var front_top: float = fronts.min()
 	_report(absf(wheel - road["wheel_y_own"]) <= 1.0 and wheel > road["dash_y"] and wheel >= road["asphalt_top"] and wheel <= road["asphalt_bottom"]
-			and front_top >= road["road_bottom"] and wheel < front_top and r.get_center().x < Feel.BIG_CANVAS.x / 3.0 and ORDER.find("road") == ORDER.size() - 2,
-			"① 바퀴 규칙: 트럭 바퀴 바닥 %.1f = 아래쪽 차선 (wheel_y_own %s, 점선 %s 아래, 아스팔트 %s~%s), 트럭 다음엔 앞쪽 층만 그리고 그 위 끝 %s ≥ 길 아래 끝 %s, 트럭 가운데 x %.0f < 160 (%s)" % [
+			and wheel < front_top and r.get_center().x < Feel.BIG_CANVAS.x / 3.0 and ORDER.find("road") == ORDER.size() - 2,
+			"① 바퀴 규칙: 트럭 바퀴 바닥 %.1f = 아래쪽 차선 (wheel_y_own %s, 점선 %s 아래, 아스팔트 %s~%s), 트럭 다음엔 앞쪽 층만 그리고 그 위 끝 %s > 바퀴 (길 아래 끝 %s), 트럭 가운데 x %.0f < 160 (%s)" % [
 			wheel, road["wheel_y_own"], road["dash_y"], road["asphalt_top"], road["asphalt_bottom"], front_top, road["road_bottom"], r.get_center().x,
 			"그림" if t != null else "도형"])
 
