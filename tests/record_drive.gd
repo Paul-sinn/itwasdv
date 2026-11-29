@@ -49,6 +49,7 @@
 ## --map (v11 U28): 대리점(주택가) 큰 운전 화면 → MAP_OPEN초 진짜 클릭 [지도] → 창 (처음 말풍선) → MAP_LOCK초 도시 자물쇠 (조건 줄) →
 ##   MAP_PICK초 시골 씰 → MAP_GO초 [여기로 가기] → 운전 화면이 시골 그림 (보기만). 이때만 버튼·지도 입력을 켜 둠
 ## --helper (v11 U36): 대리점 + 2호차 (큰 운전 화면 트럭 탭 "내 트럭 +N" "2호차 +N"). --map과 같이면 MAP_OPEN 전에 2호차 탭 → 지도는 2호차 동네를 바꿈 → MAP_BACK초 내 트럭 탭
+##   --view=1 (v11 U81, --helper와 같이): 2호차를 +0으로, 짐 싣기를 마친 채 시작해 0.3초 뒤 그 트럭을 봄 (주택가 보조 트럭 보기 = U81 덧 4번 장면)
 ## --proto=N (v11 U37): 내 트럭 부품 앞 N개를 프로토타입 등급으로 (3개 이상이면 운전 화면 빛 꼬리, --tuning이면 그 부품 탭 금 테두리·반짝임. --tuning의 적재함은 그대로)
 ## --hook (v11 U39·U40): 큰 운전 화면, 내 트럭 --speed 단계, 돈 = 다음 강화 비용의 HOOK_START배 ("다음 강화" 줄 + 막대) → HOOK_READY초에 돈이 다 참
 ##   (모은 셈, 줄 금색 "강화 가능!" + 깜빡) → HOOK_CLICK초 진짜 클릭 줄 → 정비소 [강화] → HOOK_ENHANCE초 진짜 클릭 [강화] (성공 씨앗, 뜸 동안 진행 멈춤) →
@@ -240,6 +241,7 @@ var persona := false ## U21: F7 페르소나로 시작 창
 var box := false     ## U27: 택배 보관함 창·여는 연출
 var map := false     ## U28: 지도 창 → 시골 다시 가 보기
 var helper := false  ## U36: 2호차
+var view_helper := false   ## v11 U81 --view=1: 2호차 (+0, 짐 싣기를 마치고 달리는 중)를 봄 (위쪽 탈것 고르기와 같은 _pick_vehicle)
 var proto := 0       ## U37: 프로토타입 부품 수
 var aura := false    ## v11 U46: 구간마다 트럭 겉모습
 var pass_show := false   ## v11 U48: 라이벌 트럭 추월
@@ -342,6 +344,8 @@ func _initialize() -> void:
 			map = true
 		elif a == "--helper":
 			helper = true
+		elif a == "--view=1":   # v11 U81 (--helper와 같이)
+			view_helper = true
 		elif a.begins_with("--proto="):
 			proto = int(a.trim_prefix("--proto="))
 		elif a == "--hook":
@@ -524,6 +528,12 @@ func _run() -> void:
 		Company.buy_helper(b, s)
 		s.truck(1).star = maxi(0, speed - 3)
 		where += ", 2호차"
+		if view_helper:   # v11 U81 주택가에서 보조 트럭 (+0)을 보는 장면 (사용자가 본 멈칫·문워크)
+			s.truck(1).star = 0
+			while Trip.phase(b, s, 1) == "load" and s.truck(1).lap_clock < Trip.lap_seconds(b, s, 1):
+				s.truck(1).lap_clock += 0.1
+			create_timer(0.3, true, false, true).timeout.connect(func(): m._pick_vehicle(1))   # 띠 트럭 수가 늘어난 다음 프레임 뒤에
+			where += " (2호차 +0을 봄)"
 	if tuning or tuning68:
 		where += _tuning_setup(m)
 	if talk != "":

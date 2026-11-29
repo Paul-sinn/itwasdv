@@ -666,7 +666,7 @@ func _frames_real(secs: float, dt := 1.0 / 60.0) -> Array:
 			tk.lap_clock -= Trip.lap_seconds(b, s, 0)
 		var ph := Trip.phase(b, s, 0)
 		side.set_state(Trip.route_id(s, 0), Trip.speed_mult(b, s, 0), Trip.lap_stop_progress(b, s, 0), Trip.stops(b, s, 0), ph,
-				Road.delivery_stage(Trip.unload_left(b, s, 0)), "", tk.lap_chain)
+				Road.delivery_stage(Trip.unload_left(b, s, 0)), "", tk.lap_chain, tk.lap_clock)   # v11 U81 바퀴 시계도 (main과 같이: 짐 싣기 옮겨 대기)
 		side._process(dt)
 		out.append([ph, side.travel, side.in_gap(), side.depots.has(floori((floorf(side.travel * row[1]) + side.door_x()) / w))])
 	return out
@@ -741,7 +741,7 @@ func _spray() -> void:
 			lines.append("×%.2f 0이 없음 (가장 적은 %d칸, 정차 %d번 지남)" % [mm, cells.min(), sp.size()])
 		else:
 			if still < 10 or not cells.has(0):
-				bad.append("×%.2f: 선 프레임 %d, 0.2초 칸 %s" % [mm, still, cells])
+				bad.append("×%.2f: 선 프레임 %d, 0.2초 칸 %s (구간 %.1f칸, 돈 버는 노선 '%s', 뿌림 %s)" % [mm, still, cells, side.leg_len, side.lap_route, side.spray])
 			lines.append("×%.2f 서는 곳마다 멈춤 (선 프레임 %d, 0인 0.2초 %d번)" % [mm, still, cells.count(0)])
 	# 사이 구간 정차 (×1): 1번 집 1초 앞에서 트럭 옆이 사이 구간 조각 30칸 안쪽
 	tk.star = 0
@@ -835,7 +835,10 @@ func _fuel_stop() -> void:
 		m._advance_truck(0, 0.02)
 		await _frames(2)
 		# v11 U72 도착 자리 → 주유기 앞으로 옮겨 댄 뒤 (전엔 순간 이동). U74부터 옮겨 대는 초 = 거리 ÷ SIDE_DOCK_SPEED (_gas_now[4], 1초 ~ 주유 시간 − 0.2초)
-		tk.lap_clock = (side._gas_now[4] if side._gas_now.size() > 4 else Feel.SIDE_DOCK_MOVE) + 0.1
+		var gn: Array = side._gas_now.duplicate()   # v11 U81 [도착, 주유기, 셔터, 주유, 주유기까지 초, 셔터까지 초] (초 = 거리 ÷ 흐름 상한 + 처음·끝 고르게)
+		var go_at: float = maxf(Feel.SIDE_GAS_SECONDS, gn[4]) if gn.size() > 5 else Feel.SIDE_GAS_SECONDS
+		var go_s: float = gn[5] if gn.size() > 5 else Feel.SIDE_GAS_MOVE
+		tk.lap_clock = (gn[4] if gn.size() > 4 else Feel.SIDE_DOCK_MOVE) + 0.1
 		await _frames(2)
 		var paid := mini(c[1], c[0])
 		var want := tr("DRIVE_FUEL_PAID") % Fmt.money(paid) + ("\n" + tr("DRIVE_FUEL_DEBT") % Fmt.money(c[1] - paid) if c[1] > paid else "")
@@ -867,12 +870,12 @@ func _fuel_stop() -> void:
 		else:
 			apart_bad.append("%s 돈 %d: 주유 글자 %d개" % [where, c[0], floats.size()])
 		var pump_t: float = side.travel
-		tk.lap_clock = Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE / 2.0   # 물류센터로 가는 중
+		tk.lap_clock = go_at + go_s / 2.0   # 물류센터로 가는 중
 		await _frames(2)
 		var mid_t: float = side.travel
 		if t._bubble.visible or mid_t <= pump_t + 1.0:
 			bad.append("돈 %d 가는 중: 말풍선 %s '%s', 땅 %.1f → %.1f" % [c[0], t._bubble.visible, t._bubble.text, pump_t, mid_t])
-		tk.lap_clock = Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE + 0.3
+		tk.lap_clock = go_at + go_s + 0.3
 		await _frames(2)
 		pc = _piece_at(side, center)
 		if pc.is_empty() or pc[2] != Feel.SIDE_DEPOT or absf(pc[3].position.x + side.dock_x() - center) > 2.0 or side.travel <= mid_t \
@@ -1048,7 +1051,7 @@ func _delivery_looks() -> void:
 		var back: float = side.travel - t1
 		var want: float = v * (1.0 if flow else 0.0) * dt * 6.0
 		looks.append("×%s 모습 %d: 섬 땅 %.1f칸 (달리던 %.0f칸/초), 상자 %d" % [mm, d, moved, v, sent.size()])
-		if not drivers.is_empty() or v <= 0.0 or absf(moved - want) > want * 0.02 + 0.01 or back < 0.0 or back > 0.02 * side.leg_len * (1.0 + Feel.SIDE_LEG_FIT) + 0.5:
+		if not drivers.is_empty() or v <= 0.0 or absf(moved - want) > want * 0.02 + 0.01 or back < 0.0 or back > maxf(0.02 * side.leg_len * (1.0 + Feel.SIDE_LEG_FIT), v * dt if flow else 0.0) + 0.5:   # v11 U81 안 서는 정차에서 나오는 프레임 = 달리던 빠르기 한 프레임 몫
 			bad.append("×%s 모습 %d: 기사 %s, 섬 땅 %.2f (기대 %.2f), 다시 달릴 때 %.2f" % [mm, d, drivers, moved, want, back])
 		if not flow:
 			if not sent.is_empty() or not flying.is_empty() or off1 != off0:
@@ -1383,31 +1386,30 @@ func _passers() -> void:
 	var cases := []
 	for c: Array in [[1.0, "drive"], [7.75, "drive"], [1.0, "stop"], [7.75, "stop"]]:
 		side.set_state("town", c[0], p, n, c[1])
+		# v11 U81: 화면 빠르기 = 자기 빠르기 (땅에 대해) − 땅 (흐름 배수 3배 상한 × px, 섰으면 0. U10 ×3 이상은 선 곳에서도 안 섬)
+		var drive := minf(c[0], Feel.ROAD_FLOW_CAP) * px
+		var ground := drive if c[1] == "drive" or c[0] >= Feel.SIDE_SPRAY_MULT else 0.0
+		if absf(side.ground_px() - ground) > 0.01:
+			bad.append("×%s %s 땅 %.1f칸/초 (기대 %.1f)" % [c[0], c[1], side.ground_px(), ground])
 		for kind: String in Feel.SIDE_PASSERS:
-			var own: float = Feel.SIDE_PASSERS[kind][0]
-			var ours: float = c[0] if c[1] == "drive" or c[0] >= Feel.SIDE_SPRAY_MULT else 0.0   # U10: ×3 이상은 선 곳에서도 안 섬
-			var d := own - ours
-			if absf(d) < Feel.SIDE_PASS_MIN:
-				d = signf(d) * Feel.SIDE_PASS_MIN if d != 0.0 else Feel.SIDE_PASS_MIN
-			var want := d * px
-			if kind in Feel.SIDE_SELF_PASSERS:   # v11 U78: 땅 = 흐름 배수 (3배 상한) × px, 달릴 때. 섰으면 서는 곳 흐름
-				var look := "drive" if c[1] == "drive" or c[0] >= Feel.SIDE_SPRAY_MULT else "stop"
-				var ground := Road.flow(c[0], look, side.delivery) * px
-				if look == "drive" and absf(ground - minf(c[0], Feel.ROAD_FLOW_CAP) * px) > 0.01:
-					bad.append("%s ×%s 땅 %.1f칸/초" % [kind, c[0], ground])
-				want = own * px - ground
+			var own: float = Feel.SIDE_PASSERS[kind][0] * px
+			if kind not in Feel.SIDE_SELF_PASSERS:   # 라이벌: 우리와 SIDE_PASS_MIN배보다 가까우면 그만큼, 뒤로는 안 감
+				if absf(own - drive) < Feel.SIDE_PASS_MIN * px:
+					own = drive + (1.0 if own >= drive else -1.0) * Feel.SIDE_PASS_MIN * px
+				own = maxf(own, 0.0)
+			var want := own - ground
 			side.spawn_passer(kind)
 			var v: float = side.passer["v"]
 			var from_left: bool = side.passer["x"] < 0.0
 			cases.append("%s ×%s %s: %.0f칸/초" % [kind, c[0], c[1], v])
-			if absf(v - want) > 0.01 or from_left != (v > 0.0):
+			if absf(v - want) > 0.01 or from_left != (v > 0.0) or v < -ground - 0.01:
 				bad.append("%s ×%s %s: 빠르기 %.1f (기대 %.1f), 왼쪽에서 %s" % [kind, c[0], c[1], v, want, from_left])
-	# 배수 낮음 (×1): 라이벌 트럭이 우리를 추월 (+), 자전거·경운기는 우리가 추월 (−). 높음 (×7.75): 다 우리가 추월, 3배 상한 없이
+	# 배수 낮음 (×1): 라이벌 트럭이 우리를 추월 (+), 자전거·경운기는 우리가 추월 (−). 높음 (×7.75): 다 우리가 추월 (U81: 땅보다 빨리 뒤로는 안 감)
 	side.set_state("town", 1.0, p, n, "drive")
 	var low := { "rival": side.passer_speed("rival_truck"), "bike": side.passer_speed("bicycle") }
 	side.set_state("town", 7.75, p, n, "drive")
 	var high: float = side.passer_speed("rival_truck")
-	if not (low["rival"] > 0.0 and low["bike"] < 0.0 and high < -(3.0 - Feel.SIDE_PASSERS["rival_truck"][0]) * px):
+	if not (low["rival"] > 0.0 and low["bike"] < 0.0 and high < 0.0 and high >= -Feel.ROAD_FLOW_CAP * px):
 		bad.append("추월 방향: ×1 라이벌 %.1f·자전거 %.1f, ×7.75 라이벌 %.1f" % [low["rival"], low["bike"], high])
 	# 보조 트럭: 샀을 때만, 반대 차선 (왼쪽으로, 뒤집음)
 	side.helpers = 0
@@ -1416,7 +1418,7 @@ func _passers() -> void:
 	var some := range(300).filter(func(_i): return side.pick_passer()[1]).size()
 	side.spawn_passer(Feel.SIDE_TRUCK, true)
 	var hv: float = side.passer["v"]
-	if none != 0 or some < 60 or some > 150 or hv >= 0.0 or absf(hv + (Feel.SIDE_HELPER_MULT + 7.75) * px) > 0.01:
+	if none != 0 or some < 60 or some > 150 or hv >= 0.0 or absf(hv + (Feel.SIDE_HELPER_MULT + Feel.ROAD_FLOW_CAP) * px) > 0.01:   # U81 자기 빠르기 (왼쪽) − 땅
 		bad.append("보조 트럭: 안 샀을 때 %d번, 샀을 때 300번 중 %d번, 빠르기 %.1f" % [none, some, hv])
 	# 그림: 위쪽 차선 바퀴, 우리 바퀴 안 가림, 로고 (라이벌 = 시골 라이벌, 보조 트럭 = 우리 뒤집어)
 	var road: Dictionary = side.road
@@ -1434,19 +1436,20 @@ func _passers() -> void:
 		var want_logo: int = -1 if spec[1] else Feel.SIDE_RIVAL if spec[0] == "rival_truck" else -99
 		if want_logo != -99 and not side.logos_shown.any(func(l): return l[0] == want_logo and shown[0][1].encloses(l[1])):
 			bad.append("%s 로고 %s" % [spec[0], side.logos_shown])
-	# 움직임: 진짜 1초 → 빠르기만큼, 화면 밖으로 나가면 없어짐
+	# 움직임: 진짜 1초 → 자기 빠르기만큼 − 땅이 실제로 흐른 칸 (여기선 땅을 안 옮김 = 자기 빠르기만), 화면 밖으로 나가면 없어짐
 	side.spawn_passer("bicycle")
+	side.passer["x"] = 200.0
 	var x0: float = side.passer["x"]
 	side._move_passer(1.0)
 	var moved: float = side.passer["x"] - x0
 	side._move_passer(100.0)
-	if absf(moved - side.passer_speed("bicycle")) > 0.01 or not side.passer.is_empty():
+	if absf(moved - side.passer_own("bicycle")) > 0.01 or not side.passer.is_empty():
 		bad.append("움직임 1초 %.1f, 나간 뒤 %s" % [moved, side.passer])
 	side.helpers = keep_helpers
 	side.road_rival = keep_road
 	m.set_process(true)
 	await _frames(2)
-	_report(bad.is_empty(), "⑦ 지나가는 차: 화면 빠르기 = (그 차 배수 − 우리 진짜 배수) × %s (3배 상한 없음, 섰으면 우리 0, U10 ×%s 이상은 선 곳에서도 안 섬) — ×1이면 라이벌 트럭이 우리를 추월·자전거·경운기는 우리가 추월, ×7.75면 다 우리가 추월, 보조 트럭은 샀을 때만 반대로 (300번 중 %d번), 위쪽 차선 바퀴·로고 %s %s" % [
+	_report(bad.is_empty(), "⑦ 지나가는 차: 화면 빠르기 = 자기 빠르기 (땅에 대해, 라이벌 = 배수 × %s) − 땅 (3배 상한, 섰으면 0, U10 ×%s 이상은 선 곳에서도 안 섬, U81 땅보다 빨리 뒤로 안 감) — ×1이면 라이벌 트럭이 우리를 추월·자전거·경운기는 우리가 추월, ×7.75면 다 우리가 추월, 보조 트럭은 샀을 때만 반대로 (300번 중 %d번), 위쪽 차선 바퀴·로고 %s %s" % [
 			px, Feel.SIDE_SPRAY_MULT, some, cases, bad.slice(0, 4)])
 
 

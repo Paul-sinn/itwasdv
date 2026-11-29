@@ -100,6 +100,11 @@ var _gas := false        ## U11: 이번 바퀴 끝(_depot_g)이 주유 → _depo
 var _dock_t := 0.0
 var _gas_now := []       ## U11: 지금 짐 싣기 땅 [도착한 땅, 주유기 옆 땅 (주유 아니면 셔터), 물류센터 셔터 땅] (도착이 셔터와 같고 주유도 아니면 빈 것)
 var _m := 0.0            ## U11: 지난 set_state의 진짜 배수
+var _gas_seen := false   ## v11 U81 이번 바퀴 끝 옮겨 대기(_gas_now)를 짐 싣기에서 시작했나
+var _stop_used := 0.0    ## v11 U81 이번 바퀴 끝 물류센터를 놓을 때 쓴 정차 초 (_stop_s)
+var _was_coast := false  ## v11 U81 지난 프레임이 안 서는 정차였나
+var _dg := 0.0           ## v11 U81 지난 set_state에서 는 진행 누계 (땅을 다시 계획할 때 그 프레임 몫을 새 계획 위에서 가게. 바퀴 시간 식이 바뀐 프레임은 0)
+var _pass_t := 0.0       ## v11 U81 지난 프레임 길 층 흐른 칸 (travel × 길 층 빠르기): 지나가는 차는 땅이 실제로 흐른 만큼 같이 밀림
 var route_now := "town"  ## U15: 지금 노선 (set_state, 보이는 트럭의 Trip.route_id)
 var segs := [[0, "town", -1]]   ## U15: 집 줄 조각 노선 구간 [시작 조각 번호, 노선, 앞 노선에서 떠나는 마을 (−1 = 처음 구간)], 차례로 (확인)
 var stops_at := {}       ## U15: 서는 곳 조각으로 바꾼 집 줄 조각 번호 k → 섞기 번호 (고속도로: 문은 이 조각에만) (확인)
@@ -252,13 +257,13 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 	route_now = route
 	var reduce: bool = Prefs.get_value("ui/reduce_motion")
 	mult = minf(m, 1.0) if reduce else m
-	spray = m >= Feel.SIDE_SPRAY_MULT - 0.0001
+	var road: String = lap_route if lap_route != "" else Feel.SIDE_ROUTE_VILLAGES[route].get("road", route)   # U26 지역은 고속도로 길, U65 돈 버는 노선 길이
+	leg_len = Road.leg_length(Road.map(road)["lap"] * Feel.SIDE_GROUND_PX, places, mult, m)
+	spray = m >= Feel.SIDE_SPRAY_MULT - 0.0001 or leg_len < Feel.SIDE_SPRAY_LEG_PX   # v11 U81 짧은 구간도 (가다 서기 되풀이 = 멈칫)
 	if not spray:
 		_toss_since = -1.0   # v11 U72 뿌리기에서 내려오면 기다리던 상자는 안 뿌림
 	look = "drive" if cruise > 0.0 or (p == "stop" and spray) else p
 	_ours = mult if look == "drive" else 0.0
-	var road: String = lap_route if lap_route != "" else Feel.SIDE_ROUTE_VILLAGES[route].get("road", route)   # U26 지역은 고속도로 길, U65 돈 버는 노선 길이
-	leg_len = Road.leg_length(Road.map(road)["lap"] * Feel.SIDE_GROUND_PX, places, mult, m)
 	phase = p
 	delivery = d
 	_chain = chain
@@ -274,6 +279,7 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 	_p = progress
 	_n = places
 	_g += dp
+	_dg = 0.0 if anchor else dp
 	if anchor:
 		_coasted = true
 	else:
@@ -283,9 +289,15 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 		return
 	_follow((1.0 if reduce else Feel.ROAD_FLOW_CAP) / Road.flow_mult(mult))
 	if p == "load" and not _gas_now.is_empty():   # v11 U72 처음 SIDE_DOCK_MOVE초 동안 도착한 자리 → 셔터 (주유면 주유기). U11 주유: SIDE_GAS_SECONDS 뒤 SIDE_GAS_MOVE초 동안 셔터로
-		travel = lerpf(_gas_now[0], _gas_now[1], smoothstep(0.0, _gas_now[4], clock)) if clock < Feel.SIDE_GAS_SECONDS \
-				else lerpf(_gas_now[1], _gas_now[2], smoothstep(Feel.SIDE_GAS_SECONDS, Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE, clock))
-		_coasted = _gas_now[3]   # 주유면 다음 바퀴 첫 구간은 지금 자리(셔터)에서 (주유 아니면 계획이 이미 셔터에서 시작)
+		var from: float = maxf(Feel.SIDE_GAS_SECONDS, _gas_now[4])   # v11 U81 주유기까지 옮겨 대는 게 길면 주유는 그 뒤부터
+		travel = ease_move(_gas_now[0], _gas_now[1], 0.0, _gas_now[4], clock) if clock < from or not _gas_now[3] else ease_move(_gas_now[1], _gas_now[2], from, _gas_now[5], clock)
+		_coasted = true   # 다음 바퀴 첫 구간은 지금 자리에서 (U81: 옮겨 대기가 다 안 끝났어도 툭 안 옮김)
+		_gas_seen = true
+	elif not _gas_now.is_empty() and not _gas_seen:   # v11 U81 바퀴 끝에 닿았는데 아직 싣기가 아님 → 도착한 자리
+		travel = _gas_now[0]
+		if _g > plan[0] + 0.000001:   # 싣기 없이 다음 바퀴로 감 (상하차 0초): 거기서 이어서 (전엔 셔터로 순간 이동)
+			_gas_now = []
+			_coasted = true
 	elif p != "load":
 		_gas_now = []
 	acts = Road.acts(mult, look, d, incident, route, false)
@@ -306,7 +318,7 @@ func _follow(stretch: float) -> void:
 			_place_depot(_g, travel, -INF, 1.0)
 			travel = _depot_t
 	if _coasted and not plan.is_empty():   # U7: 빠른 배달로 선 곳을 지나며 간 만큼 → 지금 자리에서 다시
-		plan = _plan_from(_g, travel, stretch, leg_ratio(plan))
+		plan = _plan_from(_g - _dg, travel, stretch, leg_ratio(plan))   # v11 U81 이번 프레임 진행(_dg)은 새 계획 위에서 감 (전엔 버려져 뿌린 곳마다 한 프레임 멈칫)
 	_coasted = false
 	if plan.is_empty() or (_g < plan[2] - eps and (absf(leg_len - plan[4]) > plan[4] * 0.01 or leg_ratio(plan) > stretch + 0.0001)):
 		plan = _plan_from(_g, travel, stretch, 1.0 if plan.is_empty() else leg_ratio(plan))
@@ -317,9 +329,12 @@ func _follow(stretch: float) -> void:
 		var x1: float = plan[3]
 		if plan[2] >= _depot_g - 0.000001:   # U11: 바퀴 끝 = 이번 짐 싣기 자리. 주유면 주유기 옆 → 물류센터 셔터 (다음 바퀴는 셔터에서 계획)
 			# v11 U72: 도착한 땅(x1)이 셔터(주유기)와 다르면 (배수 범위에 잘려 못 맞춘 구간) 짐 싣기 처음에 셔터로 옮겨 댐 = 언제나 셔터 앞에서 싣기
-			# v11 U74 옮겨 대는 초 = 거리 ÷ SIDE_DOCK_SPEED (SIDE_DOCK_MOVE ~ 주유기에서 기다리는 초 사이): 멀어도 툭 안 바뀜
-			var move := clampf(absf(x1 - _depot_t) / Feel.SIDE_DOCK_SPEED, Feel.SIDE_DOCK_MOVE, Feel.SIDE_GAS_SECONDS - 0.2)
-			_gas_now = [x1, _depot_t, _dock_t, _gas, move] if _gas or absf(x1 - _depot_t) > 0.5 else []
+			# v11 U81 옮겨 대는 초 = 거리 ÷ 흐름 상한 + SIDE_MOVE_RAMP (ease_move 가운데 빠르기 ≤ 상한), SIDE_DOCK_MOVE·SIDE_GAS_MOVE 이상.
+			# 싣기가 없는 바퀴 끝 (상하차 0초) = 옮겨 댈 틈이 없음 → 도착한 자리에서 다음 바퀴 (set_state, 전엔 셔터로 순간 이동)
+			var cap := move_cap()
+			_gas_now = [x1, _depot_t, _dock_t, _gas, maxf(Feel.SIDE_DOCK_MOVE, absf(x1 - _depot_t) / cap + Feel.SIDE_MOVE_RAMP),
+					maxf(Feel.SIDE_GAS_MOVE, absf(_dock_t - _depot_t) / cap + Feel.SIDE_MOVE_RAMP)] if _gas or absf(x1 - _depot_t) > 0.5 else []
+			_gas_seen = false
 			x1 = _dock_t
 		plan = _plan_from(plan[2], x1, stretch, leg_ratio(plan))
 		guard += 1
@@ -415,6 +430,31 @@ func _switch_route(r: String) -> void:
 func cut() -> void:
 	_p = -1.0
 	plan = []
+	passer = {}   # v11 U81 다른 트럭 = 다른 길 (지나가던 차는 그 땅과 같이 툭 옮겨지므로 지움)
+
+
+## v11 U81 주유 바퀴 짐 싣기: 주유기 → 셔터 옮겨 대기가 끝나는 바퀴 시계 (town: 가는 동안 말풍선 없음). 주유 옮겨 대기가 아니면 SIDE_GAS_SECONDS + SIDE_GAS_MOVE
+func gas_done_at() -> float:
+	if _gas_now.size() > 5 and _gas_now[3]:
+		return maxf(Feel.SIDE_GAS_SECONDS, _gas_now[4]) + _gas_now[5]
+	return Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE
+
+
+## v11 U81 a → b 옮겨 대기 (t0초부터 dur초, 지금 t초): 처음·끝 SIDE_MOVE_RAMP초는 고르게 빨라지고 느려짐, 가운데는 일정 = 거리 ÷ (dur − ramp)
+static func ease_move(a: float, b: float, t0: float, dur: float, t: float) -> float:
+	var u := clampf(t - t0, 0.0, dur)
+	var r := minf(Feel.SIDE_MOVE_RAMP, dur / 2.0)
+	var vc := (b - a) / (dur - r)
+	if u < r:
+		return a + 0.5 * vc / r * u * u
+	if u > dur - r:
+		return b - 0.5 * vc / r * (dur - u) * (dur - u)
+	return a + vc * (u - r / 2.0)
+
+
+## v11 U81 옮겨 대기 땅 빠르기 상한 (칸/초) = 화면 흐름 상한 배수 × SIDE_PASS_PX (움직임 줄이기면 1배)
+func move_cap() -> float:
+	return (1.0 if Prefs.get_value("ui/reduce_motion") else Feel.ROAD_FLOW_CAP) * Feel.SIDE_PASS_PX
 
 
 ## U10 안 서는 정차(spray)면 진행 q 뒤 이번 바퀴에 남은 서는 곳마다 선 동안 더 갈 땅 (달리던 빠르기 × 지난 정차 초), 아니면 0
@@ -494,10 +534,27 @@ func _place_depot(g: float, x: float, x0: float, stretch: float, gas := false) -
 	if gas:
 		gases[best] = true
 	_depot_g = g
+	_stop_used = _stop_s
 	_depot_k = best + (1 if gas else 0)
 	_depot_t = (best * w - best_at + 0.5) / v
 	_gas = gas
 	_dock_t = ((best + 1) * w - center + dock_x(_art_at(best + 1, "depot")) + 0.5) / v if gas else _depot_t
+
+
+## v11 U81 안 서는 정차 동안 더 갈 땅(_coast)을 모르고 (켤 때·보는 트럭을 바꿨을 때 _stop_s가 0이거나 다른 트럭 것) 물류센터를 놓았으면,
+## 첫 정차를 잰 뒤 아직 화면 밖인 그 물류센터(주유소)를 새 정차 초로 다시 놓음 → 바퀴 끝에 셔터를 수백 칸 지나쳐 거꾸로 옮겨 대지 않게
+func _replace_depot() -> void:
+	var row := _layer("row")
+	var w := _piece_w(row)
+	var first := _depot_k - (1 if _gas else 0)
+	if _depot_g <= _g or plan.is_empty() or first * w < floorf(travel * row[1]) + Feel.BIG_CANVAS.x:
+		return
+	depots.erase(_depot_k)
+	gases.erase(first)
+	var lap_q := _p - (_n + 1.0) if _p >= _n + 1.0 - 0.000001 else _p
+	var stretch := (1.0 if Prefs.get_value("ui/reduce_motion") else Feel.ROAD_FLOW_CAP) / Road.flow_mult(mult)
+	_place_depot(_depot_g, travel + (_depot_g - _g) * leg_len + _coast(lap_q), travel, stretch, _gas)
+	_coasted = true   # 남은 구간을 새 자리로
 
 
 ## U15 노선 r의 물류센터("depot")·주유소("gas") 조각 그림 이름: 그 노선 그림 파일이 있으면 그것, 없으면 시골 것 (SIDE_DEPOT·SIDE_GAS. 그것도 없으면 도형)
@@ -630,16 +687,22 @@ func _process(delta: float) -> void:
 		travel += cruise * real
 		plan = []
 	elif delta > 0.0:   # U7: 달리는 빠르기를 재 두고, 안 서는 정차면 선 곳에서도 그 빠르기로 흐름 (게임 초 = delta, 진행과 같은 시계)
-		if phase == "drive":
-			_v = (travel - _last_travel) / delta
-		elif phase == "stop" and (spray or in_gap()):   # U8 사이 구간·U10 진짜 배수 SIDE_SPRAY_MULT 이상은 안 섬
-			travel += _v * delta
-			_coasted = true
+		var moved := travel - _last_travel
+		var coast := phase == "stop" and (spray or in_gap())   # U8 사이 구간·U10 진짜 배수 SIDE_SPRAY_MULT 이상 (U81 짧은 구간도)은 안 섬
+		if coast or (_was_coast and phase == "drive"):   # v11 U81 그 정차에 들어가고 나오는 프레임도: 계획이 간 몫이 모자라면 달리던 빠르기만큼 채움 (전엔 한 프레임 튐·멈칫)
+			if moved >= 0.0 and moved < _v * delta:   # 밖에서 땅을 옮긴 프레임 (확인·녹화 도우미, 뒤로)은 안 채움
+				travel += _v * delta - moved
+				_coasted = true
+		elif phase == "drive":
+			_v = moved / delta
+		_was_coast = coast
 		if phase == "stop":
 			_stopped += delta
 		elif _stopped > 0.0:
 			_stop_s = _stopped
 			_stopped = 0.0
+			if spray and absf(_stop_s - _stop_used) > 0.05:
+				_replace_depot()
 	_last_travel = travel
 	var rest := 0.0 if _parcels().is_empty() else Feel.SIDE_PARCEL_REST   # U59 닿은 뒤 놓인 그림을 잠깐
 	_tosses = _tosses.filter(func(k): return _t - k[0] < k[3] + rest)
@@ -1634,18 +1697,20 @@ func _draw_logo(company: int, spot: Rect2, flip := false, n := -2, min_k := 0.0)
 # ---- U3: 지나가는 차 (연출, 화면 난수) ----
 
 ## 다음 차 고르기 [종류, 보조 트럭인가]: 보조 트럭을 샀으면 SIDE_HELPER_CHANCE만큼 보조 트럭 (반대 차선), 아니면 SIDE_PASSERS 무게대로
+## v11 U81 그 노선에 안 맞는 종류 (Feel.SIDE_PASSER_ROUTES: 경운기는 시골만)는 뺌
 func pick_passer() -> Array:
 	if helpers > 0 and _rng.randf() < Feel.SIDE_HELPER_CHANCE:
 		return [Feel.SIDE_TRUCK, true]
+	var kinds: Array = Feel.SIDE_PASSERS.keys().filter(func(k): return route_now in Feel.SIDE_PASSER_ROUTES.get(k, [route_now]))
 	var total := 0
-	for k: String in Feel.SIDE_PASSERS:
+	for k: String in kinds:
 		total += Feel.SIDE_PASSERS[k][1]
 	var roll := _rng.randi_range(1, total)
-	for k: String in Feel.SIDE_PASSERS:
+	for k: String in kinds:
 		roll -= Feel.SIDE_PASSERS[k][1]
 		if roll <= 0:
 			return [k, false]
-	return [Feel.SIDE_PASSERS.keys()[0], false]
+	return [kinds[0], false]
 
 
 ## 차 하나 내보냄: 우리보다 빠르면 (화면 빠르기 +) 왼쪽 밖에서, 느리면 오른쪽 밖에서. 보조 트럭은 오른쪽 밖에서 왼쪽으로 (뒤집은 그림)
@@ -1661,41 +1726,61 @@ func spawn_passer(kind: String, helper := false) -> void:
 	var v := passer_speed(kind, helper, p.has("pass"))
 	p["v"] = v
 	p["x"] = -_passer_size(kind).x if v > 0.0 else float(Feel.BIG_CANVAS.x)
+	_pass_t = _road_px()
 	passer = p
 
 
-## 지나가는 차 화면 빠르기 (칸/초, + = 오른쪽 = 우리를 추월): (그 차 배수 − 우리 진짜 배수) × SIDE_PASS_PX, 3배 상한 없음 (섰으면 우리 배수 0).
-## 차이가 SIDE_PASS_MIN보다 작으면 그만큼 (나란히 가다 천천히). 보조 트럭은 반대 방향 = −(그 배수 + 우리 배수) × SIDE_PASS_PX
-## v11 U48 라이벌 트럭: 길 라이벌이 있으면 그 배수 = 우리 배수(선 동안도 달리는 배수) × 매출 비율 (위 회사면 빠름, 넘은 회사면 느림),
-## 넘은 회사 (overtaking)는 −SIDE_OVERTAKE_PX (휙), 강화 성공 뒤 surge 동안은 SIDE_SURGE_PX만큼 더 좁혀짐
+## 지나가는 차 화면 빠르기 (칸/초, + = 오른쪽 = 우리를 추월) = 자기 빠르기 (passer_own, 땅에 대해) − 지금 땅이 흐르는 칸/초 (ground_px).
+## v11 U81: 전엔 라이벌·보조 트럭을 (그 차 배수 − 우리 진짜 배수) × SIDE_PASS_PX 화면 빠르기로 바로 정해서, 우리가 서고 가기를 되풀이하면 방향이 뒤집히고
+## 넘은 회사는 땅보다 빨리 뒤로 갔음 (문워크). 이제 모든 차가 땅 위에서 자기 빠르기로 감 → 앞을 보는 차는 땅보다 빨리 뒤로 안 감
 func passer_speed(kind: String, helper := false, overtaking := false) -> float:
-	if kind in Feel.SIDE_SELF_PASSERS and not helper:   # v11 U78 자기 빠르기 − 땅이 흐르는 칸/초
-		return Feel.SIDE_PASSERS[kind][0] * Feel.SIDE_PASS_PX - ground_px()
+	return passer_own(kind, helper, overtaking) - ground_px()
+
+
+## v11 U81 지나가는 차 자기 빠르기 (땅에 대해 칸/초, + = 앞 = 오른쪽). drive = 우리 트럭이 달릴 때 땅 빠르기 (Road.flow_mult × SIDE_PASS_PX, 서 있어도 같은 값)
+##   자전거·경운기 = 배수 × SIDE_PASS_PX / 보조 트럭 (반대 차선, 왼쪽을 봄) = −SIDE_HELPER_MULT × SIDE_PASS_PX /
+##   라이벌 = drive × 길 라이벌 매출 비율 (없으면 SIDE_PASSERS 배수 × SIDE_PASS_PX), 우리와 차이가 SIDE_PASS_MIN배보다 작으면 그만큼 (나란히 가다 천천히),
+##   강화 성공 뒤 surge 동안 SIDE_SURGE_PX 느리게 / 넘은 회사 = 지금 땅 빠르기 × SIDE_OVERTAKE_RATIO. 라이벌은 0 아래로 안 감 (뒤로 안 감)
+func passer_own(kind: String, helper := false, overtaking := false) -> float:
 	if helper:
-		return -(Feel.SIDE_HELPER_MULT + _ours) * Feel.SIDE_PASS_PX
-	if kind == "rival_truck" and overtaking:
-		return -Feel.SIDE_OVERTAKE_PX
-	var own: float = Feel.SIDE_PASSERS[kind][0]
-	if kind == "rival_truck" and not road_rival.is_empty():
-		own = mult * float(road_rival["ratio"])
-	var d: float = own - _ours
-	if absf(d) < Feel.SIDE_PASS_MIN:
-		d = Feel.SIDE_PASS_MIN if d >= 0.0 else -Feel.SIDE_PASS_MIN
-	return d * Feel.SIDE_PASS_PX - (Feel.SIDE_SURGE_PX if kind == "rival_truck" and surging() else 0.0)
+		return -Feel.SIDE_HELPER_MULT * Feel.SIDE_PASS_PX
+	if kind in Feel.SIDE_SELF_PASSERS:
+		return Feel.SIDE_PASSERS[kind][0] * Feel.SIDE_PASS_PX
+	var drive := Road.flow_mult(mult) * Feel.SIDE_PASS_PX
+	if overtaking:   # 우리가 서면 같이 섬 (오른쪽 앞에서 나와 우리가 지나감)
+		return ground_px() * Feel.SIDE_OVERTAKE_RATIO
+	var own: float = drive * float(road_rival["ratio"]) if kind == "rival_truck" and not road_rival.is_empty() else Feel.SIDE_PASSERS[kind][0] * Feel.SIDE_PASS_PX
+	var gap := Feel.SIDE_PASS_MIN * Feel.SIDE_PASS_PX
+	if absf(own - drive) < gap:
+		own = drive + (gap if own >= drive else -gap)
+	if kind == "rival_truck" and surging():
+		own -= Feel.SIDE_SURGE_PX
+	return maxf(own, 0.0)
 
 
-## v11 U78 지금 땅(길 층)이 화면에서 흐르는 칸/초 = Road.flow (3배 상한) × SIDE_PASS_PX (섰으면 0, 서는 곳에서 천천히 흐르면 그만큼)
+## v11 U78 지금 땅(길 층)이 화면에서 흐르는 칸/초 = 화면 흐름 배수 (3배 상한) × SIDE_PASS_PX, 섰으면 0.
+## v11 U81: 옆 화면 땅은 서는 곳에서 늘 멈춤 (U10 뿌리기면 look = "drive") → Road.flow의 STOP_FLOW (뒤 화면 효과 몫)는 안 씀
 func ground_px() -> float:
-	return Road.flow(mult, look, delivery) * Feel.SIDE_PASS_PX
+	return Road.flow_mult(mult) * Feel.SIDE_PASS_PX if look == "drive" and _ours > 0.0 else 0.0
 
 
-## 진짜 초 real만큼: 지나가는 차를 지금 빠르기로 옮기고, 화면 밖으로 나가면 지움. 없으면 SIDE_PASS_EVERY 사이 무작위 초 뒤 다음 차
+## v11 U81 길 층이 흐른 칸 (그리는 자리와 같은 내림 전 값)
+func _road_px() -> float:
+	var l := _layer("road")
+	return travel * (l[1] if not l.is_empty() else 1.0)
+
+
+## 진짜 초 real만큼: 지나가는 차를 자기 빠르기로 옮기고 땅이 실제로 흐른 만큼 같이 밀고 (U81: 땅 계획이 늘이고 줄여도 차가 땅에서 미끄러지지 않음),
+## 화면 밖으로 나가면 지움. 없으면 SIDE_PASS_EVERY 사이 무작위 초 뒤 다음 차
 func _move_passer(real: float) -> void:
+	var road_px := _road_px()
+	var flowed := road_px - _pass_t
+	_pass_t = road_px
 	if not passer.is_empty():
-		passer["v"] = passer_speed(passer["kind"], passer["helper"], passer.has("pass"))
-		passer["x"] += passer["v"] * real
+		var own := passer_own(passer["kind"], passer["helper"], passer.has("pass"))
+		passer["v"] = own - ground_px()
+		passer["x"] += own * real - flowed
 		if not Prefs.get_value("ui/reduce_motion") and Feel.SIDE_WHEEL_R.has(passer["kind"]):   # v11 U78 바퀴가 땅에 대한 자기 빠르기만큼 구름
-			var own: float = passer["v"] + ground_px()
 			passer["spin"] = passer.get("spin", 0.0) + minf(absf(own) / Feel.SIDE_WHEEL_R[passer["kind"]], Feel.SIDE_SPIN_MAX) * real * signf(own if not passer["helper"] else -own)
 		if passer.has("pass") and not passer.has("passed") and passer["x"] + _passer_size(passer["kind"]).x / 2.0 < truck_rect().get_center().x:   # U48 내가 지나감
 			passer["passed"] = true
@@ -1740,14 +1825,11 @@ func _draw_passer() -> void:
 	var t := tex(kind)
 	var size := _passer_size(kind)
 	var wheel := pass_wheel_y()
-	var r := Rect2(Vector2(floorf(passer["x"]), wheel + 1.0 - size.y + (_lift_of(t) if t != null else 0.0)), size)
+	var road_px := _road_px()   # v11 U81 길과 같은 칸에서 내림 (따로 내리면 길에 대해 1칸씩 떨림)
+	var r := Rect2(Vector2(floorf(passer["x"] + road_px) - floorf(road_px), wheel + 1.0 - size.y + (_lift_of(t) if t != null else 0.0)), size)
 	_shadow(r, wheel)   # v11 U78 땅에 붙게
 	var ground_r := r   # 오르내림 전 자리 (passers_shown = 바퀴가 길에 닿는 자리)
 	var still: bool = Prefs.get_value("ui/reduce_motion")
-	var period: float = Feel.SIDE_TILLER_SECONDS if kind == "cultivator" else 0.0
-	if period > 0.0 and not still and fmod(_t, period) < period / 2.0:   # v11 U78 경운기 엔진 덜컹 = 몸 전체 1칸 (자전거는 바퀴가 떠 보여서 안 함: 다리 페달질은 그림 프레임 몫)
-		r.position.y -= 1.0
-		fx_shown.append(["bob", kind])
 	if t != null:
 		_texture(t, r, Color.WHITE, flip)
 		drawn[dir + kind + ".png"] = true

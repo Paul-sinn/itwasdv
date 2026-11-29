@@ -718,7 +718,10 @@ const SIDE_GAS := "gas_row"             ## U11 주유소 조각 그림 이름 (�
 const SIDE_GAS_PUMP_X := 360.0          ## U11 그림이 없을 때(또는 manifest pump가 없을 때) 조각 안 주유기 x = 트럭 가운데가 설 자리
 const SIDE_GAS_SECONDS := 3.0           ## [초안] U11 짐 싣기 처음 이만큼 주유기 옆 ("주유 중", 계산 시간은 안 늘림)
 const SIDE_DOCK_MOVE := 1.0            ## v11 U72 바퀴 끝에 셔터를 지나치거나 못 미쳐 섰으면 짐 싣기 처음 이 초 동안 셔터 앞으로 옮겨 댐 (주유면 주유기 앞)
-const SIDE_DOCK_SPEED := 200.0         ## v11 U74 그보다 멀면 이 빠르기(땅 칸/초)로 옮겨 댐 (주유기에서 기다리는 초 안, 서 있는 동안 배경이 툭 안 바뀌게)
+## v11 U81 옮겨 대기(도착 자리 → 셔터·주유기, 주유기 → 셔터) 땅 빠르기 상한 = 화면 흐름 상한 (ROAD_FLOW_CAP배 × SIDE_PASS_PX, 움직임 줄이기면 1배).
+##   U74 SIDE_DOCK_SPEED 200칸/초(부드럽게 = 가운데 최고 300칸/초, 주유 뒤 셔터로 2.5초 = 최고 ~290칸/초)가 "들어갈 때·나갈 때 확 빨라짐"이었음.
+##   짐 싣기가 그 전에 끝나면 그 자리에서 다음 바퀴 (툭 안 옮김)
+const SIDE_MOVE_RAMP := 0.5            ## v11 U81 옮겨 대기 처음·끝에 고르게 빨라지고 느려지는 초 (가운데는 상한 이하 일정 빠르기)
 const SIDE_GAS_MOVE := 2.5              ## [초안] U11 그다음 이만큼 동안 주유기 → 물류센터 셔터로 (그 뒤 "짐 싣는 중")
 const COLOR_SIDE_GAS := Color(0.86, 0.28, 0.24)     ## U11 도형 주유소 지붕·주유기
 const COLOR_FUEL_PAID := Color(1.0, 0.45, 0.40)     ## U11 주유 "-N원"·"외상 N원" (빨간 계열, "+돈" 초록과 구분)
@@ -727,6 +730,8 @@ const FUEL_TEXT_GAP := 3.0              ## U14 주유 글자 아래 끝 ↔ "주
 const COLOR_FUEL_DUE := Color(0.95, 0.72, 0.62)     ## U11 큰 운전 화면 "기름값 N원 쌓임"
 const SIDE_TOSS_WAIT := 1.5            ## v11 U72 뿌릴 상자가 손 닿는 문을 기다리는 옆 화면 초 (물류센터 앞뒤 등 문 없는 곳. 넘으면 안 뿌림 = 풀숲에 안 던짐)
 const SIDE_TOSS_REACH := 120.0          ## [초안] 빠른 배달(U7)로 뿌리는 상자가 가는 문은 트럭 옆에서 이 칸 안 (가장 가까운 문이 더 멀면 그쪽 보도로 여기까지만)
+## v11 U81 구간 하나 땅이 이 칸보다 짧으면 (주택가·도시 +0: 35칸 = 1.2초 달리고 0.5초 섬을 되풀이) 배수와 상관없이 뿌림 (안 섬) [초안]
+const SIDE_SPRAY_LEG_PX := 90.0
 const SIDE_SPRAY_MULT := 3.0            ## [초안] U10: 진짜 배수가 이 이상이면 옆 화면 트럭은 서는 곳에서도 안 서고 상자를 뿌림 (= 화면 흐름 상한에 닿는 배수). 옆 화면은 배달 모습 단계(DELIVERY_STAGE_AT)보다 이 규칙이 우선
 ## 그림이 없는 도형 조각의 낱개 자리 [종류 (sit 담 위 / stand 길가 / hang 빨래 → 마을마다 SIDE_PROP_KINDS), 조각 안 x (가운데), 발 캔버스 y].
 ## 그림이 있으면 manifest 항목의 자리 후보 (U4)
@@ -847,20 +852,21 @@ const COLOR_SIDE_ROOF_V := { "v2": Color(0.86, 0.42, 0.22), "v3": Color(0.20, 0.
 const COLOR_SIDE_TREE := Color(0.26, 0.50, 0.24)   ## 도형 사이 구간: 나무
 ## 지나가는 차 [초안]: 종류 (그림 이름) → [자기 배수, 뽑기 무게, 도형 크기, 도형 색]. 위쪽 차선 (바퀴 바닥 = 길 숫자 wheel_y_pass), 우리 트럭보다 먼저 그림 (우리 바퀴 안 가림)
 const SIDE_PASSERS := {
-	"bicycle": [0.8, 3, Vector2(45, 45), Color(0.30, 0.62, 0.45)],      # v11 U78 자기 빠르기 (땅에 대해, SIDE_SELF_PASSERS) 0.5 → 0.8 [초안]
-	"cultivator": [0.5, 2, Vector2(92, 42), Color(0.78, 0.22, 0.18)],   # v11 U78 0.3 → 0.5 [초안]
+	"bicycle": [0.35, 3, Vector2(45, 45), Color(0.30, 0.62, 0.45)],     # v11 U78 자기 빠르기 (땅에 대해, SIDE_SELF_PASSERS). U81 0.8 → 0.35 [초안]: ×1에서 −6칸/초로 거의 멈춰 떨려 보여서 → −19.5칸/초
+	"cultivator": [0.2, 2, Vector2(92, 42), Color(0.78, 0.22, 0.18)],   # U81 0.5 → 0.2 [초안] (×1에서 −24칸/초). 시골만 (SIDE_PASSER_ROUTES)
 	"rival_truck": [1.6, 2, Vector2(74, 42), Color(0.20, 0.62, 0.62)],
 }
 ## v11 U78 스스로 가는 지나가는 차: 자기 빠르기 = 배수 × SIDE_PASS_PX 칸/초 (땅에 대해). 화면 빠르기 = 그것 − 지금 땅이 흐르는 칸/초 (Road.flow × SIDE_PASS_PX, 3배 상한 그대로)
 ##   → 땅보다 빨리 뒤로 빨려 가지 않음 (U3 식은 우리 진짜 배수를 상한 없이 빼서 ×3 넘으면 길보다 빨리 뒤로 감). 라이벌 트럭·보조 트럭은 U3·U48 식 그대로
 const SIDE_SELF_PASSERS := ["bicycle", "cultivator"]
+## v11 U81 지나가는 차가 나오는 노선 (Trip.route_id. 없는 종류는 어디서나): 경운기는 시골만 (주택가·도시는 자전거·라이벌·보조 트럭)
+const SIDE_PASSER_ROUTES := { "cultivator": ["town"] }
 ## v11 U78 바퀴 [그림 칸 가운데 x, y, 바큇살 반지름] [초안] (그림에서 잼). 바큇살 = 굴러간 칸 ÷ SIDE_WHEEL_R만큼 돎 (움직임 줄이기면 멈춤). 그림 담당이 바퀴 프레임을 주면 바꿈
 const SIDE_WHEELS := { "truck": [[18.4, 37.0, 2.5], [56.2, 37.0, 2.5]], "bicycle": [[8.75, 35.3, 5.5], [35.6, 35.3, 5.5]], "cultivator": [[18.0, 33.5, 3.5], [68.0, 33.0, 4.5]] }
 const SIDE_WHEEL_R := { "truck": 5.8, "bicycle": 7.3, "cultivator": 6.0 }   ## 구르는 빠르기용 바퀴 반지름 (칸)
 const COLOR_SIDE_SPOKE := { "truck": Color(0.22, 0.20, 0.24), "bicycle": Color(0.55, 0.55, 0.62), "cultivator": Color(0.24, 0.20, 0.22) }
 const SIDE_SPIN_MAX := 9.0          ## 바큇살 도는 빠르기 상한 (라디안/초). 빠르면 프레임마다 건너뛰어 거꾸로 도는 것처럼 보여서
 const SIDE_SHADOW_ALPHA := 0.28     ## v11 U78 차 밑 그림자 (바퀴 바닥 줄부터 2줄, 차 폭의 88%)
-const SIDE_TILLER_SECONDS := 0.16   ## 경운기 엔진 덜컹 한 번 (1칸 오르내림)
 const SIDE_TILLER_EXHAUST := Vector2(79, 15)   ## 경운기 배기 연기가 나오는 칸 (그림 안)
 const SIDE_TILLER_PUFF_SECONDS := 0.9          ##   연기 한 덩이가 오르며 사라지는 초 (세 덩이)
 const SIDE_HELPER_MULT := 1.0       ## [초안] 보조 트럭 (반대 차선, 왼쪽으로) 자기 배수. 그림 = 우리 트럭 그림 뒤집어서 + 우리 로고
@@ -889,7 +895,7 @@ const LOGO_CELL_SCALE := 0.75       ##   격자 칸 = 24칸 로고 × 2 × (창 
 const LOGO_PREVIEW_SCALE := 3.0     ##   트럭 미리보기 정수배 = 창 배수 × 이것 (내림, 최소 1. rec55: 2.5면 960×540에서 1배라 로고가 안 보임)
 const LOGO_ROW_PX := 24.0           ##   순위표·[설정] 줄의 로고 칸 (24칸 그림, 창 배수의 정수배)
 const SIDE_RIVAL_RATIO := Vector2(0.6, 1.6)   ## U48 길 라이벌 트럭 빠르기 = 우리 배수 × (그 회사 매출 ÷ 내 회사 매출), 이 사이로 자름 (그림만)
-const SIDE_OVERTAKE_PX := 150.0     ## U48 순위를 올린 순간 넘은 회사 트럭을 내가 휙 지나가는 화면 빠르기 (칸/초, 왼쪽으로)
+const SIDE_OVERTAKE_RATIO := 0.25   ## U48 순위를 올린 순간 넘은 회사 트럭 자기 빠르기 = 지금 땅 빠르기 × 이것 [초안] (우리가 서면 같이 섬) (v11 U81: 전엔 화면 −150칸/초 = 땅보다 빨리 뒤로 = 문워크)
 const SIDE_SURGE_PX := 45.0         ## U48 강화 성공 뒤 첫 HOOK_SECONDS초: 길 라이벌 트럭과 거리가 이만큼 칸/초 더 좁혀짐
 const SIDE_OVERTAKE_WAIT := 1.0     ## U48 넘은 회사가 생기면 다음 차를 이 초 안에 (길이 비었을 때)
 const SIDE_RIVAL := 0               ## 시골 맵 라이벌 = 순위 제일 낮은 회사 (거북이특송): 라이벌 트럭·게시판 라이벌 포스터

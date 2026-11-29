@@ -947,7 +947,7 @@ func _show_hold(phase: String, incident: String, clock: float, delay: float) -> 
 		pass
 	elif side and phase == "load":   # U11 주유로 시작한 짐 싣기: "주유 중" → (물류센터로 가는 동안 없음) → 남은 동안 "짐 싣는 중"
 		var gas := _fuel_lap and view_truck == 0
-		var from := Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE if gas else 0.0
+		var from: float = side.gas_done_at() if gas else 0.0   # v11 U81 옮겨 대는 초는 거리마다 (흐름 상한)
 		if gas and clock < Feel.SIDE_GAS_SECONDS:
 			key = "DRIVE_FUEL_BUBBLE"
 			fill = clock / Feel.SIDE_GAS_SECONDS

@@ -164,7 +164,7 @@ func _run_case(name: String, mode: String, v: int, keep_star := false) -> void:
 				if after_load:
 					row["first"][0 if not new.is_empty() else 1] += 1
 					after_load = false
-			if ph == "load" and not measured and tk.lap_clock >= Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE + 0.2:
+			if ph == "load" and not measured and tk.lap_clock >= _moved_by(side):
 				_dock(name, lap, side)
 				measured = true
 			if was == "load" and ph != "load":
@@ -176,7 +176,7 @@ func _run_case(name: String, mode: String, v: int, keep_star := false) -> void:
 			last_toss = ""
 		tk.lap_clock = 0.0
 		await _frames(2)
-		tk.lap_clock = Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE + 0.2
+		tk.lap_clock = _moved_by(side)
 		await _frames(2)
 		_dock(name, lap, side)
 		tk.lap_clock = 0.0
@@ -184,6 +184,14 @@ func _run_case(name: String, mode: String, v: int, keep_star := false) -> void:
 		await _frames(1)
 	if mode == "spray":
 		toss_rows[name] = row
+
+
+## v11 U81 옮겨 대기가 끝나는 바퀴 시계 + 0.2초 (옮겨 대는 초는 거리 ÷ 흐름 상한이라 거리마다 다름: side._gas_now [도착, 주유기, 셔터, 주유, 주유기까지 초, 셔터까지 초])
+func _moved_by(side) -> float:
+	var g: Array = side._gas_now
+	if g.size() < 6:
+		return Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE + 0.2
+	return (maxf(Feel.SIDE_GAS_SECONDS, g[4]) + g[5] if g[3] else g[4]) + 0.2
 
 
 ## 짐 싣는 중: 트럭 옆 조각이 물류센터 그림이고 셔터 가운데 = 트럭 가운데 (±2칸)

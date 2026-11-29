@@ -506,6 +506,7 @@ func _rivals() -> void:
 	_check(rk0 == n + 1 and rr.get("name", "") == tr(names[k]) and rr.get("logo", -9) == Logos.rival("suburb", k, s.logo) and is_equal_approx(float(rr.get("ratio", 0.0)), want_ratio)
 			and sales[k] > mine, "꼴찌 %d위: 길 라이벌 %s (기대 '%s' 비율 %.3f)" % [rk0, rr, tr(names[k]), want_ratio])
 	side._ours = side.mult   # 준비: 우리 트럭이 달리는 중
+	side.look = "drive"      # v11 U81 땅이 흐름 (지나가는 차 화면 빠르기 = 자기 빠르기 − 땅)
 	side.surge_until = 0     # 앞 기준의 강화 성공 글 뒤 좁혀짐은 끝난 것으로
 	side.passer = {}
 	side.spawn_passer("rival_truck")
@@ -519,7 +520,9 @@ func _rivals() -> void:
 	var v0: float = side.passer_speed("rival_truck")
 	town.pend_hook(0, th - 2, th - 1)
 	town._show_hook()
-	_check(side.surging() and is_equal_approx(side.passer_speed("rival_truck"), v0 - Feel.SIDE_SURGE_PX), "강화 성공 뒤 빠르기 %.1f → %.1f (surge %s)" % [v0, side.passer_speed("rival_truck"), side.surging()])
+	var g0: float = side.ground_px()   # v11 U81 자기 빠르기에서 SIDE_SURGE_PX를 뺌 (0 아래 = 뒤로는 안 감)
+	_check(side.surging() and is_equal_approx(side.passer_speed("rival_truck"), maxf(v0 + g0 - Feel.SIDE_SURGE_PX, 0.0) - g0) and side.passer_speed("rival_truck") < v0,
+			"강화 성공 뒤 빠르기 %.1f → %.1f (surge %s)" % [v0, side.passer_speed("rival_truck"), side.surging()])
 	side.surge_until = 0
 	town._hook_left = 0.0
 	# 순위 오름 → 넘은 회사 트럭이 나오고 내가 휙 지나감 → "○○ 추월! N위"
@@ -530,9 +533,12 @@ func _rivals() -> void:
 	var passed: String = tr(names[n - rk1])
 	_check(rk1 == rk0 - 1 and side.overtake.get("name", "") == passed and side.overtake.get("rank", 0) == rk1, "순위 %d → %d, 넘은 회사 %s (기대 '%s')" % [rk0, rk1, side.overtake, passed])
 	var p0: int = town.passes_shown.size()
+	var tk0 = s.truck(0)   # v11 U81 준비: 짐 싣기가 끝나 달리는 중 (서 있으면 넘은 회사 트럭도 섬)
+	while Trip.phase(b, s, 0) == "load" and tk0.lap_clock < Trip.lap_seconds(b, s, 0):
+		tk0.lap_clock += 0.25
 	Engine.time_scale = 1.0   # 옆 화면 차는 진짜 초로 움직임
 	var t0 := Time.get_ticks_msec()
-	while town.passes_shown.size() == p0 and Time.get_ticks_msec() - t0 < 8000:
+	while town.passes_shown.size() == p0 and Time.get_ticks_msec() - t0 < 30000:   # v11 U81 넘은 회사도 땅보다 빨리 뒤로 안 감 (×1이면 화면 −¾ 땅 빠르기)
 		await process_frame
 	var kicked: bool = side.kick_left > 0.0
 	var want := "%s 추월! %d위" % [passed, rk1]
@@ -551,6 +557,7 @@ func _rivals() -> void:
 	var below := n - 1
 	_check(Company.rank(b, s) == 1 and rr.get("name", "") == tr(names[below]) and float(rr.get("ratio", 9.0)) <= 1.0, "1위: 길 라이벌 %s (기대 '%s')" % [rr, tr(names[below])])
 	side._ours = side.mult
+	side.look = "drive"
 	side.passer = {}
 	side.spawn_passer("rival_truck")
 	_check(side.passer["v"] < 0.0, "1위인데 아래 회사 트럭이 더 빠름 %s" % [side.passer])
