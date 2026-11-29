@@ -102,6 +102,7 @@ var _gas_now := []       ## U11: 지금 짐 싣기 땅 [도착한 땅, 주유기
 var _m := 0.0            ## U11: 지난 set_state의 진짜 배수
 var _gas_seen := false   ## v11 U81 이번 바퀴 끝 옮겨 대기(_gas_now)를 짐 싣기에서 시작했나
 var _stop_used := 0.0    ## v11 U81 이번 바퀴 끝 물류센터를 놓을 때 쓴 정차 초 (_stop_s)
+var _refit := false      ## v11 U84 덧 2 남은 구간으로는 바퀴 끝 셔터(주유기)에 못 맞춤 (구간 길이가 바뀜 등) → _process가 화면 밖이면 다시 놓음
 var _was_coast := false  ## v11 U81 지난 프레임이 안 서는 정차였나
 var _dg := 0.0           ## v11 U81 지난 set_state에서 는 진행 누계 (땅을 다시 계획할 때 그 프레임 몫을 새 계획 위에서 가게. 바퀴 시간 식이 바뀐 프레임은 0)
 var _pass_t := 0.0       ## v11 U81 지난 프레임 길 층 흐른 칸 (travel × 길 층 빠르기): 지나가는 차는 땅이 실제로 흐른 만큼 같이 밀림
@@ -289,7 +290,7 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 		return
 	_follow((1.0 if reduce else Feel.ROAD_FLOW_CAP) / Road.flow_mult(mult))
 	if p == "load" and not _gas_now.is_empty():   # v11 U72 처음 SIDE_DOCK_MOVE초 동안 도착한 자리 → 셔터 (주유면 주유기). U11 주유: SIDE_GAS_SECONDS 뒤 SIDE_GAS_MOVE초 동안 셔터로
-		var from: float = maxf(Feel.SIDE_GAS_SECONDS, _gas_now[4])   # v11 U81 주유기까지 옮겨 대는 게 길면 주유는 그 뒤부터
+		var from: float = gas_arrive_at() + Feel.SIDE_GAS_SECONDS   # v11 U84 덧 2 주유는 주유기 앞에 선 뒤부터 SIDE_GAS_SECONDS초
 		travel = ease_move(_gas_now[0], _gas_now[1], 0.0, _gas_now[4], clock) if clock < from or not _gas_now[3] else ease_move(_gas_now[1], _gas_now[2], from, _gas_now[5], clock)
 		_coasted = true   # 다음 바퀴 첫 구간은 지금 자리에서 (U81: 옮겨 대기가 다 안 끝났어도 툭 안 옮김)
 		_gas_seen = true
@@ -360,6 +361,8 @@ func _plan_from(g0: float, x0: float, stretch: float, prev: float) -> Array:
 	var lo := maxf(1.0 - fit, prev / (1.0 + fit))
 	var hi := minf(1.0 + fit, minf(prev * (1.0 + fit), stretch))
 	var x1 := x0 + want * clampf(aim, lo, hi)
+	if g1 < _depot_g - 0.000001 and (aim < lo - 0.001 or aim > hi + 0.001):
+		_refit = true
 	var door := false
 	var stop := _place_stop(x1, x0) if g1 < _depot_g - 0.000001 else []   # U15 고속도로: 서는 곳 조각을 놓고 그 문에 (안 서고 뿌리면 놓기만)
 	if not stop.is_empty():
@@ -436,8 +439,15 @@ func cut() -> void:
 ## v11 U81 주유 바퀴 짐 싣기: 주유기 → 셔터 옮겨 대기가 끝나는 바퀴 시계 (town: 가는 동안 말풍선 없음). 주유 옮겨 대기가 아니면 SIDE_GAS_SECONDS + SIDE_GAS_MOVE
 func gas_done_at() -> float:
 	if _gas_now.size() > 5 and _gas_now[3]:
-		return maxf(Feel.SIDE_GAS_SECONDS, _gas_now[4]) + _gas_now[5]
+		return gas_arrive_at() + Feel.SIDE_GAS_SECONDS + _gas_now[5]
 	return Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE
+
+
+## v11 U84 덧 2 주유 바퀴 짐 싣기: 주유기 앞에 서는 바퀴 시계 (도착한 자리가 주유기면 0, 아니면 주유기로 옮겨 대기가 끝날 때). town: "주유 중"·"-N원"은 이때부터
+func gas_arrive_at() -> float:
+	if _gas_now.size() > 5 and _gas_now[3] and absf(_gas_now[0] - _gas_now[1]) > 0.5:
+		return _gas_now[4]
+	return 0.0
 
 
 ## v11 U81 a → b 옮겨 대기 (t0초부터 dur초, 지금 t초): 처음·끝 SIDE_MOVE_RAMP초는 고르게 빨라지고 느려짐, 가운데는 일정 = 거리 ÷ (dur − ramp)
@@ -542,8 +552,9 @@ func _place_depot(g: float, x: float, x0: float, stretch: float, gas := false) -
 
 
 ## v11 U81 안 서는 정차 동안 더 갈 땅(_coast)을 모르고 (켤 때·보는 트럭을 바꿨을 때 _stop_s가 0이거나 다른 트럭 것) 물류센터를 놓았으면,
-## 첫 정차를 잰 뒤 아직 화면 밖인 그 물류센터(주유소)를 새 정차 초로 다시 놓음 → 바퀴 끝에 셔터를 수백 칸 지나쳐 거꾸로 옮겨 대지 않게
-func _replace_depot() -> void:
+## 첫 정차를 잰 뒤 아직 화면 밖인 그 물류센터(주유소)를 새 정차 초로 다시 놓음 → 바퀴 끝에 셔터를 수백 칸 지나쳐 거꾸로 옮겨 대지 않게.
+## v11 U84 덧 2: 남은 구간으로 못 맞출 때 (_refit)·주유 여부가 바뀔 때도 (gas = 새로 놓을 것이 주유소인가)
+func _replace_depot(gas: bool) -> void:
 	var row := _layer("row")
 	var w := _piece_w(row)
 	var first := _depot_k - (1 if _gas else 0)
@@ -553,7 +564,7 @@ func _replace_depot() -> void:
 	gases.erase(first)
 	var lap_q := _p - (_n + 1.0) if _p >= _n + 1.0 - 0.000001 else _p
 	var stretch := (1.0 if Prefs.get_value("ui/reduce_motion") else Feel.ROAD_FLOW_CAP) / Road.flow_mult(mult)
-	_place_depot(_depot_g, travel + (_depot_g - _g) * leg_len + _coast(lap_q), travel, stretch, _gas)
+	_place_depot(_depot_g, travel + (_depot_g - _g) * leg_len + _coast(lap_q), travel, stretch, gas)
 	_coasted = true   # 남은 구간을 새 자리로
 
 
@@ -702,7 +713,12 @@ func _process(delta: float) -> void:
 			_stop_s = _stopped
 			_stopped = 0.0
 			if spray and absf(_stop_s - _stop_used) > 0.05:
-				_replace_depot()
+				_replace_depot(_gas)
+		# v11 U84 덧 2: 바퀴 끝 자리를 화면 밖에 있는 동안 다시 맞춤 → 주유기(셔터)에 바로 닿음 (옮겨 대기 ≈ 0).
+		# 주유 여부가 바뀜 = 주유 바퀴 끝에 닿는 프레임에 다음 바퀴 끝을 놓으면 아직 "이번 바퀴 주유"라 다음 바퀴에도 주유소가 놓였음 (U81 보고)
+		if (_refit or fuel_next != _gas) and phase != "load":
+			_refit = false
+			_replace_depot(fuel_next)
 	_last_travel = travel
 	var rest := 0.0 if _parcels().is_empty() else Feel.SIDE_PARCEL_REST   # U59 닿은 뒤 놓인 그림을 잠깐
 	_tosses = _tosses.filter(func(k): return _t - k[0] < k[3] + rest)

@@ -560,6 +560,7 @@ var _fuel_on := false
 var _buff_label: Label         ## v11 U17 큰 운전 화면 "적재량 +20% · 3바퀴 남음" (짐 싣기 보너스가 남았을 때, 기름값 줄 아래)
 var _buff_on := false
 var _fuel_lap := false         ## U11: 이번 짐 싣기는 주유로 시작 (내 트럭 주유 이벤트, 짐 싣기가 끝나면 끔)
+var _fuel_text := ""           ## v11 U84 덧 2 주유기 앞에 선 뒤 띄울 "-N원" 글 (옆 화면, show_fuel → _show_hold)
 var _payouts: Array[Label] = []   ## 떠오르는 중인 "+금액"·"스페어 엔진 +1"들
 var _last_payout: Label   ## 마지막 "+금액" (팁이 오면 그 옆에 "팁!"을 붙임)
 var _dot_style: StyleBoxFlat
@@ -945,6 +946,7 @@ func _show_hold(phase: String, incident: String, clock: float, delay: float) -> 
 		_hold_from = clock
 	if phase != "load":
 		_fuel_lap = false
+		_fuel_text = ""
 	_was = phase
 	var key := ""
 	var fill := -1.0   # 막대 0~1 (−1 = 막대 없음, 2 = 아직 모름 → 흐르는 막대)
@@ -953,9 +955,13 @@ func _show_hold(phase: String, incident: String, clock: float, delay: float) -> 
 	elif side and phase == "load":   # U11 주유로 시작한 짐 싣기: "주유 중" → (물류센터로 가는 동안 없음) → 남은 동안 "짐 싣는 중"
 		var gas := _fuel_lap and view_truck == 0
 		var from: float = side.gas_done_at() if gas else 0.0   # v11 U81 옮겨 대는 초는 거리마다 (흐름 상한)
-		if gas and clock < Feel.SIDE_GAS_SECONDS:
+		var at: float = side.gas_arrive_at() if gas else 0.0   # v11 U84 덧 2 주유기 앞에 선 뒤부터 (주유기로 옮겨 가는 동안은 말풍선·글 없음)
+		if gas and clock >= at and clock < at + Feel.SIDE_GAS_SECONDS:
 			key = "DRIVE_FUEL_BUBBLE"
-			fill = clock / Feel.SIDE_GAS_SECONDS
+			fill = (clock - at) / Feel.SIDE_GAS_SECONDS
+			if _fuel_text != "":
+				_float_fuel(_fuel_text)
+				_fuel_text = ""
 		elif clock >= from:
 			key = "DRIVE_LOAD_BUBBLE"
 			fill = (clock - from) / (_load_total - from) if _load_total > from else 2.0
@@ -1703,10 +1709,17 @@ func show_fuel(paid: int, left: int) -> void:
 	var text := "\n".join(lines)
 	fuel_shown.append(text)
 	if text != "" and _shows(0):
-		_bubble.text = tr("DRIVE_FUEL_BUBBLE")   # 말풍선은 다음 프레임 _show_hold가 띄움 → 그 크기·자리를 미리
-		_bubble.reset_size()
-		_float_text(text, Feel.PAYOUT_FONT_SIZE, Feel.COLOR_FUEL_PAID, Feel.PAYOUT_RISE, Feel.SIDE_GAS_SECONDS, Feel.FUEL_TEXT_HOLD,
-				_bubble_pos(true).y - Feel.FUEL_TEXT_GAP * text_scale)
+		if side:   # v11 U84 덧 2 옆 화면: 주유기 앞에 선 뒤 "주유 중" 말풍선과 같이 (_show_hold)
+			_fuel_text = text
+		else:
+			_float_fuel(text)
+
+
+func _float_fuel(text: String) -> void:
+	_bubble.text = tr("DRIVE_FUEL_BUBBLE")   # 말풍선은 다음 프레임 _show_hold가 띄움 → 그 크기·자리를 미리
+	_bubble.reset_size()
+	_float_text(text, Feel.PAYOUT_FONT_SIZE, Feel.COLOR_FUEL_PAID, Feel.PAYOUT_RISE, Feel.SIDE_GAS_SECONDS, Feel.FUEL_TEXT_HOLD,
+			_bubble_pos(true).y - Feel.FUEL_TEXT_GAP * text_scale)
 
 
 ## 오버부스트가 걸린 바퀴 출발: 그 트럭(which) 위에 "오버부스트!"

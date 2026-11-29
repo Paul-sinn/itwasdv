@@ -8,6 +8,8 @@
 ## ⑤ v11 U84 라이벌 트럭 자기 빠르기 = 달리는 땅 × 그 회사 매출 비율 (길 라이벌·넘은 회사 같은 식): 비율 0.5 / 0.9 / 1.5를 ×3 (땅 90칸/초)·×1에서
 ##    화면 빠르기 부호·크기 (0.5가 0.9보다 느리게 뒤로 가지 않음, 1.5는 앞으로, 우리와 차이 ≥ 화면 너비 ÷ SIDE_PASS_STAY, 땅보다 빨리 뒤로 안 감),
 ##    우리가 서면 같이 섬 (화면 0), 라이벌 트럭 (넘은 회사 포함)은 우리가 섰을 때 안 나오고 달릴 때 나옴 (넘은 회사는 오른쪽 앞에서)
+## ⑥ v11 U84 덧 2 주유 바퀴 (시골 +0·주택가 +0·시골 +20): "주유 중" 말풍선·"-N원" 글이 처음 뜨는 프레임에 트럭 가운데 ↔ 주유기 ≤ GAS_NEAR칸,
+##    주유 바퀴 다음 바퀴 끝은 주유소가 아님 (fuel_every_laps ≥ 2)
 ## 진짜 저장·설정 파일은 건드리지 않는다.
 ##
 ## 실행:
@@ -26,6 +28,7 @@ const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const TEST_SAVE := "user://test_side_motion.json"
 const TEST_SETTINGS := "user://test_side_motion_settings.cfg"
 const DT := 1.0 / 60.0
+const GAS_NEAR := 2.0   ## ⑥ "주유 중"이 뜰 때 트럭 가운데 ↔ 주유기 (화면 칸)
 
 var fails := PackedStringArray()
 var checks := 0
@@ -44,6 +47,7 @@ func _run() -> void:
 	await _passer_look()
 	_routes()
 	_rival_ratio()
+	_gas_lap()
 	root.remove_child(m)
 	m.queue_free()
 	Save.delete_file(TEST_SAVE)
@@ -221,6 +225,56 @@ func _routes() -> void:
 	side.route_now = "town"
 	_report(seen["town"].has("cultivator") and not seen["city"].has("cultivator") and not seen["downtown"].has("cultivator") and seen["city"].has("bicycle"),
 			"④ 동네별 지나가는 차 (1000번): %s" % [seen])
+
+
+## ⑥ 주유 바퀴: "주유 중"이 뜨는 프레임에 주유기 앞, 다음 바퀴는 주유소 없음
+func _gas_lap() -> void:
+	var b = m.balance
+	var s = m.state
+	var side = m.town.side
+	var rows := []
+	var bad := []
+	for c: Array in [["town", 0], ["city", 0], ["town", 20]]:
+		s.company_stage = GameState.SOLO if c[0] == "town" else GameState.AGENCY
+		var tk = s.truck(0)
+		tk.star = c[1]
+		tk.lap_chain = PackedByteArray()
+		tk.lap_delay = 0.0
+		s.fuel_laps = b.fuel_every_laps - 1
+		s.fuel_due = 100
+		tk.lap_clock = 0.0
+		while Trip.phase(b, s, 0) == "load":
+			tk.lap_clock += 0.1
+		m._pick_vehicle(0)
+		side.cut()
+		var n0: int = m.town.fuel_shown.size()
+		var seen := -1.0   # "주유 중"·"-N원"이 처음 뜬 프레임의 트럭 가운데 ↔ 주유기 칸
+		var at := ""
+		var next_gas := false   # 주유 바퀴 다음 바퀴 끝이 주유소
+		var left := false
+		for i in roundi((Trip.lap_seconds(b, s, 0) * 2.0 + 3.0) / DT):
+			m._process(DT)
+			side._process(DT)
+			var v: float = side._layer("row")[1]
+			var shown: bool = m.town._bubble.visible and m.town._bubble.text == tr("DRIVE_FUEL_BUBBLE") and m.town._fuel_text == ""   # "-N원"은 말풍선이 뜨는 프레임에 같이
+			if shown and seen < 0.0:
+				var pump: float = side._gas_now[1] if side._gas_now.size() > 3 and side._gas_now[3] else INF
+				seen = absf(side.travel - pump) * v
+				at = "%s 바퀴 시계 %.2f" % [side.phase, tk.lap_clock]
+			if seen >= 0.0 and side.phase != "load":
+				left = true
+			if left and side.phase == "load":   # 다음 바퀴 끝에 닿음
+				break
+			if left:
+				next_gas = next_gas or side._gas
+		rows.append("%s +%d: 주유 글 때 주유기까지 %.1f칸 (%s), 다음 바퀴 주유소 %s" % [c[0], c[1], seen, at, next_gas])
+		if seen < 0.0 or seen > GAS_NEAR or (next_gas and b.fuel_every_laps >= 2) or m.town.fuel_shown.size() != n0 + 1:
+			bad.append(rows[-1])
+	s.company_stage = GameState.SOLO
+	s.truck(0).star = 0
+	s.fuel_laps = 0
+	s.fuel_due = 0
+	_report(bad.is_empty(), "⑥ 주유 바퀴: \"주유 중\"·\"-N원\"이 뜨는 프레임에 트럭 가운데 ↔ 주유기 ≤ %.0f칸, 다음 바퀴는 주유소 없음 %s %s" % [GAS_NEAR, rows, bad])
 
 
 ## ⑤ 라이벌 트럭 빠르기 = 그 회사 매출 비율

@@ -836,7 +836,7 @@ func _fuel_stop() -> void:
 		await _frames(2)
 		# v11 U72 도착 자리 → 주유기 앞으로 옮겨 댄 뒤 (전엔 순간 이동). U74부터 옮겨 대는 초 = 거리 ÷ SIDE_DOCK_SPEED (_gas_now[4], 1초 ~ 주유 시간 − 0.2초)
 		var gn: Array = side._gas_now.duplicate()   # v11 U81 [도착, 주유기, 셔터, 주유, 주유기까지 초, 셔터까지 초] (초 = 거리 ÷ 흐름 상한 + 처음·끝 고르게)
-		var go_at: float = maxf(Feel.SIDE_GAS_SECONDS, gn[4]) if gn.size() > 5 else Feel.SIDE_GAS_SECONDS
+		var go_at: float = side.gas_arrive_at() + Feel.SIDE_GAS_SECONDS   # v11 U84 덧 2 주유는 주유기 앞에 선 뒤부터
 		var go_s: float = gn[5] if gn.size() > 5 else Feel.SIDE_GAS_MOVE
 		tk.lap_clock = (gn[4] if gn.size() > 4 else Feel.SIDE_DOCK_MOVE) + 0.1
 		await _frames(2)
