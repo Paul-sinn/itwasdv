@@ -378,7 +378,7 @@ func _initialize() -> void:
 			or village > Feel.SIDE_ROUTE_VILLAGES.get(route, {}).get("villages", []).size() or (depot and (gap or garage)) \
 			or not minigame in ["", "load", "route", "scratch"] or (minigame != "" and (garage or depot)) \
 			or int(minigame != "") + int(ending) + int(guide) + int(tuning) + int(persona) + int(box) + int(map) + int(hook) + int(aura) + int(pass_show) + int(fold) + int(logo) + int(dollar) > 1 or (master and not garage) or (logo and (garage or depot)) or ((ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or dollar) and (garage or depot)):
-		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|long --job=highway|coast|desert|snow (--route=long만) --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch --ending --guide --tuning --persona --box --map (--depot·--fuel은 --gap·--garage와, --minigame·--ending·--guide·--tuning·--persona·--box·--map은 서로·--garage·--depot·--fuel과 같이 못 씀)")
+		print("[멈춤] 옵션: --out=<폴더> (필수) --mode=big|small --seconds=<초 > 0> --every=<초 > 0> --speed=<강화 단계 ≥ 0> --route=town|city|downtown|long --job=highway|coast|desert|snow (--route=long만) --village=1~그 노선 마을 수 (시골 3, 시내 2 = 주택가·도시, 고속도로 1) --gap --depot --fuel[=debt] --garage --minigame=load|route|scratch --ending --guide --tuning --persona --box --map (--depot·--fuel은 --gap·--garage와, --minigame·--ending·--guide·--tuning·--persona·--box·--map은 서로·--garage·--depot·--fuel과 같이 못 씀)")
 		quit(1)
 		return
 	if DisplayServer.get_name() == "headless":
@@ -412,6 +412,8 @@ func _run() -> void:
 		route = "city"
 	if route != "town":   # U15: 첫 프레임(첫 바퀴)부터 그 노선 (대리점이면 주택가, 장거리 스위치면 장거리 바퀴)
 		s.company_stage = GameState.AGENCY
+	if route == "downtown":   # v11 U87 덧: 도시 (json 장 2 노선)
+		s.company_stage = 2
 	if route == "long":
 		var lock: int = b.routes["long"].get("unlock_star", 0)
 		if speed < lock:
@@ -640,9 +642,9 @@ func _run() -> void:
 		for k in 3:
 			await process_frame
 		where += ", 명장 날 (보너스 %s)" % [Visitor.master_bonuses_on(s, b)]
-	print("녹화: %s (창 %s), %s%s, 강화 +%d (×%.1f), %s초, %s초마다 → %s" % [mode, root.size, { "town": "시골", "city": "시내", "long": "고속도로" }[route], where, t.star,
+	print("녹화: %s (창 %s), %s%s, 강화 +%d (×%.1f), %s초, %s초마다 → %s" % [mode, root.size, { "town": "시골", "city": "시내", "downtown": "도시", "long": "고속도로" }[route], where, t.star,
 			Trip.speed_mult(b, s, 0), seconds, every, out_dir])
-	if Trip.route_id(s, 0) != route:
+	if Trip.route_id(s, 0, b) != route:
 		print("[주의] 노선이 %s가 아니라 %s (시험 저장 노선 맞추기 실패)" % [route, Trip.route_id(s, 0)])
 	elif job != "" and LongJob.job_id(s) != job:
 		print("[주의] 의뢰 지역이 %s가 아니라 '%s' (--job 맞추기 실패)" % [job, LongJob.job_id(s)])

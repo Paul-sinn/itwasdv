@@ -152,10 +152,10 @@ func _layers() -> void:
 		if absf(moved[i] - ground * l[1]) > 1.0:
 			bad.append("%s %s칸 (땅 %.1f × %s)" % [l[0], moved[i], ground, l[1]])
 	for i in range(1, moved.size()):
-		if moved[i] < moved[i - 1] or (moved[i] == moved[i - 1] and ORDER[i] not in ["row", "road"]):   # v11 U78 바탕·집 줄·길은 같은 빠르기
+		if moved[i] < moved[i - 1] or (moved[i] == moved[i - 1] and ORDER[i] not in ["row", "road", "front"]):   # v11 U78 바탕·집 줄·길은 같은 빠르기, U87 덧 앞 풀도 [시험]
 			bad.append("%s가 %s보다 안 빠름" % [ORDER[i], ORDER[i - 1]])
 	_report(names == ORDER and bad.is_empty() and ground > 50.0,
-			"① 층 6개 + 바탕: 그리는 순서 %s, 달릴 때 흐른 칸 %s (땅 %.1f칸 × 빠르기 %s, 먼 것일수록 적음, U78 바탕·집 줄·길은 같음) %s" % [names, moved, ground,
+			"① 층 6개 + 바탕: 그리는 순서 %s, 달릴 때 흐른 칸 %s (땅 %.1f칸 × 빠르기 %s, 먼 것일수록 적음, U78 바탕·집 줄·길은 같음, U87 덧 앞 풀도) %s" % [names, moved, ground,
 			Feel.SIDE_LAYERS.map(func(l): return l[1]), bad])
 	var r: Rect2 = side.truck_rect()
 	var t: Texture2D = side.tex(Feel.SIDE_TRUCK)

@@ -4,7 +4,7 @@
 ##    움직임 줄이기면 늘 0
 ## ② 도로 띠 (A7 art/style/road): 시골 길 = marks_rural, 주택가 = marks_suburb, 도시 = marks_city (y 187, 480칸 조각, 같은 장이 바로 안 이어짐),
 ##    길과 같은 빠르기 (땅이 d만큼 가면 띠도 d칸), 고속도로 등 다른 길은 없음, 길 층 뒤·트럭 앞
-## ③ v11 U78 (다듬기 19): 층 빠르기 집 줄·바탕·길 = 1.0 (그린 조각이 같은 칸만큼 흐름), 앞 풀 1.1 /
+## ③ v11 U78 (다듬기 19): 층 빠르기 집 줄·바탕·길 = 1.0 (그린 조각이 같은 칸만큼 흐름), 앞 풀 1.0 (U87 덧 [시험], 전엔 1.1) /
 ##    자전거·경운기 화면 빠르기 = 자기 빠르기 − 땅 흐름 (×1·×3.2·×7.75·×14에서 땅보다 빨리 뒤로 안 감, 땅에 대해 앞으로) /
 ##    우리 트럭·지나가는 차 바큇살이 돌고 그림자 (바퀴 바닥 줄), 경운기 1칸 덜컹 (자전거는 바퀴가 떠 보여서 안 함), 경운기 배기 연기, 우리 트럭 통통 (원래 있음) /
 ##    움직임 줄이기면 바큇살·오르내림·연기 멈춤 (그림자는 남음)
@@ -57,7 +57,7 @@ func _run() -> void:
 	await _marks()
 	_report("② 도로 띠: 시골·주택가·도시 무늬 (y 187, 같은 장이 안 이어짐), 길과 같은 빠르기, 다른 길은 없음")
 	await _ground()
-	_report("③ U78 집 줄·바탕 = 길 빠르기, 앞 풀 1.1, 자전거·경운기가 땅보다 빨리 뒤로 안 감, 바큇살·그림자·연기 (v11 U81 경운기 몸 덜컹 없음), 움직임 줄이기면 멈춤")
+	_report("③ U78 집 줄·바탕 = 길 빠르기, 앞 풀 1.0 (U87 덧), 자전거·경운기가 땅보다 빨리 뒤로 안 감, 바큇살·그림자·연기 (v11 U81 경운기 몸 덜컹 없음), 움직임 줄이기면 멈춤")
 	m.set_process(true)
 	Save.delete_file(TEST_SAVE)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
@@ -143,7 +143,7 @@ func _ground() -> void:
 	var speeds := {}
 	for l: Array in Feel.SIDE_LAYERS:
 		speeds[l[0]] = l[1]
-	_check(speeds["row"] == 1.0 and speeds["mid"] == 1.0 and speeds["road"] == 1.0 and is_equal_approx(speeds["front"], 1.1), "층 빠르기 %s" % [speeds])
+	_check(speeds["row"] == 1.0 and speeds["mid"] == 1.0 and speeds["road"] == 1.0 and is_equal_approx(speeds["front"], 1.0), "층 빠르기 %s (v11 U87 덧 앞 풀 1.0 [시험])" % [speeds])
 	# 그린 조각: 집 줄·바탕·길이 같은 칸만큼 (layers_shown [이름, 빠르기, 흐른 칸, 위])
 	side.cut()
 	for i in 4:
