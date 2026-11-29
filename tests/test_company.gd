@@ -71,13 +71,13 @@ func test_json_matches_spec() -> void:
 	check_eq(b.helper_prices, PackedInt64Array([350000000, 600000000, 900000000, 1300000000]), "보조 트럭 3.5억·6억·9억·13억 (v11 C9 안 D: 2장 1대, 3장 4대까지)")
 	check_eq(b.chapters.map(func(c): return [c["id"], c["stage"], c["route"], c["helpers"], c["rivals"].size()]),
 			[["rural", 0, "town", 0, 10], ["suburb", 1, "city", 1, 5], ["downtown", 2, "downtown", 4, 8]], "장 3개 (v11 C9 안 D, v11 C34 시골 라이벌 10곳)")
-	check_eq(b.chapters[0]["rivals"], PackedFloat64Array([1700000, 2410000, 2680000, 2860000, 3040000, 3260000, 3550000, 3890000, 4090000, 4920000]),
-			"시골 라이벌 10곳 (v11 C34: A 켜 둔 1.5~17.5시간 매출에 맞춤, v11 C36 순위 보상만큼 × 1.06: 1위 = 492만)")
+	check_eq(b.chapters[0]["rivals"], PackedFloat64Array([1940000, 2750000, 3060000, 3260000, 3470000, 3720000, 4050000, 4430000, 4660000, 5610000]),
+			"시골 라이벌 10곳 (v11 C34: A 켜 둔 1.5~17.5시간 매출에 맞춤, v11 C36 순위 보상만큼 × 1.06, v11 C39 구간 보너스만큼 × 1.14: 1위 = 561만)")
 	check_eq(b.chapters[0]["rival_names"], PackedStringArray(range(10).map(func(k): return "RIVAL_%d" % k)), "시골 라이벌 이름 = 게시판 RIVAL_0~9")
-	check_eq(b.chapters[1]["rivals"], PackedFloat64Array([24430000, 32920000, 39410000, 46380000, 54360000]),
-			"주택가 라이벌 5곳 (v11 C34: 0.54 값 × 0.95, 만 원 단위)")
-	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([75630000, 85350000, 95080000, 104800000, 114520000, 123180000, 130740000, 138300000]),
-			"도시 라이벌 8곳 (v11 C34: 0.54 값 × 0.98, v11 C36 × 1.05, 만 원 단위)")
+	check_eq(b.chapters[1]["rivals"], PackedFloat64Array([27120000, 36540000, 43750000, 51480000, 60340000]),
+			"주택가 라이벌 5곳 (v11 C34: 0.54 값 × 0.95, v11 C39 × 1.11, 만 원 단위)")
+	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([87730000, 99010000, 110290000, 121570000, 132840000, 142890000, 151660000, 160430000]),
+			"도시 라이벌 8곳 (v11 C34: 0.54 값 × 0.98, v11 C36 × 1.05, v11 C39 × 1.16, 만 원 단위)")
 	check_eq([b.chapters[0]["rival_trucks"], b.chapters[1]["rival_trucks"], b.chapters[2]["rival_trucks"]],
 			[PackedInt64Array([1, 1, 1, 1, 1, 1, 1, 1, 2, 2]), PackedInt64Array([1, 1, 1, 2, 2]), PackedInt64Array([1, 2, 2, 2, 3, 3, 4, 4])], "라이벌 트럭 수")
 	check_eq(b.routes["downtown"]["price_mult"], 1.5, "도시 노선 단가 ×1.5 (주택가 ×1.2)")

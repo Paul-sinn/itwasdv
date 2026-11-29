@@ -55,6 +55,12 @@ func no_box(d: Dictionary) -> Dictionary:
 	return d
 
 
+## v11 C39 json d에서 엔진 구간 보너스(engine.tiers)를 뺌 (손 계산 테스트용: 구간 적재 +N건이 안 섞이게. 구간은 test_tier.gd)
+func no_tiers(d: Dictionary) -> Dictionary:
+	d["engine"].erase("tiers")
+	return d
+
+
 ## v11 C9: 시험 json d의 장 k(기본 [1] = 2장 주택가) 라이벌을 rivals로 (트럭 1대씩, 이름 키 RIVAL_<번호>)
 func set_rivals(d: Dictionary, rivals: Array, k := 1) -> void:
 	var ch: Dictionary = d["company"]["chapters"][k]
