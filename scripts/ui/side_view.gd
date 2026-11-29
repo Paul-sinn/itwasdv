@@ -68,6 +68,7 @@ var road := {}           ## 길 숫자 (Feel.SIDE_ROAD 위에 manifest 값)
 var drawn := {}          ## 이번 그림에 쓴 것: 그림 경로, 또는 도형이면 "shape:층" (확인용)
 var layers_shown: Array = []   ## 층마다 [이름, 빠르기, 흐른 칸 (정수), 위 y], 그린 순서 (확인 ①⑤)
 var pieces_shown: Array = []   ## 그린 조각마다 [층, 조각 번호 k, 그림 이름, Rect2] (확인 ③)
+var boats_shown: Array = []    ## v11 U76 그린 배마다 [그림, Rect2, 바다 조각 왼쪽 x, 투명도] (확인)
 var doors_shown: Array = []    ## 이번 그림의 문 (캔버스 자리 = 문 가운데 아래) (확인 ④)
 var props_shown: Array = []    ## 이번 그림의 낱개 [그림 이름, Rect2, 움직인 칸 Vector2] (확인)
 var fx_shown: Array = []       ## 이번 그림의 연출 [이름, 자리 …] ("parcel", "smoke", "bounce" …) (확인 ④)
@@ -810,6 +811,7 @@ func _draw() -> void:
 	drawn.clear()
 	layers_shown.clear()
 	pieces_shown.clear()
+	boats_shown.clear()
 	doors_shown.clear()
 	props_shown.clear()
 	fx_shown.clear()
@@ -896,6 +898,8 @@ func _draw_layer(layer: Array, only := "", alpha := 1.0, base := false) -> void:
 			r = Rect2(at, t.get_size())
 			_texture(t, r, tint_of(img) * Color(1, 1, 1, alpha))   # U26 빌린 그림이면 지역 색
 			drawn[dir + img + ".png"] = true
+			if Feel.SIDE_SEA_BOATS.has(img):
+				_draw_boats(img, at, alpha)
 		else:
 			r = Rect2(at.x, shape[0], w, shape[1] - shape[0])
 			_shape(name, r, shape[2], pc[1], img, alpha)
@@ -906,6 +910,20 @@ func _draw_layer(layer: Array, only := "", alpha := 1.0, base := false) -> void:
 		if name == "row":
 			for d: Vector2 in doors(img, pc[1], shape):
 				doors_shown.append(at + d)
+
+
+## v11 U76 바다 조각(왼쪽 위 at) 위 배: 조각과 같이 흐르고 같은 투명도, SIDE_BOAT_BOB_SECONDS마다 1칸 오르내림 (움직임 줄이기면 멈춤)
+func _draw_boats(img: String, at: Vector2, alpha: float) -> void:
+	var still: bool = Prefs.get_value("ui/reduce_motion")
+	var bob := 0.0 if still or sin(_t * TAU / Feel.SIDE_BOAT_BOB_SECONDS) <= 0.0 else Feel.SIDE_BOAT_BOB_PX
+	for b: Array in Feel.SIDE_SEA_BOATS[img]:
+		var t := tex(b[0])
+		if t == null:
+			continue
+		var r := Rect2(Vector2(at.x + b[1], b[2] + bob), t.get_size())
+		_texture(t, r, Color(1, 1, 1, alpha))
+		drawn[dir + b[0] + ".png"] = true
+		boats_shown.append([b[0], r, at.x, alpha])
 
 
 ## v11 U73 도로 띠: 길 그림 road_img 동네의 무늬 조각을 Feel.SIDE_ROAD_MARKS 차례로 (조각 k), 길과 같은 빠르기. 그림이 없으면 안 그림

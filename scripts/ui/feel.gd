@@ -738,6 +738,11 @@ const SIDE_TAIL_LIGHT := Vector2(1, -16)   ## 빛줄기(속도 단계 3) 시작 
 ## v11 U74 바다가 들어 있는 먼 층 그림 (어촌 v3_sea, 해안 c1_mountain): 이 그림으로 바뀌거나 이 그림에서 바뀔 땐 산·먼 마을 층을 겹쳐 녹이지 않고
 ## 앞 것이 진 뒤 뒤 것이 떠오름 (바다 위로 산이 비치지 않게)
 const SIDE_SEA_ART := ["v3_sea", "c1_mountain"]
+## v11 U76 바다 조각 위에 따로 그리는 배 (A9 가 배, art/style/side/sea_boat.png 43×25): 바다 그림 이름 → [[배 그림, 조각 안 x, 캔버스 y (위 끝)]].
+## 바다 조각과 같이 흐르고 같이 녹음 (사이 구간 바꾸기). 그림에 이미 있는 수평선 배(x 60~85·405~425, y 40~55)와 섬보다 아래 = 가까운 바다, 먼 층 등대(x 255~275) 옆은 피함
+const SIDE_SEA_BOATS := { "v3_sea": [["sea_boat", 190.0, 62.0]] }
+const SIDE_BOAT_BOB_PX := 1.0        ## 배가 위아래로 흔들리는 칸 (움직임 줄이기면 0)
+const SIDE_BOAT_BOB_SECONDS := 2.4   ## 한 번 오르내리는 초
 const SIDE_VILLAGES := [
 	["SIDE_VILLAGE_1", "v1", "v1_mountain", "v1_far", "v1_mid", "", "sky", "road"],      # 벚꽃 주택 골목 (바탕 = 들판)
 	["SIDE_VILLAGE_2", "v2", "v1_mountain", "v2_far", "v2_mid", "v2", "sky", "road"],    # 읍내 상점가 (바탕 = 산울타리. 전환 바탕은 Codex가 그리는 중)
