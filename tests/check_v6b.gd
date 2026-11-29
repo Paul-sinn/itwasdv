@@ -441,7 +441,7 @@ func _u2(b: Balance) -> void:
 	var line: String = p.engine._master_line.text
 	var c: Dictionary = Enhance.chances_for(b, m.state, 0)
 	var visit_ok: bool = p.engine._cost.text == "비용 %s" % Fmt.money(cost) and not p.engine._insure.visible and p.engine._danger.text.begins_with("퍼질 확률") \
-			and p.engine._chances.text == tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])] \
+			and p.engine._chances_all.text == tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])] \
 			and c["destroy"] > 0.0 and not p.engine._enhance_button.disabled and Enhance.insure_fee(m.state, b, 0) == 0
 	var fail_from: float = c["success"] + c["destroy"]
 	m.rng.seed = _seed_for(func(r1: float, _r2: float): return r1 >= fail_from)   # 실패(유지)가 뜨는 씨앗 (단계·스페어 그대로)
@@ -592,7 +592,7 @@ func _check_fits_u2(m: Node, b: Balance) -> Array:
 		await _frames(3)
 		var pr: Rect2 = p.get_global_rect()
 		var shown: bool = p.engine._danger_note.visible and p.engine._wait.visible and p.engine.to_car_button.visible   # 퍼짐 설명 + 스페어 없음 이유 줄 + [카센터로]
-		if not p.engine._master_line.is_visible_in_tree() or not shown or m.canvas_scale < 3 or not view.encloses(pr) or pr.intersects(m.back_button.get_global_rect()) \
+		if not p.engine.detail_lines().has(p.engine._master_line.text) or not shown or m.canvas_scale < 3 or not view.encloses(pr) or pr.intersects(m.back_button.get_global_rect()) \
 				or pr.intersects(m.small_button.get_global_rect()) or pr.intersects(m.settings_button.get_global_rect()):
 			bad.append("강화 칸 %dx%d %s" % [size.x, size.y, pr])
 		var refused: bool = await _refused_visit(m)

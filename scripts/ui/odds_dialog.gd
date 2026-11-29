@@ -70,7 +70,20 @@ func _ready() -> void:
 
 
 ## 트럭 truck의 부품 part (지금 등급) 확률로 채우고 보임
+## v11 U82 정비소 [강화] [?]: 제목 + 글 줄들 (판에서 뺀 숫자, engine_tab.detail_lines). 세팅 칸(등급업·줄 등급·옵션 표)은 숨김
+func open_lines(head: String, lines: PackedStringArray) -> void:
+	title.text = head
+	title.add_theme_color_override("font_color", Feel.COLOR_STAR)
+	for c: Control in [up_label, _lines_head, _lines, _options_head, _grid]:
+		c.visible = false
+	notes.text = "\n".join(lines)
+	close_button.text = tr("PERSONA_CLOSE")
+	visible = true
+
+
 func open(b: Balance, s: GameState, truck: int, part: String) -> void:
+	for c: Control in [up_label, _lines_head, _lines, _options_head, _grid]:   # U82 글 줄 창으로 썼으면 되돌림
+		c.visible = true
 	var p := s.truck(truck).part(part)
 	var grade: int = p["grade"]
 	title.text = tr("SETTING_ODDS_TITLE") % [tr("SETTING_PART_" + part.to_upper()), tr("SETTING_GRADE_%d" % grade)]

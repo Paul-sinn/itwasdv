@@ -347,6 +347,7 @@ func _ready() -> void:
 	panel.engine.spare_pressed.connect(_on_spare_pressed)
 	panel.replay_pressed.connect(_replay_garage)   # U34
 	panel.engine.premium_toggled.connect(_on_premium_toggled)
+	panel.engine.help_pressed.connect(_open_engine_help)   # v11 U82
 	panel.setting.roll_pressed.connect(_on_roll_pressed)
 	panel.setting.choose_pressed.connect(_on_choose_pressed)
 	panel.driver.upgrade_pressed.connect(_on_upgrade_pressed)
@@ -485,7 +486,6 @@ func _ready() -> void:
 	add_child(box_dialog)
 	box_dialog.close_pressed.connect(func(): box_dialog.visible = false)
 	town.box_pressed.connect(_open_box)
-	town.next_line.pressed.connect(_go_enhance)   # v11 U39 "다음 강화" 줄 → 정비소 [강화]
 	for bt: BoxTab in [box_dialog.tab, panel.driver.box]:   # 보관함 창과 물류센터 [보관함] 탭이 같은 칸
 		bt.open_at_pressed.connect(_on_box_open_at.bind(bt))
 		bt.open_all_pressed.connect(_on_box_open_all.bind(bt))
@@ -722,7 +722,7 @@ func _process(delta: float) -> void:
 	screen.hold_quit(LongJob.active(state))
 	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state), Fmt.job_name(LongJob.job_id(state)))
 	town.set_hud(state.money, state.truck(_vehicle_now()).star, state.driver_level)   # v11 U63 보고 7: 큰 "+N" = 보는 탈것 (가게면 고른 트럭)
-	town.set_mult(Power.times_num(balance, state, v), Power.of(balance, state, v))   # v11 U49 보는 트럭 "×N배"·시간당
+	town.set_mult(Power.times_num(balance, state, v), company_hourly(), state.trucks.size())   # v11 U49 보는 트럭 "×N배", U83 회사 전체 시간당
 	if not gauge.active():   # U50 계기판이 다 보여 준 뒤에 U49 팝업 (지시서 "그 뒤")
 		_watch_power()
 	else:
@@ -1621,6 +1621,14 @@ func _open_ending(k := 0) -> void:
 		screen.enter_full()
 
 
+## v11 U83 회사 전체 시간당 = 모든 트럭 Power.of 합 (탈것 고르기의 트럭별 "hourly"와 같은 값을 더함. 직원 몫·세금·기름값·정비비 뺀 내 돈)
+func company_hourly() -> int:
+	var sum := 0
+	for i in state.trucks.size():
+		sum += Power.of(balance, state, i)
+	return sum
+
+
 ## v11 U45 ×배 팝업: 보는 트럭 (가게면 고른 트럭)의 시간당이 지난 프레임과 다르면 town.show_power (같은 트럭·같은 저장일 때만,
 ## 트럭을 바꾸거나 새 게임·불러오기면 값만 받음). 강화·세팅·능력치·업그레이드 등 무엇으로 바뀌었든 Trip.hourly_net 그대로. 작은 창은 값만 따라감
 func _watch_power() -> void:
@@ -1726,9 +1734,9 @@ func guide_step() -> String:
 func guide_control(st: String) -> Control:
 	var shop := { "enhance": "car_center", "setting": "tuning", "ability": "depot" }
 	match view:
-		View.DRIVE:   # U41 강화는 "다음 강화" 줄 (돈이 찼을 때만), 마을로 가기는 강화 돈이 될 때까지 말풍선 없음
+		View.DRIVE:   # U41 강화는 돈이 찼을 때만 (v11 U83 "다음 강화" 줄이 없어져 [마을로 가기]), 마을로 가기는 강화 돈이 될 때까지 말풍선 없음
 			if st == "enhance":
-				return town.next_line if town.next_line.kind == "ready" else null
+				return to_village_button if town.next_line.kind == "ready" else null
 			return null if st == "parcel" or st == "village" else to_village_button
 		View.SHOP:
 			if not shop.has(st) or panel.building != shop[st]:
@@ -1753,9 +1761,9 @@ func _show_guide() -> void:
 	if st in ["village", "setting", "ability"] and town.next_line.kind == "ready":   # U41 6·7: "강화 가능!"이면 안내는 강화가 먼저
 		st = "enhance"
 	var busy := not is_full() or (view == View.SHOP and panel.intro) or [logo_dialog, ask, popup, map_dialog, box_dialog, ending, persona, odds, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
-	town.set_force_open(view == View.DRIVE and st == "enhance" and not busy and town.next_line.kind == "ready")   # v11 U53 안내가 판의 "다음 강화" 줄을 가리킬 땐 접힌 판도 펼침
+	town.set_force_open(false)   # v11 U53 안내가 판의 "다음 강화" 줄을 가리킬 때 접힌 판을 펼쳤음 (U83 줄 없음)
 	var r := Rect2()
-	var below := view == View.DRIVE and st == "enhance"   # U41 줄 아래에 (위의 왼쪽 위 글을 안 가림)
+	var below := false   # U41 줄 아래에 (위의 왼쪽 위 글을 안 가림). v11 U83 줄 없음 → [마을로 가기] 기본 자리
 	var clear := Rect2()
 	if st != "" and not busy:
 		var shop := { "enhance": "car_center", "setting": "tuning", "ability": "depot" }
@@ -2433,6 +2441,12 @@ func _go_enhance() -> void:
 func _replay_garage() -> void:
 	panel.talk_args = _garage_talk()
 	panel.show_building("car_center", true)
+
+
+## v11 U82 정비소 [강화] [?] → 판에서 뺀 숫자 창 (확률 창을 글 줄로)
+func _open_engine_help() -> void:
+	odds.open_lines(tr("GARAGE_DETAIL_TITLE") % state.truck(panel.truck).star, panel.engine.detail_lines())
+	_fit(odds)
 
 
 ## U22 튜닝숍 [?] → 그 트럭·부품 확률 창

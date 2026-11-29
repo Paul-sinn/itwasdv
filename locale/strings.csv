@@ -88,6 +88,10 @@ SETTING_OPT_JUNK_GLOSS,외관 광택,Shiny paint
 SETTING_LOCKED,%s · 엔진 +%d에 열려요,%s · opens at engine +%d
 SETTING_UP_CHANCE,등급업 확률 %s,Grade-up chance %s
 SETTING_CEILING,천장 %d/%d,Pity %d/%d
+SETTING_CEILING_NAME,천장,Pity
+GARAGE_TITLE_TO,→ +%d,→ +%d
+GARAGE_SUCCESS,성공 확률 %s,Success chance %s
+GARAGE_DETAIL_TITLE,엔진 +%d 자세히,Engine +%d details
 SETTING_MAX_GRADE,최고 등급 (등급업 없음),Top grade (no more grade-ups)
 SETTING_CHANCES,한 줄에 나올 확률: %s,Chance per line: %s
 SETTING_ODDS_TITLE,%s · %s 확률,%s · %s odds
@@ -349,6 +353,8 @@ DRIVE_REST_BUBBLE,잠깐 쉬어갈게요,Taking a quick break
 DRIVE_LOAD_BUBBLE,짐 싣는 중,Loading up
 DRIVE_FLAT_BUBBLE,타이어 바꾸는 중,Changing a tire
 DRIVE_HOURLY,시간당 +%s,+%s per hour
+DRIVE_HOURLY_PILL,+%s/시간,+%s/h
+DRIVE_HOURLY_ALL,전체 시간당 +%s,Total +%s/h
 DRIVE_MULT,×%s배,×%s
 DRIVE_SPEED_HUD,속도 ×%s,Speed ×%s
 NPC_OFFICE,사무실 실장,Office manager
@@ -727,7 +733,7 @@ CHAPTER_DOWNTOWN,도시,Downtown
 GUIDE_PARCEL,트럭이 첫 배달을 가요. 잠깐 지켜보세요,Your truck is making its first delivery. Watch for a moment
 GUIDE_VILLAGE,[마을로 가기]를 눌러 마을로 가 보세요,Press [To the village] to visit the village
 GUIDE_ENHANCE,정비소에서 엔진을 강화해 보세요,Upgrade your engine at the garage
-GUIDE_NEXT,강화할 돈이 모였어요! 눌러서 강화해 보세요,You have enough for an upgrade! Tap here
+GUIDE_NEXT,강화할 돈이 모였어요! 마을 정비소로 가 보세요,You have enough to upgrade! Head to the garage in town
 DRIVE_NEXT_ENHANCE,다음 강화 +%d → +%d · %s,Next upgrade +%d → +%d · %s
 DRIVE_NEXT_READY,다음 강화 +%d → +%d · 강화 가능!,Next upgrade +%d → +%d · Ready!
 DRIVE_NEXT_SPARE,다음 강화 +%d → +%d · 스페어 필요,Next upgrade +%d → +%d · Spare engine needed

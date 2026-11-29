@@ -194,7 +194,7 @@ func _ceiling() -> void:
 		var rot := []
 		for i in 12:
 			await process_frame
-			rot.append(st._up.rotation_degrees)
+			rot.append(st._ceil_row.rotation_degrees)
 		var col: Color = st._up.get_theme_color("font_color")
 		var hot: bool = col != Feel.COLOR_TEXT
 		var shook: bool = rot.any(func(r): return absf(r) > 0.01)
@@ -203,7 +203,7 @@ func _ceiling() -> void:
 			bad.append("천장 %d/%d 색 %s 떨림 %s (기대 %s)" % [c[0], cap, hot, shook, c[1]])
 	Prefs.set_value("ui/reduce_motion", true)
 	await _frames(6)
-	var calm := [st._up.get_theme_color("font_color") != Feel.COLOR_TEXT, absf(st._up.rotation_degrees) > 0.01]
+	var calm := [st._up.get_theme_color("font_color") != Feel.COLOR_TEXT, absf(st._ceil_row.rotation_degrees) > 0.01]
 	Prefs.set_value("ui/reduce_motion", false)
 	cp["counters"][2] = 0
 	print("    천장 [카운터, 천장, 색, 떨림] %s, 움직임 줄이기 [색, 떨림] %s" % [rows, calm])

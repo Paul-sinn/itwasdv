@@ -42,6 +42,7 @@ const Weekly = preload("res://scripts/core/weekly.gd")
 const Company = preload("res://scripts/core/company.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Tier = preload("res://scripts/core/tier.gd")
+const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
@@ -291,7 +292,7 @@ func _visitors(b: Balance) -> void:
 	await Walk.open_setting(self, m)
 	await _frames(3)
 	var st = p.setting
-	var up_mag: String = st._up.text
+	var up_mag: String = SettingTab.up_text(b, m.state, 0, 0)   # v11 U82 등급업 확률(마술사 배수 글 포함)은 [?] 확률 창에만 (같은 글)
 	var want_up := "등급업 확률 %s (마술사 ×%s)" % [Fmt.percent(Setting.up_chance(b, 0, m.state)), Fmt.num(b.magician_up_mult)]
 	var mag_up: bool = up_mag.begins_with(want_up) and is_equal_approx(Setting.up_chance(b, 0, m.state), minf(1.0, b.up_chance[0] * b.magician_up_mult))
 
@@ -304,7 +305,7 @@ func _visitors(b: Balance) -> void:
 	await _frames(3)
 	var gone: bool = not d.visible and not letter.visible
 	await Walk.open_building(self, m, "tuning")   # 세팅 칸 그대로
-	var up_next: String = st._up.text
+	var up_next: String = SettingTab.up_text(b, m.state, 0, 0)
 	_report(mag_alert and mag_dialog and mag_up and not up_next.contains("마술사"),
 			"⑤ 마술사: 알림 '%s', 대화 창 '%s', 세팅 칸 '%s' → 다음 날 '%s'" % [mag_notice, d._effect.text, up_mag, up_next])
 	_report(alert0 and rec_alert and gift_ok and mag_alert and open_before and gone and Visitor.today(m.state) == "",

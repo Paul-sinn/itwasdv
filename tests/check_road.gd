@@ -57,7 +57,7 @@ func _run() -> void:
 	await _marks()
 	_report("② 도로 띠: 시골·주택가·도시 무늬 (y 187, 같은 장이 안 이어짐), 길과 같은 빠르기, 다른 길은 없음")
 	await _ground()
-	_report("③ U78 집 줄·바탕 = 길 빠르기, 앞 풀 1.1, 자전거·경운기가 땅보다 빨리 뒤로 안 감, 바큇살·그림자·경운기 덜컹·연기, 움직임 줄이기면 멈춤")
+	_report("③ U78 집 줄·바탕 = 길 빠르기, 앞 풀 1.1, 자전거·경운기가 땅보다 빨리 뒤로 안 감, 바큇살·그림자·연기 (v11 U81 경운기 몸 덜컹 없음), 움직임 줄이기면 멈춤")
 	m.set_process(true)
 	Save.delete_file(TEST_SAVE)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
@@ -166,7 +166,7 @@ func _ground() -> void:
 	var seen := await _motion(false)
 	var calm := await _motion(true)
 	print("    움직임 %s / 움직임 줄이기 %s" % [seen, calm])
-	_check(seen["truck_spin"] > 0.2 and seen["cultivator_spin"] > 0.05 and seen["bicycle_spin"] > 0.05 and seen["bob_cultivator"] and not seen["bob_bicycle"] and seen["puff"]
+	_check(seen["truck_spin"] > 0.2 and seen["cultivator_spin"] > 0.05 and seen["bicycle_spin"] > 0.05 and not seen["bob_cultivator"] and not seen["bob_bicycle"] and seen["puff"]
 			and seen["bounce"] and seen["shadow_truck"] and seen["shadow_passer"], "움직임 %s" % [seen])
 	_check(calm["truck_spin"] == 0.0 and calm["cultivator_spin"] == 0.0 and calm["bicycle_spin"] == 0.0 and not calm["bob_cultivator"] and not calm["bob_bicycle"] and not calm["puff"]
 			and calm["shadow_truck"] and calm["shadow_passer"], "움직임 줄이기 %s" % [calm])

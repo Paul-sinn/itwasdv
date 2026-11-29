@@ -133,8 +133,9 @@ func _screens(loc: String) -> void:
 	await _frames(3)
 	plate = t.hud_plate.get_global_rect()
 	var nl: Label = t.next_line.label
-	_check(nl.is_visible_in_tree() and nl.text.contains("$") and plate.grow(0.5).encloses(nl.get_global_rect()),
-			"%s 다음 강화 줄: '%s' %s (판 %s)" % [loc, nl.text, nl.get_global_rect(), plate])
+	var hl: Label = t._hourly_label   # v11 U83 "다음 강화" 줄 대신 회사 시간당 (판 안)
+	_check(not nl.is_visible_in_tree() and hl.is_visible_in_tree() and hl.text.contains("$") and plate.grow(0.5).encloses(hl.get_global_rect()),
+			"%s 회사 시간당 줄: '%s' %s (판 %s), 다음 강화 줄 보임 %s" % [loc, hl.text, hl.get_global_rect(), plate, nl.is_visible_in_tree()])
 	_scan(loc + " 운전 화면 (돈 0)")
 	s.money = big_money
 	await _frames(2)
