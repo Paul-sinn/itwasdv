@@ -11,7 +11,7 @@ const Setting = preload("res://scripts/core/setting.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 
-var b: Balance = Balance.load_file()
+var b: Balance = Balance.from_dict(no_tiers(real_balance_dict()))   # v11 C39 손 계산에 엔진 구간 적재(+N건)가 안 섞이게 (구간은 test_tier.gd)
 ## 돌발 상황 없음 (손 계산 기준)
 var b0: Balance = _with(func(d): d["routes"]["long"]["incidents"] = {})
 ## 손 계산 숫자 (C1 시작값, json이 시뮬로 바뀌어도 그대로): 돌발 상황 펑크 15%·60초 / 졸음 15%·40초 (평균 15초),
@@ -28,7 +28,7 @@ var b20: Balance = _with(func(d): d["routes"]["long"]["price_mult"] = 20.0)
 
 
 func _with(change: Callable) -> Balance:
-	var d := real_balance_dict()
+	var d := no_tiers(real_balance_dict())
 	change.call(d)
 	var bal: Balance = Balance.from_dict(d)
 	assert(bal.is_ok(), ", ".join(bal.errors))
@@ -92,7 +92,7 @@ func test_json() -> void:
 		[func(d): d["company"]["chapters"][1]["rival_trucks"][0] = 0, "company.chapters[1].rival_trucks[0] = 0"],
 		[func(d): d["company"]["chapters"][1].erase("rival_trucks"), "company.chapters[1].rival_trucks"],
 	]:
-		var d := real_balance_dict()
+		var d := no_tiers(real_balance_dict())
 		c[0].call(d)
 		var bad: Balance = Balance.from_dict(d)
 		check(not bad.is_ok() and ", ".join(bad.errors).contains(c[1]), "%s 를 못 잡음: %s" % [c[1], bad.errors])

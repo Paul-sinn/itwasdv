@@ -25,7 +25,7 @@ var bn: Balance = _plain(true)
 
 
 func _plain(no_special: bool) -> Balance:
-	var d := real_balance_dict()
+	var d := no_tiers(real_balance_dict())   # v11 C39 구간 적재가 안 섞이게
 	d["routes"]["long"]["incidents"] = {}
 	if no_special:
 		d["special"]["large"]["share"] = 0.0

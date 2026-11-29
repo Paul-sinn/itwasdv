@@ -300,6 +300,7 @@ func test_hourly_matches_long_run() -> void:
 		for star in [10, 18]:
 			var s := _game(star, picks)
 			var hourly := Trip.hourly_income(b, s, 0)
+			s.weekly_done = true   # v11 C39: 구간 적재 +3이면 +18 50시간에 주간 6만 건을 넘겨 보상(6시간치)이 섞임
 			Trip.advance(s, b, 0, 50 * 3600.0, _rng(31))
 			var gap := absf(s.money / 50.0 - hourly) / hourly
 			check(gap <= 0.01, "%s +%d: 50시간의 시간당 %.1f / hourly_income %.1f (차이 %.2f%%)" % [picks, star, s.money / 50.0, hourly, gap * 100.0])

@@ -1,4 +1,4 @@
-## v11 C38 엔진 구간 보너스 (tier.gd): 진짜 json엔 구간이 없음 (= 덤 0, 숫자는 사용자 허락 뒤). 시험 json 구간 +5 적재 1건 · +10 수익 10% ·
+## v11 C38 엔진 구간 보너스 (tier.gd): 진짜 json = 가 (v11 C39 사용자 허락: +5·+10·+15·+20·+25 적재 +1건씩), 구간 칸이 없으면 덤 0. 시험 json 구간 +5 적재 1건 · +10 수익 10% ·
 ## +15 강화비 20% · +20 오버부스트 30% · +25 장거리 의뢰(글만)로: 처음 닿을 때 알림·결과, 덤 효과, 퍼져 내려가도 남음, 트럭마다 따로,
 ## 화면 함수 (목록·지금 구간·다음 구간·남은 단계·덤), 저장 형식 32 (top_star), json 검사
 extends "res://tests/test_base.gd"
@@ -18,6 +18,7 @@ const TIERS := [{ "star": 5, "cargo": 1 }, { "star": 10, "income": 0.1 }, { "sta
 		{ "star": 20, "overboost": 0.3 }, { "star": 25, "long_job": 1 }]
 
 var b: Balance = Balance.load_file()
+var b0: Balance = Balance.from_dict(no_tiers(real_balance_dict()))   # 구간 없음 (비교 기준)
 
 
 ## 구간 TIERS, 강화는 늘 성공 (퍼짐 0: 스페어 없이 누름)
@@ -51,16 +52,25 @@ func _errors_of(tiers) -> String:
 	return " / ".join(Balance.from_dict(d).errors)
 
 
-func test_real_json_has_none() -> void:
+func test_real_json() -> void:
+	check_eq(Tier.list(b), [5, 10, 15, 20, 25].map(func(st): return { "star": st, "cargo": 1.0 }), "진짜 json: 가 (v11 C39) 구간마다 적재 +1건")
 	var s := _game(24)
 	var t := s.truck(0)
-	check_eq([Tier.list(b), Tier.reached(b, t), Tier.current_star(b, t), Tier.next_star(b, t), Tier.steps_left(b, t), Tier.value(b, t, "cargo")],
-			[[], 0, 0, -1, -1, 0.0], "진짜 json: 구간 없음 (사용자 허락 전)")
+	check_eq([Tier.reached(b, t), Tier.current_star(b, t), Tier.next_star(b, t), Tier.steps_left(b, t), Tier.value(b, t, "cargo")],
+			[4, 20, 25, 1, 4.0], "+24: 4구간 (적재 +4건), 다음 +25까지 1단계")
+	var d := real_balance_dict()
+	d["engine"].erase("tiers")
+	var none: Balance = Balance.from_dict(d)
+	check_eq([Trip.cargo(b, s, 0) - Trip.cargo(none, s, 0), Tier.list(none), Tier.value(none, t, "cargo"), Tier.next_star(none, t)], [4.0, [], 0.0, -1],
+			"진짜 json 적재 +4건 (동네), 칸이 없으면 구간 없음")
 	s.money = 1 << 40
 	s.spares = 5
 	s.take_events()
-	var out := Enhance.try_enhance(s, b, 0, _rng())
+	var out := Enhance.try_enhance(s, none, 0, _rng())
 	check_eq([out["tiers"], s.take_events().filter(func(e): return e["type"] == "tier_reached")], [[], []], "구간 없으면 알림·결과 없음")
+	t.top_star = 24   # 위 강화 결과와 상관없이
+	t.star = 25
+	check_eq(Tier.note(s, b, 0, 24), [25], "진짜 json +24 → +25: 마지막 구간")
 
 
 func test_reach_and_perks() -> void:
@@ -83,12 +93,12 @@ func test_reach_and_perks() -> void:
 func test_effects() -> void:
 	var bt := _tiered()
 	var s := _game(4)
-	check_eq(Trip.cargo(bt, s, 0), Trip.cargo(b, s, 0), "+4: 적재 그대로")
+	check_eq(Trip.cargo(bt, s, 0), Trip.cargo(b0, s, 0), "+4: 적재 그대로")
 	s.truck(0).star = 5
-	check_eq(Trip.cargo(bt, s, 0) - Trip.cargo(b, s, 0), 1.0, "+5: 적재 +1건 (동네 노선 배수 1)")
-	check(Trip.hourly_income(bt, s, 0) > Trip.hourly_income(b, s, 0), "+5: 시간당 수입이 늘어남")
+	check_eq(Trip.cargo(bt, s, 0) - Trip.cargo(b0, s, 0), 1.0, "+5: 적재 +1건 (동네 노선 배수 1)")
+	check(Trip.hourly_income(bt, s, 0) > Trip.hourly_income(b0, s, 0), "+5: 시간당 수입이 늘어남")
 	s.truck(0).star = 10
-	check_near(float(Trip._unit(bt, s, 0)) / Trip._unit(b, s, 0), 1.1, 0.002, "+10: 단가 × 1.1")
+	check_near(float(Trip._unit(bt, s, 0)) / Trip._unit(b0, s, 0), 1.1, 0.002, "+10: 단가 × 1.1")
 	s.truck(0).star = 15
 	var t := s.truck(0)
 	var full := Economy.enhance_cost(bt, 15, s)

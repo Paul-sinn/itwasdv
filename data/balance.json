@@ -1,5 +1,5 @@
 {
-  "version": "0.57",
+  "version": "0.58",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -22,7 +22,8 @@
     "broken_drop_to": 15,
     "cost": [95000, 119000, 154000, 206000, 286000, 409000, 603000, 917000, 1440000, 2310000, 3830000, 4020000, 4220000, 6160000, 9240000, 13900000, 20800000, 31200000, 140000000, 175000000, 219000000, 273000000, 342000000, 427000000, 534000000, 668000000, 834000000, 1040000000, 1300000000, 1630000000],
     "spare_price": 5000000,
-    "spare_drop_chance": 0
+    "spare_drop_chance": 0,
+    "tiers": [{ "star": 5, "cargo": 1 }, { "star": 10, "cargo": 1 }, { "star": 15, "cargo": 1 }, { "star": 20, "cargo": 1 }, { "star": 25, "cargo": 1 }]
   },
   "offline": {
     "ignore_under_seconds": 180
@@ -171,14 +172,14 @@
     "helper_prices": [350000000, 600000000, 900000000, 1300000000],
     "city_xp_per_parcel": 15,
     "chapters": [
-      { "id": "rural", "stage": "solo", "route": "town", "helpers": 0, "rivals": [1700000, 2410000, 2680000, 2860000, 3040000, 3260000, 3550000, 3890000, 4090000, 4920000],
+      { "id": "rural", "stage": "solo", "route": "town", "helpers": 0, "rivals": [1940000, 2750000, 3060000, 3260000, 3470000, 3720000, 4050000, 4430000, 4660000, 5610000],
         "rival_trucks": [1, 1, 1, 1, 1, 1, 1, 1, 2, 2],
         "rival_names": ["RIVAL_0", "RIVAL_1", "RIVAL_2", "RIVAL_3", "RIVAL_4", "RIVAL_5", "RIVAL_6", "RIVAL_7", "RIVAL_8", "RIVAL_9"] },
       { "id": "suburb", "stage": "agency", "route": "city", "helpers": 1,
-        "rivals": [24430000, 32920000, 39410000, 46380000, 54360000], "rival_trucks": [1, 1, 1, 2, 2],
+        "rivals": [27120000, 36540000, 43750000, 51480000, 60340000], "rival_trucks": [1, 1, 1, 2, 2],
         "rival_names": ["RIVAL_SUBURB_0", "RIVAL_SUBURB_1", "RIVAL_SUBURB_2", "RIVAL_SUBURB_3", "RIVAL_SUBURB_4"] },
       { "id": "downtown", "stage": "regional", "route": "downtown", "helpers": 4,
-        "rivals": [75630000, 85350000, 95080000, 104800000, 114520000, 123180000, 130740000, 138300000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
+        "rivals": [87730000, 99010000, 110290000, 121570000, 132840000, 142890000, 151660000, 160430000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
         "rival_names": ["RIVAL_DOWNTOWN_0", "RIVAL_DOWNTOWN_1", "RIVAL_DOWNTOWN_2", "RIVAL_DOWNTOWN_3", "RIVAL_DOWNTOWN_4", "RIVAL_DOWNTOWN_5",
           "RIVAL_DOWNTOWN_6", "RIVAL_DOWNTOWN_7"] }
     ],
