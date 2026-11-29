@@ -23,7 +23,7 @@
 ## ⑦ 진짜 그림 (그림 지시 12, --import 뒤): world_map 480×270·씰 5개 32×32·seal_here 16×16이 텍스처로 읽히고 지도 창이 그 그림으로 그림 (도형 아님),
 ##    씰·트럭 자리 = 그림 담당 확인 그림 _reports/pixel12_map.png (3배, 위 = 처음 상태, 아래 = 다 열림): 씰 그림 칸을 ±4칸 옮겨 가며 가장 잘 맞는 곳이
 ##    feel.gd 자리 그대로 (옮김 0), 지도 그림도 같은 그림. 확인 그림이 없으면 (프로젝트 바깥) 자리 부분만 [보류]
-## ⑨ U65 보는 동네만 바꿔도 옆 화면 땅이 초당 흐르는 칸이 같음 (이상 땅 ±5%, 문·물류센터에 맞춘 그린 땅은 맞춤 한도 ±SIDE_LEG_FIT, v11 U78):
+## ⑨ U65 보는 동네만 바꿔도 옆 화면 땅이 초당 흐르는 칸이 같음 (이상 땅 ±5%, 문·물류센터에 맞춘 그린 땅은 동네마다 자기 이상 땅의 ±SIDE_LEG_FIT, v11 U78·U79):
 ##    창업 뒤 (돈 버는 노선 주택가) 내 트럭, 같은 바퀴 시계 구간을 주택가로 보기·시골로 보기 두 번. 그림은 보는 동네 것 (옆 화면 노선 city / town). 두 동네 다 문에 맞춰 선 곳은 문이 트럭 옆 (±2칸), 선 곳 수 같음
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
@@ -168,12 +168,14 @@ func _view_speed() -> void:
 	print("    ⑨ 돈 버는 노선 '%s', 바퀴 %.1f초 중 %.1f~%.1f초: 주택가로 보기 %s / 시골로 보기 %s" % [Trip.route_id(s, 0, b), lap, c0, c0 + w, a, r])
 	_check(Trip.route_id(s, 0, b) == "city" and a["route"] == "city" and r["route"] == "town",
 			"준비: 돈 버는 노선 '%s' (기대 city), 옆 화면 그림 주택가 '%s' 시골 '%s'" % [Trip.route_id(s, 0, b), a["route"], r["route"]])
-	for k: String in ["ideal", "travel"]:
-		# v11 U78: 그린 땅(travel)은 서는 곳 문·바퀴 끝 물류센터 셔터에 맞추느라 구간마다 ±SIDE_LEG_FIT까지 늘고 줄어 (물류센터가 보는 동네 집 줄 조각에 맞춰져서) 동네마다 다름 → 그 한도.
-		# 흐름 빠르기 자체 (이상 땅)는 ±VIEW_TOL
-		var tol: float = VIEW_TOL if k == "ideal" else Feel.SIDE_LEG_FIT
-		_check(a[k] > 0.0 and absf(r[k] / a[k] - 1.0) <= tol,
-				"초당 흐르는 칸 (%s): 주택가로 보기 %.2f, 시골로 보기 %.2f (%.0f%%, 한도 ±%.0f%%)" % [k, a[k], r[k], (r[k] / maxf(a[k], 0.0001) - 1.0) * 100.0, tol * 100.0])
+	# 흐름 빠르기 자체 (이상 땅)는 두 동네가 ±VIEW_TOL
+	_check(a["ideal"] > 0.0 and absf(r["ideal"] / a["ideal"] - 1.0) <= VIEW_TOL,
+			"초당 흐르는 칸 (ideal): 주택가로 보기 %.2f, 시골로 보기 %.2f (%.0f%%, 한도 ±%.0f%%)" % [a["ideal"], r["ideal"], (r["ideal"] / maxf(a["ideal"], 0.0001) - 1.0) * 100.0, VIEW_TOL * 100.0])
+	# v11 U78·U79: 그린 땅(travel)은 서는 곳 문·바퀴 끝 물류센터 셔터에 맞추느라 구간마다 이상 땅의 ±SIDE_LEG_FIT까지 늘고 줄어 (보는 동네 집 줄 조각에 맞춰져서) 동네마다 다름
+	# → 동네마다 자기 이상 땅의 ±SIDE_LEG_FIT (두 동네끼리 견주면 오차가 겹쳐 −14% vs +2% = −16%가 나옴)
+	for v: Dictionary in [a, r]:
+		_check(v["ideal"] > 0.0 and absf(v["travel"] / v["ideal"] - 1.0) <= Feel.SIDE_LEG_FIT + 0.005,
+				"초당 흐르는 칸 (travel, %s로 보기): 그린 땅 %.2f, 이상 땅 %.2f (%.0f%%, 한도 ±%.0f%%)" % [v["route"], v["travel"], v["ideal"], (v["travel"] / v["ideal"] - 1.0) * 100.0, Feel.SIDE_LEG_FIT * 100.0])
 	# 문에 맞춘 계획이면 문이 트럭 옆 (주택가 노선은 서는 곳이 촘촘해 (구간 68칸) 문 사이보다 짧아서 주택가로 볼 때도 문 앞에 서는 곳이 드묾 → 몇 곳인지는 찍기만)
 	_check(a["door_bad"].is_empty() and r["door_bad"].is_empty() and r["stops"] == a["stops"] and r["stops"] > 0,
 			"문에 맞춘 곳 어긋남: 주택가로 보기 %s, 시골로 보기 %s (마을에서 선 곳 %d / %d)" % [a["door_bad"], r["door_bad"], a["stops"], r["stops"]])

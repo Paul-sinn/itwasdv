@@ -688,6 +688,13 @@ const SIDE_LAYERS := [
 ## 길 숫자 (캔버스 y, BRIEF_pixel.md 4번 [초안]. manifest "road"·맨 위가 있으면 그 값): 우리 트럭 바퀴 = 아래쪽 차선, 지나가는 차 = 위쪽 차선 (U3).
 ## wheel_y_* = 차 그림 맨 아래 줄(바퀴 바닥)이 오는 줄, cap_bottom = 담 끝 조각 바로 아래 줄 (= 보도 윗줄. manifest notes와 같은 뜻, U4)
 const SIDE_ROAD := { "road_y": 185.0, "asphalt_top": 187.0, "asphalt_bottom": 216.0, "dash_y": 201.0, "wheel_y_own": 213.0, "wheel_y_pass": 199.0, "road_bottom": 219.0, "cap_bottom": 181.0 }
+## v11 U79 얇은 길 시험판 (A10 나, 그림 art/inbox/road_side manifest "na"): 실행 인자 SIDE_THIN_ARG가 있을 때만. 없으면 지금 길 그대로 [초안]
+const SIDE_THIN_ARG := "--thin-road"
+const SIDE_THIN_ROUTES := ["town", "city"]   ## 시골·주택가만 (도시·장거리 지역은 인자가 있어도 지금 길). 집 줄 조각의 노선(section)으로 정함
+const SIDE_THIN_ROADS := { "road": "road_thin", "s1_road": "s1_road_thin" }   ## 길 그림 → 얇은 길 그림 (480×14, 위 끝 SIDE_THIN_ROAD_Y). 도로 무늬(A7)는 이 이름에 없어 안 그림
+const SIDE_THIN_ROAD_Y := 205.0
+const SIDE_THIN_DROP := 20.0     ## 집 줄·바탕·담 끝·표지판·낱개를 이만큼 아래로 (길 띠 30칸 → 10칸). 우리 바퀴 211·앞 풀 층 219는 그대로
+const SIDE_THIN_PASS_UP := 3.0   ## [초안] 지나가는 차 바퀴 줄 = 우리 바퀴보다 이만큼 위 (같은 줄이면 붙어 보임, A10 보고). 우리 트럭 뒤 겹은 그대로
 ## [초안] 뒤 화면 땅 거리 1 = 길 층 이만큼 칸. 한 바퀴 칸 = 맵 "lap" × 이것 (구간 길이 = 그 ÷ (서는 곳 + 1), Road.leg_length) → 시골 1배 약 30칸/초, 3배 상한 90칸/초
 const SIDE_GROUND_PX := 34.0
 const SIDE_TRUCK := "truck"             ## 트럭 옆모습 그림 이름 (후보 A, 사용자 확정)

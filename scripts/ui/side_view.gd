@@ -143,6 +143,8 @@ var _rng := RandomNumberGenerator.new()   ## 지나가는 차 (연출용 난수,
 var _pass_wait := -1.0   ## 다음 차까지 남은 진짜 초 (−1 = 아직 안 정함)
 var _sign_k := 0         ## U4: 표지판 가운데가 트럭 옆을 이미 지난 조각 중 가장 오른쪽 (sign_passed. 처음엔 아직 모름)
 var _sign_known := false
+## v11 U79 얇은 길 시험판 (실행 인자 Feel.SIDE_THIN_ARG, 시골·주택가 조각만). 확인은 직접 켬
+var thin_road: bool = Feel.SIDE_THIN_ARG in OS.get_cmdline_args() or Feel.SIDE_THIN_ARG in OS.get_cmdline_user_args()
 
 
 func _init() -> void:
@@ -879,7 +881,10 @@ func _draw() -> void:
 
 ## 마을 v의 하늘·먼 산·먼 마을·길 그림 (마을 칸. U16: 하늘·길도 마을마다)
 func _fade_img(layer: String, v: int) -> String:
-	return Feel.SIDE_VILLAGES[v][{ "mountain": 2, "far": 3, "sky": 6, "road": 7 }[layer]]
+	var img: String = Feel.SIDE_VILLAGES[v][{ "mountain": 2, "far": 3, "sky": 6, "road": 7 }[layer]]
+	if layer == "road" and thin_road and Feel.SIDE_THIN_ROUTES.has(route_of(v)):   # v11 U79 얇은 길 그림 (무늬 없음)
+		return Feel.SIDE_THIN_ROADS.get(img, img)
+	return img
 
 
 ## 마을 v가 도는 노선 (Feel.SIDE_ROUTE_VILLAGES, 없으면 "town")
@@ -899,12 +904,13 @@ func _draw_layer(layer: Array, only := "", alpha := 1.0, base := false) -> void:
 	var off := floorf(travel * layer[1])
 	var w := _piece_w(layer)
 	var over := alpha < 1.0 and not base
+	var drops := name in ["mid", "row"]   # v11 U79 얇은 길이면 그 조각만 내림
 	if not over:
-		layers_shown.append([name, layer[1], off, _top(layer[2][0] if only == "" else only, shape)])
+		layers_shown.append([name, layer[1], off, _top(layer[2][0] if only == "" else only, shape) + (_drop(floori(off / w)) if drops else 0.0)])
 	for k in _span(off, w):
 		var pc := layer_piece(layer, k) if only == "" else [only, 0]
 		var img: String = pc[0]
-		var at := Vector2(k * w - off, _top(img, shape))
+		var at := Vector2(k * w - off, _top(img, shape) + (_drop(k) if drops else 0.0))
 		var t := tex(img)
 		var r: Rect2
 		if t != null:
@@ -914,7 +920,7 @@ func _draw_layer(layer: Array, only := "", alpha := 1.0, base := false) -> void:
 			if Feel.SIDE_SEA_BOATS.has(img):
 				_draw_boats(img, at, alpha)
 		else:
-			r = Rect2(at.x, shape[0], w, shape[1] - shape[0])
+			r = Rect2(at.x, shape[0] + (_drop(k) if drops else 0.0), w, shape[1] - shape[0])
 			_shape(name, r, shape[2], pc[1], img, alpha)
 			drawn["shape:" + name] = true
 		if over:
@@ -971,18 +977,36 @@ func _row_props(layer: Array) -> Array:
 	var out := []
 	for k in _span(off, w):
 		var img: String = layer_piece(layer, k)[0]
-		var at := Vector2(k * w - off, _top(img, layer[3]))
+		var at := Vector2(k * w - off, _top(img, layer[3]) + _drop(k))
 		for p: Array in props(img, layer[3]):
 			out.append([p[0], at + p[1], k, p[2]])
-		var board := _board(img, at)
+		var board := _board(img, at, _drop(k))
 		if board.has_area():
 			out.append(["board", board, k, false])
 	return out
 
 
-## 그림 위 y: manifest가 먼저, 없으면 도형 위 y
+## 그림 위 y: manifest가 먼저, 없으면 도형 위 y (v11 U79 얇은 길 그림은 SIDE_THIN_ROAD_Y)
 func _top(img: String, shape: Array) -> float:
+	if Feel.SIDE_THIN_ROADS.values().has(img):
+		return Feel.SIDE_THIN_ROAD_Y
 	return float(man["files"].get(img, {}).get("y", shape[0]))
+
+
+## v11 U79 집 줄 조각 k가 얇은 길인가 (인자가 있고 그 조각 노선이 SIDE_THIN_ROUTES)
+func thin_at(k: int) -> bool:
+	return thin_road and not segs.is_empty() and Feel.SIDE_THIN_ROUTES.has(section(k)[5])
+
+
+## 집 줄 조각 k (바탕·담 끝·표지판·낱개 포함)를 내리는 칸 (얇은 길이 아니면 0)
+func _drop(k: int) -> float:
+	return Feel.SIDE_THIN_DROP if thin_at(k) else 0.0
+
+
+## 트럭 옆(문이 오는 자리)의 집 줄 조각 번호
+func _truck_k() -> int:
+	var row := _layer("row")
+	return floori((floorf(travel * row[1]) + door_x()) / _piece_w(row))
 
 
 ## 그림이 없을 때 층 도형 (조각 r 안. 흐르는 게 보이게 산·집·점선·울타리. 간격은 480을 나눠 떨어져서 조각 이음매에서 안 튐).
@@ -1453,11 +1477,11 @@ func _draw_joins() -> void:
 		var left: String = _ends(layer_piece(row, k - 1)[0])[1]
 		var right: String = _ends(layer_piece(row, k)[0])[0]
 		if left == "wall" and right != "wall":
-			_draw_cap(Feel.SIDE_VILLAGES[section(k - 1)[0]][1] + "_cap", x, false)
+			_draw_cap(Feel.SIDE_VILLAGES[section(k - 1)[0]][1] + "_cap", x, false, _drop(k - 1))
 		elif right == "wall" and left != "wall":
-			_draw_cap(Feel.SIDE_VILLAGES[s[0]][1] + "_cap", x, true)
+			_draw_cap(Feel.SIDE_VILLAGES[s[0]][1] + "_cap", x, true, _drop(k))
 		if s[1] and s[2] == 0:
-			_draw_sign(x + w * Feel.SIDE_GAP_PIECES / 2.0, s[4])
+			_draw_sign(x + w * Feel.SIDE_GAP_PIECES / 2.0, s[4], _drop(k))
 
 
 ## 조각 그림의 [왼쪽 끝, 오른쪽 끝] 종류: manifest "ends", 없으면 사이 구간 ["grass", "grass"]·마을 ["wall", "wall"]
@@ -1469,10 +1493,10 @@ func _ends(img: String) -> Array:
 
 
 ## 담 끝 조각: 가운데 x, 아래 끝 = cap_bottom (보도 윗줄 바로 위. 그림이 없으면 돌 기둥 도형). 화면 밖이면 안 그림
-func _draw_cap(img: String, x: float, flip: bool) -> void:
+func _draw_cap(img: String, x: float, flip: bool, drop := 0.0) -> void:   # drop = v11 U79 얇은 길
 	var t := tex(img)
 	var size: Vector2 = t.get_size() if t != null else Feel.SIDE_CAP_SHAPE
-	var r := Rect2(Vector2(floorf(x - size.x / 2.0), road["cap_bottom"] - size.y), size)
+	var r := Rect2(Vector2(floorf(x - size.x / 2.0), road["cap_bottom"] + drop - size.y), size)
 	if r.end.x < 0.0 or r.position.x > Feel.BIG_CANVAS.x:
 		return
 	if t != null:
@@ -1486,10 +1510,10 @@ func _draw_cap(img: String, x: float, flip: bool) -> void:
 
 
 ## 사이 구간 가운데 초록 표지판 (가운데 x, 기둥 아래 끝 = cap_bottom + SIDE_SIGN_DROP, 보도 위). 판 자리 = SIDE_SIGN_BOARD 비율 → sign_board (화면 안에 다 들어올 때만 글자)
-func _draw_sign(x: float, to: int) -> void:
+func _draw_sign(x: float, to: int, drop := 0.0) -> void:   # drop = v11 U79 얇은 길
 	var t := tex(Feel.SIDE_SIGN)
 	var size: Vector2 = t.get_size() if t != null else Feel.SIDE_SIGN_SHAPE
-	var r := Rect2(Vector2(floorf(x - size.x / 2.0), road["cap_bottom"] + Feel.SIDE_SIGN_DROP - size.y), size)
+	var r := Rect2(Vector2(floorf(x - size.x / 2.0), road["cap_bottom"] + Feel.SIDE_SIGN_DROP + drop - size.y), size)
 	if r.end.x < 0.0 or r.position.x > Feel.BIG_CANVAS.x:
 		return
 	var b := Feel.SIDE_SIGN_BOARD
@@ -1507,13 +1531,13 @@ func _draw_sign(x: float, to: int) -> void:
 
 
 ## 조각 img (왼쪽 위 at)의 게시판 (캔버스): manifest "board" [x, y, w, h] (그림 안)가 먼저, 없으면 Feel.SIDE_BOARD (도형 조각, 조각 안 x·캔버스 y). 없으면 크기 0
-func _board(img: String, at: Vector2) -> Rect2:
+func _board(img: String, at: Vector2, drop := 0.0) -> Rect2:   # drop = v11 U79 얇은 길 (도형 조각 캔버스 y에 더함)
 	var b = man["files"].get(img, {}).get("board")
 	if b is Array and b.size() >= 4:
 		return Rect2(at + Vector2(b[0], b[1]), Vector2(b[2], b[3]))
 	if Feel.SIDE_BOARD.has(img):
 		var r: Rect2 = Feel.SIDE_BOARD[img]
-		return Rect2(at.x + r.position.x, r.position.y, r.size.x, r.size.y)
+		return Rect2(at.x + r.position.x, r.position.y + drop, r.size.x, r.size.y)
 	return Rect2()
 
 
@@ -1695,6 +1719,8 @@ func _move_passer(real: float) -> void:
 ## 지나가는 차 크기 (그림, 없으면 도형 크기. 보조 트럭 = 우리 트럭)
 ## 지나가는 차 바퀴 바닥 줄 = 길 숫자 위쪽 차선보다 SIDE_PASS_LIFT 위 (먼 차선, 우리 트럭과 겹쳐 뚫고 가 보이지 않게)
 func pass_wheel_y() -> float:
+	if thin_at(_truck_k()):   # v11 U79 얇은 길 = 한 차선: 우리 바퀴보다 SIDE_THIN_PASS_UP 위 (우리 트럭 뒤 겹)
+		return road["wheel_y_own"] - Feel.SIDE_THIN_PASS_UP
 	return road["wheel_y_pass"] - Feel.SIDE_PASS_LIFT
 
 
