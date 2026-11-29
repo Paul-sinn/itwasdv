@@ -2,7 +2,7 @@
 ## ① 열고 닫기: 큰 운전 화면 트럭 위 마우스 → 옅은 테두리 (side.hover_truck), 트럭 누르기 → 판, 다시 누르기·판 밖 누르기·Esc·마을로 가기 → 닫힘
 ## ② 값 = 계산 함수 (능력치 상하차 10 + 사이드 스텝 상하차 줄 + 방향제 잡옵 + 이동 속도·오버부스트·전체 운임 줄): 상하차 속도 = Trip.unload_cut "+N%" (v11 U80: 막대·"/ 80%" 없음),
 ##    나눔 = 능력치·줄·방향제, 이동 속도 = Setting.total speed, 운임 = fare_all + 노선 운임, 적재 = Trip.lap_cargo, 0인 합계 (기름값·정비비) 줄 없음,
-##    한 바퀴 = Trip.avg_lap_seconds 이고 싣기 + 달리기 + 정차 (+ 돌발) 합과 같음, 시간당 = 왼쪽 위 판 글과 같음 (Power.of)
+##    한 바퀴 = Trip.avg_lap_seconds 이고 싣기 + 달리기 + 정차 (+ 돌발) 합과 같음, 시간당 = Power.of (왼쪽 위 판은 v11 U83부터 회사 합 main.company_hourly, 트럭 여럿이면 "전체 시간당")
 ## ③ 80% 이상: "싣기·정차 0초!" (값·글 = 튜닝숍 상하차 막대의 0초 색), 값은 80%에서 안 자름 (v11 U80)
 ## ④ 다른 탈것: 판을 연 채 위쪽 탈것 고르기로 2호차 → 판이 그대로 열려 있고 제목·값이 2호차 (능력치 상하차 0)
 ## ⑤ 세팅 줄 잡옵 글에 짝 효과 값: "실내 방향제 향 개선 (상하차 +N%)" (N = Setting.option_value)
@@ -191,8 +191,9 @@ func _values() -> void:
 	var sum: float = lap["parts"].reduce(func(a, x): return a + x, 0.0)
 	if absf(sum - Trip.avg_lap_seconds(b, s, 0)) > 0.01:
 		bad.append("한 바퀴 나눔 합 %s ≠ %s" % [sum, Trip.avg_lap_seconds(b, s, 0)])
+	await create_timer(Feel.POWER_ROLL_SECONDS + 0.1, true, false, true).timeout   # v11 U83 회사 합이 오르면 드르륵 (벽시계)
 	var hud: String = m.town._hourly_label.text
-	if not hud.contains(Fmt.money(Power.of(b, s, 0))):
+	if hud != (tr("DRIVE_HOURLY") if s.trucks.size() == 1 else tr("DRIVE_HOURLY_ALL")) % Fmt.money(m.company_hourly()):
 		bad.append("왼쪽 위 판 '%s'" % hud)
 	print("    판: %s" % [_texts()])
 	_check(m.spec_panel.visible and m.spec_panel.title.text == tr("VEHICLE_STAR") % [tr("TRUCK_TAB_MINE"), 12] and bad.is_empty(), "%s" % [bad])

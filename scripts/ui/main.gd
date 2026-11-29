@@ -1643,7 +1643,7 @@ func _watch_power() -> void:
 
 ## v11 U48 길 라이벌 트럭 = 지금 장 순위표 내 바로 위 회사 (1위면 바로 아래): 이름·로고 (U55 Logos.rival: 그 장 순서표, 내 로고 뺌)·빠르기 비율
 ## (그 회사 Company.rival_sales ÷ 내 Company.hourly_sales, SIDE_RIVAL_RATIO로 자름. 그림만). Company.rank가 좋아진 순간 (같은 저장·같은 장)
-## 넘은 회사 (이제 내 바로 아래)를 town.pend_overtake. 1장(순위 없음)은 빈 것 = 예전 라이벌 트럭
+## 넘은 회사 (이제 내 바로 아래, v11 U84 같은 식의 빠르기 비율도)를 town.pend_overtake. 1장(순위 없음)은 빈 것 = 예전 라이벌 트럭
 func _watch_rank() -> void:
 	var rk := Company.rank(balance, state)
 	var sales := Company.rival_sales(balance, state)
@@ -1651,13 +1651,14 @@ func _watch_rank() -> void:
 	var ch := Company.chapter_id(balance, state)
 	var n := sales.size()
 	var road := {}
+	var mine := maxf(Company.hourly_sales(balance, state), 1.0)
 	if rk > 0 and n > 0:
 		var k := n - rk + 1 if rk >= 2 else n - 1   # 오름차순 = 위 회사가 뒤쪽
-		road = { "name": tr(names[k]), "logo": _rival_logo(ch, k),
-				"ratio": clampf(sales[k] / maxf(Company.hourly_sales(balance, state), 1.0), Feel.SIDE_RIVAL_RATIO.x, Feel.SIDE_RIVAL_RATIO.y) }
+		road = { "name": tr(names[k]), "logo": _rival_logo(ch, k), "ratio": clampf(sales[k] / mine, Feel.SIDE_RIVAL_RATIO.x, Feel.SIDE_RIVAL_RATIO.y) }
 	town.set_road_rival(road)
 	if state == _rank_state and ch == _rank_chapter and _rank_last > 0 and rk > 0 and rk < _rank_last:
-		town.pend_overtake({ "name": tr(names[n - rk]), "logo": _rival_logo(ch, n - rk), "rank": rk })
+		town.pend_overtake({ "name": tr(names[n - rk]), "logo": _rival_logo(ch, n - rk), "rank": rk,
+				"ratio": clampf(sales[n - rk] / mine, Feel.SIDE_RIVAL_RATIO.x, Feel.SIDE_RIVAL_RATIO.y) })
 	_rank_state = state
 	_rank_chapter = ch
 	_rank_last = rk

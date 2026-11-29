@@ -134,7 +134,7 @@ var kick_left := 0.0           ## U40 강화 성공 뒤 치고 나감 남은 진
 var glint_left := 0.0          ## v11 U67 강화 성공 반짝임 남은 진짜 초 (kick(true))
 var spin := 0.0                ## v11 U78 우리 트럭 바큇살 각도 (라디안, 땅이 흐른 만큼)
 var road_rival := {}          ## v11 U48 길 라이벌 트럭 = 순위표 내 바로 위 회사 (1위면 바로 아래) { name, logo (그림 번호, −1 = 없음), ratio } (main → town). 비면 예전 (시골 라이벌 고정 배수)
-var overtake := {}            ## U48 순위를 올린 순간 넘은 회사 { name, logo, rank }: 다음 라이벌 트럭 = 그 회사, 내가 휙 지나감
+var overtake := {}            ## U48 순위를 올린 순간 넘은 회사 { name, logo, rank, ratio (v11 U84) }: 다음 라이벌 트럭 = 그 회사, 내가 지나감
 var surge_until := 0          ## U48 강화 성공 뒤 이 벽시계까지 (Time.get_ticks_msec) 길 라이벌 트럭과 거리가 눈에 띄게 좁혀짐 (surge)
 var aura_tier := 0            ## v11 U46 보이는 트럭의 강화 단계 구간 (0~6, town.set_truck_stars)
 var _flash_at := -1            ## U46 구간을 처음 넘은 번쩍임이 시작된 벽시계 (Time.get_ticks_msec, −1 = 없음. 배속·멈춤과 상관없이)
@@ -1723,7 +1723,7 @@ func spawn_passer(kind: String, helper := false) -> void:
 		overtake = {}
 	elif kind == "rival_truck" and not road_rival.is_empty():
 		p["logo"] = road_rival["logo"]
-	var v := passer_speed(kind, helper, p.has("pass"))
+	var v := passer_speed(kind, helper, p.get("pass", {}))
 	p["v"] = v
 	p["x"] = -_passer_size(kind).x if v > 0.0 else float(Feel.BIG_CANVAS.x)
 	_pass_t = _road_px()
@@ -1733,29 +1733,30 @@ func spawn_passer(kind: String, helper := false) -> void:
 ## 지나가는 차 화면 빠르기 (칸/초, + = 오른쪽 = 우리를 추월) = 자기 빠르기 (passer_own, 땅에 대해) − 지금 땅이 흐르는 칸/초 (ground_px).
 ## v11 U81: 전엔 라이벌·보조 트럭을 (그 차 배수 − 우리 진짜 배수) × SIDE_PASS_PX 화면 빠르기로 바로 정해서, 우리가 서고 가기를 되풀이하면 방향이 뒤집히고
 ## 넘은 회사는 땅보다 빨리 뒤로 갔음 (문워크). 이제 모든 차가 땅 위에서 자기 빠르기로 감 → 앞을 보는 차는 땅보다 빨리 뒤로 안 감
-func passer_speed(kind: String, helper := false, overtaking := false) -> float:
-	return passer_own(kind, helper, overtaking) - ground_px()
+func passer_speed(kind: String, helper := false, beaten := {}) -> float:
+	return passer_own(kind, helper, beaten) - ground_px()
 
 
 ## v11 U81 지나가는 차 자기 빠르기 (땅에 대해 칸/초, + = 앞 = 오른쪽). drive = 우리 트럭이 달릴 때 땅 빠르기 (Road.flow_mult × SIDE_PASS_PX, 서 있어도 같은 값)
 ##   자전거·경운기 = 배수 × SIDE_PASS_PX / 보조 트럭 (반대 차선, 왼쪽을 봄) = −SIDE_HELPER_MULT × SIDE_PASS_PX /
-##   라이벌 = drive × 길 라이벌 매출 비율 (없으면 SIDE_PASSERS 배수 × SIDE_PASS_PX), 우리와 차이가 SIDE_PASS_MIN배보다 작으면 그만큼 (나란히 가다 천천히),
-##   강화 성공 뒤 surge 동안 SIDE_SURGE_PX 느리게 / 넘은 회사 = 지금 땅 빠르기 × SIDE_OVERTAKE_RATIO. 라이벌은 0 아래로 안 감 (뒤로 안 감)
-func passer_own(kind: String, helper := false, overtaking := false) -> float:
+##   라이벌 (v11 U84) = 우리 달리는 땅 빠르기 (ground_px, 우리가 서면 0 = 같이 섬) × 그 회사 매출 비율 (넘은 회사 beaten["ratio"], 아니면 길 라이벌 road_rival["ratio"].
+##   둘 다 없으면 SIDE_PASSERS 배수 × SIDE_PASS_PX ÷ drive). 달릴 때 우리와 차이가 화면 너비 ÷ SIDE_PASS_STAY 칸/초보다 작으면 그만큼 (머무는 시간 상한),
+##   길 라이벌은 강화 성공 뒤 surge 동안 SIDE_SURGE_PX 느리게. 라이벌은 0 아래로 안 감 (땅보다 빨리 뒤로 안 감).
+##   같이 서는 까닭: 배달 많이 하는 트럭은 물류센터·집 앞에 자주 서서 (+최고면 60%쯤), 안 서는 느린 회사가 우리를 앞질러 넘은 회사를 끝내 못 지나침
+func passer_own(kind: String, helper := false, beaten := {}) -> float:
 	if helper:
 		return -Feel.SIDE_HELPER_MULT * Feel.SIDE_PASS_PX
 	if kind in Feel.SIDE_SELF_PASSERS:
 		return Feel.SIDE_PASSERS[kind][0] * Feel.SIDE_PASS_PX
 	var drive := Road.flow_mult(mult) * Feel.SIDE_PASS_PX
-	if overtaking:   # 우리가 서면 같이 섬 (오른쪽 앞에서 나와 우리가 지나감)
-		return ground_px() * Feel.SIDE_OVERTAKE_RATIO
-	var own: float = drive * float(road_rival["ratio"]) if kind == "rival_truck" and not road_rival.is_empty() else Feel.SIDE_PASSERS[kind][0] * Feel.SIDE_PASS_PX
-	var gap := Feel.SIDE_PASS_MIN * Feel.SIDE_PASS_PX
+	var co: Dictionary = beaten if not beaten.is_empty() else road_rival
+	var own: float = drive * float(co["ratio"]) if kind == "rival_truck" and not co.is_empty() else Feel.SIDE_PASSERS[kind][0] * Feel.SIDE_PASS_PX
+	var gap := Feel.BIG_CANVAS.x / Feel.SIDE_PASS_STAY
 	if absf(own - drive) < gap:
 		own = drive + (gap if own >= drive else -gap)
-	if kind == "rival_truck" and surging():
+	if kind == "rival_truck" and beaten.is_empty() and surging():
 		own -= Feel.SIDE_SURGE_PX
-	return maxf(own, 0.0)
+	return maxf(own, 0.0) * ground_px() / drive if drive > 0.0 else 0.0
 
 
 ## v11 U78 지금 땅(길 층)이 화면에서 흐르는 칸/초 = 화면 흐름 배수 (3배 상한) × SIDE_PASS_PX, 섰으면 0.
@@ -1777,7 +1778,7 @@ func _move_passer(real: float) -> void:
 	var flowed := road_px - _pass_t
 	_pass_t = road_px
 	if not passer.is_empty():
-		var own := passer_own(passer["kind"], passer["helper"], passer.has("pass"))
+		var own := passer_own(passer["kind"], passer["helper"], passer.get("pass", {}))
 		passer["v"] = own - ground_px()
 		passer["x"] += own * real - flowed
 		if not Prefs.get_value("ui/reduce_motion") and Feel.SIDE_WHEEL_R.has(passer["kind"]):   # v11 U78 바퀴가 땅에 대한 자기 빠르기만큼 구름
@@ -1798,6 +1799,9 @@ func _move_passer(real: float) -> void:
 	if _pass_wait <= 0.0:
 		_pass_wait = -1.0
 		var pick := pick_passer() if overtake.is_empty() else ["rival_truck", false]   # U48 넘은 회사가 있으면 그 트럭부터
+		if pick[0] == "rival_truck" and ground_px() <= 0.0:   # v11 U84 라이벌은 우리와 같이 서니, 우리가 달릴 때 내보냄 (빠른 회사는 뒤에서, 느린 회사는 앞에서)
+			_pass_wait = 0.1
+			return
 		spawn_passer(pick[0], pick[1])
 
 

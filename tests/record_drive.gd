@@ -59,6 +59,7 @@
 ##   번쩍 + "+N 달성" (가게에서 강화로 넘는 진짜 길은 --hook --speed=9). 두 트럭이면 탭 글자 색도 (--helper)
 ## --pass (v11 U48): 큰 운전 화면, 대리점 (보조 트럭 +최고로 늘림 = 준비), 내 트럭은 가장 낮은 라이벌 바로 아래 → PASS_UP초에 한 단계 올림 = 순위가 오름
 ##   → 넘은 회사 트럭이 나오고 내가 휙 지나감 + "○○ 추월! N위" → PASS_SURGE초에 길 라이벌 (바로 위 회사, 더 빠름)을 앞에 두고 강화 성공 글 (거리가 좁혀짐)
+## --pass=far (v11 U84): --pass와 같은데 PASS_UP초에 내 트럭 +20 (땅 ×3) + 보조 트럭 +최고를 더해 1위, 넘은 회사 매출 ÷ 내 매출 ≤ PASS_FAR_RATIO (훌쩍 넘은 회사가 휙 뒤로)
 ## --fold (v11 U53): 큰 운전 화면, 내 트럭 --speed 단계 (5 아래면 +5 구간을 넘는 걸 보게 4 권장) → FOLD_CLOSE초 판 [▲] (접힘 0.15초 → 한 줄 알약) →
 ##   FOLD_UP초 한 단계 오름 (강화 성공과 같은 값 바뀜 → U49 ×배 팝업, 구간을 넘으면 "+N 달성"·오라) → FOLD_OPEN초 [▼] (펼침). 버튼은 pressed 신호로
 ## --logo (v11 U55): 새 게임 큰 화면 → "우리 회사 로고를 고르세요" 창 (main.logo_ask = 1) → LOGO_PICK_A초·LOGO_PICK_B초에 로고를 바꿔 고름 (미리보기 트럭) →
@@ -182,7 +183,8 @@ const HOOK_NOTE := 8.2           ## --hook: 오른쪽 위 알림 한 줄 (v11 U4
 const HOOK_BOX := 9.5            ## --hook: 첫 상자가 들어옴 (U41 보관함 아이콘 톡)
 const AURA_STEP := 2.0           ## --aura: 다음 구간으로 바꾸는 간격 (진짜 초, 0.5초부터)
 const PASS_UP := 1.0             ## --pass: 내 트럭 단계를 올려 순위가 오르는 초
-const PASS_SURGE := 7.0          ## --pass: 길 라이벌을 앞에 두고 강화 성공 (트럭 위 글 + 거리 좁혀짐)
+const PASS_FAR_RATIO := 0.35     ## --pass=far: 넘은 회사 매출 ÷ 내 매출을 이 아래로
+const PASS_SURGE := 30.0         ## --pass: 길 라이벌을 앞에 두고 강화 성공 (트럭 위 글 + 거리 좁혀짐). v11 U84 7 → 30: 조금 넘은 회사는 천천히 지나감 (머무는 시간 상한 SIDE_PASS_STAY)
 const FOLD_CLOSE := 2.0          ## --fold: 판 [▲]를 누르는 초
 const FOLD_UP := 4.0             ## --fold: 접힌 채 한 단계 오르는 초
 const FOLD_OPEN := 7.5           ## --fold: 판 [▼]를 누르는 초
@@ -245,6 +247,7 @@ var view_helper := false   ## v11 U81 --view=1: 2호차 (+0, 짐 싣기를 마�
 var proto := 0       ## U37: 프로토타입 부품 수
 var aura := false    ## v11 U46: 구간마다 트럭 겉모습
 var pass_show := false   ## v11 U48: 라이벌 트럭 추월
+var pass_far := false    ## v11 U84: --pass=far
 var fold := false        ## v11 U53: 왼쪽 위 판 접기·펼치기
 var dollar := false      ## v11 U58: 달러 글자 (운전 화면 → 정비소 → 순위표)
 var master := false      ## v11 U54: --garage를 명장 강화비 할인 날로
@@ -352,8 +355,9 @@ func _initialize() -> void:
 			hook = true
 		elif a == "--aura":
 			aura = true
-		elif a == "--pass":
+		elif a == "--pass" or a == "--pass=far":
 			pass_show = true
+			pass_far = a == "--pass=far"
 		elif a == "--fold":
 			fold = true
 		elif a == "--dollar":
@@ -915,14 +919,27 @@ func _pass_show(m: Node) -> void:
 	await _until(PASS_UP)
 	if side:
 		side.passer = {}   # 길을 비워 넘은 회사 트럭이 바로 나오게 (녹화만)
-	s.truck(0).star += 1
+	if pass_far:
+		s.truck(0).star = 20
+		var top: float = Company.rival_sales(m.balance, s)[-1]
+		for k in 80:
+			if top / Company.hourly_sales(m.balance, s) <= PASS_FAR_RATIO:
+				break
+			var tk = s.truck(0).get_script().new()
+			tk.star = m.balance.max_star
+			s.trucks.append(tk)
+	else:
+		s.truck(0).star += 1
 	await process_frame
 	await process_frame
 	print("순위 오름 (%.1f초쯤, 프레임 %d쯤): %d위, 넘은 회사 %s" % [_now_s(), floori(_now_s() / every), Company.rank(m.balance, s), side.overtake if side else {}])
 	var n0: int = m.town.passes_shown.size()
 	while m.town.passes_shown.size() == n0 and _now_s() < PASS_SURGE - 0.2:
+		if m.ending.visible:   # --pass=far: 1위 축하 창이 길 가운데를 가림 → [계속하기]
+			m.ending.close_pressed.emit()
 		await process_frame
-	print("추월 (%.1f초쯤, 프레임 %d쯤): %s 치고 나감 %.2f" % [_now_s(), floori(_now_s() / every), m.town.passes_shown.slice(n0), side.kick_left if side else -1.0])
+	print("추월 (%.1f초쯤, 프레임 %d쯤): %s 치고 나감 %.2f, 넘은 회사 트럭 화면 빠르기 %.1f칸/초 (땅 %.1f)" % [_now_s(), floori(_now_s() / every), m.town.passes_shown.slice(n0),
+			side.kick_left if side else -1.0, side.passer.get("v", 0.0) if side else 0.0, side.ground_px() if side else 0.0])
 	await _until(PASS_SURGE)
 	if side:
 		side.spawn_passer("rival_truck")

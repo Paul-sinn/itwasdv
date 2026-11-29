@@ -365,7 +365,7 @@ func _preview_check(star: int, ticks: Array, bad: Array, shown: Array) -> void:
 	var got := [e._speed.text, e._speed_next.text, e._gain.text]
 	if star in [0, 9, 10, m.balance.max_star]:
 		shown.append("+%d '%s %s' '%s'" % ([star] + (got if not at_max else [got[0], "", ""])))
-	if got != want or e._speed_next.visible == at_max or e._gain.visible == at_max or not Array(e.detail_lines()).any(func(x): return x.begins_with(e._speed.text)) \
+	if got != want or e._speed_next.visible == at_max or e._gain.visible == at_max or not e._speed.is_visible_in_tree() or Array(e.detail_lines()).any(func(x): return x.begins_with(e._speed.text)) \
 			or e._bar.star != star or e._bar.cells != m.balance.max_star or e._bar.ticks != ticks or not e._bar.is_visible_in_tree() \
 			or (pv["mult_next"] <= pv["mult_now"]) != at_max or e._speed_next.get_theme_color("font_color") != Feel.COLOR_SETTING_GAIN_BETTER:
 		bad.append("+%d: 글자 %s (기대 %s), 막대 %d칸 중 %d, 눈금 %s" % [star, got, want, e._bar.cells, e._bar.star, e._bar.ticks])
@@ -449,7 +449,7 @@ func _check_layout(tag: String) -> void:
 	_check(canvas.encloses(sb) and canvas.encloses(gb) and canvas.encloses(bb), "%s: [작게]/[설정]/[뒤로]가 캔버스 밖으로 나감" % tag)
 	_check(not pr.intersects(sb) and not pr.intersects(gb) and not sb.intersects(gb) and not bb.intersects(pr), "%s: 버튼끼리 또는 차고와 겹침" % tag)
 	if m.panel.engine.is_visible_in_tree():   # U12: 속도 줄·엔진 힘 막대가 판 폭 안 (판 안 세로 스크롤은 허용)
-		for c: Control in [m.panel.engine._bar]:   # v11 U82 속도 줄은 [?] 창
+		for c: Control in [m.panel.engine._speed_row, m.panel.engine._bar]:   # v11 U84 덧 속도 줄은 다시 판에
 			var r: Rect2 = c.get_global_rect()
 			_check(r.size.x > 0.0 and r.position.x >= pr.position.x - 0.5 and r.end.x <= pr.end.x + 0.5, "%s: U12 %s가 판 폭 밖 %s (판 %s)" % [tag, c.get_class(), r, pr])
 	_check(m.panel.ui_scale() >= Feel.GARAGE_SCALE * Feel.FULL_UI_SCALE_MIN - 0.001, "%s: 차고 배수가 너무 작음 %.2f" % [tag, m.panel.ui_scale()])

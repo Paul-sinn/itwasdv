@@ -330,7 +330,9 @@ func _revisit() -> void:
 	s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 	Company.found(b, s)
 	await _frames(3)
+	await create_timer(Feel.POWER_ROLL_SECONDS + 0.1, true, false, true).timeout   # v11 U83 창업으로 회사 합이 오르면 드르륵 (벽시계) → 다 오른 뒤 글
 	var hourly_text: String = m.town._hourly_label.text
+	var hourly_all: int = m.company_hourly()
 	_click(m.map_button.get_global_rect().get_center())
 	await _frames(2)
 	_check(d.entry("suburb").get("viewing", false) and d.entry("suburb").get("current", false), "창업 뒤 보는 동네가 주택가가 아님 %s" % [d.entries])
@@ -359,8 +361,8 @@ func _revisit() -> void:
 	var saved := Save.read_file(TEST_SAVE, b)
 	_check(saved["status"] == Save.Status.OK and saved["state"].view_map == "rural", "[여기로 가기] 뒤 저장 파일 %s 보는 동네 '%s'" % [
 			saved["status"], saved["state"].view_map if saved["state"] else "-"])
-	_check(m.town._hourly_label.text == hourly_text and m.town._rank_label.text.contains("%d" % rank), "보기만인데 글이 바뀜: 시간당 '%s' → '%s', 순위 '%s'" % [
-			hourly_text, m.town._hourly_label.text, m.town._rank_label.text])
+	_check(m.town._hourly_label.text == hourly_text and m.company_hourly() == hourly_all and m.town._rank_label.text.contains("%d" % rank),
+			"보기만인데 글이 바뀜: 시간당 '%s' → '%s' (회사 합 %d → %d), 순위 '%s'" % [hourly_text, m.town._hourly_label.text, hourly_all, m.company_hourly(), m.town._rank_label.text])
 	_click(m.map_button.get_global_rect().get_center())
 	await _frames(2)
 	_click(d.seal_global("rural"))

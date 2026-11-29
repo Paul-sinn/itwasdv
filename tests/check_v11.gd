@@ -1393,10 +1393,11 @@ func _passers() -> void:
 			bad.append("×%s %s 땅 %.1f칸/초 (기대 %.1f)" % [c[0], c[1], side.ground_px(), ground])
 		for kind: String in Feel.SIDE_PASSERS:
 			var own: float = Feel.SIDE_PASSERS[kind][0] * px
-			if kind not in Feel.SIDE_SELF_PASSERS:   # 라이벌: 우리와 SIDE_PASS_MIN배보다 가까우면 그만큼, 뒤로는 안 감
-				if absf(own - drive) < Feel.SIDE_PASS_MIN * px:
-					own = drive + (1.0 if own >= drive else -1.0) * Feel.SIDE_PASS_MIN * px
-				own = maxf(own, 0.0)
+			if kind not in Feel.SIDE_SELF_PASSERS:   # 라이벌: 우리와 차이가 화면 너비 ÷ SIDE_PASS_STAY보다 작으면 그만큼 (v11 U84 머무는 시간 상한), 뒤로는 안 감
+				var gap: float = Feel.BIG_CANVAS.x / Feel.SIDE_PASS_STAY
+				if absf(own - drive) < gap:
+					own = drive + (1.0 if own >= drive else -1.0) * gap
+				own = maxf(own, 0.0) * ground / drive   # v11 U84 우리가 서면 라이벌도 섬
 			var want := own - ground
 			side.spawn_passer(kind)
 			var v: float = side.passer["v"]

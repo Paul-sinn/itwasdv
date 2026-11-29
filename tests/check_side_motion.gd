@@ -5,6 +5,9 @@
 ##    (흐름 상한 배수 × SIDE_PASS_PX × (1 + SIDE_LEG_FIT)) / 60, 짐 싣기 때 트럭 옆 = 물류센터
 ## ③ 자전거·경운기: 몸 전체 덜컹 없음, ×1로 달릴 때 화면 −15칸/초보다 빨리 뒤로 (거의 멈춰 떨려 보이지 않게), 섰을 때 앞으로
 ## ④ 동네별 지나가는 차: 주택가·도시에 경운기 없음 (1000번 뽑기), 시골엔 있음
+## ⑤ v11 U84 라이벌 트럭 자기 빠르기 = 달리는 땅 × 그 회사 매출 비율 (길 라이벌·넘은 회사 같은 식): 비율 0.5 / 0.9 / 1.5를 ×3 (땅 90칸/초)·×1에서
+##    화면 빠르기 부호·크기 (0.5가 0.9보다 느리게 뒤로 가지 않음, 1.5는 앞으로, 우리와 차이 ≥ 화면 너비 ÷ SIDE_PASS_STAY, 땅보다 빨리 뒤로 안 감),
+##    우리가 서면 같이 섬 (화면 0), 라이벌 트럭 (넘은 회사 포함)은 우리가 섰을 때 안 나오고 달릴 때 나옴 (넘은 회사는 오른쪽 앞에서)
 ## 진짜 저장·설정 파일은 건드리지 않는다.
 ##
 ## 실행:
@@ -40,6 +43,7 @@ func _run() -> void:
 	await _docks()
 	await _passer_look()
 	_routes()
+	_rival_ratio()
 	root.remove_child(m)
 	m.queue_free()
 	Save.delete_file(TEST_SAVE)
@@ -217,6 +221,52 @@ func _routes() -> void:
 	side.route_now = "town"
 	_report(seen["town"].has("cultivator") and not seen["city"].has("cultivator") and not seen["downtown"].has("cultivator") and seen["city"].has("bicycle"),
 			"④ 동네별 지나가는 차 (1000번): %s" % [seen])
+
+
+## ⑤ 라이벌 트럭 빠르기 = 그 회사 매출 비율
+func _rival_ratio() -> void:
+	var side = m.town.side
+	var keep: Dictionary = side.road_rival
+	var gap: float = Feel.BIG_CANVAS.x / Feel.SIDE_PASS_STAY
+	var rows := []
+	var bad := []
+	for mult: float in [3.0, 1.0]:
+		var drive: float = minf(mult, Feel.ROAD_FLOW_CAP) * Feel.SIDE_PASS_PX
+		var v := {}
+		for r: float in [0.5, 0.9, 1.5]:
+			side.set_state("town", mult, 0.3, 20, "drive")
+			side.road_rival = { "name": "x", "logo": -1, "ratio": r }
+			var own: float = drive * r
+			if absf(own - drive) < gap:
+				own = drive + (gap if own >= drive else -gap)
+			var want: float = maxf(own, 0.0) - drive
+			v[r] = side.passer_speed("rival_truck")
+			var as_pass: float = side.passer_speed("rival_truck", false, { "name": "y", "logo": -1, "rank": 3, "ratio": r })
+			side.set_state("town", mult, 1.0, 20, "stop")
+			var stand: float = side.passer_speed("rival_truck")
+			rows.append("×%s 비율 %s: 달림 %.1f / 섬 %.1f칸/초" % [mult, r, v[r], stand])   # ×3은 U10 뿌리기라 서는 곳에서도 달림
+			if absf(v[r] - want) > 0.01 or absf(as_pass - v[r]) > 0.01 or v[r] < -drive - 0.01 or (mult < Feel.SIDE_SPRAY_MULT and absf(stand) > 0.001) or (r != 0.9 and mult == 3.0 and absf(v[r] - drive * (r - 1.0)) > 0.01):
+				bad.append("×%s 비율 %s: %.1f (기대 %.1f) 넘은 회사 %.1f 섬 %.1f" % [mult, r, v[r], want, as_pass, stand])
+		if not (v[0.5] <= v[0.9] and v[0.9] < 0.0 and v[1.5] > 0.0 and absf(v[0.9]) >= minf(gap, drive) - 0.01):
+			bad.append("×%s 부호·크기 %s" % [mult, v])
+	# 넘은 회사: 섰을 때 안 나옴 → 달리면 오른쪽 앞에서
+	var o := { "name": "y", "logo": -1, "rank": 3, "ratio": 0.95 }
+	side.passer = {}
+	side.overtake = o
+	side.set_state("town", 1.0, 1.0, 20, "stop")
+	side._pass_wait = 0.01
+	side._move_passer(0.1)
+	var stopped_empty: bool = side.passer.is_empty() and side.overtake == o
+	side.set_state("town", 1.0, 0.3, 20, "drive")
+	side._move_passer(0.2)
+	var from_right: bool = side.passer.get("pass", {}) == o and side.passer["x"] >= float(Feel.BIG_CANVAS.x) - 10.0 and side.passer["v"] < 0.0 and side.overtake.is_empty()
+	side.passer = {}
+	side.overtake = {}
+	side.road_rival = keep
+	if not (stopped_empty and from_right):
+		bad.append("넘은 회사: 섰을 때 안 나옴 %s, 달리면 오른쪽에서 %s" % [stopped_empty, from_right])
+	print("    %s" % [rows])
+	_report(bad.is_empty(), "⑤ 라이벌 트럭 빠르기 = 달리는 땅 × 그 회사 매출 비율 (0.5 / 0.9 / 1.5, 머무는 시간 상한 %.0f초 = 차이 ≥ %.1f칸/초) %s" % [Feel.SIDE_PASS_STAY, gap, bad])
 
 
 func _frames(n: int) -> void:

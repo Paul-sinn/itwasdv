@@ -514,13 +514,16 @@ func _rivals() -> void:
 	side.surge_until = 0     # 앞 기준의 강화 성공 글 뒤 좁혀짐은 끝난 것으로
 	side.passer = {}
 	side.spawn_passer("rival_truck")
-	_check(side.passer["v"] > 0.0 and side.passer["x"] < 0.0 and is_equal_approx(side.passer["v"], maxf(side.mult * want_ratio - side.mult, Feel.SIDE_PASS_MIN) * Feel.SIDE_PASS_PX),
+	var drive_px: float = minf(side.mult, Feel.ROAD_FLOW_CAP) * Feel.SIDE_PASS_PX   # v11 U84 화면 빠르기 = 달리는 땅 × (비율 − 1), 머무는 시간 상한만큼은 차이 남
+	_check(side.passer["v"] > 0.0 and side.passer["x"] < 0.0 and is_equal_approx(side.passer["v"], maxf(drive_px * want_ratio - drive_px, Feel.BIG_CANVAS.x / Feel.SIDE_PASS_STAY)),
 			"위 회사 트럭이 뒤에서 와서 지나쳐야 함: %s (우리 배수 %.2f)" % [side.passer, side.mult])
 	side.passer["x"] = 200.0
 	await _frames(2)
 	var logo_path: String = Logos.path(Logos.rival("suburb", k, s.logo))   # v11 U55 그 장 순서표 (내 로고 뺌)
 	_check(side.logos_shown.any(func(l): return l[2] == logo_path), "그 회사 로고 %s가 안 그려짐 %s" % [logo_path, side.logos_shown])
 	# 강화 성공 글 → 길 라이벌과 거리가 더 좁혀짐
+	side._ours = side.mult   # v11 U84 라이벌은 우리가 서면 같이 섬 → 달리는 중에 잼
+	side.look = "drive"
 	var v0: float = side.passer_speed("rival_truck")
 	town.pend_hook(0, th - 2, th - 1)
 	town._show_hook()
@@ -535,14 +538,16 @@ func _rivals() -> void:
 	await _frames(2)
 	var rk1 := Company.rank(b, s)
 	var passed: String = tr(names[n - rk1])
-	_check(rk1 == rk0 - 1 and side.overtake.get("name", "") == passed and side.overtake.get("rank", 0) == rk1, "순위 %d → %d, 넘은 회사 %s (기대 '%s')" % [rk0, rk1, side.overtake, passed])
+	_check(rk1 == rk0 - 1 and side.overtake.get("name", "") == passed and side.overtake.get("rank", 0) == rk1
+			and is_equal_approx(float(side.overtake.get("ratio", -1.0)), clampf(sales[n - rk1] / Company.hourly_sales(b, s), Feel.SIDE_RIVAL_RATIO.x, Feel.SIDE_RIVAL_RATIO.y)),
+			"순위 %d → %d, 넘은 회사 %s (기대 '%s', 비율 = 그 회사 매출 ÷ 내 매출)" % [rk0, rk1, side.overtake, passed])
 	var p0: int = town.passes_shown.size()
 	var tk0 = s.truck(0)   # v11 U81 준비: 짐 싣기가 끝나 달리는 중 (서 있으면 넘은 회사 트럭도 섬)
 	while Trip.phase(b, s, 0) == "load" and tk0.lap_clock < Trip.lap_seconds(b, s, 0):
 		tk0.lap_clock += 0.25
 	Engine.time_scale = 1.0   # 옆 화면 차는 진짜 초로 움직임
 	var t0 := Time.get_ticks_msec()
-	while town.passes_shown.size() == p0 and Time.get_ticks_msec() - t0 < 30000:   # v11 U81 넘은 회사도 땅보다 빨리 뒤로 안 감 (×1이면 화면 −¾ 땅 빠르기)
+	while town.passes_shown.size() == p0 and Time.get_ticks_msec() - t0 < 30000:   # v11 U81 넘은 회사도 땅보다 빨리 뒤로 안 감 (U84 차이 ≥ 화면 너비 ÷ SIDE_PASS_STAY)
 		await process_frame
 	var kicked: bool = side.kick_left > 0.0
 	var want := "%s 추월! %d위" % [passed, rk1]

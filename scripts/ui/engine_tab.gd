@@ -128,7 +128,7 @@ func _ready() -> void:
 	_title_row.move_child(_title_next, 1)
 	help_button = _button(_title_row, "?")   # v11 U82
 	help_button.pressed.connect(func(): help_pressed.emit())
-	_speed_row = HFlowContainer.new()
+	_speed_row = HFlowContainer.new()   # v11 U84 덧 판에 남김 (단계 줄 바로 아래, U82에서 [?]로 뺐다가 되돌림)
 	e.add_child(_speed_row)
 	_speed = _label(_speed_row, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
 	_speed_next = _label(_speed_row, Feel.PANEL_TITLE_SIZE, Feel.COLOR_SETTING_GAIN_BETTER)
@@ -170,11 +170,11 @@ func _ready() -> void:
 	for btn in [_enhance_button, premium_button, to_car_button]:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stats = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
-	_more = VBoxContainer.new()   # v11 U82 판에서 뺀 줄들 (숨김. [?] 창이 읽음): 속도·시간당 %·명장·시간당·배수·실패/퍼짐 세부·퍼짐 뒤·원래 값·시도 수·누른 횟수
+	_more = VBoxContainer.new()   # v11 U82 판에서 뺀 줄들 (숨김. [?] 창이 읽음): 시간당 %·명장·시간당·배수·실패/퍼짐 세부·퍼짐 뒤·원래 값·시도 수·누른 횟수
 	_more.visible = false
 	e.add_child(_more)
 	_chances_all = _label(_more, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
-	for c: Control in [_speed_row, _gain, _master_line, _income, times_label, _danger_note, _cost_was, _tries, _stats]:
+	for c: Control in [_gain, _master_line, _income, times_label, _danger_note, _cost_was, _tries, _stats]:
 		c.reparent(_more)
 	_more.move_child(_chances_all, _more.get_child_count() - 1)
 	_more.move_child(_stats, _more.get_child_count() - 1)
