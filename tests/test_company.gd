@@ -71,13 +71,13 @@ func test_json_matches_spec() -> void:
 	check_eq(b.helper_prices, PackedInt64Array([350000000, 600000000, 900000000, 1300000000]), "보조 트럭 3.5억·6억·9억·13억 (v11 C9 안 D: 2장 1대, 3장 4대까지)")
 	check_eq(b.chapters.map(func(c): return [c["id"], c["stage"], c["route"], c["helpers"], c["rivals"].size()]),
 			[["rural", 0, "town", 0, 10], ["suburb", 1, "city", 1, 5], ["downtown", 2, "downtown", 4, 8]], "장 3개 (v11 C9 안 D, v11 C34 시골 라이벌 10곳)")
-	check_eq(b.chapters[0]["rivals"], PackedFloat64Array([1940000, 2750000, 3060000, 3260000, 3470000, 3720000, 4050000, 4430000, 4660000, 5610000]),
-			"시골 라이벌 10곳 (v11 C34: A 켜 둔 1.5~17.5시간 매출에 맞춤, v11 C36 순위 보상만큼 × 1.06, v11 C39 구간 보너스만큼 × 1.14: 1위 = 561만)")
+	check_eq(b.chapters[0]["rivals"], PackedFloat64Array([2520000, 3580000, 3980000, 4240000, 4510000, 4840000, 5260000, 5760000, 6060000, 7290000]),
+			"시골 라이벌 10곳 (v11 C34: A 켜 둔 1.5~17.5시간 매출에 맞춤, v11 C36 순위 보상만큼 × 1.06, v11 C39 구간 보너스만큼 × 1.14, v11 C44 출력이 한 바퀴 전체에 × 1.3: 1위 = 729만)")
 	check_eq(b.chapters[0]["rival_names"], PackedStringArray(range(10).map(func(k): return "RIVAL_%d" % k)), "시골 라이벌 이름 = 게시판 RIVAL_0~9")
-	check_eq(b.chapters[1]["rivals"], PackedFloat64Array([27120000, 36540000, 43750000, 51480000, 60340000]),
-			"주택가 라이벌 5곳 (v11 C34: 0.54 값 × 0.95, v11 C39 × 1.11, 만 원 단위)")
-	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([87730000, 99010000, 110290000, 121570000, 132840000, 142890000, 151660000, 160430000]),
-			"도시 라이벌 8곳 (v11 C34: 0.54 값 × 0.98, v11 C36 × 1.05, v11 C39 × 1.16, 만 원 단위)")
+	check_eq(b.chapters[1]["rivals"], PackedFloat64Array([56950000, 76730000, 91880000, 108110000, 126710000]),
+			"주택가 라이벌 5곳 (v11 C34: 0.54 값 × 0.95, v11 C39 × 1.11, v11 C44 × 2.1, 만 원 단위)")
+	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([214940000, 242570000, 270210000, 297850000, 325460000, 350080000, 371570000, 393050000]),
+			"도시 라이벌 8곳 (v11 C34: 0.54 값 × 0.98, v11 C36 × 1.05, v11 C39 × 1.16, v11 C44 × 2.45, 만 원 단위)")
 	check_eq([b.chapters[0]["rival_trucks"], b.chapters[1]["rival_trucks"], b.chapters[2]["rival_trucks"]],
 			[PackedInt64Array([1, 1, 1, 1, 1, 1, 1, 1, 2, 2]), PackedInt64Array([1, 1, 1, 2, 2]), PackedInt64Array([1, 2, 2, 2, 3, 3, 4, 4])], "라이벌 트럭 수")
 	check_eq(b.routes["downtown"]["price_mult"], 1.5, "도시 노선 단가 ×1.5 (주택가 ×1.2)")
@@ -247,6 +247,7 @@ func test_solo_no_tax() -> void:
 func test_agency_my_truck_tax() -> void:
 	var s := _game([18], true)
 	s.rush_left = 20   # 급송 ×2 배송도 섞음
+	s.weekly_done = true   # v11 C44 출력이 싣기·정차에도 들어 20시간이면 주간 목표(6만 건)를 넘어 보상 돈이 섞여서
 	check_eq(Company.tax_rate(b, s), 0.03, "대리점 세율")
 	var ev := _run(s, 0, 20, _rng(5))
 	var gross := 0

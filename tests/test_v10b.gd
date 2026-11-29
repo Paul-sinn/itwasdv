@@ -9,14 +9,14 @@ const Quest = preload("res://scripts/core/quest.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 
-var b: Balance = Balance.from_dict(no_tiers(real_balance_dict()))   # v11 C39 손 계산에 엔진 구간 적재(+N건)가 안 섞이게 (구간은 test_tier.gd)
+var b: Balance = Balance.from_dict(hand_calc(real_balance_dict()))   # v11 C39 손 계산에 엔진 구간 적재(+N건)가 안 섞이게 (구간은 test_tier.gd)
 ## 돌발 상황이 늘 걸림 (펑크 60초 + 졸음 40초)
 var b1: Balance = _with(func(d):
 	d["routes"]["long"]["incidents"] = { "flat": { "chance": 1.0, "seconds": 60 }, "drowsy": { "chance": 1.0, "seconds": 40 } })
 
 
 func _with(change: Callable) -> Balance:
-	var d := no_tiers(real_balance_dict())
+	var d := hand_calc(real_balance_dict())
 	change.call(d)
 	var bal: Balance = Balance.from_dict(d)
 	assert(bal.is_ok(), ", ".join(bal.errors))

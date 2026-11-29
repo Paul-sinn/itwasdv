@@ -31,6 +31,8 @@
 ##   정차가 끝날 때(+ 정차) 한꺼번에 배송. 건수로 세는 것(돈·경험치·주간·급송·스페어·퀘스트)은 상자 1개 = 1건. 동네·시내는 1개·1배라 예전과 같음
 ## v11 C14 상하차: 능력치 상하차 + 큐브 상하차 속도 합(사이드 스텝 줄 + 잡옵 방향제)을 더함 (unload_cut). 합이 trip.unload_zero_at(80%) 이상이면
 ##   싣기·정차 0초 (unload_zero), 아래면 × (1 − 합). 큐브는 모든 트럭, 능력치는 내 트럭만. 물류센터 "분류 속도"는 따로 곱함
+## v11 C44 엔진 출력이 한 바퀴 전체에: 싣기·정차 초 × (base_power ÷ 그 단계 출력)^trip.power_on_unload (_power_cut, json 1 = 반비례, 0 = 옛 규칙).
+##   상하차 줄임은 그 위에 따로 곱함. 이동 속도 %·오버부스트는 지금처럼 달리기만
 ## v8a 물류센터 업그레이드 (upgrade.gd, 모든 트럭, 대리점 뒤에도): 단가 × (1 + 배송 구역), 싣는 시간 × (1 − 분류 속도),
 ##   기본 적재량 + 기본 적재함 (적재량 %·노선 stops_mult는 그 위에). 레벨 0이거나 묶음이 없으면 그대로
 ## v9c 노선 옵션: 단가 × (1 + 그 노선 운임 줄 합 + 전체 운임: 주택가 city_fare, 도시 downtown_fare (v11 C13), 동네·장거리 0). 연속 배송(chain, 시내 바퀴만): 바퀴 출발 때
@@ -488,14 +490,22 @@ static func _chained(t: TruckState, k: int) -> bool:
 	return k <= t.lap_chain.size() and t.lap_chain[k - 1] == 1
 
 
-## 트럭 i가 물류센터에서 싣는 초 = load_seconds × 노선 stops_mult × 상하차 남는 몫 × (1 − 분류 속도)
-static func _load(b: Balance, s: GameState, i: int) -> float:
-	return b.load_seconds * _route(b, s, i)["stops_mult"] * unload_left(b, s, i) * (1.0 - Upgrade.value(b, s, "sort"))
+## 트럭 i가 물류센터에서 싣는 초 = load_seconds × 노선 stops_mult × 상하차 남는 몫 × (1 − 분류 속도) × 출력 몫 (v11 C44).
+## star = 미리 보기 단계 (−1이면 그 트럭 지금 단계)
+static func _load(b: Balance, s: GameState, i: int, star := -1) -> float:
+	return b.load_seconds * _route(b, s, i)["stops_mult"] * unload_left(b, s, i) * (1.0 - Upgrade.value(b, s, "sort")) * _power_cut(b, s, i, star)
 
 
-## 트럭 i가 한 곳에 서는 초 = stop_seconds × 노선 stop_time_mult (장거리 2배, v9b) × 상하차 남는 몫
-static func _stop(b: Balance, s: GameState, i: int) -> float:
-	return b.stop_seconds * _route(b, s, i)["stop_time_mult"] * unload_left(b, s, i)
+## 트럭 i가 한 곳에 서는 초 = stop_seconds × 노선 stop_time_mult (장거리 2배, v9b) × 상하차 남는 몫 × 출력 몫 (v11 C44)
+static func _stop(b: Balance, s: GameState, i: int, star := -1) -> float:
+	return b.stop_seconds * _route(b, s, i)["stop_time_mult"] * unload_left(b, s, i) * _power_cut(b, s, i, star)
+
+
+## v11 C44 싣기·정차에 드는 출력 몫 = (base_power ÷ 단계 star 출력)^power_on_unload (+0이면 1, 0이면 옛 규칙 1). star −1 = 지금 단계
+static func _power_cut(b: Balance, s: GameState, i: int, star := -1) -> float:
+	if b.power_on_unload == 0.0:
+		return 1.0
+	return pow(float(b.base_power) / power(b, star if star >= 0 else s.truck(i).star), b.power_on_unload)
 
 
 ## v11 C14 트럭 i의 상하차 줄임 합계 0~1 = 능력치 상하차 + 큐브 상하차 속도 합 (사이드 스텝 줄 + 잡옵 방향제, Setting.total)
@@ -739,7 +749,7 @@ static func _avg_lap_at(b: Balance, s: GameState, i: int, star: int) -> float:
 	var t := s.truck(i)
 	var p := overboost_chance(b, t)
 	var drive := _drive_at(b, s, i, star, false) * (1.0 - p) + _drive_at(b, s, i, star, true) * p
-	return _lap_from_drive(_load(b, s, i), _avg_stops(b, s, i), drive, _stop(b, s, i)) + _avg_delay(b, s, i)
+	return _lap_from_drive(_load(b, s, i, star), _avg_stops(b, s, i), drive, _stop(b, s, i, star)) + _avg_delay(b, s, i)
 
 
 ## 평균 서는 곳 = 실은 건수(floor / ceil, 소수점 확률 _roll_cargo)마다 _places의 기대값. 1개씩이고 연속 배송이 없으면 평균 적재량 그대로

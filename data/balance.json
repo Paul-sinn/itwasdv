@@ -1,5 +1,5 @@
 {
-  "version": "0.58",
+  "version": "0.59",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -11,7 +11,8 @@
     "tip_base_chance": 0.02,
     "tip_rate": 1.0,
     "fuel_every_laps": 3,
-    "unload_zero_at": 0.8
+    "unload_zero_at": 0.8,
+    "power_on_unload": 1
   },
   "engine": {
     "max_star": 30,
@@ -172,14 +173,14 @@
     "helper_prices": [350000000, 600000000, 900000000, 1300000000],
     "city_xp_per_parcel": 15,
     "chapters": [
-      { "id": "rural", "stage": "solo", "route": "town", "helpers": 0, "rivals": [1940000, 2750000, 3060000, 3260000, 3470000, 3720000, 4050000, 4430000, 4660000, 5610000],
+      { "id": "rural", "stage": "solo", "route": "town", "helpers": 0, "rivals": [2520000, 3580000, 3980000, 4240000, 4510000, 4840000, 5260000, 5760000, 6060000, 7290000],
         "rival_trucks": [1, 1, 1, 1, 1, 1, 1, 1, 2, 2],
         "rival_names": ["RIVAL_0", "RIVAL_1", "RIVAL_2", "RIVAL_3", "RIVAL_4", "RIVAL_5", "RIVAL_6", "RIVAL_7", "RIVAL_8", "RIVAL_9"] },
       { "id": "suburb", "stage": "agency", "route": "city", "helpers": 1,
-        "rivals": [27120000, 36540000, 43750000, 51480000, 60340000], "rival_trucks": [1, 1, 1, 2, 2],
+        "rivals": [56950000, 76730000, 91880000, 108110000, 126710000], "rival_trucks": [1, 1, 1, 2, 2],
         "rival_names": ["RIVAL_SUBURB_0", "RIVAL_SUBURB_1", "RIVAL_SUBURB_2", "RIVAL_SUBURB_3", "RIVAL_SUBURB_4"] },
       { "id": "downtown", "stage": "regional", "route": "downtown", "helpers": 4,
-        "rivals": [87730000, 99010000, 110290000, 121570000, 132840000, 142890000, 151660000, 160430000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
+        "rivals": [214940000, 242570000, 270210000, 297850000, 325460000, 350080000, 371570000, 393050000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
         "rival_names": ["RIVAL_DOWNTOWN_0", "RIVAL_DOWNTOWN_1", "RIVAL_DOWNTOWN_2", "RIVAL_DOWNTOWN_3", "RIVAL_DOWNTOWN_4", "RIVAL_DOWNTOWN_5",
           "RIVAL_DOWNTOWN_6", "RIVAL_DOWNTOWN_7"] }
     ],

@@ -279,6 +279,7 @@ class Bal:
         self.tip_base = float(trip["tip_base_chance"])
         self.tip_rate = float(trip["tip_rate"])
         self.unload_zero_at = float(trip["unload_zero_at"])   # v11 C14 상하차 줄임 합이 이 이상이면 싣기·정차 0초
+        self.power_on_unload = float(trip.get("power_on_unload", 0.0))   # v11 C44 싣기·정차 × (처음 출력 ÷ 출력)^이것 (0 = 옛 규칙)
         # --- v6b: 대형·VIP, 급송, 주간 목표, 명장 ---
         sp = d["special"]
         self.special = {k: (int(sp[k]["unlock_star"]), float(sp[k]["pay_mult"]), float(sp[k]["share"])) for k in ("large", "vip")}
@@ -607,12 +608,13 @@ class Bal:
 
     def lap_seconds(self, star, tot, boosted=False, ab=None):
         """한 바퀴 초 (싣기·정차 둘 다 상하차 반영: Trip._load·_stop, 정차는 평균 서는 곳 = stops). 걸린 바퀴는 달리는 초 ÷ overboost_mult.
-        싣기 × (1 − 분류 속도 업그레이드)"""
+        싣기 × (1 − 분류 속도 업그레이드). v11 C44 싣기·정차 × (처음 출력 ÷ 그 단계 출력)^power_on_unload (Trip._power_cut)"""
         drive = self.road / self.speed(star, tot)
         if boosted:
             drive /= self.ob_mult + tot.get("full_boost", 0.0)   # v11 C13 풀부스트
-        return (self.load * self.unload_left(tot, ab) * (1.0 - self.up["sort"]) + drive
-                + self.stops(tot) * self.stop_seconds(ab, tot)) + self.avg_delay(tot)
+        k = (self.base_power / self.power(star)) ** self.power_on_unload if self.power_on_unload else 1.0
+        return ((self.load * self.unload_left(tot, ab) * (1.0 - self.up["sort"]) + self.stops(tot) * self.stop_seconds(ab, tot)) * k
+                + drive + self.avg_delay(tot))
 
     def load_share(self, star, tot, ab=None):
         """v11 C7 짐 싣기를 쿨타임마다 다 채우는 유저: 켜 둔 동안 내 트럭 배송이 느는 몫 = min(laps × 평균 한 바퀴 ÷ 쿨타임, 1) × 최대 보너스"""
@@ -3000,9 +3002,26 @@ class PersonaPlayer(Player):
 
     def _enhance(self, day):
         t = self._enhance_target()
-        if self._cfg("payback") and t is not None and t.star >= 18 and self._helper_next() is not None:
-            return   # 보조 트럭 값을 모음 (본전 짧은 것부터)
+        nxt = self._helper_next() if self._cfg("payback") and t is not None and t.star >= 18 else None
+        if nxt is not None and self._helper_payback(nxt[1]) <= self._press_payback(t):
+            return   # 보조 트럭 값을 모음 (본전 짧은 것부터. v11 C44 전에는 +18부터 늘 모음 → 엔진이 센 C44 규칙에서 손해)
         super()._enhance(day)
+
+    def _helper_payback(self, price):
+        """v11 C44 D: 보조 트럭 본전 시간 = (값 + +0 → +18 기대 강화비) ÷ +18 세팅 없는 보조 트럭 시간당 내 돈"""
+        b = self.base()
+        climb = sum(b.cost[s] / b.success[s] for s in range(18))   # +18 아래는 퍼짐 0
+        return (price + climb) / b.hourly(18, b.tier_fx(18), None, (True, self.stage))
+
+    def _press_payback(self, t):
+        """v11 C44 D: 트럭 t 강화 한 단계 본전 시간 = 기대 비용 (1번 값 ÷ 성공) ÷ 성공하면 느는 시간당 내 돈 (퍼짐 손해는 뺌)"""
+        b = self.bt(t)
+        if t.star >= b.max_star:
+            return math.inf
+        cut, ab = (t.helper, self.stage), self._ab_of(t)
+        up = {**{k: v for k, v in t.tot.items() if not k.startswith("tier_")}, **b.tier_fx(max(t.top, t.star + 1))}
+        gain = b.hourly(t.star + 1, up, ab, cut) - b.hourly(t.star, t.tot, ab, cut)
+        return b.cost_now(t.star, cut=t.tot.get("tier_cut", 0.0)) / b.success[t.star] / gain if gain > 0 else math.inf
 
 
 def run_persona(b, key, n, seed, after_end=False):

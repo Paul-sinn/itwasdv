@@ -29,7 +29,7 @@ func _pinned_balance() -> Balance:
 
 
 func _pinned_dict() -> Dictionary:
-	var d := no_tiers(no_box(real_balance_dict()))   # v11 C18 상자 돈이 안 섞이게, v11 C39 구간 적재도
+	var d := hand_calc(no_box(real_balance_dict()))   # v11 C18 상자 돈이 안 섞이게, v11 C39 구간 적재도
 	d["setting"]["options"]["cargo"]["values"] = [0.05, 0.08, 0.12, 0.2, 0.3]
 	d["setting"]["options"]["fuel_cut"]["values"] = [0.1, 0.2, 0.3, 0.45, 0.6]
 	d["weekly"]["reward_hours"] = 0
@@ -120,6 +120,41 @@ func test_lap_numbers_match_formula() -> void:
 	check_eq(Trip.power(b, 30), 775, "+30 출력 = 100 + 675")
 
 
+## v11 C44 엔진 출력이 한 바퀴 전체에 (진짜 json trip.power_on_unload = 1): 싣기·정차 초 × (100 ÷ 출력), 달리기는 예전처럼 ÷ 출력 →
+## 동네 한 바퀴 = 140초 × 100 ÷ 출력. 상하차 줄임은 그 위에, 오버부스트는 달리기만, 미리 보기는 그 단계 출력, 0이면 옛 규칙 (b), json 검사
+func test_power_on_unload() -> void:
+	check_eq(Balance.load_file().power_on_unload, 1.0, "진짜 json = 1 (반비례)")
+	var d := _pinned_dict()
+	d["trip"]["power_on_unload"] = 1
+	var bp: Balance = Balance.from_dict(d)
+	for star in STARS:
+		var s := _game(star)
+		var k := 100.0 / Trip.power(bp, star)
+		check_near(Trip.lap_seconds(bp, s, 0), 140.0 * k, 1e-9, "+%d 한 바퀴 = (싣기 10 + 정차 20 × 0.5 + 달리기 12000칸) × 100/출력" % star)
+		check_near(Trip.hourly_income(bp, s, 0), Trip.hourly_income(b, s, 0) * Trip.lap_seconds(b, s, 0) / (140.0 * k), 1e-6, "+%d 시간당 = 옛 규칙 × 옛 바퀴 ÷ 새 바퀴" % star)
+	var s := _game(10)
+	check_near(Trip.lap_seconds(b, s, 0), 100.0, 1e-9, "0이면 옛 규칙: +10 = 싣기 10 + 80 + 정차 10")
+	s.abilities["unload"] = 30
+	check_near(Trip.lap_seconds(bp, s, 0), 20.0 * 0.7 * 100.0 / 150.0 + 80.0, 1e-9, "+10 상하차 30%: 싣기·정차 × 0.7 × 100/150 + 달리기 80")
+	s.truck(0).boost_lap = true
+	check_near(Trip.lap_seconds(bp, s, 0), 20.0 * 0.7 * 100.0 / 150.0 + 80.0 / Trip.boost_mult(bp, s.truck(0)), 1e-9, "오버부스트는 달리기만")
+	s.truck(0).boost_lap = false
+	check_near(Trip.hourly_income_at(bp, s, 0, 11), Trip.hourly_income(bp, _with_unload(_game(11), 30), 0), 1e-9, "미리 보기 +11 = 진짜 +11 (싣기·정차도 +11 출력으로)")
+	check_eq(s.truck(0).star, 10, "미리 보기가 단계를 안 바꿈")
+	var bad := _pinned_dict()
+	bad["trip"]["power_on_unload"] = -1
+	check(" ".join(Balance.from_dict(bad).errors).contains("power_on_unload"), "음수 막음")
+	var none := _pinned_dict()
+	none["trip"].erase("power_on_unload")
+	var bnone: Balance = Balance.from_dict(none)
+	check_eq([bnone.is_ok(), bnone.power_on_unload], [true, 0.0], "칸이 없으면 0 = 옛 규칙")
+
+
+func _with_unload(s: GameState, points: int) -> GameState:
+	s.abilities["unload"] = points
+	return s
+
+
 ## 단계만 바꿔 본 시간당 수입 ("성공하면 시간당")
 func test_hourly_income_at() -> void:
 	var t := _game(10).truck(0)
@@ -192,7 +227,7 @@ func test_house_times_in_one_lap() -> void:
 
 ## 지시서 C1 ④: 스페어 드랍 seed 고정 10만 건, 확률 0.05로 바꾼 balance로 1%p 안쪽
 func test_spare_drop_rate() -> void:
-	var d := no_tiers(real_balance_dict())
+	var d := hand_calc(real_balance_dict())
 	d["engine"]["spare_drop_chance"] = 0.05
 	var b5: Balance = Balance.from_dict(d)
 	check(b5.is_ok(), "확률 0.05 balance가 막힘")
@@ -467,13 +502,13 @@ func test_setting_engine_guard() -> void:
 	check_near(c["fail"], 1.0 - 0.18 - 0.04 * 0.7, 1e-12, "줄어든 만큼 실패")
 	note("+20 엔진 보호 30%%: 성공 %.4f / 실패 %.4f / 퍼짐 %.4f" % [c["success"], c["fail"], c["destroy"]])
 	# 상한 0.3: 수치를 키운 balance에서 합이 0.6이어도 × 0.7
-	var d := no_tiers(real_balance_dict())
+	var d := hand_calc(real_balance_dict())
 	d["setting"]["options"]["engine_guard"]["values"] = [0, 0, 0.04, 0.06, 0.2]
 	var b2: Balance = Balance.from_dict(d)
 	check(b2.is_ok(), "엔진 보호 0.2 balance가 막힘: %s" % ", ".join(b2.errors))
 	check_near(Enhance.chances_for(b2, _st(t), 0)["destroy"], 0.04 * 0.7, 1e-12, "합 60%여도 상한 30%")
 	# try_enhance도 이 확률로 굴림: 보호 100%면 1000번 눌러도 안 퍼짐
-	var d3 := no_tiers(real_balance_dict())
+	var d3 := hand_calc(real_balance_dict())
 	d3["setting"]["engine_guard_cap"] = 1.0
 	d3["setting"]["options"]["engine_guard"]["values"] = [0, 0, 0.04, 0.06, 0.34]
 	var b3: Balance = Balance.from_dict(d3)
