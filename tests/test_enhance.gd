@@ -259,9 +259,9 @@ func _game(star: int, money: int) -> GameState:
 func test_preview() -> void:
 	var s := _game(0, 0)
 	var p := Enhance.preview(s, b, 0)
-	var lap := func(power: float) -> float: return 10.0 + 12000.0 / power + 20.0 * 0.5
+	var lap := func(power: float) -> float: return (10.0 + 20.0 * 0.5) * 100.0 / power + 12000.0 / power   # v11 C44 싣기·정차도 × 100/출력
 	check_eq([p["mult_now"], p["mult_next"]], [1.0, 1.05], "+0 → ×1.00 / ×1.05 (출력 100 → 105)")
-	check_near(p["income_gain"], lap.call(100.0) / lap.call(105.0) - 1.0, 1e-9, "+0 시간당 +%.2f%% (140초 → 134.29초)" % (p["income_gain"] * 100.0))
+	check_near(p["income_gain"], lap.call(100.0) / lap.call(105.0) - 1.0, 1e-9, "+0 시간당 +%.2f%% (140초 → 133.33초, 한 바퀴 전체가 출력에 반비례)" % (p["income_gain"] * 100.0))
 	check_eq(p["mult_now"], Trip.speed_mult(b, s, 0), "운전 화면 배수와 같은 값")
 	for c in [[9, 1.45, 1.50], [10, 1.50, 1.60]]:   # +10부터 한 단계 +10 (power_gain 5 → 10)
 		s.truck(0).star = c[0]

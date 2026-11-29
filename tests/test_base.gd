@@ -61,6 +61,13 @@ func no_tiers(d: Dictionary) -> Dictionary:
 	return d
 
 
+## v11 C44 손 계산 json: 구간 덤 없음 (no_tiers) + 출력이 싣기·정차에 안 드는 옛 규칙 (trip.power_on_unload 0).
+## 새 규칙 손 계산은 test_trip test_power_on_unload
+func hand_calc(d: Dictionary) -> Dictionary:
+	d["trip"]["power_on_unload"] = 0
+	return no_tiers(d)
+
+
 ## v11 C9: 시험 json d의 장 k(기본 [1] = 2장 주택가) 라이벌을 rivals로 (트럭 1대씩, 이름 키 RIVAL_<번호>)
 func set_rivals(d: Dictionary, rivals: Array, k := 1) -> void:
 	var ch: Dictionary = d["company"]["chapters"][k]

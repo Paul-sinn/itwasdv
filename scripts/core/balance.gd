@@ -60,6 +60,7 @@ var tip_base_chance: float      ## 배송 1건마다 팁이 나올 기본 확률
 var tip_rate: float             ## 팁 = (협상이 적용된) 단가 × tip_rate. 기름값·정비비 안 뗌
 var fuel_every_laps: int       ## 주유: 내 트럭이 이 바퀴 수를 끝낼 때마다 쌓인 기름값(GameState.fuel_due)을 한꺼번에 냄 (v11 C4)
 var unload_zero_at: float      ## v11 C14 상하차 줄임 합(능력치 + 큐브 + 잡옵)이 이 이상이면 싣기·정차 0초 (Trip.unload_zero)
+var power_on_unload: float = 0.0   ## v11 C44 싣기·정차 초 × (base_power ÷ 지금 출력)^이것. 없거나 0 = 옛 규칙 (출력은 달리기만)
 
 # --- engine ---
 var max_star: int               ## 최대 강화 단계
@@ -292,6 +293,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.tip_rate = float(trip["tip_rate"])
 	b.fuel_every_laps = int(trip["fuel_every_laps"])
 	b.unload_zero_at = float(trip["unload_zero_at"])
+	b.power_on_unload = float(trip.get("power_on_unload", 0.0))   # v11 C44 (없으면 0)
 	b.max_star = int(engine["max_star"])
 	b.base_power = int(engine["base_power"])
 	b.power_gain = PackedInt64Array(engine["power_gain"])
@@ -530,6 +532,8 @@ static func validate(d: Dictionary) -> PackedStringArray:
 	_check_number(trip, "trip", "tip_rate", errs, "0 이상이어야 함", func(v): return v >= 0.0)
 	_check_number(trip, "trip", "fuel_every_laps", errs, "1 이상의 정수여야 함", whole_pos)
 	_check_number(trip, "trip", "unload_zero_at", errs, "0보다 크고 1 이하여야 함", func(v): return v > 0.0 and v <= 1.0)
+	if trip.has("power_on_unload"):   # v11 C44 (없어도 됨 = 0)
+		_check_number(trip, "trip", "power_on_unload", errs, "0 이상이어야 함", func(v): return v >= 0.0)
 	_validate_abilities(abilities, float(trip["tip_base_chance"]) if tip_ok else 0.0, errs)
 
 	# --- offline ---
