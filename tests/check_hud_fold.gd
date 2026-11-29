@@ -116,13 +116,13 @@ func _size() -> void:
 	var mult := _fs(t._mult_label)
 	var hourly := _fs(t._hourly_label)
 	var k: float = t.text_scale
-	_check(star > mult and mult > hourly and hourly == roundi(Feel.QUEST_FONT_SIZE * k) and _fs(t._speed_label) <= hourly
+	_check(star > mult and mult >= hourly and hourly == roundi(Feel.HUD_HOURLY_FONT_SIZE * k) and _fs(t._speed_label) <= hourly   # v11 U83 회사 시간당 크게
 			and t.next_line.label.get_theme_font_size("font_size") < roundi(14 * k),
 			"글 크기 +N %d ×배 %d 시간당 %d 속도 %d 다음 강화 %d" % [star, mult, hourly, _fs(t._speed_label), t.next_line.label.get_theme_font_size("font_size")])
-	var inside: bool = [t._hud, t._mult_label, t._hourly_label, t._speed_label, t.next_line, t.fold_button].all(func(c): return c.visible and p.encloses(c.get_global_rect()))
+	var inside: bool = [t._hud, t._mult_label, t._hourly_label, t._speed_label, t.fold_button].all(func(c): return c.visible and p.encloses(c.get_global_rect()))
 	_check(inside and m.canvas_rect.encloses(p), "판 %s 이 글·버튼을 다 감싸지 않음 또는 캔버스 밖" % p)
 	var cost: int = Economy.enhance_cost(m.balance, 0, m.state) + Enhance.insure_fee(m.state, m.balance, 0)
-	_check(t.next_line.label.text == "다음 강화 +0 → +1 · %s" % Fmt.money(cost), "다음 강화 줄 '%s'" % t.next_line.label.text)
+	_check(not t.next_line.visible and t.next_line.label.text == "다음 강화 +0 → +1 · %s" % Fmt.money(cost), "다음 강화 줄은 판에서 빠짐 (v11 U83, 값만 안내용) '%s' 보임 %s" % [t.next_line.label.text, t.next_line.visible])
 	_check(t.fold_button.text == "▲" and not t._fold_mult.visible and t._level_label.visible, "펼친 판: 버튼 '%s' 알약 %s 레벨 %s" % [t.fold_button.text, t._fold_mult.visible, t._level_label.visible])
 	var money := _fs(t._money_label)
 	_check(money == roundi(Feel.HUD_MONEY_FONT_SIZE * k) and Feel.HUD_MONEY_FONT_SIZE == 15 and money > _fs(t._level_label) and money > _fs(t._rank_label) and money < star,
@@ -145,12 +145,11 @@ func _fold() -> void:
 	_check(t.folded and t._fold_k == 1.0 and mid > 0.0 and mid < 1.0, "클릭 뒤 접힘 %s, 끝 값 %.2f, 움직이는 중간 값 %.2f" % [t.folded, t._fold_k, mid])
 	_check(absf(p.size.y - (row.size.y + pad * 2.0)) <= 1.0 and p.size.y < open.size.y * 0.5, "접힌 판 높이 %.0f (첫 줄 %.0f + 여백, 펼침 %.0f)" % [p.size.y, row.size.y, open.size.y])
 	var hidden: bool = [t._mult_label, t._hourly_label, t._speed_label, t.next_line, t._level_label].all(func(c): return not c.is_visible_in_tree())
-	var want := ["+%d" % m.state.truck(0).star, t._mult_label.text]
+	var want := ["+%d" % m.state.truck(0).star, tr("DRIVE_HOURLY_PILL") % Fmt.money(m.company_hourly())]   # v11 U83 알약 = 회사 전체 시간당
 	var got := [t._star_label.text, t._fold_mult.text]
 	var pill_texts: Array = t._hud.get_children().filter(func(c): return c is Label and c.is_visible_in_tree()).map(func(c): return c.text)
-	_check(hidden and t._money_label.is_visible_in_tree() and t._fold_mult.is_visible_in_tree() and got == want and not pill_texts.any(func(x): return x.contains("시간당"))
-			and t._fold_mult.text.begins_with("×") and t.fold_button.text == "▼",
-			"알약: 둘째 줄부터 숨김 %s, 돈 %s, 글 %s (기대 %s, 시간당 없음 %s), 버튼 '%s'" % [hidden, t._money_label.is_visible_in_tree(), got, want, pill_texts, t.fold_button.text])
+	_check(hidden and t._money_label.is_visible_in_tree() and t._fold_mult.is_visible_in_tree() and got == want and t.fold_button.text == "▼",
+			"알약: 둘째 줄부터 숨김 %s, 돈 %s, 글 %s (기대 %s, 알약 글 %s), 버튼 '%s'" % [hidden, t._money_label.is_visible_in_tree(), got, want, pill_texts, t.fold_button.text])
 	_check(p.size.x <= open.size.x + 0.5, "U60 접힌 알약 너비 %.0f > 펼친 판 %.0f (%s)" % [p.size.x, open.size.x, pill_texts])
 	_check(p.encloses(t.fold_button.get_global_rect()) and p.encloses(Rect2(row.position, row.size)), "접힌 판 %s 이 첫 줄 %s·버튼 %s 을 안 감쌈" % [p, row, t.fold_button.get_global_rect()])
 	print("    접힌 판 %s (펼친 판 %s): '%s %s %s'" % [p.size, open.size, t._star_label.text, t._money_label.text, t._fold_mult.text])
@@ -158,7 +157,7 @@ func _fold() -> void:
 	await _click_held(t.fold_button.get_global_rect().get_center())
 	await _real(Feel.HUD_FOLD_SECONDS + 0.1)
 	await _frames(2)
-	_check(not t.folded and t._fold_k == 0.0 and t.next_line.is_visible_in_tree() and _plate().is_equal_approx(open) and t.next_line.modulate.a == 1.0,
+	_check(not t.folded and t._fold_k == 0.0 and not t.next_line.is_visible_in_tree() and _plate().is_equal_approx(open),
 			"다시 펼침: 접힘 %s 값 %.2f 판 %s (처음 %s)" % [t.folded, t._fold_k, _plate(), open])
 	# H 키
 	Walk.key(self, KEY_H)
@@ -221,7 +220,7 @@ func _saved() -> void:
 	Prefs.reset()
 	await _real(Feel.HUD_FOLD_SECONDS + 0.1)
 	await _frames(2)
-	_check(not m.town.folded and m.town._fold_k == 0.0 and m.town.next_line.is_visible_in_tree(), "기본값으로 뒤 안 펼침 (%s %.2f)" % [m.town.folded, m.town._fold_k])
+	_check(not m.town.folded and m.town._fold_k == 0.0 and m.town._hourly_label.is_visible_in_tree(), "기본값으로 뒤 안 펼침 (%s %.2f)" % [m.town.folded, m.town._fold_k])
 	m.town.set_folded(true)
 	await _real(Feel.HUD_FOLD_SECONDS + 0.1)
 
@@ -240,7 +239,7 @@ func _popup() -> void:
 	t._show_tier()
 	await _frames(3)
 	var want_mult := "×%s배" % Power.times_num(m.balance, s, 0)
-	_check(t.folded and t.mult_pop.is_visible_in_tree() and not t.powers_shown.is_empty() and t._fold_mult.text == want_mult and t._fold_mult.text != before,
+	_check(t.folded and t.mult_pop.is_visible_in_tree() and not t.powers_shown.is_empty() and t._fold_mult.text.begins_with("+") and t._fold_mult.text != before,   # v11 U83 알약 = 회사 시간당 (드르륵 중)
 			"접힌 채 팝업 %s (%s), 알약 '%s' (기대 '%s', 전 '%s')" % [t.mult_pop.is_visible_in_tree(), t.powers_shown, t._fold_mult.text, want_mult, before])
 	_check(t.side == null or t.side.aura_tier == Power.tier(5), "구간 색 (트럭 오라) %s" % (t.side.aura_tier if t.side else -1))
 	_check(t.tier_label.is_visible_in_tree() and t.tier_label.text.contains("+5"), "'+5 달성' 글 %s '%s'" % [t.tier_label.is_visible_in_tree(), t.tier_label.text])
@@ -265,9 +264,9 @@ func _guide() -> void:
 	s.money = Economy.enhance_cost(m.balance, 0, s) + Enhance.insure_fee(s, m.balance, 0)
 	await _real(Feel.HUD_FOLD_SECONDS + 0.1)
 	await _frames(3)
-	var nl: Rect2 = t.next_line.get_global_rect()
-	_check(t.force_open and not t.is_folded() and t._fold_k == 0.0 and t.next_line.is_visible_in_tree() and m.guide.visible and m.guide.target == nl,
-			"안내가 줄을 가리킴: 펼침 %s 값 %.2f 줄 %s 말풍선 %s 자리 %s (줄 %s)" % [not t.is_folded(), t._fold_k, t.next_line.is_visible_in_tree(), m.guide.visible, m.guide.target, nl])
+	var nl: Rect2 = m.to_village_button.get_global_rect()   # v11 U83 "다음 강화" 줄이 없어 [마을로 가기]를 가리킴, 판은 접힌 채
+	_check(not t.force_open and t.is_folded() and not t.next_line.is_visible_in_tree() and m.guide.visible and m.guide.target == nl,
+			"안내가 [마을로 가기]를 가리킴: 접힘 %s 줄 %s 말풍선 %s 자리 %s ([마을로 가기] %s)" % [t.is_folded(), t.next_line.is_visible_in_tree(), m.guide.visible, m.guide.target, nl])
 	var cfg := ConfigFile.new()
 	cfg.load(TEST_SETTINGS)
 	_check(t.folded and cfg.get_value("ui", "hud_folded", null) == true, "안내 때 저장값이 바뀜 (%s %s)" % [t.folded, cfg.get_value("ui", "hud_folded", null)])

@@ -66,21 +66,21 @@ func _run() -> void:
 	Engine.time_scale = 0.0   # 배송으로 돈이 바뀌지 않게 (강화 뜸·글자 시간은 진짜 초)
 
 	await _line()
-	_report("① 배수 글자 아래 '다음 강화 +0 → +1 · 비용 중 가진 돈' + 막대 = 돈 / (비용 + 보험료), 기름값 줄은 그 아래, 큰 운전 화면에만")
+	_report("① (v11 U83 줄은 판에서 빠지고 값만: 안 보임, 기름값 줄은 시간당 바로 아래) 배수 글자 아래 '다음 강화 +0 → +1 · 비용 중 가진 돈' + 막대 = 돈 / (비용 + 보험료), 기름값 줄은 그 아래, 큰 운전 화면에만")
 	await _states()
 	_report("② 돈이 차면 '강화 가능!'·금색·깜빡 (움직임 줄이기면 색만), 스페어 없으면 '스페어 필요', 최고 단계면 숨김")
 	await _click_line()
-	_report("③ 줄 사람 클릭 → 정비소 [강화] (처음 사장 설명 → 다음부턴 바로 메뉴 판), [강화]까지 클릭 2번")
+	_report("③ (v11 U83 줄 없음 → 바로 가기 함수) 줄 사람 클릭 → 정비소 [강화] (처음 사장 설명 → 다음부턴 바로 메뉴 판), [강화]까지 클릭 2번")
 	await _unlock()
 	_report("⑦ U41 기름값 줄·레벨 옆 점·[지도]·보관함·전화: 열릴 때만 보임 + 처음 보일 때 톡, 켜자마자 열린 것은 톡 없음")
 	await _guide()
-	_report("⑧ U41 안내: 마을로 가기는 강화 돈이 될 때까지 없음 → 다음 강화 줄을 가리킴, 세팅 단계여도 강화 가능이면 강화 먼저")
+	_report("⑧ U41 안내: 마을로 가기는 강화 돈이 될 때까지 없음 → (v11 U83) 돈이 차면 [마을로 가기]를 가리킴, 세팅 단계여도 강화 가능이면 강화 먼저")
 	await _u42()
-	_report("⑨ U42 줄 → 판이 바로 (잡담 그대로)·[강화]까지 2번·[뒤로] 한 번 → 운전 화면 (마을로 들어오면 마을), '+N' 가장 크게·돈 그다음·어두운 판")
+	_report("⑨ U42 (v11 U83 줄 없음 → 바로 가기 함수) 줄 → 판이 바로 (잡담 그대로)·[강화]까지 2번·[뒤로] 한 번 → 운전 화면 (마을로 들어오면 마을), '+N' 가장 크게·돈 그다음·어두운 판")
 	await _u44()
 	_report("⑩ U44 정비소 안내 말풍선은 [강화] 아래 (비용·시도 줄을 안 가림), 운전 화면 알림 = 어두운 판 0.75·글 14 이상")
 	await _helper()
-	_report("④ 2호차 탭이면 2호차의 다음 강화, 줄 클릭 → 정비소 2호차")
+	_report("④ (v11 U83 줄 없음 → 바로 가기 함수) 2호차 탭이면 2호차의 다음 강화, 줄 클릭 → 정비소 2호차")
 	await _hook()
 	_report("⑤ 성공 → 운전 화면 트럭 위 '+2 → +3'·치고 나감·3초 뒤 사라짐, 두 번 성공 '+3 → +5', 실패 '그대로 +N', 퍼짐 없음, 움직임 줄이기면 글만")
 	await _en()
@@ -114,10 +114,10 @@ func _line() -> void:
 	var hr: Rect2 = m.town._hourly_label.get_global_rect()   # U53 "속도 ×N"은 시간당 줄 오른쪽 → 줄은 그 둘 아래, 왼쪽은 시간당에 맞춤
 	var r: Rect2 = nl.get_global_rect()
 	var fuel: Rect2 = m.town._fuel_label.get_global_rect()
-	_check(nl.is_visible_in_tree() and nl.kind == "money" and nl.label.text == want and is_equal_approx(nl.bar.value, 36000.0 / cost) and nl.cost == cost,
+	_check(not nl.is_visible_in_tree() and nl.kind == "money" and nl.label.text == want and is_equal_approx(nl.bar.value, 36000.0 / cost) and nl.cost == cost,
 			"줄 %s '%s' (기대 '%s') 막대 %.3f (기대 %.3f) 비용 %d (기대 %d)" % [nl.is_visible_in_tree(), nl.label.text, want, nl.bar.value, 36000.0 / cost, nl.cost, cost])
-	_check(r.position.y >= sp.end.y and r.position.y >= hr.end.y and r.position.y - hr.end.y <= 8 and absf(r.position.x - hr.position.x) <= 1 and fuel.position.y >= r.end.y
-			and m.canvas_rect.encloses(r) and nl.bar.get_global_rect().size.x >= Feel.NEXT_MIN_WIDTH,
+	_check(fuel.position.y >= hr.end.y - 1.0 and fuel.position.y >= sp.end.y - 1.0 and fuel.position.y - hr.end.y <= 1.0   # v11 U83 줄이 없어 기름값 줄이 시간당 바로 아래
+			and nl.bar.get_global_rect().size.x >= Feel.NEXT_MIN_WIDTH,
 			"자리: 속도 %s 시간당 %s 줄 %s 막대 %s 기름값 %s" % [sp, hr, r, nl.bar.get_global_rect(), fuel])
 	await Walk.to_village(self, m)
 	_check(not nl.is_visible_in_tree(), "마을에 다음 강화 줄이 보임")
@@ -158,8 +158,11 @@ func _states() -> void:
 			and nl.label.text == "다음 강화 +%d → +%d · 스페어 필요" % [spare_star, spare_star + 1], "스페어 없음: %s '%s'" % [nl.kind, nl.label.text])
 	t.star = m.balance.max_star
 	await _frames(2)
+	await create_timer(Feel.POWER_ROLL_SECONDS + 0.3, true, false, true).timeout   # v11 U83 시간당이 오르면 드르륵 + 톡 (끝난 뒤 자리)
+	await _frames(2)
 	var sp: Rect2 = m.town._speed_label.get_global_rect()
-	_check(not nl.is_visible_in_tree() and absf(m.town._fuel_label.get_global_rect().position.y - sp.end.y) <= 1, "최고 단계: 줄 %s, 기름값 %s 배수 %s" % [
+	var hr2: Rect2 = m.town._hourly_label.get_global_rect()   # v11 U83 시간당이 속도 글보다 커서 기름값 줄은 시간당 아래
+	_check(not nl.is_visible_in_tree() and absf(m.town._fuel_label.get_global_rect().position.y - maxf(sp.end.y, hr2.end.y)) <= 1, "최고 단계: 줄 %s, 기름값 %s 배수 %s" % [
 			nl.is_visible_in_tree(), m.town._fuel_label.get_global_rect(), sp])
 	t.star = 0
 	s.money = _cost(0) * 3
@@ -171,7 +174,7 @@ func _states() -> void:
 func _click_line() -> void:
 	var nl = m.town.next_line
 	var p = m.panel
-	await _click_held(nl.get_global_rect().get_center())
+	m._go_enhance()   # v11 U83 줄이 없어짐 → 정비소 [강화] 바로 가기 (녹화 도우미와 같은 함수)
 	await _frames(3)
 	_check(m.view == m.View.SHOP and p.building == "car_center" and p.current_tab() == "enhance" and p.truck == 0,
 			"줄 클릭 → 화면 %s 가게 %s 탭 %s 트럭 %d" % [m.view, p.building, p.current_tab(), p.truck])
@@ -182,7 +185,7 @@ func _click_line() -> void:
 	await _drive()
 	# 두 번째: 줄 클릭 한 번 → 잡담 없이 [강화] 탭 (메뉴 판이 튀어나오는 중) → [강화] 클릭 = 2번
 	p.show_tab("shop")
-	await _click_held(nl.get_global_rect().get_center())
+	m._go_enhance()   # v11 U83 줄이 없어짐 → 정비소 [강화] 바로 가기 (녹화 도우미와 같은 함수)
 	await _frames(2)
 	if p._open_tween != null and p._open_tween.is_valid():
 		p._open_tween.custom_step(1.0)
@@ -310,14 +313,14 @@ func _guide() -> void:
 	_check(m.guide_step() == "village" and not g.visible, "마을로 가기 단계 돈 모자람: '%s' 말풍선 %s %s" % [m.guide_step(), g.visible, g.target])
 	s.money = _cost(0)
 	await _frames(3)
-	var nl: Rect2 = m.town.next_line.get_global_rect()
-	_check(g.visible and g.step == "enhance" and g.target == nl and g.label.text == "강화할 돈이 모였어요! 눌러서 강화해 보세요", "돈이 참: 단계 '%s' 자리 %s (줄 %s) '%s'" % [g.step, g.target, nl, g.label.text])
+	var nl: Rect2 = m.to_village_button.get_global_rect()   # v11 U83 줄 대신 [마을로 가기]
+	_check(g.visible and g.step == "enhance" and g.target == nl and g.label.text == tr("GUIDE_NEXT"), "돈이 참: 단계 '%s' 자리 %s (줄 %s) '%s'" % [g.step, g.target, nl, g.label.text])
 	# 7: 세팅 단계 + 강화 가능 → 강화가 먼저, 모자라면 세팅 ([마을로 가기])
 	t.star = 1
 	s.setting_rolls = 0
 	s.money = _cost(0)
 	await _frames(3)
-	_check(m.guide_step() == "setting" and g.step == "enhance" and g.target == m.town.next_line.get_global_rect(), "세팅 단계 + 강화 가능: '%s' %s" % [g.step, g.target])
+	_check(m.guide_step() == "setting" and g.step == "enhance" and g.target == m.to_village_button.get_global_rect(), "세팅 단계 + 강화 가능: '%s' %s" % [g.step, g.target])
 	s.money = 0
 	await _frames(3)
 	_check(g.step == "setting" and g.target == m.to_village_button.get_global_rect(), "세팅 단계 돈 없음: '%s' %s" % [g.step, g.target])
@@ -342,7 +345,7 @@ func _u42() -> void:
 			"글 크기 +N %s 돈 %s 배수 %s, 판 %s 감쌈 %s" % [star_h, money_h, speed_h, plate, inside])
 	# 줄 → 판이 바로, 잡담 그대로 → [강화] → [뒤로] 한 번 → 운전 화면
 	var clicks := 0
-	await _click_held(town.next_line.get_global_rect().get_center())
+	m._go_enhance()   # v11 U83 줄이 없어짐 → 정비소 [강화] 바로 가기 (녹화 도우미와 같은 함수)
 	clicks += 1
 	await _frames(2)
 	_check(m.view == m.View.SHOP and p.visible and not p.intro and p._talk_key.begins_with("SHOP_TALK_") and p.current_tab() == "enhance",
@@ -384,7 +387,7 @@ func _u44() -> void:
 	m.guide_village = false
 	s.money = _cost(0) * 3
 	await _drive()
-	await _click_held(town.next_line.get_global_rect().get_center())
+	m._go_enhance()   # v11 U83 줄이 없어짐 → 정비소 [강화] 바로 가기 (녹화 도우미와 같은 함수)
 	await _frames(2)
 	if p._open_tween != null and p._open_tween.is_valid():
 		p._open_tween.custom_step(1.0)
@@ -451,7 +454,7 @@ func _helper() -> void:
 	var want := "다음 강화 +5 → +6 · %s" % Fmt.money(cost)
 	_check(m.town.view_truck == 1 and nl.label.text == want and nl.cost == cost and is_equal_approx(nl.bar.value, minf(1.0, 100000.0 / cost)),
 			"2호차 고르기: 보는 트럭 %d '%s' (기대 '%s')" % [m.town.view_truck, nl.label.text, want])
-	await _click_held(nl.get_global_rect().get_center())
+	m._go_enhance()   # v11 U83 줄이 없어짐 → 정비소 [강화] 바로 가기 (녹화 도우미와 같은 함수)
 	await _frames(3)
 	_check(m.view == m.View.SHOP and m.panel.truck == 1 and m.panel.current_tab() == "enhance", "2호차 줄 클릭 → 가게 트럭 %d 탭 %s" % [m.panel.truck, m.panel.current_tab()])
 	await _drive()
@@ -530,7 +533,7 @@ func _hook() -> void:
 func _enhance(want: int, go := true) -> void:
 	var p = m.panel
 	if go:
-		await _click_held(m.town.next_line.get_global_rect().get_center())
+		m._go_enhance()   # v11 U83 줄이 없어짐 → 정비소 [강화] 바로 가기
 		await _frames(2)
 		if p._open_tween != null and p._open_tween.is_valid():
 			p._open_tween.custom_step(1.0)

@@ -143,6 +143,8 @@ func _text() -> void:
 	_check(t.star == 0 and _x(_power()) == "1.00", "새 게임 +0인데 ×%s" % _x(_power()))   # 처음 상태 = 새 게임
 	t.star = 3
 	await _frames(2)
+	await create_timer(Feel.POWER_ROLL_SECONDS + 0.1, true, false, true).timeout   # v11 U83 시간당이 오르면 드르륵 (벽시계)
+	await _frames(1)
 	var hud := [town._mult_label.text, town._hourly_label.text, town._speed_label.text]
 	var fs := func(l: Label) -> int: return l.get_theme_font_size("font_size")
 	_check(town._mult_label.is_visible_in_tree() and hud[0] == "×%s배" % _x(_power()) and hud[1] == "시간당 +%s" % Fmt.money(_power()) and hud[2].begins_with("속도 ×")
@@ -289,7 +291,9 @@ func _quiet() -> void:
 	var n: int = town.powers_shown.size()
 	await Walk.pick_vehicle(self, m, 1)
 	await _frames(3)
-	_check(town.view_truck == 1 and town._mult_label.text == "×%s배" % _x(_power(1)) and town._hourly_label.text == "시간당 +%s" % Fmt.money(_power(1))
+	await create_timer(Feel.POWER_ROLL_SECONDS + 0.1, true, false, true).timeout   # v11 U83 시간당이 오르면 드르륵 (벽시계)
+	await _frames(1)
+	_check(town.view_truck == 1 and town._mult_label.text == "×%s배" % _x(_power(1)) and town._hourly_label.text == "전체 시간당 +%s" % Fmt.money(_power(0) + _power(1))   # v11 U83 회사 전체
 			and _power(1) != _power(0) and town.powers_shown.size() == n,
 			"2호차 고르기: '%s' '%s' (기대 ×%s배, 내 트럭 ×%s배), 팝업 %s" % [town._mult_label.text, town._hourly_label.text, _x(_power(1)), _x(_power(0)), town.powers_shown.slice(n)])
 	await Walk.pick_vehicle(self, m, 0)

@@ -531,7 +531,11 @@ var _star_label: Label
 var _money_label: Label
 var _level_label: Label
 var _mult_label: Label    ## v11 U49 "×7.7배" = 처음보다 몇 배 (큰 운전 화면 왼쪽 위 "+N" 아래, 보는 트럭. 금색 크게)
-var _hourly_label: Label  ## U49 그 아래 "시간당 +N원" (보는 트럭 Trip.hourly_net)
+var _hourly_label: Label  ## U49 그 아래 "시간당 +N원". v11 U83 = 회사 전체 (모든 트럭 Power.of 합, 크게). 오르면 드르륵 + 톡
+var _all := -1                 ## U83 지금 회사 전체 시간당 (main, −1 = 아직 모름)
+var _all_from := 0             ## U83 드르륵 시작 값
+var _all_at := -100000         ## U83 드르륵 시작 벽시계 (Time.get_ticks_msec)
+var _all_trucks := 1           ## U83 트럭 수 (2대부터 "전체 시간당")
 var _speed_label: Label   ## 속도 배수 "×3.64" / "×24" (보이는 트럭의 Trip.speed_mult. set_drive)
 var _mult := 1.0          ## 보이는 트럭의 진짜 배수 (글자용)
 var _boosting := false    ## 보이는 트럭이 오버부스트 바퀴 (배수 글자 반짝임)
@@ -756,8 +760,9 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	plate.bg_color = Feel.COLOR_HUD_PLATE
 	plate.set_corner_radius_all(int(roundf(Feel.HUD_PLATE_PAD * text_scale)))
 	hud_plate.add_theme_stylebox_override("panel", plate)
-	for l in [_hourly_label, _quest_label, _long_label, _fuel_label, _buff_label]:
+	for l in [_quest_label, _long_label, _fuel_label, _buff_label]:
 		_set_font(l, Feel.QUEST_FONT_SIZE)
+	_set_font(_hourly_label, Feel.HUD_HOURLY_FONT_SIZE)   # v11 U83
 	_set_font(_mult_label, Feel.HUD_MULT_FONT_SIZE)
 	_set_font(_notice, Feel.NOTICE_FONT_SIZE)
 	_set_font(_banner, Feel.SIDE_BANNER_FONT)
@@ -863,7 +868,7 @@ func _apply_visibility() -> void:
 	_buff_label.visible = _buff_on and lines
 	_quest_label.visible = drive
 	_long_label.visible = _long_on and lines
-	next_line.visible = _next_on and lines   # U39
+	next_line.visible = false   # v11 U83 판에서 뺌 (사용자: "다음 강화 빼고 시간당 수익"). 줄 값(kind)은 안내가 "강화 가능"을 알려고 씀
 	_hook_top.visible = _hook_left > 0.0 and (small or drive)   # U40
 	mult_pop.visible = _power_left > 0.0 and not small   # U45 큰 화면 (운전·마을·가게)
 	hourly_pop.visible = mult_pop.visible and hourly_pop.text != ""
@@ -1241,19 +1246,36 @@ func set_hud(money: int, star: int, level: int) -> void:
 	_level_label.text = tr("TOWN_LEVEL") % level
 
 
-## v11 U49 큰 운전 화면 왼쪽 위 "×7.7배" (times = Power.times_num) + 그 아래 "시간당 +N원" (hourly = 보는 트럭 Trip.hourly_net 반올림, main.gd가 매 프레임)
-## U53 접힌 알약도 같은 글 ("×N배", U60 시간당은 펼친 판에만). 바뀔 때만 크기·"속도 ×N" 자리를 다시
-func set_mult(times: String, hourly: int) -> void:
+## v11 U49 큰 운전 화면 왼쪽 위 "×7.7배" (times = Power.times_num, 보는 트럭) + 그 아래 시간당 (main.gd가 매 프레임).
+## v11 U83 시간당 = 회사 전체 all (모든 트럭 Power.of 합 = 탈것 고르기 트럭별 값의 합, 트럭 한 대면 그 트럭 값), 트럭 2대부터 "전체 시간당".
+## 오르면 POWER_ROLL_SECONDS 동안 드르륵 + 톡 (U45·U12 연출, 움직임 줄이기면 바로). 접힌 알약 = 회사 전체 시간당 "+N/시간" (U60 "×N배" 대신)
+func set_mult(times: String, all: int, trucks := 1) -> void:
+	var now := Time.get_ticks_msec()
+	if all != _all:
+		if _all >= 0 and all > _all and not Prefs.get_value("ui/reduce_motion"):
+			_all_from = _shown_all(now)
+			_all_at = now
+			pop(_hourly_label, Feel.POP_PIVOT_LEFT)
+		else:
+			_all_at = -100000
+		_all = all
+	_all_trucks = trucks
 	var mult := tr("DRIVE_MULT") % times
-	var per := tr("DRIVE_HOURLY") % Fmt.money(hourly)
+	var per := tr("DRIVE_HOURLY_ALL" if trucks > 1 else "DRIVE_HOURLY") % Fmt.money(_shown_all(now))
 	if _mult_label.text == mult and _hourly_label.text == per:
 		return
 	_mult_label.text = mult
 	_hourly_label.text = per
-	_fold_mult.text = mult
+	_fold_mult.text = tr("DRIVE_HOURLY_PILL") % Fmt.money(_shown_all(now))   # 알약은 짧게 (U60 펼친 판 너비 이하)
 	_mult_label.reset_size()
 	_hourly_label.reset_size()
 	_place_speed()
+
+
+## v11 U83 지금 보이는 회사 전체 시간당 (드르륵 중이면 앞은 빠르게 끝은 천천히, _power_value와 같은 곡선)
+func _shown_all(now: int) -> int:
+	var k := clampf((now - _all_at) / 1000.0 / Feel.POWER_ROLL_SECONDS, 0.0, 1.0)
+	return roundi(lerpf(float(_all_from), float(_all), 1.0 - pow(1.0 - k, 3.0))) if k < 1.0 else _all
 
 
 ## U53 큰 화면 "속도 ×N"은 시간당 줄 오른쪽 (판 높이를 줄임. 작은 창은 돈 아래 그대로 = layout)
@@ -1366,7 +1388,7 @@ func set_load_buff(laps: int, bonus: float) -> void:
 func _place_left() -> void:
 	var below := _hourly_label.position + Vector2(0, maxf(_hourly_label.get_combined_minimum_size().y, _speed_label.get_combined_minimum_size().y))
 	next_line.position = below + Vector2(0, roundf(Feel.NEXT_GAP * text_scale))
-	if _next_on:
+	if next_line.visible:
 		below = next_line.position + Vector2(0, next_line.size.y + roundf(Feel.NEXT_GAP * text_scale))
 	_fuel_label.position = below
 	_place_buff()

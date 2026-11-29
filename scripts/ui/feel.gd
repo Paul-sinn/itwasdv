@@ -1019,6 +1019,7 @@ const COLOR_HOOK_KEEP := Color(0.80, 0.80, 0.84)           ##   실패(유지) "
 const HUD_STAR_FONT_SIZE := 22                ## U42 큰 화면 왼쪽 위 강화 단계 "+N" (게임의 주인공 숫자, 판에서 가장 크게. U53 판 줄이기 26 → 22)
 const HUD_MONEY_FONT_SIZE := 15               ## U42 그 옆 돈 ("×N배" 다음 크기. U53 15 → 13, v11 U60 달러 글이 짧아 레벨·순위 글과 같아 보여 → 15). 레벨·시간당·접힌 알약 "×N배"는 HUD_FONT_SIZE
 const MULT_TWO_DIGITS_BELOW := 2.0            ## v11 U49 처음보다 배수가 이것 미만이면 소수 두 자리 "×1.04배" (그 위 한 자리, 100배부터 정수)
+const HUD_HOURLY_FONT_SIZE := 16              ## v11 U83 그 아래 회사 전체 시간당 (모든 트럭 합, "×N배"와 같은 크기. 전엔 보는 트럭 시간당이 QUEST_FONT_SIZE)
 const HUD_MULT_FONT_SIZE := 16                ## v11 U49 그 아래 "×7.7배" = 처음보다 몇 배 (금색 COLOR_STAR, "+N" 다음으로 큼. 게임의 주인공 숫자. U53 18 → 16)
 const COLOR_HUD_PLATE := Color(0.05, 0.06, 0.08, 0.45)   ## U42 왼쪽 위 글 뒤 어두운 반투명 판 (구름 위에서도 읽히게)
 const HUD_PLATE_PAD := 3.0                    ##   판 여백·둥근 정도 (U53 4 → 3)
