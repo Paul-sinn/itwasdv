@@ -16,6 +16,7 @@ const DEFAULTS := {
 	"ui/reduce_motion": false,   ## v10d 움직임 줄이기: 켜면 속도 단계 효과·흔들림·번쩍임 끔, 길 흐름 1배 (UI_PLAN 9.2)
 	"ui/guide": true,            ## v11 U19 처음 10분 안내 (끄면 안 가리킴)
 	"ui/fx_short": false,        ## v11 U50 강화 연출 짧게 (계기판 조이기·긴장·결과가 각각 Feel.GAUGE_SHORT초)
+	"ui/truck_fx": true,         ## v11 U77 트럭 이펙트: 끄면 엔진 구간 겹 전부·프로토타입 금빛 꼬리를 안 그림 (구간 색 글자·번쩍·강화 연출은 그대로. 움직임 줄이기와 따로)
 	"ui/hud_folded": false,      ## v11 U53 큰 운전 화면 왼쪽 위 판을 한 줄 알약으로 접어 둠 (판 [▲]/[▼]·H 키, [설정] 줄은 없음)
 	"audio/bgm_on": true,        ## v11 U64 배경음 켜짐 ([설정] 배경음 줄·라디오 켜짐 단추)
 	"audio/bgm_volume": 60,      ## U64 배경음 크기 0~100% (RADIO_VOLUME_STEP 눈금이 아니어도 0~100이면 읽음)
@@ -28,6 +29,7 @@ const CHOICES := {
 	"ui/reduce_motion": [true, false],
 	"ui/guide": [true, false],
 	"ui/fx_short": [true, false],
+	"ui/truck_fx": [true, false],
 	"ui/hud_folded": [true, false],
 	"audio/bgm_on": [true, false],
 }   ## audio/bgm_volume (0~100)·audio/bgm_station (Feel.RADIO_STATIONS)은 is_valid가 따로 봄

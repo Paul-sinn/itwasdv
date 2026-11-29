@@ -91,6 +91,7 @@ func _ready() -> void:
 	rush_off_button.pressed.connect(func(): rush_picked.emit(false))
 	_pref_row(other, "SETTINGS_REDUCE_MOTION", "ui/reduce_motion")
 	_pref_row(other, "SETTINGS_FX_SHORT", "ui/fx_short")   # v11 U50
+	_pref_row(other, "SETTINGS_TRUCK_FX", "ui/truck_fx")   # v11 U77
 	_pref_row(other, "SETTINGS_GUIDE", "ui/guide")
 	var bgm := _row(other, "SETTINGS_BGM")   # v11 U64 배경음 크기 막대 + 켜기/끄기 (라디오와 같은 Prefs 값)
 	bgm_slider = HSlider.new()

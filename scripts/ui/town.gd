@@ -1120,10 +1120,11 @@ func set_logo(n: int) -> void:
 
 ## U36 트럭마다 강화 단계 (main.gd가 매 프레임): 구간 겹·작은 창 "+N" (v11 U63 위쪽 탈것 고르기 글·색은 main.picker)
 func set_truck_stars(stars: Array) -> void:
+	var fx: bool = Prefs.get_value("ui/truck_fx")   # v11 U77 트럭 이펙트를 끄면 겹 없음 (아래 "+N" 글 색은 그대로)
 	for i in mini(stars.size(), trucks.size()):   # v11 U46 작은 창 뒷모습 겹, 옆모습은 보는 트럭 (탭·화면이 바뀌어도 매 프레임)
-		trucks[i].tier = Power.tier(stars[i])
+		trucks[i].tier = Power.tier(stars[i]) if fx else 0
 	if side:
-		side.aura_tier = Power.tier(stars[view_truck]) if view_truck < stars.size() else 0
+		side.aura_tier = Power.tier(stars[view_truck]) if view_truck < stars.size() and fx else 0
 	var tag := "+%d" % int(stars[view_truck]) if view_truck < stars.size() else ""   # U51 작은 창 "+N"
 	if star_tag.text != tag:
 		star_tag.text = tag
@@ -1518,7 +1519,7 @@ func _show_hook() -> void:
 	if up and side:   # U48 길 라이벌 트럭과 거리가 눈에 띄게 좁혀짐 (움직임 줄이기여도: 그림 속 빠르기)
 		side.surge()
 	if up and side and not Prefs.get_value("ui/reduce_motion"):
-		side.kick()
+		side.kick(true)   # v11 U67 치고 나가며 반짝
 	_hook = {}
 	_hook_left = Feel.HOOK_SECONDS
 	_apply_visibility()

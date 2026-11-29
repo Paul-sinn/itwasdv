@@ -86,6 +86,8 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Setting = preload("res://scripts/core/setting.gd")
+const Tier = preload("res://scripts/core/tier.gd")
+const EngineTab = preload("res://scripts/ui/engine_tab.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Upgrade = preload("res://scripts/core/upgrade.gd")
 const Wrap = preload("res://scripts/core/wrap.gd")
@@ -123,6 +125,7 @@ const Prefs = preload("res://scripts/ui/prefs.gd")
 const Bgm = preload("res://scripts/ui/bgm.gd")
 const Radio = preload("res://scripts/ui/radio.gd")
 const VehiclePicker = preload("res://scripts/ui/vehicle_picker.gd")
+const SpecPanel = preload("res://scripts/ui/spec_panel.gd")
 
 const AUTOSAVE_SECONDS := 30.0        ## 30초마다 저장 (배속과 상관없이 진짜 30초)
 const TRUCK := 0   ## 내 트럭 번호 (구석 줄 "+N", 치트 키). 강화·세팅은 panel.truck (튜닝숍 트럭 탭)
@@ -217,6 +220,10 @@ var map_button: Button       ## v11 U28 위 버튼 줄 [지도] (큰 화면 운�
 var music_button: Button     ## v11 U64 위 버튼 줄 음표 아이콘 ([설정] 왼쪽) → 라디오 판. 배경음이 꺼지면 흐림
 var bgm: Bgm                 ## U64 배경음 (보는 맵 곡 목록, 작은 창·가게에서도 이어짐)
 var radio: Radio             ## U64 자동차 라디오 판 (오른쪽 위)
+var spec_panel: SpecPanel    ## v11 U66 트럭 스펙 판 (큰 운전 화면에서 트럭을 누르면 위 가운데)
+var streaks := {}            ## v11 U71 트럭 번호 → 이어진 강화 성공 수 (표시만, 저장 안 함)
+var _earned_seen := -1       ## v11 U71 지난 프레임 누적 수익 (−1 = 아직 안 잼). 10배 자리를 넘으면 알림
+var cheers_shown: Array = [] ## 확인: 띄운 작은 축하 글
 var picker: VehiclePicker    ## v11 U63 위쪽 가운데 탈것 고르기 (버튼 하나 + 펼침 목록, 큰 운전 화면·탈것 가게, 탈것이 둘 이상일 때)
 var specials_flashed := 0    ## v11 U23 특수 옵션 줄이 나와 번쩍인 수 (확인용)
 var graduations_shown: Array = []   ## v11 U23 축하를 띄운 졸업 스티커 (확인용)
@@ -376,6 +383,8 @@ func _ready() -> void:
 	radio.toggle_button = music_button
 	radio.visible = false
 	add_child(radio)
+	spec_panel = SpecPanel.new()   # U66
+	add_child(spec_panel)
 	picker = VehiclePicker.new()   # U63 라디오 판 다음 (창들은 그 위)
 	picker.picked.connect(_pick_vehicle)
 	picker.visible = false
@@ -387,6 +396,7 @@ func _ready() -> void:
 	guide = Guide.new()   # 가게·마을·운전 화면 위, 창들(설정·대화·미니게임·엔딩) 아래
 	add_child(guide)
 	gauge = Gauge.new()   # U50 안내 말풍선 위
+	gauge.burst.connect(func(first: bool): bgm.sfx("enhance_tier" if first else "enhance_up"))   # v11 U67 성공 불꽃 순간 효과음 (파일이 없으면 조용함)
 	add_child(gauge)
 
 	settings = SettingsPanel.new()
@@ -526,7 +536,7 @@ func _on_mode_changed(mode: ScreenMode.Mode) -> void:
 	if mode == ScreenMode.Mode.SMALL:
 		view = View.DRIVE
 	elif not _popup_pending.is_empty():
-		popup.open(_popup_pending[0], _popup_pending[1])
+		_popup_show(_popup_pending, _popup_pending[2] if _popup_pending.size() > 2 else false)
 		_popup_pending = []
 	_layout()
 
@@ -674,6 +684,16 @@ func _process(delta: float) -> void:
 	town.set_truck_count(state.trucks.size())
 	town.set_logo(state.logo)   # v11 U55
 	town.set_truck_stars(state.trucks.map(func(t): return t.star))   # U36 구간 겹·작은 창 "+N"
+	if not (is_full() and view == View.DRIVE):   # U66 운전 화면을 떠나면 닫힘·손 모양 되돌림
+		spec_panel.visible = false
+		if town.side != null and town.side.hover_truck:
+			town.side.hover_truck = false
+			Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	_watch_earned()   # v11 U71
+	if spec_panel.visible:
+		spec_panel.set_spec(_spec_data(_vehicle_now()))
+		spec_panel.keep = [_truck_window_rect(), picker.button.get_global_rect(), picker.list.get_global_rect() if picker.list.visible else Rect2()]   # 탈것 고르기는 판을 안 닫음
+		_place_spec()
 	picker.visible = _picker_on()   # U63 탈것 고르기 (보일 때만 목록 자료를 만듦)
 	if picker.visible:
 		picker.set_list(_vehicle_groups(), _vehicle_now())
@@ -697,7 +717,7 @@ func _process(delta: float) -> void:
 			v == TRUCK and Trip.laps_to_fuel(balance, state) == 1)   # v11 U11: 이번 바퀴 끝에 주유 → 옆 화면 물류센터 앞 주유소
 	if town.side:   # v11 U23 보이는 트럭 짐칸 옆 졸업 스티커 (TruckState.stickers 차례)
 		town.side.stickers = vt.stickers.map(func(k): return [k["kind"], k["perfect"]])
-		town.side.proto_trail = proto_parts(v) >= Feel.PROTO_TRAIL_PARTS   # U37 빛 꼬리
+		town.side.proto_trail = proto_parts(v) >= Feel.PROTO_TRAIL_PARTS and Prefs.get_value("ui/truck_fx")   # U37 빛 꼬리 (v11 U77 트럭 이펙트를 끄면 없음)
 	_show_events(state.take_events())
 	screen.hold_quit(LongJob.active(state))
 	town.set_long_job(LongJob.active(state), LongJob.left_seconds(state, balance), LongJob.bonus_so_far(state), Fmt.job_name(LongJob.job_id(state)))
@@ -872,8 +892,14 @@ func _load_save() -> String:
 			state = r["state"]
 			var away := Time.get_unix_time_from_system() - float(r["saved_at"])
 			Master.tick(state, balance, now_local(), rng)   # 주가 바뀐 뒤 켰으면 꺼둔 동안 배송이 새 주에 들어가게 (먼저)
+			var rank_before := Company.rank(balance, state)   # v11 U69 꺼 둔 동안 바뀐 것 (계산이 이미 하는 것만: 순위·기사 레벨)
+			var level_before := state.driver_level
 			offline_report = Trip.apply_offline(state, balance, away)
 			offline_report["away_seconds"] = away
+			offline_report["rank_before"] = rank_before
+			offline_report["level_before"] = level_before
+			offline_report["rank_after"] = Company.rank(balance, state)   # 꺼 둔 동안만 (켠 뒤 할 일 보상 레벨업 등은 안 셈)
+			offline_report["level_after"] = state.driver_level
 			offline_report["boxes"] = Box.apply_offline(state, balance, away, rng)   # U27 꺼 둔 동안 들어온 상자 (Trip 뒤)
 			if r["recovered"]:
 				push_warning("저장 파일이 깨져서 백업에서 살림: " + r["error"])
@@ -899,9 +925,18 @@ func _open_return_popup(notice: String) -> void:
 	if lines.is_empty():
 		return
 	if is_full():
-		popup.open(lines[0], lines[1])
+		_popup_show(lines, notice == "")
 	else:
-		_popup_pending = lines
+		_popup_pending = lines + [notice == ""]
+
+
+## 복귀 팝업 열기: 알림이 없는 꺼 둔 동안 요약이면 v11 U69 금액이 차오름 (그 밖은 글 그대로)
+func _popup_show(lines: Array, count: bool) -> void:
+	var away: float = offline_report.get("away_seconds", -1.0)
+	if count and away >= 0.0 and not offline_report.get("ignored", true):
+		popup.open_count(tr("RETURN_MAIN"), Fmt.away(away), offline_report["money"], lines[1])
+	else:
+		popup.open(lines[0], lines[1])
 
 
 ## 돌아왔을 때 요약 두 줄 [큰 글자, 작은 글자]: 번 돈 / 배송·스페어 (+ 노하우 경험치) + 창고가 꽉 찼는지.
@@ -930,7 +965,24 @@ func _offline_lines() -> PackedStringArray:
 	if Company.stage(state) >= GameState.AGENCY:   # 대리점이면 뗀 것 (위 큰 글자 돈 = 떼고 난 내 돈)
 		note += "\n" + tr("RETURN_STAFF_TAX") % [Fmt.money(offline_report["staff"]), Fmt.money(offline_report["tax"])]
 	note += "\n" + rule
+	var changed := _offline_changes()   # v11 U69 그동안 바뀐 것
+	if changed != "":
+		note = changed + "\n" + note
 	return PackedStringArray([main_text, note])
+
+
+## v11 U69 꺼 둔 동안 바뀐 것 (계산이 이미 한 것만): 순위가 올랐으면 "순위 5위 → 3위", 기사 레벨이 올랐으면 "기사 레벨 7 → 8". 없으면 ""
+func _offline_changes() -> String:
+	var out := PackedStringArray()
+	var rb: int = offline_report.get("rank_before", 0)
+	var ra: int = offline_report.get("rank_after", 0)
+	if rb > 0 and ra > 0 and ra < rb:
+		out.append(tr("RETURN_RANK_UP") % [rb, ra])
+	var lb: int = offline_report.get("level_before", 0)
+	var la: int = offline_report.get("level_after", 0)
+	if lb > 0 and la > lb:
+		out.append(tr("RETURN_LEVEL_UP") % [lb, la])
+	return "\n".join(out)
 
 
 ## 큰 운전 화면 "다음 할 일" 한 줄: 이름 + 진행 "3/20" (튜토리얼 동안은 앞에 "튜토리얼 3/10 · "). 다 끝났으면 "다음 할 일 없음"
@@ -960,6 +1012,10 @@ func _show_events(events: Array) -> void:
 	var achieved := []   # 이번 프레임에 달성한 업적 (마지막에 한 알림으로)
 	for e: Dictionary in events:
 		match e["type"]:
+			"tier_reached":   # v11 U67 엔진 구간에 처음 닿음 (그 트럭)
+				var tk: int = Tier.list(balance).map(func(x): return int(x["star"])).find(int(e["star"]))
+				var who: String = tr("TRUCK_TAB_MINE") if int(e["truck"]) == 0 else tr("TRUCK_TAB_HELPER") % (int(e["truck"]) + 1)
+				town.notify(tr("NOTICE_TIER") % [who, int(e["star"]), Fmt.tier_perks(Tier.perks(balance, tk))])
 			"achievement":
 				achieved.append(e)
 			"quest_done":
@@ -1790,6 +1846,18 @@ func _on_enhance_pressed() -> void:
 	var star_before := t.star
 	var best_before := Stats.best_star(state)   # v11 U46 구간을 처음 넘었나 (회사 전체 최고 단계)
 	var r := Enhance.try_enhance(state, balance, i, rng)
+	if r["result"] == Enhance.Result.SUCCESS:   # v11 U71 연속 성공 (유지·보험·퍼짐이면 끊김)
+		streaks[i] = int(streaks.get(i, 0)) + 1
+	elif r["result"] != Enhance.Result.BLOCKED:
+		streaks[i] = 0
+	var streak: int = streaks.get(i, 0)
+	var cheer := tr("CHEER_STREAK") % streak if streak >= Feel.CHEER_STREAK_FROM else ""
+	var reached: Array = r.get("tiers", [])   # v11 U67 이번 성공으로 처음 닿은 구간 단계들 → 계기판 큰 불꽃 + 아래 글 "구간 달성: 적재 +1건"
+	if not reached.is_empty():
+		var tk: int = Tier.list(balance).map(func(x): return int(x["star"])).find(int(reached[-1]))
+		cheer = tr("TIER_REACHED") % Fmt.tier_perks(Tier.perks(balance, tk)) + ("  " + cheer if cheer != "" else "")
+	if cheer != "":
+		cheers_shown.append(cheer)
 	panel.end_suspense()
 	Quest.check(state, balance)   # 다음 할 일이 바로 반응하게 (알림은 다음 프레임에 동네로)
 	_save()   # 기획서 15.5: 강화 버튼 직후 저장 (퍼짐은 계기판을 다 본 뒤 연출이라 그 전에)
@@ -1797,8 +1865,10 @@ func _on_enhance_pressed() -> void:
 	match r["result"]:   # U50 계기판 reveal (유리 위 글은 U40 트럭 위 글과 같은 글)
 		Enhance.Result.SUCCESS:
 			var n := Power.tier(t.star)
-			gauge.reveal("success", tr("DRIVE_HOOK_UP") % [star_before, t.star], "", Power.tier_color(n) if n > 0 else Feel.COLOR_STAR,
-					n > Power.tier(best_before), suspense_scale)
+			gauge.reveal("success", tr("DRIVE_HOOK_UP") % [star_before, t.star], cheer, Power.tier_color(n) if n > 0 else Feel.COLOR_STAR,
+					n > Power.tier(best_before) or not reached.is_empty(), suspense_scale)
+		Enhance.Result.FAIL when r["insured"]:   # v11 U70 퍼짐이 떴지만 보험이 막음 = 터질 뻔 → 방패
+			gauge.reveal("insured", tr("GAUGE_INSURED"), tr("DRIVE_HOOK_KEEP") % t.star, Feel.COLOR_INSURED, false, suspense_scale)
 		Enhance.Result.FAIL:
 			gauge.reveal("fail", tr("DRIVE_HOOK_KEEP") % t.star, "", Color.WHITE, false, suspense_scale)
 		Enhance.Result.BLOCKED:
@@ -1831,7 +1901,10 @@ func _on_enhance_pressed() -> void:
 				note = tr("RESULT_DESTROY_PREMIUM") % [r["drop_to"], state.premium_spares]
 			elif r["drop_to"] > balance.broken_drop_to:   # 복구 보험 날 (보통 스페어를 쓰고도 덜 내려감)
 				note = tr("RESULT_DESTROY_RECOVERY") % [r["drop_to"], state.spares]
-			gauge.reveal("destroy", tr("GAUGE_DESTROY") % r["drop_to"], note, Color.WHITE, false, suspense_scale)
+			if r["premium"]:   # v11 U70 고급 스페어로 +17에 멈춤 = 보통 퍼짐과 다른 금색 한 줄
+				gauge.reveal("premium", tr("GAUGE_PREMIUM") % r["drop_to"], note, Color.WHITE, false, suspense_scale)
+			else:
+				gauge.reveal("destroy", tr("GAUGE_DESTROY") % r["drop_to"], note, Color.WHITE, false, suspense_scale)
 			await gauge.revealed   # U50 계기판 유리가 깨지는 것을 다 본 뒤 예전 퍼짐 연출 그대로 (눌러서 건너뛰면 바로)
 			panel.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, note, false)   # 퍼진 직후 사장은 웃지 않음
 			town.clear_hook()   # U40 퍼짐은 지금 연출 그대로 (트럭 위 글자 없음)
@@ -1887,20 +1960,26 @@ func _on_roll_pressed(part: String) -> void:
 	var before: int = state.truck(i).part(part)["grade"]
 	var r := Setting.try_reroll(state, balance, i, part, rng)
 	panel.setting.end_suspense()
+	var after := before
 	if r["ok"]:
-		var after: int = state.truck(i).part(part)["pending"]["grade"]
-		panel.setting.show_roll_result(part, before, after, r["pity"])
+		after = state.truck(i).part(part)["pending"]["grade"]
+		if not r["grade_up"]:
+			panel.setting.show_roll_result(part, before, after, r["pity"])
 		panel.picture.bounce()
-		if r["grade_up"]:
-			var c: Color = Feel.SETTING_GRADE_COLORS[after]
-			c.a = Feel.SETTING_FLASH_ALPHA
-			panel.flash(c, Feel.SETTING_FLASH_DURATION)
 		Quest.check(state, balance)
 		_save()   # 돌린 직후 저장 (고르기 전에 꺼도 다음에 고름)
 	panel.refresh(balance, state)
 	if r["ok"]:   # U23 새 박스 줄을 하나씩 → U22 세 줄이 전부 부품 등급이면 반짝임 (다 나온 뒤)
 		var pend: Dictionary = state.truck(i).part(part)["pending"]
-		await panel.setting.reveal_lines(pend["lines"].size(), suspense_scale, _on_line_revealed.bind(pend))
+		if r["grade_up"]:   # v11 U68 등급업 큰 연출 (건너뛸 수 없음): 멈춤 → 터짐 (결과 글·등급 색 번쩍·소리) → 새 등급 → 트럭에 끼우는 컷
+			await panel.setting.grade_up_show(before, after, r["pity"], suspense_scale, func():
+				panel.setting.show_roll_result(part, before, after, r["pity"])
+				var c: Color = Feel.SETTING_GRADE_COLORS[after]
+				c.a = Feel.SETTING_FLASH_ALPHA
+				panel.flash(c, Feel.SETTING_FLASH_DURATION)
+				bgm.sfx("setting_gradeup"))
+		await panel.setting.reveal_lines(pend["lines"].size(), suspense_scale, _on_line_revealed.bind(pend),
+				pend["lines"].map(func(l): return Setting.line_grade(l, pend["grade"])))
 		if SettingTab.all_top(pend["lines"], pend["grade"]):
 			panel.setting.sparkle()
 	rolling = false
@@ -2084,9 +2163,97 @@ func _pick_vehicle(i: int) -> void:
 		panel.pick_truck(i)
 
 
+## v11 U71 누적 수익이 10배 자리(CHEER_MONEY_FROM_DOLLARS 달러부터)를 처음 넘으면 작은 알림 한 번 (켠 첫 프레임은 재기만, 여러 자리를 한 번에 넘으면 큰 것 하나)
+func _watch_earned() -> void:
+	var earned := int(state.stats.get("money_earned", 0))
+	if _earned_seen >= 0:
+		var was := _money_digits(_earned_seen)
+		var now := _money_digits(earned)
+		if now > was:
+			var text := tr("CHEER_MONEY") % Fmt.money(int(pow(10.0, now)) * 1000)
+			cheers_shown.append(text)
+			town.notify(text)
+	_earned_seen = earned
+
+
+## 누적 수익 달러의 10배 자리 (CHEER_MONEY_FROM_DOLLARS 아래면 0): $1K~ = 3, $10K~ = 4 …
+static func _money_digits(v: int) -> int:
+	var dollars := v / 1000
+	return 0 if dollars < Feel.CHEER_MONEY_FROM_DOLLARS else floori(log(float(dollars)) / log(10.0) + 1e-9)
+
+
+## v11 U66 옆 화면 트럭 (그린 자리) 창 좌표
+func _truck_window_rect() -> Rect2:
+	var r: Rect2 = town.side.truck_drawn if town.side != null else Rect2()
+	return Rect2(town.to_view(r.position), r.size * town.zoom)
+
+
+## U66 스펙 판 자리: 캔버스 가운데, 위 버튼 줄 아래. 라디오 판이 열려 있으면 그 왼쪽으로 비킴 (960×540에서 겹침)
+func _place_spec() -> void:
+	var k := Feel.GARAGE_SCALE * _ui_scale
+	if not is_equal_approx(spec_panel._scale, k):
+		spec_panel.set_ui_scale(k)
+	spec_panel.reset_size()
+	var top := small_button.get_global_rect().end.y + Feel.FULL_MARGIN * _ui_scale * 0.5
+	var x := canvas_rect.get_center().x - spec_panel.size.x / 2.0
+	if radio.visible:
+		x = minf(x, radio.get_global_rect().position.x - Feel.FULL_MARGIN * _ui_scale * 0.5 - spec_panel.size.x)
+	spec_panel.position = Vector2(roundf(x), roundf(top))
+
+
+## U66 스펙 판 줄 (보는 탈것 i, 값은 계산 쪽 함수 그대로. 0인 합계는 뺌). 탈것 종류는 main이 정함 (지금은 트럭)
+func _spec_data(i: int) -> Dictionary:
+	var b := balance
+	var t := state.truck(i)
+	var cut := Trip.unload_cut(b, state, i)
+	var lines := Setting.total(b, t, "unload_speed")
+	var scent := 0.0   # 잡옵 방향제 (상하차 짝) 줄 합
+	for p: Dictionary in t.settings.values():
+		for line in p["lines"]:
+			if Setting.line_option(line) == "junk_scent":
+				scent += Setting.option_value(b, "junk_scent", Setting.line_grade(line, p["grade"]))
+	var zero := Trip.unload_zero(b, state, i)
+	var rows := [
+		{ "name": tr("SPEC_ENGINE"), "value": tr("SPEC_ENGINE_VALUE") % [t.star, Power.times_str(float(Trip.power(b, t.star)) / maxf(1.0, Trip.power(b, 0)))] },
+		{ "name": tr("SPEC_UNLOAD"), "value": tr("SPEC_UNLOAD_VALUE") % [Fmt.percent(cut), Fmt.percent(b.unload_zero_at)], "bar": cut / maxf(b.unload_zero_at, 0.0001),
+			"note": tr("SPEC_UNLOAD_ZERO") if zero else tr("SPEC_UNLOAD_NOTE") % [Fmt.percent(maxf(0.0, cut - lines)), Fmt.percent(lines - scent), Fmt.percent(scent)],
+			"color": Feel.COLOR_UNLOAD_ZERO if zero else null },
+		{ "name": tr("SPEC_SPEED"), "value": "+" + Fmt.percent(Setting.total(b, t, "speed")) },
+	]
+	if not Tier.list(b).is_empty():   # v11 U67 엔진 구간 줄: 받은 덤 합 + 다음 구간
+		var cur := Tier.current_star(b, t)
+		var got := Fmt.tier_perks(EngineTab._tier_sum(b, t))
+		var nx := Tier.next_star(b, t)
+		var nk: int = Tier.list(b).map(func(x): return int(x["star"])).find(nx)
+		rows.insert(1, { "name": tr("SPEC_TIER"), "value": ("+%d · %s" % [cur, got]) if cur > 0 else tr("SPEC_TIER_NONE"),
+				"note": tr("SPEC_TIER_NOTE") % [nx, Tier.steps_left(b, t), Fmt.tier_perks(Tier.perks(b, nk))] if nx >= 0 else "" })
+	var route := Trip.route_id(state, i, b)
+	var fare_all := Setting.total(b, t, "fare_all")
+	var fare_route := Setting.total(b, t, route + "_fare") if b.setting_options.has(route + "_fare") else 0.0
+	if fare_all + fare_route > 0.0:
+		rows.append({ "name": tr("SPEC_FARE"), "value": "+" + Fmt.percent(fare_all + fare_route), "note": tr("SPEC_FARE_NOTE") % [Fmt.percent(fare_all), Fmt.percent(fare_route)] })
+	rows.append({ "name": tr("SPEC_CARGO"), "value": tr("SPEC_CARGO_VALUE") % Trip.lap_cargo(b, state, i) })
+	for k: Array in [["overboost", "SPEC_BOOST"], ["fuel_cut", "SPEC_FUEL"], ["maint_cut", "SPEC_MAINT"]]:
+		var v := Setting.total(b, t, k[0])
+		if v > 0.0:
+			rows.append({ "name": tr(k[1]), "value": "+" + Fmt.percent(v) })
+	# shortcut: 한 바퀴 나눔은 Trip._avg_lap_at 안쪽 함수(_load·_drive_at·_avg_stops·_stop·_avg_delay)를 그대로 부름 (약속에 나눔 함수가 없어서). Trip에 생기면 그것으로
+	var boost := minf(Setting.total(b, t, "overboost"), 1.0)
+	var stop_n: float = Trip._avg_stops(b, state, i)
+	var parts := [Trip._load(b, state, i), Trip._drive_at(b, state, i, t.star, false) * (1.0 - boost) + Trip._drive_at(b, state, i, t.star, true) * boost,
+			stop_n * Trip._stop(b, state, i), Trip._avg_delay(b, state, i)]
+	var secs := parts.map(func(x): return tr("SPEC_SECONDS") % x)
+	var note := tr("SPEC_LAP_NOTE") % [secs[0], secs[1], secs[2], roundi(stop_n)]
+	rows.append({ "name": tr("SPEC_LAP"), "value": tr("SPEC_SECONDS") % Trip.avg_lap_seconds(b, state, i), "parts": parts,
+			"note": note + (" " + tr("SPEC_LAP_DELAY") % secs[3] if parts[3] >= 0.5 else "") })
+	rows.append({ "name": tr("SPEC_HOURLY"), "value": "+" + Fmt.money(Power.of(b, state, i)), "color": Feel.COLOR_STAR })
+	var who := tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)
+	return { "title": tr("VEHICLE_STAR") % [who, t.star], "rows": rows }
+
+
 ## 위에 뜨는 창 (자식 순서 거꾸로: Esc가 위에서부터 닫음)
 func _overlays() -> Array:
-	return [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings, radio, picker.list]
+	return [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings, radio, picker.list, spec_panel]
 
 
 # ---------------- 클릭 · 치트 키 ----------------
@@ -2125,6 +2292,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			panel.skip_talk()
 			get_viewport().set_input_as_handled()
 			return
+	elif view == View.DRIVE and town.side != null:   # v11 U66 트럭에 마우스 = 손 모양·옅은 테두리, 누르면 스펙 판 (다시 누르면 닫힘)
+		var tr_rect := _truck_window_rect()
+		if motion != null:
+			var on := tr_rect.has_point(motion.position)
+			if on != town.side.hover_truck:
+				town.side.hover_truck = on
+				Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if on else Input.CURSOR_ARROW)
+		elif mouse != null and mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT and tr_rect.has_point(mouse.position):
+			spec_panel.visible = not spec_panel.visible
+			if spec_panel.visible:
+				spec_panel.set_spec(_spec_data(_vehicle_now()))
+				_place_spec()
+			get_viewport().set_input_as_handled()
+			return
 	elif view == View.VILLAGE:
 		# 마을: 건물에 마우스 올리면 빛남 + 이름표, 누르면 그 건물 화면. 길·빈 곳은 눌러도 아무 일 없음
 		if mouse != null and mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT:
@@ -2144,7 +2325,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		town.toggle_fold()
 		return
-	if key != null and key.pressed and not key.echo and picker.visible and _vehicle_key(key) >= 0 			and not _overlays().any(func(w): return w.visible and w != radio and w != picker.list):   # v11 U63 숫자 1~9·←/→ = 탈것 (창이 떠 있으면 안 함)
+	if key != null and key.pressed and not key.echo and picker.visible and _vehicle_key(key) >= 0 			and not _overlays().any(func(w): return w.visible and w != radio and w != picker.list and w != spec_panel):   # v11 U63 숫자 1~9·←/→ = 탈것 (창이 떠 있으면 안 함)
 		get_viewport().set_input_as_handled()
 		_pick_vehicle(_vehicle_key(key))
 		return

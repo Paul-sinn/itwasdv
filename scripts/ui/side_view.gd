@@ -68,10 +68,12 @@ var road := {}           ## 길 숫자 (Feel.SIDE_ROAD 위에 manifest 값)
 var drawn := {}          ## 이번 그림에 쓴 것: 그림 경로, 또는 도형이면 "shape:층" (확인용)
 var layers_shown: Array = []   ## 층마다 [이름, 빠르기, 흐른 칸 (정수), 위 y], 그린 순서 (확인 ①⑤)
 var pieces_shown: Array = []   ## 그린 조각마다 [층, 조각 번호 k, 그림 이름, Rect2] (확인 ③)
+var boats_shown: Array = []    ## v11 U76 그린 배마다 [그림, Rect2, 바다 조각 왼쪽 x, 투명도] (확인)
 var doors_shown: Array = []    ## 이번 그림의 문 (캔버스 자리 = 문 가운데 아래) (확인 ④)
 var props_shown: Array = []    ## 이번 그림의 낱개 [그림 이름, Rect2, 움직인 칸 Vector2] (확인)
 var fx_shown: Array = []       ## 이번 그림의 연출 [이름, 자리 …] ("parcel", "smoke", "bounce" …) (확인 ④)
 var truck_drawn := Rect2()     ## 이번에 그린 트럭 (통통 포함)
+var hover_truck := false       ## v11 U66 마우스가 트럭 위 (옅은 테두리, 누르면 스펙 판. main이 넣음)
 var log = null           ## 미리보기(tests/preview_side.gd)가 배열을 넣으면 그린 것을 ["tex"/"rect"/"poly"/"circle", …]로 적음
 var _p := -1.0           ## 지금 구간 진행도 (Trip.lap_stop_progress. −1 = 아직 안 받음)
 var _n := 0              ## 이번 바퀴 서는 곳 수 (Trip.stops)
@@ -124,6 +126,8 @@ var posters_shown: Array = []  ## 게시판 포스터 [회사, 그림 이름, Re
 var logos_shown: Array = []    ## 로고 [회사, Rect2, 그림 경로 또는 "color"] (확인)
 var my_logo := 0               ## v11 U55 우리 회사 로고 번호 (GameState.logo, town.set_logo가 매 프레임)
 var kick_left := 0.0           ## U40 강화 성공 뒤 치고 나감 남은 진짜 초 (kick)
+var glint_left := 0.0          ## v11 U67 강화 성공 반짝임 남은 진짜 초 (kick(true))
+var spin := 0.0                ## v11 U78 우리 트럭 바큇살 각도 (라디안, 땅이 흐른 만큼)
 var road_rival := {}          ## v11 U48 길 라이벌 트럭 = 순위표 내 바로 위 회사 (1위면 바로 아래) { name, logo (그림 번호, −1 = 없음), ratio } (main → town). 비면 예전 (시골 라이벌 고정 배수)
 var overtake := {}            ## U48 순위를 올린 순간 넘은 회사 { name, logo, rank }: 다음 라이벌 트럭 = 그 회사, 내가 휙 지나감
 var surge_until := 0          ## U48 강화 성공 뒤 이 벽시계까지 (Time.get_ticks_msec) 길 라이벌 트럭과 거리가 눈에 띄게 좁혀짐 (surge)
@@ -617,6 +621,9 @@ func _process(delta: float) -> void:
 	var real := delta / Engine.time_scale if Engine.time_scale > 0.0 else delta
 	_t += real
 	kick_left = maxf(0.0, kick_left - real)
+	glint_left = maxf(0.0, glint_left - real)
+	if not Prefs.get_value("ui/reduce_motion"):   # v11 U78 바퀴가 땅 빠르기만큼 구름
+		spin += minf(ground_px() / Feel.SIDE_WHEEL_R["truck"], Feel.SIDE_SPIN_MAX) * real
 	if cruise > 0.0:   # 녹화 도우미: 땅은 이 빠르기로만 (U10: 사이 구간 정차에서 아래처럼 또 더해 2배가 됐음)
 		travel += cruise * real
 		plan = []
@@ -689,6 +696,13 @@ func layer_piece(layer: Array, k: int) -> Array:
 	return [names[pick], pick]
 
 
+## 앞쪽 조각 j가 따르는 집 줄 조각 = 앞쪽 조각이 화면을 채울 때 화면 가운데에 있는 집 줄 조각
+func front_k(j: int) -> int:
+	var front := _layer("front")
+	var row := _layer("row")
+	return floori((j * _piece_w(front) / float(front[1]) * row[1] + Feel.BIG_CANVAS.x / 2.0) / _piece_w(row))
+
+
 ## U3 집 줄 조각 k의 자리 [마을 번호 (SIDE_VILLAGES), 사이 구간인가, 그 마을(사이 구간) 안 번호, 몇 바퀴째 (그 노선 마을 한 바퀴),
 ## U15 다음 마을 (사이 구간 뒤), 노선]. 노선 구간(segs)마다 그 노선 마을 SIDE_VILLAGE_PIECES개 → 사이 구간 SIDE_GAP_PIECES개 (→ 다음 마을)를 되풀이.
 ## 사이 구간의 마을 번호 = 그 앞 마을. 노선을 바꾼 구간은 사이 구간부터 (앞 노선에서 떠나는 마을 → 이 노선 첫 마을). 구간이 그대로면 k만으로 정해짐
@@ -756,10 +770,7 @@ func _transition(way: String, v: int) -> String:
 ## 앞쪽 조각 j (빠르기가 달라 집 줄과 칸이 안 맞음): 그 조각이 화면 왼쪽 끝에 올 때 화면 가운데 집 줄 자리의 마을 → <앞글자>_front_1~2 번갈아,
 ## 사이 구간이면 SIDE_GAP_FRONT
 func _front_piece(j: int) -> Array:
-	var front := _layer("front")
-	var row := _layer("row")
-	var ground := j * _piece_w(front) / float(front[1])
-	var k := floori((ground * row[1] + Feel.BIG_CANVAS.x / 2.0) / _piece_w(row))
+	var k := front_k(j)
 	var s := section(k)
 	var pick := piece(shuffle_seed + 31, j, Feel.SIDE_VILLAGE_FRONTS)
 	var village := "%s_front_%d" % [Feel.SIDE_VILLAGES[s[0]][1], pick + 1]   # 사이 구간이면 s[0] = 그 앞 동네
@@ -809,6 +820,7 @@ func _draw() -> void:
 	drawn.clear()
 	layers_shown.clear()
 	pieces_shown.clear()
+	boats_shown.clear()
 	doors_shown.clear()
 	props_shown.clear()
 	fx_shown.clear()
@@ -849,8 +861,12 @@ func _draw() -> void:
 		if layer[0] == "road":
 			_draw_passer()
 			var r := _truck_at()
+			_shadow(r, road["wheel_y_own"])   # v11 U78 땅에 붙게
 			_draw_behind(r)
 			_draw_truck(r)
+			var body := tex(Feel.SIDE_TRUCK)
+			if body != null and r.size == Vector2(body.get_size()):   # v11 U78 그림 트럭만 (도형 트럭은 바퀴 자리가 다름)
+				_draw_spokes(Feel.SIDE_TRUCK, r, spin, false)
 			_draw_over(r)
 	if acts.has("speed_lines"):   # 단계 2+: 화면을 가로지르는 줄 (왼쪽으로)
 		var cycle := Feel.FX_CYCLE / maxf(Road.flow(mult, look, delivery), 0.001)
@@ -895,6 +911,8 @@ func _draw_layer(layer: Array, only := "", alpha := 1.0, base := false) -> void:
 			r = Rect2(at, t.get_size())
 			_texture(t, r, tint_of(img) * Color(1, 1, 1, alpha))   # U26 빌린 그림이면 지역 색
 			drawn[dir + img + ".png"] = true
+			if Feel.SIDE_SEA_BOATS.has(img):
+				_draw_boats(img, at, alpha)
 		else:
 			r = Rect2(at.x, shape[0], w, shape[1] - shape[0])
 			_shape(name, r, shape[2], pc[1], img, alpha)
@@ -905,6 +923,20 @@ func _draw_layer(layer: Array, only := "", alpha := 1.0, base := false) -> void:
 		if name == "row":
 			for d: Vector2 in doors(img, pc[1], shape):
 				doors_shown.append(at + d)
+
+
+## v11 U76 바다 조각(왼쪽 위 at) 위 배: 조각과 같이 흐르고 같은 투명도, SIDE_BOAT_BOB_SECONDS마다 1칸 오르내림 (움직임 줄이기면 멈춤)
+func _draw_boats(img: String, at: Vector2, alpha: float) -> void:
+	var still: bool = Prefs.get_value("ui/reduce_motion")
+	var bob := 0.0 if still or sin(_t * TAU / Feel.SIDE_BOAT_BOB_SECONDS) <= 0.0 else Feel.SIDE_BOAT_BOB_PX
+	for b: Array in Feel.SIDE_SEA_BOATS[img]:
+		var t := tex(b[0])
+		if t == null:
+			continue
+		var r := Rect2(Vector2(at.x + b[1], b[2] + bob), t.get_size())
+		_texture(t, r, Color(1, 1, 1, alpha))
+		drawn[dir + b[0] + ".png"] = true
+		boats_shown.append([b[0], r, at.x, alpha])
 
 
 ## v11 U73 도로 띠: 길 그림 road_img 동네의 무늬 조각을 Feel.SIDE_ROAD_MARKS 차례로 (조각 k), 길과 같은 빠르기. 그림이 없으면 안 그림
@@ -1085,8 +1117,10 @@ func tier_flash(c: Color) -> void:
 	_flash_color = c
 
 
-func kick() -> void:
+func kick(glint := false) -> void:
 	kick_left = Feel.SIDE_KICK_SECONDS
+	if glint:   # v11 U67 강화 성공이면 반짝임도 (길 라이벌을 지날 때는 치고 나가기만)
+		glint_left = Feel.SIDE_GLINT_SECONDS
 
 
 ## v11 U73 트럭 앞뒤 칸: 출발 = 앞으로 나갔다 돌아옴, 섬 = 살짝 밀렸다 멈춤, 달림 = 흐름 빠르기만큼 천천히 앞뒤 (출발이 끝나며 커짐).
@@ -1150,6 +1184,8 @@ func _draw_truck(r: Rect2, tint := Color.WHITE) -> void:
 		drawn["shape:truck"] = true
 	if tint == Color.WHITE:   # 화물칸 옆면에 우리 회사 로고
 		truck_drawn = r
+		if hover_truck:   # v11 U66 누를 수 있다는 옅은 테두리
+			draw_rect(r.grow(1.0), Feel.COLOR_SPEC_HOVER, false, 1.0)
 		var spot := _logo_spot(Feel.SIDE_TRUCK, r, false)
 		_draw_logo(-1, spot)
 		_draw_stickers(spot, logos_shown[-1][1])
@@ -1304,6 +1340,21 @@ func _aura_art(still: bool) -> Texture2D:
 
 ## 트럭 위에: 뿌리는 상자 (U7 빠른 배달), 바람선 (단계 1+), 터보 불꽃 (단계 2+), U46 구간 번쩍임 (트럭 둘레로 퍼지는 빛 테)
 func _draw_over(r: Rect2) -> void:
+	if glint_left > 0.0:   # v11 U67 강화 성공 반짝임: 흰 윤곽이 번쩍였다 흐려짐 + 지붕 위 금빛 별 셋이 차례로 반짝
+		var g := 1.0 - glint_left / Feel.SIDE_GLINT_SECONDS   # 0 → 1
+		var body := tex(Feel.SIDE_TRUCK)
+		if body != null:
+			_texture(Power.silhouette(body), r, Color(1, 1, 1, Feel.SIDE_GLINT_ALPHA * (1.0 - g)))
+		for s: Array in Feel.SIDE_GLINT_STARS:
+			var q: float = clampf((g - s[1]) / 0.45, 0.0, 1.0)
+			if q <= 0.0 or q >= 1.0:
+				continue
+			var arm := roundf(Feel.SIDE_GLINT_STAR_PX * sin(PI * q))
+			var at := Vector2(roundf(r.position.x + r.size.x * s[0]), roundf(r.position.y) + 1.0)
+			var sc := Feel.COLOR_STAR.lerp(Color.WHITE, 0.5)
+			_rect(Rect2(at.x - arm, at.y, arm * 2.0 + 1.0, 1.0), sc)
+			_rect(Rect2(at.x, at.y - arm, 1.0, arm * 2.0 + 1.0), sc)
+		fx_shown.append(["glint", g])
 	var fk := (Time.get_ticks_msec() - _flash_at) / 1000.0 / Feel.TIER_FLASH_SECONDS if _flash_at >= 0 else 1.0   # 0 → 1
 	if fk < 1.0:   # 트럭 가운데서 구간 색 빛 점이 사방으로 퍼지며 흐려짐 (안쪽 점은 흰빛)
 		var mid := r.get_center()
@@ -1594,6 +1645,8 @@ func spawn_passer(kind: String, helper := false) -> void:
 ## v11 U48 라이벌 트럭: 길 라이벌이 있으면 그 배수 = 우리 배수(선 동안도 달리는 배수) × 매출 비율 (위 회사면 빠름, 넘은 회사면 느림),
 ## 넘은 회사 (overtaking)는 −SIDE_OVERTAKE_PX (휙), 강화 성공 뒤 surge 동안은 SIDE_SURGE_PX만큼 더 좁혀짐
 func passer_speed(kind: String, helper := false, overtaking := false) -> float:
+	if kind in Feel.SIDE_SELF_PASSERS and not helper:   # v11 U78 자기 빠르기 − 땅이 흐르는 칸/초
+		return Feel.SIDE_PASSERS[kind][0] * Feel.SIDE_PASS_PX - ground_px()
 	if helper:
 		return -(Feel.SIDE_HELPER_MULT + _ours) * Feel.SIDE_PASS_PX
 	if kind == "rival_truck" and overtaking:
@@ -1607,11 +1660,19 @@ func passer_speed(kind: String, helper := false, overtaking := false) -> float:
 	return d * Feel.SIDE_PASS_PX - (Feel.SIDE_SURGE_PX if kind == "rival_truck" and surging() else 0.0)
 
 
+## v11 U78 지금 땅(길 층)이 화면에서 흐르는 칸/초 = Road.flow (3배 상한) × SIDE_PASS_PX (섰으면 0, 서는 곳에서 천천히 흐르면 그만큼)
+func ground_px() -> float:
+	return Road.flow(mult, look, delivery) * Feel.SIDE_PASS_PX
+
+
 ## 진짜 초 real만큼: 지나가는 차를 지금 빠르기로 옮기고, 화면 밖으로 나가면 지움. 없으면 SIDE_PASS_EVERY 사이 무작위 초 뒤 다음 차
 func _move_passer(real: float) -> void:
 	if not passer.is_empty():
 		passer["v"] = passer_speed(passer["kind"], passer["helper"], passer.has("pass"))
 		passer["x"] += passer["v"] * real
+		if not Prefs.get_value("ui/reduce_motion") and Feel.SIDE_WHEEL_R.has(passer["kind"]):   # v11 U78 바퀴가 땅에 대한 자기 빠르기만큼 구름
+			var own: float = passer["v"] + ground_px()
+			passer["spin"] = passer.get("spin", 0.0) + minf(absf(own) / Feel.SIDE_WHEEL_R[passer["kind"]], Feel.SIDE_SPIN_MAX) * real * signf(own if not passer["helper"] else -own)
 		if passer.has("pass") and not passer.has("passed") and passer["x"] + _passer_size(passer["kind"]).x / 2.0 < truck_rect().get_center().x:   # U48 내가 지나감
 			passer["passed"] = true
 			if not Prefs.get_value("ui/reduce_motion"):
@@ -1654,9 +1715,26 @@ func _draw_passer() -> void:
 	var size := _passer_size(kind)
 	var wheel := pass_wheel_y()
 	var r := Rect2(Vector2(floorf(passer["x"]), wheel + 1.0 - size.y + (_lift_of(t) if t != null else 0.0)), size)
+	_shadow(r, wheel)   # v11 U78 땅에 붙게
+	var ground_r := r   # 오르내림 전 자리 (passers_shown = 바퀴가 길에 닿는 자리)
+	var still: bool = Prefs.get_value("ui/reduce_motion")
+	var period: float = Feel.SIDE_TILLER_SECONDS if kind == "cultivator" else 0.0
+	if period > 0.0 and not still and fmod(_t, period) < period / 2.0:   # v11 U78 경운기 엔진 덜컹 = 몸 전체 1칸 (자전거는 바퀴가 떠 보여서 안 함: 다리 페달질은 그림 프레임 몫)
+		r.position.y -= 1.0
+		fx_shown.append(["bob", kind])
 	if t != null:
 		_texture(t, r, Color.WHITE, flip)
 		drawn[dir + kind + ".png"] = true
+		if Feel.SIDE_WHEELS.has(kind):
+			_draw_spokes(kind, r, passer.get("spin", 0.0), flip)
+		if kind == "cultivator" and not still:   # v11 U78 배기 연기 세 덩이 (뒤·위로 퍼지며 사라짐)
+			var ex := Vector2(r.end.x - Feel.SIDE_TILLER_EXHAUST.x if flip else r.position.x + Feel.SIDE_TILLER_EXHAUST.x, r.position.y + Feel.SIDE_TILLER_EXHAUST.y)
+			for k in 3:
+				var f := fmod(_t / Feel.SIDE_TILLER_PUFF_SECONDS + k / 3.0, 1.0)
+				var pc := Feel.COLOR_SMOKE
+				pc.a *= 0.8 * (1.0 - f)
+				_circle(ex + Vector2(-6.0 * f, -8.0 * f), 1.0 + 2.0 * f, pc)
+			fx_shown.append(["puff", kind])
 	else:
 		drawn["shape:" + kind] = true
 		match kind:
@@ -1676,7 +1754,24 @@ func _draw_passer() -> void:
 			_draw_logo(-2, _logo_spot(kind, r, flip), flip, passer["logo"])
 	elif kind == "rival_truck" or flip:
 		_draw_logo(-1 if flip else Feel.SIDE_RIVAL, _logo_spot(kind, r, flip), flip)
-	passers_shown.append([kind, r, wheel, flip])
+	passers_shown.append([kind, ground_r, wheel, flip])
+
+
+## v11 U78 차 밑 그림자: 바퀴 바닥 줄(wheel_bottom)부터 2줄, 차 폭의 88% (가운데), 반투명 검정
+func _shadow(r: Rect2, wheel_bottom: float) -> void:
+	var w := roundf(r.size.x * 0.88)
+	_rect(Rect2(roundf(r.get_center().x - w / 2.0), roundf(wheel_bottom), w, 2.0), Color(0, 0, 0, Feel.SIDE_SHADOW_ALPHA))
+	fx_shown.append(["shadow", r.get_center().x, wheel_bottom])
+
+
+## v11 U78 바큇살: Feel.SIDE_WHEELS[kind] 바퀴마다 가운데를 지나는 1칸 줄 둘 (십자)이 angle만큼 돎. flip = 그림 좌우 뒤집음
+func _draw_spokes(kind: String, r: Rect2, angle: float, flip: bool) -> void:
+	for w: Array in Feel.SIDE_WHEELS.get(kind, []):
+		var c := Vector2(r.end.x - w[0] if flip else r.position.x + w[0], r.position.y + w[1])
+		for k in 2:
+			var d := Vector2.from_angle(angle + k * PI / 2.0) * float(w[2])
+			draw_line(c - d, c + d, Feel.COLOR_SIDE_SPOKE[kind], 1.0)
+	fx_shown.append(["spokes", kind, angle])
 
 
 # ---- 그리기 도우미: 미리보기면 log에 적음 ----
