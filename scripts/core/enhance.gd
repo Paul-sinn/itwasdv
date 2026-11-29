@@ -40,7 +40,7 @@ static func chances(b: Balance, star: int) -> Dictionary:
 
 ## v11 C6 정비소 [강화] 표기: 트럭 i가 한 단계 오르면 무엇이 오르나. { "mult_now", "mult_next", "income_gain" }
 ##   배수 = Trip.speed_mult_at (운전 화면 배수 글자와 같은 기준, 오버부스트 뺀 평소 값). income_gain = 성공했을 때 시간당 내 돈이
-##   몇 배 − 1 (Trip.hourly_net_at: 단계만 +1, 대형·VIP 몫도 그 단계로). 최고 단계면 mult_next = mult_now, income_gain 0
+##   몇 배 − 1 (Trip.hourly_net_at: 단계만 +1, 대형·VIP 몫·구간 덤도 그 단계로). 최고 단계면 mult_next = mult_now, income_gain 0
 static func preview(state: GameState, b: Balance, i: int) -> Dictionary:
 	var star := state.truck(i).star
 	var now := Trip.speed_mult_at(b, state, i, star)

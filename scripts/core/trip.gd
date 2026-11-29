@@ -242,9 +242,9 @@ static func hourly_income(b: Balance, s: GameState, i: int) -> float:
 	return _hourly(b, s, i, s.truck(i).star, false)
 
 
-## 단계만 star로 바꿨을 때의 시간당 수입 ("성공하면 시간당": +15·+18이면 대형·VIP 몫도 그 단계로). 세팅·능력치는 그대로
+## 단계만 star로 바꿨을 때의 시간당 수입 ("성공하면 시간당": +15·+18이면 대형·VIP 몫도 그 단계로, v11 C43 그 단계까지의 구간 덤도). 세팅·능력치는 그대로
 static func hourly_income_at(b: Balance, s: GameState, i: int, star: int) -> float:
-	return _hourly(b, s, i, star, false)
+	return _at_star(s, i, star, func(): return _hourly(b, s, i, star, false))
 
 
 ## 트럭 i의 시간당 내 돈 (hourly_income과 같은 식, 배송 1건 돈·팁마다 직원 몫·세금을 뗀 뒤)
@@ -252,9 +252,20 @@ static func hourly_net(b: Balance, s: GameState, i: int) -> float:
 	return _hourly(b, s, i, s.truck(i).star, true)
 
 
-## 단계만 star로 바꿨을 때의 시간당 내 돈 (hourly_net과 같은 식. v11 C6 Enhance.preview)
+## 단계만 star로 바꿨을 때의 시간당 내 돈 (hourly_net과 같은 식, 구간 덤도 그 단계까지. v11 C6 Enhance.preview)
 static func hourly_net_at(b: Balance, s: GameState, i: int, star: int) -> float:
-	return _hourly(b, s, i, star, true)
+	return _at_star(s, i, star, func(): return _hourly(b, s, i, star, true))
+
+
+## v11 C43 트럭 i가 단계 star에 닿았다고 치고 f를 부른 뒤 되돌림: 구간 덤(Tier, 닿은 최고 단계 기준)이 그 단계까지 붙음 (강화 성공 때 Tier.note처럼).
+## 더 낮은 단계면 닿은 구간은 그대로 (퍼져 내려가도 남는 것과 같음). 상태는 안 바뀜
+static func _at_star(s: GameState, i: int, star: int, f: Callable) -> Variant:
+	var t := s.truck(i)
+	var keep := t.top_star
+	t.top_star = maxi(keep, star)
+	var v = f.call()
+	t.top_star = keep
+	return v
 
 
 ## 트럭 i를 dt초 진행. 그사이 끝난 배송마다 돈을 더하고 이벤트를 돌려준다 (dt가 길면 여러 바퀴).
