@@ -936,3 +936,5 @@ SETTING_PAIR_FUEL_CUT,기름값,fuel
 SETTING_PAIR_OVERBOOST,부스트,boost
 SETTING_PAIR_MAINT_CUT,정비비,upkeep
 SETTINGS_TRUCK_FX,트럭 이펙트,Truck effects
+RETURN_RANK_UP,순위 %d위 → %d위로 올랐어요,Rank up: #%d → #%d
+RETURN_LEVEL_UP,기사 레벨 %d → %d,Driver level %d → %d

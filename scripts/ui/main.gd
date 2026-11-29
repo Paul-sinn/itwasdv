@@ -531,7 +531,7 @@ func _on_mode_changed(mode: ScreenMode.Mode) -> void:
 	if mode == ScreenMode.Mode.SMALL:
 		view = View.DRIVE
 	elif not _popup_pending.is_empty():
-		popup.open(_popup_pending[0], _popup_pending[1])
+		_popup_show(_popup_pending, _popup_pending[2] if _popup_pending.size() > 2 else false)
 		_popup_pending = []
 	_layout()
 
@@ -886,8 +886,14 @@ func _load_save() -> String:
 			state = r["state"]
 			var away := Time.get_unix_time_from_system() - float(r["saved_at"])
 			Master.tick(state, balance, now_local(), rng)   # 주가 바뀐 뒤 켰으면 꺼둔 동안 배송이 새 주에 들어가게 (먼저)
+			var rank_before := Company.rank(balance, state)   # v11 U69 꺼 둔 동안 바뀐 것 (계산이 이미 하는 것만: 순위·기사 레벨)
+			var level_before := state.driver_level
 			offline_report = Trip.apply_offline(state, balance, away)
 			offline_report["away_seconds"] = away
+			offline_report["rank_before"] = rank_before
+			offline_report["level_before"] = level_before
+			offline_report["rank_after"] = Company.rank(balance, state)   # 꺼 둔 동안만 (켠 뒤 할 일 보상 레벨업 등은 안 셈)
+			offline_report["level_after"] = state.driver_level
 			offline_report["boxes"] = Box.apply_offline(state, balance, away, rng)   # U27 꺼 둔 동안 들어온 상자 (Trip 뒤)
 			if r["recovered"]:
 				push_warning("저장 파일이 깨져서 백업에서 살림: " + r["error"])
@@ -913,9 +919,18 @@ func _open_return_popup(notice: String) -> void:
 	if lines.is_empty():
 		return
 	if is_full():
-		popup.open(lines[0], lines[1])
+		_popup_show(lines, notice == "")
 	else:
-		_popup_pending = lines
+		_popup_pending = lines + [notice == ""]
+
+
+## 복귀 팝업 열기: 알림이 없는 꺼 둔 동안 요약이면 v11 U69 금액이 차오름 (그 밖은 글 그대로)
+func _popup_show(lines: Array, count: bool) -> void:
+	var away: float = offline_report.get("away_seconds", -1.0)
+	if count and away >= 0.0 and not offline_report.get("ignored", true):
+		popup.open_count(tr("RETURN_MAIN"), Fmt.away(away), offline_report["money"], lines[1])
+	else:
+		popup.open(lines[0], lines[1])
 
 
 ## 돌아왔을 때 요약 두 줄 [큰 글자, 작은 글자]: 번 돈 / 배송·스페어 (+ 노하우 경험치) + 창고가 꽉 찼는지.
@@ -944,7 +959,24 @@ func _offline_lines() -> PackedStringArray:
 	if Company.stage(state) >= GameState.AGENCY:   # 대리점이면 뗀 것 (위 큰 글자 돈 = 떼고 난 내 돈)
 		note += "\n" + tr("RETURN_STAFF_TAX") % [Fmt.money(offline_report["staff"]), Fmt.money(offline_report["tax"])]
 	note += "\n" + rule
+	var changed := _offline_changes()   # v11 U69 그동안 바뀐 것
+	if changed != "":
+		note = changed + "\n" + note
 	return PackedStringArray([main_text, note])
+
+
+## v11 U69 꺼 둔 동안 바뀐 것 (계산이 이미 한 것만): 순위가 올랐으면 "순위 5위 → 3위", 기사 레벨이 올랐으면 "기사 레벨 7 → 8". 없으면 ""
+func _offline_changes() -> String:
+	var out := PackedStringArray()
+	var rb: int = offline_report.get("rank_before", 0)
+	var ra: int = offline_report.get("rank_after", 0)
+	if rb > 0 and ra > 0 and ra < rb:
+		out.append(tr("RETURN_RANK_UP") % [rb, ra])
+	var lb: int = offline_report.get("level_before", 0)
+	var la: int = offline_report.get("level_after", 0)
+	if lb > 0 and la > lb:
+		out.append(tr("RETURN_LEVEL_UP") % [lb, la])
+	return "\n".join(out)
 
 
 ## 큰 운전 화면 "다음 할 일" 한 줄: 이름 + 진행 "3/20" (튜토리얼 동안은 앞에 "튜토리얼 3/10 · "). 다 끝났으면 "다음 할 일 없음"

@@ -1107,6 +1107,12 @@ const SIDE_ROAD_MARKS := {
 	"d1_road": ["marks_city_a", "marks_city_b", "marks_city_a", "marks_city_c", "marks_city_b", "marks_city_c"],
 }
 ## v11 U66 트럭 스펙 판 (spec_panel.gd, 글자는 차고 배수를 곱함)
+## v11 U69 복귀 팝업 금액 차오름·동전 (return_popup.gd) [초안]
+const RETURN_COUNT_SECONDS := 1.4   ## 0 → 번 돈 (끝으로 갈수록 느리게)
+const RETURN_COINS := 6             ## 동시에 튀는 동전 수
+const RETURN_COIN_SECONDS := 0.8    ## 동전 하나가 오르며 사라지는 초
+const RETURN_COIN_SIZE := 5.0       ## 동전 반지름 (창 칸)
+const RETURN_COIN_RISE := 24.0      ## 오르는 높이 (창 칸, 큰 글자 한 줄쯤: 판 위로 안 나가게)
 const SPEC_WIDTH := 300.0
 const SPEC_ROW_GAP := 2.0
 const SPEC_TITLE_SIZE := 16
