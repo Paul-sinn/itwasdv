@@ -1119,6 +1119,10 @@ const RETURN_COINS := 6             ## 동시에 튀는 동전 수
 const RETURN_COIN_SECONDS := 0.8    ## 동전 하나가 오르며 사라지는 초
 const RETURN_COIN_SIZE := 5.0       ## 동전 반지름 (창 칸)
 const RETURN_COIN_RISE := 24.0      ## 오르는 높이 (창 칸, 큰 글자 한 줄쯤: 판 위로 안 나가게)
+## v11 U71 작은 축하 [초안]: 강화가 이만큼 이어서 성공하면 계기판 아래 글 "N연속 성공!" (표시만, 저장 안 함 = 켤 때 0부터)
+const CHEER_STREAK_FROM := 2
+## 누적 수익(Stats money_earned)이 이 달러 이상에서 10배 자리를 처음 넘을 때마다 작은 알림 "누적 수익 $1M 돌파!" (켠 첫 프레임은 재기만)
+const CHEER_MONEY_FROM_DOLLARS := 1000
 const SPEC_WIDTH := 300.0
 const SPEC_ROW_GAP := 2.0
 const SPEC_TITLE_SIZE := 16

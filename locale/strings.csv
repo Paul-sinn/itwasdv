@@ -940,3 +940,5 @@ RETURN_RANK_UP,순위 %d위 → %d위로 올랐어요,Rank up: #%d → #%d
 RETURN_LEVEL_UP,기사 레벨 %d → %d,Driver level %d → %d
 GAUGE_INSURED,보험이 막았다!,Insurance blocked it!
 GAUGE_PREMIUM,고급 스페어가 받쳤다 +%d,Premium spare caught it at +%d
+CHEER_STREAK,%d연속 성공!,%d in a row!
+CHEER_MONEY,누적 수익 %s 돌파!,Total earnings passed %s!

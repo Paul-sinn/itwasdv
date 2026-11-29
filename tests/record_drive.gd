@@ -132,6 +132,8 @@ const SPEC_LINES := [["side_step", [["unload_speed", 2], ["junk_scent", 2]]], ["
 ##   천장 바로 앞에서 [돌리기] (등급업 큰 연출: 멈춤 → 터짐 → 새 등급 → 트럭 끼우기 컷) → 예전 것 → 천장 74/80쯤 (달아오름) → [돌리기] 뒤 첫 줄에서 왼쪽 그림 누르기 (건너뛰기). 12초 권장
 const TUNING68_STEPS := [[0.8, "roll"], [2.8, "old"], [3.3, "ceiling"], [3.4, "roll"], [6.6, "old"], [7.0, "hot"], [9.0, "roll_skip"]]
 ## --return69 (v11 U69): 3시간 전에 저장한 시험 저장 (노하우 20 = 꺼 둔 동안 경험치로 레벨 오름)으로 켬 → 큰 화면 복귀 팝업 금액이 차오름 (동전), 그동안 바뀐 것 줄. 5초 권장
+## --cheer (v11 U71): 정비소 [강화]를 연 채 CHEER_STEPS: +3에서 세 번 이어 성공 (계기판 아래 "2연속 성공!"·"3연속 성공!") → 누적 수익을 $1M 넘김 ("누적 수익 $1M 돌파!" 알림). 12초 권장
+const CHEER_STEPS := [[1.0, "press"], [3.6, "press"], [6.2, "press"], [9.0, "money"]]
 ## --fxoff (v11 U77): [설정] 트럭 이펙트 끔으로 녹화 (구간 겹·금빛 꼬리 없음. 같은 --speed로 켬/끔 한 쌍을 찍어 견줌)
 ## --passers (v11 U78): PASSER_STEPS 초마다 지나가는 차를 차례로 (자전거 → 경운기 → 라이벌 트럭). 지나가는 차 뽑기는 그대로 두고 그 순간만 바꿔 넣음. 13초 권장
 const PASSER_STEPS := [[0.5, "bicycle"], [5.0, "cultivator"], [9.5, "rival_truck"]]
@@ -223,6 +225,7 @@ var passers := false ## U78: 지나가는 차 차례로
 var fx_off := false  ## U77: [설정] 트럭 이펙트 끔 (시험 설정 파일에서만)
 var tuning68 := false  ## U68: 튜닝 연출
 var return69 := false  ## U69: 복귀 팝업
+var cheer := false     ## U71: 작은 축하
 var rural := false   ## U61: 시골 순위·1위·창업 경고
 var rankup := false  ## U62: 순위 오름 연출
 var persona := false ## U21: F7 페르소나로 시작 창
@@ -311,6 +314,8 @@ func _initialize() -> void:
 			tuning68 = true
 		elif a == "--return69":
 			return69 = true
+		elif a == "--cheer":
+			cheer = true
 		elif a.begins_with("--talk="):
 			talk = a.trim_prefix("--talk=")
 		elif a == "--persona":
@@ -469,7 +474,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup or spec or tuning68 or return69   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup or spec or tuning68 or return69 or cheer   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(big_scale)
 		m.screen.enter_full()
@@ -634,6 +639,8 @@ func _run() -> void:
 		_passers_show(m)
 	if tuning68:
 		_tuning68_show(m)
+	if cheer:
+		_cheer_show(m)
 	if rural:
 		_rural_show(m)
 	if rankup:
@@ -1161,6 +1168,31 @@ func _rankup_show(m: Node) -> void:
 
 
 ## --vehicle: VEHICLE_STEPS (탈것 고르기는 진짜 클릭·키, 가게·[뒤로]·라디오·언어는 함수)
+## --cheer: CHEER_STEPS (강화 단추는 신호로 누름 = --garage와 같은 길)
+func _cheer_show(m: Node) -> void:
+	var s = m.state
+	m.open_building("car_center")
+	while m.panel.intro:
+		m.panel.skip_talk()
+	if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+		m.panel._open_tween.custom_step(1.0)
+	m.panel.show_tab("enhance")
+	s.stats["money_earned"] = 999000000   # $999K
+	for st: Array in CHEER_STEPS:
+		await _until(st[0])
+		match st[1]:
+			"press":
+				s.truck(0).star = 3
+				s.money = maxi(s.money, 1000000000)
+				await process_frame
+				_seed_result(m, Enhance.Result.SUCCESS)
+				m.panel.engine._enhance_button.pressed.emit()
+			"money":
+				s.stats["money_earned"] = 1000500000   # $1.0005M
+		await process_frame
+		print("축하 %s (%.1f초쯤, 프레임 %d쯤): 연속 %s, 축하 글 %s" % [st[1], _now_s(), floori(_now_s() / every), m.streaks, m.cheers_shown])
+
+
 ## --tuning68: TUNING68_STEPS (진짜 클릭)
 func _tuning68_show(m: Node) -> void:
 	var st = m.panel.setting

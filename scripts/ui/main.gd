@@ -219,6 +219,9 @@ var music_button: Button     ## v11 U64 위 버튼 줄 음표 아이콘 ([설정
 var bgm: Bgm                 ## U64 배경음 (보는 맵 곡 목록, 작은 창·가게에서도 이어짐)
 var radio: Radio             ## U64 자동차 라디오 판 (오른쪽 위)
 var spec_panel: SpecPanel    ## v11 U66 트럭 스펙 판 (큰 운전 화면에서 트럭을 누르면 위 가운데)
+var streaks := {}            ## v11 U71 트럭 번호 → 이어진 강화 성공 수 (표시만, 저장 안 함)
+var _earned_seen := -1       ## v11 U71 지난 프레임 누적 수익 (−1 = 아직 안 잼). 10배 자리를 넘으면 알림
+var cheers_shown: Array = [] ## 확인: 띄운 작은 축하 글
 var picker: VehiclePicker    ## v11 U63 위쪽 가운데 탈것 고르기 (버튼 하나 + 펼침 목록, 큰 운전 화면·탈것 가게, 탈것이 둘 이상일 때)
 var specials_flashed := 0    ## v11 U23 특수 옵션 줄이 나와 번쩍인 수 (확인용)
 var graduations_shown: Array = []   ## v11 U23 축하를 띄운 졸업 스티커 (확인용)
@@ -684,6 +687,7 @@ func _process(delta: float) -> void:
 		if town.side != null and town.side.hover_truck:
 			town.side.hover_truck = false
 			Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	_watch_earned()   # v11 U71
 	if spec_panel.visible:
 		spec_panel.set_spec(_spec_data(_vehicle_now()))
 		spec_panel.keep = [_truck_window_rect(), picker.button.get_global_rect(), picker.list.get_global_rect() if picker.list.visible else Rect2()]   # 탈것 고르기는 판을 안 닫음
@@ -1836,6 +1840,14 @@ func _on_enhance_pressed() -> void:
 	var star_before := t.star
 	var best_before := Stats.best_star(state)   # v11 U46 구간을 처음 넘었나 (회사 전체 최고 단계)
 	var r := Enhance.try_enhance(state, balance, i, rng)
+	if r["result"] == Enhance.Result.SUCCESS:   # v11 U71 연속 성공 (유지·보험·퍼짐이면 끊김)
+		streaks[i] = int(streaks.get(i, 0)) + 1
+	elif r["result"] != Enhance.Result.BLOCKED:
+		streaks[i] = 0
+	var streak: int = streaks.get(i, 0)
+	var cheer := tr("CHEER_STREAK") % streak if streak >= Feel.CHEER_STREAK_FROM else ""
+	if cheer != "":
+		cheers_shown.append(cheer)
 	panel.end_suspense()
 	Quest.check(state, balance)   # 다음 할 일이 바로 반응하게 (알림은 다음 프레임에 동네로)
 	_save()   # 기획서 15.5: 강화 버튼 직후 저장 (퍼짐은 계기판을 다 본 뒤 연출이라 그 전에)
@@ -1843,7 +1855,7 @@ func _on_enhance_pressed() -> void:
 	match r["result"]:   # U50 계기판 reveal (유리 위 글은 U40 트럭 위 글과 같은 글)
 		Enhance.Result.SUCCESS:
 			var n := Power.tier(t.star)
-			gauge.reveal("success", tr("DRIVE_HOOK_UP") % [star_before, t.star], "", Power.tier_color(n) if n > 0 else Feel.COLOR_STAR,
+			gauge.reveal("success", tr("DRIVE_HOOK_UP") % [star_before, t.star], cheer, Power.tier_color(n) if n > 0 else Feel.COLOR_STAR,
 					n > Power.tier(best_before), suspense_scale)
 		Enhance.Result.FAIL when r["insured"]:   # v11 U70 퍼짐이 떴지만 보험이 막음 = 터질 뻔 → 방패
 			gauge.reveal("insured", tr("GAUGE_INSURED"), tr("DRIVE_HOOK_KEEP") % t.star, Feel.COLOR_INSURED, false, suspense_scale)
@@ -2139,6 +2151,25 @@ func _pick_vehicle(i: int) -> void:
 	town.pick_truck(i)
 	if panel.truck != i:
 		panel.pick_truck(i)
+
+
+## v11 U71 누적 수익이 10배 자리(CHEER_MONEY_FROM_DOLLARS 달러부터)를 처음 넘으면 작은 알림 한 번 (켠 첫 프레임은 재기만, 여러 자리를 한 번에 넘으면 큰 것 하나)
+func _watch_earned() -> void:
+	var earned := int(state.stats.get("money_earned", 0))
+	if _earned_seen >= 0:
+		var was := _money_digits(_earned_seen)
+		var now := _money_digits(earned)
+		if now > was:
+			var text := tr("CHEER_MONEY") % Fmt.money(int(pow(10.0, now)) * 1000)
+			cheers_shown.append(text)
+			town.notify(text)
+	_earned_seen = earned
+
+
+## 누적 수익 달러의 10배 자리 (CHEER_MONEY_FROM_DOLLARS 아래면 0): $1K~ = 3, $10K~ = 4 …
+static func _money_digits(v: int) -> int:
+	var dollars := v / 1000
+	return 0 if dollars < Feel.CHEER_MONEY_FROM_DOLLARS else floori(log(float(dollars)) / log(10.0) + 1e-9)
 
 
 ## v11 U66 옆 화면 트럭 (그린 자리) 창 좌표

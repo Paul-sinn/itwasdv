@@ -249,6 +249,7 @@ func _place_labels() -> void:
 	label.add_theme_constant_override("outline_size", maxi(1, roundi(r * 0.06)))
 	label.add_theme_color_override("font_color", Feel.COLOR_GAUGE_TEXT.get(result, Color.WHITE))
 	note_label.add_theme_font_size_override("font_size", maxi(1, roundi(r * Feel.GAUGE_NOTE_K)))
+	note_label.add_theme_color_override("font_color", Feel.COLOR_STAR if result == "success" else Color.WHITE)   # v11 U71 성공 아래 글 = "N연속 성공!" (금색)
 	note_label.add_theme_constant_override("outline_size", maxi(1, roundi(r * 0.04)))
 	label.reset_size()
 	note_label.reset_size()
