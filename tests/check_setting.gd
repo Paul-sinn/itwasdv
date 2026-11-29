@@ -12,7 +12,7 @@
 ## v11 U22 ① 등급 아이콘: 부품 제목·줄마다·고르는 박스 제목 왼쪽에 등급 색 네모 + D·C·B·A·S (줄 = 그 줄 등급 Setting.line_grade), 글자와 안 겹침
 ##         ② [?] → 확률 창: 등급업·천장 = 칸 글자, 줄마다 등급 = Setting.line_grade_chances, 옵션 표 = option_chances, Esc로 닫힘, 캔버스 안
 ##         ③ 돌린 결과 세 줄이 전부 부품 등급일 때만 반짝임 한 번 (SettingTab.all_top)
-## v11 U24 ① 사이드 스텝 탭·물류센터 [기사] 능력치 상하차 줄: 상하차 줄임 합계 줄 + 막대 = Trip.unload_cut·unload_zero (0초면 금색)
+## v11 U24 ① 사이드 스텝 탭·물류센터 [기사] 능력치 상하차 줄: 상하차 속도 합계 줄 (v11 U80 이름) + 막대 = Trip.unload_cut·unload_zero (0초면 금색)
 ##         ② 사이드 스텝을 처음 열 때만 안내 한마디   ③ [?] 창 글자가 안 줄고(굴림 칸) 상하차 설명 줄
 ##         ④ 고르는 화면 줄이 "(수익 +x%)"까지 한 줄에   ⑤ 운전 화면 스티커 2배 (10칸), 로고·서로 안 겹침, 넘치면 최근 것
 ## 돌리는 동안 배송이 나면 돈이 바뀌어서, 확인하는 동안 게임 시간을 멈춘다 (뜸은 진짜 시간이라 그대로 지나감).
@@ -647,7 +647,7 @@ func _u24(m: Node, b: Balance) -> void:
 	var bad := []
 	var cut := Trip.unload_cut(b, s, 0)
 	var at := Fmt.percent(b.unload_zero_at)
-	var want := "상하차 줄임 합계 %s / %s (%s 이상이면 싣기·정차 0초)" % [Fmt.percent(cut), at, at]
+	var want := "상하차 속도 합계 %s / %s (%s 이상이면 싣기·정차 0초)" % [Fmt.percent(cut), at, at]   # v11 U80 이름 "상하차 속도"
 	if not u.is_visible_in_tree() or u.text.text != want or Trip.unload_zero(b, s, 0) or u.text.get_theme_color("font_color") != Feel.COLOR_DIM \
 			or not is_equal_approx(u.bar.value, minf(cut, b.unload_zero_at)) or not is_equal_approx(u.bar.max_value, b.unload_zero_at) \
 			or u.get_index() <= st._effect.get_index() or u.get_index() >= st._up.get_index():
@@ -663,7 +663,7 @@ func _u24(m: Node, b: Balance) -> void:
 		print("[보류] U24 ① 0초 금색: 상하차 3줄 프로토 + 능력치 최대인데 Trip.unload_zero가 거짓 (합계 %s, C14 ① 더하기 규칙 전)" % Fmt.percent(Trip.unload_cut(b, s, 0)))
 	else:
 		zero_text = u.text.text
-		if zero_text != "싣기·정차 0초! (상하차 줄임 합계 %s)" % Fmt.percent(Trip.unload_cut(b, s, 0)) or u.text.get_theme_color("font_color") != Feel.COLOR_UNLOAD_ZERO \
+		if zero_text != "싣기·정차 0초! (상하차 속도 합계 %s)" % Fmt.percent(Trip.unload_cut(b, s, 0)) or u.text.get_theme_color("font_color") != Feel.COLOR_UNLOAD_ZERO \
 				or u._fill.bg_color != Feel.COLOR_UNLOAD_ZERO or u.bar.value != u.bar.max_value:
 			bad.append("0초: '%s', 색 %s, 막대 %s/%s" % [zero_text, u.text.get_theme_color("font_color"), u.bar.value, u.bar.max_value])
 	# 고르는 중엔 숨김
@@ -679,7 +679,7 @@ func _u24(m: Node, b: Balance) -> void:
 	var depot_text: String = du.text.text if du != null else ""
 	if du == null or not du.is_visible_in_tree() or depot_text != UnloadBar.line(b, s, 0) or du.get_parent() != m.panel.driver._ability_descs["unload"].get_parent():
 		bad.append("물류센터 '%s' (기대 '%s')" % [depot_text, UnloadBar.line(b, s, 0)])
-	_report(bad.is_empty(), "U24 ① 상하차 줄임 합계: 사이드 스텝 '%s' → 0초 '%s', 물류센터 능력치 '%s' %s" % [normal_text, zero_text, depot_text, bad])
+	_report(bad.is_empty(), "U24 ① 상하차 속도 합계: 사이드 스텝 '%s' → 0초 '%s', 물류센터 능력치 '%s' %s" % [normal_text, zero_text, depot_text, bad])
 
 	# ③ [?] 창: 글자가 안 줄어듦 (창 배수 = 차고 배수, 줄은 보통 크기), 캔버스 안, 굴림 칸이 휠로 내려감, 상하차 설명 줄
 	await Walk.open_setting(self, m)

@@ -2213,11 +2213,17 @@ func _spec_data(i: int) -> Dictionary:
 			if Setting.line_option(line) == "junk_scent":
 				scent += Setting.option_value(b, "junk_scent", Setting.line_grade(line, p["grade"]))
 	var zero := Trip.unload_zero(b, state, i)
+	# v11 U80 상하차 속도 줄: 값은 합계 숫자 하나 (80%에서 안 자름, 막대·"/ 80%" 없음). 사이드 스텝(상하차 튜닝)이 열린 뒤에만 나눔 작은 글·0초 금색·
+	# 말풍선 "80% 이상부터 상하차 0초" (마우스를 줄에 올리면). 열리기 전엔 값만
+	var step_open := Setting.unlocked(b, state, i, "side_step")
+	var unload := { "name": tr("SPEC_UNLOAD"), "value": tr("SPEC_UNLOAD_VALUE") % Fmt.percent(cut) }
+	if step_open:
+		unload["note"] = tr("SPEC_UNLOAD_ZERO") if zero else tr("SPEC_UNLOAD_NOTE") % [Fmt.percent(maxf(0.0, cut - lines)), Fmt.percent(lines - scent), Fmt.percent(scent)]
+		unload["color"] = Feel.COLOR_UNLOAD_ZERO if zero else null
+		unload["tip"] = tr("SPEC_UNLOAD_TIP") % Fmt.percent(b.unload_zero_at)
 	var rows := [
 		{ "name": tr("SPEC_ENGINE"), "value": tr("SPEC_ENGINE_VALUE") % [t.star, Power.times_str(float(Trip.power(b, t.star)) / maxf(1.0, Trip.power(b, 0)))] },
-		{ "name": tr("SPEC_UNLOAD"), "value": tr("SPEC_UNLOAD_VALUE") % [Fmt.percent(cut), Fmt.percent(b.unload_zero_at)], "bar": cut / maxf(b.unload_zero_at, 0.0001),
-			"note": tr("SPEC_UNLOAD_ZERO") if zero else tr("SPEC_UNLOAD_NOTE") % [Fmt.percent(maxf(0.0, cut - lines)), Fmt.percent(lines - scent), Fmt.percent(scent)],
-			"color": Feel.COLOR_UNLOAD_ZERO if zero else null },
+		unload,
 		{ "name": tr("SPEC_SPEED"), "value": "+" + Fmt.percent(Setting.total(b, t, "speed")) },
 	]
 	if not Tier.list(b).is_empty():   # v11 U67 엔진 구간 줄: 받은 덤 합 + 다음 구간

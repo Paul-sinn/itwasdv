@@ -1,9 +1,9 @@
 ## v11 U66 트럭 스펙 판 완료 기준 (docs/PROTOTYPE_V11.md "다듬기 14"). 진짜 게임 화면(main.tscn)에 진짜 마우스·키.
 ## ① 열고 닫기: 큰 운전 화면 트럭 위 마우스 → 옅은 테두리 (side.hover_truck), 트럭 누르기 → 판, 다시 누르기·판 밖 누르기·Esc·마을로 가기 → 닫힘
-## ② 값 = 계산 함수 (능력치 상하차 10 + 사이드 스텝 상하차 줄 + 방향제 잡옵 + 이동 속도·오버부스트·전체 운임 줄): 상하차 합계 = Trip.unload_cut "N% / 80%" 막대 = 합 ÷ 80%,
+## ② 값 = 계산 함수 (능력치 상하차 10 + 사이드 스텝 상하차 줄 + 방향제 잡옵 + 이동 속도·오버부스트·전체 운임 줄): 상하차 속도 = Trip.unload_cut "+N%" (v11 U80: 막대·"/ 80%" 없음),
 ##    나눔 = 능력치·줄·방향제, 이동 속도 = Setting.total speed, 운임 = fare_all + 노선 운임, 적재 = Trip.lap_cargo, 0인 합계 (기름값·정비비) 줄 없음,
 ##    한 바퀴 = Trip.avg_lap_seconds 이고 싣기 + 달리기 + 정차 (+ 돌발) 합과 같음, 시간당 = 왼쪽 위 판 글과 같음 (Power.of)
-## ③ 80% 이상: "싣기·정차 0초!" (값·글 = 튜닝숍 상하차 막대의 0초 색, 막대 끝까지)
+## ③ 80% 이상: "싣기·정차 0초!" (값·글 = 튜닝숍 상하차 막대의 0초 색), 값은 80%에서 안 자름 (v11 U80)
 ## ④ 다른 탈것: 판을 연 채 위쪽 탈것 고르기로 2호차 → 판이 그대로 열려 있고 제목·값이 2호차 (능력치 상하차 0)
 ## ⑤ 세팅 줄 잡옵 글에 짝 효과 값: "실내 방향제 향 개선 (상하차 +N%)" (N = Setting.option_value)
 ## ⑥ 960×540·1440×810 × ko·en: 판이 캔버스 안, 위 버튼 ([지도]·음표·[설정]·[작게])·탈것 고르기 버튼·왼쪽 위 판·라디오 판과 안 겹침, 줄 글끼리 안 겹침. en 글에 한글·키 없음
@@ -62,7 +62,7 @@ func _run() -> void:
 	await _values()
 	_report("② 상하차 합계·나눔·이동 속도·운임·적재·한 바퀴 나눔·시간당 = 계산 함수 값, 0인 합계 줄 없음")
 	await _zero()
-	_report("③ 상하차 80% 이상: '싣기·정차 0초!' (0초 색, 막대 끝)")
+	_report("③ 상하차 80% 이상: '싣기·정차 0초!' (0초 색), 값은 넘은 그대로")
 	await _other()
 	_report("④ 판을 연 채 탈것 고르기로 2호차 → 판 그대로, 2호차 값")
 	_junk()
@@ -167,10 +167,9 @@ func _values() -> void:
 	var scent := Setting.option_value(b, "junk_scent", 2)
 	var u := _row("SPEC_UNLOAD")
 	var bad := []
-	if u.is_empty() or u["value"].text != "%s / %s" % [Fmt.percent(cut), Fmt.percent(b.unload_zero_at)] or u["bar"] == null \
-			or absf(u["bar"].value - cut / b.unload_zero_at) > 0.0001 or u["note"] == null \
+	if u.is_empty() or u["value"].text != "+" + Fmt.percent(cut) or u["bar"] != null or u["note"] == null \
 			or u["note"].text != tr("SPEC_UNLOAD_NOTE") % [Fmt.percent(0.1), Fmt.percent(lines - scent), Fmt.percent(scent)]:
-		bad.append("상하차 %s" % [[u["value"].text, u["bar"].value, u["note"].text] if not u.is_empty() else u])
+		bad.append("상하차 %s" % [[u["value"].text, u["bar"], u["note"].text if u["note"] != null else null] if not u.is_empty() else u])
 	if cut < 0.2 or scent <= 0.0:
 		bad.append("준비: 합 %s 방향제 %s" % [cut, scent])
 	var want := {
@@ -207,8 +206,9 @@ func _zero() -> void:
 	await _frames(2)
 	var u := _row("SPEC_UNLOAD")
 	var ok: bool = Trip.unload_zero(b, m.state, 0) and not u.is_empty() and u["note"] != null and u["note"].text == tr("SPEC_UNLOAD_ZERO") \
-			and u["value"].get_theme_color("font_color") == Feel.COLOR_UNLOAD_ZERO and u["note"].get_theme_color("font_color") == Feel.COLOR_UNLOAD_ZERO and u["bar"].value == 1.0
-	_check(ok, "80%% 이상 %s" % [[u["value"].text, u["note"].text, u["bar"].value] if not u.is_empty() else u])
+			and u["value"].get_theme_color("font_color") == Feel.COLOR_UNLOAD_ZERO and u["note"].get_theme_color("font_color") == Feel.COLOR_UNLOAD_ZERO \
+			and u["bar"] == null and u["value"].text == "+" + Fmt.percent(Trip.unload_cut(b, m.state, 0)) and Trip.unload_cut(b, m.state, 0) > b.unload_zero_at
+	_check(ok, "80%% 이상 %s" % [[u["value"].text, u["note"].text if u["note"] != null else null, u["bar"]] if not u.is_empty() else u])
 	t.part("side_step")["lines"] = keep
 	await _frames(2)
 
@@ -224,7 +224,7 @@ func _other() -> void:
 	var sp = m.spec_panel
 	var u := _row("SPEC_UNLOAD")
 	var ok: bool = sp.visible and m._vehicle_now() == 1 and sp.title.text == tr("VEHICLE_STAR") % [tr("TRUCK_TAB_HELPER") % 2, 5] \
-			and not u.is_empty() and u["value"].text == "%s / %s" % [Fmt.percent(Trip.unload_cut(b, s, 1)), Fmt.percent(b.unload_zero_at)] \
+			and not u.is_empty() and u["value"].text == "+" + Fmt.percent(Trip.unload_cut(b, s, 1)) \
 			and _row("SPEC_HOURLY")["value"].text == "+" + Fmt.money(Power.of(b, s, 1))
 	print("    2호차: %s" % [_texts()])
 	_check(ok, "열림 %s 보는 탈것 %d 제목 '%s' 상하차 %s" % [sp.visible, m._vehicle_now(), sp.title.text, u["value"].text if not u.is_empty() else ""])

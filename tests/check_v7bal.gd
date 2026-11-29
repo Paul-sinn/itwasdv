@@ -16,7 +16,7 @@
 ## ⑧ 주간 보상: 물류센터 줄 "지금 N원 + 경험치" (Weekly.reward_money = 지금 받으면), 달성 알림 "+N원 · 경험치" = 들어온 돈
 ## ⑨ 번역·창 크기: en 대화 창 4명·강화 칸·결과·알림 글자에 한글·키 없음, 번역 파일에 "큐브" 없음,
 ##    큰 화면 5가지(3배 이상)에서 보험사 대화 창, 강화 칸 (보험료 줄 + [고급 스페어 쓰기] / 복구 보험 줄 + 스페어 없음)이 캔버스 안
-## ⑩ 시내 노선: 창업 전 "town" → 창업 뒤 "city", 정차할 곳 수 = Trip.lap_cargo (세팅 없음 40)
+## ⑩ 시내 노선: 창업 전 "town" → 창업 뒤 "city", 정차할 곳 수 = Trip.lap_cargo (세팅 없음 = (기본 20 + 엔진 구간 덤 적재, v11 C39) × 2)
 ## ⑫ 시내 첫 바퀴 (진짜 프레임): "+돈" 수 = 계산 배송 수 = lap_cargo
 ## (v10a: 띠의 시내 그림(집 40곳·빌딩·회사 건물·보이는 곳)은 없어져서 ⑪·⑬은 지움. 노선별 맵 그림은 v10b)
 ## 현지 시각은 main.now_local_override로 고정 (2026-11-18 수요일 12:00부터 하루씩). 결과를 정해야 하는 강화는 main의 난수 씨앗을 미리 골라 둔다.
@@ -41,6 +41,7 @@ const Visitor = preload("res://scripts/core/visitor.gd")
 const Weekly = preload("res://scripts/core/weekly.gd")
 const Company = preload("res://scripts/core/company.gd")
 const Trip = preload("res://scripts/core/trip.gd")
+const Tier = preload("res://scripts/core/tier.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
@@ -397,8 +398,10 @@ func _city(b: Balance) -> void:
 	Company.found(b, s)   # 준비 (창업 클릭은 check_v7a ①). 게임 시간이 멈춰 있어서 첫 바퀴부터 시내
 	await _frames(3)
 	var n := Trip.lap_cargo(b, s, 0)
-	_report(before_ok and Trip.route_id(s, 0) == "city" and n == roundi(b.base_cargo * b.routes["city"]["stops_mult"]),
-			"⑩ 창업 전 노선 'town' → 창업 뒤 'city', 정차할 곳 %d곳 = lap_cargo (세팅 없음 = base_cargo × stops_mult)" % n)
+	var tier_cargo: float = Tier.value(b, s.truck(0), "cargo")   # v11 C39 엔진 구간 덤 적재 (준비가 가장 높은 단계라 구간 덤을 다 받음)
+	var want := roundi((b.base_cargo + tier_cargo) * b.routes["city"]["stops_mult"])
+	_report(before_ok and Trip.route_id(s, 0) == "city" and n == want,
+			"⑩ 창업 전 노선 'town' → 창업 뒤 'city', 정차할 곳 %d곳 = lap_cargo (세팅 없음 = (base_cargo + 구간 덤 %d) × stops_mult = %d)" % [n, tier_cargo, want])
 
 	# ⑫ 첫 바퀴 (창업 뒤 아직 게임 시간이 안 흘러서 바퀴 처음)
 	var start_ok: bool = s.truck(0).lap_clock == 0.0
