@@ -1398,7 +1398,7 @@ func _passers() -> void:
 				var gap: float = Feel.BIG_CANVAS.x / Feel.SIDE_PASS_STAY
 				if absf(own - drive) < gap:
 					own = drive + (1.0 if own >= drive else -1.0) * gap
-				own = maxf(own, 0.0) * ground / drive   # v11 U84 우리가 서면 라이벌도 섬
+				own = maxf(own, 0.0)   # v11 U86 우리가 서도 라이벌은 안 섬
 			var want := own - ground
 			side.spawn_passer(kind)
 			var v: float = side.passer["v"]

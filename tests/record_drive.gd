@@ -142,8 +142,10 @@ const CHEER_STEPS := [[1.0, "press"], [3.6, "press"], [6.2, "press"], [9.0, "mon
 ## --fxoff (v11 U77): [설정] 트럭 이펙트 끔으로 녹화 (구간 겹·금빛 꼬리 없음. 같은 --speed로 켬/끔 한 쌍을 찍어 견줌)
 ## --thin-road (v11 U79): 얇은 길 시험판 (시골·주택가만, 옆 화면이 실행 인자를 직접 읽음. 다른 옵션과 같이 씀)
 ## --passers=near (v11 U79): 같은 차례인데 트럭에서 PASSER_NEAR칸 떨어진 곳에서 시작 (지나가는 차가 트럭과 겹치는 순간을 찍음)
+## --stop_rival (v11 U86, --depot과 같이): 우리 트럭이 물류센터에서 짐 싣는 중 (서 있음) STOP_RIVAL_AFTER초 뒤 라이벌 트럭을 내보냄 → 우리가 서 있어도 라이벌은 앞으로 지나감
 ## --passers (v11 U78): PASSER_STEPS 초마다 지나가는 차를 차례로 (자전거 → 경운기 → 라이벌 트럭). 지나가는 차 뽑기는 그대로 두고 그 순간만 바꿔 넣음. 13초 권장
 const PASSER_STEPS := [[0.5, "bicycle"], [5.0, "cultivator"], [9.5, "rival_truck"]]
+const STOP_RIVAL_AFTER := 0.5   ## --stop_rival: 짐 싣기가 시작되고 이 초 뒤
 const PASSER_NEAR := 30.0   ## --passers=near (v11 U79): 트럭에서 이만큼 떨어진 곳에서 시작
 const GUIDE_TALK := 0.8          ## 정비소 대화 한 줄을 보여 주는 초 (U34 처음엔 사장 설명 6줄 + 용건)
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
@@ -232,6 +234,7 @@ var vehicle := false ## U63: 탈것 고르기
 var spec := false    ## U66: 트럭 스펙 판
 var spec80 := false  ## U80: --spec=unload
 var passers := false ## U78: 지나가는 차 차례로
+var stop_rival := false   ## v11 U86: --stop_rival
 var passers_near := false   ## U79: --passers=near
 var fx_off := false  ## U77: [설정] 트럭 이펙트 끔 (시험 설정 파일에서만)
 var tuning68 := false  ## U68: 튜닝 연출
@@ -324,6 +327,8 @@ func _initialize() -> void:
 			spec80 = true
 		elif a == "--passers":
 			passers = true
+		elif a == "--stop_rival":
+			stop_rival = true
 		elif a == "--passers=near":   # v11 U79 트럭 바로 옆에서 시작 (겹치는 순간을 한 차례 안에)
 			passers = true
 			passers_near = true
@@ -667,6 +672,8 @@ func _run() -> void:
 		_spec_show(m)
 	if passers:
 		_passers_show(m)
+	if stop_rival:
+		_stop_rival_show(m)
 	if tuning68:
 		_tuning68_show(m)
 	if cheer:
@@ -1266,6 +1273,20 @@ func _tuning68_show(m: Node) -> void:
 		st = m.panel.setting
 		print("튜닝 %s (%.1f초쯤, 프레임 %d쯤): 부품 등급 %d, 천장 '%s', 등급업 연출 %d번, 뒤집기 %s, 건너뜀 %d" % [s[1], _now_s(), floori(_now_s() / every), cp["grade"], st._up.text,
 				st.gradeups_shown.size(), st.flips_shown.map(func(x): return x[1]), st.skips])
+
+
+## --stop_rival: 짐 싣기 (우리가 섬) STOP_RIVAL_AFTER초 뒤 라이벌 트럭 → 섰는 동안 화면 빠르기 (> 0 = 앞으로)
+func _stop_rival_show(m: Node) -> void:
+	var side = m.town.side
+	while side.phase != "load":
+		await process_frame
+	var at := _now_s() + STOP_RIVAL_AFTER
+	await _until(at)
+	side.passer = {}
+	side.spawn_passer("rival_truck")
+	print("라이벌 트럭 (%.1f초쯤, 프레임 %d쯤): 우리 %s (땅 %.1f칸/초), 라이벌 화면 빠르기 %.1f칸/초, 자리 %.0f" % [_now_s(), floori(_now_s() / every), side.phase, side.ground_px(), side.passer["v"], side.passer["x"]])
+	await _until(at + 4.0)
+	print("4초 뒤 (%.1f초쯤): 우리 %s, 라이벌 %s" % [_now_s(), side.phase, "자리 %.0f, 화면 빠르기 %.1f" % [side.passer["x"], side.passer["v"]] if not side.passer.is_empty() else "화면 밖으로 지나감"])
 
 
 ## --passers: PASSER_STEPS 초에 그 차를 화면 끝에서 (지나가는 차 빠르기·그림은 게임 그대로)

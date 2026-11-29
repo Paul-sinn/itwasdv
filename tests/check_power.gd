@@ -15,7 +15,7 @@
 ##    탈것 고르기 버튼 글자 색 = 구간 색, 작은 창 뒷모습 겹, 가게에서 구간을 처음 넘으면 운전 화면에 "+10 달성" + 번쩍 (다시 넘으면 없음, 움직임 줄이기면 글만)
 ## ⑩ U48 길 라이벌 트럭 = 순위표 내 바로 위 회사 (1위면 바로 아래): 이름·로고 (U55 Logos.rival)·빠르기 = 우리 배수 × 매출 비율 (0.6~1.6),
 ##    위 회사는 뒤에서 와서 나를 지나침, 1위면 아래 회사를 내가 따라잡음, v11 U61 1장(시골)도 시골 순위표 바로 위 회사 (시골 로고 순서표). 순위가 오른 순간 넘은 회사 트럭이 나오고
-##    내가 휙 지나가면 "○○ 추월! N위" + 치고 나감. 강화 성공 글이 뜨면 길 라이벌과 거리가 더 좁혀짐. en 글
+##    "○○ 추월! N위"는 순위가 오른 때 (v11 U86 지나가는 차는 들러리: 화면에서 지나쳤나와 상관없음, 치고 나감 없음). 강화 성공 글이 뜨면 길 라이벌과 거리가 더 좁혀짐. en 글
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -534,6 +534,8 @@ func _rivals() -> void:
 	town._hook_left = 0.0
 	# 순위 오름 → 넘은 회사 트럭이 나오고 내가 휙 지나감 → "○○ 추월! N위"
 	side.passer = {}
+	side.kick_left = 0.0   # 앞 강화 성공 글의 치고 나감은 끝난 것으로
+	var p0: int = town.passes_shown.size()
 	s.truck(0).star = th
 	await _frames(2)
 	var rk1 := Company.rank(b, s)
@@ -541,19 +543,9 @@ func _rivals() -> void:
 	_check(rk1 == rk0 - 1 and side.overtake.get("name", "") == passed and side.overtake.get("rank", 0) == rk1
 			and is_equal_approx(float(side.overtake.get("ratio", -1.0)), clampf(sales[n - rk1] / Company.hourly_sales(b, s), Feel.SIDE_RIVAL_RATIO.x, Feel.SIDE_RIVAL_RATIO.y)),
 			"순위 %d → %d, 넘은 회사 %s (기대 '%s', 비율 = 그 회사 매출 ÷ 내 매출)" % [rk0, rk1, side.overtake, passed])
-	var p0: int = town.passes_shown.size()
-	var tk0 = s.truck(0)   # v11 U81 준비: 짐 싣기가 끝나 달리는 중 (서 있으면 넘은 회사 트럭도 섬)
-	while Trip.phase(b, s, 0) == "load" and tk0.lap_clock < Trip.lap_seconds(b, s, 0):
-		tk0.lap_clock += 0.25
-	Engine.time_scale = 1.0   # 옆 화면 차는 진짜 초로 움직임
-	var t0 := Time.get_ticks_msec()
-	while town.passes_shown.size() == p0 and Time.get_ticks_msec() - t0 < 30000:   # v11 U81 넘은 회사도 땅보다 빨리 뒤로 안 감 (U84 차이 ≥ 화면 너비 ÷ SIDE_PASS_STAY)
-		await process_frame
-	var kicked: bool = side.kick_left > 0.0
-	var want := "%s 추월! %d위" % [passed, rk1]
-	_check(town.passes_shown.slice(p0) == [want] and town.tier_label.is_visible_in_tree() and town.tier_label.text == want and kicked,
-			"추월 글 %s (기대 '%s') 보임 %s 치고 나감 %s" % [town.passes_shown.slice(p0), want, town.tier_label.is_visible_in_tree(), kicked])
-	Engine.time_scale = 0.0
+	var want := "%s 추월! %d위" % [passed, rk1]   # v11 U86 지나가는 차는 들러리: 글은 순위가 오른 때 (화면에서 지나쳤나와 상관없음), 치고 나감 없음
+	_check(town.passes_shown.slice(p0) == [want] and town.tier_label.is_visible_in_tree() and town.tier_label.text == want and side.kick_left == 0.0,
+			"추월 글 %s (기대 '%s') 보임 %s 치고 나감 %.2f" % [town.passes_shown.slice(p0), want, town.tier_label.is_visible_in_tree(), side.kick_left])
 	# 1위 → 길 라이벌 = 바로 아래 회사, 내가 따라잡음
 	for extra in 40:
 		if Company.rank(b, s) == 1:

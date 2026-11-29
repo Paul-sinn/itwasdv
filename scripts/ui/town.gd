@@ -704,7 +704,6 @@ func make_side(seed: int) -> void:
 	side_stage.snap_2d_vertices_to_pixel = true
 	side_stage.add_child(side)
 	side.sign_passed.connect(show_village_banner)
-	side.overtook.connect(_on_overtook)
 	side_show = SideShow.new()
 	side_show.stage = side_stage
 
@@ -1473,9 +1472,11 @@ func set_road_rival(r: Dictionary) -> void:
 				side._pass_wait = minf(side._pass_wait if side._pass_wait >= 0.0 else Feel.SIDE_OVERTAKE_WAIT, Feel.SIDE_OVERTAKE_WAIT)
 
 
-## U48 순위를 하나 올린 순간 넘은 회사 { name, logo, rank } → 다음 라이벌 트럭이 그 회사, 내가 휙 지나가면 "○○ 추월! N위"
+## U48 순위를 하나 올린 순간 넘은 회사 { name, logo, rank, ratio } → 다음 라이벌 트럭이 그 회사.
+## v11 U86 지나가는 차는 들러리: "○○ 추월! N위"는 순위가 오른 이때 (화면에서 그 트럭을 지나쳤나와 상관없이, 치고 나감 없음)
 func pend_overtake(o: Dictionary) -> void:
 	_overtake = o
+	_on_overtook(o["name"], o["rank"])
 
 
 func _on_overtook(name: String, rank: int) -> void:

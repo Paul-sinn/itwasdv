@@ -2,12 +2,14 @@
 ## ① 주택가에서 보조 트럭을 산 뒤 보는 트럭을 보조 트럭으로 바꾸고 30초: 멈칫 (달리던 땅이 한 프레임 이상 멈췄다가 다시 감) 0번,
 ##    지나가는 차 화면 빠르기 범위 (앞을 보는 차는 땅보다 빨리 뒤로 안 감, 보조 트럭은 왼쪽으로), 우리가 달리는 동안 방향이 안 뒤집힘
 ## ② 물류센터·주유소 들어감·나감 (시골 +0·주택가 +0·시골 ×3 뿌리기, 주유 바퀴 포함): 한 걸음(1/60초) 땅 변화 ≤ 달릴 때 상한
-##    (흐름 상한 배수 × SIDE_PASS_PX × (1 + SIDE_LEG_FIT)) / 60, 짐 싣기 때 트럭 옆 = 물류센터
+##    (흐름 상한 배수 × SIDE_PASS_PX × (1 + SIDE_LEG_FIT)) / 60, 짐 싣기 끝에 트럭 옆 = 물류센터 (주유 바퀴는 짐 싣기가 주유 + 셔터로 옮겨 대기보다 길 때만:
+##    v11 C44부터 엔진 출력이 높으면 싣기가 짧아 (+20 3.3초) 주유기 앞에서 바로 떠남)
 ## ③ 자전거·경운기: 몸 전체 덜컹 없음, ×1로 달릴 때 화면 −15칸/초보다 빨리 뒤로 (거의 멈춰 떨려 보이지 않게), 섰을 때 앞으로
 ## ④ 동네별 지나가는 차: 주택가·도시에 경운기 없음 (1000번 뽑기), 시골엔 있음
 ## ⑤ v11 U84 라이벌 트럭 자기 빠르기 = 달리는 땅 × 그 회사 매출 비율 (길 라이벌·넘은 회사 같은 식): 비율 0.5 / 0.9 / 1.5를 ×3 (땅 90칸/초)·×1에서
 ##    화면 빠르기 부호·크기 (0.5가 0.9보다 느리게 뒤로 가지 않음, 1.5는 앞으로, 우리와 차이 ≥ 화면 너비 ÷ SIDE_PASS_STAY, 땅보다 빨리 뒤로 안 감),
-##    우리가 서면 같이 섬 (화면 0), 라이벌 트럭 (넘은 회사 포함)은 우리가 섰을 때 안 나오고 달릴 때 나옴 (넘은 회사는 오른쪽 앞에서)
+##    v11 U86 들러리: 우리가 서도 라이벌은 안 섬 (섰을 때 화면 빠르기 = 자기 빠르기 > 0 = 앞으로 감), 넘은 회사도 섰을 때 나와 앞으로 가고
+##    "○○ 추월! N위" 글은 순위가 오른 때 (town.pend_overtake)
 ## ⑥ v11 U84 덧 2 주유 바퀴 (시골 +0·주택가 +0·시골 +20): "주유 중" 말풍선·"-N원" 글이 처음 뜨는 프레임에 트럭 가운데 ↔ 주유기 ≤ GAS_NEAR칸,
 ##    주유 바퀴 다음 바퀴 끝은 주유소가 아님 (fuel_every_laps ≥ 2)
 ## 진짜 저장·설정 파일은 건드리지 않는다.
@@ -89,7 +91,8 @@ func _step(secs: float) -> Array:
 		var w: float = side._piece_w(row)
 		out.append([side.phase, side.travel, "" if p.is_empty() else p["kind"], 0.0 if p.is_empty() else p["v"], false if p.is_empty() else p["helper"],
 				side.ground_px(), side.spray, side.depots.has(floori((floorf(side.travel * row[1]) + side.door_x()) / w)), side.travel - side._dock_t, side._gas_now.duplicate(),
-				[side.travel, floori((floorf(side.travel * row[1]) + side.door_x()) / w), side.depots.keys(), side.gases.keys(), side._gas, side._depot_t, side._dock_t, side.fuel_next]])
+				[side.travel, floori((floorf(side.travel * row[1]) + side.door_x()) / w), side.depots.keys(), side.gases.keys(), side._gas, side._depot_t, side._dock_t, side.fuel_next],
+				side.gas_done_at() if side._gas_now.size() > 5 and side._gas_now[3] else 0.0])
 	return out
 
 
@@ -172,16 +175,20 @@ func _docks() -> void:
 		var worst := 0.0
 		var loads := 0
 		var at_dock := false
+		var gas_done := 0.0   # 주유 바퀴: 주유 + 셔터로 옮겨 대기가 끝나는 짐 싣기 초
 		for i in range(1, fr.size()):
 			worst = maxf(worst, absf(fr[i][1] - fr[i - 1][1]))
 			if fr[i][0] == "load":
 				loads += 1
+				gas_done = maxf(gas_done, fr[i][11])
 				if i + 1 < fr.size() and fr[i + 1][0] != "load":
 					at_dock = fr[i][7]   # 짐 싣기 마지막 프레임 = 옮겨 대기 뒤
 					if not at_dock:
 						print("    %s 짐 싣기 끝: 옮겨 대기 %s, [땅, 조각, 물류센터, 주유소, 주유, 주유기, 셔터, 다음 주유] %s" % [c, fr[i][9], fr[i][10]])
-		rows.append("%s +%d%s: 한 걸음 가장 큰 %.2f칸 (상한 %.2f), 싣기 %d프레임, 끝에 셔터 앞 %s" % [c[0], c[1], " 주유" if c[2] else "", worst, cap, loads, at_dock])
-		if worst > cap or loads == 0 or not at_dock:
+		var short: bool = loads * DT < gas_done   # 싣기가 주유 + 옮겨 대기보다 짧음 → 셔터까지 못 감 (그 자리에서 다음 바퀴)
+		rows.append("%s +%d%s: 한 걸음 가장 큰 %.2f칸 (상한 %.2f), 싣기 %d프레임, 끝에 셔터 앞 %s%s" % [c[0], c[1], " 주유" if c[2] else "", worst, cap, loads, at_dock,
+				" (싣기 %.1f초 < 주유·옮겨 대기 %.1f초)" % [loads * DT, gas_done] if short else ""])
+		if worst > cap or loads == 0 or not (at_dock or short):
 			bad.append(rows[-1])
 	s.company_stage = GameState.SOLO
 	s.truck(0).star = 0
@@ -299,26 +306,29 @@ func _rival_ratio() -> void:
 			side.set_state("town", mult, 1.0, 20, "stop")
 			var stand: float = side.passer_speed("rival_truck")
 			rows.append("×%s 비율 %s: 달림 %.1f / 섬 %.1f칸/초" % [mult, r, v[r], stand])   # ×3은 U10 뿌리기라 서는 곳에서도 달림
-			if absf(v[r] - want) > 0.01 or absf(as_pass - v[r]) > 0.01 or v[r] < -drive - 0.01 or (mult < Feel.SIDE_SPRAY_MULT and absf(stand) > 0.001) or (r != 0.9 and mult == 3.0 and absf(v[r] - drive * (r - 1.0)) > 0.01):
+			if absf(v[r] - want) > 0.01 or absf(as_pass - v[r]) > 0.01 or v[r] < -drive - 0.01 or (mult < Feel.SIDE_SPRAY_MULT and not (stand > 0.0 and absf(stand - (want + drive)) < 0.01)) or (r != 0.9 and mult == 3.0 and absf(v[r] - drive * (r - 1.0)) > 0.01):
 				bad.append("×%s 비율 %s: %.1f (기대 %.1f) 넘은 회사 %.1f 섬 %.1f" % [mult, r, v[r], want, as_pass, stand])
 		if not (v[0.5] <= v[0.9] and v[0.9] < 0.0 and v[1.5] > 0.0 and absf(v[0.9]) >= minf(gap, drive) - 0.01):
 			bad.append("×%s 부호·크기 %s" % [mult, v])
-	# 넘은 회사: 섰을 때 안 나옴 → 달리면 오른쪽 앞에서
+	# 넘은 회사: 우리가 서 있어도 나와서 자기 빠르기로 앞으로 감 (들러리), "추월!" 글은 순위가 오른 때
 	var o := { "name": "y", "logo": -1, "rank": 3, "ratio": 0.95 }
 	side.passer = {}
 	side.overtake = o
 	side.set_state("town", 1.0, 1.0, 20, "stop")
 	side._pass_wait = 0.01
 	side._move_passer(0.1)
-	var stopped_empty: bool = side.passer.is_empty() and side.overtake == o
-	side.set_state("town", 1.0, 0.3, 20, "drive")
-	side._move_passer(0.2)
-	var from_right: bool = side.passer.get("pass", {}) == o and side.passer["x"] >= float(Feel.BIG_CANVAS.x) - 10.0 and side.passer["v"] < 0.0 and side.overtake.is_empty()
+	var x0: float = side.passer.get("x", INF)
+	side._move_passer(0.5)
+	var forward: bool = side.passer.get("pass", {}) == o and side.passer["v"] > 0.0 and side.passer["x"] > x0 and side.kick_left == 0.0
+	var p0: int = m.town.passes_shown.size()
+	m.town.pend_overtake(o)
+	var text_now: bool = m.town.passes_shown.slice(p0) == [tr("DRIVE_OVERTAKE") % ["y", 3]]
+	m.town._overtake = {}
 	side.passer = {}
 	side.overtake = {}
 	side.road_rival = keep
-	if not (stopped_empty and from_right):
-		bad.append("넘은 회사: 섰을 때 안 나옴 %s, 달리면 오른쪽에서 %s" % [stopped_empty, from_right])
+	if not (forward and text_now):
+		bad.append("넘은 회사: 섰을 때 나와 앞으로 %s, 순위가 오른 때 글 %s" % [forward, text_now])
 	print("    %s" % [rows])
 	_report(bad.is_empty(), "⑤ 라이벌 트럭 빠르기 = 달리는 땅 × 그 회사 매출 비율 (0.5 / 0.9 / 1.5, 머무는 시간 상한 %.0f초 = 차이 ≥ %.1f칸/초) %s" % [Feel.SIDE_PASS_STAY, gap, bad])
 
