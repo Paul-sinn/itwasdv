@@ -693,7 +693,8 @@ static func _stop_speeds(fr: Array, dt: float) -> Array:
 
 ## U10: +0 (×1)·+20 (×3)·+28을 녹화 도우미와 같은 자리 (1번 마을, 1번 집까지 한가운데)에서 10초 → 0.2초마다 집 줄 칸.
 ## ×SIDE_SPRAY_MULT 이상은 0이 한 번도 없음, ×1은 마을 서는 곳에서 선 동안 땅 그대로. 뿌리기 정차·사이 구간 정차 (×1, 트럭 옆이 사이 구간) 앞·동안·뒤 빠르기 ±10%.
-## 뿌리기로 두 바퀴 → 바퀴 끝 짐 싣기 때 트럭 옆 조각 = 물류센터 (둘째 바퀴. 첫 바퀴는 정차 초·빠르기를 아직 안 재서 지나칠 수 있음 — 보고만)
+## 뿌리기로 두 바퀴 → 바퀴 끝 짐 싣기 때 트럭 옆 조각 = 물류센터 (둘째 바퀴. 첫 바퀴는 정차 초·빠르기를 아직 안 재서 지나칠 수 있음 — 보고만).
+## v11 C44 뒤: 정차 초가 단계마다 달라 (+20 → +28을 한 번에 바꾼 뒤) 첫 뿌리기 정차에서 잰 정차 초로 남은 구간을 다시 맞춤 → 첫 정차는 보고만 (±10%는 둘째 정차부터)
 func _spray() -> void:
 	var b = m.balance
 	var s = m.state
@@ -733,7 +734,9 @@ func _spray() -> void:
 		print("  [표] U10 진짜 게임 프레임 +%d (×%.2f) 0.2초마다 집 줄 칸 (10초): %s" % [star, mm, " ".join(cells.map(func(x): return str(x)))])
 		if side.spray:
 			var sp := _stop_speeds(fr, dt)
-			for x: Array in sp:
+			if not sp.is_empty():
+				lines.append("×%.2f 첫 뿌리기 정차 앞·동안·뒤 %.0f / %.0f / %.0f칸/초 (보고만)" % [mm, sp[0][0], sp[0][1], sp[0][2]])
+			for x: Array in sp.slice(1):
 				worst = maxf(worst, maxf(absf(x[1] / x[0] - 1.0), absf(x[2] / x[0] - 1.0)))
 				if absf(x[1] / x[0] - 1.0) > 0.1 or absf(x[2] / x[0] - 1.0) > 0.1:
 					bad.append("×%.2f 뿌리기 정차 앞·동안·뒤 %.0f / %.0f / %.0f칸/초" % [mm, x[0], x[1], x[2]])

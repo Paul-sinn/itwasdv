@@ -32,6 +32,7 @@ var checks := 0
 var fails := 0
 var _now: PackedStringArray = []
 var dock_rows := []      ## [설정, 바퀴, 도착-셔터 칸, 맞음]
+var short_rows := []     ## v11 C44 싣기가 옮겨 대기보다 짧아 셔터까지 못 간 바퀴 [설정, 바퀴] (보고만)
 var toss_rows := {}      ## 설정 → { tossed, bad, first, last, gap_tossed }
 
 
@@ -80,7 +81,8 @@ func _run() -> void:
 	else:
 		_check(false, "준비: 장거리 의뢰를 못 받음")
 	var bad_dock: Array = dock_rows.filter(func(r): return not r[3])
-	print("    짐 싣기 %d번, 셔터-트럭 가운데 차이 가장 큰 %.1f칸" % [dock_rows.size(), dock_rows.reduce(func(a, r): return maxf(a, absf(r[2])), 0.0)])
+	print("    짐 싣기 %d번, 셔터-트럭 가운데 차이 가장 큰 %.1f칸, 싣기가 옮겨 대기보다 짧아 안 잰 바퀴 %d번 %s" % [dock_rows.size(), dock_rows.reduce(func(a, r): return maxf(a, absf(r[2])), 0.0),
+			short_rows.size(), short_rows.slice(0, 6)])
 	_check(dock_rows.size() >= 30 and bad_dock.is_empty(), "셔터 앞이 아님 %s" % [bad_dock.slice(0, 8)])
 	_report("① 짐 싣기 = 언제나 물류센터 셔터 앞 (동네 3 × 보기 × 보통·뿌리기·60배속 + 2호차 + 장거리, 주유 바퀴 섞임, 옮겨 대기 뒤 ±2칸)")
 	var all_tossed := 0
@@ -177,8 +179,11 @@ func _run_case(name: String, mode: String, v: int, keep_star := false) -> void:
 		tk.lap_clock = 0.0
 		await _frames(2)
 		tk.lap_clock = _moved_by(side)
-		await _frames(2)
-		_dock(name, lap, side)
+		if Trip.phase(b, s, v) == "load":
+			await _frames(2)
+			_dock(name, lap, side)
+		else:   # v11 C44: 엔진 출력이 높으면 싣기가 짧아 (뿌리기 단계 3초쯤) 주유 + 옮겨 대기가 다 안 들어감 → 그 자리에서 다음 바퀴 (check_side_motion ②).
+			short_rows.append("%s %d바퀴" % [name, lap + 1])   # 옆 화면에 달리기 시계를 안 보임 (보이고 0으로 되돌리면 바퀴가 바뀐 것으로 읽어 한 바퀴 건너뜀)
 		tk.lap_clock = 0.0
 		after_load = true
 		await _frames(1)
@@ -191,7 +196,7 @@ func _moved_by(side) -> float:
 	var g: Array = side._gas_now
 	if g.size() < 6:
 		return Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE + 0.2
-	return (maxf(Feel.SIDE_GAS_SECONDS, g[4]) + g[5] if g[3] else g[4]) + 0.2
+	return (side.gas_done_at() if g[3] else g[4]) + 0.2   # v11 U84 덧 2 주유는 주유기 앞에 선 뒤부터
 
 
 ## 짐 싣는 중: 트럭 옆 조각이 물류센터 그림이고 셔터 가운데 = 트럭 가운데 (±2칸)

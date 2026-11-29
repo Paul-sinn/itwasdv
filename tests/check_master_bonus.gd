@@ -162,6 +162,9 @@ func _garage() -> void:
 			"성공 확률 %s (기본 %s × %s) 줄 '%s'" % [c["success"], b.success[STAR], b.master_bonuses["success_mult"], e._chances.text])
 	print("    '%s' / '%s'  '%s'  '%s'" % [ml.text.replace("\n", " / "), e._cost.text, e._cost_was.text, e._chances.text])
 	# [강화] 진짜 클릭 → 빠진 돈 = 보여 준 비용 (+ 보험료, 명장 날엔 0)
+	s.rank_best = 1   # v11 C44 라이벌 올림 뒤 +20 → +21이 순위를 넘어 "N위 달성!" 보너스가 들어와 빠진 돈이 그만큼 적어 보임 → 보상은 안 끼게 (check_align과 같이)
+	var best0: int = s.rank_best
+	var ranks0: int = m.town.ranks_shown.size()
 	var money0: int = s.money
 	var fee: int = Enhance.insure_fee(s, b, 0)
 	var btn_off: bool = e._enhance_button.disabled
@@ -171,7 +174,8 @@ func _garage() -> void:
 	var started: bool = m.enhancing or m.gauge.phase != "" or money0 != s.money
 	await _until(func(): return not m.enhancing and m.gauge.phase == "", 5.0)
 	await _frames(2)
-	_check(started and money0 - s.money == cost + fee and fee == 0, "[강화] 눌림 %s (꺼짐 %s), 빠진 돈 %d (보여 준 비용 %d + 보험료 %d)" % [started, btn_off, money0 - s.money, cost, fee])
+	_check(started and money0 - s.money == cost + fee and fee == 0, "[강화] 눌림 %s (꺼짐 %s), 빠진 돈 %d (보여 준 비용 %d + 보험료 %d), 순위 최고 %d → %d, 순위 오름 글 %s" % [
+			started, btn_off, money0 - s.money, cost, fee, best0, s.rank_best, m.town.ranks_shown.slice(ranks0)])
 	# 다음 날 (같은 주, 명장 떠남): 명장 줄·원래 값 없음, 비용·성공 확률 = 기본
 	t.star = STAR
 	m.now_local_override += DAY

@@ -703,7 +703,7 @@ func _process(delta: float) -> void:
 			if moved >= 0.0 and moved < _v * delta:   # 밖에서 땅을 옮긴 프레임 (확인·녹화 도우미, 뒤로)은 안 채움
 				travel += _v * delta - moved
 				_coasted = true
-		elif phase == "drive":
+		elif phase == "drive" and moved >= 0.0:   # 밖에서 땅을 뒤로 옮긴 프레임 (확인·녹화 도우미)은 안 잼 (−수만 칸/초로 재서 바퀴 끝 자리가 틀어졌음)
 			_v = moved / delta
 		_was_coast = coast
 		if phase == "stop":
