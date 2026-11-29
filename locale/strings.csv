@@ -443,10 +443,10 @@ SETTING_PART_TURBO,터보,Turbo
 SETTING_LOCKED_AGENCY_STAR,%s · 대리점 + 엔진 +%d에 열려요,%s · opens with an agency + engine +%d
 SETTING_PART_SIDE_STEP,사이드 스텝,Side step
 SETTING_OPT_UNLOAD_SPEED,상하차 속도,Unload speed
-SETTING_UNLOAD_GUIDE,상하차 줄임은 능력치·상하차 속도 줄·방향제를 전부 더해요. 합계 %s가 되면 싣기·정차가 0초!,Skill + Unload speed lines + air freshener all add up. Reach %s and loading & stops take 0 seconds!
-SETTING_ODDS_UNLOAD,상하차 줄임 = 능력치 + 상하차 속도 줄 + 방향제 (전부 더함),Unloading cut = skill + Unload speed lines + air freshener (all added)
-UNLOAD_SUM,상하차 줄임 합계 %s / %s (%s 이상이면 싣기·정차 0초),Unloading cut %s / %s (%s or more = no loading or stop time)
-UNLOAD_ZERO,싣기·정차 0초! (상하차 줄임 합계 %s),No loading or stop time! (unloading cut %s)
+SETTING_UNLOAD_GUIDE,상하차 속도는 능력치·상하차 속도 줄·방향제를 전부 더해요. 합계 %s가 되면 싣기·정차가 0초!,Unload speed adds up skill + Unload speed lines + air freshener. Reach %s and loading & stops take 0 seconds!
+SETTING_ODDS_UNLOAD,상하차 속도 = 능력치 + 상하차 속도 줄 + 방향제 (전부 더함),Unload speed = skill + Unload speed lines + air freshener (all added)
+UNLOAD_SUM,상하차 속도 합계 %s / %s (%s 이상이면 싣기·정차 0초),Unload speed %s / %s (%s or more = no loading or stop time)
+UNLOAD_ZERO,싣기·정차 0초! (상하차 속도 합계 %s),No loading or stop time! (unload speed %s)
 NOTICE_LONG_UNLOCKED,이제 장거리 의뢰 전화가 와요,Long-haul job calls can come in now
 BOOKS_CONTRACT,· 그중 기업 계약 %s,· of which business contracts %s
 BOOKS_CONTRACTS,기업 계약 %d / %d · 시간당 %s,Business contracts %d / %d · %s/h
@@ -913,9 +913,9 @@ TOWN_QUEST_RANK1,다음 할 일: %s · 시골 1위부터 (지금 %d위),Next: %s
 SETTING_JUNK_LINE,%s (%s +%s),%s (%s +%s)
 SPEC_ENGINE,엔진,Engine
 SPEC_ENGINE_VALUE,+%d · 출력 ×%s,+%d · power ×%s
-SPEC_UNLOAD,상하차 줄임,Loading cut
-SPEC_UNLOAD_VALUE,%s / %s,%s / %s
-SPEC_UNLOAD_NOTE,능력치 %s · 상하차 줄 %s · 방향제 %s,Skill %s · loading lines %s · air freshener %s
+SPEC_UNLOAD,상하차 속도,Unload speed
+SPEC_UNLOAD_VALUE,+%s,+%s
+SPEC_UNLOAD_NOTE,능력치 %s · 상하차 줄 %s · 방향제 %s,Skill %s · unload speed lines %s · air freshener %s
 SPEC_UNLOAD_ZERO,싣기·정차 0초!,Loading and stops take 0 seconds!
 SPEC_SPEED,이동 속도,Travel speed
 SPEC_FARE,운임,Fares
@@ -955,3 +955,4 @@ NOTICE_TIER,%s 엔진 +%d 구간 달성 · %s,%s engine +%d tier reached · %s
 SPEC_TIER,엔진 구간,Engine tier
 SPEC_TIER_NONE,아직 없음,None yet
 SPEC_TIER_NOTE,다음 +%d까지 %d단계 · %s,Next +%d in %d steps · %s
+SPEC_UNLOAD_TIP,%s 이상부터 상하차 0초,From %s up: no loading or stop time

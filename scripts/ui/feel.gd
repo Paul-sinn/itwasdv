@@ -1136,6 +1136,7 @@ const SPEC_TITLE_SIZE := 16
 const SPEC_TEXT_SIZE := 13
 const SPEC_NOTE_SIZE := 11
 const SPEC_BAR_H := 5.0
+const SPEC_TIP_OFFSET := 12.0   ## v11 U80 줄 말풍선 = 마우스 오른쪽 아래 이만큼 (창 칸, 글자 배수만큼)
 const COLOR_SPEC_HOVER := Color(1.0, 1.0, 1.0, 0.55)   ## 옆 화면 트럭에 마우스를 올렸을 때 테두리
 const SIDE_KICK_SECONDS := 0.9                 ## U40 강화 성공 뒤 트럭이 한 번 치고 나감 (앞으로 갔다 돌아옴, 잔상). 움직임 줄이기면 안 함
 const SIDE_GLINT_SECONDS := 0.6               ## v11 U67 강화 성공으로 치고 나갈 때 트럭 반짝임 (흰 윤곽 번쩍 + 지붕 위 별 셋 차례로). 치고 나감(0.9초) 안에 끝남

@@ -127,6 +127,9 @@ const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그�
 ##   SPEC_STEPS 차례로 트럭에 마우스 (테두리) → 트럭 누르기 (스펙 판) → 탈것 고르기로 2호차 → 내 트럭 → 상하차 80% 넘김 ("싣기·정차 0초!") → 판 밖 누르기 →
 ##   다시 열고 Esc → 튜닝숍 사이드 스텝 (잡옵 줄 "(상하차 +3%)"). 진짜 클릭·키. 16초 권장
 const SPEC_STEPS := [[1.0, "hover"], [2.0, "truck"], [5.0, "pick", 1], [7.5, "pick", 0], [9.0, "zero"], [11.0, "outside"], [12.0, "truck"], [13.2, "esc"], [13.8, "tune"]]   ## --spec
+## --spec=unload (v11 U80): 같은 준비로 SPEC80_STEPS: 트럭 누르기 (상하차 속도 +25%) → 상하차 줄에 마우스 (말풍선 "80% 이상부터 상하차 0초") → 마우스 치움 →
+##   상하차 줄 셋으로 80% 넘김 (넘은 그대로 +100%, 금색) → 다시 말풍선 → 치움 → 대리점 전 (사이드 스텝 닫힘 = 값만, 말풍선 없음) → 그 줄에 마우스. 10초 권장
+const SPEC80_STEPS := [[0.8, "truck"], [2.0, "tip"], [3.8, "away"], [4.3, "zero"], [5.3, "tip"], [7.0, "away"], [7.5, "solo"], [8.3, "tip"]]
 const SPEC_LINES := [["side_step", [["unload_speed", 2], ["junk_scent", 2]]], ["ecu", [["speed", 3], ["overboost", 1]]], ["cargo_box", [["fare_all", 2]]]]   ## --spec 내 트럭 세팅 줄 (부품, [옵션, 등급])
 ## --tuning68 (v11 U68): 튜닝숍 적재함 레이싱 (--tuning과 같은 준비) → TUNING68_STEPS: [돌리기] (줄 뒤집기·높은 등급 빛 샘) → 예전 것 →
 ##   천장 바로 앞에서 [돌리기] (등급업 큰 연출: 멈춤 → 터짐 → 새 등급 → 트럭 끼우기 컷) → 예전 것 → 천장 74/80쯤 (달아오름) → [돌리기] 뒤 첫 줄에서 왼쪽 그림 누르기 (건너뛰기). 12초 권장
@@ -224,6 +227,7 @@ var talk := ""       ## U60: 가게 잡담 (가게 id)
 var radio := false   ## U64: 라디오 판
 var vehicle := false ## U63: 탈것 고르기
 var spec := false    ## U66: 트럭 스펙 판
+var spec80 := false  ## U80: --spec=unload
 var passers := false ## U78: 지나가는 차 차례로
 var passers_near := false   ## U79: --passers=near
 var fx_off := false  ## U77: [설정] 트럭 이펙트 끔 (시험 설정 파일에서만)
@@ -310,6 +314,9 @@ func _initialize() -> void:
 			vehicle = true
 		elif a == "--spec":
 			spec = true
+		elif a == "--spec=unload":   # v11 U80
+			spec = true
+			spec80 = true
 		elif a == "--passers":
 			passers = true
 		elif a == "--passers=near":   # v11 U79 트럭 바로 옆에서 시작 (겹치는 순간을 한 차례 안에)
@@ -1251,9 +1258,16 @@ func _passers_show(m: Node) -> void:
 func _spec_show(m: Node) -> void:
 	var p = m.picker
 	var t = m.state.truck(0)
-	for s: Array in SPEC_STEPS:
+	for s: Array in (SPEC80_STEPS if spec80 else SPEC_STEPS):
 		await _until(s[0])
 		match s[1]:
+			"tip", "away":   # v11 U80 상하차 속도 줄 이름 위 / 판 아래 바깥
+				var mm := InputEventMouseMotion.new()
+				var row: Array = m.spec_panel.rows.filter(func(r): return r["name"].text == tr("SPEC_UNLOAD"))
+				mm.position = row[0]["name"].get_global_rect().get_center() if s[1] == "tip" and not row.is_empty() else m.spec_panel.get_global_rect().end + Vector2(0, 60)
+				mm.global_position = mm.position
+				root.push_input(mm)
+			"solo": m.state.company_stage = GameState.SOLO
 			"hover":
 				var mm := InputEventMouseMotion.new()
 				mm.position = m._truck_window_rect().get_center()
@@ -1281,7 +1295,8 @@ func _spec_show(m: Node) -> void:
 					m.panel._open_tween.custom_step(1.0)
 				m.panel.show_tab("side_step")
 		await process_frame
-		print("스펙 %s (%.1f초쯤, 프레임 %d쯤): 판 %s %s" % [s[1], _now_s(), floori(_now_s() / every), m.spec_panel.visible, m.spec_panel.title.text if m.spec_panel.title != null else ""])
+		print("스펙 %s (%.1f초쯤, 프레임 %d쯤): 판 %s %s 말풍선 '%s'" % [s[1], _now_s(), floori(_now_s() / every), m.spec_panel.visible, m.spec_panel.title.text if m.spec_panel.title != null else "",
+				m.spec_panel.tip_shown])
 
 
 func _vehicle_show(m: Node) -> void:
