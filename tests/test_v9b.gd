@@ -16,7 +16,7 @@ const DAY := 86400
 const WEEK := 7 * DAY
 const MON_1116 := 1794787200   ## 2026-11-16 월요일 0시 (현지)
 
-var b: Balance = Balance.load_file()
+var b: Balance = Balance.from_dict(no_tiers(real_balance_dict()))   # v11 C39 손 계산에 엔진 구간 적재(+N건)가 안 섞이게 (구간은 test_tier.gd)
 
 
 func _rng(seed_value: int) -> RandomNumberGenerator:
@@ -27,7 +27,7 @@ func _rng(seed_value: int) -> RandomNumberGenerator:
 
 ## real json을 고친 balance (검사 통과해야 함)
 func _with(change: Callable) -> Balance:
-	var d := real_balance_dict()
+	var d := no_tiers(real_balance_dict())
 	change.call(d)
 	var bal: Balance = Balance.from_dict(d)
 	assert(bal.is_ok(), ", ".join(bal.errors))
@@ -62,7 +62,7 @@ func test_json() -> void:
 			"장거리: 한 곳 상자 5개, 정차 2배, 건수 = 시내와 같음 (×2)")
 	for id in ["town", "city"]:
 		check_eq([b.routes[id]["boxes_per_stop"], b.routes[id]["stop_time_mult"]], [1, 1.0], "%s: 한 곳 1건, 정차 1배" % id)
-	var d := real_balance_dict()
+	var d := no_tiers(real_balance_dict())
 	d["routes"]["town"].erase("boxes_per_stop")
 	d["routes"]["town"].erase("stop_time_mult")
 	var old: Balance = Balance.from_dict(d)
@@ -80,7 +80,7 @@ func test_json() -> void:
 		[func(x): x["company"]["rival_wobble"] = [0.01, 1.5], "company.rival_wobble[1] = 1.5"],
 		[func(x): set_rivals(x, [100.0, 103.0]), "company.chapters[1].rivals[1] = 103"],   # 100 × 1.02 > 103 × 0.98: 순서가 바뀔 수 있음
 	]:
-		var dd := real_balance_dict()
+		var dd := no_tiers(real_balance_dict())
 		c[0].call(dd)
 		var bad: Balance = Balance.from_dict(dd)
 		check(not bad.is_ok() and ", ".join(bad.errors).contains(c[1]), "%s 를 못 잡음: %s" % [c[1], bad.errors])
@@ -107,7 +107,7 @@ func test_stops() -> void:
 
 ## 한 바퀴 배송: 곳마다 상자 5개가 같은 순간에 (house = 곳 번호), 남은 2건은 마지막 곳. 바퀴 끝 = 싣기 + 달리기 + 9곳
 func test_lap_events() -> void:
-	var d := real_balance_dict()
+	var d := no_tiers(real_balance_dict())
 	d["trip"]["base_cargo"] = 21   # 21 × 2 = 42건 → 9곳
 	d["routes"]["long"]["incidents"] = {}   # v9c 돌발 상황 없이 (손으로 센 바퀴 시간)
 	var b42: Balance = Balance.from_dict(d)

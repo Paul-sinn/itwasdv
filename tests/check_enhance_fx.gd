@@ -10,6 +10,9 @@
 ## ⑦ +0~+9는 결과가 뜨자마자 [강화]를 다시 누를 수 있음 (계기판이 다시 시작)
 ## ⑧ 계기판은 큰 화면 왼쪽 그림 안, U49 팝업은 계기판이 사라진 뒤
 ## ⑨ U51 작은 창 트럭 오른쪽에 "+N" (구간 색, 어두운 외곽선, 창 안), 단계가 바뀌면 글·색도. 큰 화면엔 없음
+## ⑩ v11 U67 (다듬기 15 1·3번): 그림 계기판 틀 밖으로 잘린 둥근 테를 칸으로 채움 (맨 윗줄 = 원 위 끝, 그림 안 칸 없음),
+##    960×540·1440×810 성공 결과 중 원 위 끝이 캔버스·창 안 + 채움을 그림, 성공 불꽃 순간 burst 한 번 (구간 처음 넘음 여부 = 계기판 first_tier), 유지는 burst 없음,
+##    운전 화면으로 오면 치고 나감 + 반짝임 (흰 윤곽·별, 치고 나감 안에 끝남), 길 라이벌 추월 치고 나감은 반짝임 없음 (움직임 줄이기면 치고 나감째 없음 = town 그대로)
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -83,6 +86,8 @@ func _run() -> void:
 	_report("⑧ 계기판은 큰 화면 왼쪽 그림 안, U49 팝업은 계기판이 사라진 뒤")
 	await _small_tag()
 	_report("⑨ U51 작은 창 트럭 오른쪽 '+N' (구간 색·어두운 외곽선·창 안), 단계가 바뀌면 글·색도, 큰 화면엔 없음")
+	await _u67()
+	_report("⑩ U67 계기판 둥근 테 채움 (원 위 끝이 캔버스 안, 960·1440), 성공 불꽃 순간 burst 한 번·유지는 없음, 운전 화면 치고 나감 + 반짝임 (안에 끝남), 추월 치고 나감은 반짝임 없음")
 
 	Engine.time_scale = 1.0
 	Save.delete_file(TEST_SAVE)
@@ -356,6 +361,80 @@ func _small_tag() -> void:
 	m.screen.enter_full()
 	root.size = BIG_SIZE
 	await _frames(3)
+
+
+# ---------------- ⑩ U67 ----------------
+
+func _u67() -> void:
+	var g: Array = Feel.GAUGE_ART_RIM
+	var cells: Array = Gauge.rim_cells()
+	var base: Vector2i = Gauge.fx("gauge_base").get_size()
+	var rows: Array = cells.map(func(c): return c[0].y)
+	_check(not cells.is_empty() and rows.min() == floori(g[1] - g[2]) and not cells.any(func(c): return Rect2i(Vector2i.ZERO, base).has_point(c[0])),
+			"테 칸 %d개, 맨 윗줄 %s (기대 %d)" % [cells.size(), rows.min() if rows.size() else null, floori(g[1] - g[2])])
+	var bursts := []
+	var on_burst := func(first: bool): bursts.append([first, m.gauge.first_tier, m.gauge._secs()])
+	m.gauge.burst.connect(on_burst)
+	m.suspense_scale = 0.5
+	var axis := Gauge._v2(Gauge.man().get("gauge_base", {}).get("axis"), Vector2(48, 48))
+	for size: Vector2i in [Vector2i(960, 540), Vector2i(1440, 810)]:
+		root.size = size
+		await _frames(3)
+		await Walk.open_tab(self, m, "car_center", "enhance")
+		await _frames(2)
+		if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+			m.panel._open_tween.custom_step(1.0)
+		await _prep(7)
+		_seed_for(Enhance.Result.SUCCESS)
+		var n0 := bursts.size()
+		await _press()
+		var tops := []
+		var rim := false
+		var k := 0
+		while m.gauge.phase == "result" and k < 3000:
+			var ak: int = m.gauge.art_scale()
+			var c: Vector2 = m.gauge.dial.get_center()
+			tops.append(c.y + (g[1] - g[2] - axis.y) * ak)
+			rim = rim or m.gauge.fx_shown.any(func(f): return f[0] == "rim_fill")
+			await process_frame
+			k += 1
+		await _watch_result()
+		print("    %s: 원 위 끝 %.1f~%.1f (캔버스 위 %.1f), 테 채움 %s, burst %s" % [size, tops.min(), tops.max(), m.canvas_rect.position.y, rim, bursts.slice(n0)])
+		_check(not tops.is_empty() and tops.min() >= maxf(0.0, m.canvas_rect.position.y) and rim and bursts.size() == n0 + 1 and bursts[-1][0] == bursts[-1][1]
+				and bursts[-1][2] >= Feel.GAUGE_SWING, "%s 원 위 끝 %s 테 %s burst %s" % [size, tops.min() if tops.size() else null, rim, bursts.slice(n0)])
+	root.size = BIG_SIZE
+	await _frames(3)
+	await _prep(7)   # 유지 → burst 없음
+	_seed_for(Enhance.Result.FAIL)
+	var nf := bursts.size()
+	await _press()
+	await _watch_result()
+	_check(bursts.size() == nf, "유지인데 burst %s" % [bursts.slice(nf)])
+	m.gauge.burst.disconnect(on_burst)
+	# 운전 화면: 치고 나감 + 반짝임 (지난 성공의 트럭 위 글이 운전 화면에서 뜸)
+	await _prep(7)
+	_seed_for(Enhance.Result.SUCCESS)
+	await _press()
+	await _watch_result()
+	var side = m.town.side
+	Engine.time_scale = 1.0   # 옆 화면 연출 시계가 흐르게 (이 확인의 마지막 차례라 배송이 돌아도 됨)
+	await Walk.to_drive(self, m)
+	if m.view == m.View.VILLAGE:
+		Walk.click(self, m.back_button.get_global_rect().get_center())
+	var seen := []
+	for i in 240:
+		await process_frame
+		if side.glint_left > 0.0:
+			seen.append([side.glint_left, side.kick_left, side.fx_shown.any(func(f): return f[0] == "glint")])
+		elif not seen.is_empty():
+			break
+	print("    반짝임 %d프레임 (처음 %s)" % [seen.size(), seen[0] if seen.size() else null])
+	_check(seen.size() > 3 and seen.all(func(x): return x[0] <= x[1] + 0.0001) and seen.slice(1).any(func(x): return x[2]),
+			"반짝임 %s" % [seen.slice(0, 4)])
+	side.kick()   # 길 라이벌 추월 = 치고 나가기만
+	await _frames(3)
+	_check(side.kick_left > 0.0 and side.glint_left == 0.0, "추월 치고 나감에 반짝임 %s" % side.glint_left)
+	_check(Feel.SIDE_GLINT_SECONDS <= Feel.SIDE_KICK_SECONDS, "반짝임 %s초 > 치고 나감 %s초" % [Feel.SIDE_GLINT_SECONDS, Feel.SIDE_KICK_SECONDS])
 
 
 # ---------------- 공통 ----------------

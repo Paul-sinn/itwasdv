@@ -29,7 +29,7 @@ func _pinned_balance() -> Balance:
 
 
 func _pinned_dict() -> Dictionary:
-	var d := no_box(real_balance_dict())   # v11 C18 상자 돈이 안 섞이게
+	var d := no_tiers(no_box(real_balance_dict()))   # v11 C18 상자 돈이 안 섞이게, v11 C39 구간 적재도
 	d["setting"]["options"]["cargo"]["values"] = [0.05, 0.08, 0.12, 0.2, 0.3]
 	d["setting"]["options"]["fuel_cut"]["values"] = [0.1, 0.2, 0.3, 0.45, 0.6]
 	d["weekly"]["reward_hours"] = 0
@@ -192,7 +192,7 @@ func test_house_times_in_one_lap() -> void:
 
 ## 지시서 C1 ④: 스페어 드랍 seed 고정 10만 건, 확률 0.05로 바꾼 balance로 1%p 안쪽
 func test_spare_drop_rate() -> void:
-	var d := real_balance_dict()
+	var d := no_tiers(real_balance_dict())
 	d["engine"]["spare_drop_chance"] = 0.05
 	var b5: Balance = Balance.from_dict(d)
 	check(b5.is_ok(), "확률 0.05 balance가 막힘")
@@ -467,13 +467,13 @@ func test_setting_engine_guard() -> void:
 	check_near(c["fail"], 1.0 - 0.18 - 0.04 * 0.7, 1e-12, "줄어든 만큼 실패")
 	note("+20 엔진 보호 30%%: 성공 %.4f / 실패 %.4f / 퍼짐 %.4f" % [c["success"], c["fail"], c["destroy"]])
 	# 상한 0.3: 수치를 키운 balance에서 합이 0.6이어도 × 0.7
-	var d := real_balance_dict()
+	var d := no_tiers(real_balance_dict())
 	d["setting"]["options"]["engine_guard"]["values"] = [0, 0, 0.04, 0.06, 0.2]
 	var b2: Balance = Balance.from_dict(d)
 	check(b2.is_ok(), "엔진 보호 0.2 balance가 막힘: %s" % ", ".join(b2.errors))
 	check_near(Enhance.chances_for(b2, _st(t), 0)["destroy"], 0.04 * 0.7, 1e-12, "합 60%여도 상한 30%")
 	# try_enhance도 이 확률로 굴림: 보호 100%면 1000번 눌러도 안 퍼짐
-	var d3 := real_balance_dict()
+	var d3 := no_tiers(real_balance_dict())
 	d3["setting"]["engine_guard_cap"] = 1.0
 	d3["setting"]["options"]["engine_guard"]["values"] = [0, 0, 0.04, 0.06, 0.34]
 	var b3: Balance = Balance.from_dict(d3)

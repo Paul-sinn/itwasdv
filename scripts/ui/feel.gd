@@ -352,7 +352,7 @@ const SETTINGS_WIDTH := 300.0     ## [설정] 화면 폭 (v0 패널 크기 기�
 # --- v11 U64 배경음 + 자동차 라디오 (다듬기 13·더함·더함 2). 라디오 그림 = A6 art/style/radio, 조각 자리는 radio_layout.json을 옮겨 적음 (check_bgm 대조) ---
 const BGM_DIR := "res://art/style/bgm/"
 const SFX_DIR := "res://art/style/sfx/"       ## radio_static (방송·곡을 손으로 바꿀 때 치직), radio_click (누름 단추·켜짐 딸깍). 크기 = 배경음 크기 × SFX_GAIN
-const SFX_GAIN := { "radio_static": 0.06, "radio_click": 0.3 }   ## U64b 효과음 크기 = 배경음 크기 × 이것 (치직 0.06 ≈ −24dB "들릴까 말까", 딸깍 0.3 ≈ −10dB. 사용자: 치직이 커서 놀람)
+const SFX_GAIN := { "radio_static": 0.06, "radio_click": 0.3, "enhance_up": 0.5, "enhance_tier": 0.6, "setting_gradeup": 0.6 }   ## v11 U67 enhance_up·enhance_tier = 강화 성공·구간 처음 넘음 [초안] (그림 담당이 소리 파일을 넣으면 남. 없으면 조용함)   ## U64b 효과음 크기 = 배경음 크기 × 이것 (치직 0.06 ≈ −24dB "들릴까 말까", 딸깍 0.3 ≈ −10dB. 사용자: 치직이 커서 놀람)
 ## 방송 = 맵 id (Company.truck_view_map) → 곡 목록 (차례대로, 끝나면 처음). 사용자가 빼라는 곡은 여기서만 뺌
 const BGM_MAPS := { "rural": ["rural_1", "rural_2", "rural_3"], "suburb": ["suburb_1", "suburb_2", "suburb_3", "suburb_4", "suburb_5"],
 	"downtown": ["downtown_1", "downtown_2", "downtown_3", "downtown_4"] }
@@ -442,9 +442,21 @@ const COLOR_SETTING_SPARKLE := Color(1.0, 0.97, 0.75)
 const SETTING_ODDS_WIDTH := 380.0      ## U22 [?] 확률 창 폭 (v0 패널 기준. U24 글자를 키워서 320 → 380)
 const SETTING_ODDS_SCROLL_HEIGHT := 400.0   ## U24 [?] 창 가운데(줄 등급·옵션 표·설명) 높이. 넘치면 굴림 (창 전체를 줄이지 않게)
 const COLOR_SETTING_BOX_BG := Color(1, 1, 1, 0.04)   ## U9 고르는 박스 바탕 (테두리는 패널 테두리 색, 마우스를 올리면 COLOR_STAR)
-## v11 U23 줄 하나씩 공개 (돌린 직후 새 박스. 움직임 줄이기면 바로 다). 초는 진짜 시간 × main.suspense_scale [초안]
-const SETTING_REVEAL_STEP := 0.25      ## 줄 하나 나오는 사이
-const SETTING_REVEAL_PAUSE := 0.45     ## 셋째 줄 전에 더 뜸
+## v11 U23 → U68 줄 하나씩 뒤집어 깜 (돌린 직후 새 박스, 위에서부터. 움직임 줄이기면 바로 다). 초는 진짜 시간 × main.suspense_scale [초안]
+const SETTING_FLIP_STEP := 0.2         ## 줄 하나 사이 (세 줄 합 약 0.6초, 빛 샘 포함)
+const SETTING_FLIP_SECONDS := 0.12     ## 한 줄이 뒤집히는 초 (가로 0 → 1)
+const SETTING_LEAK_GRADE := 3          ## U68 이 등급(레이싱) 이상 줄은 뒤집히기 직전 등급 색 빛이 먼저 샘 (낮은 등급은 없음)
+const SETTING_LEAK_SECONDS := 0.12     ##   빛이 새는 초 (그 줄 사이 안)
+const SETTING_LEAK_ALPHA := 0.55       ##   가장 밝을 때
+## v11 U68 등급업 큰 연출 (건너뛸 수 없음, 합 2초 안): 잠깐 멈춤 → 등급 색 터짐 (번쩍·불티·소리 setting_gradeup) → 새 등급 글자·배지 → 트럭에 부품이 끼워지는 컷
+const SETTING_UP_PAUSE := 0.3
+const SETTING_UP_BURST := 0.5
+const SETTING_UP_CUT := 0.8
+const SETTING_UP_SPARKS := 16          ##   터질 때 퍼지는 불티 수
+## v11 U68 천장 달아오름: 천장 카운터 ≥ 천장 × 이것 (80이면 70부터) → 천장 글이 떨리고 색이 진해짐 (움직임 줄이기면 색만), 천장으로 오른 순간 글이 튐
+const SETTING_CEIL_HOT := 0.875
+const COLOR_SETTING_CEIL_HOT := Color(1.0, 0.42, 0.18)
+const SETTING_CEIL_SHAKE := 1.5        ##   떨림 각도 (도)
 const COLOR_SETTING_LINE_TOP := Color(1.00, 0.84, 0.35)   ## U23 부품 등급과 같은 줄 (금색)
 const COLOR_SETTING_LINE_LOW := Color(0.62, 0.64, 0.68)   ## U23 한 단계 아래 줄 (회색)
 const COLOR_SETTING_SPECIAL_FLASH := Color(1, 1, 1, 0.7)  ## U23 특수 옵션이 뜬 순간 가게 화면 번쩍 (처음 밝기)
@@ -463,7 +475,7 @@ const PROTO_TRAIL_STEPS := 6                                    ##   뒤로 갈�
 const PROTO_TRAIL_HZ := 1.5                                     ##   토막이 위아래로 1칸 일렁이는 빠르기 (움직임 줄이기면 안 일렁임)
 const COLOR_PROTO_TRAIL := Color(1.00, 0.97, 0.72, 0.95)        ##   꼬리 색 (밝은 금빛, 맨 앞 토막 알파, 뒤로 갈수록 0으로)
 const PROTO_TRAIL_ROWS := [[0.25, 2.0], [0.5, 3.0], [0.75, 2.0]]   ##   줄마다 [트럭 높이의 몇 배 자리, 굵기 (캔버스 칸)]
-const SETTING_LINE_MIN_FIT := 0.7      ## U24 옵션 줄은 한 줄에: 칸보다 길면 글자를 이 배까지 줄임 (그래도 길면 끝이 …)
+const SETTING_LINE_MIN_FIT := 0.65     ## U24 옵션 줄은 한 줄에: 칸보다 길면 글자를 이 배까지 줄임 (그래도 길면 끝이 …). U66 잡옵에 짝 효과 값이 붙어 0.7 → 0.65
 ## v11 U24 상하차 줄임 합계 줄 + 막대 (튜닝숍 사이드 스텝 탭·물류센터 [능력치] 상하차 줄, unload_bar.gd)
 const UNLOAD_BAR_HEIGHT := 6.0
 const COLOR_UNLOAD_BAR := Color(0.35, 0.62, 1.0)
@@ -668,10 +680,10 @@ const SIDE_LAYERS := [
 	["sky", 0.05, ["sky"], [0, 95, Color(0.40, 0.66, 0.96)]],
 	["mountain", 0.15, ["v1_mountain"], [40, 105, Color(0.30, 0.52, 0.42)]],
 	["far", 0.3, ["v1_far"], [95, 110, Color(0.42, 0.62, 0.36)]],
-	["mid", 0.8, ["v1_mid"], [105, 185, Color(0.52, 0.74, 0.32)]],
-	["row", 0.8, ["v1_row_1", "v1_row_2", "v1_row_3", "v1_row_4", "v1_row_5"], [80, 182, Color(0.62, 0.62, 0.60)]],
+	["mid", 1.0, ["v1_mid"], [105, 185, Color(0.52, 0.74, 0.32)]],   # v11 U78 0.8 → 1.0: 집 줄·바탕이 길과 같이 (보도 이음매에서 길만 미끄러지는 런닝머신 느낌)
+	["row", 1.0, ["v1_row_1", "v1_row_2", "v1_row_3", "v1_row_4", "v1_row_5"], [80, 182, Color(0.62, 0.62, 0.60)]],
 	["road", 1.0, ["road"], [184, 221, Color(0.40, 0.38, 0.45)]],
-	["front", 1.3, ["v1_front_1", "v1_front_2"], [219, 270, Color(0.44, 0.66, 0.26)]],   # 도형 위 = 길 아래 끝 (틈 없이)
+	["front", 1.1, ["v1_front_1", "v1_front_2"], [219, 270, Color(0.44, 0.66, 0.26)]],   # 도형 위 = 길 아래 끝 (틈 없이). v11 U78 1.3 → 1.1 [초안] (길이 빨려 들어가 보임)
 ]
 ## 길 숫자 (캔버스 y, BRIEF_pixel.md 4번 [초안]. manifest "road"·맨 위가 있으면 그 값): 우리 트럭 바퀴 = 아래쪽 차선, 지나가는 차 = 위쪽 차선 (U3).
 ## wheel_y_* = 차 그림 맨 아래 줄(바퀴 바닥)이 오는 줄, cap_bottom = 담 끝 조각 바로 아래 줄 (= 보도 윗줄. manifest notes와 같은 뜻, U4)
@@ -738,6 +750,11 @@ const SIDE_TAIL_LIGHT := Vector2(1, -16)   ## 빛줄기(속도 단계 3) 시작 
 ## v11 U74 바다가 들어 있는 먼 층 그림 (어촌 v3_sea, 해안 c1_mountain): 이 그림으로 바뀌거나 이 그림에서 바뀔 땐 산·먼 마을 층을 겹쳐 녹이지 않고
 ## 앞 것이 진 뒤 뒤 것이 떠오름 (바다 위로 산이 비치지 않게)
 const SIDE_SEA_ART := ["v3_sea", "c1_mountain"]
+## v11 U76 바다 조각 위에 따로 그리는 배 (A9 가 배, art/style/side/sea_boat.png 43×25): 바다 그림 이름 → [[배 그림, 조각 안 x, 캔버스 y (위 끝)]].
+## 바다 조각과 같이 흐르고 같이 녹음 (사이 구간 바꾸기). 그림에 이미 있는 수평선 배(x 60~85·405~425, y 40~55)와 섬보다 아래 = 가까운 바다, 먼 층 등대(x 255~275) 옆은 피함
+const SIDE_SEA_BOATS := { "v3_sea": [["sea_boat", 190.0, 62.0]] }
+const SIDE_BOAT_BOB_PX := 1.0        ## 배가 위아래로 흔들리는 칸 (움직임 줄이기면 0)
+const SIDE_BOAT_BOB_SECONDS := 2.4   ## 한 번 오르내리는 초
 const SIDE_VILLAGES := [
 	["SIDE_VILLAGE_1", "v1", "v1_mountain", "v1_far", "v1_mid", "", "sky", "road"],      # 벚꽃 주택 골목 (바탕 = 들판)
 	["SIDE_VILLAGE_2", "v2", "v1_mountain", "v2_far", "v2_mid", "v2", "sky", "road"],    # 읍내 상점가 (바탕 = 산울타리. 전환 바탕은 Codex가 그리는 중)
@@ -823,10 +840,22 @@ const COLOR_SIDE_ROOF_V := { "v2": Color(0.86, 0.42, 0.22), "v3": Color(0.20, 0.
 const COLOR_SIDE_TREE := Color(0.26, 0.50, 0.24)   ## 도형 사이 구간: 나무
 ## 지나가는 차 [초안]: 종류 (그림 이름) → [자기 배수, 뽑기 무게, 도형 크기, 도형 색]. 위쪽 차선 (바퀴 바닥 = 길 숫자 wheel_y_pass), 우리 트럭보다 먼저 그림 (우리 바퀴 안 가림)
 const SIDE_PASSERS := {
-	"bicycle": [0.5, 3, Vector2(45, 45), Color(0.30, 0.62, 0.45)],
-	"cultivator": [0.3, 2, Vector2(92, 42), Color(0.78, 0.22, 0.18)],
+	"bicycle": [0.8, 3, Vector2(45, 45), Color(0.30, 0.62, 0.45)],      # v11 U78 자기 빠르기 (땅에 대해, SIDE_SELF_PASSERS) 0.5 → 0.8 [초안]
+	"cultivator": [0.5, 2, Vector2(92, 42), Color(0.78, 0.22, 0.18)],   # v11 U78 0.3 → 0.5 [초안]
 	"rival_truck": [1.6, 2, Vector2(74, 42), Color(0.20, 0.62, 0.62)],
 }
+## v11 U78 스스로 가는 지나가는 차: 자기 빠르기 = 배수 × SIDE_PASS_PX 칸/초 (땅에 대해). 화면 빠르기 = 그것 − 지금 땅이 흐르는 칸/초 (Road.flow × SIDE_PASS_PX, 3배 상한 그대로)
+##   → 땅보다 빨리 뒤로 빨려 가지 않음 (U3 식은 우리 진짜 배수를 상한 없이 빼서 ×3 넘으면 길보다 빨리 뒤로 감). 라이벌 트럭·보조 트럭은 U3·U48 식 그대로
+const SIDE_SELF_PASSERS := ["bicycle", "cultivator"]
+## v11 U78 바퀴 [그림 칸 가운데 x, y, 바큇살 반지름] [초안] (그림에서 잼). 바큇살 = 굴러간 칸 ÷ SIDE_WHEEL_R만큼 돎 (움직임 줄이기면 멈춤). 그림 담당이 바퀴 프레임을 주면 바꿈
+const SIDE_WHEELS := { "truck": [[18.4, 37.0, 2.5], [56.2, 37.0, 2.5]], "bicycle": [[8.75, 35.3, 5.5], [35.6, 35.3, 5.5]], "cultivator": [[18.0, 33.5, 3.5], [68.0, 33.0, 4.5]] }
+const SIDE_WHEEL_R := { "truck": 5.8, "bicycle": 7.3, "cultivator": 6.0 }   ## 구르는 빠르기용 바퀴 반지름 (칸)
+const COLOR_SIDE_SPOKE := { "truck": Color(0.22, 0.20, 0.24), "bicycle": Color(0.55, 0.55, 0.62), "cultivator": Color(0.24, 0.20, 0.22) }
+const SIDE_SPIN_MAX := 9.0          ## 바큇살 도는 빠르기 상한 (라디안/초). 빠르면 프레임마다 건너뛰어 거꾸로 도는 것처럼 보여서
+const SIDE_SHADOW_ALPHA := 0.28     ## v11 U78 차 밑 그림자 (바퀴 바닥 줄부터 2줄, 차 폭의 88%)
+const SIDE_TILLER_SECONDS := 0.16   ## 경운기 엔진 덜컹 한 번 (1칸 오르내림)
+const SIDE_TILLER_EXHAUST := Vector2(79, 15)   ## 경운기 배기 연기가 나오는 칸 (그림 안)
+const SIDE_TILLER_PUFF_SECONDS := 0.9          ##   연기 한 덩이가 오르며 사라지는 초 (세 덩이)
 const SIDE_HELPER_MULT := 1.0       ## [초안] 보조 트럭 (반대 차선, 왼쪽으로) 자기 배수. 그림 = 우리 트럭 그림 뒤집어서 + 우리 로고
 const SIDE_HELPER_CHANCE := 0.35    ## [초안] 보조 트럭을 샀으면 지나가는 차 중 이만큼이 보조 트럭
 const SIDE_PASS_EVERY := Vector2(6, 16)   ## [초안] 차가 다 지나간 뒤 다음 차까지 진짜 초 (사이 무작위)
@@ -1027,12 +1056,16 @@ const TIER_FLASH_SECONDS := 0.7                 ##   그때 트럭이 한 번 �
 ## 굴리기는 조이기 + 긴장이 끝날 때 (예전 뜸 자리). 결과는 계산이 정한 것을 늦게 보여 줄 뿐
 const GAUGE_TIGHTEN := 0.5                      ##   1 조이기: 화면 살짝 어두워짐, 계기판이 올라오고 바늘이 오르기 시작
 const GAUGE_TENSION := [[0, 0.3], [10, 0.8], [18, 1.8]]   ##   2 긴장 [이 단계부터, 초]: 바늘이 빨간 구역 앞에서 떨림. 마지막 줄부터 둘레가 빨갛게 깜빡 (지시서 표)
-const GAUGE_HOLD := { "success": 0.9, "fail": 0.6, "destroy": 1.1 }   ##   3 결과를 보여 주는 초 (퍼짐은 이 뒤에 예전 퍼짐 연출)
+const GAUGE_HOLD := { "success": 0.9, "fail": 0.6, "destroy": 1.1, "insured": 1.3, "premium": 1.1 }   # v11 U70 insured = 보험이 막음, premium = 고급 스페어 퍼짐   ##   3 결과를 보여 주는 초 (퍼짐은 이 뒤에 예전 퍼짐 연출)
 const GAUGE_FIRST_TIER_SLOW := 0.3              ##     구간을 처음 넘은 성공은 이만큼 더 (불꽃 2배 + 느린 화면)
 const GAUGE_SWING := 0.2                        ##     결과 때 바늘이 끝까지 가는 초 (유지는 1.5배 걸려 떨어짐)
 const GAUGE_FADE := 0.25                        ##     다 보여 준 뒤 사라지는 초
 const GAUGE_SHORT := 0.3                        ##   "강화 연출 짧게": 조이기·긴장·결과 각각 이 초
 const GAUGE_RADIUS := 0.24                      ##   계기판 반지름 = 큰 화면 왼쪽 그림(캔버스 왼쪽 절반) 짧은 변 × 이것
+## v11 U67 그림 계기판 둥근 테 (gauge_base 칸 좌표 [가운데 x, 가운데 y, 반지름]: 그림 가장자리 188점에 맞춘 원. 그림 틀 96칸 밖으로 위 4.75칸 잘림 → gauge.rim_cells가 채움)
+const GAUGE_ART_RIM := [48.5, 46.25, 51.0]
+const COLOR_GAUGE_ART_EDGE := Color("0f1526")    ##   테 바깥 어두운 선 (그림 왼쪽 끝 칸 색)
+const COLOR_GAUGE_ART_SHINE := Color("dfeaec")   ##   밝은 테 (그림 위쪽 테 색. 맨 윗줄 가운데 505a6e는 볼트 홈이라 안 씀 — rec67 1차에서 회색 줄로 보임)
 const GAUGE_CENTER_Y := 0.40                    ##     가운데 높이 (왼쪽 그림 높이의 비율, 아래 사장 대화창을 안 가리게)
 const GAUGE_HOLD_AT := 0.83                     ##   긴장 때 바늘이 머무는 값 (빨간 구역 바로 앞)
 const GAUGE_RED_FROM := 0.875                   ##   빨간 구역 시작 (바늘 0~1 = 그림 눈금 0~8, 빨간 구역 7~8)
@@ -1051,7 +1084,13 @@ const COLOR_GAUGE_RIM := Color(0.62, 0.64, 0.68)
 const COLOR_GAUGE_TICK := Color(0.85, 0.87, 0.90)
 const COLOR_GAUGE_NEEDLE := Color(1.0, 0.45, 0.20)
 const COLOR_GAUGE_RED := Color(0.92, 0.18, 0.15)
-const COLOR_GAUGE_TEXT := { "success": Color(1.0, 0.85, 0.30), "fail": Color(0.85, 0.86, 0.90), "destroy": Color(1.0, 0.35, 0.30) }
+const COLOR_GAUGE_TEXT := { "success": Color(1.0, 0.85, 0.30), "fail": Color(0.85, 0.86, 0.90), "destroy": Color(1.0, 0.35, 0.30),
+		"insured": Color(0.55, 0.85, 1.0), "premium": Color(1.0, 0.80, 0.35) }
+## v11 U70 보험이 막음 (터질 뻔): 바늘이 끝을 넘어감 + 빨간 번쩍 → SWING × GAUGE_SAVE_AT초에 파란 방패가 튀어나오며 파란 번쩍, 바늘이 제자리로 밀려 돌아옴
+const GAUGE_SAVE_AT := 2.0          ##   방패가 뜨는 때 (GAUGE_SWING의 몇 배)
+const GAUGE_SHIELD_K := 0.5         ##   방패 크기 (계기판 반지름 × 이것)
+const GAUGE_SHIELD_POP := 0.3       ##   방패가 커지며 튀어나오는 초
+const COLOR_GAUGE_SHIELD := Color(0.30, 0.60, 1.0)
 ## v11 U51 작은 창 트럭 옆 "+N" (스크린샷·방송에 단계가 보이게. 색 = 구간 색 Power.tier_color, +0~+4는 흰색)
 const SMALL_STAR_FONT_SIZE := 18                ##   글자 (글자 배수 1 기준. rec51: 14는 스크린샷에서 작음)
 const SMALL_STAR_OUTLINE := 4                   ##   어두운 외곽선 두께
@@ -1073,5 +1112,27 @@ const SIDE_ROAD_MARKS := {
 	"s1_road": ["marks_suburb_a", "marks_suburb_b", "marks_suburb_a", "marks_suburb_c", "marks_suburb_b", "marks_suburb_c"],
 	"d1_road": ["marks_city_a", "marks_city_b", "marks_city_a", "marks_city_c", "marks_city_b", "marks_city_c"],
 }
+## v11 U66 트럭 스펙 판 (spec_panel.gd, 글자는 차고 배수를 곱함)
+## v11 U69 복귀 팝업 금액 차오름·동전 (return_popup.gd) [초안]
+const RETURN_COUNT_SECONDS := 1.4   ## 0 → 번 돈 (끝으로 갈수록 느리게)
+const RETURN_COINS := 6             ## 동시에 튀는 동전 수
+const RETURN_COIN_SECONDS := 0.8    ## 동전 하나가 오르며 사라지는 초
+const RETURN_COIN_SIZE := 5.0       ## 동전 반지름 (창 칸)
+const RETURN_COIN_RISE := 24.0      ## 오르는 높이 (창 칸, 큰 글자 한 줄쯤: 판 위로 안 나가게)
+## v11 U71 작은 축하 [초안]: 강화가 이만큼 이어서 성공하면 계기판 아래 글 "N연속 성공!" (표시만, 저장 안 함 = 켤 때 0부터)
+const CHEER_STREAK_FROM := 2
+## 누적 수익(Stats money_earned)이 이 달러 이상에서 10배 자리를 처음 넘을 때마다 작은 알림 "누적 수익 $1M 돌파!" (켠 첫 프레임은 재기만)
+const CHEER_MONEY_FROM_DOLLARS := 1000
+const SPEC_WIDTH := 300.0
+const SPEC_ROW_GAP := 2.0
+const SPEC_TITLE_SIZE := 16
+const SPEC_TEXT_SIZE := 13
+const SPEC_NOTE_SIZE := 11
+const SPEC_BAR_H := 5.0
+const COLOR_SPEC_HOVER := Color(1.0, 1.0, 1.0, 0.55)   ## 옆 화면 트럭에 마우스를 올렸을 때 테두리
 const SIDE_KICK_SECONDS := 0.9                 ## U40 강화 성공 뒤 트럭이 한 번 치고 나감 (앞으로 갔다 돌아옴, 잔상). 움직임 줄이기면 안 함
+const SIDE_GLINT_SECONDS := 0.6               ## v11 U67 강화 성공으로 치고 나갈 때 트럭 반짝임 (흰 윤곽 번쩍 + 지붕 위 별 셋 차례로). 치고 나감(0.9초) 안에 끝남
+const SIDE_GLINT_ALPHA := 0.7                  ##   흰 윤곽 처음 진하기 (→ 0)
+const SIDE_GLINT_STARS := [[0.22, 0.0], [0.55, 0.18], [0.85, 0.08]]   ##   별 [트럭 폭 비율 x, 나오는 때 (반짝임 비율)]
+const SIDE_GLINT_STAR_PX := 4.0                ##   별 팔 길이 (캔버스 칸, 가장 클 때)
 const SIDE_KICK_PX := 14.0                     ##   가장 멀리 나가는 칸 (캔버스)

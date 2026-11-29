@@ -9,13 +9,13 @@ const Quest = preload("res://scripts/core/quest.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 
-var b: Balance = Balance.load_file()
+var b: Balance = Balance.from_dict(no_tiers(real_balance_dict()))   # v11 C39 손 계산에 엔진 구간 적재(+N건)가 안 섞이게 (구간은 test_tier.gd)
 ## 대형·VIP 끔 (배송 1건 돈이 늘 같아서 손으로 셈)
 var bn: Balance = _no_special()
 
 
 func _no_special() -> Balance:
-	var d := real_balance_dict()
+	var d := no_tiers(real_balance_dict())
 	d["special"]["large"]["share"] = 0.0
 	d["special"]["vip"]["share"] = 0.0
 	var bal: Balance = Balance.from_dict(d)
@@ -67,7 +67,7 @@ func test_json_routes() -> void:
 		[func(d): d["routes"]["city"].erase("price_mult"), "routes.city.price_mult 이 없음"],
 		[func(d): d["routes"]["city"]["price_mult"] = "1.5", "routes.city.price_mult 가 숫자가 아님"],
 	]:
-		var d := real_balance_dict()
+		var d := no_tiers(real_balance_dict())
 		c[0].call(d)
 		var bad: Balance = Balance.from_dict(d)
 		check(not bad.is_ok() and ", ".join(bad.errors).contains(c[1]), "%s 를 못 잡음: %s" % [c[1], bad.errors])

@@ -910,3 +910,48 @@ RANK_REWARD,넘으면 +%s,pass for +%s
 RANK_UP,%d위 달성!,Reached #%d!
 RANK_UP_BONUS,보너스 +%s,Bonus +%s
 TOWN_QUEST_RANK1,다음 할 일: %s · 시골 1위부터 (지금 %d위),Next: %s · be #1 in the countryside first (now #%d)
+SETTING_JUNK_LINE,%s (%s +%s),%s (%s +%s)
+SPEC_ENGINE,엔진,Engine
+SPEC_ENGINE_VALUE,+%d · 출력 ×%s,+%d · power ×%s
+SPEC_UNLOAD,상하차 줄임,Loading cut
+SPEC_UNLOAD_VALUE,%s / %s,%s / %s
+SPEC_UNLOAD_NOTE,능력치 %s · 상하차 줄 %s · 방향제 %s,Skill %s · loading lines %s · air freshener %s
+SPEC_UNLOAD_ZERO,싣기·정차 0초!,Loading and stops take 0 seconds!
+SPEC_SPEED,이동 속도,Travel speed
+SPEC_FARE,운임,Fares
+SPEC_FARE_NOTE,전체 %s · 노선 %s,All %s · route %s
+SPEC_CARGO,적재,Cargo
+SPEC_CARGO_VALUE,한 바퀴 %d건,%d per lap
+SPEC_BOOST,오버부스트,Overboost
+SPEC_FUEL,기름값 줄임,Fuel cost cut
+SPEC_MAINT,정비비 줄임,Upkeep cut
+SPEC_LAP,한 바퀴,One lap
+SPEC_SECONDS,%.0f초,%.0fs
+SPEC_LAP_NOTE,싣기 %s + 달리기 %s + 정차 %s (%d곳),Loading %s + driving %s + stops %s (%d)
+SPEC_HOURLY,시간당 수익,Hourly income
+SPEC_LAP_DELAY,+ 돌발 %s,+ incidents %s
+SETTING_PAIR_SPEED,속도,speed
+SETTING_PAIR_UNLOAD_SPEED,상하차,loading
+SETTING_PAIR_FUEL_CUT,기름값,fuel
+SETTING_PAIR_OVERBOOST,부스트,boost
+SETTING_PAIR_MAINT_CUT,정비비,upkeep
+SETTINGS_TRUCK_FX,트럭 이펙트,Truck effects
+RETURN_RANK_UP,순위 %d위 → %d위로 올랐어요,Rank up: #%d → #%d
+RETURN_LEVEL_UP,기사 레벨 %d → %d,Driver level %d → %d
+GAUGE_INSURED,보험이 막았다!,Insurance blocked it!
+GAUGE_PREMIUM,고급 스페어가 받쳤다 +%d,Premium spare caught it at +%d
+CHEER_STREAK,%d연속 성공!,%d in a row!
+CHEER_MONEY,누적 수익 %s 돌파!,Total earnings passed %s!
+TIER_PERK_CARGO,적재 +%d건,+%d cargo
+TIER_PERK_INCOME,수익 +%s,income +%s
+TIER_PERK_ENHANCE_CUT,강화비 −%s,upgrade cost −%s
+TIER_PERK_OVERBOOST,오버부스트 +%s,overboost +%s
+TIER_PERK_LONG_JOB,장거리 의뢰,long-haul jobs
+GARAGE_TIER_NEXT,다음 구간 +%d까지 %d단계 · %s,Next tier +%d in %d steps · %s
+GARAGE_TIER_PREVIEW,다음 성공이면 구간 +%d · %s,Next success reaches tier +%d · %s
+GARAGE_TIER_ALL,구간 덤을 다 받았어요 · %s,All tier bonuses earned · %s
+TIER_REACHED,구간 달성: %s,Tier reached: %s
+NOTICE_TIER,%s 엔진 +%d 구간 달성 · %s,%s engine +%d tier reached · %s
+SPEC_TIER,엔진 구간,Engine tier
+SPEC_TIER_NONE,아직 없음,None yet
+SPEC_TIER_NOTE,다음 +%d까지 %d단계 · %s,Next +%d in %d steps · %s

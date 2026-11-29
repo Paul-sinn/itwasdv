@@ -24,6 +24,7 @@
 ##   강화 비용·스페어가 모자라면 시험 저장에 채움. 녹화 중 입력을 막아서 버튼은 pressed 신호로 누름. --speed는 최고 단계 아래
 ##   --garage=fail (v11 U50): 실패(유지) 씨앗. 계기판(U50) 조이기·긴장·결과가 [강화] 뒤에 그대로 찍힘
 ##   --master (v11 U54, --garage와 같이): 오늘 명장이 와 있고 보너스 = 강화비 할인 (cost_cut) → 명장 줄·할인된 비용 + 옆에 작게 원래 값
+##   --garage=insured·--garage=premium (v11 U70): 보험이 막음 (계기판 방패 "보험이 막았다!") / 고급 스페어로 +17 (금색 "고급 스페어가 받쳤다 +17"). --speed는 퍼질 수 있는 단계
 ##   --garage=destroy (U33): 성공 대신 퍼짐 씨앗, 스페어 GARAGE_DESTROY_SPARES개로 시작 → 위 줄 "스페어 1/10" → 퍼져서 줄며 깜빡 (--speed는 퍼질 수 있는 단계)
 ## --minigame=load|route|scratch (v11 U18): 그 미니게임 창을 진짜 클릭으로 열고 (녹화 MINI_START초) → MINI_SOLVE초에 걸쳐 진짜 끌기·클릭으로 풀어 결과 글자까지 (큰 화면).
 ##   load = 물류센터 [짐 싣기] 칸을 연 채 시작 → [짐 싣기 시작] → 상자를 하나씩 끌어 짐칸을 다 채움 → "다음 N바퀴 적재량 +M%"
@@ -122,6 +123,20 @@ const ENDING_SALES_X := 1.04  ## 꾸민 1위 순간 내 매출 = 1위 라이벌 
 const ENDING_DAYS := 63       ## 꾸민 걸린 날
 const GUIDE_PARCEL_WAIT := 3.5   ## --guide: 첫 배달을 기다리는 가장 긴 초
 const GUIDE_STEP := 1.3          ## 안내 한 단계를 보여 주는 초 (그다음 진짜 클릭)
+## --spec (v11 U66): 대리점 + 2호차, 내 트럭 +12 (능력치 상하차 10, 사이드 스텝 상하차·방향제, ECU 이동 속도·오버부스트, 적재함 전체 운임) 큰 운전 화면 →
+##   SPEC_STEPS 차례로 트럭에 마우스 (테두리) → 트럭 누르기 (스펙 판) → 탈것 고르기로 2호차 → 내 트럭 → 상하차 80% 넘김 ("싣기·정차 0초!") → 판 밖 누르기 →
+##   다시 열고 Esc → 튜닝숍 사이드 스텝 (잡옵 줄 "(상하차 +3%)"). 진짜 클릭·키. 16초 권장
+const SPEC_STEPS := [[1.0, "hover"], [2.0, "truck"], [5.0, "pick", 1], [7.5, "pick", 0], [9.0, "zero"], [11.0, "outside"], [12.0, "truck"], [13.2, "esc"], [13.8, "tune"]]   ## --spec
+const SPEC_LINES := [["side_step", [["unload_speed", 2], ["junk_scent", 2]]], ["ecu", [["speed", 3], ["overboost", 1]]], ["cargo_box", [["fare_all", 2]]]]   ## --spec 내 트럭 세팅 줄 (부품, [옵션, 등급])
+## --tuning68 (v11 U68): 튜닝숍 적재함 레이싱 (--tuning과 같은 준비) → TUNING68_STEPS: [돌리기] (줄 뒤집기·높은 등급 빛 샘) → 예전 것 →
+##   천장 바로 앞에서 [돌리기] (등급업 큰 연출: 멈춤 → 터짐 → 새 등급 → 트럭 끼우기 컷) → 예전 것 → 천장 74/80쯤 (달아오름) → [돌리기] 뒤 첫 줄에서 왼쪽 그림 누르기 (건너뛰기). 12초 권장
+const TUNING68_STEPS := [[0.8, "roll"], [2.8, "old"], [3.3, "ceiling"], [3.4, "roll"], [6.6, "old"], [7.0, "hot"], [9.0, "roll_skip"]]
+## --return69 (v11 U69): 3시간 전에 저장한 시험 저장 (노하우 20 = 꺼 둔 동안 경험치로 레벨 오름)으로 켬 → 큰 화면 복귀 팝업 금액이 차오름 (동전), 그동안 바뀐 것 줄. 5초 권장
+## --cheer (v11 U71): 정비소 [강화]를 연 채 CHEER_STEPS: +3에서 세 번 이어 성공 (계기판 아래 "2연속 성공!"·"3연속 성공!") → 누적 수익을 $1M 넘김 ("누적 수익 $1M 돌파!" 알림). 12초 권장
+const CHEER_STEPS := [[1.0, "press"], [3.6, "press"], [6.2, "press"], [9.0, "money"]]
+## --fxoff (v11 U77): [설정] 트럭 이펙트 끔으로 녹화 (구간 겹·금빛 꼬리 없음. 같은 --speed로 켬/끔 한 쌍을 찍어 견줌)
+## --passers (v11 U78): PASSER_STEPS 초마다 지나가는 차를 차례로 (자전거 → 경운기 → 라이벌 트럭). 지나가는 차 뽑기는 그대로 두고 그 순간만 바꿔 넣음. 13초 권장
+const PASSER_STEPS := [[0.5, "bicycle"], [5.0, "cultivator"], [9.5, "rival_truck"]]
 const GUIDE_TALK := 0.8          ## 정비소 대화 한 줄을 보여 주는 초 (U34 처음엔 사장 설명 6줄 + 용건)
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
@@ -196,6 +211,8 @@ var fuel := ""       ## U13: "" / "paid" / "debt" (켜면 depot도 켬)
 var garage := false  ## U13: 정비소 [강화] 성공 → 운전 화면 배수 글자
 var garage_destroy := false   ## U33 --garage=destroy: 퍼짐
 var garage_fail := false      ## v11 U50 --garage=fail: 실패(유지) 씨앗 (계기판 바늘이 떨어짐)
+var garage_insured := false   ## v11 U70 --garage=insured: 오늘 보험 가입 + 보험이 없으면 퍼질 씨앗 → 보험이 막음 (방패)
+var garage_premium := false   ## v11 U70 --garage=premium: 고급 스페어 1개 (쓰기 켬)·보통 스페어 0 + 퍼짐 씨앗 → +17
 var minigame := ""   ## U18: "" / "load" / "route" / "scratch"
 var ending := false  ## U19: 1장 엔딩 창이 뜨는 장면
 var guide := false   ## U19: 새 게임 처음 안내
@@ -203,6 +220,12 @@ var tuning := false  ## U22: 튜닝숍 돌리기 → 고르는 화면 → [?] �
 var talk := ""       ## U60: 가게 잡담 (가게 id)
 var radio := false   ## U64: 라디오 판
 var vehicle := false ## U63: 탈것 고르기
+var spec := false    ## U66: 트럭 스펙 판
+var passers := false ## U78: 지나가는 차 차례로
+var fx_off := false  ## U77: [설정] 트럭 이펙트 끔 (시험 설정 파일에서만)
+var tuning68 := false  ## U68: 튜닝 연출
+var return69 := false  ## U69: 복귀 팝업
+var cheer := false     ## U71: 작은 축하
 var rural := false   ## U61: 시골 순위·1위·창업 경고
 var rankup := false  ## U62: 순위 오름 연출
 var persona := false ## U21: F7 페르소나로 시작 창
@@ -260,6 +283,11 @@ func _initialize() -> void:
 		elif a == "--garage=fail":
 			garage = true
 			garage_fail = true
+		elif a == "--garage=insured" or a == "--garage=premium":
+			garage = true
+			garage_destroy = true
+			garage_insured = a == "--garage=insured"
+			garage_premium = a == "--garage=premium"
 		elif a.begins_with("--minigame="):
 			minigame = a.trim_prefix("--minigame=")
 		elif a == "--ending":
@@ -276,6 +304,18 @@ func _initialize() -> void:
 			rankup = true
 		elif a == "--vehicle":
 			vehicle = true
+		elif a == "--spec":
+			spec = true
+		elif a == "--passers":
+			passers = true
+		elif a == "--fxoff":
+			fx_off = true
+		elif a == "--tuning68":
+			tuning68 = true
+		elif a == "--return69":
+			return69 = true
+		elif a == "--cheer":
+			cheer = true
 		elif a.begins_with("--talk="):
 			talk = a.trim_prefix("--talk=")
 		elif a == "--persona":
@@ -322,6 +362,12 @@ func _initialize() -> void:
 
 func _run() -> void:
 	Save.delete_file(TEST_SAVE)
+	if return69:   # v11 U69 3시간 전 저장 (노하우 20: 꺼 둔 동안 경험치)
+		var old := GameState.new_game()
+		old.money = 1000
+		old.ability_points = 20
+		old.abilities["knowhow"] = 20
+		Save.write_file(TEST_SAVE, old, floori(Time.get_unix_time_from_system()) - 3 * 3600)
 	(ScreenMode as Object).set("settings_path", TEST_SETTINGS)   # 진짜 설정 파일을 안 건드리게
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	var m: Node = load("res://scenes/main.tscn").instantiate()
@@ -333,7 +379,7 @@ func _run() -> void:
 	var t = s.truck(0)
 	if ending and route == "town":   # U19 엔딩은 대리점 (순위가 있는 단계) → 시내 노선
 		route = "city"
-	if (map or helper) and route == "town":   # U28 지도는 대리점 (주택가가 열려 시골로 다시 가 볼 수 있게), U36 2호차도 대리점
+	if (map or helper or spec) and route == "town":   # U28 지도는 대리점 (주택가가 열려 시골로 다시 가 볼 수 있게), U36 2호차도 대리점
 		route = "city"
 	if route != "town":   # U15: 첫 프레임(첫 바퀴)부터 그 노선 (대리점이면 주택가, 장거리 스위치면 장거리 바퀴)
 		s.company_stage = GameState.AGENCY
@@ -428,7 +474,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup or spec or tuning68 or return69 or cheer   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(big_scale)
 		m.screen.enter_full()
@@ -445,12 +491,24 @@ func _run() -> void:
 			s.truck(k).star = [12, 5, 18, 3, 0][k]
 		s.money = Economy.enhance_cost(b, 5, s) + Enhance.insure_fee(s, b, 1) + 1000
 		where += ", 트럭 %d대 (단계 %s, 돈 %s)" % [s.trucks.size(), s.trucks.map(func(x): return x.star), Fmt.money(s.money)]
+	if spec:   # U66 2호차 + 내 트럭 세팅 줄·능력치 (check_spec 준비와 같음)
+		s.money = maxi(s.money, 1000000000000)
+		Company.buy_helper(b, s)
+		s.money = 0
+		t.star = 12
+		s.truck(1).star = 5
+		s.abilities["unload"] = 10
+		for x: Array in SPEC_LINES:
+			var p: Dictionary = t.part(x[0])
+			p["grade"] = 4
+			p["lines"] = x[1].map(func(l): return { "option": l[0], "grade": l[1] })
+		where += ", 2호차, 내 트럭 +12 세팅 줄 %s" % [SPEC_LINES]
 	if helper:   # U36 2호차 (탭에 단계가 보이게 내 트럭과 다른 단계)
 		s.money = maxi(s.money, 1000000000000)
 		Company.buy_helper(b, s)
 		s.truck(1).star = maxi(0, speed - 3)
 		where += ", 2호차"
-	if tuning:
+	if tuning or tuning68:
 		where += _tuning_setup(m)
 	if talk != "":
 		m.open_building(talk)
@@ -489,6 +547,7 @@ func _run() -> void:
 		where += ", 대리점 운전 화면 → %.1f초 정비소 [강화] → %.1f초 사무실 [순위] → %.1f초 운전 화면 → %.1f초 판 접기" % [DOLLAR_GARAGE, DOLLAR_RANK, DOLLAR_DRIVE, DOLLAR_FOLD]
 	if aura or pass_show or garage or fold or logo or dollar:   # 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
 		Prefs.set_value("ui/guide", false)
+	Prefs.set_value("ui/truck_fx", not fx_off)   # v11 U77 (시험 설정 파일)
 	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)
 		where += ", 대리점 + 보조 트럭 +최고, 내 트럭 꼴찌 → %.1f초 한 단계 (순위 오름) → %.1f초 강화 성공 글 (녹화 중 마우스를 창 위에 두지 말 것)" % [PASS_UP, PASS_SURGE]
 	if guide:
@@ -497,6 +556,22 @@ func _run() -> void:
 		s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))
 		if Enhance.needs_spare(b, t.star):
 			s.spares = maxi(s.spares, GARAGE_DESTROY_SPARES if garage_destroy else 1)
+		if garage_insured:   # v11 U70 오늘 보험사가 와서 가입함 (check_insure와 같음)
+			var now: int = m.now_local()
+			s.master_unlocked = true
+			s.visit_week = Master.week_index(now)
+			s.visit_who = "insurer"
+			s.visit_weekday = Master.weekday(now)
+			s.visit_status = ""
+			Visitor.tick(s, b, now, m.rng)
+			s.insured_day = s.visitor_day
+			s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))   # 가입하면 보험료가 붙음
+			where += ", 오늘 보험 가입 (보험사)"
+		if garage_premium:
+			s.spares = 0
+			s.premium_spares = 1
+			s.use_premium = true
+			where += ", 고급 스페어 1개 (쓰기 켬)·보통 스페어 0"
 		m.open_building("car_center")
 		while m.panel.intro:
 			m.panel.skip_talk()
@@ -508,8 +583,8 @@ func _run() -> void:
 		where += ", 정비소 [강화] 성공 → %s" % ("[뒤로] 운전 화면" if mode == "big" else "[작게] 작은 창")
 	# 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음. 작은 창은 오른쪽 아래에 늘 위라, 그 밑 터미널 등을 누르면
 	# 게임 규칙대로 "작은 창 짧게 누름 = 큰 화면"이 됨 (2026-11-19 첫 rec_small: 프레임 10부터 큰 화면)
-	m.set_process_unhandled_input(guide or persona or vehicle)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에, U63 --vehicle은 숫자·화살표 키에 씀)
-	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook and not vehicle   # 버튼·아이콘 (진짜 클릭을 넣는 녹화는 켜 둠)
+	m.set_process_unhandled_input(guide or persona or vehicle or spec)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에, U63 --vehicle은 숫자·화살표 키에 씀)
+	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook and not vehicle and not spec and not tuning68   # 버튼·아이콘 (진짜 클릭을 넣는 녹화는 켜 둠)
 	if m.screen.tray != null:              # 알림 영역 아이콘 클릭·메뉴 (큰 화면·설정)
 		m.screen.tray.queue_free()
 		m.screen.tray = null
@@ -558,6 +633,14 @@ func _run() -> void:
 		_radio_show(m)
 	if vehicle:
 		_vehicle_show(m)
+	if spec:
+		_spec_show(m)
+	if passers:
+		_passers_show(m)
+	if tuning68:
+		_tuning68_show(m)
+	if cheer:
+		_cheer_show(m)
 	if rural:
 		_rural_show(m)
 	if rankup:
@@ -1085,6 +1168,110 @@ func _rankup_show(m: Node) -> void:
 
 
 ## --vehicle: VEHICLE_STEPS (탈것 고르기는 진짜 클릭·키, 가게·[뒤로]·라디오·언어는 함수)
+## --cheer: CHEER_STEPS (강화 단추는 신호로 누름 = --garage와 같은 길)
+func _cheer_show(m: Node) -> void:
+	var s = m.state
+	m.open_building("car_center")
+	while m.panel.intro:
+		m.panel.skip_talk()
+	if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+		m.panel._open_tween.custom_step(1.0)
+	m.panel.show_tab("enhance")
+	s.stats["money_earned"] = 999000000   # $999K
+	for st: Array in CHEER_STEPS:
+		await _until(st[0])
+		match st[1]:
+			"press":
+				s.truck(0).star = 3
+				s.money = maxi(s.money, 1000000000)
+				await process_frame
+				_seed_result(m, Enhance.Result.SUCCESS)
+				m.panel.engine._enhance_button.pressed.emit()
+			"money":
+				s.stats["money_earned"] = 1000500000   # $1.0005M
+		await process_frame
+		print("축하 %s (%.1f초쯤, 프레임 %d쯤): 연속 %s, 축하 글 %s" % [st[1], _now_s(), floori(_now_s() / every), m.streaks, m.cheers_shown])
+
+
+## --tuning68: TUNING68_STEPS (진짜 클릭)
+func _tuning68_show(m: Node) -> void:
+	var st = m.panel.setting
+	var b = m.balance
+	var cp: Dictionary = m.state.truck(0).part("cargo_box")
+	for s: Array in TUNING68_STEPS:
+		await _until(s[0])
+		st = m.panel.setting   # 탭을 다시 만드는 때가 있어서 차례마다 새로
+		match s[1]:
+			"roll", "roll_skip":
+				_tap(st.roll_button.get_global_rect().get_center())
+				if s[1] == "roll_skip":
+					var w := 0
+					while w < 300 and is_instance_valid(m) and not (is_instance_valid(m.panel.setting) and m.panel.setting.is_revealing() and m.panel.setting.flips_shown.size() >= 1):
+						await process_frame
+						w += 1
+					st = m.panel.setting
+					_tap(m.canvas_rect.position + m.canvas_rect.size * Vector2(0.25, 0.4))   # 왼쪽 그림 아무 데나
+			"old":
+				if st.old_box.is_visible_in_tree():
+					_tap(st.old_box.get_global_rect().get_center())
+			"ceiling":
+				cp["counters"][cp["grade"]] = Setting.ceiling(b, cp["grade"]) - 1
+			"hot":
+				cp["counters"][cp["grade"]] = ceili(Setting.ceiling(b, cp["grade"]) * 0.93)
+				m.state.money = maxi(m.state.money, Setting.roll_cost(b, cp["grade"], m.state) * 3)   # 준비(--tuning)는 두 번 치만 줌
+		await process_frame
+		st = m.panel.setting
+		print("튜닝 %s (%.1f초쯤, 프레임 %d쯤): 부품 등급 %d, 천장 '%s', 등급업 연출 %d번, 뒤집기 %s, 건너뜀 %d" % [s[1], _now_s(), floori(_now_s() / every), cp["grade"], st._up.text,
+				st.gradeups_shown.size(), st.flips_shown.map(func(x): return x[1]), st.skips])
+
+
+## --passers: PASSER_STEPS 초에 그 차를 화면 끝에서 (지나가는 차 빠르기·그림은 게임 그대로)
+func _passers_show(m: Node) -> void:
+	var side = m.town.side
+	for s: Array in PASSER_STEPS:
+		await _until(s[0])
+		side.passer = {}
+		side.spawn_passer(s[1])
+		print("지나가는 차 %s (%.1f초쯤, 프레임 %d쯤): 화면 빠르기 %.1f 칸/초" % [s[1], _now_s(), floori(_now_s() / every), side.passer["v"]])
+
+
+## --spec: SPEC_STEPS (진짜 마우스·키)
+func _spec_show(m: Node) -> void:
+	var p = m.picker
+	var t = m.state.truck(0)
+	for s: Array in SPEC_STEPS:
+		await _until(s[0])
+		match s[1]:
+			"hover":
+				var mm := InputEventMouseMotion.new()
+				mm.position = m._truck_window_rect().get_center()
+				mm.global_position = mm.position
+				root.push_input(mm)
+			"truck": await _tap_held(m._truck_window_rect().get_center())
+			"pick":
+				await _tap_held(p.button.get_global_rect().get_center())
+				await process_frame
+				await _tap_held(p.rows[s[2]].get_global_rect().get_center())
+			"zero": t.part("side_step")["lines"] = [{ "option": "unload_speed", "grade": 4 }, { "option": "unload_speed", "grade": 4 }, { "option": "unload_speed", "grade": 4 }]
+			"outside": await _tap_held(m.canvas_rect.position + Vector2(40, m.canvas_rect.size.y - 40))
+			"esc":
+				for pressed in [true, false]:
+					var e := InputEventKey.new()
+					e.keycode = KEY_ESCAPE
+					e.pressed = pressed
+					root.push_input(e)
+			"tune":
+				t.part("side_step")["lines"] = SPEC_LINES[0][1].map(func(l): return { "option": l[0], "grade": l[1] })
+				m.open_building("tuning")
+				while m.panel.intro:
+					m.panel.skip_talk()
+				if m.panel._open_tween != null and m.panel._open_tween.is_valid():
+					m.panel._open_tween.custom_step(1.0)
+				m.panel.show_tab("side_step")
+		await process_frame
+		print("스펙 %s (%.1f초쯤, 프레임 %d쯤): 판 %s %s" % [s[1], _now_s(), floori(_now_s() / every), m.spec_panel.visible, m.spec_panel.title.text if m.spec_panel.title != null else ""])
+
+
 func _vehicle_show(m: Node) -> void:
 	var p = m.picker
 	for s: Array in VEHICLE_STEPS:
@@ -1449,7 +1636,7 @@ func _wait(secs: float) -> void:
 
 ## 다음 강화 굴리기(try_enhance의 첫 난수)가 성공이 나오는 씨앗을 m.rng에 (굴리는 확률 = Enhance.chances_for의 성공 몫 그대로)
 func _seed_result(m: Node, want_result: Enhance.Result) -> bool:
-	var c := Enhance.chances_for(m.balance, m.state, 0)
+	var c := Enhance.chances_for(m.balance, m.state, 0) if not garage_insured else Enhance._rolled(m.balance, m.state, 0)   # v11 U70 보험이면 보험 없는 굴림으로 (퍼짐 → 보험이 막음)
 	var probe := RandomNumberGenerator.new()
 	for k in 100000:
 		probe.seed = k

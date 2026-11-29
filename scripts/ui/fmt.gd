@@ -148,3 +148,19 @@ static func master_lines(bonuses: Dictionary, ids: Array, inline := false) -> St
 ## 요일 이름 (0 = 월 … 6 = 일). short면 한 글자 ("월" / "Mon")
 static func day_name(day: int, short := false) -> String:
 	return _t(("DAY_SHORT_%d" if short else "DAY_%d") % day)
+
+
+## v11 U67 엔진 구간 덤 글 (Tier.perks / 닿은 구간 합 { 칸: 값 }): "적재 +1건 · 수익 +5%" (값이 0인 칸은 뺌, 칸 차례 = 아래 차례)
+static func tier_perks(perks: Dictionary) -> String:
+	var out := PackedStringArray()
+	for key: String in ["cargo", "income", "enhance_cut", "overboost", "long_job"]:
+		var v: float = float(perks.get(key, 0.0))
+		if v == 0.0:
+			continue
+		match key:
+			"cargo": out.append(TranslationServer.translate("TIER_PERK_CARGO") % roundi(v))
+			"income": out.append(TranslationServer.translate("TIER_PERK_INCOME") % percent(v))
+			"enhance_cut": out.append(TranslationServer.translate("TIER_PERK_ENHANCE_CUT") % percent(v))
+			"overboost": out.append(TranslationServer.translate("TIER_PERK_OVERBOOST") % percent(v))
+			"long_job": out.append(TranslationServer.translate("TIER_PERK_LONG_JOB"))
+	return " · ".join(out)

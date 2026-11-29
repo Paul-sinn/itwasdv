@@ -4,6 +4,8 @@
 ##    바다가 안 낀 바꾸기는 예전처럼 겹쳐 녹임 (비율 = 사이 구간 진행)
 ## ② 툭 끊김 없음: 시골·주택가·도시 주유 바퀴를 바퀴 시계 0.1초씩 (게임 시간 멈춤) 끝까지 + 짐 싣기 (주유기 → 물류센터) —
 ##    한 걸음 땅 거리 변화가 ROAD_JUMP칸 안 (서 있는 동안 배경이 순간 바뀌지 않음, U72 전엔 주유기로 순간 이동), 먼 층 겹침 비율 변화도 FADE_JUMP 안
+## ③ v11 U76 어촌 바다 배 (Feel.SIDE_SEA_BOATS): 어촌(v3_sea)을 지나는 동안 배가 바다 조각과 같이 흐름 (조각 왼쪽 + 190), 바다 그림 안 열린 바다
+##    (수평선 배·섬 줄 아래 = 그림 위 16줄 아래, 바다 아래 끝 위), SIDE_BOAT_BOB_SECONDS마다 1칸 오르내림 (두 자리 다 보임), 움직임 줄이기면 한 자리
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -14,6 +16,7 @@ const ErrorWatch = preload("res://tests/error_watch.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_seam.json"
@@ -53,6 +56,8 @@ func _run() -> void:
 	_report("① 바다가 낀 바꾸기 (어촌 들고 남·해안으로)에서 산·먼 마을 층 앞·뒤 그림이 함께 보이는 프레임 0, 바다 없는 바꾸기는 겹쳐 녹임")
 	await _no_jump()
 	_report("② 시골·주택가·도시 주유 바퀴 + 짐 싣기 동안 한 걸음 땅 거리 변화 %s칸 안·먼 층 비율 변화 %s 안 (서 있는 동안 순간 바뀜 없음)" % [ROAD_JUMP, FADE_JUMP])
+	await _boat()
+	_report("③ 어촌 바다 배: 바다 조각과 같이 흐름, 열린 바다 안 (수평선 배·섬 아래), 1칸 오르내림, 움직임 줄이기면 멈춤")
 	Save.delete_file(TEST_SAVE)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	print("확인 %d개 중 %d개 통과" % [checks, checks - fails])
@@ -102,6 +107,52 @@ func _sea_pair(fades: Array) -> bool:
 		if f[0] == "mountain" and f[1] != f[2]:
 			return Feel.SIDE_SEA_ART.has(f[1]) != Feel.SIDE_SEA_ART.has(f[2])
 	return false
+
+
+## v11 U76: 땅을 흘려 어촌에 들어가 다 보이는 배 (투명도 1)를 모음
+func _boat() -> void:
+	m.set_process(false)
+	side.cut()
+	side.set_state("town", 1.0, 0.5, 20, "drive")
+	side.travel = side.travel_at(0)
+	side.plan = []
+	side.cruise = 300.0
+	var seen := []
+	var steps := 0
+	while seen.size() < 40 and steps < 3000:
+		side._process(0.1)
+		side.queue_redraw()
+		await process_frame
+		steps += 1
+		for b: Array in side.boats_shown:
+			if b[3] == 1.0:
+				seen.append(b)
+	side.cruise = 0.0
+	var still := []
+	Prefs.set_value("ui/reduce_motion", true)
+	for i in 30:
+		side._process(0.1)
+		side.queue_redraw()
+		await process_frame
+		for b: Array in side.boats_shown:
+			still.append(b[1].position.y)
+	Prefs.set_value("ui/reduce_motion", false)
+	m.set_process(true)
+	var sea_top := float(side.man["files"]["v3_sea"]["y"])
+	var sea_bottom: float = sea_top + side.man["files"]["v3_sea"]["h"]
+	var bad := []
+	var ys := {}
+	for b: Array in seen:
+		var r: Rect2 = b[1]
+		ys[r.position.y] = true
+		if absf(r.position.x - b[2] - Feel.SIDE_SEA_BOATS["v3_sea"][0][1]) > 0.01 or r.position.x - b[2] < 0.0 or r.end.x - b[2] > 480.0 				or r.position.y < sea_top + 16.0 or r.end.y > sea_bottom:
+			bad.append("배 %s (조각 왼쪽 %.0f, 바다 y %.0f~%.0f)" % [r, b[2], sea_top, sea_bottom])
+	var stills := {}
+	for y in still:
+		stills[y] = true
+	print("    배 %d프레임 y %s, 움직임 줄이기 y %s (%d번)" % [seen.size(), ys.keys(), stills.keys(), still.size()])
+	_check(seen.size() >= 40 and bad.is_empty() and ys.size() == 2 and absf(ys.keys().max() - ys.keys().min() - Feel.SIDE_BOAT_BOB_PX) < 0.01
+			and still.size() > 0 and stills.size() == 1, "배 %d프레임 %s, 오르내림 %s, 움직임 줄이기 %s" % [seen.size(), bad.slice(0, 4), ys.keys(), stills.keys()])
 
 
 ## main이 진짜로 (바퀴 시계만 넘김): 주유 바퀴 끝 + 짐 싣기

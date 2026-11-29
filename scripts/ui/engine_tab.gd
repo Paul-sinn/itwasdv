@@ -20,6 +20,7 @@ const Visitor = preload("res://scripts/core/visitor.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
+const Tier = preload("res://scripts/core/tier.gd")
 const Power = preload("res://scripts/ui/power.gd")
 const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const Road = preload("res://scripts/ui/road.gd")
@@ -48,6 +49,7 @@ var _speed_next: Label           ## 오르는 쪽 (강조색). 최고 단계면 
 var _gain: Label                 ## U12 "시간당 수익 +5.3%" (성공했을 때)
 var _income: Label
 var times_label: Label           ## v11 U47 "처음보다 ×37.2배" (시간당 줄 아래)
+var tier_label: Label            ## v11 U67 "다음 구간 +15까지 3단계 · 적재 +1건" (한 단계 남으면 "다음 성공이면 구간 +15 · …" 금색), 판 맨 아래 ("누른 횟수" 줄 밑). json에 구간이 없으면 숨김
 var _chances: Label
 var _danger: Label
 var _danger_note: Label          ## "퍼지면 스페어 엔진 1개를 써서 +15로"
@@ -158,6 +160,7 @@ func _ready() -> void:
 	for btn in [_enhance_button, premium_button, to_car_button]:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stats = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	tier_label = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)   # v11 U67 다음 구간 (맨 아래: [강화] 위에 두면 960×540에서 +18 퍼짐 줄과 함께 [강화]가 판 아래 끝으로 밀려 안 눌림, [강화]와 "누른 횟수" 사이면 U44 안내 말풍선이 위로 올라가 비용 줄을 가림)
 
 	_car_box = VBoxContainer.new()
 	add_child(_car_box)
@@ -259,6 +262,7 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	var mine := Company.hourly_net(b, s)   # "약 N분 뒤": 모든 트럭 시간당 내 돈 (직원 몫·세금 뗀 뒤)
 	premium_button.set_pressed_no_signal(s.use_premium)
 	premium_button.disabled = _busy or locked
+	_tier_line(b, t)   # v11 U67
 	if at_max:
 		_income.text = tr("GARAGE_HOURLY") % Fmt.money(now)
 		times_label.text = tr("GARAGE_TIMES_MAX") % Power.times_num(b, s, truck)
@@ -363,6 +367,32 @@ func _set_visible(shown: Array, hidden: Array) -> void:
 
 func _px(base: float) -> int:
 	return maxi(1, int(roundf(base * _scale)))
+
+
+## v11 U67 다음 구간 줄: 다음 구간까지 남은 단계·그 구간 덤. 한 단계 남으면 미리 보기 (금색), 다 닿았으면 받은 덤 합, 구간이 없으면 숨김
+func _tier_line(b: Balance, t) -> void:
+	var tiers := Tier.list(b)
+	tier_label.visible = not tiers.is_empty()
+	if tiers.is_empty():
+		return
+	var nx := Tier.next_star(b, t)
+	if nx < 0:
+		tier_label.text = tr("GARAGE_TIER_ALL") % Fmt.tier_perks(_tier_sum(b, t))
+		tier_label.add_theme_color_override("font_color", Feel.COLOR_DIM)
+		return
+	var k := tiers.map(func(x): return int(x["star"])).find(nx)
+	var left := Tier.steps_left(b, t)
+	var perks := Fmt.tier_perks(Tier.perks(b, k))
+	tier_label.text = tr("GARAGE_TIER_PREVIEW") % [nx, perks] if left == 1 else tr("GARAGE_TIER_NEXT") % [nx, left, perks]
+	tier_label.add_theme_color_override("font_color", Feel.COLOR_STAR if left == 1 else Feel.COLOR_DIM)
+
+
+## 트럭 t가 받은 구간 덤 합 { 칸: 값 }
+static func _tier_sum(b: Balance, t) -> Dictionary:
+	var out := {}
+	for key: String in ["cargo", "income", "enhance_cut", "overboost", "long_job"]:
+		out[key] = Tier.value(b, t, key)
+	return out
 
 
 func _label(parent: Node, font_size: int, color: Color) -> Label:

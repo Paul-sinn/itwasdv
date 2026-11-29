@@ -29,7 +29,8 @@
 ##    먼 마을·산/바다가 사이 구간 동안 겹쳐 바뀜 (0 → 0.5 → 1), 바닷가 들고 날 때 전환 바탕, 사이 구간 앞쪽, 터널·다리 없음.
 ##    U4: 사이 구간 1조각, 담 끝 아래 끝 = cap_bottom, 표지판 글자는 큰 화면 2배 이상만, 2번 마을 전환 바탕 (파일이 있을 때만),
 ##    표지판이 트럭을 지나면 위쪽 가운데에 마을 이름 약 2초 (작은 창에서도, 움직임 줄이기면 페이드 없이)
-## ⑦ (U3) 지나가는 차: 화면 빠르기 = (그 차 배수 − 우리 진짜 배수) × SIDE_PASS_PX (3배 상한 없음) → 배수 낮으면 라이벌 트럭이 추월, 높으면 우리가 추월,
+## ⑦ (U3) 지나가는 차: 화면 빠르기 = (그 차 배수 − 우리 진짜 배수) × SIDE_PASS_PX (3배 상한 없음) → 배수 낮으면 라이벌 트럭이 추월, 높으면 우리가 추월.
+##    v11 U78 자전거·경운기(SIDE_SELF_PASSERS)는 자기 빠르기 × SIDE_PASS_PX − 땅이 흐르는 칸/초 (Road.flow × SIDE_PASS_PX, 3배 상한),
 ##    섰으면 다 앞으로, 보조 트럭은 샀을 때만 반대로, 위쪽 차선 바퀴 (우리 바퀴 안 가림), 라이벌·보조 트럭 로고. 회사 로고: 우리 트럭 옆면, 2번 마을 게시판 포스터 (순위대로 위아래)
 ## ⑧ 그림 파일이 있는 층은 그림·없는 층은 도형 (지금 폴더), 없는 폴더면 전부 도형 + 기본 길 숫자, manifest 두 모양(목록·이름 묶음)·길 숫자·깨진 파일
 ## ⑨ 그림 층 글자 0 (옆 화면 캔버스에 Control 없음, side_view.gd에 글자 그리기 없음, 보이는 글자는 캔버스 밖 원래 해상도 층)
@@ -150,10 +151,10 @@ func _layers() -> void:
 		if absf(moved[i] - ground * l[1]) > 1.0:
 			bad.append("%s %s칸 (땅 %.1f × %s)" % [l[0], moved[i], ground, l[1]])
 	for i in range(1, moved.size()):
-		if moved[i] < moved[i - 1] or (moved[i] == moved[i - 1] and ORDER[i] != "row"):
+		if moved[i] < moved[i - 1] or (moved[i] == moved[i - 1] and ORDER[i] not in ["row", "road"]):   # v11 U78 바탕·집 줄·길은 같은 빠르기
 			bad.append("%s가 %s보다 안 빠름" % [ORDER[i], ORDER[i - 1]])
 	_report(names == ORDER and bad.is_empty() and ground > 50.0,
-			"① 층 6개 + 바탕: 그리는 순서 %s, 달릴 때 흐른 칸 %s (땅 %.1f칸 × 빠르기 %s, 먼 것일수록 적음) %s" % [names, moved, ground,
+			"① 층 6개 + 바탕: 그리는 순서 %s, 달릴 때 흐른 칸 %s (땅 %.1f칸 × 빠르기 %s, 먼 것일수록 적음, U78 바탕·집 줄·길은 같음) %s" % [names, moved, ground,
 			Feel.SIDE_LAYERS.map(func(l): return l[1]), bad])
 	var r: Rect2 = side.truck_rect()
 	var t: Texture2D = side.tex(Feel.SIDE_TRUCK)
@@ -461,7 +462,7 @@ func _doors() -> void:
 							bad.append("+%d 곳 %s: 앞 구간 %.3f배 → %.3f배로 튐" % [star, p, prev, ratio])
 					prev = ratio
 					var shown: Array = side.fx_shown.filter(func(f): return f[0] == "driver" or f[0] == "parcel" or f[0] == "chain")
-					var gap: bool = side.section(floori((floorf(side.travel * 0.8) + side.door_x()) / 480.0))[1]
+					var gap: bool = side.section(floori((floorf(side.travel * _row()) + side.door_x()) / 480.0))[1]
 					if spray:   # U10: 닿는 순간 상자 하나 (사이 구간은 안 뿌림)
 						sprays += 1
 						var now_tossed: bool = side._tosses.size() > tossed   # v11 U72 손 닿는 문이 없으면 그 문이 올 때까지 기다림 (_toss_since)
@@ -482,7 +483,7 @@ func _doors() -> void:
 							var want: float = (r[2] - r[0]) * r[4]
 							var a: float = r[1] + want * r[6]
 							var b: float = r[1] + want * r[7]
-							var fits: Array = side.doors_shown.filter(func(d): var g: float = side.travel + (d.x - side.door_x()) / 0.8; return g > a + 2.5 and g < b - 2.5)
+							var fits: Array = side.doors_shown.filter(func(d): var g: float = side.travel + (d.x - side.door_x()) / _row(); return g > a + 2.5 and g < b - 2.5)
 							no_door[star] = no_door.get(star, 0) + 1
 							if r[5] or not fits.is_empty():
 								bad.append("+%d %d바퀴 곳 %s: 트럭 옆 %.1f, 가장 가까운 문 %.1f (문에 맞춘 계획 %s, 찾을 땅 %.0f~%.0f 안의 문 %s)" % [star, lap + 1, p, side.door_x(), near, r[5], a, b, fits])
@@ -591,7 +592,7 @@ func _holds() -> void:
 	var row := ORDER.find("row")
 	tk.lap_clock = _stop_starts()[0]
 	await _frames(2)
-	_put(side, side.travel_at(0, true) - 100.0 / 0.8)   # 사이 구간 시작이 캔버스 x 100 → 트럭 옆이 사이 구간
+	_put(side, side.travel_at(0, true) - 100.0 / _row())   # 사이 구간 시작이 캔버스 x 100 → 트럭 옆이 사이 구간
 	await _frames(2)
 	m.set_process(false)
 	var p: float = Trip.lap_stop_progress(m.balance, s, 0)
@@ -833,7 +834,8 @@ func _fuel_stop() -> void:
 		var shown0: int = t.fuel_shown.size()
 		m._advance_truck(0, 0.02)
 		await _frames(2)
-		tk.lap_clock = Feel.SIDE_DOCK_MOVE + 0.1   # v11 U72 도착 자리 → 주유기 앞으로 옮겨 댄 뒤 (전엔 순간 이동)
+		# v11 U72 도착 자리 → 주유기 앞으로 옮겨 댄 뒤 (전엔 순간 이동). U74부터 옮겨 대는 초 = 거리 ÷ SIDE_DOCK_SPEED (_gas_now[4], 1초 ~ 주유 시간 − 0.2초)
+		tk.lap_clock = (side._gas_now[4] if side._gas_now.size() > 4 else Feel.SIDE_DOCK_MOVE) + 0.1
 		await _frames(2)
 		var paid := mini(c[1], c[0])
 		var want := tr("DRIVE_FUEL_PAID") % Fmt.money(paid) + ("\n" + tr("DRIVE_FUEL_DEBT") % Fmt.money(c[1] - paid) if c[1] > paid else "")
@@ -1261,20 +1263,20 @@ func _villages() -> void:
 	# 화면: 1번 → 2번 마을 사이 구간 시작·가운데·끝, 2번 → 3번(바닷가) 들어감, 3번 → 1번 나옴
 	var g0: float = side.travel_at(0, true)
 	var w := 480.0
-	_put(side, g0 - 100.0 / 0.8)   # 사이 구간 시작이 캔버스 x 100
+	_put(side, g0 - 100.0 / _row())   # 사이 구간 시작이 캔버스 x 100
 	await _frames(2)
 	var cap1: Array = side.caps_shown.filter(func(c): return c[0] == "v1_cap")
 	if cap1.is_empty() or cap1[0][2] or absf(cap1[0][1].get_center().x - 100.0) > 1.0 or absf(cap1[0][1].end.y - side.road["cap_bottom"]) > 0.5:
 		bad.append("1번 마을 끝 담 끝 %s" % [side.caps_shown])
 	var f_start: Array = side.fades_shown.duplicate(true)
-	_put(side, g0 + (w * Feel.SIDE_GAP_PIECES / 2.0 - 240.0) / 0.8)   # 사이 구간 가운데가 화면 가운데
+	_put(side, g0 + (w * Feel.SIDE_GAP_PIECES / 2.0 - 240.0) / _row())   # 사이 구간 가운데가 화면 가운데
 	await _frames(2)
 	var f_mid: Array = side.fades_shown.duplicate(true)
 	var label: Label = t._sign_label
 	var small_sign: bool = label.is_visible_in_tree()   # U4: 작은 창 (1배)에서는 판 위 글자 없음
 	Walk.tap_small(self, m)   # 큰 운전 화면 (3배)
 	await _frames(3)
-	_put(side, g0 + (w * Feel.SIDE_GAP_PIECES / 2.0 - 240.0) / 0.8)
+	_put(side, g0 + (w * Feel.SIDE_GAP_PIECES / 2.0 - 240.0) / _row())
 	await _frames(2)
 	if small_sign or m.screen.mode == ScreenMode.Mode.SMALL or t.zoom < Feel.SIDE_SIGN_TEXT_ZOOM:
 		bad.append("표지판 글자: 작은 창에서 보임 %s, 큰 화면 %d배" % [small_sign, t.zoom])
@@ -1286,7 +1288,7 @@ func _villages() -> void:
 			or m.stage.is_ancestor_of(label) or not fronts.has(Feel.SIDE_GAP_FRONT):
 		bad.append("가운데 표지판: 다음 마을 %d, 판 %s, 글자 %s \"%s\" %s (판 %s), 앞쪽 %s" % [side.sign_village, board, label.is_visible_in_tree(), label.text,
 				label.get_global_rect(), view_board, fronts])
-	_put(side, g0 + (w * Feel.SIDE_GAP_PIECES - 380.0) / 0.8)   # 사이 구간 끝이 캔버스 x 380
+	_put(side, g0 + (w * Feel.SIDE_GAP_PIECES - 380.0) / _row())   # 사이 구간 끝이 캔버스 x 380
 	await _frames(2)
 	var cap2: Array = side.caps_shown.filter(func(c): return c[0] == "v2_cap")
 	if cap2.is_empty() or not cap2[0][2] or absf(cap2[0][1].get_center().x - 380.0) > 1.0:
@@ -1299,14 +1301,14 @@ func _villages() -> void:
 			or absf(far.call(f_end)[3] - (gap_w - 140.0) / gap_w) > 0.01 or f_mid.filter(func(f): return f[0] == "mountain")[0].slice(1, 3) != ["v1_mountain", "v1_mountain"]:
 		bad.append("먼 층 겹쳐 바꾸기 시작 %s 가운데 %s 끝 %s" % [f_start, f_mid, f_end])
 	# 바닷가로 들어감 (2번 → 3번): 마지막 사이 조각 바탕 = gap_mid_to_sea, 산 → 바다 겹침
-	_put(side, side.travel_at(1, true) + (w * Feel.SIDE_GAP_PIECES / 2.0 - 240.0) / 0.8)
+	_put(side, side.travel_at(1, true) + (w * Feel.SIDE_GAP_PIECES / 2.0 - 240.0) / _row())
 	await _frames(2)
 	var mids: Array = side.pieces_shown.filter(func(p): return p[0] == "mid").map(func(p): return p[2])
 	var mt: Array = side.fades_shown.filter(func(f): return f[0] == "mountain")[0]
 	if not mids.has("gap_mid_to_sea") or mt.slice(1, 3) != ["v1_mountain", "v3_sea"] or absf(mt[3] - 0.5) > 0.01 or side.sign_village != 2:
 		bad.append("바닷가로: 바탕 %s, 산 %s, 표지판 %d" % [mids, mt, side.sign_village])
 	# 바닷가에서 나옴 (3번 → 1번): 첫 사이 조각 바탕 = gap_mid_from_sea
-	_put(side, side.travel_at(2, true) + (w * Feel.SIDE_GAP_PIECES / 2.0 - 240.0) / 0.8)
+	_put(side, side.travel_at(2, true) + (w * Feel.SIDE_GAP_PIECES / 2.0 - 240.0) / _row())
 	await _frames(2)
 	mids = side.pieces_shown.filter(func(p): return p[0] == "mid").map(func(p): return p[2])
 	mt = side.fades_shown.filter(func(f): return f[0] == "mountain")[0]
@@ -1334,7 +1336,7 @@ func _banner() -> void:
 	var t = m.town
 	var bad := []
 	var l: Label = t._banner
-	var sign_at: float = side.travel_at(0, true) + (480.0 * Feel.SIDE_GAP_PIECES / 2.0 - side.door_x()) / 0.8   # 1→2 표지판 가운데가 트럭 옆에 오는 땅
+	var sign_at: float = side.travel_at(0, true) + (480.0 * Feel.SIDE_GAP_PIECES / 2.0 - side.door_x()) / _row()   # 1→2 표지판 가운데가 트럭 옆에 오는 땅
 	t.banner_step(Feel.SIDE_BANNER_SECONDS)   # ⑥에서 땅을 옮기다 지난 표지판 글자는 끝냄
 	_put(side, sign_at - 3.0)
 	await _frames(2)
@@ -1387,12 +1389,19 @@ func _passers() -> void:
 			var d := own - ours
 			if absf(d) < Feel.SIDE_PASS_MIN:
 				d = signf(d) * Feel.SIDE_PASS_MIN if d != 0.0 else Feel.SIDE_PASS_MIN
+			var want := d * px
+			if kind in Feel.SIDE_SELF_PASSERS:   # v11 U78: 땅 = 흐름 배수 (3배 상한) × px, 달릴 때. 섰으면 서는 곳 흐름
+				var look := "drive" if c[1] == "drive" or c[0] >= Feel.SIDE_SPRAY_MULT else "stop"
+				var ground := Road.flow(c[0], look, side.delivery) * px
+				if look == "drive" and absf(ground - minf(c[0], Feel.ROAD_FLOW_CAP) * px) > 0.01:
+					bad.append("%s ×%s 땅 %.1f칸/초" % [kind, c[0], ground])
+				want = own * px - ground
 			side.spawn_passer(kind)
 			var v: float = side.passer["v"]
 			var from_left: bool = side.passer["x"] < 0.0
 			cases.append("%s ×%s %s: %.0f칸/초" % [kind, c[0], c[1], v])
-			if absf(v - d * px) > 0.01 or from_left != (v > 0.0):
-				bad.append("%s ×%s %s: 빠르기 %.1f (기대 %.1f), 왼쪽에서 %s" % [kind, c[0], c[1], v, d * px, from_left])
+			if absf(v - want) > 0.01 or from_left != (v > 0.0):
+				bad.append("%s ×%s %s: 빠르기 %.1f (기대 %.1f), 왼쪽에서 %s" % [kind, c[0], c[1], v, want, from_left])
 	# 배수 낮음 (×1): 라이벌 트럭이 우리를 추월 (+), 자전거·경운기는 우리가 추월 (−). 높음 (×7.75): 다 우리가 추월, 3배 상한 없이
 	side.set_state("town", 1.0, p, n, "drive")
 	var low := { "rival": side.passer_speed("rival_truck"), "bike": side.passer_speed("bicycle") }
@@ -1461,7 +1470,7 @@ func _logos() -> void:
 	var k := 0
 	while side._row_piece(k, false)[0] != "v2_row_4":
 		k += 1
-	_put(side, (k * 480.0 + 0.5) / 0.8)
+	_put(side, (k * 480.0 + 0.5) / _row())
 	var orders := {}
 	var small_k := {}   # U60 순위 → 작은 종이 로고 배수 (1배 미만이면 안 그림)
 	for rank: int in [0, 2, 5]:
@@ -1629,17 +1638,23 @@ func _routes() -> void:
 	tk.lap_clock = Trip.lap_seconds(b, s, 0) * 0.4   # 바퀴 중간 (이번 바퀴 끝 물류센터는 화면 밖 앞)
 	await _frames(2)
 	var before: Array = side.pieces_shown.map(func(pc): return [pc[0], pc[1], pc[2]])
-	var off := floorf(side.travel * 0.8)
+	var off := floorf(side.travel * _row())
 	var depot_k: int = side._depot_k
 	s.company_stage = GameState.AGENCY   # 창업 → 바퀴 중간에 Trip.route_id "city"
 	await _frames(2)
 	var after: Array = side.pieces_shown.map(func(pc): return [pc[0], pc[1], pc[2]])
+	# v11 U78: 창업으로 바퀴 시간 식이 바뀌면 이번 바퀴 물류센터를 그 자리에서 다시 정함 (U11 [QA] 그대로, 집 줄로는 화면 밖).
+	# 앞쪽 풀(1.1)은 집 줄(1.0)보다 앞을 따라서, 화면 오른쪽 끝에 걸린 앞쪽 조각이 새 물류센터 앞 풀로 바뀌는 것만 괜찮음 (노선 바꾸기와 상관없음)
+	var moved_depot := after.filter(func(x): return not before.has(x) and x[0] == "front" and (side.depots.has(side.front_k(x[1])) or side.gases.has(side.front_k(x[1]))))
+	if not moved_depot.is_empty():
+		print("    창업으로 옮긴 물류센터 앞 풀 %s (물류센터 %d → %d)" % [moved_depot, depot_k, side._depot_k])
+	var same: bool = after.size() == before.size() and before.all(func(x): return after.has(x) or (x[0] == "front" and moved_depot.any(func(y): return y[1] == x[1])))
 	var seg: Array = side.segs[-1]
 	var mid_line := "창업 (바퀴 중간): 이번 바퀴 물류센터 조각 %d, 주택가 구간 시작 %d (그때 화면 오른쪽 끝 %.0f칸 → 조각 %d)" % [depot_k, seg[0], off + w, ceili((off + w) / w)]
-	if Trip.route_id(s, 0) != "city" or seg[1] != "city" or seg[0] != depot_k + 1 or seg[0] * w < off + w or after != before \
+	if Trip.route_id(s, 0) != "city" or seg[1] != "city" or seg[0] != depot_k + 1 or seg[0] * w < off + w or not same \
 			or side.section(depot_k)[5] != "town" or side.section(seg[0])[5] != "city" or not side.section(seg[0])[1]:
-		bad.append("%s, 구간 %s, 화면 조각 그대로 %s" % [mid_line, side.segs, after == before])
-	_put(side, (seg[0] * w + 0.5) / 0.8)   # 새 노선 첫 사이 구간 가운데가 화면 가운데
+		bad.append("%s, 구간 %s, 화면 조각 그대로 %s (바뀐 것 %s)" % [mid_line, side.segs, same, after.filter(func(x): return not before.has(x))])
+	_put(side, (seg[0] * w + 0.5) / _row())   # 새 노선 첫 사이 구간 가운데가 화면 가운데
 	await _frames(2)
 	var fades: Array = side.fades_shown.filter(func(fd): return fd[0] in ["sky", "far", "road"])
 	var center := _piece_at(side, 240.0)
@@ -1662,7 +1677,7 @@ func _routes() -> void:
 	await _frames(2)
 	seg = side.segs[-1]
 	var dock := _piece_at(side, side.truck_rect().get_center().x)
-	off = floorf(side.travel * 0.8)
+	off = floorf(side.travel * _row())
 	var shown_routes: Array = side.pieces_shown.filter(func(pc): return pc[0] == "row").map(func(pc): return side.section(pc[1])[5])
 	var end_line := "장거리 의뢰 %s (바퀴 끝): 물류센터 조각 %s 앞에서 %s 구간 시작 %d, 화면 속 집 줄 노선 %s (의뢰 '%s')" % [took, dock.slice(1, 3), key, seg[0], shown_routes, LongJob.job_id(s)]
 	if not took or not on_city or Trip.route_id(s, 0) != "long" or seg[1] != key or dock.is_empty() or SideView.piece_kind(dock[2]) != "depot" or seg[0] <= dock[1] \
@@ -1943,7 +1958,7 @@ func _downtown() -> void:
 	if order != want_order:
 		bad.append("순서 %s" % [order.slice(0, per * 2)])
 	# 도시 → 도시 사이 구간 가운데 (U20: 같은 동네라 먼 층은 안 바뀜)
-	_put(side, side.travel_at(d, true) + (480.0 * gp / 2.0 - 240.0) / 0.8)
+	_put(side, side.travel_at(d, true) + (480.0 * gp / 2.0 - 240.0) / _row())
 	await _frames(2)
 	var center := _piece_at(side, 240.0)
 	var mids: Array = side.pieces_shown.filter(func(pc): return pc[0] == "mid").map(func(pc): return pc[2])
@@ -1951,7 +1966,7 @@ func _downtown() -> void:
 		bad.append("사이 구간 가운데: 가운데 %s, 표지판 %d, 바탕 %s" % [center.slice(2, 3), side.sign_village, mids])
 	var fade_text := "바탕 %s" % [mids]
 	# 표지판을 지나면 마을 이름 "도시"
-	var sign_at: float = side.travel_at(d, true) + (480.0 * gp / 2.0 - side.door_x()) / 0.8
+	var sign_at: float = side.travel_at(d, true) + (480.0 * gp / 2.0 - side.door_x()) / _row()
 	t.banner_step(Feel.SIDE_BANNER_SECONDS)
 	_put(side, sign_at - 3.0)
 	await _frames(2)
@@ -1979,7 +1994,7 @@ func _downtown() -> void:
 	var docks := []
 	tk.lap_clock = 0.0   # 싣는 중 → 땅을 옮기면 가장 가까운 조각이 물류센터
 	for i in vs.size():
-		_put(side, side.travel_at(i) + 960.0 / 0.8)
+		_put(side, side.travel_at(i) + 960.0 / _row())
 		await _frames(2)
 		var cx: float = side.truck_rect().get_center().x
 		var pc := _piece_at(side, cx)
@@ -2186,3 +2201,8 @@ func _report(ok: bool, text: String) -> void:
 	if not ok:
 		fails.append(text)
 	print("%s %s" % ["[통과]" if ok else "[실패]", text])
+
+
+## v11 U78 집 줄 층 빠르기 (Feel.SIDE_LAYERS "row". U78 전 0.8 → 1.0): 땅 거리 ↔ 화면 칸
+func _row() -> float:
+	return Feel.SIDE_LAYERS.filter(func(l): return l[0] == "row")[0][1]
