@@ -67,6 +67,7 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Setting = preload("res://scripts/core/setting.gd")
 const Stats = preload("res://scripts/core/stats.gd")
+const Tier = preload("res://scripts/core/tier.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 const Upgrade = preload("res://scripts/core/upgrade.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
@@ -96,6 +97,11 @@ static func speed_mult(b: Balance, s: GameState, i: int) -> float:
 ## 트럭 t의 오버부스트 바퀴 운전 속도 배수 = overboost_mult + 풀부스트 줄 합 (v11 C13: 2배 → 3배)
 static func boost_mult(b: Balance, t: TruckState) -> float:
 	return b.overboost_mult + Setting.total(b, t, "full_boost")
+
+
+## 트럭 t의 바퀴마다 오버부스트 확률 = min(큐브 오버부스트 줄 합 + 구간 덤 overboost (v11 C38), 1)
+static func overboost_chance(b: Balance, t: TruckState) -> float:
+	return minf(Setting.total(b, t, "overboost") + Tier.value(b, t, "overboost"), 1.0)
 
 
 ## 트럭 i가 단계 star일 때의 평소 속도 배수 (speed_mult에서 오버부스트를 뺀 것. v11 C6 정비소 "속도 ×1.90 → ×2.00")
@@ -128,7 +134,7 @@ static func lap_seconds_left(b: Balance, s: GameState, i: int) -> float:
 ## bonus = 짐 싣기 버프 (_roll_cargo만 넘김, v11 C7)
 ## 실제로 싣는 건수(= 그 바퀴 집 수)는 lap_cargo
 static func cargo(b: Balance, s: GameState, i: int, bonus := 0.0) -> float:
-	var c: float = (b.base_cargo + Upgrade.value(b, s, "box")) * (1.0 + Setting.total(b, s.truck(i), "cargo")) * _route(b, s, i)["stops_mult"] * (1.0 + bonus)
+	var c: float = (b.base_cargo + Upgrade.value(b, s, "box") + Tier.value(b, s.truck(i), "cargo")) * (1.0 + Setting.total(b, s.truck(i), "cargo")) * _route(b, s, i)["stops_mult"] * (1.0 + bonus)
 	# 20 × 1.4처럼 딱 떨어져야 할 곱이 27.999…로 나와 정수가 아니게 되지 않게 (실수 찌꺼기만 막음)
 	return float(roundi(c)) if absf(c - roundi(c)) < 1e-9 else c
 
@@ -303,7 +309,7 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 	var large_p: float = b.special["large"]["share"] if t.star >= b.special["large"]["unlock_star"] else 0.0
 	var money_of := {}   # 배수 → [1건 번 돈, 그 _split, 팁 번 돈, 그 _split, 1건 기름값] (이번 호출 안에서 같은 배수는 한 번만 계산)
 	var xp := _xp_per_parcel(b, state, i)
-	var boost_chance := minf(Setting.total(b, t, "overboost"), 1.0)
+	var boost_chance := overboost_chance(b, t)
 	var jackpot := minf(Setting.total(b, t, "jackpot"), 1.0)
 	var nitro := 1.0 + Setting.total(b, t, "nitro_fare")
 	var drive := _drive_at(b, state, i, t.star, t.boost_lap)
@@ -504,7 +510,8 @@ static func _unit(b: Balance, s: GameState, i: int) -> int:
 	if t.lap_route == "long":
 		return roundi(_as_route(s, i, "", func(): return _unit(b, s, i)) * _long_scale(b, s, i))
 	var fare := Setting.total(b, t, route_id(s, i, b) + "_fare") + Setting.total(b, t, "fare_all")
-	return roundi(b.unit_price * _route(b, s, i)["price_mult"] * (1.0 + fare) * (1.0 + _ability(b, s, i, "nego")) * (1.0 + Upgrade.value(b, s, "zone")))
+	return roundi(b.unit_price * _route(b, s, i)["price_mult"] * (1.0 + fare) * (1.0 + _ability(b, s, i, "nego")) * (1.0 + Upgrade.value(b, s, "zone"))
+			* (1.0 + Tier.value(b, t, "income")))   # v11 C38 구간 덤 수익
 
 
 ## v11 C15 장거리 바퀴 단가·경험치 배수 = 주 노선 시간당 배송 수 ÷ 장거리 시간당 배송 수 (둘 다 평균: 적재량 ÷ 평균 한 바퀴 초.
@@ -684,7 +691,7 @@ static func _hourly(b: Balance, s: GameState, i: int, star: int, net: bool) -> f
 	var shares := _kind_shares(b, star)
 	var jp := minf(Setting.total(b, t, "jackpot"), 1.0)
 	var nm := 1.0 + Setting.total(b, t, "nitro_fare")
-	var np := minf(Setting.total(b, t, "overboost"), 1.0) if nm > 1.0 else 0.0
+	var np := overboost_chance(b, t) if nm > 1.0 else 0.0
 	var extras := [[1.0, (1.0 - jp) * (1.0 - np)], [b.jackpot_mult, jp * (1.0 - np)], [nm, (1.0 - jp) * np], [b.jackpot_mult * nm, jp * np]]
 	var per_parcel := 0.0
 	for kind: String in shares:
@@ -719,7 +726,7 @@ static func _roll_cargo(b: Balance, s: GameState, i: int, rng: RandomNumberGener
 ## + 평균 늦어지는 초 (돌발 상황, v9c)
 static func _avg_lap_at(b: Balance, s: GameState, i: int, star: int) -> float:
 	var t := s.truck(i)
-	var p := minf(Setting.total(b, t, "overboost"), 1.0)
+	var p := overboost_chance(b, t)
 	var drive := _drive_at(b, s, i, star, false) * (1.0 - p) + _drive_at(b, s, i, star, true) * p
 	return _lap_from_drive(_load(b, s, i), _avg_stops(b, s, i), drive, _stop(b, s, i)) + _avg_delay(b, s, i)
 

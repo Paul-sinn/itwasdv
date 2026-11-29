@@ -1,0 +1,12 @@
+A7 PixelLab image_to_pixelart (faithful, init_image_strength 200, 480x29), 1 generation each
+Codex 1차 (codex/) 시험 3장: rural_c d9becd75-d5be-4ff3-942f-2af26685be75, suburb_c 9e3e4435-e535-47bc-a3dc-3b5580b71bdc, city_b e1426cdb-8f71-4f6c-aad2-d971b1f4160a → pl/try1_*.png (무늬가 거의 안 남아 안 씀)
+Codex 2차 (codex2/) 9장 → pl/<동네>_<a|b|c>.png:
+rural_a 1290f8ab-109c-4a80-aba8-52210f3329b1
+rural_b 08c4f5d4-474b-43d9-a2af-2ec10dc518fc
+rural_c ed55c589-1818-4da4-9ac0-ee0be0bc8143
+suburb_a 73bb2f4d-b8d7-4cb4-90b5-dea24d493bff
+suburb_b 6912c00d-f945-44da-96c1-ef52e1319d71
+suburb_c 4afecd24-d160-44b2-9ddc-57cd1bc59c82
+city_a 9609d21a-91a5-42cf-8fc9-a0a1809e6b96
+city_b af460090-d6bb-47a1-b906-b3a32291746e
+city_c 0384702a-17b2-49a1-8098-e64dc48ac2cd

@@ -52,6 +52,7 @@
 ##   (형식 24) v11 C17 장거리 의뢰 지역: long_offer (울리는 의뢰 id), long_job (진행 중 의뢰 id), long_mult (그 배수). 글자·숫자가 아니면 깨진 저장.
 ##            모르는 id는 "" (울리는 중이면 목록 첫 의뢰로 받게 됨), 배수는 1 이상. 형식 23까지 진행 중이던 의뢰는 옛 long_job.income_mult로 (id "")
 ##   (형식 25) v11 C19 지도: view_map (보는 동네 id, "" = 돈 버는 동네), map_opened (true/false). 틀린 모양이면 깨진 저장, 안 연 동네·모르는 id는 ""
+##   (형식 32) v11 C38 trucks[].top_star (엔진이 닿은 최고 단계, 구간 덤용). 숫자가 아니면 깨진 저장, 지금 단계보다 낮거나 없으면(형식 31까지) 지금 단계, max_star 위는 자름
 ##   (형식 31) v11 C35 rank_best (지금 장에서 가장 높이 오른 순위, −1 = 모름). 숫자가 아니면 깨진 저장, 0·음수·라이벌 수 + 1보다 크면 −1, 형식 30까지는 −1
 ##             (→ 다음 Company.check_rank_up이 지금 순위로 적음: 옛 저장이 지나온 순위 보상을 한꺼번에 받지 않게)
 ##   (형식 30) v11 C31 logo (내 회사 로고 0~14). 숫자가 아니면 깨진 저장, 범위 밖은 0~14로 자름, 형식 29까지는 0
@@ -105,7 +106,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 31  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 32  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -123,6 +124,7 @@ const FORMAT_VERSION := 31  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 28: 할 일 기록 tickets_used (v11 C24)
                             ## 29: 트럭마다 보이는 동네 trucks[].view_map (v11 C25)
                             ## 30: 내 회사 로고 logo (v11 C31) / 31: 순위 보상 rank_best (v11 C35)
+                            ## 32: 트럭 top_star (엔진 구간 보너스, v11 C38)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -178,6 +180,7 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 	for t: TruckState in s.trucks:
 		trucks.append({
 			"star": t.star,
+			"top_star": t.top_star,
 			"lap_clock": t.lap_clock,
 			"lap_delivered": t.lap_delivered,
 			"boost_lap": t.boost_lap,
@@ -268,6 +271,9 @@ static func from_dict(d, b: Balance) -> Dictionary:
 			if not _is_finite_number(td.get(key)):
 				return _broken("trucks[%d].%s 가 숫자가 아님: %s" % [k, key, td.get(key)])
 		t.star = clampi(floori(td["star"]), 0, b.max_star)
+		if not _is_finite_number(td.get("top_star", 0)):   # 형식 32 (v11 C38)
+			return _broken("trucks[%d].top_star 가 숫자가 아님: %s" % [k, td.get("top_star")])
+		t.top_star = clampi(floori(td.get("top_star", 0)), t.star, b.max_star)
 		t.lap_clock = maxf(0.0, td["lap_clock"])
 		t.lap_delivered = clampi(floori(td["lap_delivered"]), 0, 1 << 30)
 		for key in TRUCK_COUNTS:

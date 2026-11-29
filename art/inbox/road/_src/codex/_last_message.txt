@@ -1,0 +1,5 @@
+Created nine 1672 × 101 opaque RGB asphalt strips with built-in image generation. Verified that every strip has the exact base color in the center band and side margins, with 93.3–98.6% flat base overall.
+
+[Stacked preview](<C:/Users/PAUL SHIN/OneDrive/바탕 화면/itwasdeliverd/itwasdv-merge/art/inbox/road/_src/codex/_check.png>) · [DONE.txt](<C:/Users/PAUL SHIN/OneDrive/바탕 화면/itwasdeliverd/itwasdv-merge/art/inbox/road/_src/codex/DONE.txt>)
+
+Some painted details have faint rectangular crop boundaries. City C’s utility details look like metal access plates, and its storm drain crosses the bottom rows to meet the edge.
