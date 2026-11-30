@@ -45,13 +45,16 @@
 ##            0 이상으로 자름. 의뢰가 안 열린 저장(대리점 전·내 트럭 +10 아래)은 울림·의뢰·몫 0. 형식 21까지는 처음 값.
 ##            trucks[].route (옛 노선 스위치)는 안 씀: 쓰지 않고 읽을 때 버림 ("auto"). 이번 바퀴 lap_route "long"은 내 트럭이 장거리를 갈 수 있을 때만
 ##            (보조 트럭·못 가는 내 트럭은 ""). 끌 때 의뢰 실패(LongJob.fail "quit")는 화면이 저장 전에 부름 → 저장에 의뢰 없음.
-##            끈 표시 없이 꺼진 저장(튕김)은 의뢰가 남은 채로 → 다음에 켜면 이어서
+##            끈 표시 없이 꺼진 저장(튕김)은 의뢰가 남은 채로 → v11 C50부터 불러올 때 실패 (형식 34 설명)
 ##   (형식 23) v11 C18 택배 보관함: boxes [ 종류 ] (들어온 순서), box_tickets·box_calls (0 이상), box_book·box_lost_book [ id ], box_lost (id 또는 ""),
 ##            box_auto, box_first (0~2). 모양이 틀리면 깨진 저장. 모르는 종류·id는 버리고, 상자는 한도까지 (앞에서부터), 겹친 id는 하나로.
 ##            형식 22까지는 처음 값 (첫 상자 0 = 다음 배송 때 첫 상자가 옴)
 ##   (형식 24) v11 C17 장거리 의뢰 지역: long_offer (울리는 의뢰 id), long_job (진행 중 의뢰 id), long_mult (그 배수). 글자·숫자가 아니면 깨진 저장.
 ##            모르는 id는 "" (울리는 중이면 목록 첫 의뢰로 받게 됨), 배수는 1 이상. 형식 23까지 진행 중이던 의뢰는 옛 long_job.income_mult로 (id "")
 ##   (형식 25) v11 C19 지도: view_map (보는 동네 id, "" = 돈 버는 동네), map_opened (true/false). 틀린 모양이면 깨진 저장, 안 연 동네·모르는 id는 ""
+##   (형식 34) v11 C50 장거리 의뢰 셔플 백: long_bag [ 맵 id ] (이번 사이클 남은 맵), long_last (마지막 맵), long_offer_hours (울리는 의뢰 운행 시간),
+##            long_hours (진행 중 운행 시간). 모양이 틀리면 깨진 저장, 모르는 id는 버림, 울리는 시간이 그 맵 후보가 아니면 첫 후보. 형식 33까지는 빈 백·"".
+##            **진행 중 의뢰가 있는 저장 (튕김·옛 저장) = 끈 것 → 실패**: 알림 long_failed (reason "quit", lost = 쌓인 돈), 의뢰 칸 비움 (LongJob.fail과 같음)
 ##   (형식 33) v11 C49 trucks[].boost_legs (이번 바퀴 구간마다 오버부스트 [0/1, …], Balance.MAX_BOOST_LEGS개까지). 0·1 목록이 아니면 깨진 저장.
 ##            형식 32까지는 boost_lap이 true면 모든 구간 걸림 (그 바퀴는 예전처럼 끝까지), 아니면 없음
 ##   (형식 32) v11 C38 trucks[].top_star (엔진이 닿은 최고 단계, 구간 덤용). 숫자가 아니면 깨진 저장, 지금 단계보다 낮거나 없으면(형식 31까지) 지금 단계, max_star 위는 자름
@@ -108,7 +111,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 33  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 34  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -127,6 +130,7 @@ const FORMAT_VERSION := 33  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 29: 트럭마다 보이는 동네 trucks[].view_map (v11 C25)
                             ## 30: 내 회사 로고 logo (v11 C31) / 31: 순위 보상 rank_best (v11 C35)
                             ## 32: 트럭 top_star (엔진 구간 보너스, v11 C38) / 33: 트럭 boost_legs (오버부스트 구간마다, v11 C49)
+                            ## 34: 장거리 의뢰 셔플 백 long_bag·long_last·long_offer_hours·long_hours (v11 C50)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -155,6 +159,7 @@ const FIRST_KEYS := ["day", "sales", "rival"]   ## chapter_firsts 한 장의 칸
 const LONG_JOB_FIELDS := ["long_next", "long_ring", "long_left", "long_bonus", "long_jobs"]
 ## 형식 24 의뢰 지역 칸 (v11 C17). 읽기는 _v22_from 끝에서
 const LONG_PICK_FIELDS := ["long_offer", "long_job", "long_mult"]
+const LONG_BAG_FIELDS := ["long_bag", "long_last", "long_offer_hours", "long_hours"]   ## v11 C50 (형식 34)
 ## 형식 23 택배 보관함 칸 (GameState 변수 이름 그대로). 읽기는 _v23_from
 const BOX_FIELDS := ["boxes", "box_tickets", "box_calls", "box_book", "box_lost", "box_lost_book", "box_auto", "box_first"]
 ## 형식 25 지도 칸 (v11 C19). 읽기는 _v25_from
@@ -227,7 +232,7 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 		"achievements_done": s.achievements_done.duplicate(),
 		"chapter_firsts": _firsts_to_dict(s),
 	}
-	for key in MASTER_FIELDS + COMPANY_FIELDS + VISITOR_FIELDS + WEEKLY_VISIT_FIELDS + FUEL_FIELDS + MINIGAME_FIELDS + ENDING_FIELDS + LONG_JOB_FIELDS + BOX_FIELDS + LONG_PICK_FIELDS + MAP_FIELDS + QUEST_LOG_FIELDS + LOGO_FIELDS + RANK_FIELDS:
+	for key in MASTER_FIELDS + COMPANY_FIELDS + VISITOR_FIELDS + WEEKLY_VISIT_FIELDS + FUEL_FIELDS + MINIGAME_FIELDS + ENDING_FIELDS + LONG_JOB_FIELDS + BOX_FIELDS + LONG_PICK_FIELDS + LONG_BAG_FIELDS + MAP_FIELDS + QUEST_LOG_FIELDS + LOGO_FIELDS + RANK_FIELDS:
 		var v = s.get(key)
 		d[key] = v.duplicate() if v is Dictionary or v is Array else v
 	for key in PROGRESS_INTS:
@@ -781,20 +786,44 @@ static func _v22_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	s.long_jobs = clampi(floori(d.get("long_jobs", 0)), 0, MAX_WHOLE)
 	if Trip.can_long(b, s, 0):   # = LongJob.unlocked (save → long_job → trip 고리를 안 만들려고 Trip으로)
 		s.long_ring = clampf(float(d.get("long_ring", 0.0)), 0.0, b.long_ring_seconds)
-		var top := b.long_hours
+		var top := 0
 		for j: Dictionary in b.long_jobs:
-			top = maxf(top, j["hours"])
+			top = maxi(top, Array(j["hours"]).max())
 		s.long_left = clampf(float(d.get("long_left", 0.0)), 0.0, top * 3600.0)
 		s.long_bonus = clampi(floori(d.get("long_bonus", 0)), 0, MAX_WHOLE) if s.long_left > 0.0 else 0
 	for key in ["long_offer", "long_job"]:   # 형식 24 (v11 C17)
 		if typeof(d.get(key, "")) != TYPE_STRING:
 			return "%s 가 글자가 아님: %s" % [key, d.get(key)]
-	if not _is_finite_number(d.get("long_mult", b.long_income_mult)):
+	if not _is_finite_number(d.get("long_mult", 1.0)):
 		return "long_mult 가 숫자가 아님: %s" % [d.get("long_mult")]
 	var ids: Array = b.long_jobs.map(func(j): return j["id"])
 	s.long_offer = d.get("long_offer", "") if s.long_ring > 0.0 and ids.has(d.get("long_offer", "")) else ""
 	s.long_job = d.get("long_job", "") if s.long_left > 0.0 and ids.has(d.get("long_job", "")) else ""
-	s.long_mult = maxf(1.0, float(d.get("long_mult", b.long_income_mult))) if s.long_left > 0.0 else 1.0
+	s.long_mult = maxf(1.0, float(d.get("long_mult", 1.0))) if s.long_left > 0.0 else 1.0
+	var bag = d.get("long_bag", [])   # 형식 34 (v11 C50)
+	if typeof(bag) != TYPE_ARRAY or not bag.all(func(x): return typeof(x) == TYPE_STRING):
+		return "long_bag 가 글자 목록이 아님: %s" % [bag]
+	s.long_bag = []
+	for id: String in bag:
+		if ids.has(id) and not s.long_bag.has(id):
+			s.long_bag.append(id)
+	if typeof(d.get("long_last", "")) != TYPE_STRING:
+		return "long_last 가 글자가 아님: %s" % [d.get("long_last")]
+	s.long_last = d.get("long_last", "") if ids.has(d.get("long_last", "")) else ""
+	for key in ["long_offer_hours", "long_hours"]:
+		if not _is_finite_number(d.get(key, 0)):
+			return "%s 가 숫자가 아님: %s" % [key, d.get(key)]
+	if s.long_offer != "":
+		var hours: Array = Array(b.long_jobs[ids.find(s.long_offer)]["hours"])
+		var oh := floori(d.get("long_offer_hours", 0))
+		s.long_offer_hours = oh if hours.has(oh) else hours[0]
+	if s.long_left > 0.0:   # 진행 중 의뢰가 있는 저장 = 끈 것 (튕김·옛 저장) → 실패 (LongJob.fail "quit"과 같은 알림, save → long_job 고리를 안 만들려고 여기서)
+		s.add_event({ "type": "long_failed", "reason": "quit", "lost": s.long_bonus, "id": s.long_job })
+		s.long_left = 0.0
+		s.long_job = ""
+		s.long_bonus = 0
+		s.long_mult = 1.0
+		s.long_next = -1.0
 	return ""
 
 

@@ -28,7 +28,7 @@
 ##   한 바퀴 싣는 수 = 적재량 × stops_mult (소수는 바퀴마다 확률), 싣는 시간 × stops_mult (집이 는 만큼), 정차는 실은 건수만큼
 ## v11 C15 장거리 = 의뢰 (long_job.gd): 의뢰 중(state.long_left > 0)인 내 트럭만 다음 바퀴부터 "long" (바퀴 출발 때 lap_route로). 보조 트럭은 늘 주 노선.
 ##   장거리 바퀴의 시간(도로·건수·서는 곳·정차·돌발)은 routes.long 숫자, 돈·경험치는 주 노선 시간당에 맞춤 (_long_scale: 단가·경험치 × 주 노선 시간당 배송 수
-##   ÷ 장거리 시간당 배송 수 → 시간당 = 주 노선 ×1). 배수 몫은 state.long_bonus에 쌓임. 꺼둔 동안은 주 노선으로 (v11 C13: 장거리 옵션 3개는 지움)
+##   ÷ 장거리 시간당 배송 수 → 시간당 = 주 노선 ×1). v11 C50 의뢰 중 내 트럭 돈은 state.long_bonus에 (번 돈 × 배수) 쌓임. 꺼둔 동안은 주 노선으로 (v11 C13: 장거리 옵션 3개는 지움)
 ## v9b 서는 곳 (stops): 한 곳에서 노선 boxes_per_stop개(장거리 5)를 내림 → 서는 곳 = ceil(실은 건수 ÷ 그것), 한 곳 정차 × stop_time_mult(장거리 2).
 ##   마지막 곳은 남은 것만. 한 바퀴 = 싣기 + 달리기 + 서는 곳 × 정차. 곳 j(1~m) 도착 = 싣기 + 달리기 × j/(m+1) + (j−1) × 정차, 그 곳 상자는
 ##   정차가 끝날 때(+ 정차) 한꺼번에 배송. 건수로 세는 것(돈·경험치·주간·급송·스페어·퀘스트)은 상자 1개 = 1건. 동네·시내는 1개·1배라 예전과 같음
@@ -319,7 +319,8 @@ static func _at_star(s: GameState, i: int, star: int, f: Callable) -> Variant:
 ## 새 바퀴는 _next_lap_route로 출발 (장거리면 long_laps +1). 내 트럭이 처음 장거리를 갈 수 있게 되면(= 의뢰 전화가 올 수 있음, v11 C34b 시골 +10부터)
 ## 알림 { "type": "long_unlocked" } 한 번 (v11 C15: 보조 트럭은 장거리를 안 감)
 ## v11 C18 배송마다 Box.tick_parcel (상자·분실물, 내 트럭만. 난수를 씀. 집마다 드롭률 C18b면 서는 집의 첫 배송인지도 넘김)
-## v11 C15 의뢰 중(state.long_left > 0) 내 트럭 배송·팁마다 번 돈 × (그 의뢰 배수 state.long_mult − 1, v11 C17)을 state.long_bonus에 쌓음 (받는 것은 LongJob)
+## v11 C50 의뢰 중(state.long_left > 0) 내 트럭 배송·팁은 돈이 안 들어옴 (내 돈·오늘 집계·세금·기름값 쌓기 없음): 번 돈 × 그 의뢰 배수를 state.long_bonus에 쌓고
+##   알림 "pay"·"fuel" 0, "banked" = 쌓인 금액. 경험치·배송 수·주간·스페어·급송 건수는 그대로. 받는 것·실패는 LongJob
 static func advance(state: GameState, b: Balance, i: int, dt: float, rng: RandomNumberGenerator) -> Array:
 	var events := []
 	if dt > 0.0:
@@ -384,15 +385,20 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 				var tip_g := _tip(b, state, i, mult)
 				money_of[mult] = [pay_g, _split(b, state, i, pay_g), tip_g, _split(b, state, i, tip_g), _fuel(b, state, i, mult)]
 			var m: Array = money_of[mult]
-			var repaid := _earn(state, m[0], m[1], m[4])
-			if i == 0 and state.long_left > 0.0:
-				state.long_bonus += roundi(m[0] * (state.long_mult - 1.0))
+			var bank := i == 0 and state.long_left > 0.0   # v11 C50 의뢰 중 내 트럭: 돈은 안 들어오고 번 돈 × 배수로 쌓임 (성공하면 LongJob이 한 번에)
+			var repaid := 0
+			if bank:
+				state.long_bonus += roundi(m[0] * state.long_mult)
+			else:
+				repaid = _earn(state, m[0], m[1], m[4])
 			state.parcels_total += 1
 			Box.tick_parcel(state, b, i, rng, box_p, t.lap_delivered % per_stop == 0)   # v11 C18 택배 보관함 (내 트럭 배송만, C18b 서는 집마다)
 			Driver.add_xp(state, b, xp)
-			var e := { "type": "parcel", "pay": m[1][2] + m[4], "fuel": m[4], "gross": m[0], "house": k - 1, "kind": kind, "rush": rush }
+			var e := { "type": "parcel", "pay": 0 if bank else m[1][2] + m[4], "fuel": 0 if bank else m[4], "gross": m[0], "house": k - 1, "kind": kind, "rush": rush }
 			if repaid > 0:
 				e["repaid"] = repaid
+			if bank:
+				e["banked"] = roundi(m[0] * state.long_mult)
 			if _chained(t, k):
 				e["chain"] = true
 			if hit:
@@ -404,13 +410,17 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 				state.spares += 1
 				events.append({ "type": "spare" })
 			if tip_p > 0.0 and Enhance.random01(rng) < tip_p:
-				var tip_repaid := _earn(state, m[2], m[3])
-				if i == 0 and state.long_left > 0.0:
-					state.long_bonus += roundi(m[2] * (state.long_mult - 1.0))
+				var tip_repaid := 0
+				if bank:
+					state.long_bonus += roundi(m[2] * state.long_mult)
+				else:
+					tip_repaid = _earn(state, m[2], m[3])
 				Stats.add(state, "tips", 1)
-				var te := { "type": "tip", "pay": m[3][2], "gross": m[2] }
+				var te := { "type": "tip", "pay": 0 if bank else m[3][2], "gross": m[2] }
 				if tip_repaid > 0:
 					te["repaid"] = tip_repaid
+				if bank:
+					te["banked"] = roundi(m[2] * state.long_mult)
 				events.append(te)
 		elif t.lap_clock >= _lap_end(t, load_s, places, _drive_to(t, 1.0, plain, legs, bm), stop):
 			t.lap_clock -= _lap_end(t, load_s, places, _drive_to(t, 1.0, plain, legs, bm), stop)

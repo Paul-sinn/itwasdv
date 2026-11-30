@@ -165,7 +165,7 @@ func test_long_lap_numbers() -> void:
 			floori(Trip.hourly_income(b, city, 0))])
 
 
-## 1시간 켜 둔 장거리 의뢰: 배송 수가 장거리 평균과 맞고, 번 돈 ≈ 시내 시간당 (한 바퀴 안쪽), 배수 몫 = 번 돈 × (2 − 1)
+## 1시간 켜 둔 장거리 의뢰: 배송 수가 장거리 평균과 맞고, 번 돈 ≈ 시내 시간당 (한 바퀴 안쪽), 쌓인 돈 = 번 돈 × 2 (v11 C50)
 func test_long_hour() -> void:
 	var s := _game([20], true)
 	s.long_left = 1e9
@@ -185,7 +185,7 @@ func test_long_hour() -> void:
 	check_eq(s.long_laps, ceili(parcels / 40.0), "장거리로 출발한 바퀴 수")
 	var hourly := Trip.hourly_income(bn, s, 0)
 	check(absf(gross / hourly - 1.0) < 0.03, "1시간 번 돈 %d ≈ 시내 시간당 %d" % [gross, floori(hourly)])
-	check_eq(s.long_bonus, gross, "배수 몫 = 번 돈 × (의뢰 배수 2 − 1)")
+	check_eq(s.long_bonus, gross * 2, "쌓인 돈 = 번 돈 × 의뢰 배수 2 (v11 C50: 평소 몫 + 덤, 성공하면 한 번에)")
 	note("+20 장거리 1시간: %d건 (평균 %.1f), 번 돈 %d (시내 시간당 %d), %d바퀴" % [parcels, per_hour, gross, floori(hourly), s.long_laps])
 
 

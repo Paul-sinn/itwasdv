@@ -105,8 +105,6 @@ var rush_pay_mult: float        ## 그 배송 단가 몇 배
 var long_every_min_hours: float ## 다음 의뢰 전화까지 켜 둔 시간 최소 (시간)
 var long_every_max_hours: float ## 최대 (그 사이 고르게)
 var long_ring_seconds: float    ## 전화가 울리는 시간 (초). 이 안에 받아야 함
-var long_hours: float           ## 받으면 내 트럭이 장거리로 묶이는 켜 둔 시간
-var long_income_mult: float     ## 그동안 내 트럭 시간당 수익 = 주 노선 × 이것
 # --- box (택배 보관함 v11 C18, box.gd) [초안] ---
 const BOX_KINDS := ["brown", "blue", "gold"]   ## 갈색(반송) / 파란 테이프(희귀) / 황금
 const BOX_ITEMS := ["money", "junk", "ticket", "spare", "wrap", "master_call"]   ## 상자 안 내용 종류
@@ -127,7 +125,8 @@ var box_junk: PackedStringArray ## 도감 잡동사니 id (v11 C22 택배 도감
 ##   "gold_per_max": 맥스 단계 하나마다 황금 상자 무게 +, "sets": [ { "step": 1~단계 수 (20종 전부 이 단계), "reward": 보상 id } ] } [초안]
 var box_book_rule: Dictionary = {}
 var box_wraps: PackedStringArray ## 상자에서 나오는 랩핑 id (json wraps에 있는 것. 비었거나 다 가졌으면 돈)
-## v11 C17 의뢰 목록 (json 순서) [{ "id": 지역 id, "hours": 켜 둔 시간, "mult": 수익 배수, "weight": 뽑힐 무게 }]. 전화마다 무게로 하나
+## v11 C50 의뢰 맵 목록 (json 순서) [{ "id": 지역 id, "hours": 운행 시간 후보 [시간, …] (그중 고르게), "mult": 총수입 배수 }].
+## 맵은 셔플 백 (LongJob._pick: 한 사이클에 맵마다 한 번, 사이클 경계 안 겹침)
 var long_jobs: Array = []
 
 # --- minigame (미니게임 v11 C7: minigame.gd. 숫자는 [초안]) ---
@@ -337,10 +336,8 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.long_every_min_hours = float(lj["every_hours"][0])
 	b.long_every_max_hours = float(lj["every_hours"][1])
 	b.long_ring_seconds = float(lj["ring_minutes"]) * 60.0
-	b.long_hours = float(lj["hours"])
-	b.long_income_mult = float(lj["income_mult"])
 	for j: Dictionary in lj["jobs"]:
-		b.long_jobs.append({ "id": str(j["id"]), "hours": float(j["hours"]), "mult": float(j["mult"]), "weight": float(j["weight"]) })
+		b.long_jobs.append({ "id": str(j["id"]), "hours": PackedInt64Array(j["hours"].map(func(h): return int(h))), "mult": float(j["mult"]) })
 	var bx: Dictionary = d["box"]
 	b.box_cap = int(bx["cap"])
 	b.box_first = { "parcels": int(bx["first"]["parcels"]), "tickets": int(bx["first"]["tickets"]) }
@@ -749,14 +746,11 @@ static func _validate_v6b(d: Dictionary, max_star: int, errs: PackedStringArray)
 			and float(lj["every_hours"][1]) < float(lj["every_hours"][0]):
 		errs.append("long_job.every_hours = %s (최대가 최소 이상이어야 함)" % [lj["every_hours"]])
 	_check_number(lj, "long_job", "ring_minutes", errs, "0보다 커야 함", func(v): return v > 0.0)
-	_check_number(lj, "long_job", "hours", errs, "0보다 커야 함", func(v): return v > 0.0)
-	_check_number(lj, "long_job", "income_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
 	var jobs = lj.get("jobs")   # v11 C17 의뢰 목록
 	if typeof(jobs) != TYPE_ARRAY or jobs.is_empty():
 		errs.append("long_job.jobs 가 없거나 의뢰 1개 이상의 [ ] 목록이 아님")
 	else:
 		var ids := {}
-		var total := 0.0
 		for k in jobs.size():
 			var where := "long_job.jobs[%d]" % k
 			var j = jobs[k]
@@ -767,12 +761,10 @@ static func _validate_v6b(d: Dictionary, max_star: int, errs: PackedStringArray)
 				errs.append("%s.id = %s (비지 않은 글자, 겹치지 않게)" % [where, j.get("id")])
 			else:
 				ids[j["id"]] = true
-			_check_number(j, where, "hours", errs, "0보다 커야 함", func(v): return v > 0.0)
+			var hours = j.get("hours")   # v11 C50 운행 시간 후보 (그중 고르게)
+			if typeof(hours) != TYPE_ARRAY or hours.is_empty() or not hours.all(func(h): return (typeof(h) == TYPE_INT or typeof(h) == TYPE_FLOAT) and h >= 1.0 and h <= 24.0 and h == floorf(h)):
+				errs.append("%s.hours = %s (1~24 정수 1개 이상의 [ ] 목록이어야 함)" % [where, hours])
 			_check_number(j, where, "mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
-			if _check_number(j, where, "weight", errs, "0 이상이어야 함", func(v): return v >= 0.0):
-				total += float(j["weight"])
-		if total <= 0.0:
-			errs.append("long_job.jobs 무게 합이 0 (뽑을 의뢰가 없음)")
 	_check_box(d, errs)
 	var weekly: Dictionary = d["weekly"]
 	_check_number(weekly, "weekly", "target_parcels", errs, "1 이상의 정수여야 함", func(v): return v >= 1.0 and v == floorf(v))
