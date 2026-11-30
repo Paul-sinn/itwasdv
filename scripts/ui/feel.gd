@@ -813,20 +813,24 @@ const SIDE_VILLAGE_ROWS := 5
 const SIDE_VILLAGE_FRONTS := 2
 const SIDE_VILLAGE_PIECES := 6      ## [초안] 한 마을 집 줄 조각 수: 1배 약 2분 (6 × 480칸 ÷ 집 줄 약 24칸/초), 화면 흐름 3배면 40초
 const SIDE_GAP_PIECES := 1          ## 사이 구간 조각 수 (gap_row_1~SIDE_GAP_ROWS 섞어서). 가운데에 표지판 [사용자 U3 답 (나): 2 → 1, 1배 약 20초]
-## v11 U89 터널 (A14 조각 art/style/side/tunnel_*, A14b 둥근 입구가 오면 같은 이름으로 덮고 manifest y·h·"portal"만 고침) [초안]:
-## 터널 = 사이 구간을 SIDE_TUNNEL_PIECES조각 (입구 tunnel_in → 안 tunnel_inside × (조각 수 − 2) → 출구 tunnel_out)으로 늘린 것. 사이 구간이라 문·물류센터·서는 곳이 안 놓임.
+## v11 U89 터널 (A14 조각 art/style/side/tunnel_*, U89 덧 A14b 둥근 아치 입구로 바꿔 끼움: manifest y·h·"portal") [초안]:
+## 터널 = 사이 구간을 SIDE_TUNNEL_PIECES조각 (입구 tunnel_in → 산 앞면 tunnel_face × (조각 수 − 2) → 출구 tunnel_out)으로 늘린 것. 사이 구간이라 문·물류센터·서는 곳이 안 놓임.
+## 바깥에서는 입구 구멍 → 기둥 뒤로 사라짐, 트럭 앞이 기둥에 닿으면 어두워지고 가장 진할 때 화면 전체가 터널 안 그림 (tunnel_inside·tunnel_road·tunnel_front)으로 바뀜.
+## 출구 조각에 닿으면 다시 어두워지며 바깥 그림 (출구 기둥 뒤에서 나옴)
 ## 놓는 곳: 노선이 바뀌는 이음은 늘, 사이 구간 그림이 없는 노선 (장거리 hgap = 도형이던 곳)은 이음마다, 그 밖은 SIDE_TUNNEL_EVERY번째 이음마다 (SIDE_TUNNEL_AT번째).
 ## 터널 그림 (tunnel_in·tunnel_out)이 없으면 터널 없음 (예전 사이 구간 그대로)
 const SIDE_TUNNEL := { "in": "tunnel_in", "inside": "tunnel_inside", "out": "tunnel_out", "road_in": "tunnel_road_in", "road": "tunnel_road", "road_out": "tunnel_road_out",
-	"front_in": "tunnel_in_front", "front": "tunnel_front", "front_out": "tunnel_out_front",
+	"front_in": "tunnel_in_front", "front": "tunnel_front", "front_out": "tunnel_out_front", "face": "tunnel_face",
 	"rim_in": "tunnel_in_%s", "rim_out": "tunnel_out_%s" }   ## 조각 이름 (집 줄·길·앞 층, 둘레는 %s = SIDE_TUNNEL_RIM 값)
 const SIDE_TUNNEL_RIM := { "town": "rural", "city": "suburb", "downtown": "city", "long": "rural", "coast": "rural", "desert": "", "snow": "" }   ## 노선 → 입구·출구 둘레 tunnel_in_<둘레>·tunnel_out_<둘레> ("" = 둘레 없음: 사막·설산 둘레 그림이 아직 없음)
-const SIDE_TUNNEL_PORTAL := { "in": [290, 306], "out": [174, 190] }   ## manifest "portal"이 없을 때 입구·출구 기둥 [왼쪽 x, 오른쪽 x] (조각 안)
-const SIDE_TUNNEL_PIECES := 2       ## [초안] 터널 사이 구간 조각 수 (2 = 입구·출구만: 안 348칸 = 1배 약 14초, 흐름 3배 약 5초)
+## manifest "portal"이 없을 때 입구·출구 자리 (조각 안 x, A14b): wall = 머리벽이 시작 (입구)·끝나는 (출구) 칸 (앞 층 노선 그림은 그 안쪽을 잘라 냄),
+## hole = 아치 구멍 [왼쪽, 오른쪽) → 입구 기둥 = hole 오른쪽 ~ 조각 끝, 출구 기둥 = 조각 처음 ~ hole 왼쪽 (트럭·러닝하는 사람이 그 뒤로 사라짐)
+const SIDE_TUNNEL_PORTAL := { "in": { "wall": 306, "hole": [330, 442] }, "out": { "wall": 174, "hole": [37, 149] } }
+const SIDE_TUNNEL_PIECES := 3       ## [초안] 터널 사이 구간 조각 수 (3 = 입구·산 앞면·출구: 안 그림 518칸 = 1배 약 17초, 흐름 3배 약 6초)
 const SIDE_TUNNEL_EVERY := 3        ## [초안] 그 밖 노선은 마을 이음 이 번에 한 번 (시골이면 한 바퀴에 한 번)
 const SIDE_TUNNEL_AT := 1           ## [초안] 그 묶음에서 몇 번째 이음 (0부터. 시골 1 = 읍내 → 어촌, 바다로 넘어가는 빈 하늘 구간)
-const SIDE_TUNNEL_DIM := 0.45       ## [초안] 트럭 앞이 입구·출구 기둥에 닿을 때 옆 화면이 어두워지는 가장 진한 정도 (0~1, 완전 검정 아님)
-const SIDE_TUNNEL_DIM_SECONDS := 0.3   ## [초안] 어두워졌다 밝아지는 진짜 초 (움직임 줄이기면 없음)
+const SIDE_TUNNEL_DIM := 0.7        ## [초안] U89 덧 2: 0.45 → 0.7. 트럭 앞이 입구·출구 기둥에 닿을 때 옆 화면이 어두워지는 가장 진한 정도 (0~1, 완전 검정 아님)
+const SIDE_TUNNEL_DIM_SECONDS := 1.2   ## [초안] 어두워졌다 밝아지는 진짜 초 (U89 덧 2: 0.3 → 1.2 천천히. 가장 어두운 반쯤에 바깥 ↔ 안 그림을 바꿈. 움직임 줄이기면 없음)
 const COLOR_TUNNEL_DIM := Color(0.02, 0.02, 0.05)   ## 어두워지는 색
 const SIDE_GAP_ROWS := 3
 const SIDE_GAP_MID := "v1_mid"      ## 사이 구간 바탕 (들판). 다음 마을로 들어가는 마지막 조각 = gap_mid_to_<전환>, 앞 마을에서 나오는 첫 조각 = gap_mid_from_<전환>.
@@ -893,6 +897,19 @@ const SIDE_PASS_LIFT := 8.0          ## 다듬기 5 ㄴ: 지나가는 차(라이
 const SIDE_PASS_PX := 30.0          ## 배수 1 = 이만큼 칸/초 (1배 땅 빠르기쯤). 화면 빠르기 = (그 차 배수 − 우리 진짜 배수) × 이것 (3배 상한 없음)
 const SIDE_PASS_STAY := 30.0        ## v11 U84 [초안] 머무는 시간 상한: 라이벌 트럭은 우리가 달릴 때 화면 너비를 이 (달린) 초 안에 지나는 빠르기 이상 우리와 차이 남
 ##   (그 회사 매출이 우리와 아주 가까워도. 땅보다 빨리 뒤로는 안 감 → ×1쯤이면 느린 회사는 모두 서 있는 것처럼). U86: 우리가 서도 라이벌은 안 섬. U48 SIDE_PASS_MIN 0.2배 (6칸/초) 대신
+## v11 U90 도시 인도 러닝하는 사람 (A15 그림 art/style/side/runner_*.png = 가로 띠 SIDE_RUNNER_FRAMES칸, 오른쪽으로 뜀, 칸 맨 아래 줄 = 발) [초안].
+## 들러리 (U86): 우리 트럭이 서도 늘 자기 빠르기 = 시골 경운기와 같은 상수 (SIDE_PASSERS[SIDE_RUNNER_PACE][0] × SIDE_PASS_PX). 앞 층 (인도)과 같이 흐름
+const SIDE_RUNNERS := ["runner_w1", "runner_w2", "runner_m1", "runner_m2"]   ## 넷 중 무작위 (여자 2·남자 2)
+const SIDE_RUNNER_FRAMES := 8       ## 띠 한 장 칸 수 (A15 runners.json)
+const SIDE_RUNNER_FPS := 12.0       ## [초안] 칸 넘김 (A15 fps_hint. 움직임 줄이기면 0번 칸 그대로)
+const SIDE_RUNNER_PACE := "cultivator"   ## 자기 빠르기 = 이 지나가는 차와 같은 값 (사용자: "속도는 시골 경운기 정도")
+const SIDE_RUNNER_ROUTES := ["downtown"]  ## 도시 노선에서만 (옆 화면 지금 노선 route_now)
+const SIDE_RUNNER_FOOT_Y := 261.0   ## [초안] 발 닿는 줄 (캔버스). 도시 인도 219~262, 벤치·화분·가로등 밑동 257 → 그보다 앞을 뛰어 물건 위에 그려도 앞을 지나는 것으로 읽힘
+const SIDE_RUNNER_PAIR := 0.4       ## [초안] 한 번에 두 명일 확률 (아니면 한 명)
+const SIDE_RUNNER_PAIR_GAP := Vector2(24, 64)   ## [초안] 두 명이면 뒷사람과 칸 거리 (사이 무작위)
+const SIDE_RUNNER_SIZE := Vector2(28, 42)   ## 그림이 없을 때 도형 크기
+const COLOR_SIDE_RUNNER := Color(0.90, 0.45, 0.55)   ## 그림이 없을 때 도형 색
+## 나오는 간격은 지나가는 차와 같은 규칙: 다 지나간 뒤 SIDE_PASS_EVERY 사이 무작위 진짜 초
 ## v11 U55·U57 회사 로고 15개 (그림 담당 A4, scripts/ui/logos.gd): art/style/logos/logo_NN.png 24칸 (NN = 번호 + 1). 48칸 그림은 안 씀 (사용자: 선이 너무 얇다),
 ## 큰 자리(고르는 화면·[설정]·순위표)는 24칸을 정수배로.
 ## 우리 회사 = GameState.logo (고르는 화면·[설정]). 옛 로고 64장은 art/inbox/logos_old

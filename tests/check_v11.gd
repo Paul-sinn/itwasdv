@@ -1247,8 +1247,9 @@ func _villages() -> void:
 			return trans.call("to", (a + 1) % n)
 		return trans.call("from", a) if j == 0 and trans.call("from", a) != "" else Feel.SIDE_GAP_MID
 	# 계산: 조각 순서 = 마을 vp개 → 사이 구간 gp개 → 다음 마을 …, 이웃 조각 그림 다름, 바탕 (바닷가 들고 날 때 전환 바탕).
-	# U8 바퀴 끝 물류센터 조각은 ④에서 따로 → 여기서는 뺌
+	# U8 바퀴 끝 물류센터 조각은 ④에서 따로 → 여기서는 뺌. U89 덧 ④가 물류센터 자리 때문에 뺀 터널도 (놓는 규칙만 봄)
 	side.depots.clear()
+	side._no_tunnel.clear()
 	var order := []
 	for k in range(-per, per * 3):
 		var s: Array = side.section(k)
@@ -1319,7 +1320,8 @@ func _villages() -> void:
 	await _frames(2)
 	var mids: Array = side.pieces_shown.filter(func(p): return p[0] == "mid").map(func(p): return p[2])
 	var mt: Array = side.fades_shown.filter(func(f): return f[0] == "mountain")[0]
-	if not mids.has("gap_mid_to_sea") or mt.slice(1, 3) != ["v1_mountain", "v3_sea"] or absf(mt[3] - 0.5) > 0.01 or side.sign_village != (-1 if tun.call(1) else 2):
+	var last_k: int = floori(side.travel_at(1, true) * _row() / w) + glen.call(1) - 1   # U89 덧 3조각 터널 가운데는 산 앞면 → 마지막 조각 바탕을 직접 봄
+	if not (mids.has("gap_mid_to_sea") or side._row_piece(last_k, true)[0] == "gap_mid_to_sea") or mt.slice(1, 3) != ["v1_mountain", "v3_sea"] or absf(mt[3] - 0.5) > 0.01 or side.sign_village != (-1 if tun.call(1) else 2):
 		bad.append("바닷가로: 바탕 %s, 산 %s, 표지판 %d" % [mids, mt, side.sign_village])
 	# 바닷가에서 나옴 (3번 → 1번): 첫 사이 조각 바탕 = gap_mid_from_sea
 	_put(side, side.travel_at(2, true) + (w * Feel.SIDE_GAP_PIECES / 2.0 - 240.0) / _row())
@@ -1970,8 +1972,8 @@ func _downtown() -> void:
 		var mid: String = side._row_piece(k, true)[0]
 		order.append(("터널 " if sec[1] and sec[7] else "사이 " if sec[1] else "") + pre)
 		var want_mid: String = Feel.SIDE_VILLAGES[sec[0]][4]
-		if sec[1]:   # 들어가는 전환 (U89 터널 2조각이면 첫 조각은 나오는 전환)
-			want_mid = "sgap_mid_from_d1" if sec[6] > 1 and sec[2] == 0 else "sgap_mid_to_d1"
+		if sec[1]:   # 들어가는 전환 (U89 터널이면 첫 조각은 나오는 전환, U89 덧 가운데 조각 = 산 앞면·안 그림에 가려지는 노선 사이 구간 바탕)
+			want_mid = "sgap_mid_from_d1" if sec[6] > 1 and sec[2] == 0 else ("sgap_mid_to_d1" if sec[2] == sec[6] - 1 else Feel.SIDE_ROUTE_VILLAGES["downtown"]["gap_mid"])
 		elif sec[2] == Feel.SIDE_VILLAGE_PIECES - 1 and sec[6] == 1:   # 도시에서 나오는 마지막 조각 (뒤가 1조각 사이 구간일 때)
 			want_mid = "sgap_mid_from_d1"
 		var want_row: String = Feel.SIDE_TUNNEL["in" if sec[2] == 0 else ("out" if sec[2] == sec[6] - 1 else "inside")] if sec[1] and sec[7] else ""

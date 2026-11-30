@@ -77,6 +77,8 @@
 ##   "N위 달성! 보너스 +$…" (진짜 json 보상) ×3 → 사무실 [순위] (오른 순위는 "넘으면" 없음). 15초 권장
 ## --vehicle (v11 U63): 대리점 + 보조 트럭 4대 (단계 12·5·18·3·0, 돈 = +5 강화 비용쯤) 큰 운전 화면 → VEHICLE_STEPS 차례로 위쪽 탈것 고르기
 ##   (펼침 → 줄에 마우스 → 3호차 → → 키 → 1 키 → 정비소 [강화] → 펼침 → 2호차 → ← 키 → [뒤로] → 펼침 + 라디오 판 → 닫기 → en 펼침). 진짜 클릭·키. 15초 권장
+## --runners (v11 U90): 도시 (--route=downtown) 인도 러닝하는 사람을 바로 내보내고, 다 지나가면 RUNNER_AGAIN초 뒤 또 (게임은 SIDE_PASS_EVERY 6~16초).
+##   --depot과 같이 쓰면 우리 트럭이 물류센터에 서 있는 동안 (사람은 앞으로 감)
 ## --tunnel_switch (v11 U89): --route=city (주택가 장)에서 보는 동네를 시골로 두고 시작 → TUNNEL_SWITCH_AT초에 보는 동네를 주택가로 (cut 없이 = 노선이 바뀜) →
 ##   화면 오른쪽 끝 바로 밖 조각부터 주택가 구간 (노선이 바뀌는 이음 = 터널) → 땅 TUNNEL_CRUISE칸/초로 시골 → 터널 → 주택가. 18초 권장.
 ##   --gap은 그 사이 구간 조각 수만큼 (U89 터널이면 2조각) 지나감: 시골 터널 = --village=2 --gap, 장거리 터널 = --route=long --job=coast --village=1 --gap
@@ -156,6 +158,7 @@ const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
 const LEAVE_BEFORE := 1.5        ## --leave: 짐 싣기가 끝나기 이 초 전부터
 const RURAL_STEPS := [[0.3, "weak"], [1.5, "office"], [4.0, "depot"], [6.0, "drive"], [6.5, "max"], [9.5, "close"], [10.0, "long"], [10.5, "weak"], [11.0, "found"], [13.0, "yes"], [14.5, "drive"]]   ## --rural
+const RUNNER_AGAIN := 0.5        ## --runners: 다 지나간 뒤 다음 사람까지 초
 const TUNNEL_SWITCH_AT := 1.0   ## --tunnel_switch: 보는 동네를 주택가로 바꾸는 초
 const TUNNEL_CRUISE := 80.0     ## --tunnel_switch: 땅 칸/초 (흐름 3배쯤)
 const LONGMAP_STEPS := [[2.0, KEY_F8], [12.0, KEY_F8], [22.0, KEY_F8], [32.0, KEY_F8], [42.0, KEY_F9]]   ## --longmaps: [초, 디버그 키]
@@ -224,6 +227,7 @@ var route := "town"  ## U15: town / city / long
 var job := ""        ## U26 --route=long 의뢰 지역 ("" = 처음 울린 것)
 var gap := false   ## v11: 사이 구간을 녹화 시간 안에
 var tunnel_switch := false   ## v11 U89: 시골 → 터널 → 주택가
+var runners := false         ## v11 U90: 도시 러닝하는 사람
 var depot := false   ## U10: 녹화 시간 안에 바퀴 끝 물류센터 짐 싣기
 var leave := false   ## v11 U72: 짐 싣기 끝 LEAVE_BEFORE초 전부터 (떠나서 싣기 직후 첫 배송)
 var fuel := ""       ## U13: "" / "paid" / "debt" (켜면 depot도 켬)
@@ -287,6 +291,8 @@ func _initialize() -> void:
 			village = a.trim_prefix("--village=").to_int()
 		elif a == "--board":
 			board = true
+		elif a == "--runners":
+			runners = true
 		elif a == "--tunnel_switch":
 			tunnel_switch = true
 		elif a == "--gap":
@@ -522,7 +528,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup or longmaps or tunnel_switch or spec or tuning68 or return69 or cheer   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup or longmaps or tunnel_switch or runners or spec or tuning68 or return69 or cheer   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(big_scale)
 		m.screen.enter_full()
@@ -705,6 +711,8 @@ func _run() -> void:
 		_longmaps_show(m)
 	if tunnel_switch:
 		_tunnel_switch_show(m)
+	if runners:
+		_runners_show(m)
 	if persona:
 		_persona_show(m)
 	if box:
@@ -1238,6 +1246,25 @@ func _rankup_show(m: Node) -> void:
 		await process_frame
 		print("순위 %s (%.1f초쯤, 프레임 %d쯤): 화면 %s 순위 %d 큰 글 '%s' 아래 '%s' 돈 %s" % [st[1], _now_s(), floori(_now_s() / every), m.view, Company.rank(b, s),
 				m.town.tier_label.text, m.town.tier_sub.text, Fmt.money(s.money)])
+
+
+## --runners: 사람이 없으면 RUNNER_AGAIN초 뒤 (게임 규칙의 기다림만 줄임: 한두 명·누구·빠르기는 게임 그대로)
+func _runners_show(m: Node) -> void:
+	var side = m.town.side
+	if side == null or not Feel.SIDE_RUNNER_ROUTES.has(side.route_now):
+		print("[멈춤] --runners는 옆 화면 + 도시 노선 (--route=downtown)에서만 (지금 %s)" % (side.route_now if side else "없음"))
+		return
+	var had := 0
+	while _now_s() < seconds:
+		if not is_instance_valid(side):
+			return
+		if side.runners.is_empty() and (side._runner_wait < 0.0 or side._runner_wait > RUNNER_AGAIN):
+			side._runner_wait = RUNNER_AGAIN
+		if side.runners.size() > 0 and had == 0:
+			print("사람 (%.1f초쯤, 프레임 %d쯤): %s 화면 빠르기 %.1f칸/초 (자기 %.1f, 땅 %.1f)" % [_now_s(), floori(_now_s() / every),
+					side.runners.map(func(r): return r["name"]), side.runner_speed(), side.runner_own(), side.ground_px()])
+		had = side.runners.size()
+		await process_frame
 
 
 ## --tunnel_switch: 보는 동네 시골 (cut) → TUNNEL_SWITCH_AT초에 주택가 (cut 없이: 옆 화면 _switch_route가 화면 밖 첫 조각부터 주택가, 그 이음 = 터널)
