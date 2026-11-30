@@ -1,5 +1,5 @@
 {
-  "version": "0.61",
+  "version": "0.62",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -192,7 +192,7 @@
   },
   "setting": {
     "lines_by_grade": [1, 2, 3, 3, 3],
-    "up_chance": [0.3, 0.08, 0.02, 0.003],
+    "up_chance": [0.3, 0.08, 0.02, 0.008],
     "ceiling": [0, 50, 80, 500],
     "roll_cost": [20000, 80000, 1600000, 6000000, 10000000],
     "fuel_cut_cap": 0.6,
