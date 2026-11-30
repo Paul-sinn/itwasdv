@@ -68,6 +68,7 @@
 ## --dollar (v11 U58): 대리점(주택가) 큰 운전 화면 (왼쪽 위 판 돈·시간당·다음 강화 $, "+$" 배송) → DOLLAR_GARAGE초 정비소 [강화] (비용·시간당 줄)
 ##   → DOLLAR_RANK초 사무실 [순위] → DOLLAR_DRIVE초 [뒤로] ×2 운전 화면 → DOLLAR_FOLD초 판 접기 (한 줄 알약). 12초 권장
 ## --board (v11 U60): 2번 마을 게시판 조각(v2_row_4)이 화면 왼쪽 끝에서 시작 (게시판 포스터 두 장 + 로고. --village 대신)
+## --piece=<그림> (v11 U91 덧): 그 노선 (--route) 첫 그 집 줄 조각 (예 s3_row_1 큰 학교)이 오른쪽 끝에서 들어와 녹화 시간 × 0.95 안에 왼쪽으로 다 지나감 (진행 대신 일정한 빠르기)
 ## --talk=<가게 id> (v11 U60): 그 가게에 처음 들어간 잡담 (판이 튀어나오는 움직임만 끝까지) → TALK_NEXT초마다 Enter (대사 묶음 다음 줄, 잡담이 끝나면 멈춤)
 ## --radio (v11 U64): 큰 운전 화면 → RADIO_STEPS 차례로 음표 단추 (라디오 판) → 주택가 방송 → 곡 넘기기 (U64c 손잡이 ◀ ▶) → 도시 방송 → 소리 크기 (◀ ▶) → 끄기 → 켜기 → 자동 → 닫기.
 ##   소리는 녹화에 안 들어감 (그림만). 14초 권장
@@ -223,6 +224,7 @@ var every := 0.2
 var speed := 0
 var village := 0   ## v11: 1~3 (0 = 그대로)
 var board := false ## v11 U60: 게시판 조각부터
+var piece_img := ""  ## v11 U91 덧 --piece=<그림>: 그 집 줄 조각이 오른쪽 끝에서 들어와 녹화 시간 안에 왼쪽으로 다 지나감
 var route := "town"  ## U15: town / city / long
 var job := ""        ## U26 --route=long 의뢰 지역 ("" = 처음 울린 것)
 var gap := false   ## v11: 사이 구간을 녹화 시간 안에
@@ -292,6 +294,8 @@ func _initialize() -> void:
 			village = a.trim_prefix("--village=").to_int()
 		elif a == "--board":
 			board = true
+		elif a.begins_with("--piece="):
+			piece_img = a.trim_prefix("--piece=")
 		elif a == "--runners":
 			runners = true
 		elif a == "--tunnel_switch":
@@ -508,6 +512,19 @@ func _run() -> void:
 		side.travel = (k * Feel.BIG_CANVAS.x + 0.5) / side._layer("row")[1]
 		side.plan = []
 		where += ", 2번 마을 게시판 조각 %d부터" % k
+	if piece_img != "" and side != null:   # v11 U91 덧 (--gap처럼 진행 대신 일정한 빠르기)
+		var row: Array = side._layer("row")
+		var w: float = side._piece_w(row)
+		side.cut()   # 지금 노선으로 조각을 다시 깜 (--gap과 같음)
+		await process_frame
+		await process_frame
+		var k := 0
+		while side._row_piece(k, false)[0] != piece_img and k < 400:
+			k += 1
+		side.travel = (k * w + 0.5 - Feel.BIG_CANVAS.x) / row[1]
+		side.cruise = (w + Feel.BIG_CANVAS.x) / row[1] / (seconds * 0.95)
+		side.plan = []
+		where += ", %s 조각 %d이 오른쪽에서 들어옴 (땅 %.0f칸/초로)" % [piece_img, k, side.cruise]
 	if leave and side != null:   # v11 U72 짐 싣는 중 (켜면 가장 가까운 조각이 물류센터) → LEAVE_BEFORE초 뒤 떠남 → 싣기 직후 첫 배송
 		var c := 0.0
 		t.lap_clock = c
