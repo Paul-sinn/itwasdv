@@ -223,7 +223,11 @@ func _art() -> void:
 			"그림 %s 자리 %s" % [art, r])
 	_check(f0 >= 0 and f1 >= 0 and f1 != f0 and f_still == 0, "칸 %d → %d, 움직임 줄이기 %d" % [f0, f1, f_still])
 	_check(last_front >= 0 and me > last_front, "그리는 차례: 앞 층 %d, 사람 %d" % [last_front, me])
-	# 터널 (U89 덧 둥근 입구): 바깥에서는 입구 기둥 뒤로 들어가 안 보이고 (기둥 왼쪽까지만 그림), 화면이 터널 안 그림이면 안 그림
+	# 터널 (U89 덧 둥근 입구): 바깥에서는 입구 기둥 뒤로 들어가 안 보이고 (기둥 왼쪽까지만 그림), 화면이 터널 안 그림이면 안 그림.
+	# U89 덧 3 도시 마을 이음엔 터널이 없음 → 도시에서 장거리로 바뀌는 이음 (터널)으로: main을 잠깐 멈추고 구간을 넣음 (사람은 도시 인도 그대로)
+	m.set_process(false)
+	side.segs = [[0, "downtown", -1], [40, "long", side.section(39)[0]]]
+	side._no_tunnel.clear()
 	var k0 := -1
 	for k in range(0, 200):
 		var sc: Array = side.section(k)
@@ -253,6 +257,8 @@ func _art() -> void:
 		gone = looks[1][0] and looks[1][1].is_empty()
 		print("    터널 %d: 바깥 입구 기둥 x %.0f, 그린 칸 %s / 안 그림 %s, 그린 칸 %s" % [k0, pillar, looks[0][1], looks[1][0], looks[1][1]])
 	_check(k0 >= 0 and hidden and gone, "터널 %d: 기둥 뒤로 가려짐 %s, 안에서 안 그림 %s" % [k0, hidden, gone])
+	m.set_process(true)
+	side.cut()
 	side.cruise = 0.0
 	side.runners = []
 

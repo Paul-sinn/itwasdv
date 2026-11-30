@@ -1754,7 +1754,7 @@ func _route_piece_ok(side, r: String, layer: String, img: String) -> bool:
 			return vs.any(func(v): return v[4] == img) or img == info["gap_mid"] or img.begins_with(info["gap"] + "_mid_")
 		"row":   # v11 U89 터널 조각 (입구·안·출구)도
 			return vs.any(func(v): return img.begins_with(v[1] + "_row_") or img.begins_with(v[1] + "_stop_")) or img.begins_with(info["gap"] + "_row_") \
-					or img in [Feel.SIDE_TUNNEL["in"], Feel.SIDE_TUNNEL["inside"], Feel.SIDE_TUNNEL["out"]] \
+					or img in [Feel.SIDE_TUNNEL["in"], Feel.SIDE_TUNNEL["inside"], Feel.SIDE_TUNNEL["out"]] or img in [side.tunnel_img("in", r), side.tunnel_img("out", r)] \
 					or info["villages"].any(func(v): return img == side.place_art(v, r, "depot") or img == side.place_art(v, r, "gas"))   # U16 동네 것 → 노선 것 → 시골 것
 		"front":
 			return vs.any(func(v): return img.begins_with(v[1] + "_front_")) or img == info["gap"] + "_front_1"

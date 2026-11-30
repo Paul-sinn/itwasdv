@@ -1,6 +1,7 @@
 ## v11 U89 터널 완료 기준 (docs/PROTOTYPE_V11.md "U89 터널 넣기", A14 조각). 진짜 게임 화면(main.tscn), 옆 화면 (side_view).
-## ① 놓는 자리 [초안]: 시골·주택가·도시 = 마을 이음 SIDE_TUNNEL_EVERY번에 한 번 (SIDE_TUNNEL_AT번째, 시골은 읍내 → 어촌), 사이 구간 그림이 없는 장거리 4곳 = 이음마다,
-##    노선이 바뀌는 이음 = 늘. 터널 = SIDE_TUNNEL_PIECES조각 사이 구간 (입구 → 출구), 그 조각엔 문 없음
+## ① 놓는 자리 [초안, U89 덧 3 사용자: 시골·장거리만]: 시골 = 마을 이음 SIDE_TUNNEL_EVERY번에 한 번 (SIDE_TUNNEL_AT번째, 읍내 → 어촌), 사이 구간 그림이 없는 장거리 4곳 = 이음마다,
+##    주택가·도시 = 없음, 노선이 바뀌는 이음 = 한쪽이 시골·장거리면 늘 (그림은 그쪽 것), 주택가 ↔ 도시는 보통 사이 구간.
+##    터널 = SIDE_TUNNEL_PIECES조각 사이 구간 (입구 → 출구), 그 조각엔 문 없음, 사막·설산은 그 언덕 그림 (A14c)
 ## ② 정차와 안 겹침: 바퀴 끝 물류센터·주유소, 고속도로 서는 곳 조각, 배달 문이 터널 조각에 안 놓임, 터널 안에서는 돌발로도 안 섬 (달리던 빠르기로 지나감)
 ##    U89 덧: 이어 달린 바퀴 끝 물류센터를 ±12% 안에 못 맞추게 막는 화면 밖 앞 터널은 보통 이음으로 (조각 수 그대로, 앞 마을이 길어짐), 보이는 터널·첫 바퀴는 그대로
 ## ③ 어두워짐: 트럭 앞이 입구 기둥에 닿으면 / 출구 기둥에 닿으면 옆 화면만 SIDE_TUNNEL_DIM_SECONDS 동안 어두워졌다 밝아짐 (가장 진할 때 ≈ SIDE_TUNNEL_DIM, 완전 검정 아님),
@@ -54,7 +55,7 @@ func _run() -> void:
 	await Walk.to_drive(self, m)
 	await _frames(2)
 	_places()
-	_report("① 터널 자리: 시골·주택가·도시 = 이음 %d번에 한 번 (%d번째), 장거리 4곳 = 이음마다, 노선이 바뀌는 이음 = 늘, %d조각 (입구 → 출구), 문 없음" % [
+	_report("① 터널 자리 (U89 덧 3): 시골 = 이음 %d번에 한 번 (%d번째), 장거리 4곳 = 이음마다, 주택가·도시 = 없음, 노선이 바뀌는 이음 = 한쪽이 시골·장거리면 늘 (그쪽 그림), %d조각, 문 없음, 사막·설산은 그 언덕" % [
 			Feel.SIDE_TUNNEL_EVERY, Feel.SIDE_TUNNEL_AT, Feel.SIDE_TUNNEL_PIECES])
 	_no_stops()
 	_report("② 물류센터·주유소·서는 곳·문이 터널 조각에 안 놓이고, 터널 안에서는 돌발로도 안 섬, 바퀴 끝이 터널에 막히면 화면 밖 그 터널만 보통 이음으로")
@@ -63,7 +64,7 @@ func _run() -> void:
 	await _still()
 	_report("④ 움직임 줄이기: 깜빡임 없음, 안 그림으로 바로")
 	await _art()
-	_report("⑤ 바깥: 입구·출구·시골 둘레·길·기둥·산 앞면 (트럭이 기둥 뒤), 앞 층 노선 그림은 머리벽 사이를 잘라 냄 / 안: 화면 전체 터널 안 그림, 표지판 없음, 출구를 지나면 다음 마을 이름")
+	_report("⑤ 바깥: 입구·출구·시골 둘레·길·기둥·산 앞면 (트럭이 기둥 뒤), 앞 층 노선 그림은 머리벽 사이를 잘라 냄 / 안: 화면 전체 터널 안 그림, 표지판 없음, 출구를 지나면 다음 마을 이름, 사막 = 모래 언덕")
 	Prefs.set_value("ui/reduce_motion", false)
 	Save.delete_file(TEST_SAVE)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
@@ -99,12 +100,12 @@ func _jump(travel: float) -> void:
 
 
 ## 노선 r 한 구간으로 (같은 프레임 안에서만: main이 다음 프레임에 지금 노선으로 되돌림)
-func _seg(r: String, switch_at := -1) -> void:
+func _seg(r: String, switch_at := -1, to := "city") -> void:
 	var side = _side()
 	side.segs = [[0, r, -1]]
 	side._no_tunnel.clear()   # U89 덧 게임이 물류센터 자리 때문에 뺀 터널 (다른 구간 것)
 	if switch_at >= 0:
-		side.segs.append([switch_at, "city", side.section(switch_at - 1)[0]])
+		side.segs.append([switch_at, to, side.section(switch_at - 1)[0]])
 
 
 ## 첫 터널 첫 조각 (k0부터 찾음, 없으면 −1)
@@ -126,7 +127,8 @@ func _places() -> void:
 	for r: String in ROUTES:
 		_seg(r)
 		var every: int = side.tunnel_every(r)
-		var want_every: int = 1 if not ResourceLoader.exists(Feel.SIDE_DIR + Feel.SIDE_ROUTE_VILLAGES[r]["gap"] + "_row_1.png") else Feel.SIDE_TUNNEL_EVERY
+		var want_every: int = 0 if not Feel.SIDE_TUNNEL_ROUTES.has(r) else 1 if not ResourceLoader.exists(Feel.SIDE_DIR + Feel.SIDE_ROUTE_VILLAGES[r]["gap"] + "_row_1.png") else Feel.SIDE_TUNNEL_EVERY   # U89 덧 3 주택가·도시 0
+		var theme: String = Feel.SIDE_TUNNEL_THEME.get(r, "")   # U89 덧 A14c 사막·설산 언덕
 		var gaps := []   # 이음마다 [터널인가, 조각 수]
 		var bad := []
 		for k in 300:
@@ -138,6 +140,8 @@ func _places() -> void:
 			if s[7]:
 				var img: String = side._row_piece(k, false)[0]
 				var want: String = Feel.SIDE_TUNNEL["in" if s[2] == 0 else ("out" if s[2] == s[6] - 1 else "inside")]
+				if theme != "" and (s[2] == 0 or s[2] == s[6] - 1):
+					want = want.replace("tunnel_", "tunnel_%s_" % theme)
 				if img != want or not side.doors(img, 0, side._layer("row")[3]).is_empty() or SideView.piece_kind(img) != "gap":
 					bad.append("조각 %d %s (기대 %s, 문 %s)" % [k, img, want, side.doors(img, 0, side._layer("row")[3])])
 		for q in gaps.size():
@@ -146,15 +150,25 @@ func _places() -> void:
 				bad.append("이음 %d %s (기대 터널 %s)" % [q, gaps[q], tun])
 		print("    %s: 이음 %d번에 한 번 (그림 없는 사이 구간 → 1), 처음 이음들 %s" % [r, every, gaps.slice(0, 6)])
 		_check(every == want_every and bad.is_empty() and gaps.size() >= 6, "%s: every %d (기대 %d) %s" % [r, every, want_every, bad.slice(0, 4)])
-	# 노선이 바뀌는 이음 (시골 → 주택가)은 늘 터널, 그 뒤 주택가 첫 마을
+	# 노선이 바뀌는 이음 (시골 → 주택가)은 늘 터널, 그 뒤 주택가 첫 마을. U89 덧 3 그림은 시골 쪽 (출구도 시골 둘레·풀 언덕)
 	_seg("town", 40)
 	var a: Array = side.section(40)
 	var b: Array = side.section(40 + Feel.SIDE_TUNNEL_PIECES - 1)
 	var c: Array = side.section(40 + Feel.SIDE_TUNNEL_PIECES)
-	print("    시골 → 주택가 이음: %s → %s → %s" % [a, b, c])
+	print("    시골 → 주택가 이음: %s → %s → %s, 출구 노선 그림 %s" % [a, b, c, side.tunnel_route(b, "out")])
 	_check(a[1] and a[7] and a[2] == 0 and a[6] == Feel.SIDE_TUNNEL_PIECES and b[7] and b[2] == Feel.SIDE_TUNNEL_PIECES - 1 and a[5] == "city" and SideView.route_of(a[0]) == "town"
-			and not c[1] and c[5] == "city" and c[0] == Feel.SIDE_ROUTE_VILLAGES["city"]["villages"][0],
-			"노선 바뀜 이음 %s / %s / %s" % [a, b, c])
+			and not c[1] and c[5] == "city" and c[0] == Feel.SIDE_ROUTE_VILLAGES["city"]["villages"][0] and side.tunnel_route(b, "out") == "town"
+			and side._row_piece(40 + Feel.SIDE_TUNNEL_PIECES - 1, false)[0] == Feel.SIDE_TUNNEL["out"],
+			"노선 바뀜 이음 %s / %s / %s, 출구 그림 노선 %s" % [a, b, c, side.tunnel_route(b, "out")])
+	# U89 덧 3: 주택가 → 도시는 보통 사이 구간, 도시 → 사막 (장거리)은 터널이고 입구도 사막 언덕
+	_seg("city", 40, "downtown")
+	var d: Array = side.section(40)
+	_seg("downtown", 40, "desert")
+	var e: Array = side.section(40)
+	var e_in: String = side._row_piece(40, false)[0]
+	print("    주택가 → 도시 이음: %s / 도시 → 사막 이음: %s 입구 %s" % [d, e, e_in])
+	_check(d[1] and not d[7] and d[6] == Feel.SIDE_GAP_PIECES and e[1] and e[7] and e[6] == Feel.SIDE_TUNNEL_PIECES and e_in == "tunnel_desert_in",
+			"주택가 → 도시 %s, 도시 → 사막 %s %s" % [d, e, e_in])
 	side.cut()
 
 
@@ -391,6 +405,21 @@ func _art() -> void:
 	var next: int = side.section(k0)[4]
 	print("    출구를 지남: sign_passed %s (기대 %d)" % [passed, next])
 	_check(passed == [next], "sign_passed %s (기대 [%d])" % [passed, next])
+	# U89 덧 A14c 사막: 입구·산 앞면·출구가 모래 언덕, 둘레 없음 (main을 잠깐 멈추고 사막 노선으로)
+	m.set_process(false)
+	_seg("desert")
+	var dk := _first_tunnel()
+	var dn: int = side.section(dk)[6]
+	var din: Array = await _view(dk * w + 100.0)
+	var dout: Array = await _view((dk + dn - 1) * w - 100.0)
+	m.set_process(true)
+	side.cut()
+	var d_need := [["front", "tunnel_desert_in_front"], ["front", "tunnel_desert_face"]]
+	var d_need2 := [["front", "tunnel_desert_out_front"], ["front", "tunnel_desert_face"]]
+	var rims: Array = din[1].filter(func(x): return x[0] == "row") + dout[1].filter(func(x): return x[0] == "row")
+	print("    사막 터널 %d: 입구 집 줄 %s 덧그림 %s / 출구 집 줄 %s 덧그림 %s" % [dk, din[2], din[1], dout[2], dout[1]])
+	_check(din[2].has("tunnel_desert_in") and d_need.all(func(x): return din[1].has(x)) and dout[2].has("tunnel_desert_out") and d_need2.all(func(x): return dout[1].has(x)) and rims.is_empty(),
+			"사막: 입구 %s %s / 출구 %s %s" % [din[2], din[1], dout[2], dout[1]])
 
 
 func _frames(n: int) -> void:

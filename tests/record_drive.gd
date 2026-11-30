@@ -90,7 +90,7 @@
 ## 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음 (창을 눌러도 큰 화면이 안 열림). 그래도 화면 모드가 바뀌면 되돌리고 "[주의]" 줄을 찍음 (= 게임 버그)
 ##
 ## 실행 (진짜 게임 창이 seconds초쯤 떴다 꺼짐):
-##   <GODOT> --path <프로젝트> -s tests/record_drive.gd -- --out=<폴더> [--mode=small] [--seconds=10] [--every=0.2] [--speed=20] [--route=long [--job=coast]] [--village=2] [--gap] [--depot]
+##   <GODOT> --path <프로젝트> -s tests/record_drive.gd -- --out=<폴더> [--mode=small] [--seconds=10] [--every=0.2] [--speed=20] [--route=long [--job=coast]] [--village=2] [--gap|--gap=tunnel] [--depot]
 ##     [--fuel | --fuel=debt] [--garage] [--minigame=load|route|scratch] [--ending] [--guide] [--tuning] [--persona] [--box] [--map]
 extends SceneTree
 
@@ -226,6 +226,7 @@ var board := false ## v11 U60: 게시판 조각부터
 var route := "town"  ## U15: town / city / long
 var job := ""        ## U26 --route=long 의뢰 지역 ("" = 처음 울린 것)
 var gap := false   ## v11: 사이 구간을 녹화 시간 안에
+var gap_tunnel := false   ## v11 U89 덧 --gap=tunnel: 그 마을 뒤 첫 터널 이음 (도시·주택가처럼 마을이 하나라 --village로 못 고를 때)
 var tunnel_switch := false   ## v11 U89: 시골 → 터널 → 주택가
 var runners := false         ## v11 U90: 도시 러닝하는 사람
 var depot := false   ## U10: 녹화 시간 안에 바퀴 끝 물류센터 짐 싣기
@@ -295,8 +296,9 @@ func _initialize() -> void:
 			runners = true
 		elif a == "--tunnel_switch":
 			tunnel_switch = true
-		elif a == "--gap":
+		elif a == "--gap" or a == "--gap=tunnel":
 			gap = true
+			gap_tunnel = a == "--gap=tunnel"
 		elif a == "--depot":
 			depot = true
 		elif a == "--leave":
@@ -484,8 +486,15 @@ func _run() -> void:
 		await process_frame
 		await process_frame
 		if gap:   # 사이 구간 첫 조각이 화면 오른쪽 끝 → 마지막 조각이 왼쪽 끝을 빠져나갈 때까지 = 녹화 시간 × 0.95
-			side.travel = side.travel_at(v, true) - Feel.BIG_CANVAS.x / row[1]
-			var sec: Array = side.section(floori(side.travel_at(v, true) * row[1] / w))   # v11 U89 터널이면 그 조각 수
+			var g0: float = side.travel_at(v, true)
+			if gap_tunnel:   # v11 U89 덧 그 뒤 첫 터널 첫 조각
+				var k := floori(g0 * row[1] / w)
+				var k1 := k + 200
+				while k < k1 and not (side.section(k)[1] and side.section(k)[7]):
+					k += 1
+				g0 = (k * w + 0.5) / row[1]
+			side.travel = g0 - Feel.BIG_CANVAS.x / row[1]
+			var sec: Array = side.section(floori(g0 * row[1] / w))   # v11 U89 터널이면 그 조각 수
 			side.cruise = (w * sec[6] + Feel.BIG_CANVAS.x) / row[1] / (seconds * 0.95)
 			where = ", %d번 마을 뒤 %s (%d조각, 진행 대신 땅 %.0f칸/초로)" % [v + 1, "터널" if sec[7] else "사이 구간", sec[6], side.cruise]
 		else:

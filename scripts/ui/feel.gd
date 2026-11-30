@@ -813,16 +813,19 @@ const SIDE_VILLAGE_ROWS := 5
 const SIDE_VILLAGE_FRONTS := 2
 const SIDE_VILLAGE_PIECES := 6      ## [초안] 한 마을 집 줄 조각 수: 1배 약 2분 (6 × 480칸 ÷ 집 줄 약 24칸/초), 화면 흐름 3배면 40초
 const SIDE_GAP_PIECES := 1          ## 사이 구간 조각 수 (gap_row_1~SIDE_GAP_ROWS 섞어서). 가운데에 표지판 [사용자 U3 답 (나): 2 → 1, 1배 약 20초]
-## v11 U89 터널 (A14 조각 art/style/side/tunnel_*, U89 덧 A14b 둥근 아치 입구로 바꿔 끼움: manifest y·h·"portal") [초안]:
+## v11 U89 터널 (A14 조각 art/style/side/tunnel_*, U89 덧 A14b 둥근 아치 입구 → A14c 풀 언덕 + 아치로 바꿔 끼움: manifest y·h·"portal") [초안]:
 ## 터널 = 사이 구간을 SIDE_TUNNEL_PIECES조각 (입구 tunnel_in → 산 앞면 tunnel_face × (조각 수 − 2) → 출구 tunnel_out)으로 늘린 것. 사이 구간이라 문·물류센터·서는 곳이 안 놓임.
 ## 바깥에서는 입구 구멍 → 기둥 뒤로 사라짐, 트럭 앞이 기둥에 닿으면 어두워지고 가장 진할 때 화면 전체가 터널 안 그림 (tunnel_inside·tunnel_road·tunnel_front)으로 바뀜.
 ## 출구 조각에 닿으면 다시 어두워지며 바깥 그림 (출구 기둥 뒤에서 나옴)
-## 놓는 곳: 노선이 바뀌는 이음은 늘, 사이 구간 그림이 없는 노선 (장거리 hgap = 도형이던 곳)은 이음마다, 그 밖은 SIDE_TUNNEL_EVERY번째 이음마다 (SIDE_TUNNEL_AT번째).
+## 놓는 곳 (U89 덧 3 사용자: 시골·장거리에만, 도시·주택가 0): SIDE_TUNNEL_ROUTES 노선 이음 중 사이 구간 그림이 없는 노선 (장거리 hgap = 도형이던 곳)은 이음마다,
+## 시골은 SIDE_TUNNEL_EVERY번째 이음마다 (SIDE_TUNNEL_AT번째). 노선이 바뀌는 이음은 한쪽이 SIDE_TUNNEL_ROUTES면 늘 (그림은 그쪽 것: 시골 → 주택가 출구도 시골 언덕·둘레).
 ## 터널 그림 (tunnel_in·tunnel_out)이 없으면 터널 없음 (예전 사이 구간 그대로)
 const SIDE_TUNNEL := { "in": "tunnel_in", "inside": "tunnel_inside", "out": "tunnel_out", "road_in": "tunnel_road_in", "road": "tunnel_road", "road_out": "tunnel_road_out",
 	"front_in": "tunnel_in_front", "front": "tunnel_front", "front_out": "tunnel_out_front", "face": "tunnel_face",
 	"rim_in": "tunnel_in_%s", "rim_out": "tunnel_out_%s" }   ## 조각 이름 (집 줄·길·앞 층, 둘레는 %s = SIDE_TUNNEL_RIM 값)
-const SIDE_TUNNEL_RIM := { "town": "rural", "city": "suburb", "downtown": "city", "long": "rural", "coast": "rural", "desert": "", "snow": "" }   ## 노선 → 입구·출구 둘레 tunnel_in_<둘레>·tunnel_out_<둘레> ("" = 둘레 없음: 사막·설산 둘레 그림이 아직 없음)
+const SIDE_TUNNEL_THEME := { "desert": "desert", "snow": "snow" }   ## U89 덧 A14c 노선 → 언덕 그림 tunnel_<값>_in·_in_front·_face·_out·_out_front (모래·눈 언덕, 자리 숫자 같음. 없으면 풀 언덕)
+const SIDE_TUNNEL_ROUTES := ["town", "long", "coast", "desert", "snow"]   ## U89 덧 3 터널을 놓는 노선 (주택가 city·도시 downtown은 안 놓음: "도시에는 터널이 거의 없으니까")
+const SIDE_TUNNEL_RIM := { "town": "rural", "long": "rural", "coast": "rural", "desert": "", "snow": "" }   ## 노선 → 입구·출구 둘레 tunnel_in_<둘레>·tunnel_out_<둘레> ("" = 둘레 없음: 사막·설산 둘레 그림이 아직 없음)
 ## manifest "portal"이 없을 때 입구·출구 자리 (조각 안 x, A14b): wall = 머리벽이 시작 (입구)·끝나는 (출구) 칸 (앞 층 노선 그림은 그 안쪽을 잘라 냄),
 ## hole = 아치 구멍 [왼쪽, 오른쪽) → 입구 기둥 = hole 오른쪽 ~ 조각 끝, 출구 기둥 = 조각 처음 ~ hole 왼쪽 (트럭·러닝하는 사람이 그 뒤로 사라짐)
 const SIDE_TUNNEL_PORTAL := { "in": { "wall": 306, "hole": [330, 442] }, "out": { "wall": 174, "hole": [37, 149] } }

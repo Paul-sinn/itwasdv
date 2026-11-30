@@ -574,7 +574,7 @@ func _place_depot(g: float, x: float, x0: float, stretch: float, gas := false) -
 
 
 ## v11 U89 덧 조각 k0 둘레 (−3 ~ +3)의 마을 이음 터널 중 첫 조각이 lim 이상 (화면 밖 앞)인 것을 보통 이음으로 바꿈 (_no_tunnel). 바꾼 것이 있나
-## (3조각 터널은 짧은 바퀴 (시골 약 7조각, 주택가·도시 약 3조각) 끝 물류센터를 ±12% 안에 못 맞추게 막음. 노선이 바뀌는 터널은 물류센터 뒤라 안 건드림)
+## (3조각 터널은 짧은 시골 바퀴 (약 7조각) 끝 물류센터를 ±12% 안에 못 맞추게 막음. 노선이 바뀌는 터널은 물류센터 뒤라 안 건드림)
 func _drop_tunnels(k0: int, lim: int) -> bool:
 	var did := false
 	for k in range(k0 - 3, k0 + 4):
@@ -624,7 +624,7 @@ func _art_at(k: int, key: String) -> String:
 ## U15 집 줄 조각 그림 종류: "depot"·"gas" (어느 노선 것이든) / "gap" (사이 구간 앞글자) / "stop" (서는 곳 조각) / "open" (서는 곳 조각이 있는 노선의
 ## 마을 집 줄 = 문 없음) / "house"
 static func piece_kind(img: String) -> String:
-	if Feel.SIDE_TUNNEL.values().has(img):   # v11 U89 터널 조각 = 사이 구간 (문 없음, 끝 풀)
+	if img.begins_with("tunnel_"):   # v11 U89 터널 조각 = 사이 구간 (문 없음, 끝 풀). U89 덧 사막·설산 언덕 (tunnel_desert_* 등)도
 		return "gap"
 	if img == Feel.SIDE_DEPOT:
 		return "depot"
@@ -849,10 +849,12 @@ func section(k: int) -> Array:
 	var tun0 := has_tunnels()
 	var tp := Feel.SIDE_TUNNEL_PIECES if tun0 else gp
 	var r0: int = k - seg[0]
-	if seg[2] >= 0:
-		if r0 >= 0 and r0 < tp:
-			return [seg[2], true, r0, 0, vs[0], route, tp, tun0, Feel.SIDE_VILLAGE_PIECES, Vector2i(seg[0], -1)]
-		r0 -= tp
+	if seg[2] >= 0:   # 노선을 바꾼 첫 이음: U89 덧 3 시골·장거리가 한쪽이면 터널, 주택가 ↔ 도시는 보통 사이 구간
+		var sw := tun0 and (Feel.SIDE_TUNNEL_ROUTES.has(route) or Feel.SIDE_TUNNEL_ROUTES.has(route_of(seg[2])))
+		var sl := tp if sw else gp
+		if r0 >= 0 and r0 < sl:
+			return [seg[2], true, r0, 0, vs[0], route, sl, sw, Feel.SIDE_VILLAGE_PIECES, Vector2i(seg[0], -1)]
+		r0 -= sl
 	var every := tunnel_every(route)
 	var many := maxi(every, 1)
 	var at := posmod(Feel.SIDE_TUNNEL_AT, many)
@@ -881,6 +883,27 @@ func section(k: int) -> Array:
 	return [vs[0], false, 0, 0, vs[0], route, gp, false, vp, Vector2i(seg[0], -1)]   # 닿지 않음 (묶음 길이 = 위 칸 합)
 
 
+## v11 U89 덧 3 터널 s (section) 끝 그림을 정할 노선: 입구 ("in", 가운데 산 앞면도) = 떠나는 노선, 출구 ("out") = 들어가는 노선.
+## 그 노선이 터널 노선 (시골·장거리)이 아니면 다른 쪽 노선 (시골 → 주택가 출구도 시골 언덕·둘레, 주택가·도시 둘레는 안 씀)
+func tunnel_route(s: Array, end: String) -> String:
+	var a := route_of(s[0])
+	var b: String = s[5]
+	var r := b if end == "out" else a
+	return r if Feel.SIDE_TUNNEL_ROUTES.has(r) else (a if end == "out" else b)
+
+
+## v11 U89 덧 A14c 터널 조각 이름 (key = Feel.SIDE_TUNNEL 열쇠): 노선 r이 Feel.SIDE_TUNNEL_THEME (사막·설산)이면 그 언덕 그림
+## (입구·입구 앞면·산 앞면·출구·출구 앞면, 그림이 있을 때만), 아니면 풀 언덕 그대로. 길·안 조각은 같이 씀
+func tunnel_img(key: String, r: String) -> String:
+	var img: String = Feel.SIDE_TUNNEL[key]
+	var theme: String = Feel.SIDE_TUNNEL_THEME.get(r, "")
+	if theme != "" and key in ["in", "front_in", "face", "out", "front_out"]:
+		var themed := img.replace("tunnel_", "tunnel_%s_" % theme)
+		if tex(themed) != null:
+			return themed
+	return img
+
+
 ## v11 U89 터널 그림 (입구·출구)이 있나. 없으면 터널 없음 (사이 구간 그대로)
 func has_tunnels() -> bool:
 	return Feel.SIDE_TUNNEL_PIECES >= 2 and tex(Feel.SIDE_TUNNEL["in"]) != null and tex(Feel.SIDE_TUNNEL["out"]) != null
@@ -888,7 +911,7 @@ func has_tunnels() -> bool:
 
 ## U89 노선 r에서 터널이 몇 번 이음마다 한 번인가 (0 = 없음): 사이 구간 그림이 없는 노선 (장거리 hgap = 도형이던 곳)은 이음마다, 그 밖은 SIDE_TUNNEL_EVERY
 func tunnel_every(r: String) -> int:
-	if not has_tunnels():
+	if not has_tunnels() or not Feel.SIDE_TUNNEL_ROUTES.has(r):   # U89 덧 3 주택가·도시는 0
 		return 0
 	return 1 if tex("%s_row_1" % Feel.SIDE_ROUTE_VILLAGES[r]["gap"]) == null else Feel.SIDE_TUNNEL_EVERY
 
@@ -932,8 +955,8 @@ func _row_piece(k: int, mid: bool) -> Array:
 		return ["%s_row_%d" % [v[1], pick + 1], pick]
 	if mid:
 		return [gap_mid(s[0], s[2], s[4], s[5], s[6]), 0]
-	if s[7]:   # U89 터널: 입구 → 안 → 출구
-		return [Feel.SIDE_TUNNEL["in" if s[2] == 0 else ("out" if s[2] == s[6] - 1 else "inside")], 0]
+	if s[7]:   # U89 터널: 입구 → 안 → 출구 (U89 덧 A14c 입구는 떠나는 노선, 출구는 들어가는 노선 언덕)
+		return [tunnel_img("in", tunnel_route(s, "in")) if s[2] == 0 else (tunnel_img("out", tunnel_route(s, "out")) if s[2] == s[6] - 1 else Feel.SIDE_TUNNEL["inside"]), 0]
 	var gp := piece(shuffle_seed + 104729, (s[3] * info["villages"].size() + s[0]) * Feel.SIDE_GAP_PIECES + s[2], info["gap_rows"])
 	return ["%s_row_%d" % [info["gap"], gp + 1], gp]
 
@@ -1715,10 +1738,10 @@ func _draw_tunnel(part: String, layer: Array) -> void:
 			continue
 		var img := ""
 		if part == "row":
-			var rim: String = Feel.SIDE_TUNNEL_RIM.get(route_of(s[0]) if end == "in" else s[5], "")
+			var rim: String = Feel.SIDE_TUNNEL_RIM.get(tunnel_route(s, end), "")
 			img = Feel.SIDE_TUNNEL["rim_" + end] % rim if end != "" and rim != "" else ""
 		else:
-			img = Feel.SIDE_TUNNEL["face" if part == "front" and end == "" else part + ("_" + end if end != "" else "")]
+			img = tunnel_img("face" if part == "front" and end == "" else part + ("_" + end if end != "" else ""), tunnel_route(s, "out" if end == "out" else "in"))
 		var t := tex(img) if img != "" else null
 		if t == null:
 			continue
