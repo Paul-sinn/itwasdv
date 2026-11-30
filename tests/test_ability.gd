@@ -9,7 +9,7 @@ const Quest = preload("res://scripts/core/quest.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 
-var b: Balance = Balance.from_dict(no_box(real_balance_dict()))   # v11 C18 상자 돈이 안 섞이게 (오래 돌리면 한도 넘침 → 돈)
+var b: Balance = Balance.from_dict(short_lap(no_box(real_balance_dict())))   # v11 C18 상자 돈이 안 섞이게 (오래 돌리면 한도 넘침 → 돈), C46 전 짧은 바퀴 (140초 손 계산)
 
 
 func _rng(seed_value: int) -> RandomNumberGenerator:

@@ -70,7 +70,7 @@ func test_offline_uses_depot() -> void:
 	var r := Trip.apply_offline(s, b, 20 * hour)
 	check_eq(r["hours"], 6.0, "창고 Lv2: 20시간 → 6시간")
 	check_eq(r["money"], floori(hourly * 6.0 * 0.45), "야간팀 Lv3: 6시간 × 0.45")
-	check_eq(r["parcels"], floori(20 * 3600.0 / Trip.avg_lap_seconds(b, s, 0) * 6.0 * 0.45), "배송 = 6시간 × 0.45")
+	check_eq(r["parcels"], floori(Trip.cargo(b, s, 0) * 3600.0 / Trip.avg_lap_seconds(b, s, 0) * 6.0 * 0.45), "배송 = 6시간 × 0.45")
 	check(r["full"], "6시간 넘게 꺼 뒀는데 창고가 안 참")
 	var s1 := GameState.new_game()
 	var r1 := Trip.apply_offline(s1, b, 20 * hour)

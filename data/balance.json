@@ -1,5 +1,5 @@
 {
-  "version": "0.59",
+  "version": "0.60",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -10,7 +10,7 @@
     "maint_rate": 0.05,
     "tip_base_chance": 0.02,
     "tip_rate": 1.0,
-    "fuel_every_laps": 3,
+    "fuel_every_laps": 1,
     "unload_zero_at": 0.8,
     "power_on_unload": 1
   },
@@ -86,7 +86,7 @@
     "wraps": []
   },
   "minigame": {
-    "load": { "w": 6, "h": 4, "pieces": [5, 7], "limit_seconds": 45, "cooldown_minutes": 20, "laps": 3,
+    "load": { "w": 6, "h": 4, "pieces": [5, 7], "limit_seconds": 45, "cooldown_minutes": 20, "laps": 1,
       "tiers": [ { "score": 1.0, "bonus": 0.2 }, { "score": 0.8, "bonus": 0.1 } ] },
     "route": { "w": 7, "h": 5, "points": 6, "tiers": [ { "within": 1.0, "mult": 1.5 }, { "within": 1.2, "mult": 1.25 } ] },
     "scratch": { "cards": 3, "prizes": [
@@ -106,9 +106,9 @@
     "dealer": { "premium_spares": 1, "premium_drop_to": 17 }
   },
   "routes": {
-    "town": { "price_mult": 1.0, "road_mult": 1.0, "stops_mult": 1.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
-    "city": { "price_mult": 1.2, "road_mult": 0.4, "stops_mult": 2.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
-    "downtown": { "price_mult": 1.5, "road_mult": 0.4, "stops_mult": 2.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
+    "town": { "price_mult": 1.0, "road_mult": 3.0, "stops_mult": 3.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
+    "city": { "price_mult": 1.2, "road_mult": 1.2, "stops_mult": 6.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
+    "downtown": { "price_mult": 1.5, "road_mult": 1.2, "stops_mult": 6.0, "boxes_per_stop": 1, "stop_time_mult": 1.0 },
     "long": { "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "unlock_star": 10,
       "incidents": { "flat": { "chance": 0.3, "seconds": 120 }, "drowsy": { "chance": 0.3, "seconds": 80 } } }
   },

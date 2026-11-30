@@ -8,12 +8,12 @@ const Quest = preload("res://scripts/core/quest.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 
-## 진짜 숫자에서 주간 목표 보상 돈만 0 (돈 합을 배송 이벤트로만 맞추려고)
+## 진짜 숫자에서 주간 목표 보상 돈만 0 (돈 합을 배송 이벤트로만 맞추려고) + C46 전 짧은 바퀴 (주유 3바퀴마다를 그대로 보려고, short_lap)
 var b: Balance = _balance()
 
 
 func _balance() -> Balance:
-	var d := real_balance_dict()
+	var d := short_lap(real_balance_dict())
 	d["weekly"]["reward_hours"] = 0
 	var bal: Balance = Balance.from_dict(d)
 	assert(bal.is_ok(), ", ".join(bal.errors))
@@ -37,7 +37,7 @@ func _rng(seed_value: int) -> RandomNumberGenerator:
 ## +0 개인 기사: 단가 2500 → 기름값 500, 정비비 125, 예전 1건 돈 1875, 이제 들어오는 돈 2375 (손 계산. 세금 0%)
 func test_parcel_money_by_hand() -> void:
 	var s := _game()
-	check_eq(b.fuel_every_laps, 3, "json trip.fuel_every_laps [초안 3]")
+	check_eq([b.fuel_every_laps, Balance.load_file().fuel_every_laps], [3, 1], "시험 json 3바퀴, 진짜 json trip.fuel_every_laps 1 (v11 C46 한 바퀴 3배 → 예전 3바퀴와 같은 분)")
 	check_eq(Trip.parcel_pay(b, s, 0), 1875, "예전 1건 돈 그대로 (시간당 수입이 쓰는 값)")
 	check_eq(Trip._fuel(b, s, 0, 1.0), 500, "1건 기름값 = 2500 × 20%")
 	var rng := _rng(1)
