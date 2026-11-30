@@ -122,7 +122,8 @@ const ROAD_MAPS := {
 		"sky": Color(0.50, 0.72, 0.92), "far_shape": "peaks", "far": [Color(0.36, 0.56, 0.44), 26.0, 3],
 		## U14b [초안] lap = 1배로 한 바퀴 달리는 동안 흐르는 땅 길이 (구간 길이 = lap ÷ (서는 곳 + 1), Road.leg_length). 시골 105 = 서는 곳 20곳이면 구간 5
 		## (지평선까지 13.9라 다음·다다음 집이 미리 보임). 주택가·고속도로는 1배 땅 빠르기가 시골과 같게 (한 바퀴 달리는 초가 0.4배·5배)
-		"lap": 105.0,
+		## v11 U92 C46 한 바퀴 3배 (길·서는 곳 × 3): 시골 105 → 315, 주택가·도시 42 → 126 (구간 길이·땅 빠르기는 그대로, 한 바퀴에 시골 세 마을이 다 지나감). 장거리는 그대로
+		"lap": 315.0,
 		"grass": [Color(0.47, 0.60, 0.25), Color(0.42, 0.555, 0.215)], "guardrail": false, "stop": "house",   # U14: 줄무늬 차이를 견본 영상 오른쪽만큼 (약 0.05)
 		"road": [Color(0.44, 0.38, 0.45), Color(0.41, 0.35, 0.42)], "rumble": [Color(0.95, 0.93, 0.88), Color(0.95, 0.93, 0.88)],
 		"house": [Color(0.90, 0.82, 0.66), Color(0.86, 0.64, 0.52)], "roof": Color(0.80, 0.38, 0.22),
@@ -150,7 +151,7 @@ const ROAD_MAPS := {
 			"wall": ["res://art/style/wall_stone.png"], "bush": ["res://art/style/bush_flower.png"] },
 	},
 	"city": {   # 주택가: 집이 촘촘
-		"sky": Color(0.62, 0.74, 0.88), "far_shape": "blocks", "far": [Color(0.52, 0.56, 0.64), 14.0, 9], "lap": 42.0,
+		"sky": Color(0.62, 0.74, 0.88), "far_shape": "blocks", "far": [Color(0.52, 0.56, 0.64), 14.0, 9], "lap": 126.0,   # v11 U92 × 3
 		"grass": [Color(0.62, 0.62, 0.60), Color(0.57, 0.57, 0.55)], "guardrail": false, "stop": "house",
 		"house": [Color(0.92, 0.86, 0.72), Color(0.70, 0.80, 0.88), Color(0.88, 0.70, 0.62), Color(0.80, 0.84, 0.70)],
 		"roof": Color(0.40, 0.30, 0.34), "tree": [Color(0.26, 0.48, 0.28)],
