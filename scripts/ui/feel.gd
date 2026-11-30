@@ -778,17 +778,26 @@ const SIDE_VILLAGES := [
 	["SIDE_VILLAGE_C1", "c1", "c1_mountain", "c1_far", "c1_mid", "", "c1_sky", "c1_road"],     # U26 해안도로 (장거리 의뢰 coast, 그림 지시 11)
 	["SIDE_VILLAGE_X1", "x1", "x1_mountain", "x1_far", "x1_mid", "", "x1_sky", "x1_road"],     # U26 사막 (desert)
 	["SIDE_VILLAGE_N1", "n1", "n1_mountain", "n1_far", "n1_mid", "", "n1_sky", "n1_road"],     # U26 설산 고개 (snow)
+	# v11 U91 새 마을 (A13·A13b, 집 줄 5장 + 이음 <앞글자>_join_row + 앞 층 2장). 하늘·먼 층·바탕·길은 그 노선 첫 마을 (s1·d1) 것을 같이 씀
+	["SIDE_VILLAGE_S2", "s2", "s1_mountain", "s1_far", "s1_mid", "", "s1_sky", "s1_road"],     # 9 언덕 주택가
+	["SIDE_VILLAGE_S3", "s3", "s1_mountain", "s1_far", "s1_mid", "", "s1_sky", "s1_road"],     # 10 학교 앞 골목 (큰 학교 A13c는 나중에 같은 이름으로)
+	["SIDE_VILLAGE_S4", "s4", "s1_mountain", "s1_far", "s1_mid", "", "s1_sky", "s1_road"],     # 11 단풍길 주택가
+	["SIDE_VILLAGE_D2", "d2", "d1_mountain", "d1_far", "d1_mid", "d1", "d1_sky", "d1_road"],   # 12 시장 거리 (전환 바탕은 d1과 같음: 주택가식 사이 구간 sgap 앞뒤에서만)
+	["SIDE_VILLAGE_D3", "d3", "d1_mountain", "d1_far", "d1_mid", "d1", "d1_sky", "d1_road"],   # 13 역 앞 광장
+	["SIDE_VILLAGE_D4", "d4", "d1_mountain", "d1_far", "d1_mid", "d1", "d1_sky", "d1_road"],   # 14 오피스 거리
+	["SIDE_VILLAGE_D5", "d5", "d1_mountain", "d1_far", "d1_mid", "d1", "d1_sky", "d1_road"],   # 15 항구 창고 거리
 ]
 ## U16 동네마다 물류센터·주유소 조각 그림 (지금 지나는 동네 것. 그 그림 파일이 없거나 여기 없는 동네는 노선 것 → 시골 것)
 const SIDE_VILLAGE_ART := { "d1": { "depot": "d_depot_row", "gas": "d_gas_row" } }
 ## U15 노선 (Trip.route_id) → 옆 화면 [지시서 v11 U15, 그림 약속]: villages = 차례로 되풀이하는 마을 (SIDE_VILLAGES 번호), rows = 마을 집 줄 조각 수,
 ## gap = 사이 구간 앞글자 (<gap>_row_1~gap_rows, 앞쪽 <gap>_front_1), gap_mid = 사이 구간 바탕, depot·gas = 물류센터·주유소 조각 (그림 파일이 없으면 시골 것 SIDE_DEPOT·SIDE_GAS),
-## stop = 서는 곳 조각 수 (> 0이면 집 줄 <앞글자>_row_*는 문 없음, 서는 곳마다 <앞글자>_stop_1~stop 조각을 놓아 그 문에만 섬)
+## stop = 서는 곳 조각 수 (> 0이면 집 줄 <앞글자>_row_*는 문 없음, 서는 곳마다 <앞글자>_stop_1~stop 조각을 놓아 그 문에만 섬).
+## v11 U91 다음 마을에 이음 그림 <앞글자>_join_row가 있으면 그 앞 사이 구간은 그 그림 (바탕 = 그 마을 바탕, 전환 바탕 없음). 없으면 gap 조각 (첫 마을로 돌아올 때)
 const SIDE_ROUTE_VILLAGES := {
 	"town": { "villages": [0, 1, 2], "rows": 5, "gap": "gap", "gap_rows": 3, "gap_mid": "v1_mid", "depot": "depot_row", "gas": "gas_row", "stop": 0 },
-	"city": { "villages": [3], "rows": 5, "gap": "sgap", "gap_rows": 2, "gap_mid": "s1_mid", "depot": "s_depot_row", "gas": "s_gas_row", "stop": 0 },   # U20: 2장 주택가만
+	"city": { "villages": [3, 9, 10, 11], "rows": 5, "gap": "sgap", "gap_rows": 2, "gap_mid": "s1_mid", "depot": "s_depot_row", "gas": "s_gas_row", "stop": 0 },   # U20: 2장 주택가만
 	# U20: 3장 도시만 (사이 구간은 주택가 것을 빌림 → 바탕 sgap_mid_to_d1·from_d1). 도시 사이 구간 그림이 생기면 gap만 바꿈
-	"downtown": { "villages": [5], "rows": 5, "gap": "sgap", "gap_rows": 2, "gap_mid": "d1_mid", "depot": "d_depot_row", "gas": "d_gas_row", "stop": 0 },
+	"downtown": { "villages": [5, 12, 13, 14, 15], "rows": 5, "gap": "sgap", "gap_rows": 2, "gap_mid": "d1_mid", "depot": "d_depot_row", "gas": "d_gas_row", "stop": 0 },
 	"long": { "villages": [4], "rows": 4, "gap": "hgap", "gap_rows": 2, "gap_mid": "h1_mid", "depot": "h_depot_row", "gas": "h_gas_row", "stop": 2 },
 	# U26 장거리 의뢰 지역 (LongJob.job_id → SIDE_LONG_JOBS). 길 숫자는 고속도로 것 (road), 사이 구간·물류센터·주유소도 고속도로 것을 빌림
 	"coast": { "villages": [6], "rows": 4, "gap": "hgap", "gap_rows": 2, "gap_mid": "c1_mid", "depot": "h_depot_row", "gas": "h_gas_row", "stop": 2, "road": "long" },
