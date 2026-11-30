@@ -52,6 +52,8 @@
 ##   (형식 24) v11 C17 장거리 의뢰 지역: long_offer (울리는 의뢰 id), long_job (진행 중 의뢰 id), long_mult (그 배수). 글자·숫자가 아니면 깨진 저장.
 ##            모르는 id는 "" (울리는 중이면 목록 첫 의뢰로 받게 됨), 배수는 1 이상. 형식 23까지 진행 중이던 의뢰는 옛 long_job.income_mult로 (id "")
 ##   (형식 25) v11 C19 지도: view_map (보는 동네 id, "" = 돈 버는 동네), map_opened (true/false). 틀린 모양이면 깨진 저장, 안 연 동네·모르는 id는 ""
+##   (형식 33) v11 C49 trucks[].boost_legs (이번 바퀴 구간마다 오버부스트 [0/1, …], Balance.MAX_BOOST_LEGS개까지). 0·1 목록이 아니면 깨진 저장.
+##            형식 32까지는 boost_lap이 true면 모든 구간 걸림 (그 바퀴는 예전처럼 끝까지), 아니면 없음
 ##   (형식 32) v11 C38 trucks[].top_star (엔진이 닿은 최고 단계, 구간 덤용). 숫자가 아니면 깨진 저장, 지금 단계보다 낮거나 없으면(형식 31까지) 지금 단계, max_star 위는 자름
 ##   (형식 31) v11 C35 rank_best (지금 장에서 가장 높이 오른 순위, −1 = 모름). 숫자가 아니면 깨진 저장, 0·음수·라이벌 수 + 1보다 크면 −1, 형식 30까지는 −1
 ##             (→ 다음 Company.check_rank_up이 지금 순위로 적음: 옛 저장이 지나온 순위 보상을 한꺼번에 받지 않게)
@@ -106,7 +108,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 32  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 33  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -124,7 +126,7 @@ const FORMAT_VERSION := 32  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 28: 할 일 기록 tickets_used (v11 C24)
                             ## 29: 트럭마다 보이는 동네 trucks[].view_map (v11 C25)
                             ## 30: 내 회사 로고 logo (v11 C31) / 31: 순위 보상 rank_best (v11 C35)
-                            ## 32: 트럭 top_star (엔진 구간 보너스, v11 C38)
+                            ## 32: 트럭 top_star (엔진 구간 보너스, v11 C38) / 33: 트럭 boost_legs (오버부스트 구간마다, v11 C49)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -184,6 +186,7 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 			"lap_clock": t.lap_clock,
 			"lap_delivered": t.lap_delivered,
 			"boost_lap": t.boost_lap,
+			"boost_legs": Array(t.boost_legs),
 			"lap_cargo": t.lap_cargo,
 			"lap_route": t.lap_route,
 			"wrap": t.wrap,
@@ -282,6 +285,15 @@ static func from_dict(d, b: Balance) -> Dictionary:
 		if typeof(boost) != TYPE_BOOL:
 			return _broken("trucks[%d].boost_lap 이 true/false가 아님: %s" % [k, boost])
 		t.boost_lap = boost
+		var legs = td.get("boost_legs", null)   # 형식 33 (v11 C49)
+		if legs == null:
+			if boost:
+				t.boost_legs.resize(Balance.MAX_BOOST_LEGS)
+				t.boost_legs.fill(1)
+		elif typeof(legs) != TYPE_ARRAY or legs.size() > Balance.MAX_BOOST_LEGS or not legs.all(func(x): return _is_finite_number(x) and (x == 0 or x == 1)):
+			return _broken("trucks[%d].boost_legs 가 0·1 목록 (%d개까지)이 아님: %s" % [k, Balance.MAX_BOOST_LEGS, legs])
+		else:
+			t.boost_legs = PackedByteArray(legs.map(func(x): return int(x)))
 		var lap_cargo = td.get("lap_cargo", 0)   # 형식 5까지는 없음 → 다음 진행 때 굴림
 		if not _is_finite_number(lap_cargo):
 			return _broken("trucks[%d].lap_cargo 가 숫자가 아님: %s" % [k, lap_cargo])

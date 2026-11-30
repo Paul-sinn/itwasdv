@@ -169,9 +169,11 @@ var premium_drop_to: int                ## 고급 스페어를 쓰고 퍼지면 
 ## 노선 id → { "price_mult": 단가 ×, "road_mult": 도로 길이 ×, "stops_mult": 한 바퀴 싣는 수(건수)·싣는 시간 × } (모두 > 0)
 ##   + v9b "boxes_per_stop": 한 곳에서 내리는 상자 수 (서는 곳 = 건수 ÷ 이것, 올림. json에 없으면 1),
 ##     "stop_time_mult": 한 곳 정차 시간 × (없으면 1.0). 장거리 5개·2배 → 멈춰 있는 시간 합 = 시내의 40%
+##   + v11 C49 "boost_legs": 오버부스트를 굴리는 구간 수 (한 바퀴 길을 같게 나눔, 1 이상 정수. 없으면 1 = 바퀴마다 한 번)
 ## json에 있을 때만 (v7b): "xp_per_parcel" 내 트럭 배송 1건 경험치 (없으면 동네·시내 규칙), "unlock_star" 그 트럭이 이 단계부터 (없으면 0)
 ## v9c "incidents": 돌발 상황 id → { "chance": 바퀴 출발 때 걸릴 확률 0~1, "seconds": 늦어지는 초 ≥ 0 } (json 순서. 없으면 {} = 없음)
 var routes: Dictionary = {}
+const MAX_BOOST_LEGS := 12   ## v11 C49 구간 수 위 끝 (저장 boost_legs 길이도 이것까지)
 
 ## 물류센터 업그레이드 (v8a: upgrade.gd). id → { "per_level": float, "prices": PackedInt64Array (길이 = 최고 레벨) }. 묶음이 없으면 {} (꺼짐)
 var depot_upgrades: Dictionary = {}
@@ -407,7 +409,8 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	for id in ROUTE_IDS:
 		var r: Dictionary = d["routes"][id]
 		b.routes[id] = { "price_mult": float(r.get("price_mult", 1.0)), "road_mult": float(r["road_mult"]), "stops_mult": float(r["stops_mult"]),
-				"boxes_per_stop": int(r.get("boxes_per_stop", 1)), "stop_time_mult": float(r.get("stop_time_mult", 1.0)), "incidents": {} }
+				"boxes_per_stop": int(r.get("boxes_per_stop", 1)), "stop_time_mult": float(r.get("stop_time_mult", 1.0)), "incidents": {},
+				"boost_legs": int(r.get("boost_legs", 1)) }
 		for k in r.get("incidents", {}):
 			b.routes[id]["incidents"][k] = { "chance": float(r["incidents"][k]["chance"]), "seconds": float(r["incidents"][k]["seconds"]) }
 		for k in ["xp_per_parcel", "unlock_star"]:
@@ -589,6 +592,8 @@ static func validate(d: Dictionary) -> PackedStringArray:
 			_check_number(d["routes"][id], "routes." + id, "boxes_per_stop", errs, "1 이상의 정수여야 함", func(x): return x >= 1.0 and x == floorf(x))
 		if d["routes"][id].has("stop_time_mult"):
 			_check_number(d["routes"][id], "routes." + id, "stop_time_mult", errs, "0보다 커야 함", func(x): return x > 0.0)
+		if d["routes"][id].has("boost_legs"):   # v11 C49
+			_check_number(d["routes"][id], "routes." + id, "boost_legs", errs, "1~%d 정수여야 함" % MAX_BOOST_LEGS, func(x): return x >= 1.0 and x <= MAX_BOOST_LEGS and x == floorf(x))
 		var incidents = d["routes"][id].get("incidents", {})
 		if typeof(incidents) != TYPE_DICTIONARY:
 			errs.append("routes.%s.incidents 가 { } 묶음이 아님" % id)

@@ -59,6 +59,7 @@ func _sample_state() -> GameState:
 	t.fail_count = 77
 	t.destroy_count = 3
 	t.boost_lap = true
+	t.boost_legs = PackedByteArray([1, 0, 1])   # v11 C49
 	t.lap_cargo = 22
 	var box := t.part("cargo_box")
 	box["grade"] = 2
@@ -117,7 +118,7 @@ func test_write_then_read_same() -> void:
 	check_eq([t.star, t.lap_clock, t.lap_delivered], [22, 37.25, 3], "트럭 0 단계·바퀴")
 	check_eq([t.success_count, t.fail_count, t.destroy_count], [40, 77, 3], "트럭 0 통계")
 	check_eq([got.truck(1).star, got.truck(1).lap_clock], [5, 0.1], "트럭 1")
-	check_eq(t.boost_lap, true, "오버부스트 바퀴")
+	check_eq([t.boost_lap, t.boost_legs], [true, PackedByteArray([1, 0, 1])], "오버부스트 지금 구간·구간마다 (v11 C49)")
 	check_eq([t.lap_cargo, got.truck(1).lap_cargo], [22, 0], "지금 바퀴 건수 (트럭 1은 아직 안 굴림)")
 	check_eq(t.settings, s.truck(0).settings, "세팅 (pending 포함)")
 	check_eq(t.part("cargo_box")["pending"], { "grade": 3, "lines": [{ "option": "cargo", "grade": 3 }, { "option": "cargo", "grade": 2 }, { "option": "fuel_cut", "grade": 3 }],
@@ -144,8 +145,8 @@ func test_format_14_dict() -> void:
 			"저장 칸 (active_bonus·visitor_today는 저장 안 함, coupons 지움, v9: 명장 요일·visitor_next 지움, v11 C15: 장거리 의뢰 5칸, v11 C18: 보관함 8칸, v11 C19: 지도 2칸, v11 C20: 할 일 기록 3칸, v11 C24: tickets_used, v11 C31: logo)")
 	var tk: Array = d["trucks"][0].keys()
 	tk.sort()
-	check_eq(tk, ["boost_lap", "destroy_count", "fail_count", "lap_cargo", "lap_clock", "lap_delivered", "lap_route", "settings", "star",
-			"stickers", "success_count", "top_star", "view_map", "wrap"], "트럭 칸 (v11 C15: 노선 스위치 route 지움, C25: view_map, C38: top_star)")
+	check_eq(tk, ["boost_lap", "boost_legs", "destroy_count", "fail_count", "lap_cargo", "lap_clock", "lap_delivered", "lap_route", "settings", "star",
+			"stickers", "success_count", "top_star", "view_map", "wrap"], "트럭 칸 (v11 C15: 노선 스위치 route 지움, C25: view_map, C38: top_star, C49: boost_legs)")
 
 
 ## v9 C3: 저장에 지금 퀘스트 id → 퀘스트 순서가 바뀐 json으로 읽어도 그 퀘스트부터 (번호가 안 밀림).
@@ -384,6 +385,9 @@ func test_settings_clamped() -> void:
 	# 모양이 틀리면 깨진 저장
 	var bad_cases := [
 		["boost_lap", "yes"],
+		["boost_legs", [1, 2]],
+		["boost_legs", "123"],
+		["boost_legs", range(13).map(func(_x): return 1)],
 		["settings", "전부 전설"],
 		["settings", { "cargo_box": 3 }],
 		["settings", { "cargo_box": { "grade": "높음", "lines": [] } }],
@@ -672,3 +676,18 @@ func test_save30_logo() -> void:
 		var db := d.duplicate(true)
 		db["logo"] = bad
 		check_eq(Save.from_dict(db, b)["status"], Save.Status.BROKEN, "logo = %s 를 못 걸러냄" % [bad])
+
+
+## v11 C49 형식 32까지: boost_legs 없음 → boost_lap이 true면 구간 전부 걸림 (그 바퀴는 예전처럼 끝까지), false면 없음
+func test_format_32_boost_legs() -> void:
+	for on in [true, false]:
+		var s := _sample_state()
+		s.truck(0).boost_lap = on
+		var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
+		d["version"] = 32.0
+		d["trucks"][0].erase("boost_legs")
+		var r := Save.from_dict(d, b)
+		check_eq(r["status"], Save.Status.OK, "형식 32 읽기 (%s)" % r["error"])
+		var t: TruckState = (r["state"] as GameState).truck(0)
+		check_eq([t.boost_lap, t.boost_legs.size(), t.boost_legs.count(1)], [on, Balance.MAX_BOOST_LEGS if on else 0, Balance.MAX_BOOST_LEGS if on else 0],
+				"boost_lap %s → 구간 %s" % [on, "전부 걸림" if on else "없음"])

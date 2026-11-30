@@ -64,8 +64,8 @@ func test_json_long() -> void:
 	check(not lr.has("price_mult") or lr["price_mult"] == 1.0, "장거리 price_mult 칸 없음 (읽으면 1)")
 	lr.erase("price_mult")
 	lr.erase("incidents")   # v9c 돌발 상황: test_v9c.gd
-	check_eq(lr, { "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "unlock_star": 10 },
-			"장거리 (v9b): 도로 ×5, 건수 ×2 (시내와 같음), 한 곳 상자 5개, 정차 2배, +10 (v11 C15: 경험치 칸 없음)")
+	check_eq(lr, { "road_mult": 5.0, "stops_mult": 2.0, "boxes_per_stop": 5, "stop_time_mult": 2.0, "unlock_star": 10, "boost_legs": 1 },
+			"장거리 (v9b): 도로 ×5, 건수 ×2 (시내와 같음), 한 곳 상자 5개, 정차 2배, +10 (v11 C15: 경험치 칸 없음), 오버부스트 구간 칸 없음 = 1 (v11 C49)")
 	check_eq([Setting.unlock_stage(b, "turbo"), Setting.unlock_star(b, "turbo")], [GameState.AGENCY, 10], "터보 = 대리점 + +10")
 	check_eq(b.setting_parts["turbo"]["options"], PackedStringArray(["speed", "fuel_cut", "fare_all", "city_fare", "downtown_fare", "junk_ride",
 			"junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "nitro_fare"]), "터보 옵션 (v11 C13: 전체 운임·도시 운임·니트로)")

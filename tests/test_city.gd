@@ -57,10 +57,10 @@ func _lap(power: int, route: String, u: float = 0.0) -> float:
 func test_json_routes() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
 	var real: Balance = Balance.load_file()
-	check_eq([real.routes["town"], real.routes["city"], real.routes["downtown"]], [{ "price_mult": 1.0, "road_mult": 3.0, "stops_mult": 3.0, "boxes_per_stop": 1, "stop_time_mult": 1.0, "incidents": {} },
-			{ "price_mult": 1.2, "road_mult": 1.2, "stops_mult": 6.0, "boxes_per_stop": 1, "stop_time_mult": 1.0, "incidents": {} },
-			{ "price_mult": 1.5, "road_mult": 1.2, "stops_mult": 6.0, "boxes_per_stop": 1, "stop_time_mult": 1.0, "incidents": {} }],
-			"진짜 json: 동네 단가 1·도로 3·집 수 3, 주택가 1.2·1.2·6, 도시 1.5·1.2·6 (v11 C46 한 바퀴 3배, 그 전 도로·집 수 1·1 / 0.4·2), 한 곳 1건·정차 1배 (v9b). 장거리는 test_long.gd")
+	check_eq([real.routes["town"], real.routes["city"], real.routes["downtown"]], [{ "price_mult": 1.0, "road_mult": 3.0, "stops_mult": 3.0, "boxes_per_stop": 1, "stop_time_mult": 1.0, "incidents": {}, "boost_legs": 3 },
+			{ "price_mult": 1.2, "road_mult": 1.2, "stops_mult": 6.0, "boxes_per_stop": 1, "stop_time_mult": 1.0, "incidents": {}, "boost_legs": 1 },
+			{ "price_mult": 1.5, "road_mult": 1.2, "stops_mult": 6.0, "boxes_per_stop": 1, "stop_time_mult": 1.0, "incidents": {}, "boost_legs": 1 }],
+			"진짜 json: 동네 단가 1·도로 3·집 수 3, 주택가 1.2·1.2·6, 도시 1.5·1.2·6 (v11 C46 한 바퀴 3배, 그 전 도로·집 수 1·1 / 0.4·2), 한 곳 1건·정차 1배 (v9b), 오버부스트 구간 시골 3·주택가·도시 1 (v11 C49). 장거리는 test_long.gd")
 	check_eq([b.routes["town"]["road_mult"], b.routes["city"]["stops_mult"]], [1.0, 2.0], "손 계산 json (hand_calc → short_lap) = C46 전 숫자")
 	for c in [
 		[func(d): d.erase("routes"), "\"routes\" 묶음이 없음"],
