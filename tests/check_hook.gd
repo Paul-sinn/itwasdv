@@ -216,7 +216,8 @@ func _unlock() -> void:
 	s.fuel_debt = 0
 	s.fuel_laps = 0
 	await _frames(2)
-	var hide_fuel: bool = Trip.laps_to_fuel(b, s) != 1 and not town._fuel_label.is_visible_in_tree()
+	# v11 C46 json 주유 1바퀴마다 = 모든 바퀴가 주유 바퀴 → 숨길 바퀴가 없음 (그때는 건너뜀)
+	var hide_fuel: bool = b.fuel_every_laps == 1 or (Trip.laps_to_fuel(b, s) != 1 and not town._fuel_label.is_visible_in_tree())
 	s.fuel_laps = b.fuel_every_laps - 1
 	await _frames(2)
 	var show_lap: bool = Trip.laps_to_fuel(b, s) == 1 and town._fuel_label.is_visible_in_tree() and town._fuel_label.text.contains(Fmt.money(5000))

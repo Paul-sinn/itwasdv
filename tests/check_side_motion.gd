@@ -113,7 +113,7 @@ func _helper_view() -> void:
 	m._on_helper_buy_pressed()
 	m._process(DT)
 	m._pick_vehicle(1)
-	_step(25.0)   # 보조 트럭 첫 짐 싣기 (주택가 20초)를 지나 달리기 시작
+	_step(b.load_seconds * b.routes["city"]["stops_mult"] + 5.0)   # 보조 트럭 (+0) 첫 짐 싣기 (주택가 = 싣기 × 집 수 배, v11 C46 60초)를 지나 달리기 시작
 	var fr := _step(30.0)
 	var halts := 0      # 달리던 땅이 멈춘 프레임 묶음 수 (짐 싣기 빼고)
 	var moving := false

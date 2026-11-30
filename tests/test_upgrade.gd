@@ -24,7 +24,7 @@ const EVEN := { "zone": 4, "sort": 4, "box": 5 }
 
 
 func _v8a_effects() -> Balance:
-	var d := real_balance_dict()
+	var d := short_lap(real_balance_dict())   # v11 C46 전 짧은 바퀴 (20집·시내 40집 손 계산)
 	d["depot_upgrades"]["zone"]["per_level"] = 0.01
 	d["depot_upgrades"]["sort"]["per_level"] = 0.03
 	d["depot_upgrades"]["box"]["per_level"] = 0.4
@@ -35,7 +35,7 @@ func _v8a_effects() -> Balance:
 
 ## 묶음을 지우면 업그레이드 퀘스트(v11 C20 upgrade_3)도 같이 지움 (못 끝내는 퀘스트는 json 오류: test_v9.gd)
 func _off_balance() -> Balance:
-	var d := real_balance_dict()
+	var d := short_lap(real_balance_dict())
 	d.erase("depot_upgrades")
 	d["quests"] = d["quests"].filter(func(q): return not q["kind"] in ["upgrades", "upgrades_bought"])
 	return Balance.from_dict(d)

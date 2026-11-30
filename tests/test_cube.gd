@@ -215,7 +215,7 @@ func test_effects() -> void:
 	check_near(Trip.hourly_income(b, nn, 0) / Trip.hourly_income(b, nb, 0), 1.0 + ob * b.setting_options["nitro_fare"]["values"][4], 1e-3, "니트로 평균")
 	nn.truck(0).boost_lap = true
 	nn.truck(0).lap_cargo = 40
-	var ev := Trip.advance(nn, b, 0, 30.0, rng).filter(func(e): return e["type"] == "parcel")
+	var ev := Trip.advance(nn, b, 0, 60.0, rng).filter(func(e): return e["type"] == "parcel")   # v11 C46 싣기가 3배라 30초로는 배송 전
 	check(ev.size() > 0 and ev.all(func(e): return e["gross"] == Trip._pay(b, nn, 0, 1.0 + b.setting_options["nitro_fare"]["values"][4])), "오버부스트 바퀴 배송 = × 2")
 	# 풀부스트: 오버부스트 바퀴 운전 속도 2 → 3배
 	_put(nb, "ecu", 4, [_l("overboost", 4), _l("full_boost", 4)])

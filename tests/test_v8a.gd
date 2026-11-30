@@ -279,7 +279,7 @@ func test_flow_and_old_progress() -> void:
 	var s := GameState.new_game()
 	Achievement.check(s, b)
 	check_eq(_events(s, "achievement").size(), 0, "새 게임: 업적 없음")
-	Trip.advance(s, b, 0, 30.0, _rng(1))
+	Trip.advance(s, b, 0, 40.0, _rng(1))   # v11 C46 첫 배송 = 싣기 30 + 360 ÷ 61 + 정차 0.5 ≈ 36.4초
 	s.take_events()
 	Achievement.check(s, b)
 	check_eq(_events(s, "achievement").map(func(e): return e["id"]), ["first_parcel"], "첫 배송 뒤 check → first_parcel")

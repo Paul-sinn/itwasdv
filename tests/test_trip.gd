@@ -150,6 +150,40 @@ func test_power_on_unload() -> void:
 	check_eq([bnone.is_ok(), bnone.power_on_unload], [true, 0.0], "칸이 없으면 0 = 옛 규칙")
 
 
+## v11 C46 한 바퀴 3배 (진짜 json: 시골·주택가·도시 길·집 수 × 3): C46 전 짧은 바퀴 json (short_lap) 과 비교해
+## 한 바퀴 초·실은 건수는 딱 3배, 시간당 (번 돈·내 돈)·꺼 둔 동안 돈은 1원 안 (세 노선 × 단계 × 능력치·업그레이드, 보조 트럭도)
+func test_lap_x3_same_hourly() -> void:
+	var bl: Balance = Balance.from_dict(no_box(real_balance_dict()))
+	var bs: Balance = Balance.from_dict(short_lap(no_box(real_balance_dict())))
+	for stage in [0, GameState.AGENCY, 2]:
+		for star in [0, 10, 20, 25]:
+			for extra in [false, true]:
+				var s := _c46_game(stage, star, extra)
+				for i in 2:
+					var what := "%s +%d %s트럭 %d" % [Trip.route_id(s, i, bl), star, "능력치·업그레이드 " if extra else "", i]
+					check_near(Trip.avg_lap_seconds(bl, s, i), 3.0 * Trip.avg_lap_seconds(bs, s, i), 1e-9, what + ": 한 바퀴 3배")
+					check_near(Trip.cargo(bl, s, i), 3.0 * Trip.cargo(bs, s, i), 1e-9, what + ": 실은 건수 3배")
+					check_near(Trip.hourly_income(bl, s, i), Trip.hourly_income(bs, s, i), 1.0, what + ": 시간당 번 돈 1원 안")
+					check_near(Trip.hourly_net(bl, s, i), Trip.hourly_net(bs, s, i), 1.0, what + ": 시간당 내 돈 1원 안")
+				var off_l := Trip.apply_offline(_c46_game(stage, star, extra), bl, 8 * 3600.0)
+				var off_s := Trip.apply_offline(_c46_game(stage, star, extra), bs, 8 * 3600.0)
+				check(absi(off_l["money"] - off_s["money"]) <= 1, "%d장 +%d: 꺼 둔 동안 돈 1원 안 (%d / %d)" % [stage, star, off_l["money"], off_s["money"]])
+	note("+0 시골 한 바퀴 %.0f초 (전 %.0f), 시간당 %.0f원 (전 %.0f)" % [Trip.avg_lap_seconds(bl, _game(0), 0), Trip.avg_lap_seconds(bs, _game(0), 0),
+			Trip.hourly_income(bl, _game(0), 0), Trip.hourly_income(bs, _game(0), 0)])
+
+
+## C46 비교용: 장 stage, 내 트럭·보조 트럭 둘 다 단계 star, extra면 능력치 상하차 30·협상 10 + 물류센터 업그레이드
+func _c46_game(stage: int, star: int, extra: bool) -> GameState:
+	var s := _game(star)
+	s.company_stage = stage
+	s.trucks.append(TruckState.new())
+	s.truck(1).star = star
+	if extra:
+		s.abilities = { "unload": 30, "nego": 10 }
+		s.depot_upgrades = { "zone": 2, "sort": 2, "box": 3 }
+	return s
+
+
 func _with_unload(s: GameState, points: int) -> GameState:
 	s.abilities["unload"] = points
 	return s

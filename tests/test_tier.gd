@@ -61,8 +61,8 @@ func test_real_json() -> void:
 	var d := real_balance_dict()
 	d["engine"].erase("tiers")
 	var none: Balance = Balance.from_dict(d)
-	check_eq([Trip.cargo(b, s, 0) - Trip.cargo(none, s, 0), Tier.list(none), Tier.value(none, t, "cargo"), Tier.next_star(none, t)], [4.0, [], 0.0, -1],
-			"진짜 json 적재 +4건 (동네), 칸이 없으면 구간 없음")
+	check_eq([Trip.cargo(b, s, 0) - Trip.cargo(none, s, 0), Tier.list(none), Tier.value(none, t, "cargo"), Tier.next_star(none, t)], [12.0, [], 0.0, -1],
+			"진짜 json 적재 +4건 × 동네 집 수 3배 (v11 C46) = +12, 칸이 없으면 구간 없음")
 	s.money = 1 << 40
 	s.spares = 5
 	s.take_events()
@@ -95,7 +95,7 @@ func test_effects() -> void:
 	var s := _game(4)
 	check_eq(Trip.cargo(bt, s, 0), Trip.cargo(b0, s, 0), "+4: 적재 그대로")
 	s.truck(0).star = 5
-	check_eq(Trip.cargo(bt, s, 0) - Trip.cargo(b0, s, 0), 1.0, "+5: 적재 +1건 (동네 노선 배수 1)")
+	check_eq(Trip.cargo(bt, s, 0) - Trip.cargo(b0, s, 0), 3.0, "+5: 적재 +1건 × 동네 노선 배수 3 (v11 C46)")
 	check(Trip.hourly_income(bt, s, 0) > Trip.hourly_income(b0, s, 0), "+5: 시간당 수입이 늘어남")
 	s.truck(0).star = 10
 	check_near(float(Trip._unit(bt, s, 0)) / Trip._unit(b0, s, 0), 1.1, 0.002, "+10: 단가 × 1.1")
