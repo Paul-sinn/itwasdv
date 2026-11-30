@@ -136,9 +136,9 @@ func test_power_on_unload() -> void:
 	check_near(Trip.lap_seconds(b, s, 0), 100.0, 1e-9, "0이면 옛 규칙: +10 = 싣기 10 + 80 + 정차 10")
 	s.abilities["unload"] = 30
 	check_near(Trip.lap_seconds(bp, s, 0), 20.0 * 0.7 * 100.0 / 150.0 + 80.0, 1e-9, "+10 상하차 30%: 싣기·정차 × 0.7 × 100/150 + 달리기 80")
-	s.truck(0).boost_lap = true
+	set_boost(s.truck(0), true)
 	check_near(Trip.lap_seconds(bp, s, 0), 20.0 * 0.7 * 100.0 / 150.0 + 80.0 / Trip.boost_mult(bp, s.truck(0)), 1e-9, "오버부스트는 달리기만")
-	s.truck(0).boost_lap = false
+	set_boost(s.truck(0), false)
 	check_near(Trip.hourly_income_at(bp, s, 0, 11), Trip.hourly_income(bp, _with_unload(_game(11), 30), 0), 1e-9, "미리 보기 +11 = 진짜 +11 (싣기·정차도 +11 출력으로)")
 	check_eq(s.truck(0).star, 10, "미리 보기가 단계를 안 바꿈")
 	var bad := _pinned_dict()
@@ -558,6 +558,49 @@ func test_setting_engine_guard() -> void:
 	check(s.truck(0).success_count > 0, "1000번에 성공이 없음")
 
 
+## v11 C49 오버부스트 구간마다 (손 계산 json: 시골 3구간, +0 달리기 120초 = 구간마다 40초, 배수 2, 싣기 10초, 20집 × 0.5초).
+## [걸림, 안 걸림, 걸림] = 20 + 40 + 20초. 구간 경계 = 길 1/3·2/3 = 7번째·14번째 집 자리 (경계 집은 다음 구간)
+func test_overboost_legs() -> void:
+	check_eq([b.routes["town"]["boost_legs"], b.routes["city"]["boost_legs"], b.routes["downtown"]["boost_legs"], b.routes["long"]["boost_legs"]],
+			[3, 1, 1, 1], "구간 수: 시골 3, 주택가·도시 1, 장거리 칸 없음 = 1")
+	var s := _game(0)
+	var t := s.truck(0)
+	t.lap_cargo = 20
+	t.boost_legs = PackedByteArray([1, 0, 1])
+	check_near(Trip.lap_seconds(b, s, 0), 10.0 + 20.0 + 40.0 + 20.0 + 10.0, 1e-9, "한 바퀴 = 싣기 10 + 20 + 40 + 20 + 정차 10 = 100초")
+	check_eq([Trip.leg_count(b, s, 0), Trip.leg_start(b, s, 0, 0), Trip.leg_start(b, s, 0, 1), Trip.leg_start(b, s, 0, 2)], [3, 0.0, 7.0, 14.0],
+			"구간 자리 (서는 곳 단위 0~21) = 0·7·14")
+	check_eq([0, 1, 2, 3].map(func(j): return Trip.leg_boosted(s, 0, j)), [true, false, true, false], "구간 결과 (없는 구간은 안 걸림)")
+	var rng := _rng(5)
+	var ev := Trip.advance(s, b, 0, 32.9, rng)
+	check_eq([_count(ev, "parcel"), Trip.boost_leg(b, s, 0), t.boost_lap, Trip.speed_mult(b, s, 0)], [6, 0, true, 2.0],
+			"32.9초: 6집 (집 h = 10 + 20 × 3h/21 + 0.5h), 7번째 집 (33초 도착) 가는 중 = 첫 구간 걸림 ×2")
+	ev = Trip.advance(s, b, 0, 33.5 - 0.01 - t.lap_clock, rng)
+	check_eq([_count(ev, "parcel"), Trip.boost_leg(b, s, 0), t.boost_lap, Trip.speed_mult(b, s, 0), _count(ev, "boost_leg")], [0, 1, false, 1.0, 0],
+			"33.49초: 7번째 집 앞 (길 1/3 = 경계 집은 다음 구간) → 둘째 구간 (안 걸림, 알림 없음, ×1)")
+	ev = Trip.advance(s, b, 0, 0.02, rng)
+	check_eq(_count(ev, "parcel"), 1, "7번째 집 배송 = 10 + 20 + 3.5 = 33.5초")
+	ev = Trip.advance(s, b, 0, 76.5 - 0.01 - t.lap_clock, rng)
+	check_eq([t.lap_delivered, Trip.boost_leg(b, s, 0), _count(ev, "boost_leg")], [13, 1, 0], "76.49초: 13집 (13번째 = 10 + 20 + 40 × 18/21 + 6.5), 아직 둘째 구간")
+	ev = Trip.advance(s, b, 0, 0.02, rng)
+	check_eq([ev.filter(func(e): return e["type"] == "boost_leg"), Trip.boost_leg(b, s, 0), t.boost_lap, Trip.phase(b, s, 0)],
+			[[{ "type": "boost_leg", "leg": 2 }], 2, true, "stop"], "76.51초: 14번째 집 앞 (달리기 60초) = 셋째 구간 → 알림 boost_leg 2, 불꽃")
+	Trip.advance(s, b, 0, 100.0 - 0.01 - t.lap_clock, rng)
+	check_eq([t.lap_delivered, t.boost_lap], [20, true], "99.99초: 20집 다, 아직 셋째 구간")
+	ev = Trip.advance(s, b, 0, 0.02, rng)
+	check_eq([t.lap_delivered, t.boost_legs, t.boost_lap, _count(ev, "boost")], [0, PackedByteArray(), false, 0], "100초: 새 바퀴 (오버부스트 줄 없음 → 굴림 없음)")
+	# 평균은 구간 수와 상관없음 (구간마다 같은 확률): 시골 3구간 = 1구간 json
+	var d := _pinned_dict()
+	d["routes"]["town"]["boost_legs"] = 1
+	var b1: Balance = Balance.from_dict(d)
+	var sp := _game(10)
+	_put(sp.truck(0), "ecu", 4, ["overboost", "overboost", "overboost"])
+	check_eq([Trip.avg_lap_seconds(b1, sp, 0), Trip.hourly_income(b1, sp, 0)], [Trip.avg_lap_seconds(b, sp, 0), Trip.hourly_income(b, sp, 0)], "평균 한 바퀴·시간당 = 1구간과 같음")
+	var bad := _pinned_dict()
+	bad["routes"]["town"]["boost_legs"] = 0
+	check(" ".join(Balance.from_dict(bad).errors).contains("boost_legs"), "구간 0 막음")
+
+
 ## v4 C1 ⑨ / v6-bal B1 ③: 걸린 바퀴는 달리는 초가 절반(운전 속도 2배), 싣기·정차는 같음. 평균 한 바퀴 초가 식과 같음
 func test_setting_overboost_lap() -> void:
 	for star in [0, 10, 30]:
@@ -567,7 +610,7 @@ func test_setting_overboost_lap() -> void:
 		var plain_lap := 10.0 + drive + 20 * 0.5
 		var boost_lap := 10.0 + drive / 2.0 + 20 * 0.5
 		check_near(Trip.lap_seconds(b, _st(t), 0), plain_lap, 1e-9, "+%d 안 걸린 바퀴" % star)
-		t.boost_lap = true
+		set_boost(t, true)
 		check_near(Trip.lap_seconds(b, _st(t), 0), boost_lap, 1e-9, "+%d 걸린 바퀴" % star)
 		check_near(plain_lap - Trip.lap_seconds(b, _st(t), 0), drive / 2.0, 1e-9, "+%d 줄어든 초 = 달리는 초의 절반 (싣기 10초·정차 10초는 그대로)" % star)
 		var avg := plain_lap * 0.28 + boost_lap * 0.72
@@ -579,7 +622,7 @@ func test_setting_overboost_lap() -> void:
 	# advance도 같은 시각: +0 걸린 바퀴(달리기 120 → 60초)는 집 i = 10 + 60i ÷ 21 + 0.5i, 80초에 새 바퀴
 	var s0 := _game(0)
 	var t0 := s0.truck(0)
-	t0.boost_lap = true
+	set_boost(t0, true)
 	t0.lap_cargo = 20
 	var rng0 := _rng(2)
 	var ev := Trip.advance(s0, b, 0, 10.0 + 60.0 / 21.0 + 0.5 - 0.01, rng0)

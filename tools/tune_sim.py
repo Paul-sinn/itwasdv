@@ -62,7 +62,7 @@ scripts/core/trip.gd, economy.gd, enhance.gd, setting.gd, driver.gd, ability.gd,
   노선 (Trip._route, v7-bal C2): 창업 뒤 모든 트럭이 시내. 단가 = round(unit_price × price_mult × (1 + 협상)), 도로 × road_mult,
     한 바퀴 싣는 수 = 적재량 × stops_mult, 싣는 시간 × stops_mult. 시뮬은 노선마다 Bal 사본(Bal.routed)을 써서 같은 식을 그대로 씀
   장거리 (v11 C15): 노선 스위치가 없어짐 → 트럭은 늘 지금 장 노선 (Player._can_long = False). 장거리는 가끔 오는 의뢰 (long_job.gd):
-    의뢰 중 내 트럭 시간당 = 주 노선 그대로 + 배수 몫 (번 돈 × (income_mult − 1))을 쌓았다 끝나면 받음. 페르소나만 모델 (PersonaPlayer._long_job)
+    v11 C50 의뢰 중 내 트럭 돈은 안 들어오고 (번 돈 × 배수)로 쌓였다 끝나면 한 번에 받음 (그날 끄면 실패 = 전부 잃음). 페르소나만 모델 (PersonaPlayer._long_job)
   물류센터 업그레이드 (upgrade.gd, Trip._unit·_load·cargo): 단가 = round(단가 × 노선 × (1 + 협상) × (1 + 구역)),
     싣는 시간 × (1 − 분류), 기본 적재량 + 적재함 (적재량 %·노선 집 수 배수는 그 위에). Bal.up을 유저의 노선 사본 셋에 (Player._apply_ups)
   기업 계약 (contract.gd): 대리점 + 평판 ≥ 다음 기준이면 체결, 금액 = floor(그 순간 순위 매출 × sales_share[k]), 시간당 = 금액 합 × (1 + 협상).
@@ -313,11 +313,8 @@ class Bal:
                         "lost": (float(bx["lost"]["per_hour"]), float(bx["lost"]["return_minutes"]), int(bx["lost"]["return_xp"]))}
         lj = d["long_job"]   # v11 C15 장거리 의뢰 (페르소나만 씀: PersonaPlayer._long_job)
         self.long_every = (float(lj["every_hours"][0]), float(lj["every_hours"][1]))
-        self.long_hours = float(lj["hours"])
-        self.long_mult = float(lj["income_mult"])
-        # v11 C17 의뢰 지역 (id, 켜 둔 시간, 배수, 무게). 없으면 옛 하나 (hours, income_mult)
-        self.long_jobs = [(j["id"], float(j["hours"]), float(j["mult"]), float(j["weight"])) for j in lj.get("jobs", [])] \
-            or [("", self.long_hours, self.long_mult, 1.0)]
+        # v11 C50 맵 (id, 운행 시간 후보 [시간], 배수). 맵은 셔플 백 (LongJob._pick), 시간은 후보 중 고르게
+        self.long_jobs = [(j["id"], [int(h) for h in j["hours"]], float(j["mult"])) for j in lj["jobs"]]
         self.rush_parcels, self.rush_mult = int(ru["parcels"]), float(ru["pay_mult"])
         wk = d["weekly"]
         self.weekly_target, self.weekly_xp, self.weekly_hours = int(wk["target_parcels"]), int(wk["xp"]), float(wk["reward_hours"])
@@ -2668,8 +2665,9 @@ def main():
     ap.add_argument("--quests20", default=None, help="v11 C20 처음 할 일 표만: 페르소나(쉼표로, 예 a,e)가 각 할 일을 끝내는 켜 둔 분")
     ap.add_argument("--after-end", action="store_true", help="페르소나를 출시 엔딩 뒤에도 90일까지 (0초 닿는 때)")
     ap.add_argument("--box", choices=["on", "off"], default="on", help="v11 C18 택배 보관함 (off = 보관함·보관함 옵션 없음 비교)")
-    ap.add_argument("--long-job", choices=["stay", "on", "off", "smart", "pause"], default="stay",
+    ap.add_argument("--long-job", choices=["stay", "always", "on", "off", "smart", "pause"], default="stay",
                     help="v11 C15·C17 페르소나 장거리 의뢰: stay 받는 확률대로 받고 받은 날은 끝날 때까지 켜 둠 (C17 가정, 기본) / "
+                         "always 늘 받고 끝날 때까지 켜 둠 (v11 C50 늘 받는 유저) / "
                          "on 받는 확률대로, 그날 끄면 실패 / off 없음 (비교) / smart 남은 켜 둔 시간이 모자라면 안 받음 / "
                          "pause 끄면 실패 대신 다음에 이어서 (제안 비교)")
     a = ap.parse_args()
@@ -2730,7 +2728,7 @@ def main():
 # days = 이 날까지만 (E 첫 주). 큐브 고르기는 모두 "화면의 시간당 수익이 같거나 높으면 새 것" (판정 유저 규칙)
 # pick_today = 주간 예고 전화를 받으면 늘 오늘을 고름 (방문 날까지 안 모음. v11 C34b D만. 없으면 MASTER_DAY(토), 지났으면 오늘)
 # long_accept = 장거리 의뢰 전화를 받는 확률 (v11 C15 지시서 A 60% · B 70% · C 30% · D 100% · E 50%). 받은 뒤 그날 끄면 실패
-# LONG_MODE: "on" (기본) / "off" (의뢰 없음 = C14 비교) / "smart" (오늘 남은 켜 둔 시간이 의뢰 시간 이상일 때만 받음) /
+# LONG_MODE: "always" (v11 C50 늘 받고 끝까지 켜 둠) / "on" (기본) / "off" (의뢰 없음 = C14 비교) / "smart" (오늘 남은 켜 둔 시간이 의뢰 시간 이상일 때만 받음) /
 #   "pause" (제안 비교: 끄면 실패 대신 다음에 켜면 이어서). --long-job
 LONG_MODE = "stay"   # v11 C17 받은 날은 끝까지 켜 둠 (CLI --long-job 기본과 같게)
 # v11 C18b 집마다 드롭률 비교 (_reports/c18b_tools가 채움). None = json 그대로 (box.per_stop이 있으면 그것, 없으면 per_hour).
@@ -2790,6 +2788,8 @@ class PersonaPlayer(Player):
         self.lj_extra = 0.0   # "stay": 의뢰를 끝내려고 더 켜 둔 시간 합
         self.lj_by = {}       # 의뢰 id → [받음, 완료]
         self.lj_job = ""
+        self.lj_bag = []      # v11 C50 셔플 백 (이번 사이클 남은 맵)
+        self.lj_last = ""     # 마지막 맵
         self.day_on = 0.0     # 오늘 지난 켜 둔 시간
         self.one_wallet = self._cfg("cube_evening") is not None or self._cfg("guided", False)
         if self.one_wallet:   # 큐브를 가끔만 돌리는 유저: 세팅 몫을 따로 안 떼고 한 지갑 (안 그러면 쓰지 않는 세팅 몫이 쌓여 놂)
@@ -2885,20 +2885,23 @@ class PersonaPlayer(Player):
         self._watch()
 
     def _long_job(self, hours):
-        """v11 C15 장거리 의뢰 (long_job.gd 평균): 대리점 + 내 트럭 unlock_star부터 켜 둔 every_hours 사이 고르게 전화 → long_accept 확률로 받음
-        (LONG_MODE "smart"면 오늘 남은 켜 둔 시간이 의뢰 시간 이상일 때만) → 켜 둔 long_job.hours 동안 내 트럭 시간당 번 돈 × (mult − 1)을 쌓아
-        끝나면 세금 떼고 받음 (_shift_end: 그날 끄면 실패 = 쌓인 몫을 버림). 뺀 것 (짧아서): 울리는 10분, 급송 중 시계 멈춤, 바퀴 끝까지 기다림"""
+        """v11 C50 장거리 의뢰 (long_job.gd 평균): 내 트럭 unlock_star부터 켜 둔 every_hours 사이 고르게 전화 (맵 = 셔플 백, 운행 시간 = 그 맵 후보 중 고르게)
+        → long_accept 확률로 받음 (LONG_MODE "always" = 늘, "smart" = 오늘 남은 켜 둔 시간이 운행 시간 이상일 때만) → 운행 시간 동안 내 트럭 내 돈은
+        안 들어오고 (super()._earn이 더한 것을 되돌림) 그 × 배수를 쌓아 끝나면 한 번에 받음 (_shift_end: 그날 끄면 실패 = 쌓인 돈 전부 버림).
+        뺀 것 (짧아서): 울리는 10분, 급송 중 시계 멈춤, 바퀴 끝까지 기다림, 의뢰 중 내 트럭 급송 몫"""
         b0, t0 = self.b0, self.trucks[0]
         left = hours
         while left > 1e-12:
             if self.lj_left > 0.0:
                 used = min(left, self.lj_left)
-                self.lj_bonus += self.bt(t0).hourly(t0.star, t0.tot, self.ab) * used * (self.lj_mult - 1.0)
+                mine = self.bt(t0).hourly(t0.star, t0.tot, self.ab, (False, self.stage)) * used   # 내 트럭 내 돈 (세금 뗀 뒤)
+                self._income(-mine)   # 의뢰 동안 내 트럭 돈은 안 들어옴 (super()._earn이 이미 더함 → 되돌림)
+                self.lj_bonus += mine * self.lj_mult
                 self.lj_left -= used
                 left -= used
                 if self.lj_left <= 1e-12:
                     self.lj_left = 0.0
-                    self._income(self.lj_bonus * (1.0 - b0.tax_rates[self.stage]))
+                    self._income(self.lj_bonus)
                     self.lj_paid += self.lj_bonus
                     self.lj_bonus = 0.0
                     self.lj_done += 1
@@ -2918,13 +2921,22 @@ class PersonaPlayer(Player):
             self.lj_call_at.append(self.on_hours - left)   # _earn이 on_hours를 이미 더함 → 이 구간 끝에서 남은 만큼 앞
             self.lj_next = None
             room = self.H - (self.day_on + hours - left)
-            jid, jh, jm, _ = self.lj_rng.choices(b0.long_jobs, weights=[j[3] for j in b0.long_jobs])[0]   # v11 C17 LongJob._pick
-            if self.lj_rng.random() < self._cfg("long_accept", 0.0) and (LONG_MODE != "smart" or room >= jh - 1e-9):
+            ids = [j[0] for j in b0.long_jobs]   # LongJob._pick: 셔플 백, 새 사이클 첫 맵 ≠ 앞 사이클 마지막 맵
+            if not self.lj_bag:
+                self.lj_bag = list(ids)
+            pool = [x for x in self.lj_bag if x != self.lj_last] if len(self.lj_bag) == len(ids) > 1 else self.lj_bag
+            jid = self.lj_rng.choice(pool)
+            self.lj_bag.remove(jid)
+            self.lj_last = jid
+            jm = b0.long_jobs[ids.index(jid)][2]
+            jh = self.lj_rng.choice(b0.long_jobs[ids.index(jid)][1])
+            p_acc = 1.0 if LONG_MODE == "always" else self._cfg("long_accept", 0.0)
+            if self.lj_rng.random() < p_acc and (LONG_MODE != "smart" or room >= jh - 1e-9):
                 self.lj_acc += 1
                 self.lj_left, self.lj_mult, self.lj_job = jh, jm, jid
                 self.lj_by.setdefault(jid, [0, 0])[0] += 1
                 self.lj_bonus = 0.0
-                if LONG_MODE == "stay" and room < jh:   # 받은 날은 끝날 때까지 켜 둠
+                if LONG_MODE in ("stay", "always") and room < jh:   # 받은 날은 끝날 때까지 켜 둠
                     self.lj_extra += jh - room
                     self.H += jh - room
 
@@ -3174,7 +3186,7 @@ def print_box(row):
 def print_long(cfg, row):
     calls, acc, done, failed, fail_share, paid, lost, extra, by = row
     print(f"  장거리 의뢰 ({LONG_MODE}, 받는 확률 {cfg.get('long_accept', 0.0) * 100:.0f}%): 1인 평균 전화 {calls:.1f} · 받음 {acc:.1f} · 완료 {done:.1f} · "
-          f"실패 {failed:.1f} (받은 것 중 {fail_share * 100:.0f}%) | 받은 배수 몫 = 번 돈의 {paid * 100:.1f}%, 실패로 잃은 몫 {lost * 100:.1f}% (중앙값)"
+          f"실패 {failed:.1f} (받은 것 중 {fail_share * 100:.0f}%) | 받은 총수입 (v11 C50: 평소 몫 + 덤) = 번 돈의 {paid * 100:.1f}%, 실패로 잃은 몫 {lost * 100:.1f}% (중앙값)"
           f" | 끝내려고 더 켜 둔 {extra:.1f}시간 | 지역별 받음/완료 " + ", ".join(f"{k or '하나'} {a:.1f}/{d:.1f}" for k, (a, d) in sorted(by.items())))
 
 

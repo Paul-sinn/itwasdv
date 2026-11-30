@@ -7,6 +7,7 @@ var check_count := 0
 
 
 const _Trip = preload("res://scripts/core/trip.gd")
+const _Balance = preload("res://scripts/core/balance.gd")
 
 
 ## 옛 Trip.route_income (v11 C15 마지막 단계에서 지움): 트럭 i가 노선 id ("long" 또는 주 노선)로 돌 때 시간당 번 돈. 상태는 안 바꿈
@@ -104,3 +105,12 @@ func net_money(s) -> int:
 ## v11 C4: 배송·팁 이벤트의 예전 식 돈 = pay − 그 건 기름값 (팁은 기름값 없음)
 func old_pay(e: Dictionary) -> int:
 	return e["pay"] - e.get("fuel", 0)
+
+
+## v11 C49 트럭 t의 이번 바퀴를 통째로 오버부스트 (구간 전부 = 예전 "걸린 바퀴") / 끔
+func set_boost(t, on: bool) -> void:
+	t.boost_legs = PackedByteArray()
+	if on:
+		t.boost_legs.resize(_Balance.MAX_BOOST_LEGS)
+		t.boost_legs.fill(1)
+	t.boost_lap = on

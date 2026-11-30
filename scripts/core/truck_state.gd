@@ -8,7 +8,9 @@ var star: int = 0              ## 강화 단계 0~max_star
 var top_star: int = 0          ## v11 C38 엔진이 닿은 최고 단계 (Tier 구간 덤은 퍼져 내려가도 남음. 강화 성공 때 Tier.note가 올림)
 var lap_clock: float = 0.0     ## 지금 바퀴에서 흐른 초
 var lap_delivered: int = 0     ## 지금 바퀴에서 배송 끝낸 집 수
-var boost_lap: bool = false    ## 지금 바퀴에 오버부스트가 걸렸나
+var boost_lap: bool = false    ## 지금 구간에 오버부스트가 걸렸나 (v11 C49: Trip.advance가 구간을 지날 때마다 맞춤. 화면 불꽃·배수 글자)
+var boost_legs: PackedByteArray = PackedByteArray()   ## v11 C49 이번 바퀴 구간마다 굴린 오버부스트 [구간 번호] = 1 걸림 (바퀴 출발 때. 비면 없음). 저장함
+var leg_now: int = -1          ## v11 C49 마지막으로 본 구간 번호 (boost_leg 알림용, 저장 안 함: −1 = 모름 → 알림 없이 맞춤)
 var lap_cargo: int = 0         ## 지금 바퀴에 실은 건수 (바퀴 출발할 때 굴림). 0 = 아직 안 굴림 → 다음 Trip.advance에서 굴림
 var lap_route: String = ""     ## 이번 바퀴 노선 (바퀴 출발 때 route에서 정함): "" = 기본, "long". 화면·계산은 Trip.route_id로 읽음
 ## 이번 바퀴에 굴린 것 (v9c, 바퀴 출발 때. 저장 안 함: 불러오면 그 바퀴는 둘 다 없이 끝까지)

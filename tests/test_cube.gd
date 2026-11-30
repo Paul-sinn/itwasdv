@@ -213,10 +213,21 @@ func test_effects() -> void:
 	_put(nn, "turbo", 4, [_l("nitro_fare", 4)])
 	var ob: float = b.setting_options["overboost"]["values"][4]
 	check_near(Trip.hourly_income(b, nn, 0) / Trip.hourly_income(b, nb, 0), 1.0 + ob * b.setting_options["nitro_fare"]["values"][4], 1e-3, "니트로 평균")
-	nn.truck(0).boost_lap = true
+	set_boost(nn.truck(0), true)
 	nn.truck(0).lap_cargo = 40
 	var ev := Trip.advance(nn, b, 0, 60.0, rng).filter(func(e): return e["type"] == "parcel")   # v11 C46 싣기가 3배라 30초로는 배송 전
 	check(ev.size() > 0 and ev.all(func(e): return e["gross"] == Trip._pay(b, nn, 0, 1.0 + b.setting_options["nitro_fare"]["values"][4])), "오버부스트 바퀴 배송 = × 2")
+	# v11 C49 니트로는 걸린 구간에서 내린 배송만: 시골 3구간 [걸림, 안 걸림, 걸림], 60집 → 집 k 구간 = floor(3k ÷ 61)
+	var nl := _game(10)
+	_put(nl, "ecu", 4, [_l("overboost", 4)])
+	_put(nl, "turbo", 4, [_l("nitro_fare", 4)])
+	nl.truck(0).lap_cargo = 60
+	nl.truck(0).boost_legs = PackedByteArray([1, 0, 1])
+	var nit := Trip._pay(b, nl, 0, 1.0 + b.setting_options["nitro_fare"]["values"][4])
+	var nor := Trip._pay(b, nl, 0, 1.0)
+	var evl := Trip.advance(nl, b, 0, Trip.lap_seconds(b, nl, 0) - 0.01, rng).filter(func(e): return e["type"] == "parcel")
+	check(evl.size() == 60 and evl.all(func(e): return e["gross"] == (nor if (e["house"] + 1) * 3 / 61 == 1 else nit)),
+			"구간마다: 1~20번째·41~60번째 집만 니트로 (%d건 중 니트로 %d)" % [evl.size(), evl.filter(func(e): return e["gross"] == nit).size()])
 	# 풀부스트: 오버부스트 바퀴 운전 속도 2 → 3배
 	_put(nb, "ecu", 4, [_l("overboost", 4), _l("full_boost", 4)])
 	check_near(Trip.boost_mult(b, nb.truck(0)), 3.0, 1e-12, "풀부스트 3배")

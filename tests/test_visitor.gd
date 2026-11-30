@@ -607,7 +607,7 @@ func test_magician() -> void:
 	var m := _day_with("magician", 10)
 	var plain := _day_with("insurer", 10)
 	check_eq([Setting.up_chance(b, 0, m), Setting.up_chance(b, 1, m), Setting.up_chance(b, 2, m), Setting.up_chance(b, 3, m), Setting.up_chance(b, 4, m)],
-			[0.6, 0.16, 0.04, 0.006, 0.0], "마술사 날 × 2 (스냅샷 4번 '마술사 날 확률')")
+			[0.6, 0.16, 0.04, 0.016, 0.0], "마술사 날 × 2 (스냅샷 4번 '마술사 날 확률', v11 C47 레이싱 0.8% → 1.6%)")
 	check_eq(Setting.up_chance(b, 1, plain), 0.08, "보험사 날: 그대로")
 	var d := real_balance_dict()
 	d["setting"]["up_chance"][0] = 0.7
