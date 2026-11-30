@@ -68,6 +68,11 @@
 ## --dollar (v11 U58): 대리점(주택가) 큰 운전 화면 (왼쪽 위 판 돈·시간당·다음 강화 $, "+$" 배송) → DOLLAR_GARAGE초 정비소 [강화] (비용·시간당 줄)
 ##   → DOLLAR_RANK초 사무실 [순위] → DOLLAR_DRIVE초 [뒤로] ×2 운전 화면 → DOLLAR_FOLD초 판 접기 (한 줄 알약). 12초 권장
 ## --board (v11 U60): 2번 마을 게시판 조각(v2_row_4)이 화면 왼쪽 끝에서 시작 (게시판 포스터 두 장 + 로고. --village 대신)
+## --longui (v11 U94): 시골 +10 큰 운전 화면 → LONGUI_STEPS 차례로 장거리 전화 울림 → 전화 창 (운행 시간·배수·받을 총수입·"끄거나 포기하면…") →
+##   [받기] → 바퀴를 끝내 바로 장거리 (배송마다 "쌓임 +$N", 왼쪽 위 "… 의뢰 · 쌓인 돈 $N · 남음" + [포기]) → [포기] 창 → [취소] → 의뢰 시간을 다 흘림
+##   → 가운데 "장거리 의뢰 완료!" + "+$N". --longui=fail 은 [포기] 창에서 [포기하기] → 실패 알림. 함수·신호로 (녹화 중 입력 막음). 15초 권장
+## --dice=hit|miss (v11 U93): 시골 오버부스트 줄 (ECU 프로토타입 3줄), 이번 바퀴 둘째 구간만 걸림 (hit) / 안 걸림 (miss)으로 두고 (준비: TruckState.boost_legs)
+##   그 구간 경계 DICE_BEFORE초 전부터 → 트럭 오른쪽 위 주사위 구름 → 떨어짐 (hit = 6·불꽃 색 + 불꽃·"오버부스트!" / miss = 1~5 그대로 흐려짐). 6초 권장
 ## --cruise=<땅 칸/초> (v11 U89 덧 4, --gap과 같이): 그 빠르기로 달림 (터널 안 장면은 SIDE_TUNNEL_INSIDE_SECONDS초라 땅 길이로 녹화 시간을 못 맞춤)
 ## --piece=<그림> (v11 U91 덧): 그 노선 (--route) 첫 그 집 줄 조각 (예 s3_row_1 큰 학교)이 오른쪽 끝에서 들어와 녹화 시간 × 0.95 안에 왼쪽으로 다 지나감 (진행 대신 일정한 빠르기)
 ## --talk=<가게 id> (v11 U60): 그 가게에 처음 들어간 잡담 (판이 튀어나오는 움직임만 끝까지) → TALK_NEXT초마다 Enter (대사 묶음 다음 줄, 잡담이 끝나면 멈춤)
@@ -159,6 +164,8 @@ const GUIDE_TALK := 0.8          ## 정비소 대화 한 줄을 보여 주는 �
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
 const LEAVE_BEFORE := 1.5        ## --leave: 짐 싣기가 끝나기 이 초 전부터
+const LONGUI_STEPS := [[0.3, "ring"], [1.0, "open"], [4.5, "accept"], [8.5, "giveup"], [10.5, "answer"], [12.0, "done"]]   ## --longui
+const DICE_BEFORE := 2.0         ## --dice: 구간 경계 이 게임 초 전부터
 const RURAL_STEPS := [[0.3, "weak"], [1.5, "office"], [4.0, "depot"], [6.0, "drive"], [6.5, "max"], [9.5, "close"], [10.0, "long"], [10.5, "weak"], [11.0, "found"], [13.0, "yes"], [14.5, "drive"]]   ## --rural
 const RUNNER_AGAIN := 0.5        ## --runners: 다 지나간 뒤 다음 사람까지 초
 const TUNNEL_SWITCH_AT := 1.0   ## --tunnel_switch: 보는 동네를 주택가로 바꾸는 초
@@ -258,6 +265,8 @@ var tuning68 := false  ## U68: 튜닝 연출
 var return69 := false  ## U69: 복귀 팝업
 var cheer := false     ## U71: 작은 축하
 var rural := false   ## U61: 시골 순위·1위·창업 경고
+var longui := ""     ## v11 U94: "" / "ok" / "fail" (장거리 전화 창 → 의뢰 줄·[포기] → 완료 또는 실패)
+var dice := ""       ## v11 U93: "" / "hit" / "miss" (오버부스트 주사위)
 var rankup := false  ## U62: 순위 오름 연출
 var longmaps := false  ## U88: 디버그 F8 장거리 맵마다
 var persona := false ## U21: F7 페르소나로 시작 창
@@ -343,6 +352,10 @@ func _initialize() -> void:
 			radio = true
 		elif a == "--rural":
 			rural = true
+		elif a == "--longui" or a == "--longui=fail":
+			longui = "fail" if a.ends_with("=fail") else "ok"
+		elif a.begins_with("--dice="):
+			dice = a.trim_prefix("--dice=")
 		elif a == "--rankup":
 			rankup = true
 		elif a == "--longmaps":
@@ -529,6 +542,26 @@ func _run() -> void:
 		side.cruise = (w + Feel.BIG_CANVAS.x) / row[1] / (seconds * 0.95)
 		side.plan = []
 		where += ", %s 조각 %d이 오른쪽에서 들어옴 (땅 %.0f칸/초로)" % [piece_img, k, side.cruise]
+	if longui != "":   # U94 시골 +10 (장거리 열림), 전화 시계는 녹화 때 울림
+		t.star = maxi(t.star, b.routes["long"].get("unlock_star", 0))
+		where += ", 장거리 전화 창 → 의뢰 줄·[포기] → %s" % ("[포기하기] 실패" if longui == "fail" else "[취소] → 완료")
+	if dice != "":   # U93 오버부스트 줄 + 둘째 구간 경계 DICE_BEFORE초 전 (게임 시계), 그 구간만 hit면 걸림
+		var ecu: Dictionary = t.part("ecu")
+		ecu["grade"] = 4
+		ecu["lines"] = ["overboost", "overboost", "overboost"]
+		t.boost_legs = PackedByteArray([0, 1 if dice == "hit" else 0, 0])
+		var c := 0.0
+		t.lap_clock = c
+		while Trip.boost_leg(b, s, 0) < 1 and c < Trip.lap_seconds(b, s, 0):
+			c += 0.02
+			t.lap_clock = c
+		t.lap_clock = maxf(0.0, c - DICE_BEFORE)
+		t.leg_now = 0
+		t.boost_lap = false
+		m._leg_seen.erase(0)   # 옮긴 자리를 새 바퀴로 보고 굴리지 않게
+		if side:
+			side.plan = []
+		where += ", 오버부스트 둘째 구간 경계 %.1f초 전 (%s)" % [DICE_BEFORE, "걸림" if dice == "hit" else "안 걸림"]
 	if leave and side != null:   # v11 U72 짐 싣는 중 (켜면 가장 가까운 조각이 물류센터) → LEAVE_BEFORE초 뒤 떠남 → 싣기 직후 첫 배송
 		var c := 0.0
 		t.lap_clock = c
@@ -558,7 +591,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup or longmaps or tunnel_switch or runners or spec or tuning68 or return69 or cheer   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup or longmaps or tunnel_switch or runners or spec or tuning68 or return69 or cheer or longui != ""   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(big_scale)
 		m.screen.enter_full()
@@ -735,6 +768,8 @@ func _run() -> void:
 		_cheer_show(m)
 	if rural:
 		_rural_show(m)
+	if longui != "":
+		_longui_show(m)
 	if rankup:
 		_rankup_show(m)
 	if longmaps:
@@ -1217,6 +1252,37 @@ func _shop_now(m: Node, id: String, tab: String) -> void:
 	if m.panel._open_tween != null and m.panel._open_tween.is_valid():
 		m.panel._open_tween.custom_step(1.0)
 	m.panel.show_tab(tab)
+
+
+## --longui: LONGUI_STEPS (U94, 함수·신호로)
+func _longui_show(m: Node) -> void:
+	var s = m.state
+	var b = m.balance
+	for st: Array in LONGUI_STEPS:
+		await _until(st[0])
+		match st[1]:
+			"ring":
+				Walk.ring_long(m)
+			"open":
+				m._open_long_call()
+			"accept":
+				m._on_ask_yes()
+				m._end_lap()   # 이번 바퀴를 끝내 바로 장거리 (F8과 같은 길)
+			"giveup":
+				m.town.give_up_pressed.emit()
+			"answer":
+				if longui == "fail":
+					m._on_ask_yes()
+				else:
+					m._on_ask_no()
+			"done":
+				if LongJob.active(s):
+					LongJob.tick(s, b, LongJob.left_seconds(s, b) + 1.0, m.rng)
+		await process_frame
+		await process_frame
+		print("장거리 %s (%.1f초쯤, 프레임 %d쯤): 창 %s '%s' 의뢰 %s 줄 '%s' [포기] %s 쌓인 돈 %s 큰 글 '%s' '%s' 노선 %s" % [st[1], _now_s(), floori(_now_s() / every),
+				m.ask.visible, m.ask._text.text.replace("\n", " / "), LongJob.active(s), m.town._long_label.text if m.town._long_label.visible else "", m.town.give_up_button.visible,
+				Fmt.money(LongJob.bonus_so_far(s)), m.town.tier_label.text if m.town.tier_label.visible else "", m.town.tier_sub.text, Trip.route_id(s, 0, b)])
 
 
 ## --rural: RURAL_STEPS (함수·신호로, 녹화 중엔 입력을 안 받음)

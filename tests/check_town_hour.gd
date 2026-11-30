@@ -139,7 +139,7 @@ func _on_frame() -> void:
 		var lit: bool = truck.flaming()
 		if on:
 			_boost_frames += 1
-			_boost_dark += 0 if lit else 1
+			_boost_dark += 0 if lit or _main.town.dice_hides(0) else 1   # v11 U93 주사위가 구르는 동안은 결과를 안 보임
 			_boost_run += Engine.time_scale / 60.0   # --fixed-fps 60: 한 프레임 = 1/60초 × 배속
 			_boost_run_max = maxf(_boost_run_max, _boost_run)
 		else:

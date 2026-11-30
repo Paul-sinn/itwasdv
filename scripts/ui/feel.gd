@@ -415,6 +415,20 @@ const SPARE_RISE := 34.0
 const SPARE_DURATION := 2.2
 const COLOR_SPARE := Color(1.0, 0.80, 0.15)
 const BOOST_FONT_SIZE := 15       ## 오버부스트가 걸린 바퀴를 출발할 때 "오버부스트!" 글자
+## v11 U93 오버부스트 주사위 (C49 구간마다 굴림): 보이는 트럭의 구간이 바뀌면 (시골 = 한 바퀴 3구간, 주택가·도시 = 바퀴마다) 트럭 오른쪽 위에서
+## 주사위가 DICE_ROLL_SECONDS 구르다 (벽시계 초) 떨어짐. 걸림 = 6 (불꽃 색 몸) + 그때 지금 오버부스트 연출 (불꽃·"오버부스트!"·배수 반짝임) 시작,
+## 안 걸림 = 1~5 그대로 흐려짐 (조용히). 오버부스트 줄이 없으면 (Trip.overboost_chance 0) 안 굴림. 움직임 줄이기면 구르지 않고 바로 떨어진 면
+const DICE_ROLL_SECONDS := 0.7       ## [초안] 구르는 초 (그동안 불꽃·배수 반짝임은 안 보임 = 결과를 먼저 안 알림)
+const DICE_HOLD_SECONDS := 0.8       ## [초안] 떨어진 면을 또렷이 보이는 초
+const DICE_FADE_SECONDS := 0.4       ## [초안] 그 뒤 흐려지는 초
+const DICE_FACE_SECONDS := 0.07      ## [초안] 구르는 동안 면이 바뀌는 간격
+const DICE_FACES := [3, 6, 2, 5, 1, 4]   ## 구르는 동안 면 차례 (같은 면이 이어지지 않게)
+const DICE_PX := 9                   ## [초안] 주사위 한 변 (캔버스 칸, 테두리 포함. 모서리 한 칸은 비움)
+const DICE_HOP := 6.0                ## [초안] 구르는 동안 튀는 높이 (캔버스 칸, 두 번 튀며 줄어듦)
+const DICE_OFFSET := Vector2(3, -6)  ## [초안] 트럭 몸 오른쪽 위 끝 → 주사위 왼쪽 아래 (캔버스 칸)
+const COLOR_DICE := Color("f4f1e8")
+const COLOR_DICE_EDGE := Color("2b2b33")
+const COLOR_DICE_HIT := Color("ff9a3a")   ## 걸린 면 몸 (불꽃 색, 불투명)
 const BOOST_RISE := 30.0
 const BOOST_DURATION_TEXT := 1.6
 

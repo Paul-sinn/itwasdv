@@ -473,6 +473,15 @@ var text_scale := 1.0         ## 글자 배수
 var payouts_shown := 0       ## 지금까지 띄운 "+금액" 수 (확인용. 안 보이는 트럭·화면 것도 셈)
 var spares_shown := 0        ## 지금까지 띄운 "스페어 엔진 +1" 수 (확인용)
 var boosts_shown := 0        ## 지금까지 띄운 "오버부스트!" 수 (확인용)
+var dice_shown: Array = []   ## v11 U93 굴린 주사위 [트럭, 걸림, 구간, 보였나] (확인용)
+var dice_texts := 0          ## U93 주사위가 떨어질 때 띄운 "오버부스트!" 수 (확인용)
+var _dice: Dice              ## U93 주사위 그림 (작은 창·운전 화면, 보이는 트럭 오른쪽 위)
+var _dice_ms := -1           ## 굴리기 시작한 벽시계 (Time.get_ticks_msec), −1 = 없음
+var _dice_which := 0
+var _dice_hit := false
+var _dice_rest := 1          ## 안 걸렸을 때 떨어질 면 (1~5, 그림만)
+var _dice_landed := false
+var _dice_text := false      ## 걸린 구간 "오버부스트!" 글을 떨어질 때 띄울 것 (show_boost가 구르는 중에 옴)
 var tips_shown: Array[String] = []   ## 지금까지 띄운 "팁! +금액" 글자 (확인용)
 var payout_log: Array = []   ## 지금까지 받은 "+금액"마다 [트럭 번호, 금액, 그 안의 기름값] (확인용. v11 C4: 금액 − 기름값 = 예전 식 내 돈)
 var fuel_shown: Array[String] = []   ## v11 U11: 지금까지 띄운 주유 글자 ("-N원" / "외상 N원") (확인용)
@@ -632,6 +641,10 @@ func _ready() -> void:
 	add_child(_quest_label)
 	_long_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_LONG)
 	add_child(_long_label)
+	_dice = Dice.new()   # U93
+	_dice.visible = false
+	_dice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_dice)
 	give_up_button = Button.new()   # U94
 	give_up_button.focus_mode = Control.FOCUS_NONE
 	give_up_button.visible = false
@@ -1085,6 +1098,7 @@ func _process(delta: float) -> void:
 			_apply_visibility()
 	banner_step(delta / Engine.time_scale if Engine.time_scale > 0.0 else 0.0)
 	_fold_step()
+	_dice_step()
 	var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * Feel.MULT_SPARKLE_HZ) if _boosting and not Prefs.get_value("ui/reduce_motion") else 0.0
 	_speed_label.modulate = Color(Color.WHITE.lerp(Feel.COLOR_FLAME, k), _lines_alpha())
 
@@ -1781,11 +1795,102 @@ func _float_fuel(text: String) -> void:
 			_bubble_pos(true).y - Feel.FUEL_TEXT_GAP * text_scale)
 
 
-## 오버부스트가 걸린 바퀴 출발: 그 트럭(which) 위에 "오버부스트!"
+## 오버부스트가 걸린 바퀴 출발: 그 트럭(which) 위에 "오버부스트!". v11 U93 그 트럭 주사위가 구르는 중이면 떨어질 때 띄움
 func show_boost(which := 0) -> void:
 	boosts_shown += 1
-	if _shows(which):
-		_float_text(tr("TOWN_BOOST"), Feel.BOOST_FONT_SIZE, Feel.COLOR_FLAME, Feel.BOOST_RISE, Feel.BOOST_DURATION_TEXT)
+	if not _shows(which):
+		return
+	if dice_hides(which):
+		_dice_text = true
+		return
+	_float_text(tr("TOWN_BOOST"), Feel.BOOST_FONT_SIZE, Feel.COLOR_FLAME, Feel.BOOST_RISE, Feel.BOOST_DURATION_TEXT)
+
+
+## v11 U93 트럭 which의 새 구간 leg 주사위 (main._watch_leg, hit = Trip.leg_boosted). 보이는 트럭이면 오른쪽 위에서 굴림 (앞 주사위는 바로 바꿈),
+## 안 보이면 기록만. 움직임 줄이기면 구르지 않고 바로 떨어진 면
+func roll_dice(which: int, hit: bool, leg := 0) -> void:
+	var shown := _shows(which)
+	dice_shown.append([which, hit, leg, shown])
+	if not shown:
+		return
+	_dice_which = which
+	_dice_hit = hit
+	_dice_rest = 1 + randi() % 5
+	_dice_text = false
+	_dice_landed = false
+	_dice_ms = Time.get_ticks_msec()
+	_dice.hit = false
+	_dice_step()
+
+
+## 주사위가 구르는 중인가 (그 트럭 오버부스트 불꽃·배수 반짝임을 안 보임: 결과는 떨어질 때)
+func dice_hides(which: int) -> bool:
+	return _dice_ms >= 0 and not _dice_landed and which == _dice_which
+
+
+func _dice_roll_seconds() -> float:
+	return 0.0 if Prefs.get_value("ui/reduce_motion") else Feel.DICE_ROLL_SECONDS
+
+
+## U93 매 프레임: 구르기 (면 바뀜·두 번 튐) → 떨어짐 (걸림 = 6·불꽃 색 + 미뤄 둔 "오버부스트!") → 또렷이 → 흐려짐 → 숨김. 다른 화면으로 가면 숨김
+func _dice_step() -> void:
+	if _dice_ms < 0:
+		return
+	var t := (Time.get_ticks_msec() - _dice_ms) / 1000.0
+	var roll := _dice_roll_seconds()
+	if t >= roll and not _dice_landed:
+		_dice_landed = true
+		_dice.face = 6 if _dice_hit else _dice_rest
+		_dice.hit = _dice_hit
+		if _dice_text and _shows(_dice_which):
+			_float_text(tr("TOWN_BOOST"), Feel.BOOST_FONT_SIZE, Feel.COLOR_FLAME, Feel.BOOST_RISE, Feel.BOOST_DURATION_TEXT)
+			dice_texts += 1
+		_dice_text = false
+	if t >= roll + Feel.DICE_HOLD_SECONDS + Feel.DICE_FADE_SECONDS or not _shows(_dice_which):
+		_dice_ms = -1
+		_dice_landed = true   # 화면을 바꿔 숨긴 주사위도 불꽃은 다시 보임
+		_dice_text = false
+		_dice.visible = false
+		return
+	var hop := 0.0
+	if not _dice_landed:
+		_dice.face = Feel.DICE_FACES[int(t / Feel.DICE_FACE_SECONDS) % Feel.DICE_FACES.size()]
+		var f := t / roll
+		hop = Feel.DICE_HOP * (1.0 - f) * absf(sin(f * TAU))   # 두 번 튀며 줄어듦
+	var px := float(zoom)
+	var body := _truck_rect()
+	var n := float(Feel.DICE_PX)
+	var at := to_view(Vector2(body.end.x, body.position.y) + Feel.DICE_OFFSET - Vector2(0.0, n + roundf(hop)))
+	var box := area()
+	_dice.px = px
+	_dice.size = Vector2(n, n) * px
+	_dice.position = Vector2(clampf(at.x, box.position.x, box.end.x - _dice.size.x), clampf(at.y, box.position.y, box.end.y - _dice.size.y)).round()
+	_dice.modulate.a = 1.0 - clampf((t - roll - Feel.DICE_HOLD_SECONDS) / Feel.DICE_FADE_SECONDS, 0.0, 1.0)
+	_dice.visible = true
+	_dice.queue_redraw()
+
+
+## U93 주사위 그림: 캔버스 칸 (px) 네모만. 모서리 한 칸을 비운 테두리, 몸 (걸림 = 불꽃 색), 눈 (한 칸)
+class Dice extends Control:
+	const PIPS := {
+		1: [Vector2i(4, 4)],
+		2: [Vector2i(2, 2), Vector2i(6, 6)],
+		3: [Vector2i(2, 2), Vector2i(4, 4), Vector2i(6, 6)],
+		4: [Vector2i(2, 2), Vector2i(6, 2), Vector2i(2, 6), Vector2i(6, 6)],
+		5: [Vector2i(2, 2), Vector2i(6, 2), Vector2i(4, 4), Vector2i(2, 6), Vector2i(6, 6)],
+		6: [Vector2i(2, 2), Vector2i(2, 4), Vector2i(2, 6), Vector2i(6, 2), Vector2i(6, 4), Vector2i(6, 6)],
+	}
+	var face := 1
+	var hit := false
+	var px := 1.0
+
+	func _draw() -> void:
+		var n := float(Feel.DICE_PX)
+		draw_rect(Rect2(Vector2(px, 0.0), Vector2((n - 2.0) * px, n * px)), Feel.COLOR_DICE_EDGE)
+		draw_rect(Rect2(Vector2(0.0, px), Vector2(n * px, (n - 2.0) * px)), Feel.COLOR_DICE_EDGE)
+		draw_rect(Rect2(Vector2(px, px), Vector2((n - 2.0) * px, (n - 2.0) * px)), Feel.COLOR_DICE_HIT if hit else Feel.COLOR_DICE)
+		for p: Vector2i in PIPS[face]:
+			draw_rect(Rect2(Vector2(p) * px, Vector2(px, px)), Feel.COLOR_DICE_EDGE)
 
 
 ## 보이는 트럭 위쪽에서 글자가 떠올랐다가 사라짐 (캔버스 밖으로는 안 나감). hold초는 또렷이 있다가 흐려짐 (U14),

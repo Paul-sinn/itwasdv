@@ -70,6 +70,9 @@
 ## v11 U94 장거리 새 규칙 (C50: 의뢰 동안 내 트럭 돈은 쌓였다가 성공 때 한 번에, 끄기·포기 = 전부 못 받음): 전화 창 = 운행 시간·배수·받을 총수입 어림 (offer est_total) +
 ##      "끄거나 포기하면 전부 못 받아요", 의뢰 줄 "쌓인 돈 · 남은 시간" (bonus_so_far) 옆 [포기] → 묻는 창 → LongJob.fail("give_up") → 저장,
 ##      끄기·[도시 진출] 경고에 쌓인 돈, 의뢰 중 배송·팁은 "+돈" 대신 "쌓임 +N" (알림 banked), 성공 = 가운데 큰 글 + 받은 돈 (town.show_long_done)
+## v11 U93 오버부스트 주사위 (C49): 트럭마다 구간 번호 (Trip.boost_leg)·바퀴 시계를 지켜보다 구간이 바뀌면 (새 바퀴 포함) town.roll_dice (그 구간 Trip.leg_boosted).
+##      오버부스트 줄이 없으면 (Trip.overboost_chance 0) 안 굴림. 알림 boost (첫 구간)·boost_leg (중간 구간)은 둘 다 "오버부스트!" (town이 주사위가 떨어질 때 띄움),
+##      구르는 동안은 불꽃·배수 반짝임을 안 보임 (town.dice_hides)
 extends Control
 
 const Ability = preload("res://scripts/core/ability.gd")
@@ -252,6 +255,7 @@ var earned_total := 0
 var parcels_total := 0
 var spares_found := 0
 var boosts_found := 0
+var _leg_seen := {}   ## v11 U93 트럭마다 지난 진행 뒤 [바퀴 시계, 구간 번호] (구간이 바뀌면 주사위)
 var tips_found := 0
 var tips_total := 0
 
@@ -716,7 +720,7 @@ func _process(delta: float) -> void:
 	if route != "long":   # U28 보기만: 보는 동네 그림 (장거리 바퀴는 의뢰 지역이 먼저)
 		route = Feel.MAP_VIEW_ROUTES.get(Company.truck_view_map(state, v), route)   # U36 트럭마다 보이는 동네
 	town.set_drive(route, Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
-			Trip.unload_left(balance, state, v), vt.boost_lap, incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
+			Trip.unload_left(balance, state, v), vt.boost_lap and not town.dice_hides(v), incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
 			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_chain, vt.lap_clock, vt.lap_delay,
 			v == TRUCK and Trip.laps_to_fuel(balance, state) == 1)   # v11 U11: 이번 바퀴 끝에 주유 → 옆 화면 물류센터 앞 주유소
 	if town.side:   # v11 U23 보이는 트럭 짐칸 옆 졸업 스티커 (TruckState.stickers 차례)
@@ -813,8 +817,9 @@ func _advance_truck(i: int, delta: float) -> void:
 	var events := Trip.advance(state, balance, i, delta, rng)
 	if Trip.route_id(state, i, balance) == "long":   # 장거리: 서는 곳마다 "+돈" 하나 (v9b: 한 곳 상자 5개 = 5건 몫)
 		events = merge_stops(events)
+	_watch_leg(i)   # v11 U93 알림 처리 (오버부스트! 글)보다 먼저 굴림
 	var sprite: Truck = town.trucks[i]
-	sprite.boosting = state.truck(i).boost_lap
+	sprite.boosting = state.truck(i).boost_lap and not town.dice_hides(i)   # U93 주사위가 구르는 동안은 결과를 안 보임
 	sprite.wrap = state.truck(i).wrap   # v8a: 입힌 랩핑대로 차체 색
 	# v9: 사이드 스텝 등급대로 발판·파워게이트 (안 열렸으면 없음)
 	sprite.step = state.truck(i).part(SIDE_STEP)["grade"] if Setting.unlocked(balance, state, i, SIDE_STEP) else -1
@@ -833,7 +838,7 @@ func _advance_truck(i: int, delta: float) -> void:
 			"spare":   # 바로 앞 배송에서 나옴
 				town.show_spare(i)
 				spares_found += 1
-			"boost":   # 이 바퀴는 오버부스트 (트럭 뒤 불꽃은 boosting으로 바퀴 내내)
+			"boost", "boost_leg":   # 이 구간은 오버부스트 (트럭 뒤 불꽃은 boosting으로 구간 내내. v11 C49 boost = 바퀴 첫 구간, boost_leg = 중간 구간)
 				town.show_boost(i)
 				boosts_found += 1
 			"incident":   # 장거리 바퀴 출발 때 펑크·졸음 (돈은 그대로, 그 바퀴만 늦어짐)
@@ -846,6 +851,16 @@ func _advance_truck(i: int, delta: float) -> void:
 				tips_total += e["pay"]
 				if _measuring:
 					_measure_earned += e["pay"]
+
+
+## v11 U93 트럭 i의 구간이 바뀌었으면 (구간 번호가 달라짐·새 바퀴 = 바퀴 시계가 줄어듦) 주사위 (그 구간 걸렸나). 처음 본 프레임·오버부스트 줄 없음 = 안 굴림
+func _watch_leg(i: int) -> void:
+	var t := state.truck(i)
+	var leg := Trip.boost_leg(balance, state, i)
+	var was: Array = _leg_seen.get(i, [])
+	_leg_seen[i] = [t.lap_clock, leg]
+	if not was.is_empty() and (leg != was[1] or t.lap_clock < was[0]) and Trip.overboost_chance(balance, t) > 0.0:
+		town.roll_dice(i, Trip.leg_boosted(state, i, leg), leg)
 
 
 ## 장거리 (v9b): 한 곳(같은 "house"가 이어짐)에서 내린 상자들의 배송 이벤트를 하나로 → "+돈" 하나 = 그 곳 상자 수(boxes)만큼의 돈.
