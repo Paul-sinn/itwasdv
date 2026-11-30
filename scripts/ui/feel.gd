@@ -825,7 +825,9 @@ const SIDE_GAP_PIECES := 1          ## 사이 구간 조각 수 (gap_row_1~SIDE_
 ## v11 U89 터널 (A14 조각 art/style/side/tunnel_*, U89 덧 A14b 둥근 아치 입구 → A14c 풀 언덕 + 아치로 바꿔 끼움: manifest y·h·"portal") [초안]:
 ## 터널 = 사이 구간을 SIDE_TUNNEL_PIECES조각 (입구 tunnel_in → 산 앞면 tunnel_face × (조각 수 − 2) → 출구 tunnel_out)으로 늘린 것. 사이 구간이라 문·물류센터·서는 곳이 안 놓임.
 ## 바깥에서는 입구 구멍 → 기둥 뒤로 사라짐, 트럭 앞이 기둥에 닿으면 어두워지고 가장 진할 때 화면 전체가 터널 안 그림 (tunnel_inside·tunnel_road·tunnel_front)으로 바뀜.
-## 출구 조각에 닿으면 다시 어두워지며 바깥 그림 (출구 기둥 뒤에서 나옴)
+## 출구 조각에 닿으면 다시 어두워지며 바깥 그림 (출구 기둥 뒤에서 나옴).
+## U89 덧 4 (A14f 나+): 입구 조각이 화면에 다 들어오면 그림 땅 (카메라)이 멈추고 트럭만 구멍으로, 안 장면은 SIDE_TUNNEL_INSIDE_SECONDS초 뒤 나옴 (어두울 때 땅을 출구로 건너뜀),
+## 출구 조각이 서 있는 화면에서 트럭이 나와 평소 자리에 오면 카메라가 다시 따라감 (SideView.view_travel). 산 앞면 (가운데 조각)은 안 그림
 ## 놓는 곳 (U89 덧 3 사용자: 시골·장거리에만, 도시·주택가 0): SIDE_TUNNEL_ROUTES 노선 이음 중 사이 구간 그림이 없는 노선 (장거리 hgap = 도형이던 곳)은 이음마다,
 ## 시골은 SIDE_TUNNEL_EVERY번째 이음마다 (SIDE_TUNNEL_AT번째). 노선이 바뀌는 이음은 한쪽이 SIDE_TUNNEL_ROUTES면 늘 (그림은 그쪽 것: 시골 → 주택가 출구도 시골 언덕·둘레).
 ## 터널 그림 (tunnel_in·tunnel_out)이 없으면 터널 없음 (예전 사이 구간 그대로)
@@ -834,11 +836,14 @@ const SIDE_TUNNEL := { "in": "tunnel_in", "inside": "tunnel_inside", "out": "tun
 	"rim_in": "tunnel_in_%s", "rim_out": "tunnel_out_%s" }   ## 조각 이름 (집 줄·길·앞 층, 둘레는 %s = SIDE_TUNNEL_RIM 값)
 const SIDE_TUNNEL_THEME := { "desert": "desert", "snow": "snow" }   ## U89 덧 A14c 노선 → 언덕 그림 tunnel_<값>_in·_in_front·_face·_out·_out_front (모래·눈 언덕, 자리 숫자 같음. 없으면 풀 언덕)
 const SIDE_TUNNEL_ROUTES := ["town", "long", "coast", "desert", "snow"]   ## U89 덧 3 터널을 놓는 노선 (주택가 city·도시 downtown은 안 놓음: "도시에는 터널이 거의 없으니까")
-const SIDE_TUNNEL_RIM := { "town": "rural", "long": "rural", "coast": "rural", "desert": "", "snow": "" }   ## 노선 → 입구·출구 둘레 tunnel_in_<둘레>·tunnel_out_<둘레> ("" = 둘레 없음: 사막·설산 둘레 그림이 아직 없음)
+const SIDE_TUNNEL_RIM := { "town": "", "long": "", "coast": "", "desert": "", "snow": "" }   ## 노선 → 입구·출구 둘레 tunnel_in_<둘레>·tunnel_out_<둘레> ("" = 둘레 없음). U89 덧 4 A14f (나+): 산 자락이 입구·출구 조각 안에 다 있어 둘레 안 씀
 ## manifest "portal"이 없을 때 입구·출구 자리 (조각 안 x, A14b): wall = 머리벽이 시작 (입구)·끝나는 (출구) 칸 (앞 층 노선 그림은 그 안쪽을 잘라 냄),
 ## hole = 아치 구멍 [왼쪽, 오른쪽) → 입구 기둥 = hole 오른쪽 ~ 조각 끝, 출구 기둥 = 조각 처음 ~ hole 왼쪽 (트럭·러닝하는 사람이 그 뒤로 사라짐)
-const SIDE_TUNNEL_PORTAL := { "in": { "wall": 306, "hole": [330, 442] }, "out": { "wall": 174, "hole": [37, 149] } }
-const SIDE_TUNNEL_PIECES := 3       ## [초안] 터널 사이 구간 조각 수 (3 = 입구·산 앞면·출구: 안 그림 518칸 = 1배 약 17초, 흐름 3배 약 6초)
+const SIDE_TUNNEL_PORTAL := { "in": { "wall": 296, "hole": [305, 425] }, "out": { "wall": 185, "hole": [55, 175] } }   # U89 덧 4 A14f 숫자
+const SIDE_TUNNEL_PIECES := 3       ## [초안] 터널 사이 구간 조각 수 (입구 + 안 + 출구). U89 덧 4: 안 장면 길이는 땅이 아니라 SIDE_TUNNEL_INSIDE_SECONDS (빠르면 출구 앞에서 땅을 붙잡음)
+const SIDE_TUNNEL_INSIDE_SECONDS := 12.0   ## [초안] U89 덧 4 덧붙임: 터널 안 장면 진짜 초 (흐름 배수와 상관없이). 다 되면 땅이 출구 앞이 아니어도 나오고, 가장 어두울 때 땅을 출구로 건너뜀
+const SIDE_TUNNEL_HOLD_MAX := 760.0      ## [초안] U89 덧 4: 안 장면 동안 트럭 앞을 출구 조각 앞에 붙잡아 둘 땅 칸 한도 (흐름 3배 + 구간 맞춤 땅 103칸/초 × 12.6초 − 안 그림 땅 560칸 ≈ 740). 넘으면 놓음 (확인 도우미가 진행을 크게 옮길 때 갇히지 않게)
+const SIDE_TUNNEL_STOP_EASE := 48.0       ## [초안] U89 덧 4: 입구 조각이 화면에 다 들어오면 그림 땅 (카메라)이 이 칸 앞에서부터 부드럽게 멈추고 (트럭만 구멍으로), 출구에서는 트럭이 평소 자리 이 칸 앞에 오면 다시 따라감
 const SIDE_TUNNEL_EVERY := 3        ## [초안] 그 밖 노선은 마을 이음 이 번에 한 번 (시골이면 한 바퀴에 한 번)
 const SIDE_TUNNEL_AT := 1           ## [초안] 그 묶음에서 몇 번째 이음 (0부터. 시골 1 = 읍내 → 어촌, 바다로 넘어가는 빈 하늘 구간)
 const SIDE_TUNNEL_DIM := 0.7        ## [초안] U89 덧 2: 0.45 → 0.7. 트럭 앞이 입구·출구 기둥에 닿을 때 옆 화면이 어두워지는 가장 진한 정도 (0~1, 완전 검정 아님)

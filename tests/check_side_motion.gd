@@ -92,7 +92,7 @@ func _step(secs: float) -> Array:
 		out.append([side.phase, side.travel, "" if p.is_empty() else p["kind"], 0.0 if p.is_empty() else p["v"], false if p.is_empty() else p["helper"],
 				side.ground_px(), side.spray, side.depots.has(floori((floorf(side.travel * row[1]) + side.door_x()) / w)), side.travel - side._dock_t, side._gas_now.duplicate(),
 				[side.travel, floori((floorf(side.travel * row[1]) + side.door_x()) / w), side.depots.keys(), side.gases.keys(), side._gas, side._depot_t, side._dock_t, side.fuel_next],
-				side.gas_done_at() if side._gas_now.size() > 5 and side._gas_now[3] else 0.0])
+				side.gas_done_at() if side._gas_now.size() > 5 and side._gas_now[3] else 0.0, side.skips_shown.size() + (1 if side.inside_look() else 0) * 1000])   # [12] U89 덧 4 건너뜀·안 그림 (화면이 덮임)
 	return out
 
 
@@ -177,7 +177,8 @@ func _docks() -> void:
 		var at_dock := false
 		var gas_done := 0.0   # 주유 바퀴: 주유 + 셔터로 옮겨 대기가 끝나는 짐 싣기 초
 		for i in range(1, fr.size()):
-			worst = maxf(worst, absf(fr[i][1] - fr[i - 1][1]))
+			if fr[i][12] == fr[i - 1][12] and fr[i][12] < 1000:   # U89 덧 4 터널 안 그림이 덮은 동안·출구로 건너뛴 프레임은 빼고 (안 보임)
+				worst = maxf(worst, absf(fr[i][1] - fr[i - 1][1]))
 			if fr[i][0] == "load":
 				loads += 1
 				gas_done = maxf(gas_done, fr[i][11])
@@ -275,7 +276,8 @@ func _gas_lap() -> void:
 			if left:
 				next_gas = next_gas or side._gas
 		rows.append("%s +%d: 주유 글 때 주유기까지 %.1f칸 (%s), 다음 바퀴 주유소 %s" % [c[0], c[1], seen, at, next_gas])
-		if seen < 0.0 or seen > GAS_NEAR or (next_gas and b.fuel_every_laps >= 2) or m.town.fuel_shown.size() != n0 + 1:
+		var fuels: int = m.town.fuel_shown.size() - n0   # v11 U92 C46 매 바퀴 주유면 다음 바퀴 끝 주유 글도 뜰 수 있음
+		if seen < 0.0 or seen > GAS_NEAR or (next_gas and b.fuel_every_laps >= 2) or fuels < 1 or fuels > (1 if b.fuel_every_laps >= 2 else 2):
 			bad.append(rows[-1])
 	s.company_stage = GameState.SOLO
 	s.truck(0).star = 0

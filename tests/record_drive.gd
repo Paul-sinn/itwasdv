@@ -68,6 +68,7 @@
 ## --dollar (v11 U58): 대리점(주택가) 큰 운전 화면 (왼쪽 위 판 돈·시간당·다음 강화 $, "+$" 배송) → DOLLAR_GARAGE초 정비소 [강화] (비용·시간당 줄)
 ##   → DOLLAR_RANK초 사무실 [순위] → DOLLAR_DRIVE초 [뒤로] ×2 운전 화면 → DOLLAR_FOLD초 판 접기 (한 줄 알약). 12초 권장
 ## --board (v11 U60): 2번 마을 게시판 조각(v2_row_4)이 화면 왼쪽 끝에서 시작 (게시판 포스터 두 장 + 로고. --village 대신)
+## --cruise=<땅 칸/초> (v11 U89 덧 4, --gap과 같이): 그 빠르기로 달림 (터널 안 장면은 SIDE_TUNNEL_INSIDE_SECONDS초라 땅 길이로 녹화 시간을 못 맞춤)
 ## --piece=<그림> (v11 U91 덧): 그 노선 (--route) 첫 그 집 줄 조각 (예 s3_row_1 큰 학교)이 오른쪽 끝에서 들어와 녹화 시간 × 0.95 안에 왼쪽으로 다 지나감 (진행 대신 일정한 빠르기)
 ## --talk=<가게 id> (v11 U60): 그 가게에 처음 들어간 잡담 (판이 튀어나오는 움직임만 끝까지) → TALK_NEXT초마다 Enter (대사 묶음 다음 줄, 잡담이 끝나면 멈춤)
 ## --radio (v11 U64): 큰 운전 화면 → RADIO_STEPS 차례로 음표 단추 (라디오 판) → 주택가 방송 → 곡 넘기기 (U64c 손잡이 ◀ ▶) → 도시 방송 → 소리 크기 (◀ ▶) → 끄기 → 켜기 → 자동 → 닫기.
@@ -224,6 +225,7 @@ var every := 0.2
 var speed := 0
 var village := 0   ## v11: 1~3 (0 = 그대로)
 var board := false ## v11 U60: 게시판 조각부터
+var cruise_px := 0.0   ## v11 U89 덧 4 --cruise=<땅 칸/초>: --gap 녹화 땅 빠르기를 정함 (0 = 사이 구간이 녹화 시간 × 0.95에 다 지나가게)
 var piece_img := ""  ## v11 U91 덧 --piece=<그림>: 그 집 줄 조각이 오른쪽 끝에서 들어와 녹화 시간 안에 왼쪽으로 다 지나감
 var route := "town"  ## U15: town / city / long
 var job := ""        ## U26 --route=long 의뢰 지역 ("" = 처음 울린 것)
@@ -294,6 +296,8 @@ func _initialize() -> void:
 			village = a.trim_prefix("--village=").to_int()
 		elif a == "--board":
 			board = true
+		elif a.begins_with("--cruise="):
+			cruise_px = a.trim_prefix("--cruise=").to_float()
 		elif a.begins_with("--piece="):
 			piece_img = a.trim_prefix("--piece=")
 		elif a == "--runners":
@@ -499,7 +503,7 @@ func _run() -> void:
 				g0 = (k * w + 0.5) / row[1]
 			side.travel = g0 - Feel.BIG_CANVAS.x / row[1]
 			var sec: Array = side.section(floori(g0 * row[1] / w))   # v11 U89 터널이면 그 조각 수
-			side.cruise = (w * sec[6] + Feel.BIG_CANVAS.x) / row[1] / (seconds * 0.95)
+			side.cruise = (w * sec[6] + Feel.BIG_CANVAS.x) / row[1] / (seconds * 0.95) if cruise_px <= 0.0 else cruise_px / row[1]
 			where = ", %d번 마을 뒤 %s (%d조각, 진행 대신 땅 %.0f칸/초로)" % [v + 1, "터널" if sec[7] else "사이 구간", sec[6], side.cruise]
 		else:
 			side.travel = side.travel_at(v)

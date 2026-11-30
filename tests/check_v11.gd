@@ -1677,6 +1677,7 @@ func _routes() -> void:
 		bad.append("%s, 구간 %s, 화면 조각 그대로 %s (바뀐 것 %s)" % [mid_line, side.segs, same, after.filter(func(x): return not before.has(x))])
 	var first: Array = side.section(seg[0])   # v11 U89 노선이 바뀌는 사이 구간은 늘 터널 (터널 그림이 있으면)
 	_put(side, (seg[0] * w + w * first[6] / 2.0 - 240.0 + 0.5) / _row())   # 새 노선 첫 사이 구간 가운데가 화면 가운데
+	side._tunnel_known = false   # U89 덧 4 그 자리 그림 바로 (터널이면 안 그림: 시간이 멈춘 확인이라 어두워짐이 반에서 멈추면 카메라가 출구에 섬)
 	await _frames(2)
 	var fades: Array = side.fades_shown.filter(func(fd): return fd[0] in ["sky", "far", "road"])
 	var center := _piece_at(side, 240.0)
@@ -2191,6 +2192,9 @@ func _launch(view: String) -> Node:
 		if node.screen.mode == ScreenMode.Mode.SMALL:
 			root.size = node.small_canvas() * k)
 	node.state.rush_enabled = false   # 벨이 아이콘을 끼우지 않게
+	# v11 U92 C46 주유가 매 바퀴 (json fuel_every_laps 1): 바퀴 끝 = 물류센터만인 확인 (U8 짐 싣기·U10 뿌리기 바퀴 끝·마을 바꾸기·U15 노선 갈아탐)은
+	# 예전처럼 3바퀴마다로 봄. 주유 바퀴는 U11 ④가 fuel_laps로 따로 보고, 바퀴마다 주유는 check_side_motion ⑥이 봄
+	node.balance.fuel_every_laps = maxi(node.balance.fuel_every_laps, 3)
 	Engine.time_scale = 0.0
 	await _frames(3)
 	return node
