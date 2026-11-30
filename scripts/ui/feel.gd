@@ -59,7 +59,6 @@ const COLOR_SKY := Color(0.42, 0.62, 0.86)
 const COLOR_TRUCK_LIGHT := Color(0.95, 0.20, 0.18)   ## 뒷모습 브레이크등
 const DRIVE_HUD_POS := Vector2(6, 4)       ## 왼쪽 위 글자 줄 (캔버스 좌표)
 const DRIVE_ICON_RIGHT_TOP := Vector2(-4, 4)   ## 아이콘 줄 오른쪽 위 (캔버스 오른쪽 끝에서). 큰 화면은 위 버튼 줄 아래로
-const DRIVE_BOTTOM_LEFT := Vector2(6, -6)  ## 왼쪽 아래 글자 (다음 할 일·장거리, 캔버스 아래 끝에서)
 
 # --- v10b: 가짜 3D 길 (road.gd → town.gd Picture). 거리 1 = 캔버스 아래 끝. 지평선·길 폭·트럭 자리는 위 v10a 줄 ---
 ## U14b: 땅은 진짜 시간이 아니라 구간 진행도로 흐름 (Road.leg_length × Trip.lap_stop_progress, 맵 "lap"). 1배 시골 약 0.88 거리/초 (U14까지 0.3)
@@ -341,6 +340,8 @@ const POPUP_NOTE_SIZE := 12      ## 아래 설명 한 줄
 
 # --- 치트 (디버그 실행일 때만) ---
 const CHEAT_TIME_SCALE := 60.0   ## F2: 시간 몇 배속
+const CHEAT_LOAD_STEP := 0.25     ## v11 U88 디버그 F8·F9: 새 바퀴 싣기를 이 초씩 넘김 (Trip.phase가 "load"가 아닐 때까지)
+const CHEAT_LOAD_STEPS := 2000    ##   최대 횟수 (= 500초)
 
 # --- 큰 화면 건물 화면·설정·대화 창 크기 ---
 const FULL_REF_SIZE := Vector2(1600, 900)  ## 글자·간격은 캔버스가 이 크기일 때 기준. 크면 비례해서 키움 (높이·폭 중 덜 큰 쪽)

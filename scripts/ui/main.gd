@@ -2369,6 +2369,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F5: _cheat_break()
 		KEY_F6: _cheat_spare()
 		KEY_F7: _open_persona()
+		KEY_F8: cheat_long()
+		KEY_F9: cheat_long_end()
 		_: return
 	get_viewport().set_input_as_handled()
 
@@ -2580,6 +2582,45 @@ func _cheat_break() -> void:
 func _cheat_spare() -> void:
 	state.spares += 1
 	_last_cheat = tr("CHEAT_SPARE") % state.spares
+
+
+## v11 U88 F8: 장거리 맵 바로 가기 (조건 없이). json long_job.jobs 차례로 (의뢰 중이면 다음 맵, 끝이면 처음).
+## 그 지역 전화가 울린 것으로 두고 진짜 [받기]와 같은 LongJob.accept (시간·배수·저장 그대로, 바꾸면 쌓인 배수 몫은 새로) → 이번 바퀴를 끝내 바로 그 맵
+func cheat_long() -> void:
+	var ids: Array = balance.long_jobs.map(func(j): return j["id"])
+	var id: String = ids[(ids.find(LongJob.job_id(state)) + 1) % ids.size()]
+	state.long_ring = balance.long_ring_seconds
+	state.long_offer = id
+	LongJob.accept(state, balance)
+	_end_lap()
+	_last_cheat = tr("CHEAT_LONG") % Fmt.job_name(id)
+
+
+## v11 U88 F9: 장거리 끝 (돌아오기). 의뢰 시간을 다 흘려 진짜 끝 (LongJob.tick → 배수 몫 받음·완료 알림).
+## 내 트럭 +10 전이면 계산 쪽 의뢰 시계가 안 가서 (LongJob.tick) 실패로 끝냄 (LongJob.fail, 배수 몫 못 받음). 이번 바퀴를 끝내 바로 주 노선
+func cheat_long_end() -> void:
+	if not LongJob.active(state):
+		_last_cheat = tr("CHEAT_LONG_NONE")
+		return
+	var done := LongJob.unlocked(balance, state)
+	if done:
+		LongJob.tick(state, balance, LongJob.left_seconds(state, balance), rng)
+	else:
+		LongJob.fail(state, balance, "quit")
+	_end_lap()
+	_last_cheat = tr("CHEAT_LONG_END" if done else "CHEAT_LONG_FAIL")
+
+
+## U88 디버그: 내 트럭 이번 바퀴를 끝냄 (남은 배송은 진짜 규칙대로 받음) → 다음 바퀴 노선 (장거리·주 노선) + 그 바퀴 싣기도 넘겨 바로 달림.
+## 내 트럭 시계만 앞으로 감 (다른 트럭은 그대로)
+func _end_lap() -> void:
+	Trip.advance(state, balance, TRUCK, Trip.lap_seconds_left(balance, state, TRUCK) + 0.001, rng)
+	for k in Feel.CHEAT_LOAD_STEPS:
+		if Trip.phase(balance, state, TRUCK) != "load":
+			break
+		Trip.advance(state, balance, TRUCK, Feel.CHEAT_LOAD_STEP, rng)
+	if town.side:
+		town.side.cut()   # 바퀴를 건너뛰어 옆 화면이 같은 바퀴로 읽음 → 그 노선 그림을 바로 (지도 [여기로 가기]와 같음)
 
 
 func _update_debug_label() -> void:

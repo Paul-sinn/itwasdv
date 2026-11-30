@@ -77,6 +77,7 @@
 ##   "N위 달성! 보너스 +$…" (진짜 json 보상) ×3 → 사무실 [순위] (오른 순위는 "넘으면" 없음). 15초 권장
 ## --vehicle (v11 U63): 대리점 + 보조 트럭 4대 (단계 12·5·18·3·0, 돈 = +5 강화 비용쯤) 큰 운전 화면 → VEHICLE_STEPS 차례로 위쪽 탈것 고르기
 ##   (펼침 → 줄에 마우스 → 3호차 → → 키 → 1 키 → 정비소 [강화] → 펼침 → 2호차 → ← 키 → [뒤로] → 펼침 + 라디오 판 → 닫기 → en 펼침). 진짜 클릭·키. 15초 권장
+## --longmaps (v11 U88): 운전 화면 (오른쪽 위 다음 할 일 줄 새 자리) → LONGMAP_STEPS 진짜 F8 키로 장거리 맵마다 (json 차례: 고속도로 → 해안 → 사막 → 설산) 10초 → F9 끝 (주 노선). 46초 권장
 ## --scale=N (v11 U57): 큰 화면 창 배수 (기본 BIG_SCALE 2 = 960×540, 3 = 1440×810: 트럭·로고를 크게)
 ## --minigame·--ending·--guide·--tuning·--persona·--box·--map·--hook·--aura·--pass·--fold·--logo는 서로, 그리고 --garage·--depot·--fuel과 같이 못 씀
 ## 끝나면 프레임 수·평균 fps·선 프레임 번호 (--fuel 주유 글자, --garage 강화·배수 글자 튄 프레임)를 한 줄씩 찍고 종료 코드 0.
@@ -152,6 +153,7 @@ const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
 const LEAVE_BEFORE := 1.5        ## --leave: 짐 싣기가 끝나기 이 초 전부터
 const RURAL_STEPS := [[0.3, "weak"], [1.5, "office"], [4.0, "depot"], [6.0, "drive"], [6.5, "max"], [9.5, "close"], [10.0, "long"], [10.5, "weak"], [11.0, "found"], [13.0, "yes"], [14.5, "drive"]]   ## --rural
+const LONGMAP_STEPS := [[2.0, KEY_F8], [12.0, KEY_F8], [22.0, KEY_F8], [32.0, KEY_F8], [42.0, KEY_F9]]   ## --longmaps: [초, 디버그 키]
 const RANKUP_STEPS := [[0.3, "weak"], [1.0, "office"], [3.5, "drive"], [4.0, "up"], [7.0, "up"], [10.0, "up"], [12.5, "office"]]   ## --rankup ("up" = 한 칸 오를 때까지 힘 +1, 작은 창 연출은 check_rank ②)
 const VEHICLE_STEPS := [[1.0, "open"], [1.8, "hover", 2], [2.6, "row", 2], [3.6, "key", KEY_RIGHT], [4.4, "key", KEY_1], [5.2, "garage"], [6.2, "open"],
 	[7.0, "row", 1], [8.0, "key", KEY_LEFT], [9.0, "back"], [9.6, "open"], [10.2, "radio"], [11.4, "radio"], [11.6, "open"], [12.2, "en"], [12.8, "open"], [14.4, "open"]]   ## --vehicle: [초, 할 일, 값] ("open" = 버튼 누르기: 펼침·닫힘)
@@ -242,6 +244,7 @@ var return69 := false  ## U69: 복귀 팝업
 var cheer := false     ## U71: 작은 축하
 var rural := false   ## U61: 시골 순위·1위·창업 경고
 var rankup := false  ## U62: 순위 오름 연출
+var longmaps := false  ## U88: 디버그 F8 장거리 맵마다
 var persona := false ## U21: F7 페르소나로 시작 창
 var box := false     ## U27: 택배 보관함 창·여는 연출
 var map := false     ## U28: 지도 창 → 시골 다시 가 보기
@@ -318,6 +321,8 @@ func _initialize() -> void:
 			rural = true
 		elif a == "--rankup":
 			rankup = true
+		elif a == "--longmaps":
+			longmaps = true
 		elif a == "--vehicle":
 			vehicle = true
 		elif a == "--spec":
@@ -505,7 +510,7 @@ func _run() -> void:
 		side.plan = side._plan_from(side._g, side.travel, Feel.ROAD_FLOW_CAP / minf(side.mult, Feel.ROAD_FLOW_CAP), 1.0)
 		where += ", 바퀴 끝 %.1f초 전부터 (%s)" % [lap - t.lap_clock,
 				"물류센터 짐 싣기" if fuel == "" else "주유: 돈 %s, 쌓인 기름값 %s" % [Fmt.money(s.money), Fmt.money(s.fuel_due)]]
-	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup or spec or tuning68 or return69 or cheer   # 큰 화면에서만 보이는 장면
+	var scene := garage or minigame != "" or ending or guide or tuning or persona or box or map or hook or aura or pass_show or fold or logo or dollar or talk != "" or radio or vehicle or rural or rankup or longmaps or spec or tuning68 or return69 or cheer   # 큰 화면에서만 보이는 장면
 	if mode == "big" or scene:
 		m.screen.set_big_scale(big_scale)
 		m.screen.enter_full()
@@ -620,8 +625,8 @@ func _run() -> void:
 		where += ", 정비소 [강화] 성공 → %s" % ("[뒤로] 운전 화면" if mode == "big" else "[작게] 작은 창")
 	# 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음. 작은 창은 오른쪽 아래에 늘 위라, 그 밑 터미널 등을 누르면
 	# 게임 규칙대로 "작은 창 짧게 누름 = 큰 화면"이 됨 (2026-11-19 첫 rec_small: 프레임 10부터 큰 화면)
-	m.set_process_unhandled_input(guide or persona or vehicle or spec)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에, U63 --vehicle은 숫자·화살표 키에 씀)
-	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook and not vehicle and not spec and not tuning68   # 버튼·아이콘 (진짜 클릭을 넣는 녹화는 켜 둠)
+	m.set_process_unhandled_input(guide or persona or vehicle or spec or longmaps)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에, U63 --vehicle은 숫자·화살표 키에, U88 --longmaps는 F8·F9에 씀)
+	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook and not vehicle and not spec and not tuning68 and not longmaps   # 버튼·아이콘 (진짜 클릭·키를 넣는 녹화는 켜 둠. 이 값은 키도 막음)
 	if m.screen.tray != null:              # 알림 영역 아이콘 클릭·메뉴 (큰 화면·설정)
 		m.screen.tray.queue_free()
 		m.screen.tray = null
@@ -684,6 +689,8 @@ func _run() -> void:
 		_rural_show(m)
 	if rankup:
 		_rankup_show(m)
+	if longmaps:
+		_longmaps_show(m)
 	if persona:
 		_persona_show(m)
 	if box:
@@ -1217,6 +1224,17 @@ func _rankup_show(m: Node) -> void:
 		await process_frame
 		print("순위 %s (%.1f초쯤, 프레임 %d쯤): 화면 %s 순위 %d 큰 글 '%s' 아래 '%s' 돈 %s" % [st[1], _now_s(), floori(_now_s() / every), m.view, Company.rank(b, s),
 				m.town.tier_label.text, m.town.tier_sub.text, Fmt.money(s.money)])
+
+
+## --longmaps: LONGMAP_STEPS (진짜 키 = main 디버그 F8·F9 그대로)
+func _longmaps_show(m: Node) -> void:
+	for st: Array in LONGMAP_STEPS:
+		await _until(st[0])
+		Walk.key(self, st[1])
+		await process_frame
+		await process_frame
+		print("장거리 키 %s (%.1f초쯤, 프레임 %d쯤): 의뢰 '%s' 노선 %s 옆 화면 %s · %s" % [OS.get_keycode_string(st[1]), _now_s(), floori(_now_s() / every),
+				LongJob.job_id(m.state), Trip.route_id(m.state, 0, m.balance), m.town.side.route_now, m._last_cheat])
 
 
 ## --vehicle: VEHICLE_STEPS (탈것 고르기는 진짜 클릭·키, 가게·[뒤로]·라디오·언어는 함수)

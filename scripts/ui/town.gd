@@ -548,7 +548,7 @@ var _was := ""            ## U8: 지난 set_drive의 하는 일
 var _sign_label: Label    ## v11 U3 사이 구간 초록 표지판 위 다음 마을 이름 (원래 해상도 글자 층, side.sign_board 자리. U4: 큰 운전 화면 2배 이상만)
 var _banner: Label        ## v11 U4 표지판이 트럭을 지난 뒤 위쪽 가운데 다음 마을 이름 (글자 층, 작은 창에서도)
 var _banner_left := 0.0   ## 그 글자가 떠 있을 남은 진짜 초
-var _quest_label: Label   ## "다음 할 일: 배송 20건 3/20"
+var _quest_label: Label   ## "다음 할 일: 배송 20건 3/20" (v11 U88 오른쪽 위 전화 아이콘 아래, 어두운 받침)
 var _long_label: Label    ## U25 "해안도로 의뢰 1:02:05 남음 · 보너스 +N원" (의뢰 중일 때. set_long_job. 왼쪽 위 보너스 줄 아래. U26 지역 이름)
 var _rush_left: Label     ## "급송 N건 남음" (받은 급송이 남아 있을 때)
 var _rank_label: Label    ## "N위" (창업 뒤)
@@ -793,6 +793,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	dark.content_margin_top = Feel.NOTICE_PAD.y * text_scale
 	dark.content_margin_bottom = Feel.NOTICE_PAD.y * text_scale
 	_notice.add_theme_stylebox_override("normal", dark)
+	_quest_label.add_theme_stylebox_override("normal", dark)   # v11 U88 풀밭·하늘 위에서도 읽히게 알림 줄과 같은 받침
 	_bubble.add_theme_font_size_override("font_size", maxi(1, int(roundf(Feel.BUBBLE_FONT_SIZE * text_scale))))
 	hold_bar.custom_minimum_size.y = maxf(1.0, roundf(Feel.HOLD_BAR_HEIGHT * text_scale))
 	var d := Feel.POINT_DOT_SIZE * text_scale
@@ -818,8 +819,8 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 		_place_speed()
 		_fuel_label.reset_size()
 		_place_left()
-	_place_bottom()
 	_place_icons()
+	_place_quest()
 	if _speed_pop_truck >= 0 and (kind == "small" or kind == "drive") and view_truck == _speed_pop_truck:   # U12
 		_speed_pop_truck = -1
 		speed_pops += 1
@@ -1055,6 +1056,8 @@ func _process(delta: float) -> void:
 		_hook_left -= delta / Engine.time_scale if Engine.time_scale > 0.0 else delta
 		if _hook_left <= 0.0:
 			_apply_visibility()
+	if _quest_label.visible:
+		_place_quest()
 	if _tier_left > 0.0:   # U46 "+N 달성" (벽시계 초)
 		_tier_left = Feel.TIER_SECONDS - (Time.get_ticks_msec() - _tier_at) / 1000.0
 		if _tier_left <= 0.0:
@@ -1240,11 +1243,16 @@ func _icons_left() -> float:
 	return x
 
 
-## 왼쪽 아래: 다음 할 일
-func _place_bottom() -> void:
-	var at := to_view(Vector2(Feel.DRIVE_BOTTOM_LEFT.x, picture.canvas.y + Feel.DRIVE_BOTTOM_LEFT.y))
+## v11 U88 다음 할 일 (처음 안내 줄): 오른쪽 위 아이콘 줄 (전화 아이콘) 바로 아래, 그 오른쪽 끝에 맞춤 (아이콘이 없어도 같은 자리).
+## 알림 줄 (아이콘 왼쪽에서 아래로 길어짐)과 겹치면 그 아래로 (U45 팝업과 같은 방법). 알림이 바뀌니 매 프레임
+func _place_quest() -> void:
 	_quest_label.reset_size()
-	_quest_label.position = at - Vector2(0, _quest_label.size.y)
+	var rt := _icons_right_top()
+	var gap := roundf(Feel.TOWN_ICON_GAP * text_scale)
+	var r := Rect2(Vector2(rt.x - _quest_label.size.x, rt.y + Feel.TOWN_ICON_SIZE.y * text_scale + gap), _quest_label.size)
+	if _notice.visible and r.intersects(_notice.get_rect()):
+		r.position.y = _notice.get_rect().end.y + gap
+	_quest_label.position = r.position.round()
 
 
 func set_hud(money: int, star: int, level: int) -> void:
@@ -1593,7 +1601,7 @@ func _place_buff() -> void:
 func set_quest(text: String) -> void:
 	if _quest_label.text != text:
 		_quest_label.text = text
-		_place_bottom()
+		_place_quest()
 
 
 ## 알림을 줄 세운다. 앞의 알림이 사라진 뒤에 하나씩 뜬다 (진짜 시간). always = 설정 알림 끄기여도 띄움 (돈이 걸린 안내).
