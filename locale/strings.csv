@@ -653,12 +653,19 @@ SHOP_TAB_BOOKS,장부,Books
 SIDE_VILLAGE_1,벚꽃 주택 골목,Blossom Lane
 SIDE_VILLAGE_2,읍내 상점가,Market Street
 SIDE_VILLAGE_3,바닷가 어촌,Seaside Village
-SIDE_VILLAGE_S1,주택가,Suburbs
+SIDE_VILLAGE_S1,판자집 주택가,Clapboard Homes
 SIDE_VILLAGE_H1,고속도로,Highway
-SIDE_VILLAGE_D1,도시,Downtown
+SIDE_VILLAGE_D1,중심가,City Center
 SIDE_VILLAGE_C1,해안도로,Coastal Road
 SIDE_VILLAGE_X1,사막,Desert
 SIDE_VILLAGE_N1,설산 고개,Snowy Pass
+SIDE_VILLAGE_S2,언덕마을,Hillside
+SIDE_VILLAGE_S3,학교앞길,School Lane
+SIDE_VILLAGE_S4,단풍마을,Maple Row
+SIDE_VILLAGE_D2,시장거리,Market Alley
+SIDE_VILLAGE_D3,역전광장,Station Square
+SIDE_VILLAGE_D4,업무지구,Office Row
+SIDE_VILLAGE_D5,창고부두,Dockside
 DRIVE_FUEL_BUBBLE,주유 중,Refueling
 DRIVE_FUEL_PAID,−%s,−%s
 DRIVE_FUEL_DEBT,외상 %s,Unpaid %s

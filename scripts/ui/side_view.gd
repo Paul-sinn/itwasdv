@@ -624,7 +624,7 @@ func _art_at(k: int, key: String) -> String:
 ## U15 집 줄 조각 그림 종류: "depot"·"gas" (어느 노선 것이든) / "gap" (사이 구간 앞글자) / "stop" (서는 곳 조각) / "open" (서는 곳 조각이 있는 노선의
 ## 마을 집 줄 = 문 없음) / "house"
 static func piece_kind(img: String) -> String:
-	if img.begins_with("tunnel_"):   # v11 U89 터널 조각 = 사이 구간 (문 없음, 끝 풀). U89 덧 사막·설산 언덕 (tunnel_desert_* 등)도
+	if img.begins_with("tunnel_") or img.ends_with("_join_row"):   # v11 U89 터널 조각 = 사이 구간 (문 없음, 끝 풀). U89 덧 사막·설산 언덕 (tunnel_desert_* 등)도. U91 마을 이음
 		return "gap"
 	if img == Feel.SIDE_DEPOT:
 		return "depot"
@@ -948,7 +948,7 @@ func _row_piece(k: int, mid: bool) -> Array:
 	if not s[1]:
 		if mid:
 			var leave := _transition("from", s[0])
-			return [leave if s[2] == s[8] - 1 and leave != "" and gap_mid(s[0], 0, s[4], s[5], s[6]) != leave else v[4], 0]
+			return [leave if s[2] == s[8] - 1 and leave != "" and join_row(s[4]) == "" and gap_mid(s[0], 0, s[4], s[5], s[6]) != leave else v[4], 0]
 		if stops_at.has(k):   # U15 고속도로 서는 곳 (휴게소·물류 창고)
 			return ["%s_stop_%d" % [v[1], stops_at[k] + 1], stops_at[k]]
 		var pick := piece(shuffle_seed + 7919 * (s[0] + 1), s[3] * Feel.SIDE_VILLAGE_PIECES + s[2], info["rows"])
@@ -957,6 +957,9 @@ func _row_piece(k: int, mid: bool) -> Array:
 		return [gap_mid(s[0], s[2], s[4], s[5], s[6]), 0]
 	if s[7]:   # U89 터널: 입구 → 안 → 출구 (U89 덧 A14c 입구는 떠나는 노선, 출구는 들어가는 노선 언덕)
 		return [tunnel_img("in", tunnel_route(s, "in")) if s[2] == 0 else (tunnel_img("out", tunnel_route(s, "out")) if s[2] == s[6] - 1 else Feel.SIDE_TUNNEL["inside"]), 0]
+	var join := join_row(s[4])
+	if join != "":   # v11 U91 다음 마을 이음 그림
+		return [join, 0]
 	var gp := piece(shuffle_seed + 104729, (s[3] * info["villages"].size() + s[0]) * Feel.SIDE_GAP_PIECES + s[2], info["gap_rows"])
 	return ["%s_row_%d" % [info["gap"], gp + 1], gp]
 
@@ -964,6 +967,8 @@ func _row_piece(k: int, mid: bool) -> Array:
 ## 마을 a 뒤 사이 구간 j번째 조각 바탕 (다음 마을 nxt, 노선 r, U89 사이 구간 조각 수 glen): 마지막 조각은 다음 마을로 들어가는 전환 (gap_mid_to_<전환>)이 먼저,
 ## 첫 조각은 a에서 나오는 전환, 없으면 그 노선 사이 구간 바탕 (시골 = 들판 SIDE_GAP_MID)
 func gap_mid(a: int, j: int, nxt: int, r: String, glen := Feel.SIDE_GAP_PIECES) -> String:
+	if join_row(nxt) != "":   # v11 U91 이음 그림 뒤는 다음 마을 바탕 그대로
+		return Feel.SIDE_VILLAGES[nxt][4]
 	var into := _transition("to", nxt)
 	var leave := _transition("from", a)
 	if j == glen - 1 and into != "":
@@ -971,6 +976,12 @@ func gap_mid(a: int, j: int, nxt: int, r: String, glen := Feel.SIDE_GAP_PIECES) 
 	if j == 0 and leave != "":
 		return leave
 	return Feel.SIDE_ROUTE_VILLAGES[r]["gap_mid"]
+
+
+## v11 U91 마을 v로 들어가는 이음 그림 <앞글자>_join_row (문 없는 집 줄 조각, A13), 그림이 없으면 ""
+func join_row(v: int) -> String:
+	var name := "%s_join_row" % Feel.SIDE_VILLAGES[v][1]
+	return name if tex(name) != null else ""
 
 
 ## 마을 v의 전환 바탕 gap_mid_<to|from>_<전환> (그림이 있거나 도형 색이 있을 때만, 아니면 ""). 2번 마을 것은 Codex가 그리는 중 → 파일이 오면 씀
