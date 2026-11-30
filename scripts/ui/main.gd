@@ -67,6 +67,9 @@
 ##      튜토리얼을 끝낸 할 일 알림에 축하 한 줄 (켤 때 이미 끝났으면 안 띄움). 랩핑은 업적 알림 (rookie)
 ## v11 U26 의뢰마다 지역 (LongJob.offer·job_id): 전화 창 = 지역 이름·작은 그림(town.side.thumb)·시간·배수·예상 보너스, 의뢰 줄·사무실 줄에 지역 이름 (Fmt.job_name),
 ##      옆 화면 장거리 바퀴 = 그 지역 맵 (town.long_map ← Feel.SIDE_LONG_JOBS)
+## v11 U94 장거리 새 규칙 (C50: 의뢰 동안 내 트럭 돈은 쌓였다가 성공 때 한 번에, 끄기·포기 = 전부 못 받음): 전화 창 = 운행 시간·배수·받을 총수입 어림 (offer est_total) +
+##      "끄거나 포기하면 전부 못 받아요", 의뢰 줄 "쌓인 돈 · 남은 시간" (bonus_so_far) 옆 [포기] → 묻는 창 → LongJob.fail("give_up") → 저장,
+##      끄기·[도시 진출] 경고에 쌓인 돈, 의뢰 중 배송·팁은 "+돈" 대신 "쌓임 +N" (알림 banked), 성공 = 가운데 큰 글 + 받은 돈 (town.show_long_done)
 extends Control
 
 const Ability = preload("res://scripts/core/ability.gd")
@@ -416,6 +419,7 @@ func _ready() -> void:
 		screen.set_big_scale(k)
 		_show_screen_settings())
 	town.rush_accept_pressed.connect(_on_rush_accept)
+	town.give_up_pressed.connect(_ask_fail.bind("give_up"))   # v11 U94 의뢰 줄 [포기]
 	screen.full_style_changed.connect(func(_style): _show_screen_settings())
 
 	phone = PhoneDialog.new()
@@ -817,7 +821,7 @@ func _advance_truck(i: int, delta: float) -> void:
 	for e in events:
 		match e["type"]:
 			"parcel":
-				town.show_payout(e["pay"], e.get("kind", "normal"), e.get("rush", false), i, e.get("fuel", 0))
+				town.show_payout(e.get("banked", e["pay"]), e.get("kind", "normal"), e.get("rush", false), i, e.get("fuel", 0), e.has("banked"))   # U94 의뢰 중 = 쌓인 금액
 				if e.get("chain", false):   # 연속 배송: 옆집까지 뛰어가는 그림 (v10b)
 					town.show_chain(i)
 				earned_total += e["pay"]
@@ -836,7 +840,7 @@ func _advance_truck(i: int, delta: float) -> void:
 				incident_kinds[i] = e["kind"]   # 운전 장면 갓길·휴게소 그림 (둘 다 걸리면 나중 것)
 				town.notify(func(): return tr(INCIDENT_KEYS[e["kind"]]) % (tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1)))
 			"tip":   # 바로 앞 배송에서 팁 (돈은 계산 쪽이 이미 더함) → "+금액" 옆에 "팁!"
-				town.show_tip(e["pay"], i)
+				town.show_tip(e.get("banked", e["pay"]), i)   # U94 의뢰 중 = 쌓인 금액
 				earned_total += e["pay"]
 				tips_found += 1
 				tips_total += e["pay"]
@@ -858,6 +862,8 @@ static func merge_stops(events: Array) -> Array:
 					p["pay"] += e["pay"]
 					p["gross"] += e["gross"]
 					p["fuel"] = p.get("fuel", 0) + e.get("fuel", 0)
+					if e.has("banked"):   # v11 U94 의뢰 중 쌓인 금액
+						p["banked"] = p.get("banked", 0) + e["banked"]
 					p["boxes"] += 1
 					p["rush"] = p["rush"] or e["rush"]
 					if KIND_RANK[e["kind"]] > KIND_RANK[p["kind"]]:
@@ -870,6 +876,8 @@ static func merge_stops(events: Array) -> Array:
 				if tip_at >= 0:
 					out[tip_at]["pay"] += e["pay"]
 					out[tip_at]["gross"] += e["gross"]
+					if e.has("banked"):
+						out[tip_at]["banked"] = out[tip_at].get("banked", 0) + e["banked"]
 				else:
 					tip_at = out.size()
 					out.append(e.duplicate())
@@ -1065,9 +1073,10 @@ func _show_events(events: Array) -> void:
 			"long_call_missed":
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LONG_MISSED") }
-			"long_done":
+			"long_done":   # U94 쌓인 돈이 한 번에 들어옴 (pay = 세금 뗀 받은 돈): 운전 화면·작은 창 = 가운데 큰 글, 아니면 알림
 				_notify(cur)
-				cur = { "head": func(): return tr("NOTICE_LONG_DONE") % Fmt.money(e.get("pay", e["bonus"])) }   # 받은 돈 (세금 뗀 배수 몫)
+				cur = {}
+				town.show_long_done(int(e.get("pay", e["bonus"])))
 			"long_failed":   # 돈이 걸린 일이라 알림 끄기여도 띄움
 				town.notify(func(): return tr("NOTICE_LONG_FAILED") % Fmt.money(e.get("lost", 0)), true)
 			"box":   # U27 새 상자 (아이콘은 set_box가 커졌다 돌아옴, 작은 창에서도). 꺼 둔 동안이면 count, 자동 열기면 items (연 내용)
@@ -1259,20 +1268,26 @@ func _on_rush_accept() -> void:
 
 
 ## U25 장거리 의뢰 전화 창, 남은 벨 시간은 매 프레임 _refresh_ask. 작은 창이면 큰 화면으로.
-## U26 울리는 의뢰 (LongJob.offer): 제목 = 지역 이름, 작은 그림 = 그 지역 옆 화면 한 장면 (SideView.thumb), "3시간 · 수익 ×2 · 예상 보너스 +N원 · 게임을 끄면 실패"
+## U26 울리는 의뢰 (LongJob.offer): 제목 = 지역 이름, 작은 그림 = 그 지역 옆 화면 한 장면 (SideView.thumb),
+## U94 "3시간 · 수익 ×2 · 다 채우면 약 $N를 한 번에" (est_total) + "게임을 끄거나 포기하면 전부 못 받아요"
 func _open_long_call() -> void:
 	var o: Dictionary = LongJob.offer(state, balance)   # 울리는 동안은 늘 있음 (C17 ①)
 	var id := String(o.get("id", ""))
 	var pic: Array = town.side.thumb(Feel.SIDE_LONG_JOBS.get(id, "long")) if town.side else []
 	ask.open("call", tr("LONG_CALL_TITLE") % Fmt.job_name(id),
-			tr("LONG_CALL_TEXT") % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)), Fmt.money(int(o.get("est_bonus", 0)))],
+			tr("LONG_CALL_TEXT") % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)), Fmt.money(int(o.get("est_total", 0)))],
 			tr("LONG_ACCEPT"), tr("LONG_DECLINE"), Feel.COLOR_LONG, pic)
 	_show_ask()
 
 
-## U25 의뢰 실패 경고 (why = "quit" 창 닫기·[끝내기] / "leave" [도시 진출] / U61 "found" [창업]). 작은 창이면 큰 화면으로
+## U25 의뢰 실패 경고 (why = "quit" 창 닫기·[끝내기] / "leave" [도시 진출] / U61 "found" [창업] / U94 "give_up" 의뢰 줄 [포기]). 작은 창이면 큰 화면으로.
+## U94 글에 지금 쌓인 돈 (못 받게 되는 돈)
 func _ask_fail(why: String) -> void:
-	ask.open(why, tr("LONG_WARN_TITLE"), tr("LONG_WARN_TEXT"), tr("LONG_WARN_GO"), tr("LONG_WARN_CANCEL"), Feel.COLOR_DANGER)
+	var lost := Fmt.money(LongJob.bonus_so_far(state))
+	if why == "give_up":
+		ask.open(why, tr("LONG_GIVEUP_TITLE"), tr("LONG_GIVEUP_TEXT") % lost, tr("LONG_GIVEUP_GO"), tr("LONG_WARN_CANCEL"), Feel.COLOR_DANGER)
+	else:
+		ask.open(why, tr("LONG_WARN_TITLE"), tr("LONG_WARN_TEXT") % lost, tr("LONG_WARN_GO"), tr("LONG_WARN_CANCEL"), Feel.COLOR_DANGER)
 	_show_ask()
 
 
@@ -1306,6 +1321,9 @@ func _on_ask_yes() -> void:
 			LongJob.fail(state, balance, "quit")
 			_save()
 			get_tree().quit()
+		"give_up":   # v11 U94 [포기] → 실패 (알림은 state로 다음 프레임) → 저장
+			LongJob.fail(state, balance, "give_up")
+			_save()
 		"leave":
 			panel.office.advance_box.visible = true
 		"found":   # v11 U61 의뢰 중 [창업] → 의뢰 실패 (알림은 state로 다음 프레임) 뒤 창업
@@ -2585,12 +2603,15 @@ func _cheat_spare() -> void:
 
 
 ## v11 U88 F8: 장거리 맵 바로 가기 (조건 없이). json long_job.jobs 차례로 (의뢰 중이면 다음 맵, 끝이면 처음).
-## 그 지역 전화가 울린 것으로 두고 진짜 [받기]와 같은 LongJob.accept (시간·배수·저장 그대로, 바꾸면 쌓인 배수 몫은 새로) → 이번 바퀴를 끝내 바로 그 맵
+## 그 지역 전화가 울린 것으로 두고 진짜 [받기]와 같은 LongJob.accept (시간·배수·저장 그대로, 바꾸면 쌓인 배수 몫은 새로) → 이번 바퀴를 끝내 바로 그 맵.
+## v11 U94 (C50): 운행 시간은 그 맵 후보 중 가장 짧은 것
 func cheat_long() -> void:
 	var ids: Array = balance.long_jobs.map(func(j): return j["id"])
-	var id: String = ids[(ids.find(LongJob.job_id(state)) + 1) % ids.size()]
+	var k := (ids.find(LongJob.job_id(state)) + 1) % ids.size()
+	var id: String = ids[k]
 	state.long_ring = balance.long_ring_seconds
 	state.long_offer = id
+	state.long_offer_hours = Array(balance.long_jobs[k]["hours"]).min()
 	LongJob.accept(state, balance)
 	_end_lap()
 	_last_cheat = tr("CHEAT_LONG") % Fmt.job_name(id)

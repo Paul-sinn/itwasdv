@@ -137,7 +137,7 @@ func _f8() -> void:
 		var side = m.town.side
 		var want: String = Feel.SIDE_LONG_JOBS[id]
 		var ok: bool = LongJob.active(s) and LongJob.job_id(s) == id and Trip.route_id(s, 0, b) == "long" and side.route_now == want and side.segs.all(func(sg): return sg[1] == want) and Trip.phase(b, s, 0) != "load" \
-				and is_equal_approx(LongJob.left_seconds(s, b), job["hours"] * 3600.0) and is_equal_approx(s.long_mult, job["mult"]) \
+				and is_equal_approx(LongJob.left_seconds(s, b), Array(job["hours"]).min() * 3600.0) and is_equal_approx(s.long_mult, job["mult"]) \
 				and m._last_cheat == tr("CHEAT_LONG") % Fmt.job_name(id)
 		print("    F8 %d: 의뢰 %s 노선 %s 옆 화면 %s (%s) 남은 %.0f초 ×%s '%s'" % [k + 1, LongJob.job_id(s), Trip.route_id(s, 0, b), side.route_now, Trip.phase(b, s, 0),
 				LongJob.left_seconds(s, b), s.long_mult, m._last_cheat])

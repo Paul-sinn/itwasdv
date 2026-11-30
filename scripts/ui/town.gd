@@ -32,6 +32,7 @@ signal rush_accept_pressed   ## 급송 전화 아이콘
 signal letter_pressed        ## 편지봉투 아이콘
 signal call_pressed          ## 전화 아이콘 (급송 벨이 없을 때): 전화번호부 (+ 주간 예고 전화면 요일 창). v10c U2
 signal box_pressed           ## v11 U27 택배 보관함 아이콘
+signal give_up_pressed       ## v11 U94 장거리 의뢰 줄 옆 [포기]
 
 ## 대형·VIP "+금액" 앞 글자 번역 키와 색 (배송 이벤트의 kind. "normal"은 글자 없음)
 const PAY_KEYS := { "large": "TOWN_PAY_LARGE", "vip": "TOWN_PAY_VIP" }
@@ -495,6 +496,7 @@ var tier_label: Label         ## v11 U46 구간을 처음 넘은 뒤 그 트럭�
 var tiers_shown: Array[String] = []    ## U46 띄운 "+N 달성" (확인용)
 var tier_sub: Label           ## v11 U62 큰 글 아래 줄 (순위 보너스 "보너스 +$…". 다른 큰 글이거나 돈 0이면 빈 글 = 숨김)
 var ranks_shown: Array[String] = []    ## U62 띄운 순위 오름 ("N위 달성!" + 있으면 아래 줄 "보너스 +$…", 알림으로 간 것도) (확인용)
+var long_done_shown: Array[String] = []   ## v11 U94 장거리 의뢰 성공 (가운데 큰 글 + 아래 줄 "+$…", 알림으로 간 것도) (확인용)
 var _rank_pop := {}           ## U62 떠 있는 순위 오름 { rank, money } (떠 있는 동안 또 오르면 합침)
 var passes_shown: Array[String] = []   ## v11 U48 띄운 "○○ 추월! N위" (같은 글 자리, 확인용)
 var _overtake := {}           ## U48 순위를 올린 순간 넘은 회사 (옆 화면이 생기면 넘김)
@@ -549,7 +551,8 @@ var _sign_label: Label    ## v11 U3 사이 구간 초록 표지판 위 다음 �
 var _banner: Label        ## v11 U4 표지판이 트럭을 지난 뒤 위쪽 가운데 다음 마을 이름 (글자 층, 작은 창에서도)
 var _banner_left := 0.0   ## 그 글자가 떠 있을 남은 진짜 초
 var _quest_label: Label   ## "다음 할 일: 배송 20건 3/20" (v11 U88 오른쪽 위 전화 아이콘 아래, 어두운 받침)
-var _long_label: Label    ## U25 "해안도로 의뢰 1:02:05 남음 · 보너스 +N원" (의뢰 중일 때. set_long_job. 왼쪽 위 보너스 줄 아래. U26 지역 이름)
+var _long_label: Label    ## U25 "해안도로 의뢰 1:02:05 남음 · 보너스 +N원" (의뢰 중일 때. set_long_job. 왼쪽 위 보너스 줄 아래. U26 지역 이름). U94 "해안도로 의뢰 · 쌓인 돈 $N · 1:02:05 남음"
+var give_up_button: Button   ## v11 U94 그 줄 오른쪽 [포기] (판 위 작은 버튼, 판이 접히면 숨김) → give_up_pressed
 var _rush_left: Label     ## "급송 N건 남음" (받은 급송이 남아 있을 때)
 var _rank_label: Label    ## "N위" (창업 뒤)
 var _notice: Label        ## 지금 떠 있는 알림 (하나만)
@@ -629,6 +632,11 @@ func _ready() -> void:
 	add_child(_quest_label)
 	_long_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_LONG)
 	add_child(_long_label)
+	give_up_button = Button.new()   # U94
+	give_up_button.focus_mode = Control.FOCUS_NONE
+	give_up_button.visible = false
+	give_up_button.pressed.connect(give_up_pressed.emit)
+	add_child(give_up_button)
 	_notice = make_label(Feel.NOTICE_FONT_SIZE, Feel.COLOR_NOTICE)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_notice.visible = false
@@ -745,6 +753,8 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 		_set_font(_speed_label, Feel.HUD_SPEED_FONT_SIZE)   # U53 덜 중요한 줄 한 단계 작게
 	_set_font(_fold_mult, Feel.HUD_FONT_SIZE)
 	fold_button.add_theme_font_size_override("font_size", maxi(1, roundi(Feel.HUD_FOLD_FONT_SIZE * text_scale)))
+	give_up_button.add_theme_font_size_override("font_size", maxi(1, roundi(Feel.HUD_FOLD_FONT_SIZE * text_scale)))   # U94 같은 작은 버튼
+	give_up_button.add_theme_color_override("font_color", Feel.COLOR_LONG)
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:   # U53 판 위 작은 버튼
 		var fb := StyleBoxFlat.new()
 		fb.bg_color = Feel.COLOR_HUD_FOLD if st == "normal" else Feel.COLOR_HUD_FOLD_HOVER
@@ -754,7 +764,9 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 		fb.content_margin_top = roundf(Feel.HUD_FOLD_PAD.y * text_scale)
 		fb.content_margin_bottom = fb.content_margin_top
 		fold_button.add_theme_stylebox_override(st, fb)
+		give_up_button.add_theme_stylebox_override(st, fb)
 	fold_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	give_up_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for l in [_level_label, _rush_left, _rank_label]:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	var plate := StyleBoxFlat.new()
@@ -870,6 +882,7 @@ func _apply_visibility() -> void:
 	_buff_label.visible = _buff_on and lines
 	_quest_label.visible = drive
 	_long_label.visible = _long_on and lines
+	give_up_button.visible = _long_label.visible and not is_folded()   # U94 접힌 판 (흐려지는 중 포함)에서는 못 누름
 	next_line.visible = false   # v11 U83 판에서 뺌 (사용자: "다음 강화 빼고 시간당 수익"). 줄 값(kind)은 안내가 "강화 가능"을 알려고 씀
 	_hook_top.visible = _hook_left > 0.0 and (small or drive)   # U40
 	mult_pop.visible = _power_left > 0.0 and not small   # U45 큰 화면 (운전·마을·가게)
@@ -1117,7 +1130,7 @@ func _fold_step() -> void:
 	var snap: bool = view != "drive" or Prefs.get_value("ui/reduce_motion")
 	_fold_k = want if snap else move_toward(_fold_k, want, dt / Feel.HUD_FOLD_SECONDS)
 	_apply_visibility()
-	for c: CanvasItem in [_mult_label, _hourly_label, next_line, _fuel_label, _buff_label, _long_label]:
+	for c: CanvasItem in [_mult_label, _hourly_label, next_line, _fuel_label, _buff_label, _long_label, give_up_button]:
 		c.modulate.a = _lines_alpha()
 	_fold_mult.modulate.a = _fold_k
 
@@ -1358,14 +1371,16 @@ func _place_power() -> void:
 
 
 ## "장거리 배송 중 · N분 N초": count = 나가 있는 장거리 트럭 수 (0 = 숨김), seconds = 가장 빨리 돌아오는 트럭의 남은 초
-## U25 장거리 의뢰 줄: on = 의뢰 중, left = 남은 켜 둔 초, bonus = 지금까지 쌓인 배수 몫 (main.gd: LongJob 값), U26 place = 지역 이름 (Fmt.job_name)
+## U25 장거리 의뢰 줄: on = 의뢰 중, left = 남은 켜 둔 초, bonus = 지금까지 쌓인 돈 (main.gd: LongJob 값. v11 C50 = 평소 몫 + 덤), U26 place = 지역 이름 (Fmt.job_name).
+## U94 "지역 의뢰 · 쌓인 돈 $N · h:mm:ss 남음" + 오른쪽 [포기]
 func set_long_job(on: bool, left: float, bonus: int, place := "") -> void:
-	var text := tr("TOWN_LONG_JOB") % [place, Fmt.duration(left), Fmt.money(bonus)]
+	var text := tr("TOWN_LONG_JOB") % [place, Fmt.money(bonus), Fmt.duration(left)]
 	if on == _long_on and _long_label.text == text:
 		return
 	_long_on = on
 	_long_label.text = text
 	_long_label.reset_size()
+	give_up_button.text = tr("LONG_GIVE_UP")
 	_apply_visibility()
 
 
@@ -1431,7 +1446,7 @@ func _place_plate() -> void:
 		return
 	var row := Rect2(_hud.global_position, _hud.get_combined_minimum_size())   # 숨긴 글만큼 줄어든 첫 줄 (상자 크기는 안 줄어서)
 	var r := row
-	for c: Control in [_mult_label, _hourly_label, _speed_label, next_line, _fuel_label, _buff_label, _long_label]:
+	for c: Control in [_mult_label, _hourly_label, _speed_label, next_line, _fuel_label, _buff_label, _long_label, give_up_button]:
 		if c.visible:
 			r = r.merge(c.get_global_rect())
 	r.size = r.size.lerp(row.size, _fold_k)
@@ -1535,6 +1550,23 @@ func show_rank_up(rank: int, money: int) -> void:
 	ranks_shown.append(tr("RANK_UP") % rank + ("\n" + tr("RANK_UP_BONUS") % Fmt.money(money) if money > 0 else ""))
 
 
+## v11 U94 장거리 의뢰 성공 (main: long_done, pay = 세금 뗀 받은 돈): 쌓인 돈이 한 번에 들어옴. 작은 창·운전 화면이면 가운데 큰 글 "장거리 의뢰 완료!" (의뢰 색) +
+## 아래 줄 "+$N" + 돈 글자 튀어 오름 + 옆 화면 빛 테 (움직임 줄이기면 빛 없음). 가게·마을이면 오른쪽 위 알림 한 줄 (알림 끄기여도)
+func show_long_done(pay: int) -> void:
+	if view == "small" or view == "drive":
+		_show_big(tr("LONG_DONE_BIG"), Feel.COLOR_LONG)
+		tier_sub.text = "+" + Fmt.money(pay)
+		_apply_visibility()
+		_place_tier()
+		pop(_money_label)
+		if side and not Prefs.get_value("ui/reduce_motion"):
+			side.tier_flash(Feel.COLOR_LONG)
+		long_done_shown.append(tier_label.text + " " + tier_sub.text)
+	else:
+		notify(func(): return tr("NOTICE_LONG_DONE") % Fmt.money(pay), true)
+		long_done_shown.append(tr("NOTICE_LONG_DONE") % Fmt.money(pay))
+
+
 ## U46 "+10 달성" (넘은 구간의 첫 단계, 구간 색) TIER_SECONDS초 + 트럭이 한 번 번쩍 (큰 화면 = 옆모습 빛 테, 작은 창 = 뒷모습 하얗게). 움직임 줄이기면 글만
 func _show_tier() -> void:
 	var n := Power.tier(int(_tier_pend["star"]))
@@ -1595,6 +1627,9 @@ func _place_hook() -> void:
 func _place_buff() -> void:
 	_buff_label.position = _fuel_label.position + Vector2(0, _fuel_label.get_combined_minimum_size().y if _fuel_on else 0.0)
 	_long_label.position = _buff_label.position + Vector2(0, _buff_label.get_combined_minimum_size().y if _buff_on else 0.0)
+	give_up_button.reset_size()   # U94 줄 오른쪽, 줄 가운데 높이
+	var lh := _long_label.get_combined_minimum_size()
+	give_up_button.position = (_long_label.position + Vector2(lh.x + roundf(Feel.HUD_FOLD_GAP * text_scale), (lh.y - give_up_button.size.y) / 2.0)).round()
 
 
 ## "다음 할 일" 한 줄 (글자는 main.gd가 만듦)
@@ -1670,9 +1705,10 @@ func pend_speed_pop(which: int) -> void:
 ## 배송 "+금액" (계산 쪽 배송 이벤트가 올 때). 운전 장면에 보이는 트럭(which)이면 그 트럭 위에서 떠올랐다가 사라짐.
 ## v6b: 대형·VIP·급송 배송은 앞에 글자("대형 +5,625", "급송 VIP +…")를 붙이고 색을 다르게 (대형·VIP 색이 급송 색보다 먼저)
 ## v7a: amount는 내 돈으로 들어온 금액. v11 C4: 기름값을 안 뺀 금액 (fuel = 그 안의 기름값, 다음 주유 때 냄)
-func show_payout(amount: int, kind := "normal", rush := false, which := 0, fuel := 0) -> void:
+## v11 U94 banked = 장거리 의뢰 중 내 트럭 (돈이 안 들어오고 쌓임): "쌓임 +N" (amount = 쌓인 금액, 의뢰 색)
+func show_payout(amount: int, kind := "normal", rush := false, which := 0, fuel := 0, banked := false) -> void:
 	payouts_shown += 1
-	payout_log.append([which, amount, fuel])
+	payout_log.append([which, amount, fuel, banked])   # U94 [3] = 의뢰 중 쌓임
 	if not _shows(which):
 		_last_payout = null
 		return
@@ -1681,8 +1717,8 @@ func show_payout(amount: int, kind := "normal", rush := false, which := 0, fuel 
 		words.append(tr("TOWN_PAY_RUSH"))
 	if PAY_KEYS.has(kind):
 		words.append(tr(PAY_KEYS[kind]))
-	words.append("+" + Fmt.money(amount))
-	var color: Color = PAY_COLORS.get(kind, Feel.COLOR_PAYOUT_RUSH if rush else Feel.COLOR_PAYOUT)
+	words.append(tr("TOWN_PAY_BANKED") % Fmt.money(amount) if banked else "+" + Fmt.money(amount))
+	var color: Color = Feel.COLOR_LONG if banked else PAY_COLORS.get(kind, Feel.COLOR_PAYOUT_RUSH if rush else Feel.COLOR_PAYOUT)
 	_last_payout = _float_text(" ".join(words), Feel.PAYOUT_FONT_SIZE, color, Feel.PAYOUT_RISE, Feel.PAYOUT_DURATION)
 
 

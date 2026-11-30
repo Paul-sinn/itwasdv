@@ -673,7 +673,7 @@ DRIVE_FUEL_DUE,기름값 %s 쌓임,Fuel owed %s
 GARAGE_SPEED,속도 ×%s,Speed ×%s
 GARAGE_SPEED_FROM,속도 ×%s →,Speed ×%s →
 SHOP_TAB_LOAD,짐 싣기,Loading
-MINIGAME_LOAD_DESC,상자를 짐칸에 빈틈없이 채우면 다음 몇 바퀴 동안 한 번에 더 많이 실어요. 안 해도 손해는 없어요.,"Fill the cargo bay with boxes, no gaps, and you carry more for the next few runs. Skipping it costs nothing."
+MINIGAME_LOAD_DESC,상자를 짐칸에 빈틈없이 채우면 다음 바퀴에 한 번에 더 많이 실어요. 안 해도 손해는 없어요.,"Fill the cargo bay with boxes, no gaps, and you carry more on your next run. Skipping it costs nothing."
 MINIGAME_LOAD_START,짐 싣기 시작,Start loading
 MINIGAME_LOAD_NOW,지금 할 수 있어요,Ready now
 MINIGAME_LOAD_TITLE,짐 싣기,Loading
@@ -771,19 +771,25 @@ SETTING_OPT_TREASURE,보물 사냥꾼,Treasure hunter
 SETTING_OPT_NITRO_FARE,니트로 운임,Nitro fare
 SETTING_OPT_CHAIN_AGAIN,연쇄 배송,Chain reaction
 LONG_CALL_TITLE,장거리 의뢰: %s,Long-haul job: %s
-LONG_CALL_TEXT,%s · 수익 ×%s · 예상 보너스 +%s · 게임을 끄면 실패,%s · ×%s income · expected bonus +%s · fails if you quit the game
+LONG_CALL_TEXT,%s · 수익 ×%s · 다 채우면 약 %s를 한 번에\n게임을 끄거나 포기하면 전부 못 받아요,%s · ×%s income · about %s paid at the end\nQuit or give up and you get none of it
 LONG_CALL_LEFT,%s 안에 받아야 해요,Answer within %s
 LONG_ACCEPT,받기,Accept
 LONG_DECLINE,거절,Decline
 LONG_WARN_TITLE,장거리 의뢰 중,Long-haul job in progress
-LONG_WARN_TEXT,의뢰가 실패합니다. 계속 진행하시겠습니까?,The job will fail. Continue anyway?
+LONG_WARN_TEXT,의뢰가 실패해 쌓인 돈 %s 전부를 못 받아요. 계속할까요?,The job will fail and you lose all %s banked. Continue anyway?
 LONG_WARN_GO,계속,Continue
 LONG_WARN_CANCEL,취소,Cancel
-TOWN_LONG_JOB,%s 의뢰 %s 남음 · 보너스 +%s,%s job: %s left · bonus +%s
+LONG_GIVE_UP,포기,Give up
+LONG_GIVEUP_TITLE,장거리 의뢰 포기,Give up the long-haul job
+LONG_GIVEUP_TEXT,포기하면 쌓인 돈 %s 전부를 못 받아요. 포기할까요?,Give up and you lose all %s banked. Give up?
+LONG_GIVEUP_GO,포기하기,Give up
+LONG_DONE_BIG,장거리 의뢰 완료!,Long-haul job done!
+TOWN_PAY_BANKED,쌓임 +%s,Banked +%s
+TOWN_LONG_JOB,%s 의뢰 · 쌓인 돈 %s · %s 남음,%s job · banked %s · %s left
 NOTICE_LONG_CALL,장거리 의뢰 전화가 왔어요!,A long-haul job is calling!
 NOTICE_LONG_MISSED,장거리 의뢰 전화를 놓쳤어요,You missed the long-haul job call
-NOTICE_LONG_DONE,장거리 의뢰 완료! 보너스 +%s,Long-haul job done! Bonus +%s
-NOTICE_LONG_FAILED,장거리 의뢰 실패: 보너스 +%s를 못 받았어요,Long-haul job failed: missed the +%s bonus
+NOTICE_LONG_DONE,장거리 의뢰 완료! +%s 받았어요,Long-haul job done! +%s paid
+NOTICE_LONG_FAILED,장거리 의뢰 실패: 쌓인 돈 %s 전부를 못 받았어요,Long-haul job failed: lost all %s banked
 OFFICE_LONG_LOCKED,장거리 의뢰는 엔진 +%d부터,Long-haul jobs start at engine +%d
 OFFICE_LONG_WAIT,장거리 의뢰: 다음 전화를 기다리는 중,Long-haul jobs: waiting for the next call
 OFFICE_LONG_ACTIVE,장거리 의뢰: %s 진행 중 · %s 남음,Long-haul job: %s in progress · %s left
