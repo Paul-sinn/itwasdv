@@ -813,6 +813,21 @@ const SIDE_VILLAGE_ROWS := 5
 const SIDE_VILLAGE_FRONTS := 2
 const SIDE_VILLAGE_PIECES := 6      ## [초안] 한 마을 집 줄 조각 수: 1배 약 2분 (6 × 480칸 ÷ 집 줄 약 24칸/초), 화면 흐름 3배면 40초
 const SIDE_GAP_PIECES := 1          ## 사이 구간 조각 수 (gap_row_1~SIDE_GAP_ROWS 섞어서). 가운데에 표지판 [사용자 U3 답 (나): 2 → 1, 1배 약 20초]
+## v11 U89 터널 (A14 조각 art/style/side/tunnel_*, A14b 둥근 입구가 오면 같은 이름으로 덮고 manifest y·h·"portal"만 고침) [초안]:
+## 터널 = 사이 구간을 SIDE_TUNNEL_PIECES조각 (입구 tunnel_in → 안 tunnel_inside × (조각 수 − 2) → 출구 tunnel_out)으로 늘린 것. 사이 구간이라 문·물류센터·서는 곳이 안 놓임.
+## 놓는 곳: 노선이 바뀌는 이음은 늘, 사이 구간 그림이 없는 노선 (장거리 hgap = 도형이던 곳)은 이음마다, 그 밖은 SIDE_TUNNEL_EVERY번째 이음마다 (SIDE_TUNNEL_AT번째).
+## 터널 그림 (tunnel_in·tunnel_out)이 없으면 터널 없음 (예전 사이 구간 그대로)
+const SIDE_TUNNEL := { "in": "tunnel_in", "inside": "tunnel_inside", "out": "tunnel_out", "road_in": "tunnel_road_in", "road": "tunnel_road", "road_out": "tunnel_road_out",
+	"front_in": "tunnel_in_front", "front": "tunnel_front", "front_out": "tunnel_out_front",
+	"rim_in": "tunnel_in_%s", "rim_out": "tunnel_out_%s" }   ## 조각 이름 (집 줄·길·앞 층, 둘레는 %s = SIDE_TUNNEL_RIM 값)
+const SIDE_TUNNEL_RIM := { "town": "rural", "city": "suburb", "downtown": "city", "long": "rural", "coast": "rural", "desert": "", "snow": "" }   ## 노선 → 입구·출구 둘레 tunnel_in_<둘레>·tunnel_out_<둘레> ("" = 둘레 없음: 사막·설산 둘레 그림이 아직 없음)
+const SIDE_TUNNEL_PORTAL := { "in": [290, 306], "out": [174, 190] }   ## manifest "portal"이 없을 때 입구·출구 기둥 [왼쪽 x, 오른쪽 x] (조각 안)
+const SIDE_TUNNEL_PIECES := 2       ## [초안] 터널 사이 구간 조각 수 (2 = 입구·출구만: 안 348칸 = 1배 약 14초, 흐름 3배 약 5초)
+const SIDE_TUNNEL_EVERY := 3        ## [초안] 그 밖 노선은 마을 이음 이 번에 한 번 (시골이면 한 바퀴에 한 번)
+const SIDE_TUNNEL_AT := 1           ## [초안] 그 묶음에서 몇 번째 이음 (0부터. 시골 1 = 읍내 → 어촌, 바다로 넘어가는 빈 하늘 구간)
+const SIDE_TUNNEL_DIM := 0.45       ## [초안] 트럭 앞이 입구·출구 기둥에 닿을 때 옆 화면이 어두워지는 가장 진한 정도 (0~1, 완전 검정 아님)
+const SIDE_TUNNEL_DIM_SECONDS := 0.3   ## [초안] 어두워졌다 밝아지는 진짜 초 (움직임 줄이기면 없음)
+const COLOR_TUNNEL_DIM := Color(0.02, 0.02, 0.05)   ## 어두워지는 색
 const SIDE_GAP_ROWS := 3
 const SIDE_GAP_MID := "v1_mid"      ## 사이 구간 바탕 (들판). 다음 마을로 들어가는 마지막 조각 = gap_mid_to_<전환>, 앞 마을에서 나오는 첫 조각 = gap_mid_from_<전환>.
                                     ## 조각 하나에 둘 다 필요하면 (2번 → 바닷가) 들어가는 쪽이 사이 구간, 나오는 쪽은 그 마을 마지막 조각 바탕으로

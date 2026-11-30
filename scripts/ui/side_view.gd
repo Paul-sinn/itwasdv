@@ -33,6 +33,9 @@
 ## U26 장거리 의뢰 지역 [지시서 v11 U26]: 노선 키 coast·desert·snow (town이 의뢰 id → Feel.SIDE_LONG_JOBS). 길 숫자는 그 키의 "road" (고속도로).
 ##   그 지역 그림(<앞글자>_*)이 아직 없으면 Feel.SIDE_BORROW: 고속도로 h1 그림·manifest 자리를 빌려 그 색으로 곱해 그림 (임시). 그림이 오면 그대로 씀.
 ##   thumb(노선) = 전화 창 작은 그림 (그 지역 첫 마을 한 장면: 하늘·먼 층·바탕·집 줄 첫 조각·길·앞쪽)
+## U89 터널 [지시서 v11 U89, A14 조각]: 몇몇 사이 구간을 SIDE_TUNNEL_PIECES조각 터널로 (section 8번째 칸). 집 줄 = 입구·안·출구 + 노선 둘레,
+##   길·앞 층 = 터널 것 (앞 층의 노선 그림은 입구~출구 사이를 잘라 냄), 트럭 앞이 입구·출구 기둥에 닿으면 옆 화면만 잠깐 어두워짐 (dim_alpha).
+##   사이 구간이라 문·물류센터·서는 곳이 안 놓이고, 터널 안에서는 돌발 정차도 안 섬 (나올 때까지 달리던 빠르기로)
 ## 그리기만 한다. 계산은 town.set_drive가 넘긴 값(Trip)만 씀
 extends Node2D
 
@@ -146,8 +149,13 @@ var passers_shown: Array = []  ## 이번 그림의 지나가는 차 [그림 이�
 var _ours := 0.0         ## 우리 트럭 진짜 배수 (달릴 때만, 섰으면 0) → 지나가는 차 상대 빠르기
 var _rng := RandomNumberGenerator.new()   ## 지나가는 차 (연출용 난수, 게임 난수 아님)
 var _pass_wait := -1.0   ## 다음 차까지 남은 진짜 초 (−1 = 아직 안 정함)
-var _sign_k := 0         ## U4: 표지판 가운데가 트럭 옆을 이미 지난 조각 중 가장 오른쪽 (sign_passed. 처음엔 아직 모름)
+var _sign_at := 0.0      ## U4: 지난 프레임 트럭 옆 (집 줄 칸) → 표지판 (U89 터널이면 출구 기둥) 자리를 넘으면 sign_passed. 처음엔 아직 모름
 var _sign_known := false
+var tunnels_shown: Array = []  ## v11 U89 이번 그림의 터널 덧그림 [층, 조각 번호 k, 그림 이름, Rect2] (확인)
+var dims_shown: Array = []     ## v11 U89 어두워짐 [들어감(true)·나옴(false), 시작한 옆 화면 시계 _t] (확인, 차례로)
+var _in_tunnel := false        ## U89 지난 프레임 트럭 앞이 터널 안 (입구 기둥 ~ 출구 기둥)
+var _tunnel_known := false
+var _dim_at := -100.0          ## U89 어두워짐이 시작한 옆 화면 시계
 ## v11 U79 얇은 길 시험판 (실행 인자 Feel.SIDE_THIN_ARG, 시골·주택가 조각만). 확인은 직접 켬
 var thin_road: bool = Feel.SIDE_THIN_ARG in OS.get_cmdline_args() or Feel.SIDE_THIN_ARG in OS.get_cmdline_user_args()
 
@@ -262,7 +270,7 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 	spray = m >= Feel.SIDE_SPRAY_MULT - 0.0001 or leg_len < Feel.SIDE_SPRAY_LEG_PX   # v11 U81 짧은 구간도 (가다 서기 되풀이 = 멈칫)
 	if not spray:
 		_toss_since = -1.0   # v11 U72 뿌리기에서 내려오면 기다리던 상자는 안 뿌림
-	look = "drive" if cruise > 0.0 or (p == "stop" and spray) else p
+	look = "drive" if cruise > 0.0 or (p == "stop" and spray) or (p == "incident" and in_tunnel_slot()) else p   # v11 U89 터널 안 돌발은 나올 때까지 달림
 	_ours = mult if look == "drive" else 0.0
 	phase = p
 	delivery = d
@@ -432,6 +440,7 @@ func _switch_route(r: String) -> void:
 func cut() -> void:
 	_p = -1.0
 	plan = []
+	_tunnel_known = false   # v11 U89 그 자리에서 다시 그리면 터널 안이어도 안 어두워짐
 	passer = {}   # v11 U81 다른 트럭 = 다른 길 (지나가던 차는 그 땅과 같이 툭 옮겨지므로 지움)
 
 
@@ -563,7 +572,8 @@ func _replace_depot(gas: bool) -> void:
 	gases.erase(first)
 	var lap_q := _p - (_n + 1.0) if _p >= _n + 1.0 - 0.000001 else _p
 	var stretch := (1.0 if Prefs.get_value("ui/reduce_motion") else Feel.ROAD_FLOW_CAP) / Road.flow_mult(mult)
-	_place_depot(_depot_g, travel + (_depot_g - _g) * leg_len + _coast(lap_q), travel, stretch, gas)
+	var x0: float = _gas_now[2] if phase == "load" and _gas_now.size() > 2 else travel   # v11 U89 싣는 중이면 옮겨 대기가 끝날 셔터 자리에서 (다음 바퀴 시작)
+	_place_depot(_depot_g, x0 + (_depot_g - _g) * leg_len + _coast(lap_q), x0, stretch, gas)
 	_coasted = true   # 남은 구간을 새 자리로
 
 
@@ -588,6 +598,8 @@ func _art_at(k: int, key: String) -> String:
 ## U15 집 줄 조각 그림 종류: "depot"·"gas" (어느 노선 것이든) / "gap" (사이 구간 앞글자) / "stop" (서는 곳 조각) / "open" (서는 곳 조각이 있는 노선의
 ## 마을 집 줄 = 문 없음) / "house"
 static func piece_kind(img: String) -> String:
+	if Feel.SIDE_TUNNEL.values().has(img):   # v11 U89 터널 조각 = 사이 구간 (문 없음, 끝 풀)
+		return "gap"
 	if img == Feel.SIDE_DEPOT:
 		return "depot"
 	if img == Feel.SIDE_GAS:
@@ -698,7 +710,7 @@ func _process(delta: float) -> void:
 		plan = []
 	elif delta > 0.0:   # U7: 달리는 빠르기를 재 두고, 안 서는 정차면 선 곳에서도 그 빠르기로 흐름 (게임 초 = delta, 진행과 같은 시계)
 		var moved := travel - _last_travel
-		var coast := phase == "stop" and (spray or in_gap())   # U8 사이 구간·U10 진짜 배수 SIDE_SPRAY_MULT 이상 (U81 짧은 구간도)은 안 섬
+		var coast := (phase == "stop" and (spray or in_gap())) or (phase == "incident" and in_tunnel_slot())   # U8 사이 구간·U10 진짜 배수 SIDE_SPRAY_MULT 이상 (U81 짧은 구간도)은 안 섬. v11 U89 터널 안에서는 돌발로도 안 섬
 		if coast or (_was_coast and phase == "drive"):   # v11 U81 그 정차에 들어가고 나오는 프레임도: 계획이 간 몫이 모자라면 달리던 빠르기만큼 채움 (전엔 한 프레임 튐·멈칫)
 			if moved >= 0.0 and moved < _v * delta:   # 밖에서 땅을 옮긴 프레임 (확인·녹화 도우미, 뒤로)은 안 채움
 				travel += _v * delta - moved
@@ -715,7 +727,9 @@ func _process(delta: float) -> void:
 				_replace_depot(_gas)
 		# v11 U84 덧 2: 바퀴 끝 자리를 화면 밖에 있는 동안 다시 맞춤 → 주유기(셔터)에 바로 닿음 (옮겨 대기 ≈ 0).
 		# 주유 여부가 바뀜 = 주유 바퀴 끝에 닿는 프레임에 다음 바퀴 끝을 놓으면 아직 "이번 바퀴 주유"라 다음 바퀴에도 주유소가 놓였음 (U81 보고)
-		if (_refit or fuel_next != _gas) and phase != "load":
+		# v11 U89: 짐 싣는 중에도 (주유가 끝나 fuel_next가 바뀌는 때). 주유기 → 셔터 옮겨 대기 동안 화면이 앞으로 가서, 다 싣고 나면 짧은 바퀴 (주택가 +0 = 2~3조각)는
+		# 다음 바퀴 끝 주유소가 이미 화면에 들어와 못 고쳤음 (터널 칸을 피하느라 한 조각 앞당겨지면 늘)
+		if _refit or fuel_next != _gas:
 			_refit = false
 			_replace_depot(fuel_next)
 	_last_travel = travel
@@ -723,19 +737,25 @@ func _process(delta: float) -> void:
 	_tosses = _tosses.filter(func(k): return _t - k[0] < k[3] + rest)
 	_move_passer(real)
 	_watch_sign()
+	_watch_tunnel()
 	queue_redraw()
 
 
-## 사이 구간 표지판 가운데가 트럭 옆(door_x)을 지나면 sign_passed. 지난 표지판 조각 = 그 줄이 트럭 옆을 지난 가장 오른쪽 조각 (한 조각씩 넘을 때만:
+## 사이 구간 표지판 가운데 (U89 터널이면 출구 기둥 오른쪽)가 트럭 옆(door_x)을 지나면 sign_passed (한 조각 안쪽으로 움직였을 때만:
 ## 확인·녹화 도우미가 땅을 크게 옮기면 안 냄)
 func _watch_sign() -> void:
 	var row := _layer("row")
 	var w := _piece_w(row)
-	var k := floori((floorf(travel * row[1]) + door_x() - w * Feel.SIDE_GAP_PIECES / 2.0) / w)
-	var s := section(k)
-	if _sign_known and k == _sign_k + 1 and s[1] and s[2] == 0:
-		sign_passed.emit(s[4])
-	_sign_k = k
+	var now := floorf(travel * row[1]) + door_x()
+	if _sign_known and now > _sign_at and now - _sign_at < w:
+		var k := floori(now / w)
+		var s := section(k)
+		if s[1]:
+			var k0: int = k - s[2]
+			var mark: float = (k0 + s[6] - 1) * w + float(portal("out")[1]) if s[7] else k0 * w + w * s[6] / 2.0
+			if _sign_at < mark and now >= mark:
+				sign_passed.emit(s[4])
+	_sign_at = now
 	_sign_known = true
 
 
@@ -784,26 +804,75 @@ func front_k(j: int) -> int:
 
 
 ## U3 집 줄 조각 k의 자리 [마을 번호 (SIDE_VILLAGES), 사이 구간인가, 그 마을(사이 구간) 안 번호, 몇 바퀴째 (그 노선 마을 한 바퀴),
-## U15 다음 마을 (사이 구간 뒤), 노선]. 노선 구간(segs)마다 그 노선 마을 SIDE_VILLAGE_PIECES개 → 사이 구간 SIDE_GAP_PIECES개 (→ 다음 마을)를 되풀이.
-## 사이 구간의 마을 번호 = 그 앞 마을. 노선을 바꾼 구간은 사이 구간부터 (앞 노선에서 떠나는 마을 → 이 노선 첫 마을). 구간이 그대로면 k만으로 정해짐
+## U15 다음 마을 (사이 구간 뒤), 노선, U89 사이 구간 조각 수 (마을 조각이면 그 뒤 사이 구간 것), U89 그 사이 구간이 터널인가].
+## 노선 구간(segs)마다 그 노선 마을 SIDE_VILLAGE_PIECES개 → 사이 구간 (SIDE_GAP_PIECES개, 터널이면 SIDE_TUNNEL_PIECES개) (→ 다음 마을)를 되풀이.
+## 사이 구간의 마을 번호 = 그 앞 마을. 노선을 바꾼 구간은 사이 구간부터 (앞 노선에서 떠나는 마을 → 이 노선 첫 마을, U89 터널). 구간이 그대로면 k만으로 정해짐.
+## U89 터널은 이음 tunnel_every(노선)개 묶음마다 SIDE_TUNNEL_AT번째 → 묶음 길이가 같아 묶음 번호 + 묶음 안 몇 칸만 셈
 func section(k: int) -> Array:
 	var seg: Array = segs[0]
 	for sg: Array in segs:
 		if k >= sg[0]:
 			seg = sg
-	var vs: Array = Feel.SIDE_ROUTE_VILLAGES[seg[1]]["villages"]
+	var route: String = seg[1]
+	var vs: Array = Feel.SIDE_ROUTE_VILLAGES[route]["villages"]
+	var n := vs.size()
+	var gp := Feel.SIDE_GAP_PIECES
+	var tun0 := has_tunnels()
+	var tp := Feel.SIDE_TUNNEL_PIECES if tun0 else gp
 	var r0: int = k - seg[0]
 	if seg[2] >= 0:
-		if r0 >= 0 and r0 < Feel.SIDE_GAP_PIECES:
-			return [seg[2], true, r0, 0, vs[0], seg[1]]
-		r0 -= Feel.SIDE_GAP_PIECES
+		if r0 >= 0 and r0 < tp:
+			return [seg[2], true, r0, 0, vs[0], route, tp, tun0]
+		r0 -= tp
+	var every := tunnel_every(route)
+	var many := maxi(every, 1)
+	var at := posmod(Feel.SIDE_TUNNEL_AT, many)
 	var vp := Feel.SIDE_VILLAGE_PIECES
-	var per := vp + Feel.SIDE_GAP_PIECES
-	var n := vs.size()
-	var r := posmod(r0, per * n)
-	var j := posmod(r, per)
-	var i := floori(float(r) / per)
-	return [vs[i], j >= vp, j - vp if j >= vp else j, floori(float(r0) / (per * n)), vs[(i + 1) % n], seg[1]]
+	var size := many * (vp + gp) + (tp - gp if every > 0 else 0)
+	var b := floori(float(r0) / size)
+	var o := r0 - b * size
+	for i in many:
+		var q := b * many + i   # 이 구간에서 몇 번째 마을 (= 그 뒤 이음)
+		var tun := every > 0 and i == at
+		var glen := tp if tun else gp
+		var here := [vs[posmod(q, n)], false, o, floori(float(q) / n), vs[posmod(q + 1, n)], route, glen, tun]
+		if o < vp:
+			return here
+		o -= vp
+		if o < glen:
+			here[1] = true
+			here[2] = o
+			return here
+		o -= glen
+	return [vs[0], false, 0, 0, vs[0], route, gp, false]   # 닿지 않음 (묶음 길이 = 위 칸 합)
+
+
+## v11 U89 터널 그림 (입구·출구)이 있나. 없으면 터널 없음 (사이 구간 그대로)
+func has_tunnels() -> bool:
+	return Feel.SIDE_TUNNEL_PIECES >= 2 and tex(Feel.SIDE_TUNNEL["in"]) != null and tex(Feel.SIDE_TUNNEL["out"]) != null
+
+
+## U89 노선 r에서 터널이 몇 번 이음마다 한 번인가 (0 = 없음): 사이 구간 그림이 없는 노선 (장거리 hgap = 도형이던 곳)은 이음마다, 그 밖은 SIDE_TUNNEL_EVERY
+func tunnel_every(r: String) -> int:
+	if not has_tunnels():
+		return 0
+	return 1 if tex("%s_row_1" % Feel.SIDE_ROUTE_VILLAGES[r]["gap"]) == null else Feel.SIDE_TUNNEL_EVERY
+
+
+## U89 터널 입구 ("in")·출구 ("out") 기둥 [왼쪽 x, 오른쪽 x] (조각 안): manifest "portal" (A14b 둥근 입구도 이 숫자만), 없으면 Feel
+func portal(way: String) -> Array:
+	var p = man["files"].get(Feel.SIDE_TUNNEL[way], {}).get("portal")
+	return p if p is Array and p.size() == 2 else Feel.SIDE_TUNNEL_PORTAL[way]
+
+
+## U89 집 줄 조각 k가 터널이면 그 터널 [첫 조각 번호, 조각 수, 입구 기둥 왼쪽 (집 줄 칸), 출구 기둥 오른쪽 (집 줄 칸), 앞 노선, 뒤 노선], 아니면 []
+func tunnel_at(k: int) -> Array:
+	var s := section(k)
+	if not s[1] or not s[7]:
+		return []
+	var w := _piece_w(_layer("row"))
+	var k0: int = k - s[2]
+	return [k0, s[6], k0 * w + float(portal("in")[0]), (k0 + s[6] - 1) * w + float(portal("out")[1]), route_of(s[0]), s[5]]
 
 
 ## 집 줄(mid = 바탕) 조각 k: 마을이면 <앞글자>_row_<섞기> (바탕 = 그 마을 바탕), 사이 구간이면 gap_row_<섞기> (바탕 = gap_mid). 섞기는 마을마다·사이 구간끼리 이어서 (바로 이어 같은 조각 없음).
@@ -817,23 +886,25 @@ func _row_piece(k: int, mid: bool) -> Array:
 	if not s[1]:
 		if mid:
 			var leave := _transition("from", s[0])
-			return [leave if s[2] == Feel.SIDE_VILLAGE_PIECES - 1 and leave != "" and gap_mid(s[0], 0, s[4], s[5]) != leave else v[4], 0]
+			return [leave if s[2] == Feel.SIDE_VILLAGE_PIECES - 1 and leave != "" and gap_mid(s[0], 0, s[4], s[5], s[6]) != leave else v[4], 0]
 		if stops_at.has(k):   # U15 고속도로 서는 곳 (휴게소·물류 창고)
 			return ["%s_stop_%d" % [v[1], stops_at[k] + 1], stops_at[k]]
 		var pick := piece(shuffle_seed + 7919 * (s[0] + 1), s[3] * Feel.SIDE_VILLAGE_PIECES + s[2], info["rows"])
 		return ["%s_row_%d" % [v[1], pick + 1], pick]
 	if mid:
-		return [gap_mid(s[0], s[2], s[4], s[5]), 0]
+		return [gap_mid(s[0], s[2], s[4], s[5], s[6]), 0]
+	if s[7]:   # U89 터널: 입구 → 안 → 출구
+		return [Feel.SIDE_TUNNEL["in" if s[2] == 0 else ("out" if s[2] == s[6] - 1 else "inside")], 0]
 	var gp := piece(shuffle_seed + 104729, (s[3] * info["villages"].size() + s[0]) * Feel.SIDE_GAP_PIECES + s[2], info["gap_rows"])
 	return ["%s_row_%d" % [info["gap"], gp + 1], gp]
 
 
-## 마을 a 뒤 사이 구간 j번째 조각 바탕 (다음 마을 nxt, 노선 r): 마지막 조각은 다음 마을로 들어가는 전환 (gap_mid_to_<전환>)이 먼저, 첫 조각은 a에서 나오는 전환,
-## 없으면 그 노선 사이 구간 바탕 (시골 = 들판 SIDE_GAP_MID)
-func gap_mid(a: int, j: int, nxt: int, r: String) -> String:
+## 마을 a 뒤 사이 구간 j번째 조각 바탕 (다음 마을 nxt, 노선 r, U89 사이 구간 조각 수 glen): 마지막 조각은 다음 마을로 들어가는 전환 (gap_mid_to_<전환>)이 먼저,
+## 첫 조각은 a에서 나오는 전환, 없으면 그 노선 사이 구간 바탕 (시골 = 들판 SIDE_GAP_MID)
+func gap_mid(a: int, j: int, nxt: int, r: String, glen := Feel.SIDE_GAP_PIECES) -> String:
 	var into := _transition("to", nxt)
 	var leave := _transition("from", a)
-	if j == Feel.SIDE_GAP_PIECES - 1 and into != "":
+	if j == glen - 1 and into != "":
 		return into
 	if j == 0 and leave != "":
 		return leave
@@ -854,6 +925,8 @@ func _front_piece(j: int) -> Array:
 	var s := section(k)
 	var pick := piece(shuffle_seed + 31, j, Feel.SIDE_VILLAGE_FRONTS)
 	var village := "%s_front_%d" % [Feel.SIDE_VILLAGES[s[0]][1], pick + 1]   # 사이 구간이면 s[0] = 그 앞 동네
+	if s[1] and s[7]:   # v11 U89 터널: 입구 쪽은 떠나는 동네 앞 층, 출구 쪽은 다음 동네 앞 층 (안쪽은 _tunnel_spans로 잘라 냄. 노선이 바뀌는 이음도)
+		return ["%s_front_%d" % [Feel.SIDE_VILLAGES[s[4] if s[2] == s[6] - 1 else s[0]][1], pick + 1], pick]
 	if s[1] or depots.has(k) or gases.has(k):   # 사이 구간·U8 물류센터·U11 주유소 앞은 사이 구간 앞쪽 (그림 페인 확인 그림과 같음). U15 그 노선 것
 		var gap := "%s_front_1" % Feel.SIDE_ROUTE_VILLAGES[s[5]]["gap"]
 		# U18: 그 사이 구간 앞쪽 그림이 없으면 (sgap·hgap) 들어오기 전 동네 앞쪽 그림을 이어서 (도형 초록 + 울타리 대신). 그 그림도 없으면 도형 그대로
@@ -871,14 +944,19 @@ func fade_now() -> Array:
 	var s := section(k)
 	if not s[1]:
 		return [s[0], s[0], 0.0]
-	return [s[0], s[4], clampf((c - (k - s[2]) * w) / (Feel.SIDE_GAP_PIECES * w), 0.0, 1.0)]
+	return [s[0], s[4], clampf((c - (k - s[2]) * w) / (s[6] * w), 0.0, 1.0)]
 
 
 ## 지금 노선(마지막 구간)의 v번째 마을 (0 = 그 노선 첫 마을)의 첫 조각이 화면 왼쪽 끝에 오는 땅 거리 (녹화 도우미 --village·확인용), gap = 그 마을 뒤 사이 구간 첫 조각
 func travel_at(v: int, gap := false) -> float:
 	var row := _layer("row")
 	var seg: Array = segs[-1]
-	var k: int = seg[0] + (Feel.SIDE_GAP_PIECES if seg[2] >= 0 else 0) + v * (Feel.SIDE_VILLAGE_PIECES + Feel.SIDE_GAP_PIECES) + (Feel.SIDE_VILLAGE_PIECES if gap else 0)
+	var k: int = seg[0]
+	while section(k)[1]:   # 노선을 바꾼 구간 첫 사이 구간 (U89 터널이면 그 조각 수)
+		k += 1
+	for i in v:
+		k += Feel.SIDE_VILLAGE_PIECES + section(k)[6]   # U89 마을 조각 + 그 뒤 사이 구간 (터널이면 길음)
+	k += Feel.SIDE_VILLAGE_PIECES if gap else 0
 	return (k * _piece_w(row) + 0.5) / float(row[1])   # + 반 칸: 흐른 칸(내림)이 딱 그 조각 끝
 
 
@@ -911,6 +989,7 @@ func _draw() -> void:
 	logos_shown.clear()
 	stickers_shown.clear()
 	passers_shown.clear()
+	tunnels_shown.clear()
 	var fade := fade_now()
 	# v11 U74 바다가 낀 바꾸기 (어촌·해안): 산·먼 마을 층은 앞 그림이 다 진 뒤에 뒤 그림이 떠오름 (겹쳐 녹이면 바다 위로 산이 비침)
 	var sea: bool = Feel.SIDE_SEA_ART.has(_fade_img("mountain", fade[0])) != Feel.SIDE_SEA_ART.has(_fade_img("mountain", fade[1]))
@@ -930,14 +1009,18 @@ func _draw() -> void:
 				_draw_marks(layer, a, 1.0 - fade[2] if b != a else 1.0)
 				if b != a and fade[2] > 0.0:
 					_draw_marks(layer, b, fade[2])
+				_draw_tunnel("road", layer)   # v11 U89 터널 길 (도로 띠 위)
 		elif layer[0] == "row":   # 낱개: 집 줄 뒤 것 (빨래) → 집 줄 → 나머지 (이웃 조각에 안 가려지게 조각을 다 그린 뒤) → 이음매
 			var here := _row_props(layer)
 			_draw_props(here.filter(func(p): return p[3]))
 			_draw_layer(layer)
+			_draw_tunnel("row", layer)   # v11 U89 입구·출구 둘레
 			_draw_props(here.filter(func(p): return not p[3]))
 			_draw_joins()
 		else:
 			_draw_layer(layer)
+			if layer[0] == "front":
+				_draw_tunnel("front", layer)   # v11 U89 기둥 앞면·걷는 길 (노선 앞 층은 입구~출구 사이를 잘라 냄)
 		if layer[0] == "road":
 			_draw_passer()
 			var r := _truck_at()
@@ -955,6 +1038,10 @@ func _draw() -> void:
 			var y := 20.0 + (Feel.BIG_CANVAS.y - 40.0) * (k + 0.5) / (Feel.SPEED_LINES * 2)
 			_rect(Rect2(Feel.BIG_CANVAS.x * (1.0 - f), y, 40.0, 1.0), Feel.COLOR_SPEED_LINE)
 		fx_shown.append(["speed_lines"])
+	var dim := dim_alpha()
+	if dim > 0.0:   # v11 U89 터널 입구·출구에서 옆 화면만 잠깐 어둡게 (HUD·알림은 바깥 층이라 그대로)
+		_rect(Rect2(Vector2.ZERO, Vector2(Feel.BIG_CANVAS)), Color(Feel.COLOR_TUNNEL_DIM, dim))
+		fx_shown.append(["tunnel_dim", dim])
 
 
 ## 마을 v의 하늘·먼 산·먼 마을·길 그림 (마을 칸. U16: 하늘·길도 마을마다)
@@ -983,6 +1070,7 @@ func _draw_layer(layer: Array, only := "", alpha := 1.0, base := false) -> void:
 	var w := _piece_w(layer)
 	var over := alpha < 1.0 and not base
 	var drops := name in ["mid", "row"]   # v11 U79 얇은 길이면 그 조각만 내림
+	var cut := _tunnel_spans() if name == "front" else []   # v11 U89 앞 층 노선 그림은 터널 입구~출구 사이를 빼고 (풀끝이 터널 길 위로 안 넘어오게)
 	if not over:
 		layers_shown.append([name, layer[1], off, _top(layer[2][0] if only == "" else only, shape) + (_drop(floori(off / w)) if drops else 0.0)])
 	for k in _span(off, w):
@@ -993,7 +1081,10 @@ func _draw_layer(layer: Array, only := "", alpha := 1.0, base := false) -> void:
 		var r: Rect2
 		if t != null:
 			r = Rect2(at, t.get_size())
-			_texture(t, r, tint_of(img) * Color(1, 1, 1, alpha))   # U26 빌린 그림이면 지역 색
+			if cut.is_empty():
+				_texture(t, r, tint_of(img) * Color(1, 1, 1, alpha))   # U26 빌린 그림이면 지역 색
+			else:
+				_texture_cut(t, r, tint_of(img) * Color(1, 1, 1, alpha), cut)
 			drawn[dir + img + ".png"] = true
 			if Feel.SIDE_SEA_BOATS.has(img):
 				_draw_boats(img, at, alpha)
@@ -1505,6 +1596,99 @@ func in_gap() -> bool:
 	return section(floori((floorf(travel * row[1]) + door_x()) / _piece_w(row)))[1]
 
 
+## v11 U89 트럭 옆 (door_x)이 터널 조각 위인가 (입구·출구 조각의 바깥 풀밭 포함: 돌발로 서지 않는 곳)
+func in_tunnel_slot() -> bool:
+	return not tunnel_at(_truck_k()).is_empty()
+
+
+## U89 트럭 앞 (코)이 터널 입구 기둥 왼쪽 ~ 출구 기둥 왼쪽 사이인가 (입구 기둥에 닿으면 들어감, 출구 기둥에 닿으면 나옴)
+func in_tunnel() -> bool:
+	var row := _layer("row")
+	var nose := floorf(travel * row[1]) + truck_rect().end.x
+	var tn := tunnel_at(floori(nose / _piece_w(row)))
+	var out: Array = portal("out")
+	return not tn.is_empty() and nose >= tn[2] and nose < tn[3] - (float(out[1]) - float(out[0]))
+
+
+## U89 들어가거나 나오는 순간 어두워짐 시작 (움직임 줄이기면 없음. 처음 프레임·cut 뒤 첫 프레임은 그 자리 그대로)
+func _watch_tunnel() -> void:
+	var inside := in_tunnel()
+	if _tunnel_known and inside != _in_tunnel and not Prefs.get_value("ui/reduce_motion"):
+		_dim_at = _t
+		dims_shown.append([inside, _t])
+	_in_tunnel = inside
+	_tunnel_known = true
+
+
+## U89 지금 옆 화면을 덮는 어두운 정도 (0 = 없음): SIDE_TUNNEL_DIM_SECONDS 동안 0 → SIDE_TUNNEL_DIM → 0
+func dim_alpha() -> float:
+	var u := (_t - _dim_at) / Feel.SIDE_TUNNEL_DIM_SECONDS
+	return Feel.SIDE_TUNNEL_DIM * (1.0 - absf(2.0 * u - 1.0)) if u >= 0.0 and u < 1.0 else 0.0
+
+
+## U89 화면에 걸친 터널마다 앞 층 노선 그림을 잘라 낼 캔버스 x [입구 기둥 왼쪽, 출구 기둥 오른쪽) (집 줄 흐른 칸 기준: 기둥과 같이 흐름)
+func _tunnel_spans() -> Array:
+	var row := _layer("row")
+	var w := _piece_w(row)
+	var off := floorf(travel * row[1])
+	var out := []
+	var seen := {}
+	for k in _span(off, w):
+		var tn := tunnel_at(k)
+		if tn.is_empty() or seen.has(tn[0]):
+			continue
+		seen[tn[0]] = true
+		out.append(Vector2(tn[2] - off, tn[3] - off))
+	return out
+
+
+## U89 터널 조각 위 덧그림 (집 줄 흐른 칸 자리: 기둥 앞면이 머리벽과 같이 흐름). part "row" = 입구·출구 둘레 (노선마다 Feel.SIDE_TUNNEL_RIM),
+## "road" = 터널 길 (입구·안·출구), "front" = 기둥 앞면·걷는 길
+func _draw_tunnel(part: String, layer: Array) -> void:
+	var row := _layer("row")
+	var w := _piece_w(row)
+	var off := floorf(travel * row[1])
+	for k in _span(off, w):
+		var s := section(k)
+		if not s[1] or not s[7]:
+			continue
+		var end := "in" if s[2] == 0 else ("out" if s[2] == s[6] - 1 else "")
+		var img := ""
+		if part == "row":
+			var rim: String = Feel.SIDE_TUNNEL_RIM.get(route_of(s[0]) if end == "in" else s[5], "")
+			img = Feel.SIDE_TUNNEL["rim_" + end] % rim if end != "" and rim != "" else ""
+		else:
+			img = Feel.SIDE_TUNNEL[part + ("_" + end if end != "" else "")]
+		var t := tex(img) if img != "" else null
+		if t == null:
+			continue
+		var r := Rect2(Vector2(k * w - off, _top(img, layer[3]) + (_drop(k) if part == "row" else 0.0)), t.get_size())
+		_texture(t, r)
+		drawn[dir + img + ".png"] = true
+		tunnels_shown.append([part, k, img, r])
+
+
+## U89 그림 t를 r에 그리되 cut ([x0, x1) 캔버스 칸들) 안은 빼고
+func _texture_cut(t: Texture2D, r: Rect2, tint: Color, cut: Array) -> void:
+	var parts := [Vector2(r.position.x, r.end.x)]
+	for c: Vector2 in cut:
+		var keep := []
+		for q: Vector2 in parts:
+			if c.y <= q.x or c.x >= q.y:
+				keep.append(q)
+				continue
+			if c.x > q.x:
+				keep.append(Vector2(q.x, c.x))
+			if c.y < q.y:
+				keep.append(Vector2(c.y, q.y))
+		parts = keep
+	for q: Vector2 in parts:
+		var src := Rect2(q.x - r.position.x, 0.0, q.y - q.x, r.size.y)
+		draw_texture_rect_region(t, Rect2(q.x, r.position.y, q.y - q.x, r.size.y), src, tint)
+		if log != null:
+			log.append(["tex_part", t, Rect2(q.x, r.position.y, q.y - q.x, r.size.y), src, tint])
+
+
 ## 상자가 from → to로 포물선 (p = 0~1). U59 그림이 있으면 칸 가운데 = at, 4장을 돌려 씀 (오른쪽으로 던지면 0 → 1 → 2 → 3, 왼쪽이면 0 → 3 → 2 → 1:
 ## 뒤집지 않음 = 빛은 늘 왼쪽 위). landed = 닿은 뒤: 놓인 그림 (맨 아래 줄 = to.y, 가로 가운데 = to.x). 그림이 없으면 네모
 func _parcel(from: Vector2, to: Vector2, p: float, landed := false) -> void:
@@ -1558,8 +1742,8 @@ func _draw_joins() -> void:
 			_draw_cap(Feel.SIDE_VILLAGES[section(k - 1)[0]][1] + "_cap", x, false, _drop(k - 1))
 		elif right == "wall" and left != "wall":
 			_draw_cap(Feel.SIDE_VILLAGES[s[0]][1] + "_cap", x, true, _drop(k))
-		if s[1] and s[2] == 0:
-			_draw_sign(x + w * Feel.SIDE_GAP_PIECES / 2.0, s[4], _drop(k))
+		if s[1] and s[2] == 0 and not s[7]:   # U89 터널에는 표지판 없음 (마을 이름은 출구에서 sign_passed)
+			_draw_sign(x + w * s[6] / 2.0, s[4], _drop(k))
 
 
 ## 조각 그림의 [왼쪽 끝, 오른쪽 끝] 종류: manifest "ends", 없으면 사이 구간 ["grass", "grass"]·마을 ["wall", "wall"]

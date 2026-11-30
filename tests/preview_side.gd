@@ -178,6 +178,8 @@ func _shot(side) -> Image:
 							c.a *= op[3].a
 							src.set_pixel(x, y, c)
 				img.blend_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i(r.position))
+			"tex_part":   # v11 U89 잘라 그린 것 (터널 앞 층): [그림, 캔버스 칸, 그림 안 칸]
+				img.blend_rect(_image(op[1]), Rect2i(op[3]), Vector2i(op[2].position))
 			"rect":
 				_fill(img, op[1], op[2])
 			"poly":

@@ -1228,30 +1228,37 @@ func _villages() -> void:
 	var bad := []
 	var n: int = Feel.SIDE_ROUTE_VILLAGES["town"]["villages"].size()   # U15: 시골 노선 마을 (SIDE_VILLAGES에는 주택가·고속도로도 있음)
 	var vp := Feel.SIDE_VILLAGE_PIECES
-	var per := vp + Feel.SIDE_GAP_PIECES
 	var gp := Feel.SIDE_GAP_PIECES
+	# v11 U89 터널: 이음 every개마다 SIDE_TUNNEL_AT번째는 SIDE_TUNNEL_PIECES조각 터널 (시골 마을 3개 = 한 바퀴에 한 번이라 바퀴마다 같은 자리)
+	var every: int = side.tunnel_every("town")
+	var tun := func(v: int): return every > 0 and posmod(v, every) == posmod(Feel.SIDE_TUNNEL_AT, every)
+	var glen := func(v: int): return Feel.SIDE_TUNNEL_PIECES if tun.call(v) else gp
+	var per := 0   # 한 바퀴 (마을 n개 + 그 뒤 사이 구간)
+	for v in n:
+		per += vp + glen.call(v)
 	# 전환 바탕 (그림이 있거나 도형 색이 있을 때만): 사이 구간 마지막 조각 = 다음 마을로 들어감 → 첫 조각 = 앞 마을에서 나옴 → 들판.
-	# 사이 구간이 1조각이라 둘 다면 들어가는 쪽, 나오는 쪽은 그 마을 마지막 조각 바탕으로
+	# 사이 구간이 1조각이라 둘 다면 들어가는 쪽, 나오는 쪽은 그 마을 마지막 조각 바탕으로 (터널 2조각이면 첫 조각이 나오는 쪽)
 	var has := func(nm: String): return ResourceLoader.exists(Feel.SIDE_DIR + nm + ".png") or Feel.SIDE_SHAPE_COLORS.has(nm)
 	var trans := func(way: String, v: int):
 		var nm := "gap_mid_%s_%s" % [way, Feel.SIDE_VILLAGES[v][5]]
 		return nm if Feel.SIDE_VILLAGES[v][5] != "" and has.call(nm) else ""
 	var gap_mid := func(a: int, j: int):
-		if j == gp - 1 and trans.call("to", (a + 1) % n) != "":
+		if j == glen.call(a) - 1 and trans.call("to", (a + 1) % n) != "":
 			return trans.call("to", (a + 1) % n)
 		return trans.call("from", a) if j == 0 and trans.call("from", a) != "" else Feel.SIDE_GAP_MID
 	# 계산: 조각 순서 = 마을 vp개 → 사이 구간 gp개 → 다음 마을 …, 이웃 조각 그림 다름, 바탕 (바닷가 들고 날 때 전환 바탕).
 	# U8 바퀴 끝 물류센터 조각은 ④에서 따로 → 여기서는 뺌
 	side.depots.clear()
 	var order := []
-	for k in range(-per, per * n * 3):
+	for k in range(-per, per * 3):
 		var s: Array = side.section(k)
 		var row: String = side._row_piece(k, false)[0]
 		var mid: String = side._row_piece(k, true)[0]
 		var village: Array = Feel.SIDE_VILLAGES[s[0]]
-		if k >= 0 and k < per * n:
-			order.append(("사이%d" if s[1] else "마을%d") % (s[0] + 1))
-		if not row.begins_with("gap_row_" if s[1] else village[1] + "_row_"):
+		if k >= 0 and k < per:
+			order.append(("터널%d" if s[1] and s[7] else "사이%d" if s[1] else "마을%d") % (s[0] + 1))
+		var tunnel_row: String = Feel.SIDE_TUNNEL["in" if s[2] == 0 else ("out" if s[2] == s[6] - 1 else "inside")] if s[1] and s[7] else ""
+		if (s[1] and s[7] != tun.call(s[0])) or (tunnel_row != "" and row != tunnel_row) or (tunnel_row == "" and not row.begins_with("gap_row_" if s[1] else village[1] + "_row_")):
 			bad.append("조각 %d %s인데 %s" % [k, s, row])
 		if row == side._row_piece(k - 1, false)[0]:
 			bad.append("조각 %d·%d 같은 그림 %s" % [k - 1, k, row])
@@ -1263,8 +1270,8 @@ func _villages() -> void:
 	for v in n:
 		for i in vp:
 			want_order.append("마을%d" % (v + 1))
-		for i in Feel.SIDE_GAP_PIECES:
-			want_order.append("사이%d" % (v + 1))
+		for i in glen.call(v):
+			want_order.append(("터널%d" if tun.call(v) else "사이%d") % (v + 1))
 	if order != want_order:
 		bad.append("순서 %s" % [order])
 	# 화면: 1번 → 2번 마을 사이 구간 시작·가운데·끝, 2번 → 3번(바닷가) 들어감, 3번 → 1번 나옴
@@ -1307,12 +1314,12 @@ func _villages() -> void:
 	if far.call(f_start).slice(1, 3) != ["v1_far", "v2_far"] or absf(far.call(f_start)[3] - 140.0 / gap_w) > 0.01 or absf(far.call(f_mid)[3] - 0.5) > 0.01 \
 			or absf(far.call(f_end)[3] - (gap_w - 140.0) / gap_w) > 0.01 or f_mid.filter(func(f): return f[0] == "mountain")[0].slice(1, 3) != ["v1_mountain", "v1_mountain"]:
 		bad.append("먼 층 겹쳐 바꾸기 시작 %s 가운데 %s 끝 %s" % [f_start, f_mid, f_end])
-	# 바닷가로 들어감 (2번 → 3번): 마지막 사이 조각 바탕 = gap_mid_to_sea, 산 → 바다 겹침
-	_put(side, side.travel_at(1, true) + (w * Feel.SIDE_GAP_PIECES / 2.0 - 240.0) / _row())
+	# 바닷가로 들어감 (2번 → 3번): 마지막 사이 조각 바탕 = gap_mid_to_sea, 산 → 바다 겹침 (U89 터널이면 터널 가운데, 표지판 없음)
+	_put(side, side.travel_at(1, true) + (w * glen.call(1) / 2.0 - 240.0) / _row())
 	await _frames(2)
 	var mids: Array = side.pieces_shown.filter(func(p): return p[0] == "mid").map(func(p): return p[2])
 	var mt: Array = side.fades_shown.filter(func(f): return f[0] == "mountain")[0]
-	if not mids.has("gap_mid_to_sea") or mt.slice(1, 3) != ["v1_mountain", "v3_sea"] or absf(mt[3] - 0.5) > 0.01 or side.sign_village != 2:
+	if not mids.has("gap_mid_to_sea") or mt.slice(1, 3) != ["v1_mountain", "v3_sea"] or absf(mt[3] - 0.5) > 0.01 or side.sign_village != (-1 if tun.call(1) else 2):
 		bad.append("바닷가로: 바탕 %s, 산 %s, 표지판 %d" % [mids, mt, side.sign_village])
 	# 바닷가에서 나옴 (3번 → 1번): 첫 사이 조각 바탕 = gap_mid_from_sea
 	_put(side, side.travel_at(2, true) + (w * Feel.SIDE_GAP_PIECES / 2.0 - 240.0) / _row())
@@ -1326,14 +1333,18 @@ func _villages() -> void:
 	var keep_tex: Dictionary = side._tex.duplicate()
 	side._tex["gap_mid_to_v2"] = fake
 	side._tex["gap_mid_from_v2"] = fake
-	var v2: Array = [side._row_piece(vp, true)[0], side._row_piece(per + vp - 1, true)[0], side._row_piece(per + vp, true)[0], side._row_piece(per + vp - 2, true)[0]]
+	var v2_gap: int = vp + glen.call(0) + vp   # 2번 마을 뒤 사이 구간 (U89 터널) 첫 조각
+	var v2: Array = [side._row_piece(vp, true)[0], side._row_piece(v2_gap - 1, true)[0], side._row_piece(v2_gap, true)[0], side._row_piece(v2_gap + glen.call(1) - 1, true)[0],
+			side._row_piece(v2_gap - 2, true)[0]]
 	side._tex = keep_tex
-	if v2 != ["gap_mid_to_v2", "gap_mid_from_v2", "gap_mid_to_sea", Feel.SIDE_VILLAGES[1][4]]:
-		bad.append("2번 마을 전환 바탕 %s" % [v2])
-	var tunnel: Array = side.drawn.keys().filter(func(k): return k.contains("tunnel") or k.contains("bridge"))
-	_report(bad.is_empty() and tunnel.is_empty(),
-			"⑥ 마을 바꾸기: 조각 순서 %s (되풀이), 마을 끝 담 끝 (보도 위) → 사이 구간 조각 %d개 (가운데 표지판 + 다음 마을 이름 \"%s\" 글자 층, 큰 화면 2배 이상만) → 뒤집은 다음 마을 담 끝, 먼 마을이 사이 구간을 지나는 만큼 겹쳐 바뀜, 바닷가 들 때 산 → 바다·gap_mid_to_sea, 날 때 gap_mid_from_sea, 2번 마을 전환 바탕은 파일이 있을 때만 (들 때 사이 구간·날 때 마을 마지막 조각), 터널·다리 없음 %s" % [
-			want_order, Feel.SIDE_GAP_PIECES, tr("SIDE_VILLAGE_2"), bad.slice(0, 4)])
+	var want_v2: Array = ["gap_mid_to_v2", Feel.SIDE_VILLAGES[1][4], "gap_mid_from_v2", "gap_mid_to_sea", Feel.SIDE_VILLAGES[1][4]] if glen.call(1) > 1 \
+			else ["gap_mid_to_v2", "gap_mid_from_v2", "gap_mid_to_sea", "gap_mid_to_sea", Feel.SIDE_VILLAGES[1][4]]   # 사이 구간이 2조각 이상이면 나오는 전환은 그 첫 조각
+	if v2 != want_v2:
+		bad.append("2번 마을 전환 바탕 %s (기대 %s)" % [v2, want_v2])
+	var bridge: Array = side.drawn.keys().filter(func(k): return k.contains("bridge"))
+	_report(bad.is_empty() and bridge.is_empty(),
+			"⑥ 마을 바꾸기: 조각 순서 %s (되풀이), 마을 끝 담 끝 (보도 위) → 사이 구간 조각 %d개 (가운데 표지판 + 다음 마을 이름 \"%s\" 글자 층, 큰 화면 2배 이상만) → 뒤집은 다음 마을 담 끝, 먼 마을이 사이 구간을 지나는 만큼 겹쳐 바뀜, 바닷가 들 때 산 → 바다·gap_mid_to_sea, 날 때 gap_mid_from_sea, 2번 마을 전환 바탕은 파일이 있을 때만 (들 때 사이 구간·날 때 마을 마지막 조각), U89 터널 = 이음 %d번에 한 번 %d조각 (표지판 없음), 다리 없음 %s" % [
+			want_order, Feel.SIDE_GAP_PIECES, tr("SIDE_VILLAGE_2"), every, Feel.SIDE_TUNNEL_PIECES, bad.slice(0, 4)])
 
 
 ## U4 (사용자 답): 표지판 가운데가 트럭 옆을 지나면 다음 마을 이름이 위쪽 가운데에 SIDE_BANNER_SECONDS 동안 (글자 층, 큰 화면·작은 창 둘 다),
@@ -1662,12 +1673,15 @@ func _routes() -> void:
 	if Trip.route_id(s, 0) != "city" or seg[1] != "city" or seg[0] != depot_k + 1 or seg[0] * w < off + w or not same \
 			or side.section(depot_k)[5] != "town" or side.section(seg[0])[5] != "city" or not side.section(seg[0])[1]:
 		bad.append("%s, 구간 %s, 화면 조각 그대로 %s (바뀐 것 %s)" % [mid_line, side.segs, same, after.filter(func(x): return not before.has(x))])
-	_put(side, (seg[0] * w + 0.5) / _row())   # 새 노선 첫 사이 구간 가운데가 화면 가운데
+	var first: Array = side.section(seg[0])   # v11 U89 노선이 바뀌는 사이 구간은 늘 터널 (터널 그림이 있으면)
+	_put(side, (seg[0] * w + w * first[6] / 2.0 - 240.0 + 0.5) / _row())   # 새 노선 첫 사이 구간 가운데가 화면 가운데
 	await _frames(2)
 	var fades: Array = side.fades_shown.filter(func(fd): return fd[0] in ["sky", "far", "road"])
 	var center := _piece_at(side, 240.0)
+	var want_center: Array = [Feel.SIDE_TUNNEL["in"], Feel.SIDE_TUNNEL["inside"], Feel.SIDE_TUNNEL["out"]] if first[7] else []
 	if fades.size() != 3 or not fades.all(func(fd): return fd[2] == side._fade_img(fd[0], 3) and fd[1] == side._fade_img(fd[0], seg[2]) and absf(fd[3] - 0.5) < 0.01) \
-			or center.is_empty() or not center[2].begins_with("sgap_row_") or side.sign_village != 3:
+			or center.is_empty() or first[7] != side.has_tunnels() or (first[7] and not want_center.has(center[2])) or (not first[7] and not center[2].begins_with("sgap_row_")) \
+			or side.sign_village != (-1 if first[7] else 3):
 		bad.append("주택가 들어가는 사이 구간: 겹쳐 바뀜 %s, 가운데 조각 %s, 표지판 %d" % [fades, center.slice(2, 3), side.sign_village])
 	# 주택가 → 고속도로: 장거리 의뢰를 받으면 다음 바퀴부터 → 바퀴 끝 물류센터에 닿는 프레임에 바뀜 (준비: 전화가 울릴 때까지 켜 둔 시간 → 받기)
 	tk.star = maxi(tk.star, b.routes["long"]["unlock_star"])
@@ -1736,8 +1750,9 @@ func _route_piece_ok(side, r: String, layer: String, img: String) -> bool:
 			return vs.any(func(v): return v[3] == img)
 		"mid":
 			return vs.any(func(v): return v[4] == img) or img == info["gap_mid"] or img.begins_with(info["gap"] + "_mid_")
-		"row":
+		"row":   # v11 U89 터널 조각 (입구·안·출구)도
 			return vs.any(func(v): return img.begins_with(v[1] + "_row_") or img.begins_with(v[1] + "_stop_")) or img.begins_with(info["gap"] + "_row_") \
+					or img in [Feel.SIDE_TUNNEL["in"], Feel.SIDE_TUNNEL["inside"], Feel.SIDE_TUNNEL["out"]] \
 					or info["villages"].any(func(v): return img == side.place_art(v, r, "depot") or img == side.place_art(v, r, "gas"))   # U16 동네 것 → 노선 것 → 시골 것
 		"front":
 			return vs.any(func(v): return img.begins_with(v[1] + "_front_")) or img == info["gap"] + "_front_1"
@@ -1936,33 +1951,40 @@ func _downtown() -> void:
 	await _route_state("downtown", keep[0])
 	tk.lap_clock = _first("drive") + 0.5
 	var gp := Feel.SIDE_GAP_PIECES
-	var per := Feel.SIDE_VILLAGE_PIECES + gp
 	var vs: Array = Feel.SIDE_ROUTE_VILLAGES["downtown"]["villages"]
 	var d := vs.find(5)
+	var every: int = side.tunnel_every("downtown")   # v11 U89 이음 every번에 한 번 터널
+	var tun := func(q: int): return every > 0 and posmod(q, every) == posmod(Feel.SIDE_TUNNEL_AT, every)
+	var glen := func(q: int): return Feel.SIDE_TUNNEL_PIECES if tun.call(q) else gp
+	var per := 0   # 이음 every개 (터널 하나 포함)를 한 번 도는 조각 수
+	for q in maxi(every, 1):
+		per += Feel.SIDE_VILLAGE_PIECES + glen.call(q)
 	# 조각 순서·이름·바탕
 	side.depots.clear()
 	side.gases.clear()
 	var order := []
-	for k in range(0, per * vs.size() * 2):
+	for k in range(0, per * 2):
 		var sec: Array = side.section(k)
 		var pre: String = Feel.SIDE_VILLAGES[sec[0]][1]
 		var row: String = side._row_piece(k, false)[0]
 		var mid: String = side._row_piece(k, true)[0]
-		order.append(("사이 " if sec[1] else "") + pre)
+		order.append(("터널 " if sec[1] and sec[7] else "사이 " if sec[1] else "") + pre)
 		var want_mid: String = Feel.SIDE_VILLAGES[sec[0]][4]
-		if sec[1]:
-			want_mid = "sgap_mid_to_d1"
-		elif sec[2] == Feel.SIDE_VILLAGE_PIECES - 1:   # 도시에서 나오는 마지막 조각
+		if sec[1]:   # 들어가는 전환 (U89 터널 2조각이면 첫 조각은 나오는 전환)
+			want_mid = "sgap_mid_from_d1" if sec[6] > 1 and sec[2] == 0 else "sgap_mid_to_d1"
+		elif sec[2] == Feel.SIDE_VILLAGE_PIECES - 1 and sec[6] == 1:   # 도시에서 나오는 마지막 조각 (뒤가 1조각 사이 구간일 때)
 			want_mid = "sgap_mid_from_d1"
-		if not row.begins_with("sgap_row_" if sec[1] else pre + "_row_") or mid != want_mid:
+		var want_row: String = Feel.SIDE_TUNNEL["in" if sec[2] == 0 else ("out" if sec[2] == sec[6] - 1 else "inside")] if sec[1] and sec[7] else ""
+		if (want_row != "" and row != want_row) or (want_row == "" and not row.begins_with("sgap_row_" if sec[1] else pre + "_row_")) or mid != want_mid:
 			bad.append("조각 %d %s: 집 줄 %s, 바탕 %s (기대 %s)" % [k, sec, row, mid, want_mid])
 	var want_order := []
 	for i in 2:
-		for v: int in vs:
+		for q in maxi(every, 1):
+			var v: int = vs[posmod(q, vs.size())]
 			for j in Feel.SIDE_VILLAGE_PIECES:
 				want_order.append(Feel.SIDE_VILLAGES[v][1])
-			for j in gp:
-				want_order.append("사이 " + Feel.SIDE_VILLAGES[v][1])
+			for j in glen.call(q):
+				want_order.append(("터널 " if tun.call(q) else "사이 ") + Feel.SIDE_VILLAGES[v][1])
 	if order != want_order:
 		bad.append("순서 %s" % [order.slice(0, per * 2)])
 	# 도시 → 도시 사이 구간 가운데 (U20: 같은 동네라 먼 층은 안 바뀜)

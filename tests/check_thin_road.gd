@@ -125,7 +125,7 @@ func _gap() -> void:
 		var a: Dictionary = await _shot(c[0], false, c[1], true)
 		var b: Dictionary = await _shot(c[0], true, c[1], true)
 		var caps_ok: bool = b["caps"].size() == a["caps"].size() and range(a["caps"].size()).all(func(i): return b["caps"][i][1] == Rect2(a["caps"][i][1].position + Vector2(0, Feel.SIDE_THIN_DROP), a["caps"][i][1].size))
-		var sign_ok: bool = b["sign"] == Rect2(a["sign"].position + Vector2(0, Feel.SIDE_THIN_DROP), a["sign"].size)
+		var sign_ok: bool = b["sign"] == Rect2(a["sign"].position + Vector2(0, Feel.SIDE_THIN_DROP), a["sign"].size) 				or (not a["sign"].has_area() and not b["sign"].has_area() and side.section(floori(side.travel_at(c[1], true) * side._layer("row")[1] / 480.0))[7])   # v11 U89 터널 이음엔 표지판 없음
 		seen_caps += b["caps"].size()
 		seen_signs += int(b["sign"].has_area())
 		print("    %s 마을 %d 뒤 사이 구간: 담 끝 %s → %s, 표지판 %s → %s" % [c[0], c[1] + 1, a["caps"].map(func(x): return x[1].end.y), b["caps"].map(func(x): return x[1].end.y), a["sign"], b["sign"]])
