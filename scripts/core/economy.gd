@@ -5,6 +5,7 @@
 extends RefCounted
 
 const Balance = preload("res://scripts/core/balance.gd")
+const Company = preload("res://scripts/core/company.gd")   # v11 C61 economy ↔ company ↔ trip 고리 (trip ↔ box 처럼)
 const GameState = preload("res://scripts/core/game_state.gd")
 const Tier = preload("res://scripts/core/tier.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
@@ -31,12 +32,23 @@ static func enhance_cost(b: Balance, star: int, s: GameState, t: TruckState = nu
 	return cost if m == 1.0 else roundi(cost * m)
 
 
+## v11 C61 퍼진 뒤 화면 "다시 오르는 데 약 N시간": 트럭 i 가 지금 단계 (퍼져 내려간 단계) 에서 star (퍼지기 전 단계) 까지 다시 올라오는 평균 돈
+## (climb_back_cost, 엔진만의 표) ÷ 지금 시간당 내 돈 (Company.hourly_net: 모든 트럭 + 기업 계약, 직원 몫·세금 뗀 뒤). 버는 돈이 0이면 INF, 이미 그 단계 이상이면 0
+static func climb_back_hours(b: Balance, s: GameState, i: int, star: int) -> float:
+	var cost := climb_back_cost(b, star, s.truck(i).star)
+	if cost <= 0.0:
+		return 0.0
+	var net := Company.hourly_net(b, s)
+	return cost / net if net > 0.0 else INF
+
+
 ## v11 C54 퍼진 단계 star까지 broken_drop_to(+15)부터 다시 올라오는 평균 돈 (엔진만의 표: engine.success·destroy·cost, 명장·엔진 보호·할인 없음).
 ## 한 단계 k → k+1 평균 = (cost[k] + destroy[k] × (+15부터 k까지 다시 오르는 평균)) ÷ success[k] (길에서 또 퍼지면 +15부터 다시. 스페어 값은 안 셈).
 ## star가 +15 이하면 0. 예 (json 0.65): +18 약 2.38억, +19 10.4억, +20 21.9억, +22 64.9억
-static func climb_back_cost(b: Balance, star: int) -> float:
+## from 을 주면 그 단계부터 (v11 C61: 고급 스페어로 +17 에 떨어진 경우 등)
+static func climb_back_cost(b: Balance, star: int, from: int = -1) -> float:
 	var total := 0.0
-	for k in range(b.broken_drop_to, mini(star, b.max_star)):
+	for k in range(b.broken_drop_to if from < 0 else from, mini(star, b.max_star)):
 		total += (b.cost[k] + b.destroy[k] * total) / b.success[k]
 	return total
 

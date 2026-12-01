@@ -7,7 +7,8 @@
 ##   v11 C59 꺼지면 (끔·튕김) 의뢰는 멈춤: 켰을 때 (Trip.apply_offline → resume) 꺼져 있던 시간이 resume_grace_seconds (1시간) 안이면 이어 가고,
 ##   넘으면 실패 ("quit"). 멈춘 동안 운행 시간·쌓인 돈 그대로, 내 트럭 꺼 둔 수입 없음
 ## 내 트럭 엔진 routes.long.unlock_star 이상부터 (v11 C34b 시골도. 전에는 대리점부터), 켜 둔 시간 long_job.every_hours [최소, 최대] 사이 고르게 한 번 전화 →
-## ring_minutes 안에 [받기] / [거절] (안 받으면 사라짐, 벌 없음). 급송이 울리거나 남아 있는 동안은 다음 전화 시계가 안 감.
+## [받기] / [거절]. v11 C61 받지 않은 의뢰는 시간 제한 없이 다음 전화가 올 때까지 남음 (그때 놓침 long_call_missed, 벌 없음. ring_minutes 는 처음 울리는
+## 시간 = 화면 흔들림만). 의뢰가 남아 있어도 다음 전화 시계는 감. 급송이 울리거나 남아 있는 동안은 다음 전화 시계가 안 감.
 ## 받으면 내 트럭이 다음 바퀴부터 장거리 (Trip._next_lap_route), 켜 둔 운행 시간 동안 (장거리 바퀴 단가는 주 노선 시간당에 맞춤).
 ## 끝나거나 실패하면 다음 전화 시간을 새로 뽑음.
 ## 화면 없이 돌아가는 계산 코드 (scripts/core 규칙). 굴리기(전화 간격)는 이 파일에만.
@@ -25,13 +26,14 @@ static func unlocked(b: Balance, state: GameState) -> bool:
 	return Trip.can_long(b, state, 0)
 
 
-## 켜 둔 dt초만큼 진행. 알림 목록: { "type": "long_call" } 전화 옴, { "type": "long_call_missed" } 안 받고 끝,
+## 켜 둔 dt초만큼 진행. 알림 목록: { "type": "long_call" } 전화 옴, { "type": "long_call_missed" } 안 받은 의뢰가 다음 전화로 바뀜 (v11 C61),
 ## { "type": "long_done", "bonus": int (쌓인 돈 = 받은 총수입, 번 돈), "pay": int (세금 뗀 내 돈), "id": 의뢰 id } 끝남 (그 돈은 이미 더함). v11 C17 long_call에 "id"
 ## 같은 알림을 state에도 넣음 (화면은 take_events로 받음. 돌려준 목록은 시뮬·테스트용). dt가 길어도 그사이 일을 차례로 처리
 static func tick(state: GameState, b: Balance, dt: float, rng: RandomNumberGenerator) -> Array:
 	var out := []
 	if not unlocked(b, state):
 		state.long_ring = 0.0
+		state.long_offer = ""
 		return out
 	if state.long_next < 0.0:
 		state.long_next = _interval(b, rng)
@@ -43,22 +45,17 @@ static func tick(state: GameState, b: Balance, dt: float, rng: RandomNumberGener
 			left -= used
 			if state.long_left <= 0.0:
 				out.append(_finish(state, b, rng))
-		elif state.long_ring > 0.0:
-			var used := minf(left, state.long_ring)
-			state.long_ring -= used
-			left -= used
-			if state.long_ring <= 0.0:
-				state.long_ring = 0.0
-				state.long_offer = ""
-				state.long_next = _interval(b, rng)
-				out.append({ "type": "long_call_missed" })
 		elif state.rush_ring > 0.0 or state.rush_left > 0:
 			break   # 급송이 울리거나 남아 있는 동안은 다음 전화 시계가 안 감
 		else:
 			var used := minf(left, state.long_next)
 			state.long_next -= used
+			state.long_ring = maxf(0.0, state.long_ring - used)   # 처음 울리는 시간 (끝나도 의뢰는 남음)
 			left -= used
 			if state.long_next <= 0.0:
+				if ringing(state):   # v11 C61 안 받은 의뢰는 새 전화가 오면 놓침
+					out.append({ "type": "long_call_missed" })
+				state.long_next = _interval(b, rng)   # 의뢰가 남아 있는 동안에도 다음 전화 시계가 감
 				state.long_ring = b.long_ring_seconds
 				var j := _pick(b, state, rng)
 				state.long_offer = j["id"]
@@ -69,17 +66,17 @@ static func tick(state: GameState, b: Balance, dt: float, rng: RandomNumberGener
 	return out
 
 
-## 전화가 울리는 중인가
+## 받을 수 있는 의뢰가 남아 있나 (v11 C61: 울리기 시작한 뒤 다음 전화가 올 때까지. 이름은 그대로)
 static func ringing(state: GameState) -> bool:
-	return state.long_ring > 0.0
+	return state.long_offer != ""
 
 
-## 전화가 울리는 남은 초 (안 울리면 0)
+## 처음 울리는 남은 초 (ring_minutes 에서 줄어 0 = 흔들림 끝. v11 C61 0 이어도 의뢰는 남음 = ringing)
 static func ring_left(state: GameState, b: Balance) -> float:
 	return state.long_ring
 
 
-## 받기: 울리는 중이면 지금 울리는 의뢰를 시작 (내 트럭 다음 바퀴부터 장거리, 울린 운행 시간·그 맵 배수, v11 C50) → true. 아니면 false
+## 받기: 의뢰가 남아 있으면 (뒤늦게여도) 그 의뢰를 시작 (내 트럭 다음 바퀴부터 장거리, 울린 운행 시간·그 맵 배수, v11 C50) → true. 아니면 false
 static func accept(state: GameState, b: Balance) -> bool:
 	if not ringing(state):
 		return false
@@ -94,7 +91,7 @@ static func accept(state: GameState, b: Balance) -> bool:
 	return true
 
 
-## 거절: 전화를 끊고 다음 전화까지 시간을 새로 뽑음 (다음 tick에서). 안 울리면 아무것도 안 함
+## 거절: 남은 의뢰를 지우고 다음 전화까지 시간을 새로 뽑음 (다음 tick에서). 의뢰가 없으면 아무것도 안 함
 static func decline(state: GameState) -> void:
 	if ringing(state):
 		state.long_ring = 0.0

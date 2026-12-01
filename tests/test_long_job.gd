@@ -92,7 +92,8 @@ func test_validation() -> void:
 		check(Array(errs).any(func(e): return e.contains(c[1])), "%s 막힘 (%s)" % [c[1], errs])
 
 
-## 잠겨 있으면(개인 기사·내 트럭 +9) 시계가 안 감. 열리면 첫 tick에서 6~10시간을 뽑고, 다 흐르면 전화 → 10분 안 받으면 끝 (벌 없음) → 다음 전화를 새로 뽑음.
+## 잠겨 있으면(개인 기사·내 트럭 +9) 시계가 안 감. 열리면 첫 tick에서 6~10시간을 뽑고, 다 흐르면 전화 (다음 전화 시계를 바로 뽑음).
+## v11 C61 안 받은 의뢰는 10분이 지나도 남고 (뒤늦게 받을 수 있음) 다음 전화가 오면 놓침 (벌 없음).
 ## 알림은 돌려주고 state에도 넣음
 func test_call_and_miss() -> void:
 	var rng := _rng(1)
@@ -107,17 +108,29 @@ func test_call_and_miss() -> void:
 	check_eq(_types(LongJob.tick(s, b, 1.0, rng)), ["long_call"], "다 흐르면 전화")
 	check_eq(_types(s.take_events()), ["long_call"], "state에도 알림")
 	check_eq([LongJob.ringing(s), LongJob.ring_left(s, b), LongJob.active(s)], [true, 600.0, false], "10분 울림")
+	var next0 := s.long_next
+	check(next0 >= 6 * H and next0 <= 10 * H, "전화가 오면 다음 전화 시계를 바로 뽑음 (v11 C61)")
 	LongJob.tick(s, b, 599.0, rng)
-	check_eq(LongJob.ring_left(s, b), 1.0, "남은 1초")
-	var miss := LongJob.tick(s, b, 1.0, rng)
-	check_eq(_types(miss), ["long_call_missed"], "안 받으면 끝")
-	check(not LongJob.ringing(s) and not LongJob.active(s) and s.long_next >= 6 * H and s.long_next <= 10 * H, "다음 전화를 새로 뽑음")
+	check_eq(LongJob.ring_left(s, b), 1.0, "처음 울림 남은 1초")
+	var still := LongJob.tick(s, b, 3 * H, rng)
+	check_eq([_types(still), LongJob.ringing(s), LongJob.ring_left(s, b), LongJob.active(s)], [[], true, 0.0, false],
+			"v11 C61 10분이 지나도 의뢰는 남음 (흔들림만 끝, 놓침 없음)")
+	check_near(s.long_next, next0 - 599.0 - 3 * H, 1e-6, "의뢰가 남아 있어도 다음 전화 시계가 감")
+	var miss := LongJob.tick(s, b, s.long_next, rng)
+	check_eq(_types(miss), ["long_call_missed", "long_call"], "다음 전화가 오면 남은 의뢰는 놓침 + 새 의뢰")
+	check(LongJob.ringing(s) and not LongJob.active(s) and s.long_next >= 6 * H and s.long_next <= 10 * H, "새 의뢰가 남고 다음 전화를 새로 뽑음")
 	check_eq([s.money, s.long_bonus], [0, 0], "벌 없음")
-	# 한 번에 긴 dt: 그사이 일을 차례로 (전화 → 안 받음 → 다음 전화까지)
+	# 뒤늦게 받기: 울린 지 5시간 뒤에도 받으면 그 의뢰 시작
+	var late := _game()
+	_ring(late, rng, "coast", 2)
+	LongJob.tick(late, b, 5 * H, rng)
+	check(LongJob.ringing(late) and LongJob.accept(late, b), "5시간 뒤에도 받음")
+	check_eq([LongJob.job_id(late), LongJob.left_seconds(late, b), LongJob.ringing(late)], ["coast", 2 * H, false], "뒤늦게 받은 의뢰 그대로 (해안도로 2시간)")
+	# 한 번에 긴 dt: 그사이 일을 차례로 (전화 → 남음 → 다음 전화에 놓침 + 새 전화)
 	var g := _game()
 	g.long_next = 10.0
-	check_eq(_types(LongJob.tick(g, b, 10.0 + 600.0 + 5.0, rng)), ["long_call", "long_call_missed"], "긴 dt에도 차례로")
-	check(g.long_next > 6 * H - 6.0, "남은 5초는 다음 전화 시계에서 뺌")
+	check_eq(_types(LongJob.tick(g, b, 10.0 + 11 * H, rng)), ["long_call", "long_call_missed", "long_call"], "긴 dt에도 차례로")
+	check(g.long_next > 0.0 and LongJob.ringing(g), "새 의뢰가 남고 다음 전화 시계가 감")
 
 
 ## 전화 간격 = 6~10시간 고르게 (5000번 평균 8시간 ±0.1)
@@ -424,7 +437,7 @@ func test_shuffle_bag() -> void:
 		if k % 2 == 0:
 			LongJob.decline(s)
 		else:
-			LongJob.tick(s, b, 600.0, rng)   # 안 받고 놓침
+			LongJob.tick(s, b, 600.0, rng)   # 안 받음 (v11 C61 남았다가 다음 전화에 놓침)
 	var cycles := true
 	for c in range(0, seq.size(), 4):
 		var cyc: Array = seq.slice(c, c + 4)
@@ -470,7 +483,9 @@ func test_offer() -> void:
 	check_eq(LongJob.job_id(s), "", "실패 뒤 없음")
 	_ring(s, rng, "highway", 1)
 	var t := LongJob.tick(s, b, 600.0, rng)
-	check_eq([_types(t), s.long_offer], [["long_call_missed"], ""], "안 받으면 offer 비움")
+	check_eq([_types(t), s.long_offer, LongJob.offer(s, b)["id"]], [[], "highway", "highway"], "v11 C61 10분이 지나도 offer 남음")
+	t = LongJob.tick(s, b, s.long_next, rng)
+	check_eq(_types(t), ["long_call_missed", "long_call"], "다음 전화가 오면 놓침 + 새 offer")
 
 
 ## 쌓이는 돈은 그 의뢰의 배수 (설산 ×2.5 → 번 돈의 2.5배, 반올림만)

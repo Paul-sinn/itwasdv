@@ -1868,6 +1868,9 @@ class Player:
                     self.doubles += 1
                 t.retier(b)                  # v11 C38 Tier.note
                 self.best = max(self.best, self.star)
+                first = next((k for k in range(b.max_star) if b.needs_spare(k)), b.max_star)   # Enhance.first_risky_star (+18)
+                if self.best_any < first <= t.star:   # v11 C61 첫 퍼짐 보호: 스페어 1개, 한 번
+                    self.spares += 1
                 self.best_any = max(self.best_any, t.star)
                 self._star_reached(t.star)
                 self._close_climbs(day)

@@ -808,7 +808,7 @@ static func _v22_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	if not _is_finite_number(d.get("long_mult", 1.0)):
 		return "long_mult 가 숫자가 아님: %s" % [d.get("long_mult")]
 	var ids: Array = b.long_jobs.map(func(j): return j["id"])
-	s.long_offer = d.get("long_offer", "") if s.long_ring > 0.0 and ids.has(d.get("long_offer", "")) else ""
+	s.long_offer = d.get("long_offer", "") if Trip.can_long(b, s, 0) and ids.has(d.get("long_offer", "")) else ""   # v11 C61 남은 의뢰는 울림이 끝나도 그대로
 	s.long_job = d.get("long_job", "") if s.long_left > 0.0 and ids.has(d.get("long_job", "")) else ""
 	s.long_mult = maxf(1.0, float(d.get("long_mult", 1.0))) if s.long_left > 0.0 else 1.0
 	var bag = d.get("long_bag", [])   # 형식 34 (v11 C50)
