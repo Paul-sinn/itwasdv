@@ -8,7 +8,7 @@
 ## ④ 접힌 채 강화 성공: ×배 팝업(U49)이 뜨고 알약 글이 새 배수·시간당으로, 구간 색(U46 트럭 오라·"+N 달성")도 그대로
 ## ⑤ 처음 안내가 "다음 강화" 줄을 가리킬 때는 접혀 있어도 펼침 (저장값은 접힘 그대로) → 안내가 끝나면 다시 접힘
 ## ⑥ 펼침·접힘, ko·en, 두 트럭(위 가운데 탭)·알림이 떠 있을 때 판이 다른 글·아이콘·탭과 안 겹치고 캔버스 안.
-##    v11 U60 접힌 알약 너비 ≤ 펼친 판 너비 (②의 +0 새 게임, ⑥ ko·en 큰 돈·2호차·대리점 순위·점, +25 "$987M")
+##    v11 U60 접힌 알약 너비 ≤ 펼친 판 너비 (②의 +0 새 게임, ⑥ ko·en 큰 돈·2호차·대리점 순위·점, +25 "$987M". 단계를 바꾼 뒤 U83 시간당 드르륵이 끝나고 잼)
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -293,6 +293,7 @@ func _overlap() -> void:
 	for star: int in [3, 25]:   # +25 = 대리점 1위 근처 큰 돈·긴 배수 (아래 돈 "$987M")
 		s.truck(0).star = star
 		s.money = 123456789 if star == 3 else 987654321000
+		await _real(maxf(Feel.POWER_ROLL_SECONDS, Feel.STAR_POP_DURATION) + 0.2)   # U83 시간당 드르륵·톡이 끝난 뒤 잼 (도는 중이면 펼침·접힘이 서로 다른 숫자)
 		await _pill_widths(widths, star)
 	s.truck(0).star = 0
 	s.money = 123456789
@@ -323,7 +324,11 @@ func _pill_widths(widths: Dictionary, star: int) -> void:
 					bad.append("판 밖 %s" % c.get_global_rect())
 			_check(bad.is_empty() and m.canvas_rect.encloses(p) and m.picker.button.is_visible_in_tree(), "%s %s 판 %s: %s (탈것 고르기 %s)" % [loc, "접힘" if fold else "펼침", p, bad, m.picker.button.is_visible_in_tree()])
 			widths[[loc, star, fold]] = p.size.x
-			print("    %s +%d %s 판 %s" % [loc, star, "접힘" if fold else "펼침", p.size])
+			var texts := []   # 판 너비를 정한 글 (보이는 줄마다 글·너비)
+			for c: Control in [t._hud, t._mult_label, t._hourly_label, t._speed_label]:
+				if c.is_visible_in_tree():
+					texts.append("%s %d" % [c.text if c is Label else " ".join(c.get_children().filter(func(x): return x is Label and x.is_visible_in_tree()).map(func(x): return x.text)), c.get_global_rect().end.x - p.position.x])
+			print("    %s +%d %s 판 %s %s" % [loc, star, "접힘" if fold else "펼침", p.size, texts])
 
 
 # ---------------- 도구 ----------------
