@@ -54,7 +54,7 @@
 ##      누르면 묻는 창(ask_dialog.gd) "장거리 의뢰가 들어왔어요…" [받기] = LongJob.accept / [거절] = decline (→ 저장).
 ##      의뢰 중: 운전 화면 왼쪽 위 "장거리 의뢰 1:02:05 남음 · 보너스 +N원", 끄기 붙잡음 (screen.hold_quit) →
 ##      창 닫기·메뉴 [끝내기]·사무실 [도시 진출]이면 "의뢰가 실패합니다…" [계속] [취소].
-##      끄기 [계속] = LongJob.fail("quit") → 저장 → 끔, [도시 진출] [계속] = 확인 칸 → [진출하기]에서 LongJob.fail("leave") → Company.advance.
+##      끄기 [계속] = 저장 → 끔 (v11 U100·C59: 의뢰는 멈춘 채 저장, 1시간 안에 다시 켜면 이어 감 → 알림 long_resumed "장거리 의뢰를 이어 갑니다"), [도시 진출] [계속] = 확인 칸 → [진출하기]에서 LongJob.fail("leave") → Company.advance.
 ##      사무실 노선 스위치(Trip.set_route)는 지움
 ## v11 U27 택배 보관함 (Box): 운전 화면·마을 보관함 아이콘 (상자 수 + 황금·파랑 색 점, 늘면 커졌다 돌아옴) → 보관함 창 (box_dialog.gd) = 물류센터 [보관함] 탭과 같은 칸 (box_tab.gd):
 ##      상자 그림 → Box.open → 흔들림·뚜껑·내용 줄, [한 번에 다 열기] = Box.open_all, [자동 열기] = Box.set_auto_open (→ 저장).
@@ -1110,6 +1110,9 @@ func _show_events(events: Array) -> void:
 			"long_call":   # U25 장거리 의뢰 전화가 옴 (벨은 전화 아이콘 막대)
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LONG_CALL") }
+			"long_resumed":   # v11 U100 (C59) 유예 안에 다시 켜서 멈춘 의뢰를 이어 감
+				_notify(cur)
+				cur = { "head": func(): return tr("NOTICE_LONG_RESUMED") }
 			"long_call_missed":
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LONG_MISSED") }
@@ -1318,7 +1321,8 @@ func _open_long_call() -> void:
 	var id := String(o.get("id", ""))
 	var pic: Array = town.side.thumb(Feel.SIDE_LONG_JOBS.get(id, "long")) if town.side else []
 	ask.open("call", tr("LONG_CALL_TITLE") % Fmt.job_name(id),
-			tr("LONG_CALL_TEXT") % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)), Fmt.money(int(o.get("est_total", 0)))],
+			tr("LONG_CALL_TEXT") % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)), Fmt.money(int(o.get("est_total", 0))),
+					Fmt.away(balance.long_resume_grace_seconds)],   # v11 U100 "게임을 끄면 멈춰요. 1시간 안에 다시 켜면 이어 가요" 
 			tr("LONG_ACCEPT"), tr("LONG_DECLINE"), Feel.COLOR_LONG, pic)
 	_show_ask()
 
@@ -1329,6 +1333,8 @@ func _ask_fail(why: String) -> void:
 	var lost := Fmt.money(LongJob.bonus_so_far(state))
 	if why == "give_up":
 		ask.open(why, tr("LONG_GIVEUP_TITLE"), tr("LONG_GIVEUP_TEXT") % lost, tr("LONG_GIVEUP_GO"), tr("LONG_WARN_CANCEL"), Feel.COLOR_DANGER)
+	elif why == "quit":   # v11 U100 (C59) 끄면 멈춤 → 유예 안에 켜면 이어 감
+		ask.open(why, tr("LONG_WARN_TITLE"), tr("LONG_QUIT_TEXT") % Fmt.away(balance.long_resume_grace_seconds), tr("LONG_WARN_GO"), tr("LONG_WARN_CANCEL"), Feel.COLOR_DANGER)
 	else:
 		ask.open(why, tr("LONG_WARN_TITLE"), tr("LONG_WARN_TEXT") % lost, tr("LONG_WARN_GO"), tr("LONG_WARN_CANCEL"), Feel.COLOR_DANGER)
 	_show_ask()
@@ -1353,15 +1359,14 @@ func _refresh_ask() -> void:
 		_center(ask)
 
 
-## [받기] / [계속]: 전화 → LongJob.accept → 저장, 끄기 → LongJob.fail("quit") → 저장 → 끔, [도시 진출] → 확인 칸 (실패는 [진출하기]에서)
+## [받기] / [계속]: 전화 → LongJob.accept → 저장, 끄기 → 저장 → 끔 (U100: 의뢰는 멈춤, 실패시키지 않음), [도시 진출] → 확인 칸 (실패는 [진출하기]에서)
 func _on_ask_yes() -> void:
 	ask.visible = false
 	match ask.reason:
 		"call":
 			if LongJob.accept(state, balance):
 				_save()
-		"quit":
-			LongJob.fail(state, balance, "quit")
+		"quit":   # v11 U100 (C59) fail("quit")을 부르지 않음: 의뢰가 멈춘 채 저장 → 유예 안에 켜면 이어 감
 			_save()
 			get_tree().quit()
 		"give_up":   # v11 U94 [포기] → 실패 (알림은 state로 다음 프레임) → 저장

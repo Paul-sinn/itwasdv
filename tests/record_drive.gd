@@ -171,6 +171,7 @@ const GUIDE_TALK := 0.8          ## 정비소 대화 한 줄을 보여 주는 �
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
 const LEAVE_BEFORE := 1.5        ## --leave: 짐 싣기가 끝나기 이 초 전부터
+const LONGUI_QUIT_STEPS := [[0.3, "ring"], [1.0, "open"], [4.5, "accept"], [6.5, "quitwarn"], [10.0, "cancel"], [10.5, "resumed"]]   ## --longui=quit (v11 U100)
 const LONGUI_STEPS := [[0.3, "ring"], [1.0, "open"], [4.5, "accept"], [8.5, "giveup"], [10.5, "answer"], [12.0, "done"]]   ## --longui
 const DICE_BEFORE := 2.0         ## --dice: 구간 경계 이 게임 초 전부터
 const RURAL_STEPS := [[0.3, "weak"], [1.5, "office"], [4.0, "depot"], [6.0, "drive"], [6.5, "max"], [9.5, "close"], [10.0, "long"], [10.5, "weak"], [11.0, "found"], [13.0, "yes"], [14.5, "drive"]]   ## --rural
@@ -376,8 +377,8 @@ func _initialize() -> void:
 			radio = true
 		elif a == "--rural":
 			rural = true
-		elif a == "--longui" or a == "--longui=fail":
-			longui = "fail" if a.ends_with("=fail") else "ok"
+		elif a == "--longui" or a == "--longui=fail" or a == "--longui=quit":   # v11 U100 quit = 끌 때 경고 창 + 다시 켰을 때 알림
+			longui = "fail" if a.ends_with("=fail") else ("quit" if a.ends_with("=quit") else "ok")
 		elif a.begins_with("--dice="):
 			dice = a.trim_prefix("--dice=")
 		elif a == "--bundle":
@@ -1381,9 +1382,12 @@ func _helper_driver_show(m: Node) -> void:
 func _longui_show(m: Node) -> void:
 	var s = m.state
 	var b = m.balance
-	for st: Array in LONGUI_STEPS:
+	for st: Array in (LONGUI_QUIT_STEPS if longui == "quit" else LONGUI_STEPS):
 		await _until(st[0])
 		match st[1]:
+			"quitwarn": m._ask_fail("quit")   # v11 U100 창 닫기와 같은 경고 (누르지 않음)
+			"cancel": m._on_ask_no()
+			"resumed": s.add_event({ "type": "long_resumed", "id": LongJob.job_id(s), "away": 120.0 })   # 다시 켰을 때와 같은 알림
 			"ring":
 				Walk.ring_long(m)
 			"open":

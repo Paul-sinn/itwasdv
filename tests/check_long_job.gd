@@ -80,7 +80,7 @@ func _run() -> void:
 	await _accept()
 	_report("③ [받기] → accept·저장, 왼쪽 위 '장거리 의뢰 … 남음 · 보너스 +N원' (캔버스 안·안 겹침, 운전 화면에서만), 다음 바퀴 고속도로, 사무실 '진행 중'")
 	await _quit_warn()
-	_report("④ 창 닫기·메뉴 [끝내기] → '의뢰가 실패합니다…' [계속] [취소] (안 끔, 작은 창이면 큰 화면), [취소] → 의뢰 그대로")
+	_report("④ 창 닫기·메뉴 [끝내기] → (v11 U100) '게임을 끄면 멈춰요. 1시간 안에 다시 켜면 이어 가요…' [계속] [취소] (안 끔, 작은 창이면 큰 화면), [취소] → 의뢰 그대로")
 	await _leave()
 	_report("⑤ [도시 진출] → 경고 → [취소] 그대로 / [계속] → 확인 칸 → [진출하기] → 실패 알림 + 도시")
 	await _done()
@@ -97,6 +97,13 @@ func _run() -> void:
 	_report("⑦ ko·en 묻는 창 (전화·경고) 2·3·5배에서 캔버스 안, en 글자에 한글·키 없음")
 	await _regions()
 	_report("⑨ U26 지역 4곳: 이름·작은 그림·장거리 바퀴 옆 화면이 그 지역 조각, 해안·사막·설산은 빌리기 없이 진짜 그림 (그 파일·manifest, 흰색)")
+	# ⑪ v11 U100 (C59) 다시 켰을 때 멈춘 의뢰를 이어 가면 (알림 long_resumed) 한 줄
+	var n0: int = m.town.notices_shown.size() + m.town._notice_queue.size()
+	m.state.add_event({ "type": "long_resumed", "id": "coast", "away": 120.0 })
+	await _frames(3)
+	var got: Array = (m.town.notices_shown + m.town._notice_queue).slice(n0)
+	_check(got == ["장거리 의뢰를 이어 갑니다"], "이어 감 알림 %s" % [got])
+	_report("⑪ U100 다시 켰을 때 이어 가면 알림 '장거리 의뢰를 이어 갑니다' 한 줄 %s" % [got])
 	# ⑧ 맨 끝 (기다림 없이): [계속]이 진짜 quit()를 부름 → 이 스크립트의 quit()가 나중이라 이 종료 코드가 남음 (check_v10a ④와 같은 길)
 	_check(await Walk.take_long(self, m), "의뢰를 못 받음")
 	Save.delete_file(TEST_SAVE)
@@ -104,8 +111,8 @@ func _run() -> void:
 	_check(m.ask.visible and m.ask.reason == "quit", "[끝내기]에 묻는 창이 안 뜸")
 	_click(m.ask.yes_button.get_global_rect().get_center())
 	var saved = _saved_state()
-	_check(saved != null and not LongJob.active(saved) and not LongJob.active(m.state), "저장 %s, 저장 파일 의뢰 %s" % [saved != null, saved != null and LongJob.active(saved)])
-	_report("⑧ 의뢰 중 [끝내기] → [계속] → LongJob.fail → 저장 (의뢰 없음) → 끔")
+	_check(saved != null and LongJob.active(saved) and LongJob.active(m.state), "저장 %s, 저장 파일 의뢰 %s (v11 U100: 멈춘 채 저장)" % [saved != null, saved != null and LongJob.active(saved)])
+	_report("⑧ 의뢰 중 [끝내기] → [계속] → 실패시키지 않고 저장 (의뢰가 멈춘 채, v11 U100·C59) → 끔")
 	_finish()
 
 
@@ -185,8 +192,8 @@ func _call() -> void:
 	var o: Dictionary = LongJob.offer(s, b)   # U26 울리는 의뢰 (C17 ①)
 	var title := "장거리 의뢰: %s" % Fmt.job_name(String(o.get("id", "")))
 	_check(o.has("id") and o.has("hours") and o.has("mult") and o.has("est_total") and int(o["est_total"]) > 0 and Feel.SIDE_LONG_JOBS.has(o["id"]), "울리는 의뢰 offer %s" % [o])
-	var text := "%s · 수익 ×%s\n다 채우면 약 %s를 한 번에 받아요\n게임을 끄거나 포기하면 전부 못 받아요" % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)),
-			Fmt.money(int(o.get("est_total", 0)))]
+	var text := "%s · 수익 ×%s\n다 채우면 약 %s를 한 번에 받아요\n게임을 끄면 멈춰요. %s 안에 다시 켜면 이어 가요 (넘으면 전부 못 받아요)" % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)),
+			Fmt.money(int(o.get("est_total", 0))), Fmt.away(b.long_resume_grace_seconds)]   # v11 U100
 	var note := "%s 안에 받아야 해요" % Fmt.duration(LongJob.ring_left(s, b))
 	_check(a.visible and a.reason == "call" and a._title.text == title and a._text.text == text and a._note.text == note and a._note.visible
 			and a.yes_button.text == "받기" and a.no_button.text == "거절" and m.canvas_rect.encloses(a.get_global_rect()),
@@ -295,6 +302,8 @@ func _quit_warn() -> void:
 func _warn_shows(why: String, what: String) -> void:
 	var a = m.ask
 	var text := "의뢰가 실패해 쌓인 돈 %s 전부를 못 받아요. 계속할까요?" % Fmt.money(LongJob.bonus_so_far(m.state))
+	if why == "quit":   # v11 U100 (C59) 끄면 멈춤
+		text = "게임을 끄면 멈춰요. %s 안에 다시 켜면 이어 가요 (넘으면 전부 못 받아요)" % Fmt.away(m.balance.long_resume_grace_seconds)
 	_check(a.visible and a.reason == why and a._title.text == "장거리 의뢰 중" and a._text.text == text
 			and a.yes_button.text == "계속" and a.no_button.text == "취소" and m.canvas_rect.encloses(a.get_global_rect()) and LongJob.active(m.state),
 			"%s: 창 %s (%s) '%s' / '%s' [%s] [%s], 의뢰 %s" % [what, a.visible, a.reason, a._title.text, a._text.text, a.yes_button.text, a.no_button.text, LongJob.active(m.state)])

@@ -757,12 +757,18 @@ SETTING_OPT_TREASURE,보물 사냥꾼,Treasure hunter
 SETTING_OPT_NITRO_FARE,니트로 운임,Nitro fare
 SETTING_OPT_BUNDLE_CHAIN,연쇄 묶음,Bundle chain
 LONG_CALL_TITLE,장거리 의뢰: %s,Long-haul job: %s
-LONG_CALL_TEXT,%s · 수익 ×%s\n다 채우면 약 %s를 한 번에 받아요\n게임을 끄거나 포기하면 전부 못 받아요,%s · ×%s income\nAbout %s paid at the end\nQuit or give up and you get none of it
+LONG_CALL_TEXT,"%s · 수익 ×%s
+다 채우면 약 %s를 한 번에 받아요
+게임을 끄면 멈춰요. %s 안에 다시 켜면 이어 가요 (넘으면 전부 못 받아요)","%s · ×%s income
+About %s paid at the end
+Quitting pauses the job. Come back within %s to resume (later and you lose it all)"
 LONG_CALL_LEFT,%s 안에 받아야 해요,Answer within %s
 LONG_ACCEPT,받기,Accept
 LONG_DECLINE,거절,Decline
 LONG_WARN_TITLE,장거리 의뢰 중,Long-haul job in progress
 LONG_WARN_TEXT,의뢰가 실패해 쌓인 돈 %s 전부를 못 받아요. 계속할까요?,The job will fail and you lose all %s banked. Continue anyway?
+LONG_QUIT_TEXT,게임을 끄면 멈춰요. %s 안에 다시 켜면 이어 가요 (넘으면 전부 못 받아요),Quitting pauses the job. Come back within %s to resume (later and you lose it all)
+NOTICE_LONG_RESUMED,장거리 의뢰를 이어 갑니다,Resuming your long-haul job
 LONG_WARN_GO,계속,Continue
 LONG_WARN_CANCEL,취소,Cancel
 LONG_GIVE_UP,포기,Give up
