@@ -503,6 +503,9 @@ func _doors() -> void:
 				await _frames(2)
 				tk.lap_clock = 0.0
 				await _frames(2)
+				if not side._gas_now.is_empty():   # v11 U72 도착한 땅이 셔터와 다르면 (U92 한 바퀴 3배: +0에서 정한 물류센터를 +20 흐름 상한이 못 늘려 닿음) 싣기 처음 _gas_now[4]초에 셔터로 옮겨 댐 → 그 뒤에 봄
+					tk.lap_clock = side._gas_now[4] + 0.01
+					await _frames(2)
 				_at_depot(side, "씨앗 %d +%d %d바퀴" % [seed, star, lap + 1], depot_bad, depot_hits[lap])
 			res[star] = [res[star][0] + at_door, res[star][1] + seen]
 	side.shuffle_seed = keep_seed
@@ -535,7 +538,8 @@ func _at_depot(side, what: String, bad: Array, hits: Array) -> void:
 	if piece_ok and absf(under[0][3].position.x + side.dock_x() - side.truck_rect().get_center().x) <= 2.0:   # 셔터 가운데 = 트럭 가운데
 		hits[0] += 1
 	if Trip.phase(m.balance, m.state, 0) != "load" or not piece_ok or not t._bubble.visible or t._bubble.text != tr("DRIVE_LOAD_BUBBLE") or not t.hold_bar.visible:
-		bad.append("%s 짐 싣기: 트럭 옆 조각 %s, 말풍선 %s '%s', 막대 %s" % [what, under.map(func(pc): return pc[2]), t._bubble.visible, t._bubble.text, t.hold_bar.visible])
+		bad.append("%s 짐 싣기: 트럭 옆 조각 %s, 말풍선 %s '%s', 막대 %s (주유까지 %d바퀴, 주유소 %s, 물류센터 땅 %.0f / 지금 %.0f)" % [what, under.map(func(pc): return pc[2]), t._bubble.visible, t._bubble.text, t.hold_bar.visible,
+				Trip.laps_to_fuel(m.balance, m.state), side._gas, side._depot_t, side.travel])
 
 
 ## U8 오래 서는 까닭 (글자 층): 짐 싣기 막대 = 바퀴 시계 ÷ 지난번 싣기 초 (켜고 첫 싣기는 흐르는 막대), 돌발 펑크·졸음 말풍선 + 막대 = 선 뒤 ÷ lap_delay,
@@ -1321,8 +1325,10 @@ func _villages() -> void:
 	var mids: Array = side.pieces_shown.filter(func(p): return p[0] == "mid").map(func(p): return p[2])
 	var mt: Array = side.fades_shown.filter(func(f): return f[0] == "mountain")[0]
 	var last_k: int = floori(side.travel_at(1, true) * _row() / w) + glen.call(1) - 1   # U89 덧 3조각 터널 가운데는 산 앞면 → 마지막 조각 바탕을 직접 봄
-	if not (mids.has("gap_mid_to_sea") or side._row_piece(last_k, true)[0] == "gap_mid_to_sea") or mt.slice(1, 3) != ["v1_mountain", "v3_sea"] or absf(mt[3] - 0.5) > 0.01 or side.sign_village != (-1 if tun.call(1) else 2):
-		bad.append("바닷가로: 바탕 %s, 산 %s, 표지판 %d" % [mids, mt, side.sign_village])
+	# U89 덧 4: 터널이면 카메라 (view_travel)가 입구·출구 그림에 서 있어 (가운데는 안 장면이 덮음) 겹침 비율도 카메라 자리 (화면 가운데 240) 기준
+	var mt_want: float = ((side.view_travel() - side.travel_at(1, true)) * _row() + 240.0) / (w * glen.call(1))
+	if not (mids.has("gap_mid_to_sea") or side._row_piece(last_k, true)[0] == "gap_mid_to_sea") or mt.slice(1, 3) != ["v1_mountain", "v3_sea"] or absf(mt[3] - mt_want) > 0.01 or side.sign_village != (-1 if tun.call(1) else 2):
+		bad.append("바닷가로: 바탕 %s, 산 %s (기대 비율 %.3f), 표지판 %d" % [mids, mt, mt_want, side.sign_village])
 	# 바닷가에서 나옴 (3번 → 1번): 첫 사이 조각 바탕 = gap_mid_from_sea
 	_put(side, side.travel_at(2, true) + (w * Feel.SIDE_GAP_PIECES / 2.0 - 240.0) / _row())
 	await _frames(2)
@@ -1439,6 +1445,10 @@ func _passers() -> void:
 	if none != 0 or some < 60 or some > 150 or hv >= 0.0 or absf(hv + (Feel.SIDE_HELPER_MULT + Feel.ROAD_FLOW_CAP) * px) > 0.01:   # U81 자기 빠르기 (왼쪽) − 땅
 		bad.append("보조 트럭: 안 샀을 때 %d번, 샀을 때 300번 중 %d번, 빠르기 %.1f" % [none, some, hv])
 	# 그림: 위쪽 차선 바퀴, 우리 바퀴 안 가림, 로고 (라이벌 = 시골 라이벌, 보조 트럭 = 우리 뒤집어)
+	# U89 덧 4: 앞 확인 (_villages)이 땅을 터널에 놓아서, 게임 시간이 멈춘 채면 어두워짐이 안 끝나 안 장면 (지나가는 차 안 그림)이 남음 → 1번 마을 처음에서 다시
+	_put(side, side.travel_at(0))
+	side.cut()
+	await _frames(2)
 	var road: Dictionary = side.road
 	for spec: Array in [["rival_truck", false], [Feel.SIDE_TRUCK, true], ["bicycle", false], ["cultivator", false]]:
 		side.spawn_passer(spec[0], spec[1])

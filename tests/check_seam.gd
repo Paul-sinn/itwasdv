@@ -193,8 +193,10 @@ func _no_jump() -> void:
 				c = 0.02
 			tk.lap_clock = c
 			await _frames(1)
-			var covered: bool = side.inside_look() or was_inside   # U89 덧 4 터널 안 그림이 화면을 덮은 프레임 (그 사이 땅·먼 층은 안 보임)
-			was_inside = side.inside_look()
+			# U89 덧 4 터널 안 그림이 화면을 덮은 프레임 (그 사이 땅·먼 층은 안 보임). 이 확인은 게임 시간을 멈추고 바퀴 시계만 옮겨서 옆 화면 시계 (_t)가 안 가
+			# 어두워짐·안 장면이 안 시작함 → 트럭 앞이 터널 기둥 사이 (in_tunnel)인 동안도 덮인 것으로 (진짜 게임에서는 그동안 어두워짐·안 그림. 카메라가 입구 → 출구로 바뀌는 곳)
+			var covered: bool = side.inside_look() or side.in_tunnel() or was_inside
+			was_inside = side.inside_look() or side.in_tunnel()
 			var d := 0.0 if covered else absf(side.travel - t_prev)
 			biggest = maxf(biggest, d)
 			if Trip.phase(b, s, 0) == "load":

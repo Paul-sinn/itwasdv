@@ -124,7 +124,8 @@ func _rural_long() -> void:
 	s.money = Company.agency_price(b) + 1000
 	var a = m.ask
 	await _press_found()
-	var asked: bool = a.visible and a.reason == "found" and a._title.text == "장거리 의뢰 중" and a._text.text == "의뢰가 실패합니다. 계속 진행하시겠습니까?" \
+	var warn := "의뢰가 실패해 쌓인 돈 %s 전부를 못 받아요. 계속할까요?" % Fmt.money(LongJob.bonus_so_far(s))   # v11 U94 쌓인 돈
+	var asked: bool = a.visible and a.reason == "found" and a._title.text == "장거리 의뢰 중" and a._text.text == warn \
 			and m.canvas_rect.encloses(a.get_global_rect())
 	_click(a.no_button.get_global_rect().get_center())
 	await _frames(3)
@@ -135,7 +136,7 @@ func _rural_long() -> void:
 	_click(a.yes_button.get_global_rect().get_center())
 	await _frames(4)
 	var got: Array = (Array(m.town.notices_shown) + m.town._notice_queue).slice(log0)
-	var want := "장거리 의뢰 실패: 보너스 +%s를 못 받았어요" % Fmt.money(lost)
+	var want := "장거리 의뢰 실패: 쌓인 돈 %s 전부를 못 받았어요" % Fmt.money(lost)   # v11 U94
 	_check(not a.visible and Company.chapter(s) == 2 and not LongJob.active(s) and got.has(want), "[계속] 뒤 창 %s 장 %d 의뢰 %s 알림 %s (기대 '%s')" % [
 			a.visible, Company.chapter(s), LongJob.active(s), got, want])
 	await _drive()

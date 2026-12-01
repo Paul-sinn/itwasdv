@@ -225,8 +225,8 @@ func _accept() -> void:
 	await _drive()
 	Save.delete_file(TEST_SAVE)
 	_check(await Walk.take_long(self, m), "[받기] 뒤 의뢰가 시작 안 됨")
-	var saved = _saved_state()
-	_check(saved != null and LongJob.active(saved), "[받기] 뒤 저장에 의뢰 없음")
+	var raw = JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE))   # v11 C50: 진행 중 의뢰가 있는 저장은 불러올 때 실패 → 파일 글로 봄
+	_check(raw is Dictionary and float(raw.get("long_left", 0.0)) > 0.0, "[받기] 뒤 저장 파일에 의뢰 없음 (long_left %s)" % [raw.get("long_left") if raw is Dictionary else raw])
 	_check(m.screen.quit_held, "의뢰 중인데 끄기를 안 붙잡음")
 	await _frames(2)
 	var line: Label = town._long_label

@@ -253,6 +253,15 @@ func _gas_lap() -> void:
 		tk.lap_clock = 0.0
 		while Trip.phase(b, s, 0) == "load":
 			tk.lap_clock += 0.1
+		if b.fuel_every_laps < 2:   # v11 U92 한 바퀴 3배: 바퀴 끝 복귀 길 (마지막 서는 곳 뒤)부터 (처음부터면 +0 시골 한 바퀴 360초 = 2만 프레임이 넘어 시간 초과). 이번 바퀴 배송은 다 한 것으로
+			var cc: float = Trip.lap_seconds(b, s, 0) - 0.01
+			tk.lap_clock = cc
+			while cc > 0.0 and Trip.phase(b, s, 0) == "drive":
+				cc -= 0.05
+				tk.lap_clock = cc
+			tk.lap_clock = cc + 0.06
+			tk.lap_cargo = Trip.lap_cargo(b, s, 0)
+			tk.lap_delivered = tk.lap_cargo
 		m._pick_vehicle(0)
 		side.cut()
 		var n0: int = m.town.fuel_shown.size()
@@ -271,6 +280,8 @@ func _gas_lap() -> void:
 				at = "%s 바퀴 시계 %.2f" % [side.phase, tk.lap_clock]
 			if seen >= 0.0 and side.phase != "load":
 				left = true
+				if b.fuel_every_laps < 2:   # 매 바퀴 주유면 "다음 바퀴는 주유소 없음"은 안 봄 → 떠나면 끝
+					break
 			if left and side.phase == "load":   # 다음 바퀴 끝에 닿음
 				break
 			if left:

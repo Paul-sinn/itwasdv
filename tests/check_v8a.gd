@@ -507,7 +507,7 @@ func _upgrade_lap(b: Balance) -> void:
 	# json 0.21(v9)은 Lv1 = +1건이라 소수가 안 생김 → 그때는 이 줄의 뜻이 없어서 건너뜀 (소수 한 자리 표기는 아래 cargo_ok가 Fmt.num으로 봄)
 	var box1_frac := not is_equal_approx(Upgrade.value_at(b, "box", 1), roundf(Upgrade.value_at(b, "box", 1)))
 	var frac_ok: bool = not box1_frac or (not is_equal_approx(cargo1, roundf(cargo1)) and _effect_has(cargo_text1, "한 바퀴 적재량 %.1f건" % cargo1))
-	var cargo_ok: bool = st.is_visible_in_tree() and _effect_has(cargo_text0, "한 바퀴 적재량 %s건" % Fmt.num(cargo0, 1)) 			and _effect_has(cargo_text1, "한 바퀴 적재량 %s건" % Fmt.num(cargo1, 1)) 			and is_equal_approx(cargo1, cargo0 + Upgrade.value(b, s, "box")) and cargo1 > cargo0
+	var cargo_ok: bool = st.is_visible_in_tree() and _effect_has(cargo_text0, "한 바퀴 적재량 %s건" % Fmt.num(cargo0, 1)) 			and _effect_has(cargo_text1, "한 바퀴 적재량 %s건" % Fmt.num(cargo1, 1)) 			and is_equal_approx(cargo1, cargo0 + Upgrade.value(b, s, "box") * b.routes[Trip.route_id(s, 0, b)]["stops_mult"]) and cargo1 > cargo0   # v11 C46 적재 덤도 노선 stops_mult (× 3)배
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
 	var hourly1 := Trip.hourly_net(b, s, 0)

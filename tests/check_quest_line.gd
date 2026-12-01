@@ -171,10 +171,10 @@ func _f9() -> void:
 	Walk.key(self, KEY_F8)
 	await _real(1.0)
 	var done0: int = s.long_jobs
-	n0 = m.town.notices_shown.size() + m.town._notice_queue.size()
+	n0 = m.town.long_done_shown.size()   # v11 U94 완료 = 운전 화면 가운데 큰 글 (알림 줄 아님)
 	Walk.key(self, KEY_F9)
 	await _frames(3)
-	notes = (Array(m.town.notices_shown) + m.town._notice_queue).slice(n0)
+	notes = Array(m.town.long_done_shown).slice(n0)
 	print("    F9 (+%d): 끝낸 수 %d → %d 노선 %s 알림 %s '%s'" % [s.truck(0).star, done0, s.long_jobs, Trip.route_id(s, 0, b), notes, m._last_cheat])
 	_check(not LongJob.active(s) and s.long_jobs == done0 + 1 and Trip.route_id(s, 0, b) == main_route and not long_maps.has(m.town.side.route_now)
 			and notes.any(func(t): return t.begins_with("장거리 의뢰 완료")) and m._last_cheat == tr("CHEAT_LONG_END"),

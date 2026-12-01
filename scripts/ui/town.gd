@@ -507,6 +507,8 @@ var tier_sub: Label           ## v11 U62 큰 글 아래 줄 (순위 보너스 "�
 var ranks_shown: Array[String] = []    ## U62 띄운 순위 오름 ("N위 달성!" + 있으면 아래 줄 "보너스 +$…", 알림으로 간 것도) (확인용)
 var long_done_shown: Array[String] = []   ## v11 U94 장거리 의뢰 성공 (가운데 큰 글 + 아래 줄 "+$…", 알림으로 간 것도) (확인용)
 var _rank_pop := {}           ## U62 떠 있는 순위 오름 { rank, money } (떠 있는 동안 또 오르면 합침)
+var _long_pop := false        ## v11 U94 가운데 글이 "장거리 의뢰 완료!" (떠 있는 동안 순위 오름·추월 글은 그 뒤에)
+var _rank_pend := {}          ## U94 완료 글 뒤에 띄울 순위 오름 { rank, money } (그동안 또 오르면 합침)
 var passes_shown: Array[String] = []   ## v11 U48 띄운 "○○ 추월! N위" (같은 글 자리, 확인용)
 var _overtake := {}           ## U48 순위를 올린 순간 넘은 회사 (옆 화면이 생기면 넘김)
 var _pass_pend := ""          ## v11 U87 덧 2 띄울 "○○ 추월! N위" (운전 화면·작은 창에서, 순위 오름 글이 떠 있으면 그 글 뒤)
@@ -1395,6 +1397,7 @@ func set_long_job(on: bool, left: float, bonus: int, place := "") -> void:
 	_long_label.text = text
 	_long_label.reset_size()
 	give_up_button.text = tr("LONG_GIVE_UP")
+	_place_give_up()
 	_apply_visibility()
 
 
@@ -1526,7 +1529,11 @@ func _on_overtook(name: String, rank: int) -> void:
 ## v11 U87 덧 2 추월 글은 같은 오름의 "N위 달성! 보너스 +$…"를 안 덮음 (main은 한 프레임에 알림 → 순위 순서라 같이 오면 덮었음):
 ## 순위 오름 글이 끝난 뒤, 가게·마을이면 운전 화면·작은 창으로 돌아온 뒤 (하나만, 마지막 것)
 func _show_pass() -> void:
-	if _pass_pend == "" or not (view == "small" or view == "drive") or (_tier_left > 0.0 and not _rank_pop.is_empty()):
+	if not _rank_pend.is_empty() and not (_long_pop and _tier_left > 0.0):   # U94 완료 글이 끝남 → 미룬 순위 오름 먼저
+		var r := _rank_pend
+		_rank_pend = {}
+		show_rank_up(r["rank"], r["money"])
+	if _pass_pend == "" or not (view == "small" or view == "drive") or (_tier_left > 0.0 and (not _rank_pop.is_empty() or _long_pop)):
 		return
 	_show_big(_pass_pend, Feel.COLOR_STAR)
 	passes_shown.append(_pass_pend)
@@ -1538,6 +1545,7 @@ func _show_big(text: String, c: Color) -> void:
 	tier_label.text = text
 	tier_sub.text = ""   # U62 아래 줄은 순위 보너스만
 	_rank_pop = {}
+	_long_pop = false
 	tier_label.add_theme_color_override("font_color", c)
 	_tier_at = Time.get_ticks_msec()
 	_tier_left = Feel.TIER_SECONDS
@@ -1548,6 +1556,9 @@ func _show_big(text: String, c: Color) -> void:
 ## v11 U62 이 장에서 처음 오른 순위 (main: rank_up 알림, 오른 칸마다). 작은 창·운전 화면이면 가운데 큰 글 "N위 달성!" (1위는 1위 색) +
 ## 아래 줄 "보너스 +$…" (돈 0이면 없음), 떠 있는 동안 또 오르면 가장 높은 순위·돈 합으로 다시 띄움. 가게·마을이면 오른쪽 위 알림 한 줄 (돈이면 알림 끄기여도)
 func show_rank_up(rank: int, money: int) -> void:
+	if (view == "small" or view == "drive") and _long_pop and _tier_left > 0.0:   # U94 장거리 완료 글 뒤에
+		_rank_pend = { "rank": mini(rank, _rank_pend.get("rank", rank)), "money": money + _rank_pend.get("money", 0) }
+		return
 	if view == "small" or view == "drive":
 		if _tier_left > 0.0 and not _rank_pop.is_empty():
 			rank = mini(rank, _rank_pop["rank"])
@@ -1568,7 +1579,10 @@ func show_rank_up(rank: int, money: int) -> void:
 ## 아래 줄 "+$N" + 돈 글자 튀어 오름 + 옆 화면 빛 테 (움직임 줄이기면 빛 없음). 가게·마을이면 오른쪽 위 알림 한 줄 (알림 끄기여도)
 func show_long_done(pay: int) -> void:
 	if view == "small" or view == "drive":
+		if _tier_left > 0.0 and not passes_shown.is_empty() and tier_label.text == passes_shown[-1]:
+			_pass_pend = tier_label.text   # 떠 있던 추월 글은 이 글 뒤에 다시
 		_show_big(tr("LONG_DONE_BIG"), Feel.COLOR_LONG)
+		_long_pop = true
 		tier_sub.text = "+" + Fmt.money(pay)
 		_apply_visibility()
 		_place_tier()
@@ -1641,8 +1655,13 @@ func _place_hook() -> void:
 func _place_buff() -> void:
 	_buff_label.position = _fuel_label.position + Vector2(0, _fuel_label.get_combined_minimum_size().y if _fuel_on else 0.0)
 	_long_label.position = _buff_label.position + Vector2(0, _buff_label.get_combined_minimum_size().y if _buff_on else 0.0)
-	give_up_button.reset_size()   # U94 줄 오른쪽, 줄 가운데 높이
-	var lh := _long_label.get_combined_minimum_size()
+	_place_give_up()
+
+
+## v11 U94 [포기]: 의뢰 줄 오른쪽 끝 + 틈, 줄 가운데 높이 (줄 글 폭이 바뀔 때마다: 쌓인 돈·남은 시간)
+func _place_give_up() -> void:
+	give_up_button.reset_size()
+	var lh := _long_label.size
 	give_up_button.position = (_long_label.position + Vector2(lh.x + roundf(Feel.HUD_FOLD_GAP * text_scale), (lh.y - give_up_button.size.y) / 2.0)).round()
 
 

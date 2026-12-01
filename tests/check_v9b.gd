@@ -22,6 +22,7 @@ const Company = preload("res://scripts/core/company.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Trip = preload("res://scripts/core/trip.gd")
+const LongJob = preload("res://scripts/core/long_job.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Main = preload("res://scripts/ui/main.gd")
@@ -154,6 +155,7 @@ func _long_stops(b: Balance) -> void:
 	var n: int = Trip.lap_cargo(b, s, 0)
 	var stops: int = Trip.stops(b, s, 0)
 	var money0: int = s.money
+	var bonus0: int = LongJob.bonus_so_far(s)   # v11 C50 의뢰 중 내 트럭 돈은 쌓임
 	var tips0: int = m.tips_total
 	var parcels0: int = m.parcels_total
 	var log0: int = town.payout_log.size()
@@ -169,9 +171,9 @@ func _long_stops(b: Balance) -> void:
 		mine_ok = mine_ok and e[0] == 0
 	var parcels: int = m.parcels_total - parcels0
 	_report(city_ok and done and Trip.route_id(s, 0) == "long" and stops < n and entries.size() == stops and mine_ok and parcels == n
-			and s.money - money0 == shown,
-			"③ %s / 장거리 바퀴: 실은 %d건 → '+돈' %d개 = Trip.stops %d (한 곳 %d개), 전부 내 트럭 %s, 배송 %d건, '+돈'·팁 합 %s = 늘어난 돈 %s" % [
-			city_text, n, entries.size(), stops, b.routes["long"]["boxes_per_stop"], mine_ok, parcels, Fmt.money(shown), Fmt.money(s.money - money0)])
+			and s.money == money0 and entries.all(func(e): return e.size() > 3 and e[3]) and LongJob.bonus_so_far(s) - bonus0 >= shown and shown > 0,   # U94 '쌓임'
+			"③ %s / 장거리 바퀴: 실은 %d건 → '+돈' %d개 = Trip.stops %d (한 곳 %d개), 전부 내 트럭 %s, 배송 %d건, '쌓임'·팁 합 %s ≤ 쌓인 돈 +%s (돈 +%s)" % [
+			city_text, n, entries.size(), stops, b.routes["long"]["boxes_per_stop"], mine_ok, parcels, Fmt.money(shown), Fmt.money(LongJob.bonus_so_far(s) - bonus0), Fmt.money(s.money - money0)])
 	await _close(m)
 
 

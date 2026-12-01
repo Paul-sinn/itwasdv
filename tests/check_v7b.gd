@@ -30,6 +30,7 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Trip = preload("res://scripts/core/trip.gd")
+const LongJob = preload("res://scripts/core/long_job.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
@@ -132,6 +133,7 @@ func _long_money_xp(b: Balance) -> void:
 	s.truck(0).lap_clock = Trip.lap_seconds(b, s, 0) * 0.5
 	await _frames(1)
 	var money0: int = s.money
+	var bonus0: int = LongJob.bonus_so_far(s)   # v11 C50 의뢰 중 내 트럭 돈은 쌓임 (성공 때 한 번에)
 	var rep0: int = s.reputation
 	var tips0: int = m.tips_total
 	var log0: int = town.payout_log.size()
@@ -148,7 +150,8 @@ func _long_money_xp(b: Balance) -> void:
 		shown += e[1]
 		mine_ok = mine_ok and e[0] == 0
 	var xp_each: int = Trip._xp_per_parcel(b, s, 0)   # 장거리 바퀴 1건 경험치 (계산 쪽 값 그대로 비교)
-	var money_ok: bool = s.money - money0 == shown
+	# v11 C50·U94: 의뢰 중이라 돈은 안 늘고 "쌓임 +N"(payout_log [3])만큼 쌓인 돈이 늚 (팁도 쌓여서 쌓인 돈 ≥ "+금액" 합)
+	var money_ok: bool = s.money == money0 and entries.all(func(e): return e.size() > 3 and e[3]) and LongJob.bonus_so_far(s) - bonus0 >= shown and shown > 0
 	var xp_ok: bool = parcels >= entries.size() and s.reputation - rep0 == xp_each * parcels
 	await Walk.open_tab(self, m, "depot", "driver")   # v10c U2: 레벨·경험치는 [기사] 탭
 	var d = m.panel.driver
@@ -158,8 +161,8 @@ func _long_money_xp(b: Balance) -> void:
 		await process_frame
 	noticed_once = noticed_once and _count_notice(town, LONG_NOTICE) == 1
 	_report(took and Trip.route_id(s, 0, b) == "long" and noticed_once and mine_ok and money_ok and xp_ok,
-			"② 장거리 의뢰 받음 %s, 내 트럭 장거리 바퀴: 알림 '%s' 한 번 / 배송 %d건 '+금액' %d개 (전부 내 트럭 것), '+금액'·팁 합 %s = 늘어난 돈 %s / 경험치 %d × %d건 = 평판 +%d, 물류센터 '%s'" % [
-			took, LONG_NOTICE, parcels, entries.size(), Fmt.money(shown), Fmt.money(s.money - money0), xp_each, parcels, s.reputation - rep0, xp_text])
+			"② 장거리 의뢰 받음 %s, 내 트럭 장거리 바퀴: 알림 '%s' 한 번 / 배송 %d건 '+금액' %d개 (전부 내 트럭 것), '쌓임'·팁 합 %s ≤ 쌓인 돈 +%s (돈 +%s) / 경험치 %d × %d건 = 평판 +%d, 물류센터 '%s'" % [
+			took, LONG_NOTICE, parcels, entries.size(), Fmt.money(shown), Fmt.money(LongJob.bonus_so_far(s) - bonus0), Fmt.money(s.money - money0), xp_each, parcels, s.reputation - rep0, xp_text])
 	await _close(m)
 
 
