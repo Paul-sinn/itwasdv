@@ -162,6 +162,10 @@ const GUIDE_STEPS := { "parcel": "parcels", "village": "", "enhance": "star", "s
 
 ## 저장 파일 위치. 확인 스크립트는 진짜 저장을 건드리지 않게 add_child 전에 바꾼다.
 var save_path := Save.DEFAULT_PATH
+## v11 U106 디버그 기록 (출시 때 디버그 줄과 같이 없앰): { "keys": { "F1": 누른 수, … }, "rank1": { "장 번호": { seconds_on, f1, date } } }.
+## shortcut: 계산 쪽 Save가 stats는 Stats.COUNTERS 숫자 칸만 읽어서 저장 옆 파일 <저장 이름>_debug.json에 따로 둠, save.json에 넣으려면 계산 쪽 칸 추가
+var debug_log := {}
+const DEBUG_KEYS := [KEY_F1, KEY_F2, KEY_F4, KEY_F5, KEY_F6, KEY_F8, KEY_F9]   ## 돈·시간·진행을 건너뛰는 디버그 키 (F3 처음부터·F7 페르소나는 안 셈)
 ## 게임 숫자 파일 위치 (확인 스크립트가 시험용 json을 쓸 때 add_child 전에 바꿈. 진짜 게임은 data/balance.json)
 var balance_path := Balance.DEFAULT_PATH
 ## 현지 시각을 바꿔 넣기 (확인 스크립트용. 0 이상이면 now_local()이 이 값). 켤 때부터 쓰려면 add_child 전에
@@ -931,6 +935,7 @@ static func merge_stops(events: Array) -> Array:
 ## 알려줄 일(백업에서 살림 / 옛 형식 파일을 남김 / 깨져서 새로 시작)이 있으면 그 글자를 돌려준다.
 func _load_save() -> String:
 	var r := Save.read_file(save_path, balance)
+	_load_debug(r["status"] == Save.Status.OK)   # v11 U106 새 판이면 0부터
 	var broken_name := save_path.get_file() + ".broken"
 	match r["status"]:
 		Save.Status.OK:
@@ -1100,6 +1105,7 @@ func _show_events(events: Array) -> void:
 			"rank_first", "chapter_first":   # 지금 장에서 처음 1위 (계산 쪽이 장마다 한 번). U61 1장 = 시골 1위·U20 2장 = 주택가 1위 작은 축하, 3장 = 엔딩 창 (작은 창이면 큰 화면을 열 때).
 				# 옛 이름 rank_first (C9 ① 전)도 같이: 장 번호가 없으면 지금 장. 같은 장이 두 번 오면 한 번만
 				var k := clampi(e.get("chapter", Company.chapter(state)), 1, 3)
+				_note_rank1(k)   # v11 U106
 				if ending_pending != k:
 					_notify(cur)
 					cur = { "head": func(): return tr("NOTICE_CHAPTER_FIRST_%d" % k) }
@@ -1202,6 +1208,43 @@ func _save() -> void:
 	var err := Save.write_file(save_path, state, int(Time.get_unix_time_from_system()))
 	if err != OK:
 		push_warning("저장 실패 (오류 %d): %s" % [err, save_path])
+	_save_debug()
+
+
+## v11 U106 디버그 기록 파일 (저장 옆). 새 판 (저장이 없음·깨짐)이면 지우고 0부터
+func _debug_path() -> String:
+	return save_path.get_basename() + "_debug.json"
+
+
+func _load_debug(keep: bool) -> void:
+	debug_log = {}
+	if keep and FileAccess.file_exists(_debug_path()):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(_debug_path()))
+		if d is Dictionary:
+			debug_log = d
+	elif not keep:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_debug_path()))
+
+
+func _save_debug() -> void:
+	if debug_log.is_empty():
+		return
+	var f := FileAccess.open(_debug_path(), FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(debug_log))
+
+
+## U106 디버그 키 key ("F1" 등) 누른 수
+func debug_count(key: String) -> int:
+	return int(debug_log.get("keys", {}).get(key, 0))
+
+
+## U106 장 k에서 1위를 처음 찍은 때 (이미 있으면 그대로): 켜 둔 초·F1 수·현지 날짜
+func _note_rank1(k: int) -> void:
+	var r1: Dictionary = debug_log.get_or_add("rank1", {})
+	if not r1.has(str(k)):
+		r1[str(k)] = { "seconds_on": float(state.stats.get("seconds_on", 0.0)), "f1": debug_count("F1"),
+				"date": Time.get_datetime_string_from_unix_time(now_local(), true) }
 
 
 func _notification(what: int) -> void:
@@ -2464,6 +2507,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if key == null or not key.pressed or key.echo:
 		return
+	if DEBUG_KEYS.has(key.keycode):   # v11 U106 키마다 센다 (저장은 다음 _save)
+		var keys: Dictionary = debug_log.get_or_add("keys", {})
+		var name := OS.get_keycode_string(key.keycode)
+		keys[name] = int(keys.get(name, 0)) + 1
 	match key.keycode:
 		KEY_F1: _cheat_money()
 		KEY_F2: _toggle_fast_time()
@@ -2656,6 +2703,7 @@ func _toggle_fast_time() -> void:
 func _cheat_reset() -> void:
 	Save.delete_file(save_path)
 	state = GameState.new_game()
+	_load_debug(false)   # v11 U106 새 판 = 0부터
 	tutorial_seen = false
 	earned_total = 0
 	parcels_total = 0
@@ -2732,6 +2780,13 @@ func _end_lap() -> void:
 func _update_debug_label() -> void:
 	var text := tr("DEBUG_KEYS") % [
 		Fmt.num(Feel.CHEAT_TIME_SCALE), tr("DEBUG_ON") if Engine.time_scale != 1.0 else tr("DEBUG_OFF")]
+	var on_h := float(state.stats.get("seconds_on", 0.0)) / 3600.0   # v11 U106 F1 = 1시간치라 켜 둔 시간에 더함
+	text += "\n" + tr("DEBUG_F1_LINE") % [debug_count("F1"), "%.1f" % on_h, "%.1f" % (on_h + debug_count("F1"))]
+	var r1: Dictionary = debug_log.get("rank1", {})
+	for k: String in r1:
+		var x: Dictionary = r1[k]
+		var h := float(x.get("seconds_on", 0.0)) / 3600.0
+		text += " · " + tr("DEBUG_RANK1") % [tr("DEBUG_CHAPTER_" + k), "%.1f" % (h + int(x.get("f1", 0))), int(x.get("f1", 0))]
 	if _last_cheat != "":
 		text += "   ▶ " + _last_cheat
 	if _measure_seconds > 0.0:
@@ -2739,7 +2794,10 @@ func _update_debug_label() -> void:
 		var ratio := _measure_earned / expected * 100.0 if expected > 0.0 else 0.0
 		text += "   " + tr("DEBUG_MEASURE") % [
 			Fmt.duration(_measure_seconds), Fmt.money(_measure_earned), Fmt.money(int(expected)), ratio]
+	var bottom := _debug_label.position.y + _debug_label.get_combined_minimum_size().y   # v11 U106 두 줄이 되어도 아래 끝 그대로 (위로 늘어남)
 	_debug_label.text = text
+	_debug_label.reset_size()
+	_debug_label.position.y = bottom - _debug_label.get_combined_minimum_size().y
 
 
 ## balance.json이 틀렸을 때: 어디가 틀렸는지 보여주고 게임을 시작하지 않는다.
