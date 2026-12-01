@@ -195,7 +195,9 @@ CHECK_HOURS = 0.5         # 켜 둔 동안 몇 시간마다 살펴보나
 SETTING_SHARE = 0.2       # 번 돈 중 세팅 몫
 DEPOT_DAYS = 1.0          # 창고·야간팀: 가격이 하루 수입의 몇 배 이하면 사나
 V4_OFFLINE = (8.0, 0.5)   # v4 숫자 비교용: 꺼둔 동안 시간·비율 (v4 balance.json offline.cap_hours, rate)
-HELPER_XP_MULT = 1.0      # v11 C56 덧 숫자 안 비교: 보조 기사 배송 경험치 × 이것 (게임 = 1, json 칸 없음). --helper-xp-mult
+HELPER_XP_MULT = None     # v11 C56 덧 숫자 안 비교: 보조 기사 경험치 배수를 이것으로 (None = json driver.helper_xp_mult, v11 C58). --helper-xp-mult
+WANDER = None             # v11 C58 덧 2 "헤매는 유저" (--wander 몫): 번 돈의 이 몫을 큐브에 (세팅 몫 20% 대신), 살펴볼 때 강화를 보조 트럭보다 먼저
+                          # (페르소나 C·E의 cheap 순서), 보조 기사 포인트는 도시 뒤 하루 한 번만·받은 것의 절반까지 찍음 [초안]. None = 효율 유저
 HELPER_XPP = None         # v11 C56 덧 숫자 안 비교: 보조 기사 배송 1건 경험치를 이 값 하나로 (None = 게임: 내 트럭과 같은 규칙). --helper-xpp
 SIM_DAYS = 90             # 판정은 30일. 그 뒤는 참고 + 후반 퍼짐 회복 비용용
 SNAP_DAYS = [1, 3, 7, 14, 30, 60, 90]
@@ -403,6 +405,7 @@ class Bal:
         self.bonus_points = int(drv["bonus_points_every_10"])         # 오른 레벨이 10의 배수면 더
         self.milestones = [int(x) for x in drv["star_milestones"]]
         self.milestone_xp = int(drv["star_milestone_xp"])
+        self.helper_xp_mult = float(drv.get("helper_xp_mult", 1.0))   # v11 C58 보조 기사 경험치 = 내 기사 경험치 × 이것 (Driver.add_xp i > 0)
         # xp_need[레벨] = 그 레벨에서 다음 레벨까지 (Driver.xp_need). 만렙은 0
         self.xp_need = [0] + [roundi(float(drv["base_xp"]) * L ** float(drv["exponent"])) for L in range(1, self.max_level)] + [0]
         self.xp_to_max = [0] * (self.max_level + 1)   # [레벨] = 그 레벨 0에서 만렙까지
@@ -884,7 +887,8 @@ class Player:
         self.ability_points = 0
         self.points = {}
         self.ab = {}
-        self.share = SETTING_SHARE if setting else 0.0
+        self.share = (SETTING_SHARE if WANDER is None else WANDER) if setting else 0.0
+        self.wander_day = -1      # v11 C58 덧 2 헤매는 유저가 보조 기사 포인트를 찍은 날
         self.money = 0.0          # 강화·스페어 몫
         self.set_money = 0.0      # 세팅 몫
         self.spares = 0
@@ -979,10 +983,11 @@ class Player:
         if self.stage >= 1 and self._may_advance():   # v11 C15: 장거리 의뢰 중이면 [도시 진출]을 끝난 뒤로 (1위 순간은 그대로 적음)
             self.stage += 1
             self.chapter_day = self.t_day
-            if self.stage == 2:   # v11 C56 도시: 보조 기사 능력치 열림 → 쌓인 포인트를 한꺼번에
+            if self.stage == 2:   # v11 C56 도시: 보조 기사 능력치 열림 → 쌓인 포인트를 한꺼번에 (헤매는 유저는 act에서 하루 한 번)
                 for t in self.trucks[1:]:
                     t.city_level = t.level
-                    self._assign_helper(t)
+                    if WANDER is None:
+                        self._assign_helper(t)
             self.rank_best = None   # v11 C35 새 장
 
     def _rank_reward(self, rk, vals):
@@ -1042,10 +1047,12 @@ class Player:
         return self.ab if t is self.trucks[0] else t.ab
 
     def _helper_xpp(self):
-        """v11 C56 보조 트럭 배송 1건 경험치 (Trip._xp_per_parcel: 보조 트럭은 늘 주 노선 → 대리점이면 시내). 숫자 안 비교는 HELPER_XPP·HELPER_XP_MULT"""
+        """v11 C56 보조 트럭 배송 1건 경험치 (Trip._xp_per_parcel: 보조 트럭은 늘 주 노선 → 대리점이면 시내) × helper_xp_mult (v11 C58, 게임은 소수를 나머지 칸으로
+        이어 가서 평균이 같음). 숫자 안 비교는 HELPER_XPP·HELPER_XP_MULT"""
         if HELPER_XPP is not None:
             return HELPER_XPP
-        return (self.b.city_xp if self.stage >= 1 else self.b.xp_per_parcel) * HELPER_XP_MULT
+        mult = self.b.helper_xp_mult if HELPER_XP_MULT is None else HELPER_XP_MULT
+        return (self.b.city_xp if self.stage >= 1 else self.b.xp_per_parcel) * mult
 
     def _helper_add_xp(self, t, amount, when=None):
         """v11 C56 Driver.add_xp(i > 0): 내 기사와 같은 레벨·포인트 규칙, 만렙 뒤 경험치는 버림 (평판 없음). when = 만렙이 된 (날, 켜 둔 시간)"""
@@ -1061,7 +1068,7 @@ class Player:
         if t.level >= b.max_level:
             t.xp = 0
             t.max_at = when or (self.t_day, self.on_hours)
-        if t.level != level0:
+        if t.level != level0 and WANDER is None:   # 헤매는 유저는 act에서 하루 한 번
             self._assign_helper(t)
 
     def _helper_deliver_xp(self, t, n, hours, frac0, rate):
@@ -1075,11 +1082,14 @@ class Player:
                 when = (self.t_day + h / 24.0, self.on_hours + h)
         self._helper_add_xp(t, n * xpp, when)
 
-    def _assign_helper(self, t):
-        """v11 C56 보조 기사 포인트: 도시를 연 뒤 (Ability.unlocked) 내 기사와 같은 빌드 순서로 바로 찍음. 그 전엔 쌓아 둠"""
+    def _assign_helper(self, t, frac=1.0):
+        """v11 C56 보조 기사 포인트: 도시를 연 뒤 (Ability.unlocked) 내 기사와 같은 빌드 순서로 바로 찍음. 그 전엔 쌓아 둠.
+        frac = 받은 포인트의 이 몫까지만 (헤매는 유저 0.5)"""
         if self.stage < 2:
             return
-        left = t.ability_points - sum(t.points.values())
+        left = math.floor(t.ability_points * frac) - sum(t.points.values())
+        if left <= 0:
+            return
         for k in self.build:
             add = min(self.b.abilities[k][1] - t.points.get(k, 0), left)
             if add > 0:
@@ -1793,7 +1803,12 @@ class Player:
 
     # ---------- 살펴보기 ----------
     def act(self, day):
-        """살펴보기 1번: 퀘스트 → 창업·보조 트럭 → 세팅 → 창고·야간팀 → 강화. 그사이 끝난 퀘스트가 있으면 (보상 돈으로) 한 번 더"""
+        """살펴보기 1번: 퀘스트 → 창업·보조 트럭 → 세팅 → 창고·야간팀 → 강화. 그사이 끝난 퀘스트가 있으면 (보상 돈으로) 한 번 더.
+        v11 C58 덧 2 헤매는 유저: 강화를 보조 트럭보다 먼저 (돈이 남을 때만 보조 트럭), 보조 기사 포인트는 하루 첫 살펴보기에 절반까지"""
+        if WANDER is not None and self.stage >= 2 and math.floor(self.t_day) != self.wander_day:
+            self.wander_day = math.floor(self.t_day)
+            for t in self.trucks[1:]:
+                self._assign_helper(t, 0.5)
         while True:
             self._sign()
             self._hand()
@@ -1801,6 +1816,8 @@ class Player:
             self._buy_for_quest()
             self._found()
             self._chapter_check()
+            if WANDER is not None:
+                self._enhance(day)
             self._buy_helpers()
             self._settings()
             self._buy_depot()
@@ -2126,7 +2143,8 @@ def report(b, label, hours, players, seed, compare=None, v4=None, build=DEFAULT_
     print("=" * 100)
     print(f"■ {label}: 하루 {hours:g}시간 켜 둠, {24 - hours:g}시간 꺼 둠 (창고·야간팀 Lv1 {lv1[0]:g}시간 × {lv1[1] * 100:g}%에서 시작, "
           f"하루 수입의 {DEPOT_DAYS:g}배 이하면 삼), "
-          f"{n:,}명, seed {seed}, " + (f"세팅 있음 (번 돈의 {SETTING_SHARE * 100:g}%)" if setting else "세팅 없음")
+          f"{n:,}명, seed {seed}, " + (f"세팅 있음 (번 돈의 {(SETTING_SHARE if WANDER is None else WANDER) * 100:g}%)" if setting else "세팅 없음")
+          + (", 헤매는 유저 (--wander: 강화를 보조 트럭보다 먼저, 보조 기사 포인트 하루 한 번·절반)" if WANDER is not None else "")
           + f", 능력치 빌드 {BUILDS[build][0]}({build}), 명장 {STYLES[style]}({style}), 급송 받는 비율 {accept * 100:g}%"
           + f", 창업 자금 {save * 100:g}%"
           + (", 주간 방문 전부 놓침(--no-events)" if not events else ("" if hold else ", 방문 날까지 안 모음(--no-hold)"))
@@ -2427,7 +2445,8 @@ def report_helper_drivers(b, players):
     fd = lambda x: "못 감" if x == math.inf else f"{x:g}일째"
     fdd = lambda x: "못 감" if x == math.inf else f"{x:.1f}일"
     fh = lambda x: "못 감" if x == math.inf else f"{x:.1f}시간"
-    xpp = "게임 그대로" if HELPER_XPP is None and HELPER_XP_MULT == 1.0 else (f"1건 {HELPER_XPP:g}" if HELPER_XPP is not None else f"× {HELPER_XP_MULT:g}")
+    xpp = (f"1건 {HELPER_XPP:g}" if HELPER_XPP is not None else f"× {b.helper_xp_mult if HELPER_XP_MULT is None else HELPER_XP_MULT:g}"
+           + (" (json)" if HELPER_XP_MULT is None else " (비교)"))
     print(f"  ▶ 보조 트럭 기사 (v11 C56, 배송 경험치 {xpp}, 만렙 {b.max_level} = 경험치 {b.xp_to_max[1]:,}) — 중앙값 (산 사람 중), 못 간 사람은 '못 감'으로 넣음")
     for j in range(1, slots):
         ts = [(p, p.trucks[j]) for p in players if len(p.trucks) > j]
@@ -2719,11 +2738,12 @@ def main():
                          "always 늘 받고 끝날 때까지 켜 둠 (v11 C50 늘 받는 유저) / "
                          "on 받는 확률대로, 그날 끄면 실패 / off 없음 (비교) / smart 남은 켜 둔 시간이 모자라면 안 받음 / "
                          "pause 끄면 실패 대신 다음에 이어서 (제안 비교)")
-    ap.add_argument("--helper-xp-mult", type=float, default=1.0, help="v11 C56 덧 숫자 안: 보조 기사 배송 경험치 × 이것 (게임 = 1)")
+    ap.add_argument("--helper-xp-mult", type=float, default=None, help="v11 C56 덧 숫자 안: 보조 기사 경험치 배수를 이것으로 (안 주면 json driver.helper_xp_mult)")
+    ap.add_argument("--wander", type=float, default=None, help="v11 C58 덧 2 헤매는 유저: 번 돈의 이 몫을 큐브에, 강화를 보조 트럭보다 먼저, 보조 기사 포인트 늦게·절반 (예 0.5)")
     ap.add_argument("--helper-xpp", type=float, default=None, help="v11 C56 덧 숫자 안: 보조 기사 배송 1건 경험치를 이 값 하나로")
     a = ap.parse_args()
-    global HELPER_XP_MULT, HELPER_XPP
-    HELPER_XP_MULT, HELPER_XPP = a.helper_xp_mult, a.helper_xpp
+    global HELPER_XP_MULT, HELPER_XPP, WANDER
+    HELPER_XP_MULT, HELPER_XPP, WANDER = a.helper_xp_mult, a.helper_xpp, a.wander
     if a.hours is not None and not 0 < a.hours <= 24:
         ap.error("--hours 는 0보다 크고 24 이하")
     if not 0.0 <= a.rush_accept <= 1.0:

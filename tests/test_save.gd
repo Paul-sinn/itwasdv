@@ -679,7 +679,7 @@ func test_save30_logo() -> void:
 		check_eq(Save.from_dict(db, b)["status"], Save.Status.BROKEN, "logo = %s 를 못 걸러냄" % [bad])
 
 
-## v11 C56 형식 37: 보조 트럭 기사 trucks[1~].driver 왕복 (트럭 0에는 칸 없음 = 내 기사는 맨 바깥), 형식 36 (칸 없음) → Lv1,
+## v11 C56 형식 37 (+ C58 형식 38 carry): 보조 트럭 기사 trucks[1~].driver 왕복 (트럭 0에는 칸 없음 = 내 기사는 맨 바깥), 형식 36 (칸 없음) → Lv1,
 ## 범위 자르기 (레벨 1~50, 경험치 < 그 레벨 필요량, 찍은 합 > 받은 포인트면 전부 0), 모양이 틀리면 깨짐
 func test_format_37_helper_driver() -> void:
 	var s := _sample_state()
@@ -690,15 +690,16 @@ func test_format_37_helper_driver() -> void:
 	t.driver_xp = 7
 	t.ability_points = 28
 	t.abilities = { "unload": 20, "nego": 8 }
+	t.driver_xp_carry = 0.5
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
 	var dk: Array = d["trucks"][k]["driver"].keys()
 	dk.sort()
-	check_eq([d["version"], d["trucks"][0].has("driver"), dk], [float(Save.FORMAT_VERSION), false, ["abilities", "level", "points", "xp"]],
+	check_eq([d["version"], d["trucks"][0].has("driver"), dk], [float(Save.FORMAT_VERSION), false, ["abilities", "carry", "level", "points", "xp"]],
 			"형식 37: 트럭 0에는 칸 없음, 보조 트럭에 driver")
 	var r := Save.from_dict(d, b)
 	check_eq(r["status"], Save.Status.OK, "읽기 (%s)" % r["error"])
 	var u: TruckState = (r["state"] as GameState).truck(k)
-	check_eq([u.driver_level, u.driver_xp, u.ability_points, u.abilities], [25, 7, 28, { "unload": 20, "nego": 8 }], "그대로 왕복")
+	check_eq([u.driver_level, u.driver_xp, u.ability_points, u.abilities, u.driver_xp_carry], [25, 7, 28, { "unload": 20, "nego": 8 }, 0.5], "그대로 왕복 (형식 38 carry 포함)")
 	check_eq((r["state"] as GameState).truck(0).driver_level, 1, "트럭 0 칸은 안 씀 (Lv1)")
 	# 형식 36: 칸 없음 → Lv1
 	var d36: Dictionary = d.duplicate(true)
@@ -708,20 +709,25 @@ func test_format_37_helper_driver() -> void:
 	var r36 := Save.from_dict(d36, b)
 	check_eq(r36["status"], Save.Status.OK, "형식 36 읽기 (%s)" % r36["error"])
 	var u36: TruckState = (r36["state"] as GameState).truck(k)
-	check_eq([u36.driver_level, u36.driver_xp, u36.ability_points, u36.abilities], [1, 0, 0, {}], "형식 36: 보조 기사 Lv1")
+	check_eq([u36.driver_level, u36.driver_xp, u36.ability_points, u36.abilities, u36.driver_xp_carry], [1, 0, 0, {}, 0.0], "형식 36: 보조 기사 Lv1")
+	var d37: Dictionary = d.duplicate(true)
+	d37["version"] = 37.0
+	d37["trucks"][k]["driver"].erase("carry")
+	var u37: TruckState = (Save.from_dict(d37, b)["state"] as GameState).truck(k)
+	check_eq([u37.driver_level, u37.driver_xp_carry], [25, 0.0], "형식 37: carry 없음 → 0")
 	# 자르기
 	var dc: Dictionary = d.duplicate(true)
-	dc["trucks"][k]["driver"] = { "level": 99, "xp": 10 ** 9, "points": -3, "abilities": { "nego": 5, "luck": 2 } }
+	dc["trucks"][k]["driver"] = { "level": 99, "xp": 10 ** 9, "points": -3, "abilities": { "nego": 5, "luck": 2 }, "carry": 7.5 }
 	var rc := Save.from_dict(dc, b)
 	check_eq(rc["status"], Save.Status.OK, "자르기 읽기 (%s)" % rc["error"])
 	var uc: TruckState = (rc["state"] as GameState).truck(k)
-	check_eq([uc.driver_level, uc.driver_xp, uc.ability_points, uc.abilities], [50, 0, 0, {}], "레벨 99 → 50, 만렙 경험치 0, 포인트 −3 → 0, 찍은 합 5 > 0 → 전부 0")
+	check_eq([uc.driver_level, uc.driver_xp, uc.ability_points, uc.abilities, uc.driver_xp_carry], [50, 0, 0, {}, 0.999999], "레벨 99 → 50, 만렙 경험치 0, 포인트 −3 → 0, 찍은 합 5 > 0 → 전부 0, carry 7.5 → 1 아래")
 	var dx: Dictionary = d.duplicate(true)
 	dx["trucks"][k]["driver"] = { "level": 3, "xp": 10 ** 9 }
 	var ux: TruckState = (Save.from_dict(dx, b)["state"] as GameState).truck(k)
 	check_eq([ux.driver_level, ux.driver_xp], [3, Driver.xp_need(b, 3) - 1], "Lv3 경험치는 필요량 − 1 까지")
 	# 깨짐
-	for bad in ["Lv5", { "level": "높음" }, { "abilities": ["nego"] }, { "abilities": { "nego": "많이" } }]:
+	for bad in ["Lv5", { "level": "높음" }, { "abilities": ["nego"] }, { "abilities": { "nego": "많이" } }, { "carry": "반" }]:
 		var db: Dictionary = d.duplicate(true)
 		db["trucks"][k]["driver"] = bad
 		check_eq(Save.from_dict(db, b)["status"], Save.Status.BROKEN, "driver = %s 를 못 걸러냄" % [bad])

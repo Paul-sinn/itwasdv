@@ -31,16 +31,6 @@ static func enhance_cost(b: Balance, star: int, s: GameState, t: TruckState = nu
 	return cost if m == 1.0 else roundi(cost * m)
 
 
-## shortcut: v11 C54에서 옛 보험(가입·보험료·제휴 할인)을 지웠지만 화면(engine_tab·main)이 아직 불러서 늘 "안 덮음"·0으로 남김. U97이 화면에서 지우면 같이 지움
-static func insured_at(_b: Balance, _star: int, _s: GameState) -> bool:
-	return false
-
-
-## shortcut: 위와 같음 (옛 보험료, 늘 0)
-static func insure_fee(_b: Balance, _star: int, _s: GameState) -> int:
-	return 0
-
-
 ## v11 C54 퍼진 단계 star까지 broken_drop_to(+15)부터 다시 올라오는 평균 돈 (엔진만의 표: engine.success·destroy·cost, 명장·엔진 보호·할인 없음).
 ## 한 단계 k → k+1 평균 = (cost[k] + destroy[k] × (+15부터 k까지 다시 오르는 평균)) ÷ success[k] (길에서 또 퍼지면 +15부터 다시. 스페어 값은 안 셈).
 ## star가 +15 이하면 0. 예 (json 0.65): +18 약 2.38억, +19 10.4억, +20 21.9억, +22 64.9억

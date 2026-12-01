@@ -103,8 +103,8 @@ func test_advance_gives_parcel_xp() -> void:
 		note("+%d 10분: 배송 %d건 → 경험치 %d, 레벨 %d" % [star, n, _xp_total(s), s.driver_level])
 
 
-## v11 C56 보조 트럭 기사 경험치: 그 트럭 배송마다 같은 경험치 (대리점이면 시내), 내 기사와 따로. 레벨·포인트 규칙 같음,
-## 레벨업 알림 helper_level_up (level_up·max_level 아님), 만렙 뒤 경험치는 버림 (평판 안 오름). 꺼 둔 동안은 그 기사 노하우로
+## v11 C56 보조 트럭 기사 경험치: 그 트럭 배송마다 같은 경험치 (대리점이면 시내) × helper_xp_mult (v11 C58 50%, 소수는 나머지 칸), 내 기사와 따로.
+## 레벨·포인트 규칙 같음, 레벨업 알림 helper_level_up (level_up·max_level 아님), 만렙 뒤 경험치는 버림 (평판 안 오름). 꺼 둔 동안은 그 기사 노하우로
 func test_helper_driver_xp() -> void:
 	var s := GameState.new_game()
 	s.company_stage = GameState.AGENCY
@@ -119,7 +119,10 @@ func test_helper_driver_xp() -> void:
 	rng.seed = 7
 	var n := Trip.advance(s, b, 1, 3600.0, rng).filter(func(ev): return ev["type"] == "parcel").size()
 	check(n > 0, "트럭 1 한 시간 배송이 없음")
-	check_eq(_xp_to(h.driver_level) + h.driver_xp, b.city_xp_per_parcel * n, "트럭 1 기사 경험치 = 시내 %d × 배송 %d건" % [b.city_xp_per_parcel, n])
+	check_eq(b.helper_xp_mult, 0.5, "json helper_xp_mult 0.5")
+	var want := b.city_xp_per_parcel * b.helper_xp_mult * n
+	check_eq([_xp_to(h.driver_level) + h.driver_xp, h.driver_xp_carry], [floori(want), want - floori(want)],
+			"트럭 1 기사 경험치 = floor(시내 %d × 50%% × 배송 %d건), 나머지는 carry" % [b.city_xp_per_parcel, n])
 	check_eq([s.driver_level, s.driver_xp, s.reputation], [1, 0, 0], "내 기사는 그대로")
 	var lv1h := h.driver_level
 	var ev := s.take_events()
@@ -147,8 +150,22 @@ func test_helper_driver_xp() -> void:
 	var n1 := floori(Trip.cargo(b, o, 1) * 3600.0 / Trip.avg_lap_seconds(b, o, 1) * 3.0 * b.night_rates[0])
 	var r := Trip.apply_offline(o, b, 3 * 3600.0)
 	check_eq([r["xp"], s.driver_level], [0, 1], "꺼 둔 동안 내 기사 경험치 0 (내 노하우 0)")
-	check_eq(_xp_to(oh.driver_level) + oh.driver_xp, floori(n1 * b.city_xp_per_parcel * 0.5 + 1e-9), "트럭 1 기사: 배송 %d건 × 시내 경험치 × 노하우 50%%" % n1)
+	var off := floori(n1 * b.city_xp_per_parcel * 0.5 + 1e-9) * b.helper_xp_mult
+	check_eq(_xp_to(oh.driver_level) + oh.driver_xp, floori(off), "트럭 1 기사: floor(배송 %d건 × 시내 경험치 × 노하우 50%%) × 50%%" % n1)
 	note("+10 트럭 1: 켜 둔 한 시간 배송 %d건 → Lv%d, 꺼 둔 3시간 노하우 20 → Lv%d" % [n, lv1h, oh.driver_level])
+	# v11 C58 소수 나머지: 15 × 0.5 = 7.5 → 7, 8, 7, 8 … (합은 정확히 절반), 내 기사는 그대로 15
+	var c := GameState.new_game()
+	c.trucks.append(TruckState.new())
+	var got := []
+	for k in 4:
+		var before := c.truck(1).driver_xp
+		Driver.add_xp(c, b, 15, 1)
+		got.append(c.truck(1).driver_xp - before)
+	check_eq([got, c.truck(1).driver_xp_carry], [[7, 8, 7, 8], 0.0], "보조 기사 15 → 7·8 번갈아 (나머지 이어 감)")
+	Driver.add_xp(c, b, 15)
+	check_eq(c.driver_xp, 15, "내 기사는 × 1 그대로")
+	Driver.add_xp(c, b, 1, 1)
+	check_eq([c.truck(1).driver_xp, c.truck(1).driver_xp_carry], [30, 0.5], "1 → 0.5 는 나머지에만")
 
 
 ## v5 C1 ⑥: 강화 첫 달성 보너스는 단계마다 한 번 (퍼져서 다시 올라가도, 다른 트럭이 올라가도 안 줌)

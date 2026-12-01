@@ -87,6 +87,7 @@ var driver_bonus_points_every_10: int   ## 오른 레벨이 10의 배수면 더 
 var driver_xp_per_parcel: int           ## 켜 둔 동안 배송 1건 경험치
 var driver_star_milestones: PackedInt64Array   ## 처음 닿으면 보너스 경험치를 주는 강화 단계들 (오름차순)
 var driver_star_milestone_xp: int
+var helper_xp_mult: float               ## v11 C58 보조 트럭 기사가 받는 경험치 = 내 기사 경험치 × 이것 (켜 둔 동안·꺼 둔 동안. 소수는 그 트럭 driver_xp_carry)
 
 # --- abilities (기사 능력치 v5b) ---
 var ability_ids: Array[String] = []   ## json 순서
@@ -160,10 +161,6 @@ var visitor_weights: Dictionary = {}    ## NPC id → 그 주에 뽑힐 무게 (
 var visitor_card_per_day: float         ## 놓친(no_show) 주에 켜 둔 24시간마다 그 NPC 명함이 나올 확률 (v9b: 켜 둔 t초 → 1 − (1 − 이것)^(t ÷ 86400))
 var repair_mult: float                  ## v11 C54 보험사 수리비 = min(그 단계 기본 강화 비용 × 이것, 다시 올라오는 평균 값 × repair_cap_share) (Economy.repair_cost)
 var repair_cap_share: float             ## v11 C54 위 식의 상한 몫 (다시 올라오는 평균 값 Economy.climb_back_cost에 곱함)
-## shortcut: v11 C54에서 옛 보험(보험료·제휴 할인·복구 보험)을 지웠지만 화면(engine_tab·npc_dialog)이 아직 읽어서 0으로 남김. U97이 화면에서 지우면 같이 지움
-var insure_fee_mult: float = 0.0
-var partner_discount: float = 0.0
-var recovery_star: int = 0
 var magician_up_mult: float             ## 마술사 날 세팅 등급업 확률 × 이것 (최대 1)
 var dealer_premium_spares: int          ## 중고 부품상이 주는 고급 스페어 수
 var premium_drop_to: int                ## 고급 스페어를 쓰고 퍼지면 이 단계로
@@ -323,6 +320,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.driver_xp_per_parcel = int(driver["xp_per_parcel"])
 	b.driver_star_milestones = PackedInt64Array(driver["star_milestones"])
 	b.driver_star_milestone_xp = int(driver["star_milestone_xp"])
+	b.helper_xp_mult = float(driver["helper_xp_mult"])
 	for id in d["abilities"]:
 		var ab: Dictionary = d["abilities"][id]
 		b.ability_ids.append(id)
@@ -707,6 +705,7 @@ static func _validate_driver(driver: Dictionary, max_star: int, errs: PackedStri
 	var level_ok := _check_number(driver, "driver", "max_level", errs, "2 이상의 정수여야 함", func(v): return v >= 2.0 and v == floorf(v))
 	_check_number(driver, "driver", "base_xp", errs, "0보다 커야 함", func(v): return v > 0.0)
 	_check_number(driver, "driver", "exponent", errs, "0 이상이어야 함", func(v): return v >= 0.0)
+	_check_number(driver, "driver", "helper_xp_mult", errs, "0 이상이어야 함", func(v): return v >= 0.0)   # v11 C58
 	for key in ["points_per_level", "bonus_points_every_10", "xp_per_parcel", "star_milestone_xp"]:
 		_check_number(driver, "driver", key, errs, "0 이상의 정수여야 함", whole)
 	var list = driver.get("star_milestones")
