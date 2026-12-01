@@ -40,7 +40,7 @@ func test_real_file_shape() -> void:
 	keys.sort()
 	check_eq(keys, ["abilities", "achievements", "box", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "long_job", "master", "minigame", "offline", "quests", "routes", "rush", "setting", "special",
 			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements, v11 C7: minigame, v11 C15: long_job, v11 C18: box)")
-	check_eq(d["version"], "0.66", "version (v11 C58 보조 기사 경험치 50%)")
+	check_eq(d["version"], "0.67", "version (v11 C58 덧 도시 라이벌 위 5곳 × 1.05)")
 	check_eq(d["driver"]["helper_xp_mult"], 0.5, "v11 C58 보조 기사 경험치 = 내 기사의 50%")
 	check_eq(d["trip"]["power_on_unload"], 1.0, "v11 C44 싣기·정차 × (처음 출력 ÷ 출력)")
 	check_eq(d["trip"]["unload_zero_at"], 0.8, "v11 C14 상하차 합 80%면 0초")

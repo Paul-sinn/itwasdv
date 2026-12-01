@@ -1,5 +1,5 @@
 {
-  "version": "0.66",
+  "version": "0.67",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -181,7 +181,7 @@
         "rivals": [56950000, 76730000, 91880000, 108110000, 126710000], "rival_trucks": [1, 1, 1, 2, 2],
         "rival_names": ["RIVAL_SUBURB_0", "RIVAL_SUBURB_1", "RIVAL_SUBURB_2", "RIVAL_SUBURB_3", "RIVAL_SUBURB_4"] },
       { "id": "downtown", "stage": "regional", "route": "downtown", "helpers": 4,
-        "rivals": [214940000, 242570000, 270210000, 297850000, 325460000, 350080000, 371570000, 393050000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
+        "rivals": [214940000, 242570000, 270210000, 312740000, 341730000, 367580000, 390150000, 412700000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
         "rival_names": ["RIVAL_DOWNTOWN_0", "RIVAL_DOWNTOWN_1", "RIVAL_DOWNTOWN_2", "RIVAL_DOWNTOWN_3", "RIVAL_DOWNTOWN_4", "RIVAL_DOWNTOWN_5",
           "RIVAL_DOWNTOWN_6", "RIVAL_DOWNTOWN_7"] }
     ],
