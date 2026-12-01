@@ -112,6 +112,7 @@ func test_lap_events() -> void:
 	d["routes"]["long"]["incidents"] = {}   # v9c 돌발 상황 없이 (손으로 센 바퀴 시간)
 	var b42: Balance = Balance.from_dict(d)
 	var s := _agency([10])
+	s.parcels_total = 1   # v11 C62 새 판 첫 바퀴가 아님 (배송한 적 있는 저장: 싣기부터 손 계산)
 	var rng := _rng(1)
 	var times := {}   # house → [배송 시각들]
 	var clock := 0.0

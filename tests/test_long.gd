@@ -105,6 +105,7 @@ func test_lock() -> void:
 ## 의뢰가 끝나도 이번 장거리 바퀴는 끝까지
 func test_job_next_lap() -> void:
 	var s := _game([10], true)
+	s.parcels_total = 1   # v11 C62 새 판 첫 바퀴가 아님 (배송한 적 있는 저장: 싣기부터 손 계산)
 	var rng := _rng(1)
 	Trip.advance(s, bn, 0, 30.0, rng)   # 시내 첫 바퀴 중간 (싣기 20초 + 10초)
 	s.long_left = 1e9   # 의뢰 받음 (LongJob.accept: test_long_job.gd)
