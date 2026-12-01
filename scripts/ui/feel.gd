@@ -420,6 +420,12 @@ const BUNDLE_FONT_STEP := 1           ## [초안] 이어질 때마다 글자 크
 const BUNDLE_FONT_STEPS_MAX := 5      ## [초안] 그 위로는 안 커짐 (6연속부터 같음)
 const BUNDLE_SEMITONES := 2.0         ## [초안] 이어질 때마다 효과음 높이 + (반음, 2 = 온음: 도·레·미…)
 const BUNDLE_SEMITONES_MAX := 12.0    ## [초안] 한 옥타브까지
+## v11 U105 묶음이 이어지다 끊기면 트럭 위 "묶음 합계 +$N (M연속)" 한 번 (2연속 이상) [초안]
+const BUNDLE_TOTAL_FONT_SIZE := 22    ##   글자 (가장 큰 "N연속!"보다 큼)
+const BUNDLE_TOTAL_RISE := 30.0       ##   떠오르는 거리 (픽셀, 글자 배수 1)
+const BUNDLE_TOTAL_SECONDS := 2.4     ##   사라지기까지 초 ("+$"의 2배)
+const BUNDLE_TOTAL_HOLD := 1.2        ##   또렷이 있는 초
+const BUNDLE_TOTAL_GAP := 2.0         ##   바로 앞 "+$" 글 위로 띄우는 칸 (화면, 글자 배수 1)
 ## v11 U101 오버부스트 터보 게이지 (U93 주사위 자리, C49 구간마다 굴림): 보이는 트럭의 구간이 바뀌면 (시골 = 한 바퀴 3구간, 주택가·도시 = 바퀴마다)
 ## 트럭 오른쪽 위 작은 반원 계기판 (정비소 계기판과 같은 색) 바늘이 DICE_ROLL_SECONDS 동안 빨간 칸 바로 앞까지 휙 올라가며 떨림 (벽시계 초).
 ## 걸림 = 빨간 칸까지 치고 (빨간 칸이 불꽃 색) 그때 지금 오버부스트 연출 (불꽃·"오버부스트!"·배수 반짝임) 시작, 안 걸림 = 조용히 내려가며 흐려짐.

@@ -233,6 +233,7 @@ var helper_dialog: HelperDialog   ## v11 U98 보조 트럭 기사 작은 창 (�
 var rank_popup: RankPopup         ## v11 U104 왼쪽 위 판 "N위" 누르면 그 아래 순위 팝업 (사무실 [순위]를 짧게)
 var auto_log: Array = []          ## v11 U103 이번 자동 돌리기 [진짜 ms, 멈출 이유 ("" = 계속)] (확인용)
 var auto_stops: Array = []        ## U103 멈춘 [이유, 돌린 수] (확인용)
+var bundle_sum := {}              ## v11 U105 트럭마다 이어지는 묶음 배송 { "sum": "+$" 합, "n": 이어진 수 } (끊기면 "묶음 합계" 한 번)
 var ask: AskDialog           ## v11 U25 장거리 의뢰 전화 / 의뢰 실패 경고 창 (큰 화면 가운데, 맨 위). U27 분실물 [돌려주기] [가지기]도
 var box_dialog: BoxDialog    ## v11 U27 택배 보관함 창 (보관함 아이콘 → 큰 화면 가운데)
 var map_dialog: MapDialog    ## v11 U28 지도 창 ([지도] → 큰 화면 가운데)
@@ -866,6 +867,20 @@ func _process(delta: float) -> void:
 		_update_debug_label()
 
 
+## v11 U105 묶음 배송이 이어지다 끊기면 (묶음이 아닌 배송이 오거나 새 묶음이 1부터) 이어진 동안의 "+$" 합 → 트럭 위 "묶음 합계 +$N (M연속)" 한 번 크게 (2연속 이상만).
+## amount = 그 배송 "+$" 글 금액 (팁은 뺌)
+func _bundle_step(i: int, bundle: int, amount: int) -> void:
+	var run: Dictionary = bundle_sum.get(i, {})
+	if bundle > 0 and bundle >= int(run.get("n", 0)):   # 이어짐 (한 집 상자 여럿 = 같은 n)
+		bundle_sum[i] = { "sum": int(run.get("sum", 0)) + amount, "n": bundle }
+		return
+	if int(run.get("n", 0)) >= 2:
+		town.show_bundle_total(run["sum"], run["n"], i)
+	bundle_sum.erase(i)
+	if bundle > 0:   # 끊긴 바로 다음 집이 또 새 묶음
+		bundle_sum[i] = { "sum": amount, "n": bundle }
+
+
 ## 트럭 i를 delta초 진행 (Trip.advance) → 배송 이벤트("+금액" = 내 돈으로 들어온 금액)를 운전 장면 그 트럭 위에 (보이는 트럭만 글자)
 func _advance_truck(i: int, delta: float) -> void:
 	var events := Trip.advance(state, balance, i, delta, rng)
@@ -882,6 +897,7 @@ func _advance_truck(i: int, delta: float) -> void:
 			"parcel":
 				var bundle := int(e.get("bundle", 0))   # v11 U95 묶음 배송 (C51: 이 집 돈은 이미 × bundle_mult, n = 이어진 수)
 				town.show_payout(e.get("banked", e["pay"]), e.get("kind", "normal"), e.get("rush", false), i, e.get("fuel", 0), e.has("banked"), bundle)   # U94 의뢰 중 = 쌓인 금액
+				_bundle_step(i, bundle, e.get("banked", e["pay"]))   # U105 ("+$" 글 뒤: 합계는 그 위에)
 				if bundle > 0 and town.shows(i):   # 이어질수록 높게 (보이는 트럭만)
 					bgm.sfx("bundle", pow(2.0, minf(Feel.BUNDLE_SEMITONES * (bundle - 1), Feel.BUNDLE_SEMITONES_MAX) / 12.0))
 				earned_total += e["pay"]

@@ -458,6 +458,7 @@ var text_scale := 1.0         ## 글자 배수
 var payouts_shown := 0       ## 지금까지 띄운 "+금액" 수 (확인용. 안 보이는 트럭·화면 것도 셈)
 var bundles_shown: Array = []   ## v11 U95 묶음 "+$N ×2" [트럭, 이어진 수, 글, 글자 크기] (확인용, 보이는 트럭만)
 var bundle_mult := 2.0       ## v11 U95 묶음 배수 (main: Balance.bundle_mult)
+var bundle_totals_shown: Array = []   ## v11 U105 "묶음 합계" [트럭, 합, 이어진 수, 글, 글자 아래 y, 바로 앞 "+$" 글 위 y − 틈] (확인용, 보이는 트럭만)
 var spares_shown := 0        ## 지금까지 띄운 "스페어 엔진 +1" 수 (확인용)
 var boosts_shown := 0        ## 지금까지 띄운 "오버부스트!" 수 (확인용)
 var dice_shown: Array = []   ## v11 U93·U101 굴린 터보 게이지 [트럭, 걸림, 구간, 보였나] (확인용. 이름은 U93 주사위 그대로)
@@ -1802,7 +1803,7 @@ func pend_speed_pop(which: int) -> void:
 ## v11 U95 bundle = 묶음 배송 이어진 수 (0 = 아님): 뒤에 "×2", 2 이상이면 "N연속!" + 글자가 BUNDLE_FONT_STEP씩 커짐, 금색·어두운 판
 func show_payout(amount: int, kind := "normal", rush := false, which := 0, fuel := 0, banked := false, bundle := 0) -> void:
 	payouts_shown += 1
-	payout_log.append([which, amount, fuel, banked])   # U94 [3] = 의뢰 중 쌓임
+	payout_log.append([which, amount, fuel, banked, bundle])   # U94 [3] = 의뢰 중 쌓임, v11 U105 [4] = 묶음 이어진 수
 	if not _shows(which):
 		_last_payout = null
 		return
@@ -1822,6 +1823,18 @@ func show_payout(amount: int, kind := "normal", rush := false, which := 0, fuel 
 		bundles_shown.append([which, bundle, _last_payout.text, size])
 		return
 	_last_payout = _float_text(" ".join(words), Feel.PAYOUT_FONT_SIZE, color, Feel.PAYOUT_RISE, Feel.PAYOUT_DURATION)
+
+
+## v11 U105 묶음 배송이 이어지다 끊김 (main): 트럭 위 "묶음 합계 +$N (M연속)" 한 번 크게 (금색·어두운 판, 바로 앞 "+$" 글보다 위에서, 커졌다 돌아옴, 오래)
+func show_bundle_total(amount: int, n: int, which := 0) -> void:
+	if not _shows(which):
+		return
+	var under := _last_payout.position.y - Feel.BUNDLE_TOTAL_GAP * text_scale if _last_payout != null and is_instance_valid(_last_payout) and _payouts.has(_last_payout) else INF
+	var l := _float_text(tr("TOWN_BUNDLE_TOTAL") % [Fmt.money(amount), n], Feel.BUNDLE_TOTAL_FONT_SIZE, Feel.COLOR_BUNDLE, Feel.BUNDLE_TOTAL_RISE,
+			Feel.BUNDLE_TOTAL_SECONDS, Feel.BUNDLE_TOTAL_HOLD, under, true)
+	if not Prefs.get_value("ui/reduce_motion"):
+		pop(l)
+	bundle_totals_shown.append([which, amount, n, l.text, l.position.y + l.size.y, under])
 
 
 ## 운전 장면에 그 트럭이 보이나 (작은 창·큰 운전 화면 + 보는 트럭)
