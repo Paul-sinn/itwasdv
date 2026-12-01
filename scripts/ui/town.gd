@@ -547,6 +547,10 @@ var _sign_label: Label    ## v11 U3 사이 구간 초록 표지판 위 다음 �
 var _banner: Label        ## v11 U4 표지판이 트럭을 지난 뒤 위쪽 가운데 다음 마을 이름 (글자 층, 작은 창에서도)
 var _banner_left := 0.0   ## 그 글자가 떠 있을 남은 진짜 초
 var _quest_label: Label   ## "다음 할 일: 배송 20건 3/20" (v11 U88 오른쪽 위 전화 아이콘 아래, 어두운 받침)
+var helper_label: Label   ## v11 U102 큰 운전 화면 왼쪽 위 판 맨 아래 "3호차까지 $M 남음 · 약 N시간 뒤" (다음 보조 트럭 값의 절반 이상 모였을 때. set_helper_hint)
+var office_dot: Panel     ## v11 U102 순위 "N위" 옆 점: 보조 트럭을 살 수 있음·보조 기사 포인트가 남음 (사무실에 가 보라는 표시. 작은 창에서도 점만)
+var _helper_on := false
+var _office_dot_on := false
 var _long_label: Label    ## U25 "해안도로 의뢰 1:02:05 남음 · 보너스 +N원" (의뢰 중일 때. set_long_job. 왼쪽 위 보너스 줄 아래. U26 지역 이름). U94 "해안도로 의뢰 · 쌓인 돈 $N · 1:02:05 남음"
 var give_up_button: Button   ## v11 U94 그 줄 오른쪽 [포기] (판 위 작은 버튼, 판이 접히면 숨김) → give_up_pressed
 var _rush_left: Label     ## "급송 N건 남음" (받은 급송이 남아 있을 때)
@@ -600,6 +604,11 @@ func _ready() -> void:
 	_hud.add_child(point_dot)
 	_rank_label = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_RANK)
 	_hud.add_child(_rank_label)
+	office_dot = Panel.new()   # v11 U102 레벨 옆 점과 같은 점
+	office_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	office_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	office_dot.add_theme_stylebox_override("panel", _dot_style)
+	_hud.add_child(office_dot)
 	_rush_left = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_RUSH_LEFT)
 	_hud.add_child(_rush_left)
 	_mult_label = make_label(Feel.HUD_MULT_FONT_SIZE, Feel.COLOR_STAR)
@@ -628,6 +637,8 @@ func _ready() -> void:
 	add_child(_quest_label)
 	_long_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_LONG)
 	add_child(_long_label)
+	helper_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_STAR)   # v11 U102 의뢰 줄 아래
+	add_child(helper_label)
 	_dice = TurboGauge.new()   # U101 (U93 주사위 자리)
 	_dice.visible = false
 	_dice.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -773,7 +784,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	plate.bg_color = Feel.COLOR_HUD_PLATE
 	plate.set_corner_radius_all(int(roundf(Feel.HUD_PLATE_PAD * text_scale)))
 	hud_plate.add_theme_stylebox_override("panel", plate)
-	for l in [_quest_label, _long_label, _fuel_label, _buff_label]:
+	for l in [_quest_label, _long_label, _fuel_label, _buff_label, helper_label]:
 		_set_font(l, Feel.QUEST_FONT_SIZE)
 	_set_font(_hourly_label, Feel.HUD_HOURLY_FONT_SIZE)   # v11 U83
 	_set_font(_mult_label, Feel.HUD_MULT_FONT_SIZE)
@@ -804,6 +815,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	hold_bar.custom_minimum_size.y = maxf(1.0, roundf(Feel.HOLD_BAR_HEIGHT * text_scale))
 	var d := Feel.POINT_DOT_SIZE * text_scale
 	point_dot.custom_minimum_size = Vector2(d, d)
+	office_dot.custom_minimum_size = Vector2(d, d)
 	_dot_style.set_corner_radius_all(int(ceilf(d / 2.0)))
 	_apply_visibility()
 
@@ -863,6 +875,7 @@ func _apply_visibility() -> void:
 	_star_label.visible = not small
 	_level_label.visible = not small and not pill
 	point_dot.visible = _dot_on and not small
+	office_dot.visible = _office_dot_on and view != "shop"   # U102 작은 창에서도 (점만)
 	_rank_label.visible = _rank_on and not small and not pill
 	_rush_left.visible = _rush_left_on and not small
 	_fold_mult.visible = pill
@@ -876,6 +889,7 @@ func _apply_visibility() -> void:
 	_buff_label.visible = _buff_on and lines
 	_quest_label.visible = drive
 	_long_label.visible = _long_on and lines
+	helper_label.visible = _helper_on and lines   # U102 큰 운전 화면 펼친 판에만
 	give_up_button.visible = _long_label.visible and not is_folded()   # U94 접힌 판 (흐려지는 중 포함)에서는 못 누름
 	next_line.visible = false   # v11 U83 판에서 뺌 (사용자: "다음 강화 빼고 시간당 수익"). 줄 값(kind)은 안내가 "강화 가능"을 알려고 씀
 	_hook_top.visible = _hook_left > 0.0 and (small or drive)   # U40
@@ -1121,7 +1135,7 @@ func _fold_step() -> void:
 	var snap: bool = view != "drive" or Prefs.get_value("ui/reduce_motion")
 	_fold_k = want if snap else move_toward(_fold_k, want, dt / Feel.HUD_FOLD_SECONDS)
 	_apply_visibility()
-	for c: CanvasItem in [_mult_label, _hourly_label, next_line, _fuel_label, _buff_label, _long_label, give_up_button]:
+	for c: CanvasItem in [_mult_label, _hourly_label, next_line, _fuel_label, _buff_label, _long_label, give_up_button, helper_label]:
 		c.modulate.a = _lines_alpha()
 	_fold_mult.modulate.a = _fold_k
 
@@ -1376,6 +1390,24 @@ func set_long_job(on: bool, left: float, bonus: int, place := "") -> void:
 	_apply_visibility()
 
 
+## v11 U102 왼쪽 위 판 맨 아래 보조 트럭 줄 ("" = 숨김. main.gd가 매 프레임)
+func set_helper_hint(text: String) -> void:
+	if (text != "") == _helper_on and helper_label.text == text:
+		return
+	_helper_on = text != ""
+	helper_label.text = text
+	helper_label.reset_size()
+	_apply_visibility()
+	_place_buff()
+
+
+## v11 U102 순위 옆 점 (보조 트럭을 살 수 있음·보조 기사 포인트가 남음 = 사무실에 가 보라는 표시)
+func set_office_dot(on: bool) -> void:
+	if on != _office_dot_on:
+		_office_dot_on = on
+		_apply_visibility()
+
+
 ## 레벨 옆 점 (찍을 능력치 포인트가 남았으면 켬. 물류센터에 가 보라는 표시)
 func set_point_dot(on: bool) -> void:
 	_dot_on = on
@@ -1438,7 +1470,7 @@ func _place_plate() -> void:
 		return
 	var row := Rect2(_hud.global_position, _hud.get_combined_minimum_size())   # 숨긴 글만큼 줄어든 첫 줄 (상자 크기는 안 줄어서)
 	var r := row
-	for c: Control in [_mult_label, _hourly_label, _speed_label, next_line, _fuel_label, _buff_label, _long_label, give_up_button]:
+	for c: Control in [_mult_label, _hourly_label, _speed_label, next_line, _fuel_label, _buff_label, _long_label, give_up_button, helper_label]:
 		if c.visible:
 			r = r.merge(c.get_global_rect())
 	r.size = r.size.lerp(row.size, _fold_k)
@@ -1630,6 +1662,7 @@ func _place_hook() -> void:
 func _place_buff() -> void:
 	_buff_label.position = _fuel_label.position + Vector2(0, _fuel_label.get_combined_minimum_size().y if _fuel_on else 0.0)
 	_long_label.position = _buff_label.position + Vector2(0, _buff_label.get_combined_minimum_size().y if _buff_on else 0.0)
+	helper_label.position = _long_label.position + Vector2(0, _long_label.get_combined_minimum_size().y if _long_on else 0.0)   # U102
 	_place_give_up()
 
 

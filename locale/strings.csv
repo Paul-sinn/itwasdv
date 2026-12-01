@@ -774,6 +774,8 @@ TOWN_PAY_BANKED,쌓임 +%s,Banked +%s
 TOWN_BUNDLE_X,×%s,×%s
 TOWN_BUNDLE_RUN,%d연속!,%d in a row!
 TOWN_LONG_JOB,%s 의뢰 · 쌓인 돈 %s · %s 남음,%s job · banked %s · %s left
+TOWN_HELPER_HINT,%s까지 %s 남음 · %s,%s: %s to go · %s
+NOTICE_HELPER_READY,보조 트럭을 살 수 있어요 (사무실),You can buy another truck (office)
 NOTICE_LONG_CALL,장거리 의뢰 전화가 왔어요!,A long-haul job is calling!
 NOTICE_LONG_MISSED,장거리 의뢰 전화를 놓쳤어요,You missed the long-haul job call
 NOTICE_LONG_DONE,장거리 의뢰 완료! +%s 받았어요,Long-haul job done! +%s paid

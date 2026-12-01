@@ -179,6 +179,9 @@ const RUNNER_AGAIN := 0.5        ## --runners: 다 지나간 뒤 다음 사람�
 ##   → 3호차 창 → Esc → 2호차 기사 경험치 (조용한 레벨업 알림). 누르기는 진짜 입력 (_tap_held), 준비만 함수로
 const HDRIVER_STEPS := [[2.0, "city"], [3.5, "open", 0], [5.0, "add", "nego"], [5.6, "add", "nego"], [6.2, "add", "unload"], [7.0, "reset"], [7.5, "reset"],
 		[8.5, "close"], [9.0, "open", 1], [10.5, "esc"], [11.0, "xp"]]
+## --helperhint (v11 U102): 대리점, 돈 = 다음 보조 트럭 값 60% (판 맨 아래 "2호차까지 $M 남음") → HHINT_STEPS: "ready" 돈 = 값 (알림·순위 옆 점) →
+##   "village" 마을 (사무실 건물 점) → "drive" 운전 화면
+const HHINT_STEPS := [[3.0, "ready"], [6.5, "village"], [9.5, "drive"]]
 const HDRIVER_LEVELS := 6        ## --helperdriver: 2호차 기사를 Lv.1에서 이만큼 올려 시작 (포인트가 생기게)
 const TUNNEL_SWITCH_AT := 1.0   ## --tunnel_switch: 보는 동네를 주택가로 바꾸는 초
 const TUNNEL_CRUISE := 80.0     ## --tunnel_switch: 땅 칸/초 (흐름 3배쯤)
@@ -288,6 +291,7 @@ var persona := false ## U21: F7 페르소나로 시작 창
 var box := false     ## U27: 택배 보관함 창·여는 연출
 var map := false     ## U28: 지도 창 → 시골 다시 가 보기
 var helper := false  ## U36: 2호차
+var helper_hint := false     ## v11 U102 --helperhint
 var helper_driver := false   ## v11 U98 --helperdriver: 보조 트럭 기사 작은 창
 var view_helper := false   ## v11 U81 --view=1: 2호차 (+0, 짐 싣기를 마치고 달리는 중)를 봄 (위쪽 탈것 고르기와 같은 _pick_vehicle)
 var proto := 0       ## U37: 프로토타입 부품 수
@@ -418,6 +422,8 @@ func _initialize() -> void:
 			helper = true
 		elif a == "--helperdriver":   # v11 U98
 			helper_driver = true
+		elif a == "--helperhint":   # v11 U102
+			helper_hint = true
 		elif a == "--view=1":   # v11 U81 (--helper와 같이)
 			view_helper = true
 		elif a.begins_with("--proto="):
@@ -662,6 +668,10 @@ func _run() -> void:
 			where += " (2호차 +0을 봄)"
 	if tuning or tuning68:
 		where += _tuning_setup(m)
+	if helper_hint:   # v11 U102 대리점, 돈 = 다음 보조 트럭 값의 60%
+		s.company_stage = GameState.AGENCY
+		s.money = int(Company.helper_price(b, s) * 0.6)
+		where += ", 대리점 돈 %s (2호차 값 %s의 60%%) → %.1f초 살 수 있게" % [Fmt.money(s.money), Fmt.money(Company.helper_price(b, s)), HHINT_STEPS[0][0]]
 	if helper_driver:   # v11 U98 대리점 + 2호차 (기사 Lv.1 + HDRIVER_LEVELS), 아직 도시 전 → 사무실 [트럭·직원]을 연 채 시작
 		s.money = maxi(s.money, 1000000000000)
 		s.company_stage = GameState.AGENCY
@@ -669,7 +679,7 @@ func _run() -> void:
 		var xp := 0
 		for lv in range(1, 1 + HDRIVER_LEVELS):
 			xp += Driver.xp_need(b, lv)
-		Driver.add_xp(s, b, xp, 1)
+		Driver.add_xp(s, b, ceili(xp / maxf(b.helper_xp_mult, 0.000001)), 1)   # v11 C58 보조 기사는 × helper_xp_mult만 받음
 		s.money = 123456789
 		_open_tab(m, "office", "trucks")
 		where += ", 사무실 [트럭·직원] 2호차 기사 Lv.%d (도시 전 잠김) → %.1f초 도시 진출" % [s.truck(1).driver_level, HDRIVER_STEPS[0][0]]
@@ -708,7 +718,7 @@ func _run() -> void:
 		s.spares = maxi(s.spares, 1)   # +15 위면 "스페어 필요" 대신 비용이 보이게
 		s.money = roundi((Economy.enhance_cost(b, t.star, s)) * HOOK_START)
 		where += ", 대리점 운전 화면 → %.1f초 정비소 [강화] → %.1f초 사무실 [순위] → %.1f초 운전 화면 → %.1f초 판 접기" % [DOLLAR_GARAGE, DOLLAR_RANK, DOLLAR_DRIVE, DOLLAR_FOLD]
-	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "" or bundle:   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
+	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "" or bundle or helper_hint:   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
 		Prefs.set_value("ui/guide", false)
 	Prefs.set_value("ui/truck_fx", not fx_off)   # v11 U77 (시험 설정 파일)
 	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)
@@ -825,6 +835,8 @@ func _run() -> void:
 		_runners_show(m)
 	if helper_driver:
 		_helper_driver_show(m)
+	if helper_hint:
+		_helper_hint_show(m)
 	if persona:
 		_persona_show(m)
 	if box:
@@ -1320,6 +1332,21 @@ func _shop_now(m: Node, id: String, tab: String) -> void:
 	m.panel.show_tab(tab)
 
 
+## --helperhint: HHINT_STEPS (v11 U102, 함수로)
+func _helper_hint_show(m: Node) -> void:
+	var s = m.state
+	for st: Array in HHINT_STEPS:
+		await _until(st[0])
+		match st[1]:
+			"ready": s.money = Company.helper_price(m.balance, s)
+			"village": m.to_village_button.pressed.emit()
+			"drive": m.back_button.pressed.emit()
+		await process_frame
+		await process_frame
+		print("%s (%.1f초쯤, 프레임 %d쯤): 줄 '%s' %s, 점 %s, 마을 점 %s, 알림 %s" % [st[1], _now_s(), floori(_now_s() / every), m.town.helper_label.text, m.town.helper_label.visible,
+				m.town.office_dot.visible, m.village.office_dot.visible if m.village.office_dot != null else false, m.town.notices_shown.slice(-1)])
+
+
 ## --helperdriver: HDRIVER_STEPS (v11 U98)
 func _helper_driver_show(m: Node) -> void:
 	var s = m.state
@@ -1344,7 +1371,7 @@ func _helper_driver_show(m: Node) -> void:
 					e.keycode = KEY_ESCAPE
 					e.pressed = pressed
 					root.push_input(e)
-			"xp": Driver.add_xp(s, b, Driver.xp_need(b, s.truck(1).driver_level) - int(s.truck(1).driver_xp), 1)
+			"xp": Driver.add_xp(s, b, ceili((Driver.xp_need(b, s.truck(1).driver_level) - int(s.truck(1).driver_xp)) / maxf(b.helper_xp_mult, 0.000001)), 1)
 		await process_frame
 		print("%s (%.1f초쯤, 프레임 %d쯤): 버튼 %s, 창 %s '%s' %s, 떠 있는 창 %s" % [st[1], _now_s(), floori(_now_s() / every), o.driver_buttons.map(func(x): return [x.text, x.disabled]),
 				d.visible, d.title.text, d._points.text, m._overlays().filter(func(w): return w.visible).map(func(w): return w.get_class() + ":" + String(w.get_script().resource_path.get_file() if w.get_script() else ""))])

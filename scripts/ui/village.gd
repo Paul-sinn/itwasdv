@@ -101,6 +101,8 @@ var _signs := {}          ## 건물 id → 간판 글자
 var _name_tag: Label      ## 마우스 올린 건물 위 이름표
 
 
+var office_dot: Panel   ## v11 U102 사무실 건물 점 (set_office_alert)
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE   # 건물 클릭은 main.gd가 building_at으로
 	picture.village = self
@@ -186,6 +188,24 @@ func building_at(p: Vector2) -> String:
 		if rects[id].has_point(p):
 			return id
 	return ""
+
+
+## v11 U102 사무실 간판 오른쪽 점 (보조 트럭을 살 수 있음·보조 기사 포인트가 남음. main.gd가 매 프레임). 레벨 옆 점과 같은 모양
+func set_office_alert(on: bool) -> void:
+	if office_dot == null:
+		office_dot = Panel.new()
+		office_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var st := StyleBoxFlat.new()
+		st.bg_color = Feel.COLOR_POINT_DOT
+		office_dot.add_theme_stylebox_override("panel", st)
+		add_child(office_dot)
+	office_dot.visible = on and office_open
+	if office_dot.visible:
+		var d := roundf(Feel.POINT_DOT_SIZE * zoom)
+		var r: Rect2 = _signs[OFFICE].get_global_rect()   # 간판 "사무실" 바로 오른쪽 (건물 위는 꽃·지붕에 묻힘, rec102)
+		office_dot.size = Vector2(d, d)
+		(office_dot.get_theme_stylebox("panel") as StyleBoxFlat).set_corner_radius_all(int(ceilf(d / 2.0)))
+		office_dot.position = Vector2(r.end.x + d / 2.0, r.get_center().y - d / 2.0).round() - global_position   # 창 좌표 → 마을 자기 좌표
 
 
 ## 사무실 건물 켜고 끄기 (main.gd: v11 U61부터 늘 켬)

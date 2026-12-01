@@ -198,6 +198,7 @@ var back_button: Button      ## 마을·가게 [뒤로] (가게 → 마을 → �
 var route_button: Button     ## v11 U17 큰 운전 화면 [지름길 찾기] (급송을 받은 뒤 한 번, [마을로 가기] 왼쪽)
 var settings: SettingsPanel  ## [설정]을 누르면 가운데 뜨는 설정 창
 var phone: PhoneDialog       ## v10c U2 전화번호부 창 (전화 아이콘 → 큰 화면 가운데. 예전 튜닝숍 [방문] 칸)
+var helper_ready := -1       ## v11 U102 보조 트럭을 살 수 있나 (지난 프레임, -1 = 아직 모름: 켤 때 이미 살 수 있으면 알림 안 함)
 var phone_alert := false     ## 새 명함을 아직 전화번호부에서 안 봄 (전화 아이콘 "!". 저장 안 함)
 var call_dialog: CallDialog  ## 주간 예고 전화: 요일 고르는 창 (큰 화면 가운데, 전화번호부 창 위)
 var npc_dialog: NpcDialog    ## NPC 대화 창 (편지봉투를 누르면 큰 화면 가운데)
@@ -759,6 +760,7 @@ func _process(delta: float) -> void:
 	town.set_load_buff(buff["laps"], buff["bonus"])
 	_check_unlocks()
 	town.set_point_dot(Ability.points_left(state) > 0 and unlocks["dot"])   # U41 안내가 능력치 단계에 온 뒤부터
+	_helper_hint()
 	var long_ring: bool = LongJob.ringing(state) and not Rush.is_ringing(state)   # U25 의뢰 벨 (급송 벨이 먼저)
 	town.set_rush(Rush.is_ringing(state) or long_ring, LongJob.ring_left(state, balance) / balance.long_ring_seconds if long_ring
 			else state.rush_ring / balance.rush_ring_seconds, Rush.parcels_left(state))
@@ -2157,6 +2159,26 @@ func _on_advance_pressed() -> void:
 		Quest.check(state, balance)
 		_save()
 	panel.refresh(balance, state)
+
+
+## v11 U102 보조 트럭 사라는 안내 (매 프레임): 다음 보조 트럭 값 (Company.helper_price, 이 장에서 더 못 사면 -1)의 절반 이상 모이면 판 맨 아래
+## "N호차까지 $M 남음 · 약 N시간 뒤" (Economy.seconds_to_afford), 살 수 있게 된 순간 한 번 알림, 살 수 있거나 보조 기사 포인트가 남으면 순위 옆·마을 사무실 점
+func _helper_hint() -> void:
+	var price := Company.helper_price(balance, state)
+	var ready := price > 0 and state.money >= price
+	var text := ""
+	if price > 0 and not ready and state.money * 2 >= price:
+		text = tr("TOWN_HELPER_HINT") % [tr("TRUCK_TAB_HELPER") % (Company.helper_count(state) + 2), Fmt.money(price - state.money),
+				Fmt.wait_text(Economy.seconds_to_afford(price, state.money, Company.hourly_net(balance, state)))]
+	town.set_helper_hint(text)
+	var points := false
+	for i in range(1, state.trucks.size()):
+		points = points or (Ability.unlocked(state, i) and Ability.points_left(state, i) > 0)
+	town.set_office_dot(ready or points)
+	village.set_office_alert(ready or points)
+	if ready and helper_ready == 0:
+		town.notify(tr("NOTICE_HELPER_READY"))
+	helper_ready = 1 if ready else 0
 
 
 ## 능력치 [+] → Ability.add (포인트 없거나 최대면 그대로) → 찍은 직후 저장
