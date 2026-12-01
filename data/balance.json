@@ -1,5 +1,5 @@
 {
-  "version": "0.65",
+  "version": "0.66",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -37,7 +37,8 @@
     "bonus_points_every_10": 2,
     "xp_per_parcel": 10,
     "star_milestones": [10, 15, 18, 20, 22, 25, 28, 30],
-    "star_milestone_xp": 500
+    "star_milestone_xp": 500,
+    "helper_xp_mult": 0.5
   },
   "abilities": {
     "unload": { "per_point": 0.01, "max_points": 30 },

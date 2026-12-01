@@ -229,7 +229,7 @@ func test_visit_on_day() -> void:
 		check_eq(ev.size(), 1, "%s: 금요일 0시 방문 알림 한 번" % who)
 		if ev.size() != 1:
 			continue
-		check_eq(ev[0].keys(), ["type", "who", "event", "gift", "bonus"], "알림 모양")
+		check_eq(ev[0].keys(), ["type", "who", "gift", "bonus"], "알림 모양 (v11 C58 옛 event 칸 지움)")
 		check_eq([ev[0]["who"], Visitor.today(s), Visitor.missed(s)], [who, who, ""], "%s: 오늘 와 있음" % who)
 		match who:
 			"master":
@@ -237,7 +237,7 @@ func test_visit_on_day() -> void:
 				check_eq([Visitor.master_bonuses_on(s, b), s.active_bonus, Master.week_bonus(s), Stats.get_all(s)["master_visits"]], [b.master_bonus_ids, ev[0]["bonus"], ev[0]["bonus"], 1],
 						"명장: 그날 보너스 셋 다 (v11 C32), 방문 수 1")
 			"insurer":
-				check_eq([ev[0]["event"], Enhance.repair_on(s)], ["", false], "보험사: 이벤트 없음, 수리 스위치 기본 꺼짐 (v11 C54)")
+				check_eq([ev[0].has("event"), Enhance.repair_on(s)], [false, false], "보험사: 이벤트 없음, 수리 스위치 기본 꺼짐 (v11 C54)")
 			"dealer":
 				check_eq([ev[0]["gift"], s.premium_spares], [1, 1], "부품상: 고급 스페어 바로 +1")
 			"magician":
@@ -547,7 +547,7 @@ func test_repair_enhance() -> void:
 func test_dealer_and_premium() -> void:
 	var s := _game(18)
 	_arrive(s, "dealer", NOW, _rng(20))
-	check_eq(_events(s, "visitor"), [{ "type": "visitor", "who": "dealer", "event": "", "gift": 1, "bonus": "" }], "부품상 알림 (gift 1)")
+	check_eq(_events(s, "visitor"), [{ "type": "visitor", "who": "dealer", "gift": 1, "bonus": "" }], "부품상 알림 (gift 1)")
 	check_eq(s.premium_spares, 1, "고급 스페어 +1")
 	Master.tick(s, b, NOW + 3600, _rng(20))
 	var r := Save.from_dict(JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000))), b)   # 같은 날 껐다 켬

@@ -4,7 +4,7 @@
 ##   명장·마술사는 뽑힌 주 + cooldown_weeks(3~4, 랜덤)째 주까지 다시 안 뽑힘 (방문했든 놓쳤든, 서로 따로).
 ##   처음 굴리는 주(열린 주, 옛 저장을 처음 켠 주)는 명장.
 ## 유저가 오늘~일요일 중 요일을 고름 (pick_day, 고르면 못 바꿈). 고른 날 0~24시에 처음 tick하면 방문:
-##   { "type": "visitor", "who", "event": "" (v11 C54부터 늘 빈 글자: 옛 보험사 이벤트 칸), "gift": 부품상 선물 수 또는 0, "bonus": 명장 보너스 또는 "" }
+##   { "type": "visitor", "who", "gift": 부품상 선물 수 또는 0, "bonus": 명장 보너스 또는 "" } (v11 C58 옛 보험사 이벤트 칸 "event" 지움)
 ##   명장 → 그날 보너스 셋 다 (v11 C32, master_bonuses_on → economy.gd·enhance.gd), 보험사 → 그날 수리 스위치를 켤 수 있음 (v11 C54, enhance.gd), 부품상 → 고급 스페어 바로.
 ##   마술사는 그날 setting.gd가 Visitor.today로 봄. 효과는 쓰는 곳이 이 파일 함수로 읽는다 (economy.gd·enhance.gd·setting.gd)
 ## 놓침: 요일을 안 고르고 주가 끝남(no_call) / 고른 날 한 번도 안 켬(no_show) → 그 뒤 처음 tick에 { "type": "visit_missed", "who", "reason" } 한 번.
@@ -136,21 +136,6 @@ static func on_time(state: GameState, b: Balance, seconds: float, rng: RandomNum
 		state.add_event({ "type": "card", "who": who })
 
 
-## shortcut: v11 C54에서 옛 보험(이벤트·가입)을 지웠지만 화면(main·engine_tab)과 check가 아직 불러서 늘 ""·false로 남김. U97이 화면에서 지우면 같이 지움
-static func insurer_event(_state: GameState) -> String:
-	return ""
-
-
-## shortcut: 위와 같음 (옛 [예] 가입, 늘 false. 새 수리 스위치는 Enhance.set_repair_on)
-static func join_insurance(_state: GameState, _now_local: int) -> bool:
-	return false
-
-
-## shortcut: 위와 같음 (늘 false. 새 수리 스위치는 Enhance.repair_on)
-static func is_insured(_state: GameState) -> bool:
-	return false
-
-
 ## 새 주: 요일·방문 기록을 비우고 NPC를 굴림 (처음이면 명장, 그 뒤 쿨타임이 아닌 NPC 중 무게 비율). 쿨타임 NPC면 그 주 + 3~4주째까지 막음
 static func _roll_week(state: GameState, b: Balance, week: int, rng: RandomNumberGenerator) -> void:
 	var who := "master"
@@ -185,7 +170,7 @@ static func _cooling(state: GameState, b: Balance, id: String, week: int) -> boo
 static func _visit(state: GameState, b: Balance, day: int, _rng: RandomNumberGenerator) -> void:
 	state.visit_status = VISITED
 	state.visitor_day = day
-	var event := { "type": "visitor", "who": state.visit_who, "event": "", "gift": 0, "bonus": "" }
+	var event := { "type": "visitor", "who": state.visit_who, "gift": 0, "bonus": "" }
 	match state.visit_who:
 		"master":
 			state.master_bonus = b.master_bonus_ids[0]   # v11 C32: 뽑기 없음 (셋 다). 옛 화면 칸 (GameState.master_bonus)
