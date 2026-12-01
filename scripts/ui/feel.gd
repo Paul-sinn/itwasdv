@@ -463,7 +463,6 @@ const SETTING_SPARKLE_SIZE := 16.0     ## U22 세 줄 전부 부품 등급 반�
 const SETTING_SPARKLE_SECONDS := 0.7   ## 반짝임 커졌다 사라지는 진짜 초 [초안]
 const COLOR_SETTING_SPARKLE := Color(1.0, 0.97, 0.75)
 const SETTING_ODDS_WIDTH := 380.0      ## U22 [?] 확률 창 폭 (v0 패널 기준. U24 글자를 키워서 320 → 380)
-const SETTING_ODDS_SCROLL_HEIGHT := 400.0   ## U24 [?] 창 가운데(줄 등급·옵션 표·설명) 높이. 넘치면 굴림 (창 전체를 줄이지 않게)
 const COLOR_SETTING_BOX_BG := Color(1, 1, 1, 0.04)   ## U9 고르는 박스 바탕 (테두리는 패널 테두리 색, 마우스를 올리면 COLOR_STAR)
 ## v11 U23 → U68 줄 하나씩 뒤집어 깜 (돌린 직후 새 박스, 위에서부터. 움직임 줄이기면 바로 다). 초는 진짜 시간 × main.suspense_scale [초안]
 const SETTING_FLIP_STEP := 0.2         ## 줄 하나 사이 (세 줄 합 약 0.6초, 빛 샘 포함)

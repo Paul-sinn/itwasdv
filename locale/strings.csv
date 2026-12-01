@@ -32,7 +32,6 @@ GARAGE_CHANCES,성공 %s · 실패(유지) %s · 퍼짐 %s,Success %s · Fail %s
 GARAGE_DANGER,퍼질 확률 %s,Blow-up chance %s
 GARAGE_COST,비용 %s,Cost %s
 GARAGE_SHORT_WAIT,강화 비용 부족 · %s,Not enough money · %s
-GARAGE_STATS,누른 횟수 %d · 성공 %d / 실패 %d / 퍼짐 %d,Tries %d · success %d / fail %d / blow-up %d
 RESULT_SUCCESS,성공!  +%d → +%d,Success!  +%d → +%d
 RESULT_FAIL,실패,Fail
 RESULT_DESTROY,엔진 퍼짐!,Engine blew up!
@@ -99,9 +98,10 @@ GARAGE_DETAIL_TITLE,엔진 +%d 자세히,Engine +%d details
 SETTING_MAX_GRADE,최고 등급 (등급업 없음),Top grade (no more grade-ups)
 SETTING_CHANCES,한 줄에 나올 확률: %s,Chance per line: %s
 SETTING_ODDS_TITLE,%s · %s 확률,%s · %s odds
-SETTING_ODDS_LINES,줄마다 등급,Grade of each line
-SETTING_ODDS_LINE,%d번째 줄: %s,Line %d: %s
-SETTING_ODDS_OPTIONS,한 줄에 나오는 옵션,Options per line
+SETTING_HELP_REROLL,돌리면 줄 %d개를 새로 뽑아요,Rolling redraws all %d lines
+SETTING_HELP_UP,등급이 오를 확률 %s,Grade-up chance %s
+SETTING_HELP_CEILING,%d번 안에는 꼭 올라요,guaranteed within %d rolls
+SETTING_HELP_SPECIAL,%s부터 특수 줄이 나올 수 있어요,Special lines can appear from %s up
 SETTING_CARGO_NOW,한 바퀴 적재량 %s건,Cargo per lap: %s
 SETTING_OVERBOOST_NOTE,오버부스트: 걸리면 그 바퀴 내내 운전 속도 %s배,"Overboost: when it triggers, driving speed is ×%s for that whole lap"
 SETTING_SHORT,%s 모자람 · %s,%s short · %s
@@ -110,15 +110,6 @@ SETTING_NEW,새로 나온 것,New
 SETTING_INCOME_GAIN,시간당 수익 %s,Hourly income %s
 SETTING_LINE_INCOME,(수익 %s),(income %s)
 SETTING_TAG_DOWNTOWN,[도시],[Downtown]
-SETTING_ODDS_JUNK,잡옵은 짝 옵션의 쬐끔짜리 효과: %s,Junk options give a tiny bit of their pair: %s
-SETTING_ODDS_SPECIAL,특수 옵션 (레이싱부터): 부품 등급 줄에서만 · 한 부품에 1줄까지,Special options (Racing and up): top-grade lines only · 1 per part
-SETTING_ODDS_LATER_1,대리점을 차리면 뜸: %s,Appears once you open an agency: %s
-SETTING_ODDS_LATER_2,도시에 가면 뜸: %s,Appears once you reach Downtown: %s
-SETTING_SPECIAL_DESC_JACKPOT,잭팟 택배: 가끔 배달 한 건이 대박 운임,Jackpot parcel: now and then one delivery pays big
-SETTING_SPECIAL_DESC_FULL_BOOST,풀부스트: 오버부스트가 더 세짐,Full boost: overboost gets stronger
-SETTING_SPECIAL_DESC_TREASURE,보물 사냥꾼: 길에서 줍는 상자가 늘어남 (황금 상자 빼고),Treasure hunter: more boxes found on the road (not gold ones)
-SETTING_SPECIAL_DESC_NITRO_FARE,니트로 운임: 오버부스트 바퀴는 배달 운임이 늘어남,Nitro fare: deliveries pay more on overboost laps
-SETTING_SPECIAL_DESC_BUNDLE_CHAIN,연쇄 묶음: 묶음이 터지면 다음 집도 높은 확률로 또 묶음,Bundle chain: after a bundle the next house likely bundles too
 SETTING_GRAD,졸업! %s · %s 스티커를 트럭에 붙였어요,Graduated! %s · %s sticker added to your truck
 SETTING_GRAD_PERFECT,완벽한 졸업! %s · %s 반짝이 스티커를 붙였어요,Perfect graduation! %s · %s shiny sticker added
 SETTING_GRAD_JUNK,%s · %s 장난 스티커를 붙였어요,%s · %s joke sticker added to your truck
@@ -324,7 +315,6 @@ SETTINGS_LOGO_CHANGE,바꾸기,Change
 MASTER_BONUS_SUCCESS_MULT,성공 확률 ×%s,Success chance ×%s
 MASTER_BONUS_DOUBLE_STEP,%s 확률로 한 단계 더,%s chance of one extra level
 GARAGE_MASTER_VISIT,명장 방문 중:,Master visiting:
-GARAGE_TRIES,지금 돈이면 %d번 시도 가능,You can try %d times with your money
 RESULT_INSURED,보험사가 고쳤어요! 수리비 −%s (+%d 그대로),The insurer fixed it! Repair −%s (still +%d)
 RESULT_DOUBLE,+2!  +%d → +%d,+2!  +%d → +%d
 NOTICE_MASTER_TODAY,오늘 명장이 와 있어요!,The Master is here today!
@@ -452,7 +442,6 @@ SETTING_LOCKED_AGENCY_STAR,%s · 대리점 + 엔진 +%d에 열려요,%s · opens
 SETTING_PART_SIDE_STEP,사이드 스텝,Side step
 SETTING_OPT_UNLOAD_SPEED,상하차 속도,Unload speed
 SETTING_UNLOAD_GUIDE,상하차 속도는 능력치·상하차 속도 줄·방향제를 전부 더해요. 합계 %s가 되면 싣기·정차가 0초!,Unload speed adds up skill + Unload speed lines + air freshener. Reach %s and loading & stops take 0 seconds!
-SETTING_ODDS_UNLOAD,상하차 속도 = 능력치 + 상하차 속도 줄 + 방향제 (전부 더함),Unload speed = skill + Unload speed lines + air freshener (all added)
 UNLOAD_SUM,상하차 속도 합계 %s / %s (%s 이상이면 싣기·정차 0초),Unload speed %s / %s (%s or more = no loading or stop time)
 UNLOAD_ZERO,싣기·정차 0초! (상하차 속도 합계 %s),No loading or stop time! (unload speed %s)
 NOTICE_LONG_UNLOCKED,이제 장거리 의뢰 전화가 와요,Long-haul job calls can come in now
@@ -751,8 +740,6 @@ DRIVE_HOOK_UP,+%d → +%d,+%d → +%d
 MULT_CHANGE,×%s배 → ×%s배,×%s → ×%s
 HOURLY_UP,시간당 %s ▲ +%s,%s per hour ▲ +%s
 HOURLY_DOWN,시간당 %s ▼ −%s,%s per hour ▼ −%s
-GARAGE_TIMES,처음보다 ×%s배 → ×%s배,×%s → ×%s since day one
-GARAGE_TIMES_MAX,처음보다 ×%s배,×%s since day one
 DRIVE_TIER,+%d 달성,+%d reached
 DRIVE_OVERTAKE,%s 추월! %d위,Passed %s! Now #%d
 DRIVE_HOOK_KEEP,그대로 +%d,Still +%d

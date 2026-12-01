@@ -1827,10 +1827,8 @@ func _show_guide() -> void:
 			var c := guide_control(st)
 			if c != null and c.is_visible_in_tree():
 				r = c.get_global_rect()
-				if c == panel.engine._enhance_button:   # U44 [강화] 위 비용·시도 줄을 안 가리게 아래로, 바로 아래 "누른 횟수" 줄도 비킴
+				if c == panel.engine._enhance_button:   # U44 [강화] 위 비용 줄을 안 가리게 아래로
 					below = true
-					if panel.engine._stats.is_visible_in_tree():
-						clear = panel.engine._stats.get_global_rect()
 	guide.size = get_viewport_rect().size
 	var text := tr("GUIDE_NEXT" if st == "enhance" and view == View.DRIVE else "GUIDE_%s" % st.to_upper()) if st != "" else ""   # U41 줄을 가리킬 때
 	guide.point(st, r, text, Feel.GARAGE_SCALE * _ui_scale, below, clear)

@@ -88,11 +88,3 @@ static func times_str(r: float, digits := -1) -> String:
 static func times_digits(a: float, b: float) -> int:
 	return 2 if a != b and b < 100.0 and times_str(a) == times_str(b) else -1
 
-
-## U49 "×a배 → ×b배"의 두 숫자 [a, b] (실제 시간당 from·to와 처음 값 base로)
-static func times_pair(from: int, to: int, base_v: int) -> Array[String]:
-	var a := float(from) / maxf(1.0, float(base_v))
-	var b := float(to) / maxf(1.0, float(base_v))
-	var d := times_digits(a, b)
-	var out: Array[String] = [times_str(a, d), times_str(b, d)]
-	return out

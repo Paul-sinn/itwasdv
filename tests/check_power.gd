@@ -2,14 +2,14 @@
 ## 값은 계산 쪽 함수 그대로 비교 (Trip.hourly_net·hourly_net_at, GameState.new_game)
 ## (U49: "배송력"이라는 말은 버림. 시간당 = 보는 트럭 Trip.hourly_net 반올림, ×N배 = 시간당 ÷ 새 게임 내 트럭 시간당 (GameState.new_game))
 ## ① U49 큰 운전 화면 왼쪽 위 "+N" 아래 "×N배" (금색, "+N" 다음으로 크게), 그 아래 "시간당 +N원", 속도 배수는 "속도 ×N".
-##    정비소 [강화] "시간당 N원 → 성공하면 M원" (M = hourly_net_at 다음 단계) + "처음보다 ×a배 → ×b배" (초반 한 단계도 오른 게 보이게), 최고 단계는 한 값
+##    정비소 [강화] [?] "시간당 N원 → 성공하면 M원" (M = hourly_net_at 다음 단계), 최고 단계는 한 값 (v11 U99 "처음보다 ×a배 → ×b배" 줄은 뺌)
 ## ② 정비소 [강화] 성공 (진짜 클릭) → 가게 화면 가운데 위(왼쪽 그림 가운데) 큰 줄 "×a배 → ×b배" 금색 + 아래 줄 "시간당 N원 ▲ +차이원",
 ##    값이 드르륵 올라감 (보이는 값이 늘기만 하고 끝 = 새 값), 두 줄 다 U45 팝업(20)보다 작지 않음, POWER_SECONDS 뒤 사라짐. 운전 화면 트럭 위는 "+3 → +4"만
 ## ③ 운전 화면에서 무엇으로든 오름 → 위 버튼 줄 아래 가운데, 왼쪽 위 판·알림과 안 겹침
 ## ④ 내려감 → 두 줄 다 회색 "×b배 → ×a배" / "시간당 N원 ▼ −차이원", 드르륵 없음 (첫 프레임부터 끝 값)
 ## ⑤ 움직임 줄이기 → 오를 때도 첫 프레임부터 끝 값
 ## ⑥ 트럭을 바꾸면 (v11 U63 위쪽 탈것 고르기) 그 트럭 ×배·시간당 (팝업 없음), 작은 창에서 바뀐 것은 팝업 없음 (큰 화면으로 와도)
-## ⑦ U47 ×N배 = 2배 미만 소수 두 자리 (U49 rec49: 한 자리면 ×1.00 → ×1.04가 그대로 보임)·그 위 한 자리·100배부터 정수, 왼쪽 위·정비소 [강화] 줄
+## ⑦ U47 ×N배 = 2배 미만 소수 두 자리 (U49 rec49: 한 자리면 ×1.00 → ×1.04가 그대로 보임)·그 위 한 자리·100배부터 정수, 왼쪽 위 (v11 U99 정비소 줄은 뺌)
 ## ⑧ en 글에 한글·키·"power" 없음, strings.csv에 "배송력" 글·키 없음
 ## ⑨ U46 구간 (+5·+10·+15·+18·+20·+25)마다 옆모습 겹 (둘레 빛 +10, 잔상 +18, 불티 +20, 무지개 +25가 돎, 달리면 김 +5·불꽃 +15), 색 = 구간 색,
 ##    탈것 고르기 버튼 글자 색 = 구간 색, 작은 창 뒷모습 겹, 가게에서 구간을 처음 넘으면 운전 화면에 "+10 달성" + 번쩍 (다시 넘으면 없음, 움직임 줄이기면 글만)
@@ -69,7 +69,7 @@ func _run() -> void:
 	Engine.time_scale = 0.0   # 배송으로 돈·값이 바뀌지 않게 (팝업 시간은 진짜 초)
 
 	await _text()
-	_report("① U49 (새 게임 = ×1.0배) 왼쪽 위 '×N배' (금색, +N 다음 크기)·'시간당 +N원'·'속도 ×N', 정비소 '시간당 N원 → 성공하면 M원' + '처음보다 ×a배 → ×b배' (+0도 오른 게 보임), 최고 단계 한 값")
+	_report("① U49 (새 게임 = ×1.0배) 왼쪽 위 '×N배' (금색, +N 다음 크기)·'시간당 +N원'·'속도 ×N', 정비소 '시간당 N원 → 성공하면 M원', 최고 단계 한 값")
 	await _shop_up()
 	_report("② 정비소 [강화] 성공 → 가게 왼쪽 그림 가운데 위 '×a배 → ×b배' 금색 + '시간당 N원 ▲ +차이원'·드르륵 (두 줄 다 20 이상), 몇 초 뒤 사라짐, 운전 화면 트럭 위는 '+3 → +4'만")
 	await _drive_up()
@@ -81,7 +81,7 @@ func _run() -> void:
 	await _quiet()
 	_report("⑥ 트럭 바꾸기 (탈것 고르기)·작은 창에서 바뀐 것은 팝업 없음, 바꾸면 그 트럭 ×배·시간당")
 	await _times()
-	_report("⑦ U47 ×N배 = 시간당 ÷ 새 게임 내 트럭 시간당 (2배 미만 두 자리·그 위 한 자리·100배부터 정수), 왼쪽 위·정비소 [강화]")
+	_report("⑦ U47 ×N배 = 시간당 ÷ 새 게임 내 트럭 시간당 (2배 미만 두 자리·그 위 한 자리·100배부터 정수), 왼쪽 위")
 	await _en()
 	_report("⑧ en 글에 한글·키·power 없음, strings.csv에 '배송력' 없음")
 	await _aura()
@@ -157,18 +157,13 @@ func _text() -> void:
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
 	var nxt := roundi(Trip.hourly_net_at(b, s, 0, 4))
-	var want := ["시간당 %s → 성공하면 %s" % [Fmt.money(_power()), Fmt.money(nxt)], "처음보다 " + _pair(_power(), nxt)]
-	var got := [m.panel.engine._income.text, m.panel.engine.times_label.text]
-	_check(got == want, "정비소 %s (기대 %s)" % [got, want])
-	t.star = 0   # 초반 한 단계 (×1.00 → ×1.04쯤): 2배 미만은 두 자리라 오른 게 보임
-	await _frames(2)
-	var first: String = m.panel.engine.times_label.text
-	_check(first == "처음보다 " + _pair(_power(), roundi(Trip.hourly_net_at(b, s, 0, 1))) and first.get_slice(" → ", 0).trim_prefix("처음보다 ") != first.get_slice(" → ", 1),
-			"+0 정비소 '%s' (오른 게 보여야)" % first)
+	var want := ["시간당 %s → 성공하면 %s" % [Fmt.money(_power()), Fmt.money(nxt)]]   # v11 U99 [?] 5줄로 줄이며 "처음보다 ×a배 → ×b배" 줄은 뺌
+	var got := [m.panel.engine._income.text]
+	_check(got == want and m.panel.engine.detail_lines().has(want[0]), "정비소 %s (기대 %s)" % [got, want])
 	t.star = b.max_star
 	await _frames(2)
-	got = [m.panel.engine._income.text, m.panel.engine.times_label.text]
-	want = ["시간당 %s" % Fmt.money(_power()), "처음보다 ×%s배" % _x(_power())]
+	got = [m.panel.engine._income.text]
+	want = ["시간당 %s" % Fmt.money(_power())]
 	_check(got == want, "최고 단계 정비소 %s (기대 %s)" % [got, want])
 	t.star = 3
 	await _drive()
@@ -332,10 +327,6 @@ func _times() -> void:
 		await _frames(2)
 		var digits: int = town._mult_label.text.get_slice(".", 1).length() - 1 if town._mult_label.text.contains(".") else 0   # "×1.04배" → 2
 		_check(town._mult_label.text == "×%s배" % _x(_power()) and digits == (2 if k < two else 1), "+%d 왼쪽 위 '%s' (기대 '×%s배')" % [k, town._mult_label.text, _x(_power())])
-		await Walk.open_tab(self, m, "car_center", "enhance")
-		await _frames(2)
-		var want := "처음보다 " + (_pair(_power(), roundi(Trip.hourly_net_at(b, s, 0, k + 1))) if k < b.max_star else "×%s배" % _x(_power()))
-		_check(m.panel.engine.detail_lines().has(want) and m.panel.engine.times_label.text == want, "+%d 정비소 '%s' (기대 '%s')" % [k, m.panel.engine.times_label.text, want])
 		await _drive()
 		_clear()
 	if hundred < 0:
@@ -361,7 +352,7 @@ func _en() -> void:
 	texts.append_array([town.mult_pop.text, town.hourly_pop.text])
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
-	texts.append_array([m.panel.engine._income.text, m.panel.engine.times_label.text])
+	texts.append(m.panel.engine._income.text)
 	print("    en: %s" % [texts])
 	var key := RegEx.create_from_string("[A-Z]+_[A-Z_]+")
 	_check(texts.all(func(x): return x != "" and not _hangul.search(x) and not key.search(x) and not x.to_lower().contains("power")), "en %s" % [texts])

@@ -10,10 +10,10 @@
 ## ⑩ en에서도 탭이 뜨고 키·한글이 안 보임   ⑪ 잡옵 줄은 수치 없이 이름만, 회색
 ## v6-bal U1 ① ECU 오버부스트 설명에 "10" 없음 (ko·en)   ③ 적재함 한 바퀴 적재량: 21.6 → "21.6", 20 → "20"
 ## v11 U22 ① 등급 아이콘: 부품 제목·줄마다·고르는 박스 제목 왼쪽에 등급 색 네모 + D·C·B·A·S (줄 = 그 줄 등급 Setting.line_grade), 글자와 안 겹침
-##         ② [?] → 확률 창: 등급업·천장 = 칸 글자, 줄마다 등급 = Setting.line_grade_chances, 옵션 표 = option_chances, Esc로 닫힘, 캔버스 안
+##         ② [?] → 작은 글 창 (v11 U99 세 줄: 줄 N개 새로 뽑음 / 등급이 오를 확률 N% · N번 안에는 꼭 / 레이싱부터 특수 줄), Esc로 닫힘, 캔버스 안
 ##         ③ 돌린 결과 세 줄이 전부 부품 등급일 때만 반짝임 한 번 (SettingTab.all_top)
 ## v11 U24 ① 사이드 스텝 탭·물류센터 [기사] 능력치 상하차 줄: 상하차 속도 합계 줄 (v11 U80 이름) + 막대 = Trip.unload_cut·unload_zero (0초면 금색)
-##         ② 사이드 스텝을 처음 열 때만 안내 한마디   ③ [?] 창 글자가 안 줄고(굴림 칸) 상하차 설명 줄
+##         ② 사이드 스텝을 처음 열 때만 안내 한마디   ③ [?] 창 글자가 안 줄고 캔버스 안 (v11 U99: 상하차 설명 줄은 뺌)
 ##         ④ 고르는 화면 줄이 "(수익 +x%)"까지 한 줄에   ⑤ 운전 화면 스티커 2배 (10칸), 로고·서로 안 겹침, 넘치면 최근 것
 ## 돌리는 동안 배송이 나면 돈이 바뀌어서, 확인하는 동안 게임 시간을 멈춘다 (뜸은 진짜 시간이라 그대로 지나감).
 ## 진짜 저장·설정 파일은 건드리지 않는다.
@@ -394,30 +394,21 @@ func _u22(m: Node, b: Balance) -> void:
 	_click(st.old_box.get_global_rect().get_center())
 	await _frames(3)
 
-	# ② [?] 확률 창
+	# ② [?] 작은 글 창 (v11 U99 세 줄)
 	var o = m.odds
 	_click(st.odds_button.get_global_rect().get_center())
 	await _frames(3)
 	var g: int = cp["grade"]
-	var want_lines := []
-	for i in Setting.line_count(b, g):
-		var odds: Dictionary = Setting.line_grade_chances(b, g, i)
-		var ks := odds.keys()
-		ks.sort()
-		ks.reverse()
-		want_lines.append("%d번째 줄: %s" % [i + 1, " · ".join(ks.map(func(k): return "%s %s" % [st.grade_name(k), Fmt.percent(odds[k])]))])
-	var got_lines: Array = o.line_rows.filter(func(l): return l.visible).map(func(l): return l.text)
-	var chances := Setting.option_chances(b, "cargo_box", g, m.state)
-	var want_ops := chances.keys().map(func(op): return "%s %s" % [st.option_name(op), Fmt.percent(chances[op])])
-	var got_ops := []
-	for i in o.option_names.size():
-		if o.option_names[i].visible:
-			got_ops.append("%s %s" % [o.option_names[i].text, o.option_chances[i].text])
-	var odds_ok: bool = o.visible and o.title.text == "적재함 · 레이싱 확률" and o.up_label.text.contains("등급업 확률") and o.up_label.text.ends_with(st._up.text) and got_lines == want_lines and got_ops == want_ops and m.canvas_rect.encloses(o.get_global_rect())
-	print("    [?] 창: %s / %s / %s / %s" % [o.title.text, o.up_label.text, got_lines, got_ops])
+	var cap := Setting.ceiling(b, g)
+	var want := ["돌리면 줄 %d개를 새로 뽑아요" % Setting.line_count(b, g),
+			"등급이 오를 확률 %s" % Fmt.percent(Setting.up_chance(b, g, m.state)) + (" · %d번 안에는 꼭 올라요" % (cap - int(cp["counters"][g])) if cap > 0 else ""),
+			"레이싱부터 특수 줄이 나올 수 있어요"]
+	var got: Array = Array(o.notes.text.split("\n"))
+	var odds_ok: bool = o.visible and o.title.text == "적재함 · 레이싱 확률" and got == want and m.canvas_rect.encloses(o.get_global_rect())
+	print("    [?] 창: %s / %s" % [o.title.text, got])
 	_key(KEY_ESCAPE)
 	await _frames(2)
-	_report(odds_ok and not o.visible and m.view == m.View.SHOP, "U22 ② [?] → 확률 창 (등급업·천장 = 칸 글자, 줄마다 등급 = line_grade_chances %s, 옵션 %d개 = option_chances), 캔버스 안, Esc로 닫힘" % [got_lines, got_ops.size()])
+	_report(odds_ok and not o.visible and m.view == m.View.SHOP, "U22 ② (v11 U99) [?] → 세 줄 %s (기대 %s), 캔버스 안, Esc로 닫힘" % [got, want])
 
 	# ③ 반짝임: 돌릴 때마다 세 줄이 전부 부품 등급이면 한 번 (아니면 없음)
 	m.state.money = RICH
@@ -542,27 +533,20 @@ func _u23_more(m: Node, b: Balance) -> void:
 		print("[보류] U23 ④ 줄 옆 실제 수익: line_income이 아직 다 0 (C13 ① 전). 글자는 0이면 안 붙는 것만 봄 %s" % [inc_bad])
 	_report(inc_bad.is_empty(), "U23 ④ 줄 옆 실제 수익 = line_income (0이 아닌 줄 %d개): %s %s" % [with_income, _line_texts(st._lines), inc_bad])
 
-	# ⑤ [?] 창 설명: 잡옵 짝 줄 (이 부품 잡옵 전부), 특수가 뜨면 특수 규칙 줄, 지금 단계에서 안 뜨는 옵션이 있으면 "…뜸" 줄
+	# ⑤ (v11 U99) [?] 창에 옵션 목록·확률 표·잡옵 짝·나중에 뜨는 옵션이 없음 (세 줄 안팎). 창업 전 레이싱 적재함
 	var keep_stage: int = m.state.company_stage
 	m.state.company_stage = 0
 	_click(st.odds_button.get_global_rect().get_center())
 	await _frames(3)
 	var o = m.odds
-	var chances := Setting.option_chances(b, "cargo_box", 3, m.state)
 	var note_bad := []
-	for op: String in chances:
-		if Setting.option_kind(b, op) == "junk" and not o.notes.text.contains("%s → %s" % [st.option_name(op), st.option_name(Setting.junk_pair(b, op))]):
-			note_bad.append("잡옵 %s 짝 없음" % op)
-	var has_special: bool = chances.keys().any(func(op): return Setting.is_special(b, op))
-	if has_special != o.notes.text.contains(tr("SETTING_ODDS_SPECIAL")):
-		note_bad.append("특수 규칙 줄 %s" % has_special)
-	var later: Array = Setting.option_chances(b, "cargo_box", 3).keys().filter(func(op): return not chances.has(op))
-	for op: String in later:
-		if not o.notes.text.contains(st.option_name(op)):
-			note_bad.append("나중에 뜨는 %s 없음" % op)
-	print("    [?] 창 설명: %s" % o.notes.text.replace("\n", " / "))
-	_report(o.notes.visible and note_bad.is_empty() and not o.notes.text.contains("SETTING_"),
-			"U23 ⑤ [?] 창 설명: 잡옵 짝·특수 규칙(%s)·나중에 뜨는 옵션 %s %s" % [has_special, later, note_bad])
+	for op: String in Setting.option_chances(b, "cargo_box", 3):   # 나중에 뜨는 것까지 전부
+		if o.notes.text.contains(st.option_name(op)):
+			note_bad.append(op)
+	var n_lines: int = o.notes.text.split("\n").size()
+	print("    [?] 창: %s" % o.notes.text.replace("\n", " / "))
+	_report(o.notes.visible and note_bad.is_empty() and n_lines <= 3 and not o.notes.text.contains("SETTING_"),
+			"U23 ⑤ (v11 U99) [?] 창 %d줄, 옵션 이름 없음 (있음 %s)" % [n_lines, note_bad])
 	_key(KEY_ESCAPE)
 	await _frames(2)
 
@@ -683,7 +667,7 @@ func _u24(m: Node, b: Balance) -> void:
 		bad.append("물류센터 '%s' (기대 '%s')" % [depot_text, UnloadBar.line(b, s, 0)])
 	_report(bad.is_empty(), "U24 ① 상하차 속도 합계: 사이드 스텝 '%s' → 0초 '%s', 물류센터 능력치 '%s' %s" % [normal_text, zero_text, depot_text, bad])
 
-	# ③ [?] 창: 글자가 안 줄어듦 (창 배수 = 차고 배수, 줄은 보통 크기), 캔버스 안, 굴림 칸이 휠로 내려감, 상하차 설명 줄
+	# ③ [?] 창: 글자가 안 줄어듦 (창 배수 = 차고 배수, 글은 보통 크기), 캔버스 안. v11 U99: 사이드 스텝도 세 줄 (상하차 설명 줄은 뺌)
 	await Walk.open_setting(self, m)
 	_click(st.part_buttons["side_step"].get_global_rect().get_center())
 	await _frames(2)
@@ -695,28 +679,17 @@ func _u24(m: Node, b: Balance) -> void:
 		await _frames(3)
 		var o = m.odds
 		var k: float = Feel.GARAGE_SCALE * m._ui_scale
-		var row_px: int = o.option_names[0].get_theme_font_size("font_size")
+		var row_px: int = o.notes.get_theme_font_size("font_size")
 		if not o.visible or not is_equal_approx(o._scale, k) or row_px != roundi(Feel.PANEL_TEXT_SIZE * k) or not m.canvas_rect.encloses(o.get_global_rect()):
-			odds_bad.append("%dx%d: 배수 %s (차고 %s), 표 글자 %dpx, 창 %s 캔버스 %s" % [size.x, size.y, o._scale, k, row_px, o.get_global_rect(), m.canvas_rect])
-		if not o.notes.text.contains(tr("SETTING_ODDS_UNLOAD")) or not o.notes.text.contains(UnloadBar.line(b, s, 0)):
-			odds_bad.append("설명에 상하차 줄 없음: %s" % o.notes.text.replace("\n", " / "))
-		if o._inner.size.y > o._scroll.size.y + 1.0:   # 넘치면 휠로 굴러감
-			var wheel := InputEventMouseButton.new()
-			wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
-			wheel.pressed = true
-			wheel.position = o._scroll.get_global_rect().get_center()
-			wheel.global_position = wheel.position
-			for i in 3:
-				Input.parse_input_event(wheel)
-			await _frames(3)
-			if o._scroll.scroll_vertical <= 0:
-				odds_bad.append("%dx%d 휠로 안 굴러감 (안 %s > 칸 %s)" % [size.x, size.y, o._inner.size.y, o._scroll.size.y])
-		print("    [?] 창 %dx%d: 배수 %.2f, 표 글자 %dpx, 칸 %.0f / 안 %.0f, 굴림 %d" % [size.x, size.y, o._scale, row_px, o._scroll.size.y, o._inner.size.y, o._scroll.scroll_vertical])
+			odds_bad.append("%dx%d: 배수 %s (차고 %s), 글자 %dpx, 창 %s 캔버스 %s" % [size.x, size.y, o._scale, k, row_px, o.get_global_rect(), m.canvas_rect])
+		if o.notes.text.split("\n").size() > 3:
+			odds_bad.append("줄이 셋보다 많음: %s" % o.notes.text.replace("\n", " / "))
+		print("    [?] 창 %dx%d: 배수 %.2f, 글자 %dpx, '%s'" % [size.x, size.y, o._scale, row_px, o.notes.text.replace("\n", " / ")])
 		_key(KEY_ESCAPE)
 		await _frames(2)
 	root.size = Vector2i(1600, 900)
 	await _frames(3)
-	_report(odds_bad.is_empty(), "U24 ③ [?] 창 글자 보통 크기(안 줄어듦)·굴림·상하차 설명 줄 (창 크기 2가지) %s" % [odds_bad])
+	_report(odds_bad.is_empty(), "U24 ③ [?] 창 글자 보통 크기(안 줄어듦)·캔버스 안·세 줄 이하 (창 크기 2가지) %s" % [odds_bad])
 
 	# ④ 고르는 화면: 가장 긴 줄(꼬리표 + 값 + 실제 수익)도 한 줄 (글자는 SETTING_LINE_MIN_FIT배까지 줄어도 됨, …로 잘리면 안 됨)
 	_click(st.part_buttons["cargo_box"].get_global_rect().get_center())

@@ -134,6 +134,7 @@ const GARAGE_SHOW := 2.0      ## --garage [강화]를 누르기 전 보여 주�
 const GARAGE_RESULT := 1.5    ## 성공 뒤 새 단계 글자를 보여 주는 초
 const GARAGE_VILLAGE := 0.5   ## big: [뒤로] 마을에 머무는 초 (그다음 [뒤로] 운전 화면)
 const GARAGE_DESTROY_SPARES := 10   ## --garage=destroy: 시작 스페어 수
+const GARAGE_HELP := 2.5      ## v11 U99 --garage=help: [?] 창을 띄워 두는 초
 const GARAGE_NPC := 2.0       ## v11 U97 --garage=insured: 처음 보험사 대화 창을 띄워 두는 초
 const MINI_START := 0.5       ## --minigame: 녹화 시작 뒤 여는 버튼을 누르는 초
 const MINI_PAUSE := 0.4       ## 창이 뜨고 풀기 시작할 때까지 (복권: 편지봉투 → [복권 긁기] 사이도)
@@ -258,6 +259,7 @@ var garage := false  ## U13: 정비소 [강화] 성공 → 운전 화면 배수 
 var garage_destroy := false   ## U33 --garage=destroy: 퍼짐
 var garage_fail := false      ## v11 U50 --garage=fail: 실패(유지) 씨앗 (계기판 바늘이 떨어짐)
 var garage_insured := false   ## v11 U70·U97 --garage=insured: 오늘 보험사 + 녹화 중 수리 스위치를 켬 + 퍼질 씨앗 → 수리 (방패)
+var garage_help := false      ## v11 U99 --garage=help: [강화] 전에 정비소 [?] 창 GARAGE_HELP초
 var garage_short := false     ## v11 U97 --garage=repair_short: 오늘 보험사 + 스위치 켬 + 돈 = 강화 비용뿐 → 빨간 줄 → 평소 퍼짐
 var garage_premium := false   ## v11 U70 --garage=premium: 고급 스페어 1개 (쓰기 켬)·보통 스페어 0 + 퍼짐 씨앗 → +17
 var minigame := ""   ## U18: "" / "load" / "route" / "scratch"
@@ -346,6 +348,9 @@ func _initialize() -> void:
 		elif a == "--garage=destroy":
 			garage = true
 			garage_destroy = true
+		elif a == "--garage=help":   # v11 U99
+			garage = true
+			garage_help = true
 		elif a == "--garage=fail":
 			garage = true
 			garage_fail = true
@@ -894,6 +899,13 @@ func _garage_show(m: Node) -> void:
 		await create_timer(GARAGE_SHOW / 2.0, true, false, true).timeout
 	else:
 		await create_timer(GARAGE_SHOW, true, false, true).timeout
+	if garage_help:   # v11 U99 정비소 [?] (판에서 뺀 줄, 5줄 이하)
+		m.panel.engine.help_button.pressed.emit()
+		await process_frame
+		print("[?] 창 (%.1f초쯤, 프레임 %d쯤): '%s' / %s" % [_now_s(), floori(_now_s() / every), m.odds.title.text, m.odds.notes.text.split("
+")])
+		await create_timer(GARAGE_HELP, true, false, true).timeout
+		m.odds.visible = false
 	Engine.time_scale = 0.0   # 뜸 동안 진행 멈춤 → m.rng를 강화만 씀 (다른 굴리기는 delta 0이면 안 굴림)
 	await process_frame       # 이번 프레임 delta는 이미 1배로 정해져서 한 프레임 넘김
 	var star0: int = t.star
@@ -1732,8 +1744,8 @@ func _tuning_show(m: Node) -> void:
 	_tap(st.odds_button.get_global_rect().get_center())
 	await process_frame
 	await process_frame
-	print("확률 창 %s (%.1f초쯤, 프레임 %d쯤): %s / %s / %s / 설명 %s" % ["뜸" if m.odds.visible else "[주의] 안 뜸", _now_s(), floori(_now_s() / every), m.odds.title.text,
-			m.odds.up_label.text, m.odds.line_rows.filter(func(l): return l.visible).map(func(l): return l.text), m.odds.notes.text.replace("
+	print("확률 창 %s (%.1f초쯤, 프레임 %d쯤): %s / %s" % ["뜸" if m.odds.visible else "[주의] 안 뜸", _now_s(), floori(_now_s() / every), m.odds.title.text,
+			m.odds.notes.text.replace("
 ", " / ")])
 	await _wait(TUNING_CLOSE - _now_s())
 	_tap(m.odds.close_button.get_global_rect().get_center())
