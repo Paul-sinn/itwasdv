@@ -8,10 +8,12 @@ const Feel = preload("res://scripts/ui/feel.gd")
 
 signal yes_pressed
 signal no_pressed
+signal close_pressed   ## v11 U107 ③ [×] (의뢰 전화만: 닫아도 의뢰는 아이콘에 남음)
 
 var reason := ""   ## 누가 열었나 (main.gd: "call" = 의뢰 전화, "quit" = 끄기, "leave" = [도시 진출])
 var yes_button: Button
 var no_button: Button
+var close_button: Button   ## U107 제목 줄 오른쪽 [×] (open 뒤 main이 의뢰 전화일 때만 보이게)
 
 var _style: StyleBoxFlat
 var _box: VBoxContainer
@@ -32,6 +34,18 @@ func _ready() -> void:
 	_box = VBoxContainer.new()
 	add_child(_box)
 	_title = _label(Feel.PANEL_TITLE_SIZE)
+	var head := HBoxContainer.new()   # U107 [제목 | ×]
+	_box.add_child(head)
+	_box.remove_child(_title)
+	head.add_child(_title)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	close_button = Button.new()
+	close_button.text = "×"
+	close_button.focus_mode = Control.FOCUS_NONE
+	close_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_font_sizes[close_button] = Feel.PANEL_BUTTON_SIZE
+	head.add_child(close_button)
+	close_button.pressed.connect(close_pressed.emit)
 	_pic = Control.new()
 	_pic.clip_contents = true   # 옆 화면 조각은 캔버스보다 넓음 → 칸 밖은 잘라 냄
 	_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -64,6 +78,7 @@ func open(why: String, title: String, text: String, yes: String, no: String, col
 	yes_button.text = yes
 	no_button.text = no
 	set_note("")
+	close_button.visible = false
 	visible = true
 	reset_size()
 

@@ -487,7 +487,6 @@ var _hook_top: Label          ## U40 트럭 위 "+3 → +4" / "그대로 +3" (U4
 var mult_pop: Label            ## v11 U45·U49 화면 가운데 위 큰 줄 "×7.7배 → ×8.1배" (오르면 뒤 배수가 드르륵, 내려가면 회색)
 var hourly_pop: Label          ## U49 그 아래 "시간당 115만원 ▲ +4만원" (내려가면 회색 "▼ −N")
 var powers_shown: Array[String] = []   ## U45 띄운 팝업 (다 올라간 뒤 두 줄 "큰 줄\n아래 줄". 확인용)
-var star_tag: Label           ## v11 U51 작은 창 트럭 옆 "+N" (보는 트럭, 구간 색, 어두운 외곽선)
 var helper_tag: Label         ## v11 U104 지나가는 우리 보조 트럭 위 이름표 "2호차 +12" (작은 창은 "2호차"). 라이벌 트럭에는 없음
 var _stars: Array = []        ## U104 트럭마다 강화 단계 (set_truck_stars)
 var tier_label: Label         ## v11 U46 구간을 처음 넘은 뒤 그 트럭이 보이는 운전 화면에서 "+10 달성" (구간 색)
@@ -521,6 +520,7 @@ var _hook_left := 0.0         ## U40 트럭 위 글자가 떠 있을 남은 진�
 var _speed_pop_truck := -1    ## U12: 가게에서 강화에 성공한 트럭 → 그 트럭이 보이는 운전 화면(작은 창·큰 화면)이 처음 뜰 때 배수 글자 pop 한 번
 
 var _ringing := false         ## 급송 벨이 울리는 중 (전화 아이콘은 급송 먼저)
+var _ring_fresh := true       ## v11 U107 ③ 처음 울리는 중 (막대·흔들림). 장거리 의뢰가 다음 전화까지 남아 있는 동안은 false → "!"만
 var _calling := false         ## 주간 예고 전화가 와 있음 (요일을 아직 안 고름)
 var _book_alert := false      ## 새 명함을 아직 전화번호부에서 안 봄 (전화 아이콘 "!". 작은 창에도 아이콘이 뜸)
 var _letter := false          ## 편지봉투 (NPC가 와 있음)
@@ -669,12 +669,7 @@ func _ready() -> void:
 	hourly_pop = make_label(Feel.HOURLY_POP_FONT_SIZE, Feel.COLOR_TEXT)
 	tier_label = make_label(Feel.TIER_FONT_SIZE, Feel.COLOR_STAR)
 	tier_sub = make_label(Feel.RANK_SUB_FONT_SIZE, Feel.COLOR_TEXT)   # U62
-	star_tag = make_label(Feel.SMALL_STAR_FONT_SIZE, Color.WHITE)   # U51
-	star_tag.add_theme_color_override("font_outline_color", Feel.COLOR_SMALL_STAR_OUTLINE)
-	star_tag.add_theme_constant_override("outline_size", Feel.SMALL_STAR_OUTLINE)
-	star_tag.visible = false
-	add_child(star_tag)
-	helper_tag = make_label(Feel.HELPER_TAG_FONT_SIZE, Color.WHITE)   # v11 U104 star_tag와 같은 외곽선
+	helper_tag = make_label(Feel.HELPER_TAG_FONT_SIZE, Color.WHITE)   # v11 U104 (어두운 외곽선)
 	helper_tag.add_theme_color_override("font_outline_color", Feel.COLOR_SMALL_STAR_OUTLINE)
 	helper_tag.visible = false
 	add_child(helper_tag)
@@ -806,8 +801,6 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	_set_font(_hook_top, Feel.HOOK_FONT_SIZE)
 	_set_font(mult_pop, Feel.MULT_POP_FONT_SIZE)
 	_set_font(hourly_pop, Feel.HOURLY_POP_FONT_SIZE)
-	_set_font(star_tag, Feel.SMALL_STAR_FONT_SIZE)
-	star_tag.add_theme_constant_override("outline_size", maxi(1, roundi(Feel.SMALL_STAR_OUTLINE * text_scale)))
 	_set_font(helper_tag, Feel.HELPER_TAG_SMALL_FONT_SIZE if kind == "small" else Feel.HELPER_TAG_FONT_SIZE)   # U104
 	helper_tag.add_theme_constant_override("outline_size", maxi(1, roundi(Feel.HELPER_TAG_OUTLINE * text_scale)))
 	helper_tag.add_theme_stylebox_override("normal", _dark_plate())   # rec104: 파란 구간 색 글이 하늘·건물 위에서 안 읽혀 "+$" 묶음 글과 같은 어두운 판
@@ -862,7 +855,6 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	if not _hook.is_empty() and (kind == "small" or kind == "drive") and view_truck == _hook["truck"]:   # U40
 		_show_hook()
 	_place_hook()
-	_place_star_tag()
 	if not _tier_pend.is_empty() and (kind == "small" or kind == "drive") and view_truck == _tier_pend["truck"]:   # U46
 		_show_tier()
 	_place_tier()
@@ -913,7 +905,6 @@ func _apply_visibility() -> void:
 	hourly_pop.visible = mult_pop.visible and hourly_pop.text != ""
 	tier_label.visible = _tier_left > 0.0 and (small or drive)   # U46
 	tier_sub.visible = tier_label.visible and tier_sub.text != ""   # U62
-	star_tag.visible = small   # U51
 	var icons := small or drive or view == "village"
 	letter_button.visible = _letter and icons
 	rush_button.visible = (_ringing or _calling or _book_alert or (not small and phone_unlocked)) and icons   # 큰 화면은 늘 (전화번호부), U41 첫 전화·명함 뒤부터
@@ -961,6 +952,7 @@ func set_drive(route: String, mult: float, phase: String, unload_left: float, bo
 	picture.set_state(route, mult, phase, Road.delivery_stage(unload_left), incident, progress, places)
 	if side:   # v11 옆 화면도 같은 진행도·하는 일로 (U2 배달 문·배달 모습·돌발·연속 배송. 트럭 도형이면 보이는 트럭의 짐칸 색·랩핑)
 		side.lap_route = lap_route
+		side.zero_unload = unload_left <= 0.0   # v11 U107 ①
 		side.set_state(long_map if route == "long" else route, mult, progress, places, phase, picture.delivery, incident, clock, fuel)   # U26 지역 맵
 		side.box_color = t.box_color
 		side.wrap = t.wrap
@@ -1176,11 +1168,6 @@ func set_truck_stars(stars: Array) -> void:
 		trucks[i].tier = Power.tier(stars[i]) if fx else 0
 	if side:
 		side.aura_tier = Power.tier(stars[view_truck]) if view_truck < stars.size() and fx else 0
-	var tag := "+%d" % int(stars[view_truck]) if view_truck < stars.size() else ""   # U51 작은 창 "+N"
-	if star_tag.text != tag:
-		star_tag.text = tag
-		star_tag.add_theme_color_override("font_color", Power.tier_color(Power.tier(int(stars[view_truck]))) if tag != "" else Color.WHITE)
-		_place_star_tag()
 
 
 ## 큰 운전 화면에 보일 트럭 (v11 U63 main._pick_vehicle: 위쪽 탈것 고르기·키보드. 작은 창은 늘 본차)
@@ -1201,10 +1188,14 @@ func set_rank(rank: int) -> void:
 	_apply_visibility()
 
 
-## 급송 전화: ringing이면 전화 아이콘 (ratio = 벨 남은 시간 비율 1 → 0, 막대), left > 0이면 "급송 N건 남음"
-func set_rush(ringing: bool, ratio: float, left: int) -> void:
+## 급송 전화: ringing이면 전화 아이콘 (ratio = 벨 남은 시간 비율 1 → 0, 막대), left > 0이면 "급송 N건 남음".
+## v11 U107 ③ fresh = 처음 울리는 중 (막대 + 흔들림). 아니면 (C61 장거리 의뢰가 다음 전화까지 남음) 아이콘에 "!"만 (누르면 그 의뢰 창)
+func set_rush(ringing: bool, ratio: float, left: int, fresh := true) -> void:
 	_ringing = ringing
-	rush_button.set_bar(_ringing)
+	_ring_fresh = fresh
+	rush_button.set_bar(_ringing and fresh)
+	rush_button.wiggle = _ringing and fresh
+	_phone_alert()
 	rush_button.set_ratio(ratio)
 	_rush_left_on = left > 0
 	if left > 0:
@@ -1215,15 +1206,20 @@ func set_rush(ringing: bool, ratio: float, left: int) -> void:
 ## 주간 예고 전화: on이면 전화 아이콘 (급송 벨이 울리는 동안은 급송이 먼저 씀)
 func set_call(on: bool) -> void:
 	_calling = on
-	rush_button.set_bar(_ringing)
+	rush_button.set_bar(_ringing and _ring_fresh)
 	_show_icons()
 
 
 ## 전화번호부 새 명함 "!" (main.gd: card 알림에 켜고, 전화번호부 창을 열면 끔). 급송 벨이 울리는 동안은 "!" 대신 막대
 func set_book(alert: bool) -> void:
 	_book_alert = alert
-	rush_button.set_alert(alert and not _ringing)
+	_phone_alert()
 	_show_icons()
+
+
+## 전화 아이콘 "!": 새 명함 (벨이 울리는 동안은 막대가 먼저), v11 U107 남아 있는 장거리 의뢰
+func _phone_alert() -> void:
+	rush_button.set_alert((_book_alert and not _ringing) or (_ringing and not _ring_fresh))
 
 
 ## U27 택배 보관함: n = 상자 수 (Box.count 합), dot = 황금이 있으면 황금 색·파랑이 있으면 파랑 색·없으면 투명 (main.gd). 늘면 아이콘이 커졌다 돌아옴 (작은 창에서도)
@@ -1695,13 +1691,6 @@ func rank_rect() -> Rect2:
 ## 순위 글이 보이는가 (U104 안 보이면 팝업을 닫음)
 func rank_shown() -> bool:
 	return _rank_label.is_visible_in_tree()
-
-
-## U51 작은 창 "+N": 트럭 오른쪽, 트럭 몸 가운데 높이
-func _place_star_tag() -> void:
-	var r := _truck_rect()
-	star_tag.reset_size()
-	star_tag.position = (to_view(Vector2(r.end.x + Feel.SMALL_STAR_GAP, r.get_center().y)) - Vector2(0.0, star_tag.size.y / 2.0)).round()
 
 
 func _place_hook() -> void:

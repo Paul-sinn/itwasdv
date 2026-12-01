@@ -444,6 +444,10 @@ GARAGE_USE_PREMIUM,고급 스페어 쓰기,Use premium
 GARAGE_DANGER_NOTE_PREMIUM,"퍼지면 고급 스페어 엔진(%d개 있음)을 먼저 써서 +%d로 (트럭은 계속 달림)","If it blows up, a premium spare (you have %d) is used first and it drops only to +%d (the truck keeps running)"
 GARAGE_COST_WAS,원래 %s · 명장 할인 −%s,was %s · Master −%s
 RESULT_DESTROY_PREMIUM,고급 스페어 엔진 1개 사용 → +%d에서 다시 (남은 고급 %d개),Used 1 premium spare → restart at +%d (%d premium left)
+RESULT_CLIMB_BACK,다시 +%d까지 오르는 데 약 %s,Back to +%d in about %s
+RESULT_BULK,+%d → +%d · 성공 %d · 실패 %d · 쓴 돈 %s,+%d → +%d · %d success · %d fail · spent %s
+GARAGE_BULK,+%d까지 한 번에,All the way to +%d
+NOTICE_FIRST_SPARE,처음 +%d! 스페어 엔진을 받았어요: 퍼져도 한 번은 막아 줘요,First +%d! You got a spare engine: it saves you from one blow-up
 NOTICE_VISITOR_INSURER,보험사 직원이 왔어요 · 오늘은 엔진이 퍼져도 수리비를 내면 그대로 (정비소 수리 스위치),The insurance agent is here · today a blow-up can be repaired for a fee (garage repair switch)
 NOTICE_VISITOR_MAGICIAN,마술사가 왔어요 · 오늘 세팅 돌리기 등급업 확률 ×%s,The magician is here · setup roll grade-up chance ×%s today
 NOTICE_VISITOR_DEALER,중고 부품상이 왔어요 · 고급 스페어 엔진 +%d,The used parts dealer is here · premium spare engine +%d
@@ -773,7 +777,6 @@ LONG_CALL_TEXT,"%s · 수익 ×%s
 게임을 끄면 멈춰요. %s 안에 다시 켜면 이어 가요 (넘으면 전부 못 받아요)","%s · ×%s income
 About %s paid at the end
 Quitting pauses the job. Come back within %s to resume (later and you lose it all)"
-LONG_CALL_LEFT,%s 안에 받아야 해요,Answer within %s
 LONG_ACCEPT,받기,Accept
 LONG_DECLINE,거절,Decline
 LONG_WARN_TITLE,장거리 의뢰 중,Long-haul job in progress

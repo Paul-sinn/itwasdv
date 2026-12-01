@@ -233,7 +233,8 @@ func _run() -> void:
 	var want15 := "스페어 1/0" if Enhance.needs_spare(b, b.broken_drop_to) else "스페어 0/0 · 이 단계는 안 퍼져요"
 	_report(m.state.spares == 0 and t.star == b.broken_drop_to and t.destroy_count == 1 and p.engine._spares.text == want15
 			and p.engine.blink != null and p.engine.blink.is_valid()
-			and p._result.text == tr("RESULT_DESTROY") and p._result_note.text == tr("RESULT_DESTROY_NOTE") % [b.broken_drop_to, 0],
+			and p._result.text == tr("RESULT_DESTROY") and p._result_note.text.split("
+")[0] == tr("RESULT_DESTROY_NOTE") % [b.broken_drop_to, 0],   # v11 U107 둘째 줄 "다시 +18까지 오르는 데 약 N"
 			"② 퍼짐 → 스페어 %d개 ('%s', 기대 '%s', 깜빡 %s), +%d, 퍼짐 %d번, 결과 '%s' / '%s'" % [m.state.spares, p.engine._spares.text, want15,
 			p.engine.blink != null and p.engine.blink.is_valid(), t.star, t.destroy_count, p._result.text, p._result_note.text])
 	_report(saved.truck(0).star == b.broken_drop_to and saved.spares == 0, "강화 직후 저장 (저장 파일: +%d, 스페어 %d개)" % [saved.truck(0).star, saved.spares])
@@ -345,7 +346,8 @@ func _check_states_at(size: Vector2i, tag: String) -> void:
 	t.star = 18
 	m.state.spares = 0
 	m.state.money = 0
-	m.panel.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, tr("RESULT_DESTROY_NOTE") % [b.broken_drop_to, 0])
+	m.panel.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, tr("RESULT_DESTROY_NOTE") % [b.broken_drop_to, 0] + "
+" + tr("RESULT_CLIMB_BACK") % [18, "123시간 45분"])   # v11 U107 셋째 줄
 	await _frames(3)
 	_check_layout(tag + " +18 스페어 없음·돈 모자람·퍼짐 결과")
 	t.star = b.max_star

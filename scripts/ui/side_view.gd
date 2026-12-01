@@ -93,6 +93,7 @@ var depots := {}         ## U8: 물류센터 조각으로 바꾼 집 줄 조각 
 var _depot_g := -1.0     ## U8: 이번 바퀴 끝 물류센터의 진행 누계 (−1 = 아직 안 정함)
 var _depot_t := 0.0      ## U8: 그 물류센터 문이 트럭 옆에 오는 땅 거리 (구간 계획이 여기로 맞춰 감)
 var spray := false       ## U10: 진짜 배수 ≥ SIDE_SPRAY_MULT → 선 곳에서도 안 섬 (확인)
+var zero_unload := false ## v11 U107 ① 보는 트럭 상하차 0초 (town.set_drive): 배수와 상관없이 spray (서는 곳에서 안 서고 상자를 문 앞으로 포물선)
 var look := "drive"      ## U10: 보이는 하는 일 (안 서는 정차·녹화 도우미면 "drive") → 연출·지나가는 차
 var _stopped := 0.0      ## U10: 지금 정차가 이어진 게임 초
 var _stop_s := 0.0       ## U10: 지난 정차 게임 초 (안 서는 정차 동안 더 갈 땅 = _coast)
@@ -279,7 +280,7 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 	mult = minf(m, 1.0) if reduce else m
 	var road: String = lap_route if lap_route != "" else Feel.SIDE_ROUTE_VILLAGES[route].get("road", route)   # U26 지역은 고속도로 길, U65 돈 버는 노선 길이
 	leg_len = Road.leg_length(Road.map(road)["lap"] * Feel.SIDE_GROUND_PX, places, mult, m)
-	spray = m >= Feel.SIDE_SPRAY_MULT - 0.0001 or leg_len < Feel.SIDE_SPRAY_LEG_PX   # v11 U81 짧은 구간도 (가다 서기 되풀이 = 멈칫)
+	spray = zero_unload or m >= Feel.SIDE_SPRAY_MULT - 0.0001 or leg_len < Feel.SIDE_SPRAY_LEG_PX   # v11 U81 짧은 구간도 (가다 서기 되풀이 = 멈칫), U107 상하차 0초
 	if not spray:
 		_toss_since = -1.0   # v11 U72 뿌리기에서 내려오면 기다리던 상자는 안 뿌림
 	look = "drive" if cruise > 0.0 or (p == "stop" and spray) or (p == "incident" and in_tunnel_slot()) else p   # v11 U89 터널 안 돌발은 나올 때까지 달림
@@ -1669,11 +1670,12 @@ func _draw_over(r: Rect2) -> void:
 		elif not near.is_empty():
 			_toss_since = -1.0
 			var fly: bool = Feel.STOP_FLOW[delivery] >= 1.0
+			var calm: bool = Prefs.get_value("ui/reduce_motion")   # v11 U107 움직임 줄이기면 날지 않고 상자만 문 앞에 놓임
 			for to: Vector2 in near.slice(0, 2 if fly else 1):
-				_tosses.append([_t, to.x + row_off, to.y, Feel.FLY_SECONDS if fly else Feel.THROW_SECONDS])
+				_tosses.append([_t, to.x + row_off, to.y, 0.0 if calm else (Feel.FLY_SECONDS if fly else Feel.THROW_SECONDS)])
 				tossed_to.append(to)
 	for k: Array in _tosses:
-		_parcel(from, Vector2(k[1] - row_off, k[2]), clampf((_t - k[0]) / k[3], 0.0, 1.0), _t - k[0] >= k[3])
+		_parcel(from, Vector2(k[1] - row_off, k[2]), clampf((_t - k[0]) / maxf(k[3], 0.0001), 0.0, 1.0), _t - k[0] >= k[3])   # U107 나는 초 0 = 바로 놓임
 	if acts.has("wind"):   # 트럭 위·아래로 뒤로 흐르는 하얀 줄
 		for k in Feel.WIND_LINES:
 			var f := fmod(_t / cycle + float(k) / Feel.WIND_LINES, 1.0)
