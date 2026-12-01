@@ -43,12 +43,12 @@ func _run() -> void:
 		await _frames(2)
 	m.state.stats["seconds_on"] = 7200.0   # 준비: 켜 둔 2시간
 	m._save()
-	var counted: bool = m.debug_count("F1") == 2 and m.debug_count("F4") == 1 and FileAccess.file_exists(debug_file)
+	var counted: bool = m.debug_count(KEY_F1) == 2 and m.debug_count(KEY_F4) == 1 and FileAccess.file_exists(debug_file)
 	root.remove_child(m)
 	m.queue_free()
 	m = await _launch()   # 다시 켬 (같은 저장)
-	var kept: bool = m.debug_count("F1") == 2 and m.debug_count("F4") == 1
-	_check(empty0 and counted and kept, "새 판 빔 %s, 셈 %s (F1 %d F4 %d, 파일 %s), 다시 켜도 %s" % [empty0, counted, m.debug_count("F1"), m.debug_count("F4"), debug_file, kept])
+	var kept: bool = m.debug_count(KEY_F1) == 2 and m.debug_count(KEY_F4) == 1
+	_check(empty0 and counted and kept, "새 판 빔 %s, 셈 %s (F1 %d F4 %d, 파일 %s), 다시 켜도 %s" % [empty0, counted, m.debug_count(KEY_F1), m.debug_count(KEY_F4), debug_file, kept])
 	_report("① F1·F4 키마다 셈 → 저장 옆 기록 파일 → 다시 켜도 그대로")
 
 	var on: float = float(m.state.stats.get("seconds_on", 0.0))
@@ -74,7 +74,7 @@ func _run() -> void:
 
 	Walk.key(self, KEY_F3)
 	await _frames(3)
-	var reset_ok: bool = m.debug_count("F1") == 0 and not m.debug_log.has("rank1")
+	var reset_ok: bool = m.debug_count(KEY_F1) == 0 and not m.debug_log.has("rank1")
 	root.remove_child(m)
 	m.queue_free()
 	Save.delete_file(TEST_SAVE)   # 저장이 없는 새 판

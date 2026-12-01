@@ -1234,16 +1234,16 @@ func _save_debug() -> void:
 		f.store_string(JSON.stringify(debug_log))
 
 
-## U106 디버그 키 key ("F1" 등) 누른 수
-func debug_count(key: String) -> int:
-	return int(debug_log.get("keys", {}).get(key, 0))
+## U106 디버그 키 key (KEY_F1 등) 누른 수. 기록 파일 이름은 OS.get_keycode_string ("F1")
+func debug_count(key: Key) -> int:
+	return int(debug_log.get("keys", {}).get(OS.get_keycode_string(key), 0))
 
 
 ## U106 장 k에서 1위를 처음 찍은 때 (이미 있으면 그대로): 켜 둔 초·F1 수·현지 날짜
 func _note_rank1(k: int) -> void:
 	var r1: Dictionary = debug_log.get_or_add("rank1", {})
 	if not r1.has(str(k)):
-		r1[str(k)] = { "seconds_on": float(state.stats.get("seconds_on", 0.0)), "f1": debug_count("F1"),
+		r1[str(k)] = { "seconds_on": float(state.stats.get("seconds_on", 0.0)), "f1": debug_count(KEY_F1),
 				"date": Time.get_datetime_string_from_unix_time(now_local(), true) }
 
 
@@ -2781,7 +2781,7 @@ func _update_debug_label() -> void:
 	var text := tr("DEBUG_KEYS") % [
 		Fmt.num(Feel.CHEAT_TIME_SCALE), tr("DEBUG_ON") if Engine.time_scale != 1.0 else tr("DEBUG_OFF")]
 	var on_h := float(state.stats.get("seconds_on", 0.0)) / 3600.0   # v11 U106 F1 = 1시간치라 켜 둔 시간에 더함
-	text += "\n" + tr("DEBUG_F1_LINE") % [debug_count("F1"), "%.1f" % on_h, "%.1f" % (on_h + debug_count("F1"))]
+	text += "\n" + tr("DEBUG_F1_LINE") % [debug_count(KEY_F1), "%.1f" % on_h, "%.1f" % (on_h + debug_count(KEY_F1))]
 	var r1: Dictionary = debug_log.get("rank1", {})
 	for k: String in r1:
 		var x: Dictionary = r1[k]
