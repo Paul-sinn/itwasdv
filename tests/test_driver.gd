@@ -1,6 +1,7 @@
 ## driver.gd: 다음 레벨 경험치, 레벨업·포인트, 만렙 뒤 평판, 강화 첫 달성 보너스, 배송 경험치, 알림 (v5)
 extends "res://tests/test_base.gd"
 
+const Ability = preload("res://scripts/core/ability.gd")
 const Balance = preload("res://scripts/core/balance.gd")
 const Driver = preload("res://scripts/core/driver.gd")
 const Enhance = preload("res://scripts/core/enhance.gd")
@@ -100,6 +101,54 @@ func test_advance_gives_parcel_xp() -> void:
 		check_eq(s.parcels_total, n, "+%d: parcels_total = 배송 수" % star)
 		check_eq(_xp_total(s), 10 * n, "+%d: 경험치 = 10 × 배송 %d건" % [star, n])
 		note("+%d 10분: 배송 %d건 → 경험치 %d, 레벨 %d" % [star, n, _xp_total(s), s.driver_level])
+
+
+## v11 C56 보조 트럭 기사 경험치: 그 트럭 배송마다 같은 경험치 (대리점이면 시내), 내 기사와 따로. 레벨·포인트 규칙 같음,
+## 레벨업 알림 helper_level_up (level_up·max_level 아님), 만렙 뒤 경험치는 버림 (평판 안 오름). 꺼 둔 동안은 그 기사 노하우로
+func test_helper_driver_xp() -> void:
+	var s := GameState.new_game()
+	s.company_stage = GameState.AGENCY
+	s.quest_index = Quest.count(b)
+	s.weekly_done = true
+	s.truck(0).star = 10
+	s.trucks.append(TruckState.new())
+	var h := s.truck(1)
+	h.star = 10
+	s.take_events()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var n := Trip.advance(s, b, 1, 3600.0, rng).filter(func(ev): return ev["type"] == "parcel").size()
+	check(n > 0, "트럭 1 한 시간 배송이 없음")
+	check_eq(_xp_to(h.driver_level) + h.driver_xp, b.city_xp_per_parcel * n, "트럭 1 기사 경험치 = 시내 %d × 배송 %d건" % [b.city_xp_per_parcel, n])
+	check_eq([s.driver_level, s.driver_xp, s.reputation], [1, 0, 0], "내 기사는 그대로")
+	var lv1h := h.driver_level
+	var ev := s.take_events()
+	var ups := _of_type(ev, "helper_level_up")
+	check(h.driver_level > 1, "한 시간에 레벨업이 없음")
+	check_eq([ups.size(), _of_type(ev, "level_up").size(), ups.all(func(e): return e["truck"] == 1), ups[-1]["level"]], [h.driver_level - 1, 0, true, h.driver_level], "알림 helper_level_up (트럭 1)")
+	# 만렙: 포인트 59 (내 기사와 같음), 남는 경험치 버림, 평판 안 오름, 그 뒤 경험치도 버림
+	Driver.add_xp(s, b, 1_000_000_000, 1)
+	check_eq([h.driver_level, h.driver_xp, h.ability_points, s.reputation, s.driver_level], [50, 0, 59, 0, 1], "트럭 1 만렙: 59포인트, 경험치 0, 평판 0")
+	check_eq(_of_type(s.take_events(), "max_level").size(), 0, "만렙 알림 max_level 은 내 기사만")
+	Driver.add_xp(s, b, 5000, 1)
+	check_eq([h.driver_level, h.driver_xp, s.reputation], [50, 0, 0], "만렙 뒤 경험치 버림")
+	# 꺼 둔 동안: 그 트럭 기사 노하우로 (내 기사 노하우 0 → "xp" 0)
+	var o := GameState.new_game()
+	o.company_stage = GameState.CITY
+	o.quest_index = Quest.count(b)
+	o.weekly_done = true
+	o.truck(0).star = 10
+	o.trucks.append(TruckState.new())
+	var oh := o.truck(1)
+	oh.star = 10
+	oh.ability_points = 20
+	for k in 20:
+		check(Ability.add(b, o, "knowhow", 1), "트럭 1 노하우 찍기가 막힘")
+	var n1 := floori(Trip.cargo(b, o, 1) * 3600.0 / Trip.avg_lap_seconds(b, o, 1) * 3.0 * b.night_rates[0])
+	var r := Trip.apply_offline(o, b, 3 * 3600.0)
+	check_eq([r["xp"], s.driver_level], [0, 1], "꺼 둔 동안 내 기사 경험치 0 (내 노하우 0)")
+	check_eq(_xp_to(oh.driver_level) + oh.driver_xp, floori(n1 * b.city_xp_per_parcel * 0.5 + 1e-9), "트럭 1 기사: 배송 %d건 × 시내 경험치 × 노하우 50%%" % n1)
+	note("+10 트럭 1: 켜 둔 한 시간 배송 %d건 → Lv%d, 꺼 둔 3시간 노하우 20 → Lv%d" % [n, lv1h, oh.driver_level])
 
 
 ## v5 C1 ⑥: 강화 첫 달성 보너스는 단계마다 한 번 (퍼져서 다시 올라가도, 다른 트럭이 올라가도 안 줌)

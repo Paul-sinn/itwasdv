@@ -11,6 +11,7 @@ const GameState = preload("res://scripts/core/game_state.gd")   # new_game()의 
 ## company_stage 값 (balance.json company.stages 순서). 2~는 업데이트용
 const SOLO := 0
 const AGENCY := 1
+const CITY := 2                     ## v11 C56 3장 도시 (보조 트럭 기사 능력치를 찍을 수 있음)
 
 var money: int = 0
 var spares: int = 0                  ## 들고 있는 스페어 엔진
@@ -188,6 +189,7 @@ func add_event(event: Dictionary) -> void:
 
 ## 쌓아 둔 알림을 순서대로 꺼내고 비운다. 화면이 프레임마다 부른다
 ##   { "type": "level_up", "level": int, "points": int } / { "type": "max_level" }
+##   { "type": "helper_level_up", "truck": int, "level": int, "points": int } (v11 C56 보조 트럭 기사 레벨업: 조용한 알림. 만렙 알림 따로 없음 = level == 만렙)
 ##   { "type": "quest_done", "id": String, "xp": int, "money": int } / { "type": "milestone", "star": int, "xp": int }
 ##   { "type": "weekly_done", "money": int, "xp": int } / { "type": "rush_call" } / { "type": "rush_missed" } (v6b, 돈 보상은 v7-bal)
 ##   { "type": "master_unlocked" } (v6b)

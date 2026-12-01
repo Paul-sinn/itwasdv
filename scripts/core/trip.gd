@@ -13,7 +13,7 @@
 ##     TruckState.boost_lap = 지금 구간이 걸렸나 (advance가 맞춤). 구간 번호·자리·결과는 boost_leg·leg_start·leg_boosted (화면 주사위)
 ## 평균 계산(시간당 수입, 꺼둔 동안)은 소수점 적재량과 오버부스트 확률을 그대로 쓴다.
 ## 배송마다 굴리는 것: 스페어 드랍, 팁 (v5b. 팁 = 협상이 적용된 단가 × tip_rate, 기름값·정비비 안 뗌)
-## 기사 능력치(v5b)는 내 트럭(트럭 0)에만: 상하차 → 싣는 시간·정차 시간 × (1 − 값) (싣는 시간은 v7-bal), 협상 → 단가 × (1 + 값), 친절 → 팁 확률 + 값,
+## 기사 능력치(v5b)는 그 트럭 기사 것 (트럭 0 = 내 기사, v11 C56 보조 트럭 = 그 트럭 기사): 상하차 → 싣는 시간·정차 시간 × (1 − 값) (싣는 시간은 v7-bal), 협상 → 단가 × (1 + 값), 친절 → 팁 확률 + 값,
 ##   노하우 → 꺼둔 동안 배송에도 경험치 × 값, 정비 지식 → 스페어 드랍 확률 × (1 + 값). 그래서 능력치가 드는 함수는 (b, s, i)를 받는다
 ## v6b 배송 종류 (모든 트럭, 자기 지금 단계로): 배송마다 VIP 몫(+18부터) → 아니면 대형 몫(+15부터) → 아니면 보통.
 ##   대형 = 단가 × 3, VIP = × 5 (special.*.pay_mult). 협상·기름값·정비비·팁은 그 단가 기준. 평균 계산은 몫 그대로
@@ -33,7 +33,7 @@
 ##   마지막 곳은 남은 것만. 한 바퀴 = 싣기 + 달리기 + 서는 곳 × 정차. 곳 j(1~m) 도착 = 싣기 + 달리기 × j/(m+1) + (j−1) × 정차, 그 곳 상자는
 ##   정차가 끝날 때(+ 정차) 한꺼번에 배송. 건수로 세는 것(돈·경험치·주간·급송·스페어·퀘스트)은 상자 1개 = 1건. 동네·시내는 1개·1배라 예전과 같음
 ## v11 C14 상하차: 능력치 상하차 + 큐브 상하차 속도 합(사이드 스텝 줄 + 잡옵 방향제)을 더함 (unload_cut). 합이 trip.unload_zero_at(80%) 이상이면
-##   싣기·정차 0초 (unload_zero), 아래면 × (1 − 합). 큐브는 모든 트럭, 능력치는 내 트럭만. 물류센터 "분류 속도"는 따로 곱함
+##   싣기·정차 0초 (unload_zero), 아래면 × (1 − 합). 큐브는 모든 트럭, 능력치는 그 트럭 기사 (v11 C56). 물류센터 "분류 속도"는 따로 곱함
 ## v11 C44 엔진 출력이 한 바퀴 전체에: 싣기·정차 초 × (base_power ÷ 그 단계 출력)^trip.power_on_unload (_power_cut, json 1 = 반비례, 0 = 옛 규칙).
 ##   상하차 줄임은 그 위에 따로 곱함. 이동 속도 %·오버부스트는 지금처럼 달리기만
 ## v8a 물류센터 업그레이드 (upgrade.gd, 모든 트럭, 대리점 뒤에도): 단가 × (1 + 배송 구역), 싣는 시간 × (1 − 분류 속도),
@@ -48,7 +48,7 @@
 ##   평균 계산은 평균 늦어지는 초 (확률 × 초의 합)
 ## v9c 노선 스위치는 v11 C15에서 계산에서 뺌 (함수는 화면이 지울 때까지 남김)
 ## v7a 회사: 번 돈(배송 1건 돈·팁)마다 직원 몫(보조 트럭만, × staff_share)·세금(× 세율)을 반올림해 떼고 나머지가 내 돈 (_split).
-##   오늘 집계(state.today_*)에 번 돈·직원 몫·세금을 더함. 배송 경험치는 내 트럭만 (대리점이면 시내 경험치), 보조 트럭 0
+##   오늘 집계(state.today_*)에 번 돈·직원 몫·세금을 더함. 배송 경험치는 그 트럭 기사에게 (대리점이면 시내 경험치. v11 C56 보조 트럭 = 그 트럭 기사)
 ## v11 C13 큐브 새 옵션: 전체 운임 fare_all = 단가에 (노선 운임과 더해서), 팁 확률 tip_chance = 팁 확률에 더함 (모든 트럭),
 ##   특수 잭팟 jackpot = 배송마다 그 확률로 단가 × jackpot_mult ("jackpot": true), 니트로 nitro_fare = 오버부스트 바퀴의 배송 단가 × (1 + 값),
 ##   풀부스트 full_boost = 오버부스트 배수 + 값, (연쇄 배송 chain_again은 v11 C51에서 연쇄 묶음 bundle_chain으로 바뀜).
@@ -403,7 +403,7 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 				repaid = _earn(state, m[0], m[1], m[4])
 			state.parcels_total += 1
 			Box.tick_parcel(state, b, i, rng, box_p, t.lap_delivered % per_stop == 0)   # v11 C18 택배 보관함 (내 트럭 배송만, C18b 서는 집마다)
-			Driver.add_xp(state, b, xp)
+			Driver.add_xp(state, b, xp, i)   # v11 C56 그 트럭 기사 (보조 트럭 = 그 트럭 기사)
 			var e := { "type": "parcel", "pay": 0 if bank else m[1][2] + m[4], "fuel": 0 if bank else m[4], "gross": m[0], "house": k - 1, "kind": kind, "rush": rush }
 			if repaid > 0:
 				e["repaid"] = repaid
@@ -474,7 +474,8 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 ##   → 트럭마다 직원 몫·세금을 켜 둔 때와 같은 비율로 떼고(_split) 합. money = 내 돈 합, staff·tax = 뗀 합. 오늘 집계에도 더함
 ##   배송 = 트럭마다 floor(평균 적재량 × 3600 ÷ 평균 한 바퀴 초 × 시간 × 야간팀 비율)의 합 → parcels_total에도 더함
 ##   스페어 = 트럭마다 배송 × 그 트럭 드랍 확률(spare_chance)을 spare_drop_carry에 더하고 정수 부분만큼 (나머지는 다음에 이어짐)
-##   경험치 = floor(트럭 0 배송 × 배송 1건 경험치(노선 경험치) × 노하우) → Driver.add_xp (만렙이면 평판으로). 노하우 0이면 0
+##   경험치 = floor(트럭 0 배송 × 배송 1건 경험치(노선 경험치) × 노하우) → Driver.add_xp (만렙이면 평판으로). 노하우 0이면 0. "xp" = 내 기사 몫
+##     v11 C56 보조 트럭도 트럭마다 floor(그 트럭 배송 × 배송 1건 경험치 × 그 트럭 기사 노하우) → 그 기사 (만렙이면 버림)
 ##   기업 계약 (v7b) = floor(Contract.hourly × 시간 × 야간팀 비율) = "contract" (번 돈). 세금을 떼고 money에, 뗀 세금은 tax에 (Contract.offline)
 ##   주간 배송 목표에 배송 합을 더함 (Weekly.add_parcels. 주가 바뀐 뒤 켰으면 Master.tick을 먼저 불러 새 주에)
 ##   노선은 트럭마다 지금 장의 주 노선 (v11 C15: 장거리 의뢰는 꺼 둔 동안 안 흐름. 이번 바퀴가 장거리여도)
@@ -504,8 +505,12 @@ static func apply_offline(state: GameState, b: Balance, seconds_away: float) -> 
 		var n := floori(v[1] * hours * rate)
 		parcels += n
 		state.spare_drop_carry += n * spare_chance(b, state, i)
-		if i == 0:   # 1e-9: 1080 × 10 × 0.175처럼 딱 떨어져야 할 곱이 1889.999…로 1 모자라지 않게 (실수 찌꺼기만 막음)
-			xp = floori(n * v[2] * Ability.value(b, state, "knowhow") + 1e-9)
+		# 1e-9: 1080 × 10 × 0.175처럼 딱 떨어져야 할 곱이 1889.999…로 1 모자라지 않게 (실수 찌꺼기만 막음)
+		var got := floori(n * v[2] * Ability.value(b, state, "knowhow", i) + 1e-9)
+		if i == 0:
+			xp = got
+		else:
+			Driver.add_xp(state, b, got, i)   # v11 C56 보조 트럭 기사 (그 기사 노하우)
 	var con := Contract.offline(b, state, hours, rate)
 	tax += con[1]
 	money += con[0] - con[1]
@@ -718,10 +723,8 @@ static func _earn(s: GameState, gross: int, parts: Array, fuel := 0) -> int:
 	return repaid
 
 
-## 배송 1건 경험치: 내 트럭만 (보조 트럭 0). 대리점이면 시내 경험치. v11 C15 장거리 바퀴는 round(그것 × _long_scale) (시간당 경험치 = 주 노선)
+## 배송 1건 경험치 (트럭 i 기사에게. v11 C56 보조 트럭도 같은 값). 대리점이면 시내 경험치. v11 C15 장거리 바퀴는 round(그것 × _long_scale) (시간당 경험치 = 주 노선)
 static func _xp_per_parcel(b: Balance, s: GameState, i: int) -> int:
-	if i > 0:
-		return 0
 	var xp := b.city_xp_per_parcel if s.company_stage >= GameState.AGENCY else b.driver_xp_per_parcel
 	return roundi(xp * _long_scale(b, s, i)) if s.truck(i).lap_route == "long" else xp
 
@@ -818,9 +821,9 @@ static func _hourly(b: Balance, s: GameState, i: int, star: int, net: bool) -> f
 	return cargo(b, s, i) * per_parcel * Economy.SECONDS_PER_HOUR / _avg_lap_at(b, s, i, star)
 
 
-## 능력치 효과는 내 트럭(트럭 0)에만 (보조 트럭은 0)
+## 능력치 효과: 트럭 i에는 그 트럭 기사 값 (트럭 0 = 내 기사, v11 C56 보조 트럭 = 그 트럭 기사)
 static func _ability(b: Balance, s: GameState, i: int, id: String) -> float:
-	return Ability.value(b, s, id) if i == 0 else 0.0
+	return Ability.value(b, s, id, i)
 
 
 ## 이번 바퀴에 실을 건수: floor(평균) + (소수점 확률로 1). 평균이 정수면 난수를 안 씀. 내 트럭 짐 싣기 버프가 남았으면 평균 × (1 + load_bonus)
