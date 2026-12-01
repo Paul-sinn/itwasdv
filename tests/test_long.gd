@@ -224,7 +224,8 @@ func test_hourly_on_and_left() -> void:
 	check_eq(Trip.lap_seconds_left(b, s, 0), 0.0, "넘으면 0")
 
 
-## 꺼둔 동안: 트럭마다 주 노선 숫자로 (v11 C15: 의뢰 중이고 이번 바퀴가 장거리여도). 이번 바퀴 노선·의뢰 시간은 그대로
+## 꺼둔 동안: 트럭마다 주 노선 숫자로 (v11 C15: 의뢰 중이고 이번 바퀴가 장거리여도). 이번 바퀴 노선은 그대로.
+## v11 C59 3시간은 유예 1시간을 넘어서 의뢰는 실패 (그 뒤 꺼 둔 수입은 지금처럼 모든 트럭. 1시간 안 이어 감은 test_long_job test_resume_grace)
 func test_offline() -> void:
 	var s := _game([10, 10], true)
 	s.ability_points = 20
@@ -240,7 +241,7 @@ func test_offline() -> void:
 	var n := floori(40 * 3600.0 / 72.0 * 3.0 * night)
 	check_eq(r["parcels"], 2 * n, "배송 = 시내 %d × 2" % n)
 	check_eq(r["xp"], floori(n * b.city_xp_per_parcel * 0.5), "경험치 = 내 트럭 배송 × 시내 15 × 노하우 50%")
-	check_eq([s.truck(0).lap_route, s.long_left, s.long_bonus, s.long_laps], ["long", 3600.0, 0, 0], "이번 바퀴·의뢰 시간 그대로, 배수 몫 없음")
+	check_eq([s.truck(0).lap_route, s.long_left, s.long_bonus, s.long_laps], ["long", 0.0, 0, 0], "이번 바퀴 그대로, 의뢰는 실패 (v11 C59 1시간 넘음), 배수 몫 없음")
 
 
 ## 장거리 열림 알림: 내 트럭이 처음 +10 → 한 번만 (v11 C34b 시골에서도. v11 C15: 보조 트럭 +10은 안 엶)

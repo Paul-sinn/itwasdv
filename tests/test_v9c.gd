@@ -242,7 +242,7 @@ func test_auto_route() -> void:
 	off.truck(0).lap_route = "long"
 	Trip.apply_offline(off, b20, 3 * 3600.0)
 	check_eq(off.today_sales, floori(route_income(b20, off, 0, "city") * 3.0 * b20.night_rates[0]), "꺼둔 동안 = 주 노선 숫자로")
-	check_eq([off.truck(0).lap_route, off.long_left], ["long", 3600.0], "꺼둔 동안은 이번 바퀴·의뢰 시간을 안 바꿈")
+	check_eq([off.truck(0).lap_route, off.long_left], ["long", 0.0], "꺼둔 동안은 이번 바퀴를 안 바꿈 (의뢰는 v11 C59 1시간 넘어서 실패)")
 
 
 ## 저장 (v11 C15 형식 22): 옛 노선 스위치 route는 안 씀 (쓰지 않고 읽을 때 버림 → "auto"). 이번 바퀴 장거리는 내 트럭이 갈 수 있을 때만.

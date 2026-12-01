@@ -3,14 +3,15 @@
 ##   그 사이클에서 빠짐, 다 나오면 새 사이클, 앞 사이클 마지막 맵 ≠ 새 사이클 첫 맵. state.long_bag·long_last 저장), 운행 시간은 그 맵 hours 중 고르게
 ##   (state.long_offer_hours), 배수는 그 맵 mult. 받으면 state.long_job·long_hours·long_mult
 ## v11 C50 돈: 의뢰 동안 내 트럭 배송·팁 돈은 바로 안 들어오고 state.long_bonus에 번 돈 × 배수로 쌓임 (Trip). 운행 시간을 다 채우면 한 번에 받음
-##   (세금만 뗌, 오늘 집계·통계도 그때). 포기 ("give_up")·끔 ("quit")·장 넘기기 ("leave")는 실패 = 쌓인 돈 전부 못 받음.
-##   불러온 저장에 진행 중 의뢰가 있으면 (튕김·옛 저장) 끈 것이므로 실패 (Save). 보조 트럭·기업 계약은 평소대로
+##   (세금만 뗌, 오늘 집계·통계도 그때). 포기 ("give_up")·장 넘기기 ("leave")는 실패 = 쌓인 돈 전부 못 받음. 보조 트럭·기업 계약은 평소대로.
+##   v11 C59 꺼지면 (끔·튕김) 의뢰는 멈춤: 켰을 때 (Trip.apply_offline → resume) 꺼져 있던 시간이 resume_grace_seconds (1시간) 안이면 이어 가고,
+##   넘으면 실패 ("quit"). 멈춘 동안 운행 시간·쌓인 돈 그대로, 내 트럭 꺼 둔 수입 없음
 ## 내 트럭 엔진 routes.long.unlock_star 이상부터 (v11 C34b 시골도. 전에는 대리점부터), 켜 둔 시간 long_job.every_hours [최소, 최대] 사이 고르게 한 번 전화 →
 ## ring_minutes 안에 [받기] / [거절] (안 받으면 사라짐, 벌 없음). 급송이 울리거나 남아 있는 동안은 다음 전화 시계가 안 감.
 ## 받으면 내 트럭이 다음 바퀴부터 장거리 (Trip._next_lap_route), 켜 둔 운행 시간 동안 (장거리 바퀴 단가는 주 노선 시간당에 맞춤).
 ## 끝나거나 실패하면 다음 전화 시간을 새로 뽑음.
 ## 화면 없이 돌아가는 계산 코드 (scripts/core 규칙). 굴리기(전화 간격)는 이 파일에만.
-## 꺼 둔 동안(Trip.apply_offline)에는 tick을 안 불러서 시계가 안 감 (의뢰 시간도 안 흐름. 꺼 둔 수익은 주 노선으로)
+## 꺼 둔 동안(Trip.apply_offline)에는 tick을 안 불러서 시계가 안 감 (의뢰 시간도 안 흐름. v11 C59 이어 가면 내 트럭 꺼 둔 수익 없음, 실패면 주 노선으로)
 extends RefCounted
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -151,6 +152,19 @@ static func fail(state: GameState, b: Balance, reason: String) -> Dictionary:
 	state.long_next = -1.0
 	state.add_event(e)
 	return e
+
+
+## v11 C59 켰을 때 (Trip.apply_offline 맨 앞에서): 진행 중 의뢰가 있는 저장 = 꺼지며 멈춘 의뢰. 꺼져 있던 초가 0 ~ resume_grace_seconds 이면
+## 멈춘 자리에서 이어 감 (운행 시간·쌓인 돈 그대로, 알림 { "type": "long_resumed", "id", "away": 꺼져 있던 초 }) → true.
+## 넘었거나 음수 (시계를 뒤로 돌림) 면 fail("quit") (쌓인 돈 0) → false. 의뢰가 없으면 아무것도 안 하고 false
+static func resume(state: GameState, b: Balance, seconds_away: float) -> bool:
+	if not active(state):
+		return false
+	if seconds_away < 0.0 or seconds_away > b.long_resume_grace_seconds:
+		fail(state, b, "quit")
+		return false
+	state.add_event({ "type": "long_resumed", "id": state.long_job, "away": seconds_away })
+	return true
 
 
 ## 의뢰 중이라 장 넘기기(도시 진출 등)가 막혔나 (Company.advance·v11 C34b Company.found가 막음. 화면은 "의뢰가 실패합니다" → fail("leave") → advance·found)

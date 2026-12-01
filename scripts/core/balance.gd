@@ -106,6 +106,7 @@ var rush_pay_mult: float        ## 그 배송 단가 몇 배
 var long_every_min_hours: float ## 다음 의뢰 전화까지 켜 둔 시간 최소 (시간)
 var long_every_max_hours: float ## 최대 (그 사이 고르게)
 var long_ring_seconds: float    ## 전화가 울리는 시간 (초). 이 안에 받아야 함
+var long_resume_grace_seconds: float   ## v11 C59 의뢰 중 꺼졌다가 이 초 안에 다시 켜면 멈춘 자리에서 이어 감 (LongJob.resume)
 # --- box (택배 보관함 v11 C18, box.gd) [초안] ---
 const BOX_KINDS := ["brown", "blue", "gold"]   ## 갈색(반송) / 파란 테이프(희귀) / 황금
 const BOX_ITEMS := ["money", "junk", "ticket", "spare", "wrap", "master_call"]   ## 상자 안 내용 종류
@@ -338,6 +339,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.long_every_min_hours = float(lj["every_hours"][0])
 	b.long_every_max_hours = float(lj["every_hours"][1])
 	b.long_ring_seconds = float(lj["ring_minutes"]) * 60.0
+	b.long_resume_grace_seconds = float(lj["resume_grace_seconds"])
 	for j: Dictionary in lj["jobs"]:
 		b.long_jobs.append({ "id": str(j["id"]), "hours": PackedInt64Array(j["hours"].map(func(h): return int(h))), "mult": float(j["mult"]) })
 	var bx: Dictionary = d["box"]
@@ -749,6 +751,7 @@ static func _validate_v6b(d: Dictionary, max_star: int, errs: PackedStringArray)
 			and float(lj["every_hours"][1]) < float(lj["every_hours"][0]):
 		errs.append("long_job.every_hours = %s (최대가 최소 이상이어야 함)" % [lj["every_hours"]])
 	_check_number(lj, "long_job", "ring_minutes", errs, "0보다 커야 함", func(v): return v > 0.0)
+	_check_number(lj, "long_job", "resume_grace_seconds", errs, "0 이상이어야 함", func(v): return v >= 0.0)   # v11 C59
 	var jobs = lj.get("jobs")   # v11 C17 의뢰 목록
 	if typeof(jobs) != TYPE_ARRAY or jobs.is_empty():
 		errs.append("long_job.jobs 가 없거나 의뢰 1개 이상의 [ ] 목록이 아님")

@@ -65,7 +65,8 @@ func _types(events: Array) -> Array:
 ## json long_job 숫자 읽기 (v11 C50 맵별 운행 시간 후보·배수, 무게 없음)
 func test_numbers() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq([b.long_every_min_hours, b.long_every_max_hours, b.long_ring_seconds], [6.0, 10.0, 600.0], "전화 6~10시간마다, 10분 울림")
+	check_eq([b.long_every_min_hours, b.long_every_max_hours, b.long_ring_seconds, b.long_resume_grace_seconds], [6.0, 10.0, 600.0, 3600.0],
+			"전화 6~10시간마다, 10분 울림, v11 C59 꺼졌다가 1시간 안이면 이어 감")
 	check_eq(b.long_jobs.map(func(j): return [j["id"], Array(j["hours"]), j["mult"]]),
 			[["highway", [1, 2, 3, 4], 2.0], ["coast", [1, 2, 3, 4], 2.0], ["desert", [1, 2, 3, 4], 2.0], ["snow", [2, 3, 4], 2.5]],
 			"맵 4곳: 고속도로·해안도로·사막 1~4시간 ×2, 설산 2~4시간 ×2.5")
@@ -77,6 +78,7 @@ func test_validation() -> void:
 			[func(d): d["long_job"]["every_hours"] = [6], "long_job.every_hours"],
 			[func(d): d["long_job"]["every_hours"] = [0, 6], "long_job.every_hours"],
 			[func(d): d["long_job"]["ring_minutes"] = 0, "long_job.ring_minutes"],
+			[func(d): d["long_job"]["resume_grace_seconds"] = -1, "long_job.resume_grace_seconds"],
 			[func(d): d.erase("long_job"), "\"long_job\" 묶음이 없음"],
 			[func(d): d["long_job"].erase("jobs"), "long_job.jobs 가 없거나"],
 			[func(d): d["long_job"]["jobs"] = [], "long_job.jobs 가 없거나"],
@@ -287,8 +289,8 @@ func test_offline_no_time() -> void:
 	var s := _game()
 	_ring(s, rng)
 	LongJob.accept(s, b)
-	Trip.apply_offline(s, b, 3 * H)
-	check_eq([LongJob.left_seconds(s, b), LongJob.bonus_so_far(s)], [4 * H, 0], "의뢰 시간 그대로, 몫 없음")
+	Trip.apply_offline(s, b, 59 * 60.0)   # v11 C59 1시간 안 (넘으면 실패: test_resume_grace)
+	check_eq([LongJob.left_seconds(s, b), LongJob.bonus_so_far(s)], [4 * H, 0], "꺼 둔 59분: 의뢰 시간 그대로, 몫 없음")
 
 
 ## 할 일 "장거리 의뢰 1번 완료" (long_first, kind long_jobs)
@@ -304,7 +306,7 @@ func test_quest() -> void:
 
 
 ## 저장 형식 22: 의뢰 칸 왕복, 범위로 자름, 잠긴 저장은 울림·의뢰·몫 0, 형식 21은 처음 값, 숫자가 아니면 깨진 저장.
-## v11 C50 진행 중 의뢰가 있는 저장 (튕김) = 끈 것 → 불러올 때 실패 (알림 long_failed quit, 쌓인 돈 잃음). 끌 때는 화면이 fail("quit") 뒤 저장
+## v11 C59 진행 중 의뢰가 있는 저장은 그대로 읽음 (이어 갈지·실패할지는 켤 때 Trip.apply_offline → test_resume_grace)
 func test_save22() -> void:
 	var s := _game(12)
 	s.long_next = 5000.0
@@ -319,10 +321,9 @@ func test_save22() -> void:
 	var r := Save.from_dict(d, b)
 	check_eq(r["status"], Save.Status.OK, "읽힘 (%s)" % r["error"])
 	var got: GameState = r["state"]
-	check_eq([got.long_next, got.long_ring, got.long_left, got.long_bonus, got.long_jobs, got.long_job],
-			[-1.0, 0.0, 0.0, 0, 3, ""], "튕긴 저장: 진행 중 의뢰는 실패 (다음 전화는 새로 뽑음)")
-	check_eq(got.take_events().filter(func(e): return e["type"] == "long_failed"), [{ "type": "long_failed", "reason": "quit", "lost": 123456, "id": "coast" }],
-			"불러올 때 실패 알림 (잃은 돈 = 쌓인 돈)")
+	check_eq([got.long_next, got.long_ring, got.long_left, got.long_bonus, got.long_jobs, got.long_job, got.truck(0).lap_route],
+			[5000.0, 0.0, 7000.0, 123456, 3, "coast", "long"], "진행 중 의뢰 그대로 왕복 (v11 C59: 불러올 때 실패시키지 않음)")
+	check_eq(got.take_events().size(), 0, "불러올 때 알림 없음")
 	var dc := d.duplicate(true)
 	dc["long_next"] = 1e12
 	dc["long_ring"] = 9999.0
@@ -349,11 +350,59 @@ func test_save22() -> void:
 		var db := d.duplicate(true)
 		db[key] = "x"
 		check_eq(Save.from_dict(db, b)["status"], Save.Status.BROKEN, "%s = x 를 못 걸러냄" % key)
-	# 끌 때: 화면이 fail("quit") → 저장 → 의뢰 없음 (불러와도 실패 알림 없음)
+	# [포기]·옛 화면처럼 fail("quit") 뒤 저장하면 의뢰 없음 (불러와도 알림 없음)
 	LongJob.fail(s, b, "quit")
 	var dq: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
 	var gq: GameState = Save.from_dict(dq, b)["state"]
 	check_eq([gq.long_left, gq.long_bonus, gq.long_next, gq.take_events().size()], [0.0, 0, -1.0, 0], "끄고 저장하면 의뢰 없음")
+
+
+## v11 C59 꺼졌다가 켤 때 (Trip.apply_offline 맨 앞 LongJob.resume): 꺼져 있던 시간이 0 ~ 1시간이면 멈춘 자리에서 이어 감
+## (운행 시간·쌓인 돈 그대로, 알림 long_resumed, 내 트럭 꺼 둔 수입 없음, 보조 트럭은 그대로), 넘거나 시계가 거꾸로면 실패 (quit, 쌓인 돈 0) 뒤 지금처럼
+func test_resume_grace() -> void:
+	var mk := func() -> GameState:
+		var s := _game(12)
+		s.trucks.append(TruckState.new())
+		s.truck(1).star = 12
+		s.long_left = 5000.0
+		s.long_bonus = 123456
+		s.long_job = "coast"
+		s.long_hours = 2
+		s.long_mult = 2.0
+		s.truck(0).lap_route = "long"
+		return s
+	for away in [59.0 * 60.0, 3600.0, 60.0]:
+		var s: GameState = mk.call()
+		var m0 := s.money
+		var r := Trip.apply_offline(s, b, away)
+		var ev := s.take_events()
+		check_eq([s.long_left, s.long_bonus, s.long_job, s.truck(0).lap_route], [5000.0, 123456, "coast", "long"], "%d초: 멈춘 자리에서 이어 감 (운행 시간·쌓인 돈 그대로)" % away)
+		check_eq(ev.filter(func(e): return e["type"] == "long_resumed"), [{ "type": "long_resumed", "id": "coast", "away": away }], "%d초: 알림 long_resumed" % away)
+		check_eq(ev.filter(func(e): return e["type"] == "long_failed").size(), 0, "%d초: 실패 없음" % away)
+		if not r["ignored"]:
+			var p := _game(12)   # 의뢰 없는 같은 트럭들
+			p.trucks.append(TruckState.new())
+			p.truck(1).star = 12
+			var rp := Trip.apply_offline(p, b, away)
+			var h1 := floori(Trip.cargo(b, p, 1) * 3600.0 / Trip.avg_lap_seconds(b, p, 1) * r["hours"] * b.night_rates[0])
+			check_eq([r["parcels"], r["xp"]], [h1, 0], "%d초: 꺼 둔 배송은 보조 트럭 것만, 내 기사 경험치 0" % away)
+			check(r["money"] > 0 and r["money"] < rp["money"] and s.money - m0 == r["money"], "%d초: 보조 트럭 돈만 (%d < 의뢰 없으면 %d)" % [away, r["money"], rp["money"]])
+	# 61분·시계를 뒤로 (음수): 실패 (quit, 쌓인 돈 0) 뒤 지금처럼 내 트럭도 꺼 둔 수입
+	for away in [61.0 * 60.0, -30.0]:
+		var s: GameState = mk.call()
+		var r := Trip.apply_offline(s, b, away)
+		var ev := s.take_events()
+		check_eq([s.long_left, s.long_bonus, s.long_job], [0.0, 0, ""], "%d초: 의뢰 실패, 쌓인 돈 잃음" % away)
+		check_eq(ev.filter(func(e): return e["type"] == "long_failed"), [{ "type": "long_failed", "reason": "quit", "lost": 123456, "id": "coast" }], "%d초: 실패 알림 quit" % away)
+		check_eq(ev.filter(func(e): return e["type"] == "long_resumed").size(), 0, "%d초: 이어 감 없음" % away)
+		if away > 0.0:
+			var p := _game(12)
+			p.trucks.append(TruckState.new())
+			p.truck(1).star = 12
+			check_eq(r["money"], Trip.apply_offline(p, b, away)["money"], "61분: 실패 뒤 꺼 둔 수입은 의뢰 없는 것과 같음 (내 트럭 포함)")
+	# 의뢰가 없으면 아무것도 안 함
+	var n := _game(12)
+	check_eq([LongJob.resume(n, b, 60.0), n.take_events().size()], [false, 0], "의뢰 없음: 아무것도 안 함")
 
 
 ## v11 C50 셔플 백: 4번마다 4맵이 한 번씩 (받든 거절하든·놓치든), 같은 맵이 이어서 안 나옴 (사이클 경계 포함), 처음 전화는 4맵 고르게.

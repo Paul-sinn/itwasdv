@@ -194,7 +194,8 @@ func add_event(event: Dictionary) -> void:
 ##   { "type": "rank_up", "chapter": 장, "rank": 처음 오른 순위, "money": 받은 보상 (json 칸이 없으면 0) } (v11 C35. 한 번에 여러 칸 오르면 칸마다)
 ##   { "type": "long_unlocked" } (v7b: 대리점 + 처음 +10 → 장거리·터보 열림. 한 번만. v11 C15: 내 트럭만 = 의뢰 전화가 올 수 있게 됨. v11 C34b: 시골 +10부터 (터보는 그대로 대리점))
 ##   v11 C15 장거리 의뢰 (long_job.gd): { "type": "long_call" } / { "type": "long_call_missed" } /
-##     { "type": "long_done", "bonus": int(배수 몫 번 돈), "pay": int(세금 뗀 내 돈) } / { "type": "long_failed", "reason": "quit"|"leave", "lost": int }
+##     { "type": "long_done", "bonus": int(배수 몫 번 돈), "pay": int(세금 뗀 내 돈) } / { "type": "long_failed", "reason": "quit"|"leave"|"give_up", "lost": int, "id" } /
+##     { "type": "long_resumed", "id": String, "away": float(꺼져 있던 초) } (v11 C59 꺼졌다가 1시간 안에 켜서 의뢰를 이어 감)
 ##   v11 C18 택배 보관함 (box.gd): { "type": "box", "kind", "count"(꺼 둔 동안 여러 개면), "items"(자동 열기면 Box.open 내용) } / { "type": "lost_found", "id" }
 ##   { "type": "contract", "index": int, "hourly": int } (v7b: 기업 계약 체결. Contract.tick)
 ##   v9 주간 방문 (visitor.gd): { "type": "weekly_call", "who": String } (그 주 예고 전화) /

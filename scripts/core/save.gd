@@ -45,8 +45,7 @@
 ##            long_bonus (쌓인 배수 몫), long_jobs (끝낸 의뢰 수). 숫자가 아니면 깨진 저장. −1~every_hours 최대, 0~ring_minutes, 0~hours,
 ##            0 이상으로 자름. 의뢰가 안 열린 저장(대리점 전·내 트럭 +10 아래)은 울림·의뢰·몫 0. 형식 21까지는 처음 값.
 ##            trucks[].route (옛 노선 스위치)는 안 씀: 쓰지 않고 읽을 때 버림 ("auto"). 이번 바퀴 lap_route "long"은 내 트럭이 장거리를 갈 수 있을 때만
-##            (보조 트럭·못 가는 내 트럭은 ""). 끌 때 의뢰 실패(LongJob.fail "quit")는 화면이 저장 전에 부름 → 저장에 의뢰 없음.
-##            끈 표시 없이 꺼진 저장(튕김)은 의뢰가 남은 채로 → v11 C50부터 불러올 때 실패 (형식 34 설명)
+##            (보조 트럭·못 가는 내 트럭은 ""). v11 C59 진행 중 의뢰는 그대로 저장·읽음 (끔·튕김 = 멈춤, 켤 때 LongJob.resume 이 이어 감/실패)
 ##   (형식 23) v11 C18 택배 보관함: boxes [ 종류 ] (들어온 순서), box_tickets·box_calls (0 이상), box_book·box_lost_book [ id ], box_lost (id 또는 ""),
 ##            box_auto, box_first (0~2). 모양이 틀리면 깨진 저장. 모르는 종류·id는 버리고, 상자는 한도까지 (앞에서부터), 겹친 id는 하나로.
 ##            형식 22까지는 처음 값 (첫 상자 0 = 다음 배송 때 첫 상자가 옴)
@@ -55,7 +54,7 @@
 ##   (형식 25) v11 C19 지도: view_map (보는 동네 id, "" = 돈 버는 동네), map_opened (true/false). 틀린 모양이면 깨진 저장, 안 연 동네·모르는 id는 ""
 ##   (형식 34) v11 C50 장거리 의뢰 셔플 백: long_bag [ 맵 id ] (이번 사이클 남은 맵), long_last (마지막 맵), long_offer_hours (울리는 의뢰 운행 시간),
 ##            long_hours (진행 중 운행 시간). 모양이 틀리면 깨진 저장, 모르는 id는 버림, 울리는 시간이 그 맵 후보가 아니면 첫 후보. 형식 33까지는 빈 백·"".
-##            **진행 중 의뢰가 있는 저장 (튕김·옛 저장) = 끈 것 → 실패**: 알림 long_failed (reason "quit", lost = 쌓인 돈), 의뢰 칸 비움 (LongJob.fail과 같음)
+##            진행 중 의뢰는 그대로 읽음 (v11 C50~C58 은 여기서 실패시켰음. v11 C59 부터 켤 때 Trip.apply_offline 이 1시간 안이면 이어 감)
 ##   (형식 33) v11 C49 trucks[].boost_legs (이번 바퀴 구간마다 오버부스트 [0/1, …], Balance.MAX_BOOST_LEGS개까지). 0·1 목록이 아니면 깨진 저장.
 ##            형식 32까지는 boost_lap이 true면 모든 구간 걸림 (그 바퀴는 예전처럼 끝까지), 아니면 없음
 ##   (형식 32) v11 C38 trucks[].top_star (엔진이 닿은 최고 단계, 구간 덤용). 숫자가 아니면 깨진 저장, 지금 단계보다 낮거나 없으면(형식 31까지) 지금 단계, max_star 위는 자름
@@ -829,14 +828,7 @@ static func _v22_from(d: Dictionary, b: Balance, s: GameState) -> String:
 		var hours: Array = Array(b.long_jobs[ids.find(s.long_offer)]["hours"])
 		var oh := floori(d.get("long_offer_hours", 0))
 		s.long_offer_hours = oh if hours.has(oh) else hours[0]
-	if s.long_left > 0.0:   # 진행 중 의뢰가 있는 저장 = 끈 것 (튕김·옛 저장) → 실패 (LongJob.fail "quit"과 같은 알림, save → long_job 고리를 안 만들려고 여기서)
-		s.add_event({ "type": "long_failed", "reason": "quit", "lost": s.long_bonus, "id": s.long_job })
-		s.long_left = 0.0
-		s.long_job = ""
-		s.long_bonus = 0
-		s.long_mult = 1.0
-		s.long_next = -1.0
-	return ""
+	return ""   # v11 C59 진행 중 의뢰는 그대로 읽음 (이어 갈지·실패할지는 켤 때 Trip.apply_offline → LongJob.resume 이 꺼져 있던 시간으로 정함)
 
 
 ## 형식 13 칸 (물류센터 업그레이드) → s. 틀린 모양이면 그 이유 (없으면 "")
