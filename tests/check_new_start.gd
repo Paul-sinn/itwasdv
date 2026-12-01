@@ -2,6 +2,7 @@
 ## ① 물류센터에서 싣는 동안 트럭 위 "짐 싣는 중" 말풍선 + 막대가 켜고 첫 싣기부터 차오름 (흐르는 막대 아님, 값 = 바퀴 시계 ÷ 싣는 초), 큰 화면·작은 창 둘 다
 ## ② 싣는 초 (main._load_seconds) = Trip.phase가 "load"에서 바뀌는 바퀴 시계, 재는 동안 바퀴 시계는 그대로
 ## ③ 첫 배달 안내 "트럭이 첫 배달을 가요…"는 싣는 동안 안 뜨고 (말풍선을 안 가림) 트럭이 출발하면 트럭을 가리킴
+## ④ 작은 창 트럭 앞 엔진 단계 글 ("+1" 등) 없음 (U107 ④를 앞당김, 사용자 2026-12-01 작은 창 화면). 큰 화면 왼쪽 위 "+N"은 그대로
 ## (C62가 오면 새 판 첫 바퀴는 싣기 0초라 ①은 둘째 바퀴부터: 그때는 싣기가 있는 바퀴로 맞춰 봄)
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
@@ -84,6 +85,17 @@ func _run() -> void:
 	_check(not guide_loading and after[0] and after[1] == "parcel" and Rect2(after[2]).is_equal_approx(tr_) and after[3] == tr("GUIDE_PARCEL"),
 			"싣는 동안 안내 %s, 출발 뒤 %s" % [guide_loading, after])
 	_report("③ 첫 배달 안내는 싣는 동안 안 뜨고 출발하면 트럭을 가리킴")
+	var plus := RegEx.create_from_string("^[+][0-9]+$")
+	var labels := func() -> Array: return town.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree() and plus.search(l.text) != null).map(func(l): return l.text)
+	t.star = 1
+	await _frames(3)
+	var big: Array = labels.call()
+	m.screen.enter_small()
+	await _frames(4)
+	var small: Array = labels.call()
+	print("    +1: 큰 화면 '+N' 글 %s / 작은 창 %s" % [big, small])
+	_check(small.is_empty() and not ("star_tag" in town) and big == ["+1"], "작은 창 '+N' %s (기대 없음), 큰 화면 %s (기대 왼쪽 위 '+1' 하나)" % [small, big])
+	_report("④ 작은 창 트럭 앞 엔진 단계 글 없음, 큰 화면 왼쪽 위 '+N'은 그대로")
 	Engine.time_scale = 1.0
 	Save.delete_file(TEST_SAVE)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
