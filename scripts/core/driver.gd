@@ -27,10 +27,17 @@ static func of(state: GameState, i: int):
 ## 경험치를 받는다: 필요량을 넘는 동안 레벨 +1 (남는 경험치는 이어 감), 레벨마다 포인트.
 ## 만렙이면 받은 만큼 평판으로 (만렙이 되는 순간 남은 경험치도). 알림을 쌓는다
 ## v11 C56 i = 보조 트럭 기사면 같은 레벨·포인트 규칙, 알림은 helper_level_up, 만렙 뒤 경험치는 버림 (평판은 내 기사만)
+## v11 C58 보조 트럭 기사는 amount × helper_xp_mult 만 받음 (소수는 그 트럭 driver_xp_carry 에 이어 감. 만렙이면 안 셈)
 static func add_xp(state: GameState, b: Balance, amount: int, i: int = 0) -> void:
 	if amount <= 0:
 		return
 	var w = of(state, i)
+	if i > 0 and w.driver_level < max_level(b):
+		var got: float = amount * b.helper_xp_mult + w.driver_xp_carry
+		amount = floori(got + 1e-9)   # 7.5 + 0.5 같은 딱 떨어지는 합이 7.999…로 1 모자라지 않게
+		w.driver_xp_carry = maxf(0.0, got - amount)
+		if amount <= 0:
+			return
 	if w.driver_level >= max_level(b):
 		if i == 0:
 			state.reputation += amount

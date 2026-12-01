@@ -45,8 +45,7 @@
 ##            long_bonus (쌓인 배수 몫), long_jobs (끝낸 의뢰 수). 숫자가 아니면 깨진 저장. −1~every_hours 최대, 0~ring_minutes, 0~hours,
 ##            0 이상으로 자름. 의뢰가 안 열린 저장(대리점 전·내 트럭 +10 아래)은 울림·의뢰·몫 0. 형식 21까지는 처음 값.
 ##            trucks[].route (옛 노선 스위치)는 안 씀: 쓰지 않고 읽을 때 버림 ("auto"). 이번 바퀴 lap_route "long"은 내 트럭이 장거리를 갈 수 있을 때만
-##            (보조 트럭·못 가는 내 트럭은 ""). 끌 때 의뢰 실패(LongJob.fail "quit")는 화면이 저장 전에 부름 → 저장에 의뢰 없음.
-##            끈 표시 없이 꺼진 저장(튕김)은 의뢰가 남은 채로 → v11 C50부터 불러올 때 실패 (형식 34 설명)
+##            (보조 트럭·못 가는 내 트럭은 ""). v11 C59 진행 중 의뢰는 그대로 저장·읽음 (끔·튕김 = 멈춤, 켤 때 LongJob.resume 이 이어 감/실패)
 ##   (형식 23) v11 C18 택배 보관함: boxes [ 종류 ] (들어온 순서), box_tickets·box_calls (0 이상), box_book·box_lost_book [ id ], box_lost (id 또는 ""),
 ##            box_auto, box_first (0~2). 모양이 틀리면 깨진 저장. 모르는 종류·id는 버리고, 상자는 한도까지 (앞에서부터), 겹친 id는 하나로.
 ##            형식 22까지는 처음 값 (첫 상자 0 = 다음 배송 때 첫 상자가 옴)
@@ -55,7 +54,7 @@
 ##   (형식 25) v11 C19 지도: view_map (보는 동네 id, "" = 돈 버는 동네), map_opened (true/false). 틀린 모양이면 깨진 저장, 안 연 동네·모르는 id는 ""
 ##   (형식 34) v11 C50 장거리 의뢰 셔플 백: long_bag [ 맵 id ] (이번 사이클 남은 맵), long_last (마지막 맵), long_offer_hours (울리는 의뢰 운행 시간),
 ##            long_hours (진행 중 운행 시간). 모양이 틀리면 깨진 저장, 모르는 id는 버림, 울리는 시간이 그 맵 후보가 아니면 첫 후보. 형식 33까지는 빈 백·"".
-##            **진행 중 의뢰가 있는 저장 (튕김·옛 저장) = 끈 것 → 실패**: 알림 long_failed (reason "quit", lost = 쌓인 돈), 의뢰 칸 비움 (LongJob.fail과 같음)
+##            진행 중 의뢰는 그대로 읽음 (v11 C50~C58 은 여기서 실패시켰음. v11 C59 부터 켤 때 Trip.apply_offline 이 1시간 안이면 이어 감)
 ##   (형식 33) v11 C49 trucks[].boost_legs (이번 바퀴 구간마다 오버부스트 [0/1, …], Balance.MAX_BOOST_LEGS개까지). 0·1 목록이 아니면 깨진 저장.
 ##            형식 32까지는 boost_lap이 true면 모든 구간 걸림 (그 바퀴는 예전처럼 끝까지), 아니면 없음
 ##   (형식 32) v11 C38 trucks[].top_star (엔진이 닿은 최고 단계, 구간 덤용). 숫자가 아니면 깨진 저장, 지금 단계보다 낮거나 없으면(형식 31까지) 지금 단계, max_star 위는 자름
@@ -112,7 +111,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 37  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 38  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -134,6 +133,7 @@ const FORMAT_VERSION := 37  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 34: 장거리 의뢰 셔플 백 long_bag·long_last·long_offer_hours·long_hours (v11 C50)
                             ## 36: 옛 보험 insurer_event·insured_day 지움, 보험사 수리 스위치 repair_day (v11 C54)
                             ## 37: 보조 트럭 기사 trucks[1~].driver = { level, xp, points, abilities } (v11 C56, 없으면 Lv1)
+                            ## 38: 보조 기사 경험치 소수 나머지 trucks[1~].driver.carry (v11 C58 helper_xp_mult, 없으면 0)
                             ## 35: 세팅 옵션 연속 배송 chain → 묶음 배송 bundle, 연쇄 배송 chain_again → 연쇄 묶음 bundle_chain (v11 C51, 옛 이름 줄은 RENAMED_OPTIONS로 바꿔 읽음)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
@@ -209,7 +209,8 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 			"stickers": t.stickers.duplicate(true),
 		})
 		if trucks.size() > 1:   # v11 C56 보조 트럭 기사 (트럭 0 = 내 기사는 맨 바깥 칸)
-			trucks[-1]["driver"] = { "level": t.driver_level, "xp": t.driver_xp, "points": t.ability_points, "abilities": t.abilities.duplicate() }
+			trucks[-1]["driver"] = { "level": t.driver_level, "xp": t.driver_xp, "points": t.ability_points, "abilities": t.abilities.duplicate(),
+					"carry": t.driver_xp_carry }
 	var d := {
 		"version": FORMAT_VERSION,
 		"saved_at_utc": Time.get_datetime_string_from_unix_time(saved_at_unix),
@@ -827,14 +828,7 @@ static func _v22_from(d: Dictionary, b: Balance, s: GameState) -> String:
 		var hours: Array = Array(b.long_jobs[ids.find(s.long_offer)]["hours"])
 		var oh := floori(d.get("long_offer_hours", 0))
 		s.long_offer_hours = oh if hours.has(oh) else hours[0]
-	if s.long_left > 0.0:   # 진행 중 의뢰가 있는 저장 = 끈 것 (튕김·옛 저장) → 실패 (LongJob.fail "quit"과 같은 알림, save → long_job 고리를 안 만들려고 여기서)
-		s.add_event({ "type": "long_failed", "reason": "quit", "lost": s.long_bonus, "id": s.long_job })
-		s.long_left = 0.0
-		s.long_job = ""
-		s.long_bonus = 0
-		s.long_mult = 1.0
-		s.long_next = -1.0
-	return ""
+	return ""   # v11 C59 진행 중 의뢰는 그대로 읽음 (이어 갈지·실패할지는 켤 때 Trip.apply_offline → LongJob.resume 이 꺼져 있던 시간으로 정함)
 
 
 ## 형식 13 칸 (물류센터 업그레이드) → s. 틀린 모양이면 그 이유 (없으면 "")
@@ -930,17 +924,18 @@ static func _v14_from(d: Dictionary, s: GameState) -> String:
 	return ""
 
 
-## v11 C56 형식 37 보조 트럭 기사 { level, xp, points, abilities } → t (없는 칸은 Lv1 처음 값). 레벨·경험치는 내 기사처럼 범위로 자름.
+## v11 C56 형식 37 보조 트럭 기사 { level, xp, points, abilities } (+ 형식 38 carry) → t (없는 칸은 Lv1 처음 값). 레벨·경험치는 내 기사처럼 범위로 자름.
 ## 틀린 모양이면 그 이유 (없으면 "")
 static func _helper_driver_from(v, b: Balance, t: TruckState) -> String:
 	if typeof(v) != TYPE_DICTIONARY:
 		return "driver 가 { } 묶음이 아님"
-	for key in ["level", "xp", "points"]:
+	for key in ["level", "xp", "points", "carry"]:
 		if not _is_finite_number(v.get(key, 0)):
 			return "driver.%s 가 숫자가 아님: %s" % [key, v.get(key)]
 	t.driver_level = clampi(floori(v.get("level", 1)), 1, Driver.max_level(b))
 	t.driver_xp = clampi(floori(v.get("xp", 0)), 0, maxi(0, Driver.xp_need(b, t.driver_level) - 1))
 	t.ability_points = clampi(floori(v.get("points", 0)), 0, MAX_WHOLE)
+	t.driver_xp_carry = clampf(float(v.get("carry", 0)), 0.0, 0.999999)
 	var why := _abilities_from(v.get("abilities", {}), b, t)
 	return "driver." + why if why != "" else ""
 

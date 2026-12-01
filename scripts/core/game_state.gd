@@ -122,9 +122,6 @@ var visit_cards: Array = []       ## 명함이 있는 NPC id (얻은 순서, 안
 var visitor_today: String = ""    ## 오늘 와 있는 NPC id ("master" 포함), 없으면 "". 저장 안 함 (Visitor.tick이 채움)
 var visitor_day: int = -1         ## 방문을 처리한 날짜 번호 (현지, 1970-01-01 = 0). 그날 0~24시 동안 와 있음
 var repair_day: int = -1          ## v11 C54 보험사 수리 스위치를 켠 날짜 번호 (visitor_day와 같으면 그날 켜짐, Enhance.repair_on). -1 = 꺼짐
-## shortcut: v11 C54에서 옛 보험을 지웠지만 화면 check·녹화 스크립트가 아직 쓰고 있어서 남김 (계산은 안 읽음, 저장 안 함). U97이 지우면 같이 지움
-var insurer_event: String = ""
-var insured_day: int = -1
 
 # --- 물류센터 (depot.gd) ---
 var warehouse_level: int = 1
@@ -197,11 +194,12 @@ func add_event(event: Dictionary) -> void:
 ##   { "type": "rank_up", "chapter": 장, "rank": 처음 오른 순위, "money": 받은 보상 (json 칸이 없으면 0) } (v11 C35. 한 번에 여러 칸 오르면 칸마다)
 ##   { "type": "long_unlocked" } (v7b: 대리점 + 처음 +10 → 장거리·터보 열림. 한 번만. v11 C15: 내 트럭만 = 의뢰 전화가 올 수 있게 됨. v11 C34b: 시골 +10부터 (터보는 그대로 대리점))
 ##   v11 C15 장거리 의뢰 (long_job.gd): { "type": "long_call" } / { "type": "long_call_missed" } /
-##     { "type": "long_done", "bonus": int(배수 몫 번 돈), "pay": int(세금 뗀 내 돈) } / { "type": "long_failed", "reason": "quit"|"leave", "lost": int }
+##     { "type": "long_done", "bonus": int(배수 몫 번 돈), "pay": int(세금 뗀 내 돈) } / { "type": "long_failed", "reason": "quit"|"leave"|"give_up", "lost": int, "id" } /
+##     { "type": "long_resumed", "id": String, "away": float(꺼져 있던 초) } (v11 C59 꺼졌다가 1시간 안에 켜서 의뢰를 이어 감)
 ##   v11 C18 택배 보관함 (box.gd): { "type": "box", "kind", "count"(꺼 둔 동안 여러 개면), "items"(자동 열기면 Box.open 내용) } / { "type": "lost_found", "id" }
 ##   { "type": "contract", "index": int, "hourly": int } (v7b: 기업 계약 체결. Contract.tick)
 ##   v9 주간 방문 (visitor.gd): { "type": "weekly_call", "who": String } (그 주 예고 전화) /
-##     { "type": "visitor", "who": String, "event": String(보험사 이벤트 id 또는 ""), "gift": int(부품상 선물, 아니면 0), "bonus": String(명장 보너스 또는 "") } /
+##     { "type": "visitor", "who": String, "gift": int(부품상 선물, 아니면 0), "bonus": String(명장 보너스 또는 "") } /
 ##     { "type": "visit_missed", "who": String, "reason": "no_call" | "no_show" } / { "type": "card", "who": String } (명함)
 ##   { "type": "achievement", "id": String, "wrap": String(보상 랩핑 id 또는 "") } (v8a: Achievement.check)
 func take_events() -> Array:

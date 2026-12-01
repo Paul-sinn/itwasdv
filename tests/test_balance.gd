@@ -40,7 +40,8 @@ func test_real_file_shape() -> void:
 	keys.sort()
 	check_eq(keys, ["abilities", "achievements", "box", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "long_job", "master", "minigame", "offline", "quests", "routes", "rush", "setting", "special",
 			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements, v11 C7: minigame, v11 C15: long_job, v11 C18: box)")
-	check_eq(d["version"], "0.65", "version (v11 C54 보험사 수리)")
+	check_eq(d["version"], "0.68", "version (v11 C59 장거리 의뢰 유예 1시간)")
+	check_eq(d["driver"]["helper_xp_mult"], 0.5, "v11 C58 보조 기사 경험치 = 내 기사의 50%")
 	check_eq(d["trip"]["power_on_unload"], 1.0, "v11 C44 싣기·정차 × (처음 출력 ÷ 출력)")
 	check_eq(d["trip"]["unload_zero_at"], 0.8, "v11 C14 상하차 합 80%면 0초")
 	check_eq(d["setting"]["parts"]["side_step"]["weights"], { "unload_speed": 20.0 }, "v11 C14 사이드 스텝 상하차 가중치 20")
@@ -273,6 +274,7 @@ func test_v5_bad_values_are_reported() -> void:
 	var d := real_balance_dict()
 	d["driver"]["max_level"] = 1
 	d["driver"]["exponent"] = -1
+	d["driver"]["helper_xp_mult"] = -0.5
 	d["driver"]["star_milestones"] = [10, 10]
 	d["depot"]["warehouse_hours"] = [4, 3, 8, 12]
 	d["depot"]["night_rates"] = [0.5, 1.5, 0.7, 0.8]
@@ -288,7 +290,7 @@ func test_v5_bad_values_are_reported() -> void:
 	d["quests"][grade_q]["target"] = 5      # 세팅 등급 5는 없음
 	d["quests"][part_q]["part"] = "wing"
 	var b: Balance = Balance.from_dict(d)
-	for part in ["driver.max_level = 1", "driver.exponent = -1", "driver.star_milestones[1] = 10 (앞 값 10보다 커야 함)",
+	for part in ["driver.max_level = 1", "driver.exponent = -1", "driver.helper_xp_mult = -0.5", "driver.star_milestones[1] = 10 (앞 값 10보다 커야 함)",
 			"depot.warehouse_hours[1] = 3", "depot.night_rates[1] = 1.5", "depot.night_prices 길이가 2개",
 			"depot.warehouse_max_level_solo = 5", "offline.ignore_under_seconds = -1",
 			"quests[1].id = first_parcel", "quests[2].kind = dance", "quests[3].target = 0", "quests[4].money = -5",

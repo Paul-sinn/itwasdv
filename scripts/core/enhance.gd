@@ -56,11 +56,6 @@ static func chances_for(b: Balance, state: GameState, i: int) -> Dictionary:
 	return _rolled(b, state, i)
 
 
-## shortcut: v11 C54에서 옛 보험료를 지웠지만 화면(main·town·next_line)과 check가 아직 더해서 늘 0으로 남김. U97이 화면에서 지우면 같이 지움
-static func insure_fee(_state: GameState, _b: Balance, _i: int) -> int:
-	return 0
-
-
 ## v11 C54 보험사 수리 스위치가 지금 켜져 있나: 보험사가 와 있는 날(Visitor.today == "insurer")이고 그날 켰음 (state.repair_day == 그날).
 ## 기본 꺼짐. 켠 상태는 그날 동안 (저장됨, 다음 보험사 날은 다시 꺼짐)
 static func repair_on(state: GameState) -> bool:

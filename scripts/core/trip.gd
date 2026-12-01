@@ -67,6 +67,7 @@ const Weekly = preload("res://scripts/core/weekly.gd")
 
 const Balance = preload("res://scripts/core/balance.gd")
 const Box = preload("res://scripts/core/box.gd")   # trip ↔ box 고리 (trip ↔ company처럼)
+const LongJob = preload("res://scripts/core/long_job.gd")   # v11 C59 trip ↔ long_job 고리 (위와 같음)
 const Depot = preload("res://scripts/core/depot.gd")
 const Driver = preload("res://scripts/core/driver.gd")
 const Economy = preload("res://scripts/core/economy.gd")
@@ -479,8 +480,11 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 ##   기업 계약 (v7b) = floor(Contract.hourly × 시간 × 야간팀 비율) = "contract" (번 돈). 세금을 떼고 money에, 뗀 세금은 tax에 (Contract.offline)
 ##   주간 배송 목표에 배송 합을 더함 (Weekly.add_parcels. 주가 바뀐 뒤 켰으면 Master.tick을 먼저 불러 새 주에)
 ##   노선은 트럭마다 지금 장의 주 노선 (v11 C15: 장거리 의뢰는 꺼 둔 동안 안 흐름. 이번 바퀴가 장거리여도)
+##   v11 C59 맨 앞에서 LongJob.resume: 진행 중 의뢰가 있고 꺼져 있던 초가 0 ~ 유예 (1시간) 면 이어 감 + 내 트럭 (트럭 0) 몫은 0 (보조 트럭·계약은 그대로),
+##     넘거나 음수면 의뢰 실패 ("quit") 뒤 지금처럼 모든 트럭
 ## 트럭의 바퀴 진행(lap_clock·이번 바퀴 노선)은 그대로 둔다.
 static func apply_offline(state: GameState, b: Balance, seconds_away: float) -> Dictionary:
+	var paused := LongJob.resume(state, b, seconds_away)   # v11 C59 멈춘 의뢰: 1시간 안이면 이어 감 (내 트럭 꺼 둔 수입 없음), 넘거나 시계가 거꾸로면 실패
 	if seconds_away < b.offline_ignore_under_seconds:
 		return { "money": 0, "staff": 0, "tax": 0, "parcels": 0, "spares": 0, "hours": 0.0, "xp": 0, "full": false, "ignored": true,
 				"contract": 0, "debt_paid": 0 }
@@ -494,6 +498,8 @@ static func apply_offline(state: GameState, b: Balance, seconds_away: float) -> 
 	var xp := 0
 	var debt_paid := 0
 	for i in state.trucks.size():
+		if i == 0 and paused:   # 멈춘 의뢰 중 내 트럭: 꺼 둔 동안 배송·돈·스페어·경험치 없음
+			continue
 		var v: Array = _as_route(state, i, "", func(): return [hourly_income(b, state, i),
 				cargo(b, state, i) * Economy.SECONDS_PER_HOUR / avg_lap_seconds(b, state, i), _xp_per_parcel(b, state, i)])
 		var gross := floori(v[0] * hours * rate)

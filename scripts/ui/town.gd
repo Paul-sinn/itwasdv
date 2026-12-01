@@ -459,13 +459,12 @@ var bundles_shown: Array = []   ## v11 U95 묶음 "+$N ×2" [트럭, 이어진 �
 var bundle_mult := 2.0       ## v11 U95 묶음 배수 (main: Balance.bundle_mult)
 var spares_shown := 0        ## 지금까지 띄운 "스페어 엔진 +1" 수 (확인용)
 var boosts_shown := 0        ## 지금까지 띄운 "오버부스트!" 수 (확인용)
-var dice_shown: Array = []   ## v11 U93 굴린 주사위 [트럭, 걸림, 구간, 보였나] (확인용)
-var dice_texts := 0          ## U93 주사위가 떨어질 때 띄운 "오버부스트!" 수 (확인용)
-var _dice: Dice              ## U93 주사위 그림 (작은 창·운전 화면, 보이는 트럭 오른쪽 위)
+var dice_shown: Array = []   ## v11 U93·U101 굴린 터보 게이지 [트럭, 걸림, 구간, 보였나] (확인용. 이름은 U93 주사위 그대로)
+var dice_texts := 0          ## U93·U101 결과가 날 때 띄운 "오버부스트!" 수 (확인용)
+var _dice: TurboGauge        ## U101 터보 게이지 그림 (작은 창·운전 화면, 보이는 트럭 오른쪽 위. U93 주사위 자리)
 var _dice_ms := -1           ## 굴리기 시작한 벽시계 (Time.get_ticks_msec), −1 = 없음
 var _dice_which := 0
 var _dice_hit := false
-var _dice_rest := 1          ## 안 걸렸을 때 떨어질 면 (1~5, 그림만)
 var _dice_landed := false
 var _dice_text := false      ## 걸린 구간 "오버부스트!" 글을 떨어질 때 띄울 것 (show_boost가 구르는 중에 옴)
 var tips_shown: Array[String] = []   ## 지금까지 띄운 "팁! +금액" 글자 (확인용)
@@ -548,6 +547,10 @@ var _sign_label: Label    ## v11 U3 사이 구간 초록 표지판 위 다음 �
 var _banner: Label        ## v11 U4 표지판이 트럭을 지난 뒤 위쪽 가운데 다음 마을 이름 (글자 층, 작은 창에서도)
 var _banner_left := 0.0   ## 그 글자가 떠 있을 남은 진짜 초
 var _quest_label: Label   ## "다음 할 일: 배송 20건 3/20" (v11 U88 오른쪽 위 전화 아이콘 아래, 어두운 받침)
+var helper_label: Label   ## v11 U102 큰 운전 화면 왼쪽 위 판 맨 아래 "3호차까지 $M 남음 · 약 N시간 뒤" (다음 보조 트럭 값의 절반 이상 모였을 때. set_helper_hint)
+var office_dot: Panel     ## v11 U102 순위 "N위" 옆 점: 보조 트럭을 살 수 있음·보조 기사 포인트가 남음 (사무실에 가 보라는 표시. 작은 창에서도 점만)
+var _helper_on := false
+var _office_dot_on := false
 var _long_label: Label    ## U25 "해안도로 의뢰 1:02:05 남음 · 보너스 +N원" (의뢰 중일 때. set_long_job. 왼쪽 위 보너스 줄 아래. U26 지역 이름). U94 "해안도로 의뢰 · 쌓인 돈 $N · 1:02:05 남음"
 var give_up_button: Button   ## v11 U94 그 줄 오른쪽 [포기] (판 위 작은 버튼, 판이 접히면 숨김) → give_up_pressed
 var _rush_left: Label     ## "급송 N건 남음" (받은 급송이 남아 있을 때)
@@ -601,6 +604,11 @@ func _ready() -> void:
 	_hud.add_child(point_dot)
 	_rank_label = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_RANK)
 	_hud.add_child(_rank_label)
+	office_dot = Panel.new()   # v11 U102 레벨 옆 점과 같은 점
+	office_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	office_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	office_dot.add_theme_stylebox_override("panel", _dot_style)
+	_hud.add_child(office_dot)
 	_rush_left = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_RUSH_LEFT)
 	_hud.add_child(_rush_left)
 	_mult_label = make_label(Feel.HUD_MULT_FONT_SIZE, Feel.COLOR_STAR)
@@ -629,7 +637,9 @@ func _ready() -> void:
 	add_child(_quest_label)
 	_long_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_LONG)
 	add_child(_long_label)
-	_dice = Dice.new()   # U93
+	helper_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_STAR)   # v11 U102 의뢰 줄 아래
+	add_child(helper_label)
+	_dice = TurboGauge.new()   # U101 (U93 주사위 자리)
 	_dice.visible = false
 	_dice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dice)
@@ -774,7 +784,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	plate.bg_color = Feel.COLOR_HUD_PLATE
 	plate.set_corner_radius_all(int(roundf(Feel.HUD_PLATE_PAD * text_scale)))
 	hud_plate.add_theme_stylebox_override("panel", plate)
-	for l in [_quest_label, _long_label, _fuel_label, _buff_label]:
+	for l in [_quest_label, _long_label, _fuel_label, _buff_label, helper_label]:
 		_set_font(l, Feel.QUEST_FONT_SIZE)
 	_set_font(_hourly_label, Feel.HUD_HOURLY_FONT_SIZE)   # v11 U83
 	_set_font(_mult_label, Feel.HUD_MULT_FONT_SIZE)
@@ -805,6 +815,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	hold_bar.custom_minimum_size.y = maxf(1.0, roundf(Feel.HOLD_BAR_HEIGHT * text_scale))
 	var d := Feel.POINT_DOT_SIZE * text_scale
 	point_dot.custom_minimum_size = Vector2(d, d)
+	office_dot.custom_minimum_size = Vector2(d, d)
 	_dot_style.set_corner_radius_all(int(ceilf(d / 2.0)))
 	_apply_visibility()
 
@@ -864,6 +875,7 @@ func _apply_visibility() -> void:
 	_star_label.visible = not small
 	_level_label.visible = not small and not pill
 	point_dot.visible = _dot_on and not small
+	office_dot.visible = _office_dot_on and view != "shop"   # U102 작은 창에서도 (점만)
 	_rank_label.visible = _rank_on and not small and not pill
 	_rush_left.visible = _rush_left_on and not small
 	_fold_mult.visible = pill
@@ -877,6 +889,7 @@ func _apply_visibility() -> void:
 	_buff_label.visible = _buff_on and lines
 	_quest_label.visible = drive
 	_long_label.visible = _long_on and lines
+	helper_label.visible = _helper_on and lines   # U102 큰 운전 화면 펼친 판에만
 	give_up_button.visible = _long_label.visible and not is_folded()   # U94 접힌 판 (흐려지는 중 포함)에서는 못 누름
 	next_line.visible = false   # v11 U83 판에서 뺌 (사용자: "다음 강화 빼고 시간당 수익"). 줄 값(kind)은 안내가 "강화 가능"을 알려고 씀
 	_hook_top.visible = _hook_left > 0.0 and (small or drive)   # U40
@@ -1122,7 +1135,7 @@ func _fold_step() -> void:
 	var snap: bool = view != "drive" or Prefs.get_value("ui/reduce_motion")
 	_fold_k = want if snap else move_toward(_fold_k, want, dt / Feel.HUD_FOLD_SECONDS)
 	_apply_visibility()
-	for c: CanvasItem in [_mult_label, _hourly_label, next_line, _fuel_label, _buff_label, _long_label, give_up_button]:
+	for c: CanvasItem in [_mult_label, _hourly_label, next_line, _fuel_label, _buff_label, _long_label, give_up_button, helper_label]:
 		c.modulate.a = _lines_alpha()
 	_fold_mult.modulate.a = _fold_k
 
@@ -1377,6 +1390,24 @@ func set_long_job(on: bool, left: float, bonus: int, place := "") -> void:
 	_apply_visibility()
 
 
+## v11 U102 왼쪽 위 판 맨 아래 보조 트럭 줄 ("" = 숨김. main.gd가 매 프레임)
+func set_helper_hint(text: String) -> void:
+	if (text != "") == _helper_on and helper_label.text == text:
+		return
+	_helper_on = text != ""
+	helper_label.text = text
+	helper_label.reset_size()
+	_apply_visibility()
+	_place_buff()
+
+
+## v11 U102 순위 옆 점 (보조 트럭을 살 수 있음·보조 기사 포인트가 남음 = 사무실에 가 보라는 표시)
+func set_office_dot(on: bool) -> void:
+	if on != _office_dot_on:
+		_office_dot_on = on
+		_apply_visibility()
+
+
 ## 레벨 옆 점 (찍을 능력치 포인트가 남았으면 켬. 물류센터에 가 보라는 표시)
 func set_point_dot(on: bool) -> void:
 	_dot_on = on
@@ -1439,7 +1470,7 @@ func _place_plate() -> void:
 		return
 	var row := Rect2(_hud.global_position, _hud.get_combined_minimum_size())   # 숨긴 글만큼 줄어든 첫 줄 (상자 크기는 안 줄어서)
 	var r := row
-	for c: Control in [_mult_label, _hourly_label, _speed_label, next_line, _fuel_label, _buff_label, _long_label, give_up_button]:
+	for c: Control in [_mult_label, _hourly_label, _speed_label, next_line, _fuel_label, _buff_label, _long_label, give_up_button, helper_label]:
 		if c.visible:
 			r = r.merge(c.get_global_rect())
 	r.size = r.size.lerp(row.size, _fold_k)
@@ -1631,6 +1662,7 @@ func _place_hook() -> void:
 func _place_buff() -> void:
 	_buff_label.position = _fuel_label.position + Vector2(0, _fuel_label.get_combined_minimum_size().y if _fuel_on else 0.0)
 	_long_label.position = _buff_label.position + Vector2(0, _buff_label.get_combined_minimum_size().y if _buff_on else 0.0)
+	helper_label.position = _long_label.position + Vector2(0, _long_label.get_combined_minimum_size().y if _long_on else 0.0)   # U102
 	_place_give_up()
 
 
@@ -1804,7 +1836,7 @@ func _float_fuel(text: String) -> void:
 			_bubble_pos(true).y - Feel.FUEL_TEXT_GAP * text_scale)
 
 
-## 오버부스트가 걸린 바퀴 출발: 그 트럭(which) 위에 "오버부스트!". v11 U93 그 트럭 주사위가 구르는 중이면 떨어질 때 띄움
+## 오버부스트가 걸린 바퀴 출발: 그 트럭(which) 위에 "오버부스트!". v11 U93·U101 그 트럭 게이지 바늘이 올라가는 중이면 결과가 날 때 띄움
 func show_boost(which := 0) -> void:
 	boosts_shown += 1
 	if not _shows(which):
@@ -1815,8 +1847,8 @@ func show_boost(which := 0) -> void:
 	_float_text(tr("TOWN_BOOST"), Feel.BOOST_FONT_SIZE, Feel.COLOR_FLAME, Feel.BOOST_RISE, Feel.BOOST_DURATION_TEXT, 0.0, INF, true)   # 사용자 rec93: 꽃·집 배경에 묻힘 → 알림처럼 어두운 판
 
 
-## v11 U93 트럭 which의 새 구간 leg 주사위 (main._watch_leg, hit = Trip.leg_boosted). 보이는 트럭이면 오른쪽 위에서 굴림 (앞 주사위는 바로 바꿈),
-## 안 보이면 기록만. 움직임 줄이기면 구르지 않고 바로 떨어진 면
+## v11 U93·U101 트럭 which의 새 구간 leg 터보 게이지 (main._watch_leg, hit = Trip.leg_boosted). 보이는 트럭이면 오른쪽 위에서 바늘이 올라감
+## (앞 게이지는 바로 바꿈), 안 보이면 기록만. 움직임 줄이기면 바로 결과
 func roll_dice(which: int, hit: bool, leg := 0) -> void:
 	var shown := _shows(which)
 	dice_shown.append([which, hit, leg, shown])
@@ -1824,7 +1856,6 @@ func roll_dice(which: int, hit: bool, leg := 0) -> void:
 		return
 	_dice_which = which
 	_dice_hit = hit
-	_dice_rest = 1 + randi() % 5
 	_dice_text = false
 	_dice_landed = false
 	_dice_ms = Time.get_ticks_msec()
@@ -1832,7 +1863,7 @@ func roll_dice(which: int, hit: bool, leg := 0) -> void:
 	_dice_step()
 
 
-## 주사위가 구르는 중인가 (그 트럭 오버부스트 불꽃·배수 반짝임을 안 보임: 결과는 떨어질 때)
+## 게이지 바늘이 올라가는 중인가 (그 트럭 오버부스트 불꽃·배수 반짝임을 안 보임: 결과는 그 뒤)
 func dice_hides(which: int) -> bool:
 	return _dice_ms >= 0 and not _dice_landed and which == _dice_which
 
@@ -1841,7 +1872,8 @@ func _dice_roll_seconds() -> float:
 	return 0.0 if Prefs.get_value("ui/reduce_motion") else Feel.DICE_ROLL_SECONDS
 
 
-## U93 매 프레임: 구르기 (면 바뀜·두 번 튐) → 떨어짐 (걸림 = 6·불꽃 색 + 미뤄 둔 "오버부스트!") → 또렷이 → 흐려짐 → 숨김. 다른 화면으로 가면 숨김
+## U101 매 프레임: 바늘이 빨간 칸 앞까지 휙 올라가며 떨림 → 결과 (걸림 = 빨간 칸 끝까지 치고 불꽃 색 + 미뤄 둔 "오버부스트!" / 안 걸림 = 조용히 내려감)
+## → 흐려짐 → 숨김. 다른 화면으로 가면 숨김
 func _dice_step() -> void:
 	if _dice_ms < 0:
 		return
@@ -1849,7 +1881,6 @@ func _dice_step() -> void:
 	var roll := _dice_roll_seconds()
 	if t >= roll and not _dice_landed:
 		_dice_landed = true
-		_dice.face = 6 if _dice_hit else _dice_rest
 		_dice.hit = _dice_hit
 		if _dice_text and _shows(_dice_which):
 			_float_text(tr("TOWN_BOOST"), Feel.BOOST_FONT_SIZE, Feel.COLOR_FLAME, Feel.BOOST_RISE, Feel.BOOST_DURATION_TEXT, 0.0, INF, true)
@@ -1857,51 +1888,67 @@ func _dice_step() -> void:
 		_dice_text = false
 	if t >= roll + Feel.DICE_HOLD_SECONDS + Feel.DICE_FADE_SECONDS or not _shows(_dice_which):
 		_dice_ms = -1
-		_dice_landed = true   # 화면을 바꿔 숨긴 주사위도 불꽃은 다시 보임
+		_dice_landed = true   # 화면을 바꿔 숨긴 게이지도 불꽃은 다시 보임
 		_dice_text = false
 		_dice.visible = false
 		return
-	var hop := 0.0
-	if not _dice_landed:
-		_dice.face = Feel.DICE_FACES[int(t / Feel.DICE_FACE_SECONDS) % Feel.DICE_FACES.size()]
+	if not _dice_landed:   # 휙 올라가며 (앞은 빠르게) 빨간 칸 앞에서 떨림
 		var f := t / roll
-		hop = Feel.DICE_HOP * (1.0 - f) * absf(sin(f * TAU))   # 두 번 튀며 줄어듦
+		_dice.value = Feel.TURBO_SWEEP * (1.0 - pow(1.0 - f, 3.0)) + Feel.TURBO_SHAKE * f * sin(t * 70.0)
+	elif roll <= 0.0:   # 움직임 줄이기: 결과만
+		_dice.value = 1.0 if _dice_hit else 0.0
+	elif _dice_hit:
+		_dice.value = lerpf(Feel.TURBO_SWEEP, 1.0, clampf((t - roll) / Feel.TURBO_HIT_SECONDS, 0.0, 1.0))
+	else:
+		_dice.value = Feel.TURBO_SWEEP * (1.0 - clampf((t - roll) / Feel.DICE_HOLD_SECONDS, 0.0, 1.0))
 	var px := float(zoom)
 	var body := _truck_rect()
-	var n := float(Feel.DICE_PX)
-	var at := to_view(Vector2(body.end.x, body.position.y) + Feel.DICE_OFFSET - Vector2(0.0, n + roundf(hop)))
+	var gs := TurboGauge.size_px()
+	var at := to_view(Vector2(body.end.x, body.position.y) + Feel.TURBO_OFFSET - Vector2(0.0, gs.y))
 	var box := area()
 	_dice.px = px
-	_dice.size = Vector2(n, n) * px
+	_dice.size = gs * px
 	_dice.position = Vector2(clampf(at.x, box.position.x, box.end.x - _dice.size.x), clampf(at.y, box.position.y, box.end.y - _dice.size.y)).round()
 	_dice.modulate.a = 1.0 - clampf((t - roll - Feel.DICE_HOLD_SECONDS) / Feel.DICE_FADE_SECONDS, 0.0, 1.0)
 	_dice.visible = true
 	_dice.queue_redraw()
 
 
-## U93 주사위 그림: 캔버스 칸 (px) 네모만 (DICE_PX = 18). 모서리 한 칸을 비운 1칸 테두리, 몸 (걸림 = 불꽃 색) + 오른쪽·아래 안쪽 한 줄 그늘,
-## 눈 2×2칸 (자리 4·8·12 = 몸 가운데 9를 두고 맞섬)
-class Dice extends Control:
-	const PIPS := {
-		1: [Vector2i(8, 8)],
-		2: [Vector2i(4, 4), Vector2i(12, 12)],
-		3: [Vector2i(4, 4), Vector2i(8, 8), Vector2i(12, 12)],
-		4: [Vector2i(4, 4), Vector2i(12, 4), Vector2i(4, 12), Vector2i(12, 12)],
-		5: [Vector2i(4, 4), Vector2i(12, 4), Vector2i(8, 8), Vector2i(4, 12), Vector2i(12, 12)],
-		6: [Vector2i(4, 4), Vector2i(4, 8), Vector2i(4, 12), Vector2i(12, 4), Vector2i(12, 8), Vector2i(12, 12)],
-	}
-	var face := 1
+## v11 U101 터보 게이지 그림 (캔버스 칸 px 배수): 반원 계기판 = 밝은 테·어두운 판 (정비소 계기판과 같은 색 COLOR_GAUGE_*), 오른쪽 끝 빨간 칸
+## (TURBO_RED_FROM부터, 걸리면 불꽃 색), 눈금 세 개, 바늘 (value 0 = 왼쪽 → 1 = 오른쪽 끝)
+class TurboGauge extends Control:
+	var value := 0.0
 	var hit := false
 	var px := 1.0
 
+	## 캔버스 칸 크기 (폭 TURBO_GAUGE_PX, 높이 = 반지름 + 2)
+	static func size_px() -> Vector2:
+		var w := float(Feel.TURBO_GAUGE_PX)
+		return Vector2(w, w / 2.0 + 2.0)
+
 	func _draw() -> void:
-		var n := float(Feel.DICE_PX)
-		draw_rect(Rect2(Vector2(px, 0.0), Vector2((n - 2.0) * px, n * px)), Feel.COLOR_DICE_EDGE)
-		draw_rect(Rect2(Vector2(0.0, px), Vector2(n * px, (n - 2.0) * px)), Feel.COLOR_DICE_EDGE)
-		draw_rect(Rect2(Vector2(px, px), Vector2((n - 2.0) * px, (n - 2.0) * px)), Feel.COLOR_DICE_HIT_SHADE if hit else Feel.COLOR_DICE_SHADE)
-		draw_rect(Rect2(Vector2(px, px), Vector2((n - 3.0) * px, (n - 3.0) * px)), Feel.COLOR_DICE_HIT if hit else Feel.COLOR_DICE)
-		for p: Vector2i in PIPS[face]:
-			draw_rect(Rect2(Vector2(p) * px, Vector2(2.0 * px, 2.0 * px)), Feel.COLOR_DICE_EDGE)
+		var w := float(Feel.TURBO_GAUGE_PX)
+		var c := Vector2(w / 2.0, w / 2.0 + 1.0) * px   # 반원 가운데 (아래쪽 가운데)
+		var r := (w / 2.0 - 1.0) * px
+		draw_colored_polygon(_fan(c, r + px, 0.0, 1.0), Feel.COLOR_GAUGE_ART_EDGE)
+		draw_colored_polygon(_fan(c, r, 0.0, 1.0), Feel.COLOR_GAUGE_ART_SHINE)
+		draw_colored_polygon(_fan(c, r - px, 0.0, 1.0), Feel.COLOR_GAUGE_FACE)
+		draw_colored_polygon(_fan(c, r - px, Feel.TURBO_RED_FROM, 1.0), Feel.COLOR_TURBO_HIT if hit else Feel.COLOR_GAUGE_RED)
+		draw_colored_polygon(_fan(c, r - 3.0 * px, 0.0, 1.0), Feel.COLOR_GAUGE_FACE)   # 빨간 칸은 테 쪽 띠만
+		for k in [0.25, 0.5, 0.75]:   # 눈금
+			var d := Vector2.from_angle(PI + PI * k)
+			draw_line(c + d * (r - 3.0 * px), c + d * (r - px), Feel.COLOR_GAUGE_TICK, px)
+		var v := Vector2.from_angle(PI + PI * clampf(value, 0.0, 1.0))
+		draw_line(c, c + v * (r - 1.5 * px), Feel.COLOR_GAUGE_NEEDLE, maxf(1.0, px))
+		draw_rect(Rect2(c - Vector2(px, px), Vector2(px, px) * 2.0), Feel.COLOR_GAUGE_ART_SHINE)   # 축
+
+	## 가운데 c, 반지름 r 부채꼴 (바늘 값 a → b, 위쪽 반원)
+	static func _fan(c: Vector2, r: float, a: float, b: float) -> PackedVector2Array:
+		var pts := PackedVector2Array([c])
+		var n := 16
+		for i in n + 1:
+			pts.append(c + Vector2.from_angle(PI + PI * lerpf(a, b, float(i) / n)) * r)
+		return pts
 
 
 ## 보이는 트럭 위쪽에서 글자가 떠올랐다가 사라짐 (캔버스 밖으로는 안 나감). hold초는 또렷이 있다가 흐려짐 (U14),

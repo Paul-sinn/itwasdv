@@ -134,6 +134,7 @@ const GARAGE_SHOW := 2.0      ## --garage [강화]를 누르기 전 보여 주�
 const GARAGE_RESULT := 1.5    ## 성공 뒤 새 단계 글자를 보여 주는 초
 const GARAGE_VILLAGE := 0.5   ## big: [뒤로] 마을에 머무는 초 (그다음 [뒤로] 운전 화면)
 const GARAGE_DESTROY_SPARES := 10   ## --garage=destroy: 시작 스페어 수
+const GARAGE_HELP := 2.5      ## v11 U99 --garage=help: [?] 창을 띄워 두는 초
 const GARAGE_NPC := 2.0       ## v11 U97 --garage=insured: 처음 보험사 대화 창을 띄워 두는 초
 const MINI_START := 0.5       ## --minigame: 녹화 시작 뒤 여는 버튼을 누르는 초
 const MINI_PAUSE := 0.4       ## 창이 뜨고 풀기 시작할 때까지 (복권: 편지봉투 → [복권 긁기] 사이도)
@@ -170,6 +171,7 @@ const GUIDE_TALK := 0.8          ## 정비소 대화 한 줄을 보여 주는 �
 const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
 const LEAVE_BEFORE := 1.5        ## --leave: 짐 싣기가 끝나기 이 초 전부터
+const LONGUI_QUIT_STEPS := [[0.3, "ring"], [1.0, "open"], [4.5, "accept"], [6.5, "quitwarn"], [10.0, "cancel"], [10.5, "resumed"]]   ## --longui=quit (v11 U100)
 const LONGUI_STEPS := [[0.3, "ring"], [1.0, "open"], [4.5, "accept"], [8.5, "giveup"], [10.5, "answer"], [12.0, "done"]]   ## --longui
 const DICE_BEFORE := 2.0         ## --dice: 구간 경계 이 게임 초 전부터
 const RURAL_STEPS := [[0.3, "weak"], [1.5, "office"], [4.0, "depot"], [6.0, "drive"], [6.5, "max"], [9.5, "close"], [10.0, "long"], [10.5, "weak"], [11.0, "found"], [13.0, "yes"], [14.5, "drive"]]   ## --rural
@@ -178,6 +180,9 @@ const RUNNER_AGAIN := 0.5        ## --runners: 다 지나간 뒤 다음 사람�
 ##   → 3호차 창 → Esc → 2호차 기사 경험치 (조용한 레벨업 알림). 누르기는 진짜 입력 (_tap_held), 준비만 함수로
 const HDRIVER_STEPS := [[2.0, "city"], [3.5, "open", 0], [5.0, "add", "nego"], [5.6, "add", "nego"], [6.2, "add", "unload"], [7.0, "reset"], [7.5, "reset"],
 		[8.5, "close"], [9.0, "open", 1], [10.5, "esc"], [11.0, "xp"]]
+## --helperhint (v11 U102): 대리점, 돈 = 다음 보조 트럭 값 60% (판 맨 아래 "2호차까지 $M 남음") → HHINT_STEPS: "ready" 돈 = 값 (알림·순위 옆 점) →
+##   "village" 마을 (사무실 건물 점) → "drive" 운전 화면
+const HHINT_STEPS := [[3.0, "ready"], [6.5, "village"], [9.5, "drive"]]
 const HDRIVER_LEVELS := 6        ## --helperdriver: 2호차 기사를 Lv.1에서 이만큼 올려 시작 (포인트가 생기게)
 const TUNNEL_SWITCH_AT := 1.0   ## --tunnel_switch: 보는 동네를 주택가로 바꾸는 초
 const TUNNEL_CRUISE := 80.0     ## --tunnel_switch: 땅 칸/초 (흐름 3배쯤)
@@ -258,6 +263,7 @@ var garage := false  ## U13: 정비소 [강화] 성공 → 운전 화면 배수 
 var garage_destroy := false   ## U33 --garage=destroy: 퍼짐
 var garage_fail := false      ## v11 U50 --garage=fail: 실패(유지) 씨앗 (계기판 바늘이 떨어짐)
 var garage_insured := false   ## v11 U70·U97 --garage=insured: 오늘 보험사 + 녹화 중 수리 스위치를 켬 + 퍼질 씨앗 → 수리 (방패)
+var garage_help := false      ## v11 U99 --garage=help: [강화] 전에 정비소 [?] 창 GARAGE_HELP초
 var garage_short := false     ## v11 U97 --garage=repair_short: 오늘 보험사 + 스위치 켬 + 돈 = 강화 비용뿐 → 빨간 줄 → 평소 퍼짐
 var garage_premium := false   ## v11 U70 --garage=premium: 고급 스페어 1개 (쓰기 켬)·보통 스페어 0 + 퍼짐 씨앗 → +17
 var minigame := ""   ## U18: "" / "load" / "route" / "scratch"
@@ -286,6 +292,7 @@ var persona := false ## U21: F7 페르소나로 시작 창
 var box := false     ## U27: 택배 보관함 창·여는 연출
 var map := false     ## U28: 지도 창 → 시골 다시 가 보기
 var helper := false  ## U36: 2호차
+var helper_hint := false     ## v11 U102 --helperhint
 var helper_driver := false   ## v11 U98 --helperdriver: 보조 트럭 기사 작은 창
 var view_helper := false   ## v11 U81 --view=1: 2호차 (+0, 짐 싣기를 마치고 달리는 중)를 봄 (위쪽 탈것 고르기와 같은 _pick_vehicle)
 var proto := 0       ## U37: 프로토타입 부품 수
@@ -346,6 +353,9 @@ func _initialize() -> void:
 		elif a == "--garage=destroy":
 			garage = true
 			garage_destroy = true
+		elif a == "--garage=help":   # v11 U99
+			garage = true
+			garage_help = true
 		elif a == "--garage=fail":
 			garage = true
 			garage_fail = true
@@ -367,8 +377,8 @@ func _initialize() -> void:
 			radio = true
 		elif a == "--rural":
 			rural = true
-		elif a == "--longui" or a == "--longui=fail":
-			longui = "fail" if a.ends_with("=fail") else "ok"
+		elif a == "--longui" or a == "--longui=fail" or a == "--longui=quit":   # v11 U100 quit = 끌 때 경고 창 + 다시 켰을 때 알림
+			longui = "fail" if a.ends_with("=fail") else ("quit" if a.ends_with("=quit") else "ok")
 		elif a.begins_with("--dice="):
 			dice = a.trim_prefix("--dice=")
 		elif a == "--bundle":
@@ -413,6 +423,8 @@ func _initialize() -> void:
 			helper = true
 		elif a == "--helperdriver":   # v11 U98
 			helper_driver = true
+		elif a == "--helperhint":   # v11 U102
+			helper_hint = true
 		elif a == "--view=1":   # v11 U81 (--helper와 같이)
 			view_helper = true
 		elif a.begins_with("--proto="):
@@ -657,6 +669,10 @@ func _run() -> void:
 			where += " (2호차 +0을 봄)"
 	if tuning or tuning68:
 		where += _tuning_setup(m)
+	if helper_hint:   # v11 U102 대리점, 돈 = 다음 보조 트럭 값의 60%
+		s.company_stage = GameState.AGENCY
+		s.money = int(Company.helper_price(b, s) * 0.6)
+		where += ", 대리점 돈 %s (2호차 값 %s의 60%%) → %.1f초 살 수 있게" % [Fmt.money(s.money), Fmt.money(Company.helper_price(b, s)), HHINT_STEPS[0][0]]
 	if helper_driver:   # v11 U98 대리점 + 2호차 (기사 Lv.1 + HDRIVER_LEVELS), 아직 도시 전 → 사무실 [트럭·직원]을 연 채 시작
 		s.money = maxi(s.money, 1000000000000)
 		s.company_stage = GameState.AGENCY
@@ -664,7 +680,7 @@ func _run() -> void:
 		var xp := 0
 		for lv in range(1, 1 + HDRIVER_LEVELS):
 			xp += Driver.xp_need(b, lv)
-		Driver.add_xp(s, b, xp, 1)
+		Driver.add_xp(s, b, ceili(xp / maxf(b.helper_xp_mult, 0.000001)), 1)   # v11 C58 보조 기사는 × helper_xp_mult만 받음
 		s.money = 123456789
 		_open_tab(m, "office", "trucks")
 		where += ", 사무실 [트럭·직원] 2호차 기사 Lv.%d (도시 전 잠김) → %.1f초 도시 진출" % [s.truck(1).driver_level, HDRIVER_STEPS[0][0]]
@@ -703,7 +719,7 @@ func _run() -> void:
 		s.spares = maxi(s.spares, 1)   # +15 위면 "스페어 필요" 대신 비용이 보이게
 		s.money = roundi((Economy.enhance_cost(b, t.star, s)) * HOOK_START)
 		where += ", 대리점 운전 화면 → %.1f초 정비소 [강화] → %.1f초 사무실 [순위] → %.1f초 운전 화면 → %.1f초 판 접기" % [DOLLAR_GARAGE, DOLLAR_RANK, DOLLAR_DRIVE, DOLLAR_FOLD]
-	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "" or bundle:   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
+	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "" or bundle or helper_hint:   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
 		Prefs.set_value("ui/guide", false)
 	Prefs.set_value("ui/truck_fx", not fx_off)   # v11 U77 (시험 설정 파일)
 	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)
@@ -820,6 +836,8 @@ func _run() -> void:
 		_runners_show(m)
 	if helper_driver:
 		_helper_driver_show(m)
+	if helper_hint:
+		_helper_hint_show(m)
 	if persona:
 		_persona_show(m)
 	if box:
@@ -894,6 +912,13 @@ func _garage_show(m: Node) -> void:
 		await create_timer(GARAGE_SHOW / 2.0, true, false, true).timeout
 	else:
 		await create_timer(GARAGE_SHOW, true, false, true).timeout
+	if garage_help:   # v11 U99 정비소 [?] (판에서 뺀 줄, 5줄 이하)
+		m.panel.engine.help_button.pressed.emit()
+		await process_frame
+		print("[?] 창 (%.1f초쯤, 프레임 %d쯤): '%s' / %s" % [_now_s(), floori(_now_s() / every), m.odds.title.text, m.odds.notes.text.split("
+")])
+		await create_timer(GARAGE_HELP, true, false, true).timeout
+		m.odds.visible = false
 	Engine.time_scale = 0.0   # 뜸 동안 진행 멈춤 → m.rng를 강화만 씀 (다른 굴리기는 delta 0이면 안 굴림)
 	await process_frame       # 이번 프레임 delta는 이미 1배로 정해져서 한 프레임 넘김
 	var star0: int = t.star
@@ -1308,6 +1333,21 @@ func _shop_now(m: Node, id: String, tab: String) -> void:
 	m.panel.show_tab(tab)
 
 
+## --helperhint: HHINT_STEPS (v11 U102, 함수로)
+func _helper_hint_show(m: Node) -> void:
+	var s = m.state
+	for st: Array in HHINT_STEPS:
+		await _until(st[0])
+		match st[1]:
+			"ready": s.money = Company.helper_price(m.balance, s)
+			"village": m.to_village_button.pressed.emit()
+			"drive": m.back_button.pressed.emit()
+		await process_frame
+		await process_frame
+		print("%s (%.1f초쯤, 프레임 %d쯤): 줄 '%s' %s, 점 %s, 마을 점 %s, 알림 %s" % [st[1], _now_s(), floori(_now_s() / every), m.town.helper_label.text, m.town.helper_label.visible,
+				m.town.office_dot.visible, m.village.office_dot.visible if m.village.office_dot != null else false, m.town.notices_shown.slice(-1)])
+
+
 ## --helperdriver: HDRIVER_STEPS (v11 U98)
 func _helper_driver_show(m: Node) -> void:
 	var s = m.state
@@ -1332,7 +1372,7 @@ func _helper_driver_show(m: Node) -> void:
 					e.keycode = KEY_ESCAPE
 					e.pressed = pressed
 					root.push_input(e)
-			"xp": Driver.add_xp(s, b, Driver.xp_need(b, s.truck(1).driver_level) - int(s.truck(1).driver_xp), 1)
+			"xp": Driver.add_xp(s, b, ceili((Driver.xp_need(b, s.truck(1).driver_level) - int(s.truck(1).driver_xp)) / maxf(b.helper_xp_mult, 0.000001)), 1)
 		await process_frame
 		print("%s (%.1f초쯤, 프레임 %d쯤): 버튼 %s, 창 %s '%s' %s, 떠 있는 창 %s" % [st[1], _now_s(), floori(_now_s() / every), o.driver_buttons.map(func(x): return [x.text, x.disabled]),
 				d.visible, d.title.text, d._points.text, m._overlays().filter(func(w): return w.visible).map(func(w): return w.get_class() + ":" + String(w.get_script().resource_path.get_file() if w.get_script() else ""))])
@@ -1342,9 +1382,12 @@ func _helper_driver_show(m: Node) -> void:
 func _longui_show(m: Node) -> void:
 	var s = m.state
 	var b = m.balance
-	for st: Array in LONGUI_STEPS:
+	for st: Array in (LONGUI_QUIT_STEPS if longui == "quit" else LONGUI_STEPS):
 		await _until(st[0])
 		match st[1]:
+			"quitwarn": m._ask_fail("quit")   # v11 U100 창 닫기와 같은 경고 (누르지 않음)
+			"cancel": m._on_ask_no()
+			"resumed": s.add_event({ "type": "long_resumed", "id": LongJob.job_id(s), "away": 120.0 })   # 다시 켰을 때와 같은 알림
 			"ring":
 				Walk.ring_long(m)
 			"open":
@@ -1732,8 +1775,8 @@ func _tuning_show(m: Node) -> void:
 	_tap(st.odds_button.get_global_rect().get_center())
 	await process_frame
 	await process_frame
-	print("확률 창 %s (%.1f초쯤, 프레임 %d쯤): %s / %s / %s / 설명 %s" % ["뜸" if m.odds.visible else "[주의] 안 뜸", _now_s(), floori(_now_s() / every), m.odds.title.text,
-			m.odds.up_label.text, m.odds.line_rows.filter(func(l): return l.visible).map(func(l): return l.text), m.odds.notes.text.replace("
+	print("확률 창 %s (%.1f초쯤, 프레임 %d쯤): %s / %s" % ["뜸" if m.odds.visible else "[주의] 안 뜸", _now_s(), floori(_now_s() / every), m.odds.title.text,
+			m.odds.notes.text.replace("
 ", " / ")])
 	await _wait(TUNING_CLOSE - _now_s())
 	_tap(m.odds.close_button.get_global_rect().get_center())

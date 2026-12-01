@@ -264,7 +264,6 @@ func _run() -> void:
 	_check(p._result.text != "", "강화 결과가 안 보임")
 	_check(p._result.get_theme_font_size("font_size") > Feel.PANEL_TEXT_SIZE, "결과 글자가 v0 패널보다 크지 않음")
 	_check(p.engine._title.get_theme_font_size("font_size") > Feel.PANEL_TITLE_SIZE, "차고 제목이 v0 패널보다 크지 않음")
-	_check(p.engine._stats.text.contains("누른 횟수 %d" % (t.success_count + t.fail_count + t.destroy_count)), "통계 줄이 안 맞음: '%s'" % p.engine._stats.text)
 	# 흔들림 연출(진짜 시간)이 끝날 때까지 기다림. 흔들리는 동안은 화면 전체가 조금씩 밀려 있음
 	await create_timer(maxf(Feel.DESTROY_SHAKE_DURATION, Feel.FAIL_SHAKE_DURATION) + 0.1, true, false, true).timeout
 	await _frames(2)
@@ -360,12 +359,11 @@ func _preview_check(star: int, ticks: Array, bad: Array, shown: Array) -> void:
 	var e = m.panel.engine
 	var pv := Enhance.preview(m.state, m.balance, 0)
 	var at_max: bool = star >= m.balance.max_star
-	var want := [tr("GARAGE_SPEED" if at_max else "GARAGE_SPEED_FROM") % Road.mult_text(pv["mult_now"]), tr("DRIVE_SPEED") % Road.mult_text(pv["mult_next"]),
-			SettingTab.gain_text(pv["income_gain"])]
-	var got := [e._speed.text, e._speed_next.text, e._gain.text]
+	var want := [tr("GARAGE_SPEED" if at_max else "GARAGE_SPEED_FROM") % Road.mult_text(pv["mult_now"]), tr("DRIVE_SPEED") % Road.mult_text(pv["mult_next"])]   # v11 U99 "시간당 수익 +N%" 줄은 뺌
+	var got := [e._speed.text, e._speed_next.text]
 	if star in [0, 9, 10, m.balance.max_star]:
-		shown.append("+%d '%s %s' '%s'" % ([star] + (got if not at_max else [got[0], "", ""])))
-	if got != want or e._speed_next.visible == at_max or e._gain.visible == at_max or not e._speed.is_visible_in_tree() or Array(e.detail_lines()).any(func(x): return x.begins_with(e._speed.text)) \
+		shown.append("+%d '%s %s'" % ([star] + (got if not at_max else [got[0], ""])))
+	if got != want or e._speed_next.visible == at_max or not e._speed.is_visible_in_tree() or Array(e.detail_lines()).any(func(x): return x.begins_with(e._speed.text)) \
 			or e._bar.star != star or e._bar.cells != m.balance.max_star or e._bar.ticks != ticks or not e._bar.is_visible_in_tree() \
 			or (pv["mult_next"] <= pv["mult_now"]) != at_max or e._speed_next.get_theme_color("font_color") != Feel.COLOR_SETTING_GAIN_BETTER:
 		bad.append("+%d: 글자 %s (기대 %s), 막대 %d칸 중 %d, 눈금 %s" % [star, got, want, e._bar.cells, e._bar.star, e._bar.ticks])

@@ -100,8 +100,7 @@ func _names() -> void:
 	var u := _row("SPEC_UNLOAD")
 	var at := Fmt.percent(b.unload_zero_at)
 	var row_texts: Array = [] if u.is_empty() else [u["name"].text, u["value"].text, u["note"].text if u["note"] != null else ""]
-	var others := { "UNLOAD_SUM": tr("UNLOAD_SUM") % ["1%", at, at], "UNLOAD_ZERO": tr("UNLOAD_ZERO") % "85%", "SETTING_UNLOAD_GUIDE": tr("SETTING_UNLOAD_GUIDE") % at,
-			"SETTING_ODDS_UNLOAD": tr("SETTING_ODDS_UNLOAD") }
+	var others := { "UNLOAD_SUM": tr("UNLOAD_SUM") % ["1%", at, at], "UNLOAD_ZERO": tr("UNLOAD_ZERO") % "85%", "SETTING_UNLOAD_GUIDE": tr("SETTING_UNLOAD_GUIDE") % at }
 	var bad_others := others.keys().filter(func(k): return not others[k].contains("상하차 속도") or others[k].contains("줄임"))
 	print("    줄 %s, 합 %s, 다른 화면 %s" % [row_texts, cut, others.values()])
 	_check(not u.is_empty() and u["name"].text == "상하차 속도" and u["value"].text == "+" + Fmt.percent(cut) and u["bar"] == null and cut > 0.0 and cut < b.unload_zero_at
@@ -182,7 +181,7 @@ func _en() -> void:
 	var u := _row("SPEC_UNLOAD")
 	_move(u["name"].get_global_rect().get_center() if not u.is_empty() else Vector2.ZERO)
 	await _frames(2)
-	var texts: Array = _texts() + [m.spec_panel.tip_shown, tr("UNLOAD_SUM") % ["1%", "80%", "80%"], tr("UNLOAD_ZERO") % "85%", tr("SETTING_UNLOAD_GUIDE") % "80%", tr("SETTING_ODDS_UNLOAD")]
+	var texts: Array = _texts() + [m.spec_panel.tip_shown, tr("UNLOAD_SUM") % ["1%", "80%", "80%"], tr("UNLOAD_ZERO") % "85%", tr("SETTING_UNLOAD_GUIDE") % "80%"]
 	print("    en: %s" % [texts])
 	_check(not u.is_empty() and u["name"].text == "Unload speed" and m.spec_panel.tip_shown != "" and texts.all(func(t): return not _hangul.search(t) and not _key.search(t)), "%s" % [texts])
 	TranslationServer.set_locale("ko")

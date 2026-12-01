@@ -1,5 +1,5 @@
 {
-  "version": "0.65",
+  "version": "0.68",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -37,7 +37,8 @@
     "bonus_points_every_10": 2,
     "xp_per_parcel": 10,
     "star_milestones": [10, 15, 18, 20, 22, 25, 28, 30],
-    "star_milestone_xp": 500
+    "star_milestone_xp": 500,
+    "helper_xp_mult": 0.5
   },
   "abilities": {
     "unload": { "per_point": 0.01, "max_points": 30 },
@@ -51,7 +52,7 @@
     "vip": { "unlock_star": 18, "pay_mult": 5, "share": 0.05 }
   },
   "rush": { "min_minutes": 30, "max_minutes": 60, "ring_seconds": 300, "parcels": 50, "pay_mult": 2 },
-  "long_job": { "every_hours": [6, 10], "ring_minutes": 10,
+  "long_job": { "every_hours": [6, 10], "ring_minutes": 10, "resume_grace_seconds": 3600,
     "jobs": [
       { "id": "highway", "hours": [1, 2, 3, 4], "mult": 2.0 },
       { "id": "coast", "hours": [1, 2, 3, 4], "mult": 2.0 },
@@ -180,7 +181,7 @@
         "rivals": [56950000, 76730000, 91880000, 108110000, 126710000], "rival_trucks": [1, 1, 1, 2, 2],
         "rival_names": ["RIVAL_SUBURB_0", "RIVAL_SUBURB_1", "RIVAL_SUBURB_2", "RIVAL_SUBURB_3", "RIVAL_SUBURB_4"] },
       { "id": "downtown", "stage": "regional", "route": "downtown", "helpers": 4,
-        "rivals": [214940000, 242570000, 270210000, 297850000, 325460000, 350080000, 371570000, 393050000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
+        "rivals": [214940000, 242570000, 270210000, 312740000, 341730000, 367580000, 390150000, 412700000], "rival_trucks": [1, 2, 2, 2, 3, 3, 4, 4],
         "rival_names": ["RIVAL_DOWNTOWN_0", "RIVAL_DOWNTOWN_1", "RIVAL_DOWNTOWN_2", "RIVAL_DOWNTOWN_3", "RIVAL_DOWNTOWN_4", "RIVAL_DOWNTOWN_5",
           "RIVAL_DOWNTOWN_6", "RIVAL_DOWNTOWN_7"] }
     ],

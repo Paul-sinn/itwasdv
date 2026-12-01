@@ -1,7 +1,7 @@
 ## v11 U82 튜닝숍·정비소 글 줄이기 (docs/PROTOTYPE_V11.md "다듬기 20" U82). 진짜 게임 화면(main.tscn)에 진짜 클릭.
-## ① 튜닝숍: 천장 = 막대 (카운터 ÷ 천장) + 옆 작은 "n/m", 판에 "등급업 확률" 없음, [?] 확률 창에는 등급업 확률·천장
+## ① 튜닝숍: 천장 = 막대 (카운터 ÷ 천장) + 옆 작은 "n/m", 판에 "등급업 확률" 없음, [?] 창에는 등급이 오를 확률·N번 안에는 꼭 (v11 U99 세 줄)
 ## ② 정비소 [강화] +5·+18: 판에 보이는 글 = 제목 "엔진 +N" + "→ +N+1"·속도 "×A → ×B" (U84 덧, 단계 줄 바로 아래)·스페어·성공 확률·경고 한 줄·비용·[강화]·다음 구간 (그 밖 숫자 줄 없음)
-## ③ [?] → 창에 판에서 뺀 줄 (시간당·처음보다 배수·성공/실패/퍼짐·퍼짐 뒤·시도 수·누른 횟수), 값은 계산 함수 그대로
+## ③ [?] → 창에 판에서 뺀 줄 (v11 U99 5줄 이하: 시간당·성공/실패/퍼짐·퍼짐 뒤), 값은 계산 함수 그대로
 ## ④ en 글에 한글·키 없음
 ## 출력: "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과". 진짜 저장·설정 파일은 안 건드림
 ##
@@ -70,10 +70,10 @@ func _run() -> void:
 	var no_up: bool = not panel_texts.any(func(x): return x.contains("등급업 확률"))
 	m._open_odds("cargo_box")
 	await _frames(2)
-	var odds_ok: bool = m.odds.visible and m.odds.up_label.is_visible_in_tree() and m.odds.up_label.text.contains("등급업 확률 " + Fmt.percent(Setting.up_chance(b, 1, s))) \
-			and m.odds.up_label.text.ends_with("3/%d" % cap)
+	var odds_ok: bool = m.odds.visible and m.odds.notes.text.split("\n").has("등급이 오를 확률 %s · %d번 안에는 꼭 올라요" % [Fmt.percent(Setting.up_chance(b, 1, s)), cap - 3])   # v11 U99 [?] 세 줄 중 둘째
+	var odds_text: String = m.odds.notes.text.replace("\n", " / ")
 	m.odds.visible = false
-	_report(gauge_ok and no_up and odds_ok, "① 튜닝숍 천장 막대 %.1f%% '%s' (천장 %d), 판에 등급업 확률 없음 %s, [?] 창 '%s'" % [st.ceil_bar.value, st._up.text, cap, no_up, m.odds.up_label.text])
+	_report(gauge_ok and no_up and odds_ok, "① 튜닝숍 천장 막대 %.1f%% '%s' (천장 %d), 판에 등급업 확률 없음 %s, [?] 창 '%s'" % [st.ceil_bar.value, st._up.text, cap, no_up, odds_text])
 
 	# ②·③ 정비소 [강화] +5 / +18
 	var rows := []
@@ -97,17 +97,19 @@ func _run() -> void:
 		var now := Power.of(b, s, 0)
 		var nxt := roundi(Trip.hourly_net_at(b, s, 0, star + 1))
 		var want := [tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])],
-				tr("GARAGE_HOURLY_NEXT") % [Fmt.money(now), Fmt.money(nxt)], tr("GARAGE_TIMES") % Power.times_pair(now, nxt, Power.base(b)),
-				tr("GARAGE_TRIES") % Economy.tries(s, b, 0)]
+				tr("GARAGE_HOURLY_NEXT") % [Fmt.money(now), Fmt.money(nxt)]]
+		if c["destroy"] > 0.0:
+			want.append(e._danger_note.text)
 		var notes: String = m.odds.notes.text
-		var help_ok: bool = m.odds.visible and not m.odds._grid.visible and want.all(func(x): return notes.contains(x)) and not notes.contains(e._speed.text) and m.odds.title.text == tr("GARAGE_DETAIL_TITLE") % star
+		var help_ok: bool = m.odds.visible and want.all(func(x): return notes.contains(x)) and notes.split("\n").size() <= 5 and not notes.contains(e._speed.text) \
+				and m.odds.title.text == tr("GARAGE_DETAIL_TITLE") % star   # v11 U99 5줄 이하
 		rows.append("+%d 판 %s / [?] %s" % [star, shown, notes.replace("\n", " | ")])
 		if not panel_ok or not help_ok:
 			bad.append("+%d 판 %s 속도 %s (남는 글 %s) [?] %s %s" % [star, panel_ok, speed_ok, extra, help_ok, want])
 		m.odds.visible = false
 	for r: String in rows:
 		print("    " + r)
-	_report(bad.is_empty(), "②·③ 정비소 [강화] +5·+18: 판 = 단계 → 다음 단계·속도 ×A → ×B·스페어·성공 확률·경고 한 줄·비용·[강화]·다음 구간, [?] 창 = 실패·퍼짐·시간당·배수·시도 수 %s" % [bad])
+	_report(bad.is_empty(), "②·③ 정비소 [강화] +5·+18: 판 = 단계 → 다음 단계·속도 ×A → ×B·스페어·성공 확률·경고 한 줄·비용·[강화]·다음 구간, [?] 창 = 실패·퍼짐·시간당·퍼지면 (U99 5줄 이하) %s" % [bad])
 
 	# ④ en
 	TranslationServer.set_locale("en")

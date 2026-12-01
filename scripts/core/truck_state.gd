@@ -24,6 +24,7 @@ var driver_level: int = 1
 var driver_xp: int = 0            ## 지금 레벨에서 쌓은 경험치
 var ability_points: int = 0       ## 받은 포인트 (찍어도 안 줄어듦)
 var abilities: Dictionary = {}    ## 능력치 id → 찍은 포인트 (Ability. 도시를 연 뒤에만 찍음)
+var driver_xp_carry: float = 0.0  ## v11 C58 경험치 × helper_xp_mult 의 소수 나머지 (0 이상 1 미만, 다음에 이어 감)
 
 # 통계 (강화 버튼을 눌러서 나온 결과만 센다)
 var success_count: int = 0

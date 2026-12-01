@@ -87,6 +87,7 @@ var driver_bonus_points_every_10: int   ## 오른 레벨이 10의 배수면 더 
 var driver_xp_per_parcel: int           ## 켜 둔 동안 배송 1건 경험치
 var driver_star_milestones: PackedInt64Array   ## 처음 닿으면 보너스 경험치를 주는 강화 단계들 (오름차순)
 var driver_star_milestone_xp: int
+var helper_xp_mult: float               ## v11 C58 보조 트럭 기사가 받는 경험치 = 내 기사 경험치 × 이것 (켜 둔 동안·꺼 둔 동안. 소수는 그 트럭 driver_xp_carry)
 
 # --- abilities (기사 능력치 v5b) ---
 var ability_ids: Array[String] = []   ## json 순서
@@ -105,6 +106,7 @@ var rush_pay_mult: float        ## 그 배송 단가 몇 배
 var long_every_min_hours: float ## 다음 의뢰 전화까지 켜 둔 시간 최소 (시간)
 var long_every_max_hours: float ## 최대 (그 사이 고르게)
 var long_ring_seconds: float    ## 전화가 울리는 시간 (초). 이 안에 받아야 함
+var long_resume_grace_seconds: float   ## v11 C59 의뢰 중 꺼졌다가 이 초 안에 다시 켜면 멈춘 자리에서 이어 감 (LongJob.resume)
 # --- box (택배 보관함 v11 C18, box.gd) [초안] ---
 const BOX_KINDS := ["brown", "blue", "gold"]   ## 갈색(반송) / 파란 테이프(희귀) / 황금
 const BOX_ITEMS := ["money", "junk", "ticket", "spare", "wrap", "master_call"]   ## 상자 안 내용 종류
@@ -160,10 +162,6 @@ var visitor_weights: Dictionary = {}    ## NPC id → 그 주에 뽑힐 무게 (
 var visitor_card_per_day: float         ## 놓친(no_show) 주에 켜 둔 24시간마다 그 NPC 명함이 나올 확률 (v9b: 켜 둔 t초 → 1 − (1 − 이것)^(t ÷ 86400))
 var repair_mult: float                  ## v11 C54 보험사 수리비 = min(그 단계 기본 강화 비용 × 이것, 다시 올라오는 평균 값 × repair_cap_share) (Economy.repair_cost)
 var repair_cap_share: float             ## v11 C54 위 식의 상한 몫 (다시 올라오는 평균 값 Economy.climb_back_cost에 곱함)
-## shortcut: v11 C54에서 옛 보험(보험료·제휴 할인·복구 보험)을 지웠지만 화면(engine_tab·npc_dialog)이 아직 읽어서 0으로 남김. U97이 화면에서 지우면 같이 지움
-var insure_fee_mult: float = 0.0
-var partner_discount: float = 0.0
-var recovery_star: int = 0
 var magician_up_mult: float             ## 마술사 날 세팅 등급업 확률 × 이것 (최대 1)
 var dealer_premium_spares: int          ## 중고 부품상이 주는 고급 스페어 수
 var premium_drop_to: int                ## 고급 스페어를 쓰고 퍼지면 이 단계로
@@ -323,6 +321,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.driver_xp_per_parcel = int(driver["xp_per_parcel"])
 	b.driver_star_milestones = PackedInt64Array(driver["star_milestones"])
 	b.driver_star_milestone_xp = int(driver["star_milestone_xp"])
+	b.helper_xp_mult = float(driver["helper_xp_mult"])
 	for id in d["abilities"]:
 		var ab: Dictionary = d["abilities"][id]
 		b.ability_ids.append(id)
@@ -340,6 +339,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.long_every_min_hours = float(lj["every_hours"][0])
 	b.long_every_max_hours = float(lj["every_hours"][1])
 	b.long_ring_seconds = float(lj["ring_minutes"]) * 60.0
+	b.long_resume_grace_seconds = float(lj["resume_grace_seconds"])
 	for j: Dictionary in lj["jobs"]:
 		b.long_jobs.append({ "id": str(j["id"]), "hours": PackedInt64Array(j["hours"].map(func(h): return int(h))), "mult": float(j["mult"]) })
 	var bx: Dictionary = d["box"]
@@ -707,6 +707,7 @@ static func _validate_driver(driver: Dictionary, max_star: int, errs: PackedStri
 	var level_ok := _check_number(driver, "driver", "max_level", errs, "2 이상의 정수여야 함", func(v): return v >= 2.0 and v == floorf(v))
 	_check_number(driver, "driver", "base_xp", errs, "0보다 커야 함", func(v): return v > 0.0)
 	_check_number(driver, "driver", "exponent", errs, "0 이상이어야 함", func(v): return v >= 0.0)
+	_check_number(driver, "driver", "helper_xp_mult", errs, "0 이상이어야 함", func(v): return v >= 0.0)   # v11 C58
 	for key in ["points_per_level", "bonus_points_every_10", "xp_per_parcel", "star_milestone_xp"]:
 		_check_number(driver, "driver", key, errs, "0 이상의 정수여야 함", whole)
 	var list = driver.get("star_milestones")
@@ -750,6 +751,7 @@ static func _validate_v6b(d: Dictionary, max_star: int, errs: PackedStringArray)
 			and float(lj["every_hours"][1]) < float(lj["every_hours"][0]):
 		errs.append("long_job.every_hours = %s (최대가 최소 이상이어야 함)" % [lj["every_hours"]])
 	_check_number(lj, "long_job", "ring_minutes", errs, "0보다 커야 함", func(v): return v > 0.0)
+	_check_number(lj, "long_job", "resume_grace_seconds", errs, "0 이상이어야 함", func(v): return v >= 0.0)   # v11 C59
 	var jobs = lj.get("jobs")   # v11 C17 의뢰 목록
 	if typeof(jobs) != TYPE_ARRAY or jobs.is_empty():
 		errs.append("long_job.jobs 가 없거나 의뢰 1개 이상의 [ ] 목록이 아님")

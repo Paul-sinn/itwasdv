@@ -397,7 +397,7 @@ func _u44() -> void:
 	var btn: Rect2 = e._enhance_button.get_global_rect()
 	var bubble: Rect2 = g.label.get_global_rect()
 	var covered := []
-	for c: Label in [e._income, e._chances, e._cost, e._repair_note, e._tries, e._wait, e._stats]:
+	for c: Label in [e._income, e._chances, e._cost, e._repair_note, e._wait]:
 		if c.is_visible_in_tree() and c.get_global_rect().intersects(bubble):
 			covered.append(c.text)
 	_check(m.view == m.View.SHOP and g.visible and g.step == "enhance" and g.target.is_equal_approx(btn) and bubble.position.y > btn.end.y and covered.is_empty()
