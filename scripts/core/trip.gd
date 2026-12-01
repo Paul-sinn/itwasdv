@@ -38,8 +38,11 @@
 ##   상하차 줄임은 그 위에 따로 곱함. 이동 속도 %·오버부스트는 지금처럼 달리기만
 ## v8a 물류센터 업그레이드 (upgrade.gd, 모든 트럭, 대리점 뒤에도): 단가 × (1 + 배송 구역), 싣는 시간 × (1 − 분류 속도),
 ##   기본 적재량 + 기본 적재함 (적재량 %·노선 stops_mult는 그 위에). 레벨 0이거나 묶음이 없으면 그대로
-## v9c 노선 옵션: 단가 × (1 + 그 노선 운임 줄 합 + 전체 운임: 주택가 city_fare, 도시 downtown_fare (v11 C13), 동네·장거리 0). 연속 배송(chain, 시내 바퀴만): 바퀴 출발 때
-##   선 곳마다 확률(줄 합)로 옆 곳까지 같이 배송 → 옆 곳엔 안 섬 (TruckState.lap_chain). 평균은 서는 곳의 기대값 (_places)
+## v9c 노선 옵션: 단가 × (1 + 그 노선 운임 줄 합 + 전체 운임: 주택가 city_fare, 도시 downtown_fare (v11 C13), 동네·장거리 0).
+## v11 C51 묶음 배송 (bundle, 모든 노선): 집마다 한 번 (그 집 첫 상자 때) bundle_chance로 굴려 터지면 그 집 배송 돈 × setting.bundle_mult (그 집 상자 전부·팁도).
+##   연쇄 묶음 (bundle_chain, 특수): 바로 앞 집이 묶음이었으면 이번 집은 bundle_again_chance = 1 − (1 − 묶음)(1 − 연쇄)로 굴림. 이어진 수는 TruckState.bundle_run
+##   (바퀴를 넘어 다음 바퀴 첫 집으로도 이어짐. 저장 안 함). 정차 수·시간·건수·경험치는 그대로. 평균은 묶음인 집 몫 bundle_share로 (_hourly).
+##   옛 연속 배송(chain: 옆집 건너뛰기)·연쇄 배송(chain_again)은 지움
 ## v9c 돌발 상황 (routes.<노선>.incidents, 장거리): 바퀴 출발 때 하나씩 따로 굴림 (v11 C13 휴게소 패스는 지움).
 ##   걸리면 그 바퀴가 그 초만큼 길어짐 (TruckState.lap_delay, 복귀 길 한가운데에서 섬. 속도·오버부스트·상하차와 상관없음). 돈은 그대로.
 ##   평균 계산은 평균 늦어지는 초 (확률 × 초의 합)
@@ -48,8 +51,8 @@
 ##   오늘 집계(state.today_*)에 번 돈·직원 몫·세금을 더함. 배송 경험치는 내 트럭만 (대리점이면 시내 경험치), 보조 트럭 0
 ## v11 C13 큐브 새 옵션: 전체 운임 fare_all = 단가에 (노선 운임과 더해서), 팁 확률 tip_chance = 팁 확률에 더함 (모든 트럭),
 ##   특수 잭팟 jackpot = 배송마다 그 확률로 단가 × jackpot_mult ("jackpot": true), 니트로 nitro_fare = 오버부스트 바퀴의 배송 단가 × (1 + 값),
-##   풀부스트 full_boost = 오버부스트 배수 + 값, 연쇄 배송 chain_again = 연속 배송으로 건너뛴 곳 다음 곳도 그 확률로 다시 판정.
-##   평균 계산(시간당·꺼둔 동안)은 각각의 기대값 (_hourly·_places)
+##   풀부스트 full_boost = 오버부스트 배수 + 값, (연쇄 배송 chain_again은 v11 C51에서 연쇄 묶음 bundle_chain으로 바뀜).
+##   평균 계산(시간당·꺼둔 동안)은 각각의 기대값 (_hourly)
 ## v11 C4 주유소: 켜 둔 동안 배송 1건은 기름값을 안 뺀 돈(예전 내 돈 + 그 건의 기름값 _fuel)이 들어오고, 그 기름값은 state.fuel_due(모든 트럭 합)에 쌓임.
 ##   내 트럭이 fuel_every_laps 바퀴를 끝낼 때마다(바퀴 끝, 짐 싣기 전) fuel_due를 돈에서 냄 (_fuel_stop). 모자라면 있는 만큼, 나머지는 외상(state.fuel_debt).
 ##   외상이 있으면 들어오는 배달 돈(배송·팁·꺼둔 동안)은 외상부터 갚음 (_take_in). 그래서 늘 (돈 − fuel_due) = 예전 식의 돈 → 총액 같음.
@@ -176,7 +179,7 @@ static func lap_stop_progress(b: Balance, s: GameState, i: int) -> float:
 	return _where(b, s, i)[1]
 
 
-## 트럭 i가 지금 "load"(싣는 중) / "drive" / "stop"(집·창고 앞, 연속 배송으로 건너뛴 곳은 안 섬) / "incident"(돌발 상황으로 섬, v10b).
+## 트럭 i가 지금 "load"(싣는 중) / "drive" / "stop"(집·창고 앞) / "incident"(돌발 상황으로 섬, v10b).
 ## lap_stop_progress와 같은 시간 식. 돌발 종류는 바퀴 출발 때의 incident 이벤트 kind
 static func phase(b: Balance, s: GameState, i: int) -> String:
 	return _where(b, s, i)[0]
@@ -197,10 +200,9 @@ static func _where(b: Balance, s: GameState, i: int) -> Array:
 		var at := _drive_to(t, float(h) / (n + 1), plain, legs, bm)
 		if tau < at:
 			return ["drive", _road_at(t, tau, plain, legs, bm) * (n + 1)]
-		if not _chained(t, h):
-			if tau < at + stop:
-				return ["stop", float(h)]
-			tau -= stop
+		if tau < at + stop:
+			return ["stop", float(h)]
+		tau -= stop
 	var into := tau - _drive_to(t, (n + 0.5) / (n + 1), plain, legs, bm)   # 복귀 길 한가운데 뒤로 지난 초
 	if into > 0.0:
 		if into < t.lap_delay:
@@ -301,7 +303,8 @@ static func _at_star(s: GameState, i: int, star: int, f: Callable) -> Variant:
 
 ## 트럭 i를 dt초 진행. 그사이 끝난 배송마다 돈을 더하고 이벤트를 돌려준다 (dt가 길면 여러 바퀴).
 ##   { "type": "parcel", "pay": int, "gross": int, "house": int(0~서는 곳−1. 장거리는 한 곳에 상자 5개 = 같은 house로 5번), "kind": "normal"/"large"/"vip", "rush": bool }
-##     연속 배송(v9c)으로 앞 집에서 같이 배송된 건은 "chain": true 가 더 붙음 (house = 그 옆집 자기 번호, 트럭은 house − 1 앞에 서 있음. 같은 때)
+##     v11 C51 묶음 배송이 터진 집의 배송은 "bundle": n 이 더 붙음 (n = TruckState.bundle_run: 1 = 처음 터짐, 2~ = 연쇄 묶음으로 n번째 이어짐.
+##     그 집 상자가 여럿이면 다 같은 n). pay·gross·fuel·banked·팁은 이미 × bundle_mult. 묶음이 아니면 칸 없음
 ##   { "type": "spare" } (바로 앞 배송에서 나옴)
 ##   { "type": "tip", "pay": int, "gross": int } (바로 앞 배송에서 나옴. 돈은 이미 더해짐. 순서: parcel → spare(있으면) → tip(있으면))
 ##   pay = 들어온 금액 (직원 몫·세금 뗀 뒤. 배송은 기름값을 안 뺀 금액, v11 C4), gross = 번 돈 (예전과 같음: 기름값·정비비 뺀 단가)
@@ -344,7 +347,7 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 		_start_lap(state, b, i, rng, events)
 	var n := t.lap_cargo
 	var per_stop: int = _route(b, state, i)["boxes_per_stop"]
-	var places := ceili(n / float(per_stop))   # 서는 곳 (연속 배송으로 건너뛰는 곳도 셈)
+	var places := ceili(n / float(per_stop))   # 서는 곳
 	var stop := _stop(b, state, i)
 	var load_s := _load(b, state, i)
 	var drop := spare_chance(b, state, i)
@@ -356,6 +359,8 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 	var boost_chance := overboost_chance(b, t)
 	var jackpot := minf(Setting.total(b, t, "jackpot"), 1.0)
 	var nitro := 1.0 + Setting.total(b, t, "nitro_fare")
+	var bundle_q := bundle_chance(b, state, i)   # v11 C51 (진행 한 번에 한 번)
+	var bundle_r := bundle_again_chance(b, state, i)
 	var plain := _drive_at(b, state, i, t.star, false)   # v11 C49 안 걸린 바퀴 달리는 초 (걸린 구간은 _drive_to가 ÷ bm)
 	var legs := leg_count(b, state, i)
 	var bm := boost_mult(b, t)
@@ -374,7 +379,12 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 			var hit := jackpot > 0.0 and Enhance.random01(rng) < jackpot   # 잭팟 택배 (확률 0이면 난수를 안 씀)
 			if hit:
 				mult *= b.jackpot_mult
-			if _boosted(t, mini(floori(float(_house_at(t, k) * legs) / (places + 1)), legs - 1)):   # v11 C49 그 곳이 걸린 구간 (경계 집은 다음 구간)
+			if t.lap_delivered % per_stop == 0:   # v11 C51 묶음 배송: 집마다 한 번 (그 집 상자 전부 같이). 확률 0이면 난수를 안 씀
+				var bp := bundle_r if t.bundle_run > 0 else bundle_q
+				t.bundle_run = t.bundle_run + 1 if bp > 0.0 and Enhance.random01(rng) < bp else 0
+			if t.bundle_run > 0:
+				mult *= b.bundle_mult
+			if _boosted(t, mini(floori(float(k * legs) / (places + 1)), legs - 1)):   # v11 C49 그 곳이 걸린 구간 (경계 집은 다음 구간)
 				mult *= nitro
 			var rush := i == 0 and state.rush_left > 0
 			if rush:
@@ -399,8 +409,8 @@ static func _drive(state: GameState, b: Balance, i: int, dt: float, rng: RandomN
 				e["repaid"] = repaid
 			if bank:
 				e["banked"] = roundi(m[0] * state.long_mult)
-			if _chained(t, k):
-				e["chain"] = true
+			if t.bundle_run > 0:
+				e["bundle"] = t.bundle_run
 			if hit:
 				e["jackpot"] = true
 			events.append(e)
@@ -563,25 +573,14 @@ static func _lap_from_drive(load_s: float, n: float, drive: float, stop: float) 
 	return load_s + drive + n * stop
 
 
-## 이번 바퀴가 끝나는 바퀴 시계 초 (v9c): 연속 배송으로 건너뛴 곳은 안 서고, 돌발 상황 초를 더함. places = 곳 수 (건너뛴 곳 포함)
+## 이번 바퀴가 끝나는 바퀴 시계 초 (v9c): 돌발 상황 초를 더함. places = 서는 곳 수
 static func _lap_end(t: TruckState, load_s: float, places: int, drive: float, stop: float) -> float:
-	return _lap_from_drive(load_s, places - t.lap_chain.count(1), drive, stop) + t.lap_delay
+	return _lap_from_drive(load_s, places, drive, stop) + t.lap_delay
 
 
-## 이번 바퀴 곳 k(1~places)의 배송이 끝나는 바퀴 시계 초 = 싣기 + 길 몫 k/(places+1)까지 달리는 초 (v11 C49 걸린 구간만 빠름) + (k까지 실제로 선 곳 수) × 정차.
-## 연속 배송으로 건너뛴 곳은 앞 곳과 같은 때 (v9c)
+## 이번 바퀴 곳 k(1~places)의 배송이 끝나는 바퀴 시계 초 = 싣기 + 길 몫 k/(places+1)까지 달리는 초 (v11 C49 걸린 구간만 빠름) + k × 정차
 static func _house_done(t: TruckState, k: int, places: int, load_s: float, plain: float, legs: int, bm: float, stop: float) -> float:
-	return load_s + _drive_to(t, float(_house_at(t, k)) / (places + 1), plain, legs, bm) + (k - t.lap_chain.slice(0, k).count(1)) * stop
-
-
-## 곳 k의 배송이 일어나는 자리 (곳 번호): 연속 배송으로 건너뛴 곳은 앞 곳
-static func _house_at(t: TruckState, k: int) -> int:
-	return k - 1 if _chained(t, k) else k
-
-
-## 이번 바퀴 곳 k(1~)가 연속 배송으로 건너뛴 곳인가
-static func _chained(t: TruckState, k: int) -> bool:
-	return k <= t.lap_chain.size() and t.lap_chain[k - 1] == 1
+	return load_s + _drive_to(t, float(k) / (places + 1), plain, legs, bm) + k * stop
 
 
 ## 트럭 i가 물류센터에서 싣는 초 = load_seconds × 노선 stops_mult × 상하차 남는 몫 × (1 − 분류 속도) × 출력 몫 (v11 C44).
@@ -733,8 +732,7 @@ static func _next_lap_route(s: GameState, i: int) -> String:
 
 
 ## 새 바퀴 출발: 이번 바퀴 노선을 정하고(장거리면 long_laps +1) 실을 건수를 굴림 (건수는 노선 stops_mult를 따름).
-## v9c: 연속 배송(선 곳마다 확률로 옆 곳까지, 마지막 곳은 옆이 없음)과 돌발 상황(json 순서로 하나씩, 이벤트)을 굴림. 확률 0이면 난수를 안 씀
-## v11 C13 연쇄 배송: 건너뛴 곳 다음 곳도 chain_again 확률로 다시 판정 (아니면 그 곳에 섬)
+## v9c: 돌발 상황(json 순서로 하나씩, 이벤트)을 굴림. 확률 0이면 난수를 안 씀
 static func _start_lap(s: GameState, b: Balance, i: int, rng: RandomNumberGenerator, events: Array) -> void:
 	var t := s.truck(i)
 	t.lap_route = _next_lap_route(s, i)
@@ -745,20 +743,6 @@ static func _start_lap(s: GameState, b: Balance, i: int, rng: RandomNumberGenera
 		s.load_laps -= 1
 		if s.load_laps == 0:
 			s.load_bonus = 0.0
-	t.lap_chain = PackedByteArray()
-	var p := _chain_chance(b, s, i)
-	if p > 0.0:
-		var m := ceili(t.lap_cargo / float(_route(b, s, i)["boxes_per_stop"]))
-		t.lap_chain.resize(m)
-		t.lap_chain.fill(0)
-		var again := _again_chance(b, s, i)
-		var h := 1   # 선 곳
-		while h < m:
-			if Enhance.random01(rng) < p:
-				t.lap_chain[h] = 1   # 곳 h+1
-				h += 1 if again > 0.0 and Enhance.random01(rng) < again else 2
-			else:
-				h += 1
 	t.lap_delay = 0.0
 	var incidents: Dictionary = _route(b, s, i)["incidents"]
 	for kind: String in incidents:
@@ -768,14 +752,22 @@ static func _start_lap(s: GameState, b: Balance, i: int, rng: RandomNumberGenera
 			events.append({ "type": "incident", "kind": kind, "seconds": incidents[kind]["seconds"] })
 
 
-## 트럭 i의 연속 배송 확률 = min(연속 배송 줄 합, 1). 시내(주택가·도시) 바퀴만 (동네·장거리 0)
-static func _chain_chance(b: Balance, s: GameState, i: int) -> float:
-	return minf(Setting.total(b, s.truck(i), "chain"), 1.0) if route_id(s, i, b) in ["city", "downtown"] else 0.0
+## v11 C51 트럭 i의 묶음 배송 확률 (앞 집이 묶음이 아닐 때) = min(묶음 배송 줄 합, 1). 모든 노선
+static func bundle_chance(b: Balance, s: GameState, i: int) -> float:
+	return minf(Setting.total(b, s.truck(i), "bundle"), 1.0)
 
 
-## 트럭 i의 연쇄 배송 다시 판정 확률 = min(연쇄 배송 줄 합, 1) (v11 C13 특수, 연속 배송이 있을 때만 의미)
-static func _again_chance(b: Balance, s: GameState, i: int) -> float:
-	return minf(Setting.total(b, s.truck(i), "chain_again"), 1.0)
+## v11 C51 바로 앞 집이 묶음이었을 때 이번 집이 묶음일 확률 = 1 − (1 − 묶음 배송)(1 − 연쇄 묶음).
+## 묶음 배송 줄이 없으면 0 (연쇄 묶음만으로는 아무 일도 안 함)
+static func bundle_again_chance(b: Balance, s: GameState, i: int) -> float:
+	var q := bundle_chance(b, s, i)
+	return 0.0 if q <= 0.0 else 1.0 - (1.0 - q) * (1.0 - minf(Setting.total(b, s.truck(i), "bundle_chain"), 1.0))
+
+
+## v11 C51 길게 본 묶음인 집 몫 = q ÷ ((1 − q)(1 − c) + q) (q = bundle_chance, 1 − (1 − q)(1 − c) = bundle_again_chance). 평균 계산 (_hourly)
+static func bundle_share(b: Balance, s: GameState, i: int) -> float:
+	var q := bundle_chance(b, s, i)
+	return 0.0 if q <= 0.0 else q / (1.0 - bundle_again_chance(b, s, i) + q)
 
 
 ## 트럭 i의 이번 노선 평균 늦어지는 초 = 돌발 상황마다 확률 × 초의 합
@@ -797,7 +789,7 @@ static func _as_route(s: GameState, i: int, lap_route: String, f: Callable) -> V
 
 
 ## 시간당 수입 (hourly_income·hourly_net). net = 배송 1건 돈·팁마다 직원 몫·세금을 뗀 내 돈으로
-## v11 C13 잭팟(배송마다 확률)·니트로(오버부스트 바퀴의 배송 = 오버부스트 확률 몫)는 배수마다 몫으로 나눠 평균
+## v11 C13 잭팟(배송마다 확률)·니트로(오버부스트 바퀴의 배송 = 오버부스트 확률 몫)는 배수마다 몫으로 나눠 평균. v11 C51 묶음 배송도 (묶음인 집 몫 bundle_share)
 static func _hourly(b: Balance, s: GameState, i: int, star: int, net: bool) -> float:
 	var t := s.truck(i)
 	if t.lap_route == "long":   # v11 C15 장거리 바퀴 시간당 = 주 노선 (_long_scale. 반올림 찌꺼기 없이 그대로)
@@ -808,18 +800,21 @@ static func _hourly(b: Balance, s: GameState, i: int, star: int, net: bool) -> f
 	var nm := 1.0 + Setting.total(b, t, "nitro_fare")
 	var np := overboost_chance(b, t) if nm > 1.0 else 0.0
 	var extras := [[1.0, (1.0 - jp) * (1.0 - np)], [b.jackpot_mult, jp * (1.0 - np)], [nm, (1.0 - jp) * np], [b.jackpot_mult * nm, jp * np]]
+	var bs := bundle_share(b, s, i)
+	var bundles := [[1.0, 1.0 - bs], [b.bundle_mult, bs]]
 	var per_parcel := 0.0
 	for kind: String in shares:
 		for ex: Array in extras:
-			if ex[1] <= 0.0:
-				continue
-			var mult: float = _kind_mult(b, kind) * ex[0]
-			var pay := _pay(b, s, i, mult)
-			var tip := _tip(b, s, i, mult)
-			if net:
-				pay = _split(b, s, i, pay)[2]
-				tip = _split(b, s, i, tip)[2]
-			per_parcel += shares[kind] * ex[1] * (pay + tip_p * tip)
+			for bx: Array in bundles:
+				if ex[1] <= 0.0 or bx[1] <= 0.0:
+					continue
+				var mult: float = _kind_mult(b, kind) * ex[0] * bx[0]
+				var pay := _pay(b, s, i, mult)
+				var tip := _tip(b, s, i, mult)
+				if net:
+					pay = _split(b, s, i, pay)[2]
+					tip = _split(b, s, i, tip)[2]
+				per_parcel += shares[kind] * ex[1] * bx[1] * (pay + tip_p * tip)
 	return cargo(b, s, i) * per_parcel * Economy.SECONDS_PER_HOUR / _avg_lap_at(b, s, i, star)
 
 
@@ -846,31 +841,12 @@ static func _avg_lap_at(b: Balance, s: GameState, i: int, star: int) -> float:
 	return _lap_from_drive(_load(b, s, i, star), _avg_stops(b, s, i), drive, _stop(b, s, i, star)) + _avg_delay(b, s, i)
 
 
-## 평균 서는 곳 = 실은 건수(floor / ceil, 소수점 확률 _roll_cargo)마다 _places의 기대값. 1개씩이고 연속 배송이 없으면 평균 적재량 그대로
+## 평균 서는 곳 = 실은 건수(floor / ceil, 소수점 확률 _roll_cargo)마다 서는 곳 ceil(건수 ÷ 한 곳 상자)의 기대값. 1개씩이면 평균 적재량 그대로
 static func _avg_stops(b: Balance, s: GameState, i: int) -> float:
 	var c := cargo(b, s, i)
 	var per: float = _route(b, s, i)["boxes_per_stop"]
-	var p := _chain_chance(b, s, i)
-	if per == 1.0 and p == 0.0:
+	if per == 1.0:
 		return c
-	var a := _again_chance(b, s, i)
 	var lo := floori(c)
 	var f := c - lo
-	return (1.0 - f) * _places(lo, per, p, a) + f * _places(lo + 1, per, p, a)
-
-
-## n건을 실은 바퀴의 평균 서는 곳: 곳 m = ceil(n ÷ per). 첫 곳은 늘 섬. 연속 배송(확률 p, v9c)이면 선 곳마다 p로 옆 곳까지 같이,
-## 연쇄 배송(v11 C13, 확률 a)이면 건너뛴 곳 다음 곳도 a × p로 건너뜀. 남은 곳 r개일 때 기대 서는 곳:
-## S[r] (방금 섬) = p A[r−1] + (1 − p)(1 + S[r−1]), A[r] (방금 건너뜀) = ap A[r−1] + (1 − ap)(1 + S[r−1]), S[0] = A[0] = 0 → 1 + S[m−1]
-## (a = 0이면 예전 식 E[m] = 1 + p E[m−2] + (1 − p) E[m−1]과 같음. _start_lap 굴리기와 같은 기대값)
-static func _places(n: int, per: float, p: float, a := 0.0) -> float:
-	var m := ceili(n / per)
-	if p == 0.0 or m == 0:
-		return m
-	var st := 0.0
-	var sk := 0.0
-	for r in m - 1:
-		var ns := p * sk + (1.0 - p) * (1.0 + st)
-		sk = a * p * sk + (1.0 - a * p) * (1.0 + st)
-		st = ns
-	return 1.0 + st
+	return (1.0 - f) * ceili(lo / per) + f * ceili((lo + 1) / per)

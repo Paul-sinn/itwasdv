@@ -64,7 +64,7 @@ func _agency(trucks: int = 1) -> GameState:
 ## 지시서 "옮길 숫자" (C2) + C3 시뮬 숫자 (_reports/balance_v9.md)
 func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
-	check_eq(real_balance_dict()["version"], "0.63", "json 0.63 (v11 C50 장거리 의뢰 새 규칙)")
+	check_eq(real_balance_dict()["version"], "0.64", "json 0.64 (v11 C51 묶음 배송·연쇄 묶음)")
 	check_eq(b.weekly_reward_hours, 6.0, "주간 보상 6시간치 (Q27-1)")
 	check_eq(b.setting_options["unload_speed"]["values"], PackedFloat64Array([0.05, 0.08, 0.12, 0.2, 0.3]), "상하차 속도 5~30% (Q27-3)")
 	check_eq(Upgrade.IDS.map(func(id): return b.depot_upgrades[id]["per_level"]), [0.02, 0.06, 1.0], "물류센터 효과 원래 세기 (Q30-1)")
@@ -81,8 +81,8 @@ func test_side_step_part() -> void:
 	check_eq(Setting.part_ids(b)[4], "side_step", "5번째 부품")
 	check_eq([Setting.unlock_stage(b, "side_step"), Setting.unlock_star(b, "side_step")],
 			[Setting.unlock_stage(b, "tire"), Setting.unlock_star(b, "tire")], "타이어와 같은 조건 (대리점, 단계 조건 없음)")
-	check_eq(b.setting_parts["side_step"]["options"], PackedStringArray(["speed", "fuel_cut", "unload_speed", "chain", "tip_chance", "city_fare",
-			"downtown_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "chain_again"]), "옵션 (v11 C13: 팁 확률·도시 운임·연쇄 배송)")
+	check_eq(b.setting_parts["side_step"]["options"], PackedStringArray(["speed", "fuel_cut", "unload_speed", "bundle", "tip_chance", "city_fare",
+			"downtown_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "bundle_chain"]), "옵션 (v11 C13: 팁 확률·도시 운임, C51: 묶음 배송·연쇄 묶음)")
 	check_eq(Setting.option_kind(b, "unload_speed"), "own", "전용 옵션")
 	var c := Setting.option_chances(b, "side_step", 0)
 	check_near(c["unload_speed"], 2.0 * c["speed"], 1e-12, "상하차 속도 뽑힐 확률 = 이동 속도의 2배 (v11 C14 사이드 스텝 가중치 20, %.4f)" % c["unload_speed"])

@@ -10,7 +10,7 @@ const Setting = preload("res://scripts/core/setting.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 
-const SPECIALS := ["jackpot", "full_boost", "treasure", "nitro_fare", "chain_again"]
+const SPECIALS := ["jackpot", "full_boost", "treasure", "nitro_fare", "bundle_chain"]
 
 var b: Balance = Balance.load_file()
 
@@ -52,7 +52,7 @@ func test_json_c13() -> void:
 		var sp: Array = Array(b.setting_parts[part]["options"]).filter(func(op): return Setting.is_special(b, op))
 		check_eq(sp.size(), 1, "%s 특수 옵션 하나" % part)
 		specials[part] = sp[0]
-	check_eq(specials, { "cargo_box": "jackpot", "ecu": "full_boost", "tire": "treasure", "turbo": "nitro_fare", "side_step": "chain_again" }, "부품별 특수 옵션")
+	check_eq(specials, { "cargo_box": "jackpot", "ecu": "full_boost", "tire": "treasure", "turbo": "nitro_fare", "side_step": "bundle_chain" }, "부품별 특수 옵션")
 	for op in SPECIALS:
 		check_eq(b.setting_options[op]["weight"], 2.0, "%s 가중치 2" % op)
 		check(b.setting_options[op]["values"][2] == 0.0 and b.setting_options[op]["values"][3] > 0.0, "%s 레이싱부터" % op)
@@ -238,35 +238,6 @@ func test_effects() -> void:
 	check_eq(Trip.tip_pay(b, c2, 0), Trip.tip_pay(b, plain, 0), "주택가에서는 도시 운임 0")
 	c2.company_stage = 2
 	check_eq(Trip.tip_pay(b, c2, 0), roundi(2500 * b.routes["downtown"]["price_mult"] * (1.0 + b.setting_options["downtown_fare"]["values"][4])), "도시: 단가 × (1 + 도시 운임)")
-
-
-## 연쇄 배송: 건너뛴 곳 다음 곳도 다시 판정 → 평균 서는 곳 = 1 + (m − 1)(1 − p) (a = 1). a = 0이면 예전 식. 굴린 평균과 같음
-func test_chain_again() -> void:
-	for p: float in [0.2, 0.44, 0.9]:
-		check_near(Trip._places(40, 1.0, p, 1.0), 1.0 + 39.0 * (1.0 - p), 1e-9, "a = 1: 1 + 39(1 − %s)" % p)
-		var e2 := 0.0
-		var e1 := 0.0
-		for k in 40:
-			var e: float = 1.0 + p * e2 + (1.0 - p) * e1
-			e2 = e1
-			e1 = e
-		check_near(Trip._places(40, 1.0, p), e1, 1e-9, "a = 0: 예전 식 (p %s)" % p)
-	var s := _game(10, 1)
-	_put(s, "side_step", 4, [_l("chain", 4), _l("chain", 4), _l("chain_again", 4)])
-	var t := s.truck(0)
-	var rng := _rng(17)
-	var sum := 0.0
-	var twice := 0
-	var n := 20000
-	for k in n:
-		Trip._start_lap(s, b, 0, rng, [])
-		sum += t.lap_cargo - t.lap_chain.count(1)
-		for h in range(1, t.lap_chain.size()):
-			if t.lap_chain[h] == 1 and t.lap_chain[h - 1] == 1:
-				twice += 1
-				break
-	check(twice > 0, "건너뛴 곳이 이어짐 (한 번 서서 3건 이상)")
-	check_near(sum / n / Trip._avg_stops(b, s, 0), 1.0, 0.005, "평균 서는 곳 %.3f vs 굴린 평균 %.3f" % [Trip._avg_stops(b, s, 0), sum / n])
 
 
 ## line_income: 그 줄이 있는 결과의 다른 줄은 두고 그 줄만 넣고 뺀 시간당 순수익 비율. 상태는 그대로
