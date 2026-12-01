@@ -76,6 +76,12 @@ DEBUG_CHAPTER_2,주택가,Suburbs
 DEBUG_CHAPTER_3,도시,Downtown
 SETTING_ROLL,돌리기,Roll
 SETTING_ROLLING,돌리는 중…,Rolling…
+SETTING_AUTO,자동 돌리기,Auto roll
+SETTING_AUTO_COUNT,자동 돌리기 · %d번,Auto roll · %d
+SETTING_AUTO_STOP_BETTER,%d번 돌려 더 좋은 결과가 나왔어요,Better result after %d rolls
+SETTING_AUTO_STOP_SPECIAL,%d번 돌려 특수 줄이 나왔어요,Special line after %d rolls
+SETTING_AUTO_STOP_MONEY,%d번 돌리고 돈이 모자라 멈췄어요,Stopped after %d rolls: not enough money
+SETTING_AUTO_STOP_OFF,%d번 돌리고 멈췄어요,Stopped after %d rolls
 SETTING_PART_CARGO_BOX,적재함,Cargo
 SETTING_PART_ECU,ECU,ECU
 SETTING_GRADE_0,순정,Stock

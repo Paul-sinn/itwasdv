@@ -231,6 +231,8 @@ var persona: PersonaDialog   ## v11 U21 디버그 F7 "페르소나로 시작" �
 var odds: OddsDialog         ## v11 U22 세팅 [?] 확률 창 (큰 화면 가운데)
 var helper_dialog: HelperDialog   ## v11 U98 보조 트럭 기사 작은 창 (사무실 호차 줄 [기사 Lv.N] → 큰 화면 가운데)
 var rank_popup: RankPopup         ## v11 U104 왼쪽 위 판 "N위" 누르면 그 아래 순위 팝업 (사무실 [순위]를 짧게)
+var auto_log: Array = []          ## v11 U103 이번 자동 돌리기 [진짜 ms, 멈출 이유 ("" = 계속)] (확인용)
+var auto_stops: Array = []        ## U103 멈춘 [이유, 돌린 수] (확인용)
 var ask: AskDialog           ## v11 U25 장거리 의뢰 전화 / 의뢰 실패 경고 창 (큰 화면 가운데, 맨 위). U27 분실물 [돌려주기] [가지기]도
 var box_dialog: BoxDialog    ## v11 U27 택배 보관함 창 (보관함 아이콘 → 큰 화면 가운데)
 var map_dialog: MapDialog    ## v11 U28 지도 창 ([지도] → 큰 화면 가운데)
@@ -370,6 +372,7 @@ func _ready() -> void:
 	panel.engine.help_pressed.connect(_open_engine_help)   # v11 U82
 	panel.setting.roll_pressed.connect(_on_roll_pressed)
 	panel.setting.choose_pressed.connect(_on_choose_pressed)
+	panel.setting.auto_toggled.connect(_on_auto_toggled)   # v11 U103
 	panel.driver.upgrade_pressed.connect(_on_upgrade_pressed)
 	panel.driver.ability_pressed.connect(_on_ability_pressed)
 	panel.driver.reset_pressed.connect(_on_ability_reset)
@@ -2120,6 +2123,87 @@ func _on_roll_pressed(part: String) -> void:
 		if SettingTab.all_top(pend["lines"], pend["grade"]):
 			panel.setting.sparkle()
 	rolling = false
+
+
+## v11 U103 [자동 돌리기] 켬 → 돈이 되는 동안 SETTING_AUTO_SECONDS마다 돌림 (예전 것을 남기고 = [돌리기]와 같은 try_reroll, 짧게: 뜸·줄 공개 없음).
+## 멈춤: ① 등급업 ② 새 결과의 시간당 수익 %가 지금 것보다 높음 ③ 특수 줄 ④ 돈 모자람 ⑤ 다시 누름 (+ 다른 부품·트럭·화면으로 가면).
+## 멈추면 마지막 결과를 [돌리기]처럼 보여 주고 (등급업 연출·줄 공개·특수 번쩍) 고르는 화면 그대로 (자동으로 고르지 않음), 저장
+func _on_auto_toggled(on: bool) -> void:
+	if not on or rolling or enhancing:   # 끄기 = 도는 중이면 다음 차례에 멈춤 (⑤)
+		return
+	var i := panel.truck
+	var part: String = panel.setting.selected
+	if Setting.reroll_block(state, balance, i, part) != Setting.Block.NONE:
+		panel.setting.auto_button.set_pressed_no_signal(false)
+		return
+	rolling = true
+	auto_log.clear()
+	var n := 0
+	var why := ""
+	var r := {}
+	var before: int = state.truck(i).part(part)["grade"]
+	panel.setting.clear_result()
+	while true:
+		if not panel.setting.auto_button.button_pressed or panel.truck != i or panel.setting.selected != part or not panel.setting.is_visible_in_tree():
+			why = "off"
+			break
+		if Setting.reroll_block(state, balance, i, part) != Setting.Block.NONE:
+			why = "money"
+			break
+		before = state.truck(i).part(part)["grade"]
+		r = Setting.try_reroll(state, balance, i, part, rng)
+		if not r["ok"]:
+			why = "money"
+			break
+		n += 1
+		why = auto_stop_reason(i, part, r)
+		auto_log.append([Time.get_ticks_msec(), why])
+		panel.setting.auto_count = n
+		panel.refresh(balance, state)
+		if why != "":
+			break
+		await get_tree().create_timer(Feel.SETTING_AUTO_SECONDS * suspense_scale, true, false, true).timeout   # 진짜 시간
+		if i >= state.trucks.size():   # 도는 동안 F3(처음부터)
+			why = "off"
+			break
+	panel.setting.auto_count = -1
+	auto_stops.append([why, n])
+	if n > 0:
+		Quest.check(state, balance)
+		_save()
+	panel.refresh(balance, state)
+	if why in ["up", "special", "better"]:   # 마지막 결과를 [돌리기]처럼 (등급업 큰 연출 → 줄 공개 → 특수 번쩍)
+		var pend: Dictionary = state.truck(i).part(part)["pending"]
+		var after: int = pend["grade"]
+		if r["grade_up"]:
+			await panel.setting.grade_up_show(before, after, r["pity"], suspense_scale, func():
+				panel.setting.show_roll_result(part, before, after, r["pity"])
+				var c: Color = Feel.SETTING_GRADE_COLORS[after]
+				c.a = Feel.SETTING_FLASH_ALPHA
+				panel.flash(c, Feel.SETTING_FLASH_DURATION)
+				bgm.sfx("setting_gradeup"))
+		await panel.setting.reveal_lines(pend["lines"].size(), suspense_scale, _on_line_revealed.bind(pend),
+				pend["lines"].map(func(l): return Setting.line_grade(l, pend["grade"])))
+		if SettingTab.all_top(pend["lines"], pend["grade"]):
+			panel.setting.sparkle()
+	if why != "up" and n > 0:
+		panel.setting.show_auto_stop(why, n)
+	rolling = false
+
+
+## U103 방금 자동으로 돌린 결과 r에서 멈출 이유: "up" 등급업 / "special" 특수 줄 / "better" 새 결과 시간당 수익 %가 지금 것보다 높음 (보이는 0.1% 자리에서) / "" 계속
+func auto_stop_reason(i: int, part: String, r: Dictionary) -> String:
+	if r.get("grade_up", false):
+		return "up"
+	var pend = state.truck(i).part(part)["pending"]
+	if pend == null:
+		return ""
+	if pend["lines"].any(func(l): return Setting.is_special(balance, Setting.line_option(l))):
+		return "special"
+	var gain := Setting.income_gain(state, balance, i, part)
+	if roundi(float(gain.get("new", gain["now"])) * 1000.0) > roundi(float(gain["now"]) * 1000.0):
+		return "better"
+	return ""
 
 
 ## U23 새 줄 하나가 보인 순간: 특수 옵션이면 가게 화면 번쩍 + 소리 자리

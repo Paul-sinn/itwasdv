@@ -38,6 +38,7 @@ const Prefs = preload("res://scripts/ui/prefs.gd")
 const Town = preload("res://scripts/ui/town.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const UnloadBar = preload("res://scripts/ui/unload_bar.gd")
+const EngineTab = preload("res://scripts/ui/engine_tab.gd")
 
 ## 노선 꼬리표 (Setting.option_route → 번역 키)
 const ROUTE_TAGS := { "city": "SETTING_TAG_CITY", "downtown": "SETTING_TAG_DOWNTOWN" }   ## U23 장거리 운임 삭제, 도시 운임 새로
@@ -48,6 +49,7 @@ signal roll_pressed(part: String)
 signal choose_pressed(part: String, take_new: bool)
 signal result_shown(text: String, color: Color)   ## 결과 한마디 → 가게 대화창 ("" = 지움)
 signal odds_pressed(part: String)   ## U22 [?] → 확률 창
+signal auto_toggled(on: bool)       ## v11 U103 [자동 돌리기] 스위치 (main이 돌리고 멈춤)
 
 var truck := 0   ## 고른 트럭 번호 (shop.gd 트럭 고르기가 넣음. 0 = 내 트럭)
 
@@ -55,6 +57,8 @@ var selected := ""          ## 고른 부품 id (처음 refresh 때 첫 부품)
 var part_buttons := {}      ## 부품 id → Button (가게 탭 줄. shop.gd가 넣음)
 var roll_button: Button
 var odds_button: Button     ## U22 [돌리기] 옆 [?]
+var auto_button: CheckButton   ## v11 U103 [돌리기] 줄 아래 [자동 돌리기] 스위치 (켜면 main이 돌리다 멈추면 끔). 도는 동안 "자동 돌리기 · N번"
+var auto_count := -1        ## U103 이번 자동으로 돌린 수 (main이 넣음. −1 = 안 도는 중)
 var sparkles_shown := 0     ## U22 반짝임을 띄운 수 (확인용)
 var icons := {}             ## U22 글자 → 그 안 왼쪽 등급 아이콘 (Label: 등급 색 바탕 + D~S). 안 보이면 등급 없음 ("줄 없음")
 var old_box: PanelContainer ## 고르는 화면 왼쪽 박스 (지금 쓰는 것). 누르면 예전 것으로
@@ -155,6 +159,13 @@ func _ready() -> void:
 	roll_button.pressed.connect(func(): roll_pressed.emit(selected))
 	odds_button = _button(_roll_row, "?")
 	odds_button.pressed.connect(func(): odds_pressed.emit(selected))
+	auto_button = CheckButton.new()   # v11 U103 (스위치 그림은 set_ui_scale이 판 배수로)
+	_font_sizes[auto_button] = Feel.PANEL_TEXT_SIZE
+	auto_button.focus_mode = Control.FOCUS_NONE
+	auto_button.add_theme_color_override("font_pressed_color", Feel.COLOR_SETTING_AUTO)
+	auto_button.add_theme_color_override("font_hover_pressed_color", Feel.COLOR_SETTING_AUTO)
+	auto_button.toggled.connect(func(on: bool): auto_toggled.emit(on))
+	add_child(auto_button)
 	_wait = _label(self, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
 
 	# 고르는 화면: 왼쪽 박스 = 지금 쓰는 것, 오른쪽 박스 = 새로 나온 것
@@ -206,6 +217,12 @@ func set_ui_scale(s: float) -> void:
 	for l: Label in icons:
 		_fit_icon(l)
 	unload.set_ui_scale(s)
+	var h := maxi(Feel.REPAIR_SWITCH_HEIGHT, roundi(Feel.REPAIR_SWITCH_HEIGHT * s))   # v11 U103 정비소 수리 스위치와 같은 그림·크기
+	for on: bool in [true, false]:
+		var tex := EngineTab.switch_icon(on, h, Feel.COLOR_SETTING_AUTO)
+		var key := "checked" if on else "unchecked"
+		auto_button.add_theme_icon_override(key, tex)
+		auto_button.add_theme_icon_override(key + "_disabled", tex)
 
 
 func is_busy() -> bool:
@@ -467,6 +484,11 @@ func show_choice(take_new: bool) -> void:
 	_show(tr("SETTING_TOOK_NEW" if take_new else "SETTING_KEPT_OLD"), Feel.COLOR_DIM)
 
 
+## v11 U103 자동 돌리기가 멈춘 이유 한마디 (가게 대화창). why = "better"/"special"/"money"/"off" ("up"은 등급업 결과 글 그대로), n = 돌린 수
+func show_auto_stop(why: String, n: int) -> void:
+	_show(tr("SETTING_AUTO_STOP_" + why.to_upper()) % n, Feel.COLOR_SETTING_AUTO if why in ["better", "special"] else Feel.COLOR_DIM)
+
+
 ## U23 졸업 축하 한마디 (main이 글을 만들어 줌)
 func show_graduation(text: String) -> void:
 	_show(text, Feel.COLOR_SETTING_GRAD_BORDER)
@@ -569,7 +591,12 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	if block == Setting.Block.NO_MONEY:
 		_wait.text = tr("SETTING_SHORT") % [Fmt.money(cost - s.money), Fmt.wait_text(Economy.seconds_to_afford(cost, s.money, Company.hourly_net(b, s)))]
 	_wait.visible = block == Setting.Block.NO_MONEY
-	roll_button.disabled = block != Setting.Block.NONE or locked or _busy or _gradeup   # v11 U68 공개 중엔 눌러도 됨 (= 건너뛰기, _input)
+	roll_button.disabled = block != Setting.Block.NONE or locked or _busy or _gradeup or auto_count >= 0   # v11 U68 공개 중엔 눌러도 됨 (= 건너뛰기, _input). U103 자동 중엔 안 눌림
+	# v11 U103 [자동 돌리기]: 도는 중엔 끄기만 (돈이 모자라도), 아니면 [돌리기]처럼 돌릴 수 있을 때만 켜짐
+	auto_button.text = tr("SETTING_AUTO_COUNT") % auto_count if auto_count > 0 else tr("SETTING_AUTO")
+	if auto_count < 0:
+		auto_button.set_pressed_no_signal(false)
+	auto_button.disabled = auto_count < 0 and (block != Setting.Block.NONE or locked or _busy or _gradeup or is_revealing())
 
 	# 고르는 화면: 예전 상태가 "줄 없음"(처음)이어도 같은 모양
 	var pending = p["pending"]

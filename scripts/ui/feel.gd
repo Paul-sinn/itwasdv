@@ -575,6 +575,8 @@ const COLOR_SWITCH_OFF := Color(0.36, 0.38, 0.44)      ## v11 U97 꺼진 스위�
 const HELPER_DIALOG_WIDTH := 260.0                     ## v11 U98 보조 트럭 기사 작은 창 폭 (판 배수 1) [초안]
 const COLOR_SWITCH_KNOB := Color(0.96, 0.96, 0.96)     ## v11 U97 스위치 손잡이 [초안]
 const REPAIR_SWITCH_HEIGHT := 14                       ## v11 U97 정비소 수리 스위치 그림 높이 (판 배수 1, 너비 2배) [초안]
+const SETTING_AUTO_SECONDS := 0.15                     ## v11 U103 튜닝숍 [자동 돌리기] 한 번 사이 (진짜 초) [초안]
+const COLOR_SETTING_AUTO := Color(1.0, 0.78, 0.30)     ## U103 켠 스위치·도는 글·좋은 결과로 멈춘 한마디 [초안]
 ## 방문 중 마을 튜닝숍 테두리 두께 (캔버스 좌표). 건물 가장자리를 가운데로 그림
 const MASTER_MARK_WIDTH := BUILDING_GLOW_PX * 2.0
 const CALL_DAY_BUTTON_SIZE := 14                      ## 주간 전화 요일 창의 요일 버튼 글자 (v0 패널 크기 기준)

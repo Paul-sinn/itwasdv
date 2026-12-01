@@ -397,12 +397,13 @@ func _repair_line(b: Balance, s: GameState, truck: int) -> void:
 	_repair_note.add_theme_color_override("font_color", Feel.COLOR_DANGER if short else (Feel.COLOR_INSURED if on else Feel.COLOR_DIM))
 
 
-## v11 U97 스위치 그림 (픽셀): 한 칸씩 깎은 둥근 막대 + 네모 손잡이. 켬 = 손잡이 오른쪽·보험 색, 끔 = 왼쪽·회색. h = 높이 픽셀 (너비 2h)
-static func switch_icon(on: bool, h: int) -> ImageTexture:
+## v11 U97 스위치 그림 (픽셀): 한 칸씩 깎은 둥근 막대 + 네모 손잡이. 켬 = 손잡이 오른쪽·on_color (기본 보험 색), 끔 = 왼쪽·회색. h = 높이 픽셀 (너비 2h).
+## v11 U103 튜닝숍 [자동 돌리기]도 씀
+static func switch_icon(on: bool, h: int, on_color := Feel.COLOR_INSURED) -> ImageTexture:
 	var w := h * 2
 	var u := maxi(1, h / 8)   # 깎는 모서리·손잡이 둘레 한 칸
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	var track: Color = Feel.COLOR_INSURED if on else Feel.COLOR_SWITCH_OFF
+	var track: Color = on_color if on else Feel.COLOR_SWITCH_OFF
 	img.fill_rect(Rect2i(u, 0, w - u * 2, h), track)
 	img.fill_rect(Rect2i(0, u, w, h - u * 2), track)
 	var k := h - u * 4
