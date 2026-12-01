@@ -92,12 +92,8 @@ func test_phase_city() -> void:
 		check_eq(Trip.phase(b, s, 0), at[clock], "%.3f초" % clock)
 	t.lap_clock = 20.0 + leg + 0.25
 	check_eq(Trip.lap_stop_progress(b, s, 0), 1.0, "선 동안 progress = 집 번호")
-	# v11 C51 연속 배송 지움: lap_chain이 있어도 계산은 안 봄 (집 2에도 섬)
-	t.lap_chain = PackedByteArray()
-	t.lap_chain.resize(40)
-	t.lap_chain[1] = 1
 	t.lap_clock = 20.0 + leg + 0.5 + leg + 0.25
-	check_eq(Trip.phase(b, s, 0), "stop", "집 2에서 섬 (옛 lap_chain은 안 봄)")
+	check_eq(Trip.phase(b, s, 0), "stop", "집 2에서 섬 (v11 C51 연속 배송 지움: 건너뛰는 집 없음)")
 
 
 func test_phase_incident() -> void:

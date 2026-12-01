@@ -246,22 +246,21 @@ func test_auto_route() -> void:
 
 
 ## 저장 (v11 C15 형식 22): 옛 노선 스위치 route는 안 씀 (쓰지 않고 읽을 때 버림 → "auto"). 이번 바퀴 장거리는 내 트럭이 갈 수 있을 때만.
-## 바퀴 굴린 것(돌발)은 저장 안 함 (lap_chain은 v11 C51부터 늘 빔)
+## 바퀴 굴린 것(돌발)은 저장 안 함
 func test_save15() -> void:
 	var s := _game([12, 12, 9])
 	s.truck(0).lap_route = "long"
 	s.truck(1).lap_route = "long"   # 보조 트럭 (옛 저장)
 	s.truck(0).lap_delay = 60.0
-	s.truck(0).lap_chain = PackedByteArray([0, 1])
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
 	check_eq(d["version"], float(Save.FORMAT_VERSION), "지금 저장 형식")
-	check(not d["trucks"][0].has("lap_chain") and not d["trucks"][0].has("lap_delay") and not d["trucks"][0].has("route"),
+	check(not d["trucks"][0].has("lap_delay") and not d["trucks"][0].has("route"),
 			"바퀴 굴린 것·옛 스위치는 저장 안 함")
 	var r := Save.from_dict(d, b)
 	check_eq(r["status"], Save.Status.OK, "읽힘 (%s)" % r["error"])
 	var got: GameState = r["state"]
 	check_eq(got.trucks.map(func(t): return t.lap_route), ["long", "", ""], "내 트럭 장거리 바퀴만 그대로")
-	check_eq([got.truck(0).lap_delay, got.truck(0).lap_chain.size()], [0.0, 0], "불러오면 그 바퀴는 돌발·연속 없이")
+	check_eq(got.truck(0).lap_delay, 0.0, "불러오면 그 바퀴는 돌발 없이")
 	var d15 := d.duplicate(true)
 	d15["version"] = 15
 	d15["trucks"][0]["route"] = "long"

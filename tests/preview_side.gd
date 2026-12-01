@@ -57,7 +57,6 @@ func _run() -> void:
 	if src != "":
 		_use_src(side, src)
 	var t = m.state.truck(0)
-	t.lap_chain = PackedByteArray()
 	t.lap_delay = 0.0
 	var p: float = Trip.lap_stop_progress(m.balance, m.state, 0)
 	var n: int = Trip.stops(m.balance, m.state, 0)

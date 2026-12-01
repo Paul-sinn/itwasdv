@@ -66,7 +66,6 @@ func _run() -> void:
 ## 지금 화면에서 시골 2번 집 4장: 먼 곳·중간 (COMING), 선 때 (트럭 옆), 떠난 뒤 PASSED 거리. lap_clock을 앞으로만 옮김 (땅 거리가 진행도로 쌓임)
 func _moments(m: Node) -> Array:
 	var t = m.state.truck(0)
-	t.lap_chain = PackedByteArray()
 	t.lap_delay = 0.0
 	var pic = m.town.picture
 	var out := []
