@@ -92,7 +92,7 @@ func _step(secs: float) -> Array:
 		out.append([side.phase, side.travel, "" if p.is_empty() else p["kind"], 0.0 if p.is_empty() else p["v"], false if p.is_empty() else p["helper"],
 				side.ground_px(), side.spray, side.depots.has(floori((floorf(side.travel * row[1]) + side.door_x()) / w)), side.travel - side._dock_t, side._gas_now.duplicate(),
 				[side.travel, floori((floorf(side.travel * row[1]) + side.door_x()) / w), side.depots.keys(), side.gases.keys(), side._gas, side._depot_t, side._dock_t, side.fuel_next],
-				side.gas_done_at() if side._gas_now.size() > 5 and side._gas_now[3] else 0.0])
+				side.gas_done_at() if side._gas_now.size() > 5 and side._gas_now[3] else 0.0, side.skips_shown.size() + (1 if side.inside_look() else 0) * 1000])   # [12] U89 덧 4 건너뜀·안 그림 (화면이 덮임)
 	return out
 
 
@@ -113,7 +113,7 @@ func _helper_view() -> void:
 	m._on_helper_buy_pressed()
 	m._process(DT)
 	m._pick_vehicle(1)
-	_step(25.0)   # 보조 트럭 첫 짐 싣기 (주택가 20초)를 지나 달리기 시작
+	_step(b.load_seconds * b.routes["city"]["stops_mult"] + 5.0)   # 보조 트럭 (+0) 첫 짐 싣기 (주택가 = 싣기 × 집 수 배, v11 C46 60초)를 지나 달리기 시작
 	var fr := _step(30.0)
 	var halts := 0      # 달리던 땅이 멈춘 프레임 묶음 수 (짐 싣기 빼고)
 	var moving := false
@@ -177,7 +177,8 @@ func _docks() -> void:
 		var at_dock := false
 		var gas_done := 0.0   # 주유 바퀴: 주유 + 셔터로 옮겨 대기가 끝나는 짐 싣기 초
 		for i in range(1, fr.size()):
-			worst = maxf(worst, absf(fr[i][1] - fr[i - 1][1]))
+			if fr[i][12] == fr[i - 1][12] and fr[i][12] < 1000:   # U89 덧 4 터널 안 그림이 덮은 동안·출구로 건너뛴 프레임은 빼고 (안 보임)
+				worst = maxf(worst, absf(fr[i][1] - fr[i - 1][1]))
 			if fr[i][0] == "load":
 				loads += 1
 				gas_done = maxf(gas_done, fr[i][11])
@@ -252,6 +253,15 @@ func _gas_lap() -> void:
 		tk.lap_clock = 0.0
 		while Trip.phase(b, s, 0) == "load":
 			tk.lap_clock += 0.1
+		if b.fuel_every_laps < 2:   # v11 U92 한 바퀴 3배: 바퀴 끝 복귀 길 (마지막 서는 곳 뒤)부터 (처음부터면 +0 시골 한 바퀴 360초 = 2만 프레임이 넘어 시간 초과). 이번 바퀴 배송은 다 한 것으로
+			var cc: float = Trip.lap_seconds(b, s, 0) - 0.01
+			tk.lap_clock = cc
+			while cc > 0.0 and Trip.phase(b, s, 0) == "drive":
+				cc -= 0.05
+				tk.lap_clock = cc
+			tk.lap_clock = cc + 0.06
+			tk.lap_cargo = Trip.lap_cargo(b, s, 0)
+			tk.lap_delivered = tk.lap_cargo
 		m._pick_vehicle(0)
 		side.cut()
 		var n0: int = m.town.fuel_shown.size()
@@ -270,12 +280,15 @@ func _gas_lap() -> void:
 				at = "%s 바퀴 시계 %.2f" % [side.phase, tk.lap_clock]
 			if seen >= 0.0 and side.phase != "load":
 				left = true
+				if b.fuel_every_laps < 2:   # 매 바퀴 주유면 "다음 바퀴는 주유소 없음"은 안 봄 → 떠나면 끝
+					break
 			if left and side.phase == "load":   # 다음 바퀴 끝에 닿음
 				break
 			if left:
 				next_gas = next_gas or side._gas
 		rows.append("%s +%d: 주유 글 때 주유기까지 %.1f칸 (%s), 다음 바퀴 주유소 %s" % [c[0], c[1], seen, at, next_gas])
-		if seen < 0.0 or seen > GAS_NEAR or (next_gas and b.fuel_every_laps >= 2) or m.town.fuel_shown.size() != n0 + 1:
+		var fuels: int = m.town.fuel_shown.size() - n0   # v11 U92 C46 매 바퀴 주유면 다음 바퀴 끝 주유 글도 뜰 수 있음
+		if seen < 0.0 or seen > GAS_NEAR or (next_gas and b.fuel_every_laps >= 2) or fuels < 1 or fuels > (1 if b.fuel_every_laps >= 2 else 2):
 			bad.append(rows[-1])
 	s.company_stage = GameState.SOLO
 	s.truck(0).star = 0

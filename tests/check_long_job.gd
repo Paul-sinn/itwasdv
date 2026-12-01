@@ -21,6 +21,12 @@
 ## ⑨ 지역 4곳 (balance long_jobs): 이름 (고속도로·해안도로·사막·설산 고개), 작은 그림, 장거리 바퀴 옆 화면이 그 지역 조각 (<앞글자>_row·stop).
 ##   그림 11차 (해안 c1·사막 x1·설산 n1)가 들어와서 임시 빌리기 (Feel.SIDE_BORROW: 고속도로 h1 그림 + 지역 색)를 안 씀: 고속도로 조각마다 같은 이름의
 ##   그 지역 그림 파일·manifest 항목이 있고, 옆 화면이 그 파일을 읽고 (빌린 h1 아님) 색은 흰색, 작은 그림·장거리 바퀴 조각도 그 지역 것·흰색
+## v11 U94 (C50 새 규칙: 의뢰 동안 내 트럭 돈은 쌓였다가 성공 때 한 번에, 끄기·포기 = 전부 못 받음):
+##   ② 전화 글 "2시간 · 수익 ×2\n다 채우면 약 $N를 한 번에 받아요\n게임을 끄거나 포기하면 전부 못 받아요" (offer est_total)
+##   ③ 의뢰 줄 "해안도로 의뢰 · 쌓인 돈 $N · h:mm:ss 남음" (bonus_so_far) + 오른쪽 [포기] (캔버스 안·안 겹침, 운전 화면에서만)
+##   ④⑤ 경고 글 "의뢰가 실패해 쌓인 돈 $N 전부를 못 받아요. 계속할까요?", 실패 알림 "장거리 의뢰 실패: 쌓인 돈 $N 전부를 못 받았어요"
+##   ⑥ 의뢰 중 배송 "+돈" 대신 "쌓임 +N" (payout_log [3]), 완료 = 운전 화면 가운데 큰 글 "장거리 의뢰 완료!" + 아래 줄 "+$N" (알림 줄 아님)
+##   ⑩ [포기] → "장거리 의뢰 포기" 창 [포기하기] [취소] → [취소] 그대로 / [포기하기] → LongJob.fail("give_up")·저장·실패 알림 (쌓인 돈), 줄·버튼 숨김
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
 ## 실행:
@@ -78,7 +84,9 @@ func _run() -> void:
 	await _leave()
 	_report("⑤ [도시 진출] → 경고 → [취소] 그대로 / [계속] → 확인 칸 → [진출하기] → 실패 알림 + 도시")
 	await _done()
-	_report("⑥ 장거리 바퀴를 달리면 보너스가 쌓여 줄에 보임, 끝까지 → 완료 알림 한 번 (받은 돈 = long_done pay = 늘어난 돈), 의뢰 줄 숨김, 끄기 붙잡음 풀림")
+	_report("⑥ 장거리 바퀴를 달리면 '쌓임 +N'·쌓인 돈이 줄에 보임, 끝까지 → 가운데 큰 글 '장거리 의뢰 완료!' + '+$N' 한 번 (받은 돈 = long_done pay = 늘어난 돈), 의뢰 줄 숨김, 끄기 붙잡음 풀림")
+	await _give_up()
+	_report("⑩ U94 [포기] → 포기 창 (쌓인 돈) → [취소] 그대로 / [포기하기] → fail('give_up')·저장·실패 알림, 줄·버튼 숨김")
 	for loc in ["ko", "en"]:
 		TranslationServer.set_locale(loc)
 		await _fit(loc == "en")
@@ -176,9 +184,9 @@ func _call() -> void:
 	var a = m.ask
 	var o: Dictionary = LongJob.offer(s, b)   # U26 울리는 의뢰 (C17 ①)
 	var title := "장거리 의뢰: %s" % Fmt.job_name(String(o.get("id", "")))
-	_check(o.has("id") and o.has("hours") and o.has("mult") and o.has("est_bonus") and Feel.SIDE_LONG_JOBS.has(o["id"]), "울리는 의뢰 offer %s" % [o])
-	var text := "%s · 수익 ×%s · 예상 보너스 +%s · 게임을 끄면 실패" % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)),
-			Fmt.money(int(o.get("est_bonus", 0)))]
+	_check(o.has("id") and o.has("hours") and o.has("mult") and o.has("est_total") and int(o["est_total"]) > 0 and Feel.SIDE_LONG_JOBS.has(o["id"]), "울리는 의뢰 offer %s" % [o])
+	var text := "%s · 수익 ×%s\n다 채우면 약 %s를 한 번에 받아요\n게임을 끄거나 포기하면 전부 못 받아요" % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)),
+			Fmt.money(int(o.get("est_total", 0)))]
 	var note := "%s 안에 받아야 해요" % Fmt.duration(LongJob.ring_left(s, b))
 	_check(a.visible and a.reason == "call" and a._title.text == title and a._text.text == text and a._note.text == note and a._note.visible
 			and a.yes_button.text == "받기" and a.no_button.text == "거절" and m.canvas_rect.encloses(a.get_global_rect()),
@@ -217,20 +225,26 @@ func _accept() -> void:
 	await _drive()
 	Save.delete_file(TEST_SAVE)
 	_check(await Walk.take_long(self, m), "[받기] 뒤 의뢰가 시작 안 됨")
-	var saved = _saved_state()
-	_check(saved != null and LongJob.active(saved), "[받기] 뒤 저장에 의뢰 없음")
+	var raw = JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE))   # v11 C50: 진행 중 의뢰가 있는 저장은 불러올 때 실패 → 파일 글로 봄
+	_check(raw is Dictionary and float(raw.get("long_left", 0.0)) > 0.0, "[받기] 뒤 저장 파일에 의뢰 없음 (long_left %s)" % [raw.get("long_left") if raw is Dictionary else raw])
 	_check(m.screen.quit_held, "의뢰 중인데 끄기를 안 붙잡음")
 	await _frames(2)
 	var line: Label = town._long_label
 	var place := Fmt.job_name(LongJob.job_id(s))   # U26 지역 이름
-	var want := "%s 의뢰 %s 남음 · 보너스 +%s" % [place, Fmt.duration(LongJob.left_seconds(s, b)), Fmt.money(LongJob.bonus_so_far(s))]
+	var want := "%s 의뢰 · 쌓인 돈 %s · %s 남음" % [place, Fmt.money(LongJob.bonus_so_far(s)), Fmt.duration(LongJob.left_seconds(s, b))]
 	var lr := line.get_global_rect()
 	_check(line.is_visible_in_tree() and line.text == want and m.canvas_rect.encloses(lr), "의뢰 줄 '%s' (기대 '%s') %s" % [line.text, want, lr])
+	var gb: Button = town.give_up_button   # U94 줄 오른쪽 [포기]
+	var gr := gb.get_global_rect()
+	_check(gb.is_visible_in_tree() and gb.text == "포기" and m.canvas_rect.encloses(gr) and gr.position.x >= lr.end.x and absf(gr.get_center().y - lr.get_center().y) <= 2.0,
+			"[포기] 보임 %s '%s' %s (줄 %s)" % [gb.is_visible_in_tree(), gb.text, gr, lr])
 	for x in [["왼쪽 위 줄", town._hud], ["×배", town._mult_label], ["시간당", town._hourly_label], ["배수", town._speed_label], ["기름값", town._fuel_label],
-			["보너스", town._buff_label], ["다음 할 일", town._quest_label], ["탈것 고르기", m.picker.button], ["[마을로 가기]", m.to_village_button]]:
-		if x[1].is_visible_in_tree() and lr.intersects(x[1].get_global_rect()):
-			_check(false, "의뢰 줄 %s ↔ %s %s" % [lr, x[0], x[1].get_global_rect()])
-	print("    의뢰 줄: '%s'" % line.text)
+			["보너스", town._buff_label], ["다음 할 일", town._quest_label], ["탈것 고르기", m.picker.button], ["[마을로 가기]", m.to_village_button],
+			["[▲]", town.fold_button], ["전화 아이콘", town.rush_button]]:
+		for y in [["의뢰 줄", lr], ["[포기]", gr]]:
+			if x[1].is_visible_in_tree() and y[1].intersects(x[1].get_global_rect()):
+				_check(false, "%s %s ↔ %s %s" % [y[0], y[1], x[0], x[1].get_global_rect()])
+	print("    의뢰 줄: '%s' [%s]" % [line.text, gb.text])
 	# 다음 바퀴: 고속도로
 	s.truck(0).lap_clock = Trip.lap_seconds(b, s, 0)   # 준비: 이번 바퀴를 끝냄
 	Trip.advance(s, b, 0, 0.001, m.rng)
@@ -241,14 +255,14 @@ func _accept() -> void:
 		_check(town.side.route_now == key, "옆 화면 노선 '%s' (기대 '%s', 의뢰 '%s')" % [town.side.route_now, key, LongJob.job_id(s)])
 	# 마을·가게·작은 창은 숨김
 	await Walk.to_village(self, m)
-	_check(not line.is_visible_in_tree(), "마을에 의뢰 줄이 보임")
+	_check(not line.is_visible_in_tree() and not gb.is_visible_in_tree(), "마을에 의뢰 줄·[포기]가 보임")
 	await Walk.open_tab(self, m, "office", "trucks")
 	var o = m.panel.office
 	_check(not line.is_visible_in_tree(), "가게에 의뢰 줄이 보임")
 	var office_want := "장거리 의뢰: %s 진행 중 · %s 남음" % [place, Fmt.duration(LongJob.left_seconds(s, b))]
 	_check(o.long_line.text == office_want, "사무실 '%s' (기대 '%s')" % [o.long_line.text, office_want])
 	await Walk.to_small(self, m)
-	_check(not line.is_visible_in_tree(), "작은 창에 의뢰 줄이 보임")
+	_check(not line.is_visible_in_tree() and not gb.is_visible_in_tree(), "작은 창에 의뢰 줄·[포기]가 보임")
 
 
 # ---------------- ④ ----------------
@@ -280,7 +294,8 @@ func _quit_warn() -> void:
 
 func _warn_shows(why: String, what: String) -> void:
 	var a = m.ask
-	_check(a.visible and a.reason == why and a._title.text == "장거리 의뢰 중" and a._text.text == "의뢰가 실패합니다. 계속 진행하시겠습니까?"
+	var text := "의뢰가 실패해 쌓인 돈 %s 전부를 못 받아요. 계속할까요?" % Fmt.money(LongJob.bonus_so_far(m.state))
+	_check(a.visible and a.reason == why and a._title.text == "장거리 의뢰 중" and a._text.text == text
 			and a.yes_button.text == "계속" and a.no_button.text == "취소" and m.canvas_rect.encloses(a.get_global_rect()) and LongJob.active(m.state),
 			"%s: 창 %s (%s) '%s' / '%s' [%s] [%s], 의뢰 %s" % [what, a.visible, a.reason, a._title.text, a._text.text, a.yes_button.text, a.no_button.text, LongJob.active(m.state)])
 
@@ -316,7 +331,7 @@ func _leave() -> void:
 	_click(o.advance_yes.get_global_rect().get_center())
 	await _frames(3)
 	var got: Array = (town.notices_shown + town._notice_queue).slice(log0)
-	var want := "장거리 의뢰 실패: 보너스 +%s를 못 받았어요" % Fmt.money(lost)
+	var want := "장거리 의뢰 실패: 쌓인 돈 %s 전부를 못 받았어요" % Fmt.money(lost)
 	_check(not LongJob.active(s) and Company.chapter(s) == 3 and got.has(want), "[진출하기] 뒤 의뢰 %s 장 %d 알림 %s (기대 '%s')" % [LongJob.active(s), Company.chapter(s), got, want])
 	await _frames(2)
 	if m.ending.visible:   # 도시 1위 엔딩이 바로 뜨면 닫음
@@ -357,6 +372,7 @@ func _done() -> void:
 	_check(await Walk.take_long(self, m), "도시에서 의뢰를 못 받음")
 	# 진짜 프레임으로 달림 (한 바퀴 약 3초): 이번 바퀴가 끝나고 장거리 바퀴에서 배송해 배수 몫이 쌓이고 의뢰 시간이 흐를 때까지
 	Engine.time_scale = Trip.lap_seconds(b, s, 0) / 3.0
+	var pay0: int = town.payout_log.size()
 	var t0 := Time.get_ticks_msec()
 	var start_left: float = LongJob.left_seconds(s, b)
 	while not (Trip.route_id(s, 0, b) == "long" and LongJob.bonus_so_far(s) > 0 and LongJob.left_seconds(s, b) < start_left - 60.0) \
@@ -365,24 +381,70 @@ func _done() -> void:
 	Engine.time_scale = 0.0
 	await _frames(2)
 	var bonus: int = LongJob.bonus_so_far(s)
-	var line_want := "%s 의뢰 %s 남음 · 보너스 +%s" % [Fmt.job_name(LongJob.job_id(s)), Fmt.duration(LongJob.left_seconds(s, b)), Fmt.money(bonus)]
+	var line_want := "%s 의뢰 · 쌓인 돈 %s · %s 남음" % [Fmt.job_name(LongJob.job_id(s)), Fmt.money(bonus), Fmt.duration(LongJob.left_seconds(s, b))]
+	var banked: Array = town.payout_log.slice(pay0).filter(func(p): return p[0] == 0 and p.size() > 3 and p[3])
+	_check(not banked.is_empty() and banked.all(func(p): return p[1] > 0) and banked.reduce(func(acc, p): return acc + p[1], 0) <= bonus,
+			"의뢰 중 '쌓임 +N' %d개 %s (쌓인 돈 %d)" % [banked.size(), banked.slice(0, 3), bonus])
 	_check(bonus > 0 and Trip.route_id(s, 0, b) == "long" and town._long_label.is_visible_in_tree() and town._long_label.text == line_want,
 			"달린 뒤 보너스 %d 노선 '%s', 줄 보임 %s (화면 %s, 창 %s) '%s' (기대 '%s')" % [bonus, Trip.route_id(s, 0, b), town._long_label.is_visible_in_tree(),
 			town.view, [m.ending.visible, m.ask.visible, m.popup.visible], town._long_label.text, line_want])
 	print("    달린 뒤 의뢰 줄: '%s'" % town._long_label.text)
-	var log0: int = town.notices_shown.size() + town._notice_queue.size()
+	var big0: int = town.long_done_shown.size()
 	var money0: int = s.money
 	var events: Array = LongJob.tick(s, b, LongJob.left_seconds(s, b) + 1.0, m.rng)   # 준비: 남은 켜 둔 시간이 지남 (알림은 state → main이 띄움)
 	await _frames(2)
 	var done: Array = events.filter(func(e): return e["type"] == "long_done")
 	var pay: int = done[0]["pay"] if not done.is_empty() else -1
-	var want := "장거리 의뢰 완료! 보너스 +%s" % Fmt.money(pay)
-	var got: Array = (town.notices_shown + town._notice_queue).slice(log0)
-	_check(not done.is_empty() and done[0]["bonus"] == bonus and s.money - money0 == pay and got.count(want) == 1,
-			"완료: 알림 %s (기대 '%s' 한 번), 쌓인 몫 %s → 받은 돈 %s (돈 +%s)" % [got, want, bonus, pay, s.money - money0])
+	var want := "장거리 의뢰 완료! +%s" % Fmt.money(pay)
+	var got: Array = town.long_done_shown.slice(big0)
+	_check(not done.is_empty() and done[0]["bonus"] == bonus and s.money - money0 == pay and got == [want]
+			and town.tier_label.is_visible_in_tree() and town.tier_label.text == "장거리 의뢰 완료!" and town.tier_sub.text == "+" + Fmt.money(pay)
+			and m.canvas_rect.encloses(town.tier_label.get_global_rect()),
+			"완료: 큰 글 %s (기대 ['%s']) 보임 %s '%s' / '%s', 쌓인 돈 %s → 받은 돈 %s (돈 +%s)" % [got, want, town.tier_label.is_visible_in_tree(), town.tier_label.text,
+			town.tier_sub.text, bonus, pay, s.money - money0])
 	_check(not LongJob.active(s) and not town._long_label.visible and not m.screen.quit_held,
 			"완료 뒤 의뢰 %s 줄 %s 붙잡음 %s" % [LongJob.active(s), town._long_label.visible, m.screen.quit_held])
 	print("    완료: 쌓인 몫 %s → 세금 떼고 %s '%s'" % [Fmt.money(bonus), Fmt.money(pay), want])
+
+
+# ---------------- ⑩ U94 [포기] ----------------
+
+func _give_up() -> void:
+	var b = m.balance
+	var s = m.state
+	var town = m.town
+	var a = m.ask
+	await _drive()
+	_check(await Walk.take_long(self, m), "포기 확인: 의뢰를 못 받음")
+	s.long_bonus = 12345   # 준비: 쌓인 돈 (달린 것처럼)
+	await _frames(2)
+	var gb: Button = town.give_up_button
+	_check(gb.is_visible_in_tree(), "[포기]가 안 보임")
+	var lost := Fmt.money(12345)
+	_click(gb.get_global_rect().get_center())
+	await _frames(2)
+	var text := "포기하면 쌓인 돈 %s 전부를 못 받아요. 포기할까요?" % lost
+	_check(a.visible and a.reason == "give_up" and a._title.text == "장거리 의뢰 포기" and a._text.text == text and a.yes_button.text == "포기하기"
+			and a.no_button.text == "취소" and m.canvas_rect.encloses(a.get_global_rect()),
+			"포기 창 %s (%s) '%s' / '%s' [%s] [%s] (기대 '%s')" % [a.visible, a.reason, a._title.text, a._text.text, a.yes_button.text, a.no_button.text, text])
+	_click(a.no_button.get_global_rect().get_center())
+	await _frames(2)
+	_check(not a.visible and LongJob.active(s) and LongJob.bonus_so_far(s) == 12345, "[취소] 뒤 창 %s 의뢰 %s 쌓인 돈 %d" % [a.visible, LongJob.active(s), LongJob.bonus_so_far(s)])
+	_click(gb.get_global_rect().get_center())
+	await _frames(2)
+	Save.delete_file(TEST_SAVE)
+	var log0: int = town.notices_shown.size() + town._notice_queue.size()
+	var money0: int = s.money
+	_click(a.yes_button.get_global_rect().get_center())
+	await _frames(3)
+	var got: Array = (town.notices_shown + town._notice_queue).slice(log0)
+	var want := "장거리 의뢰 실패: 쌓인 돈 %s 전부를 못 받았어요" % lost
+	var saved = _saved_state()
+	_check(not a.visible and not LongJob.active(s) and s.money == money0 and got.has(want) and saved != null and not LongJob.active(saved)
+			and not town._long_label.visible and not gb.visible and not m.screen.quit_held,
+			"[포기하기] 뒤 창 %s 의뢰 %s 돈 %+d 알림 %s (기대 '%s') 저장 %s 줄 %s [포기] %s 붙잡음 %s" % [a.visible, LongJob.active(s), s.money - money0, got, want,
+			saved != null and not LongJob.active(saved), town._long_label.visible, gb.visible, m.screen.quit_held])
+	print("    포기: '%s' → '%s'" % [a._text.text, want])
 
 
 # ---------------- ⑦ ----------------
@@ -408,15 +470,15 @@ func _fit(en: bool) -> void:
 		await _frames(3)
 		_check(a.visible and a.reason == "quit" and m.canvas_rect.encloses(a.get_global_rect()), "%s 경고 창 %d배 %s" % ["en" if en else "ko", k, a.get_global_rect()])
 	if en:
-		en_texts.append_array([a._title.text, a._text.text, a.yes_button.text, a.no_button.text, m.town._long_label.text])
+		en_texts.append_array([a._title.text, a._text.text, a.yes_button.text, a.no_button.text, m.town._long_label.text, m.town.give_up_button.text])
 	root.size = BIG_SIZE
 	_click(a.no_button.get_global_rect().get_center())
 	await _frames(2)
-	var log0: int = m.town.notices_shown.size() + m.town._notice_queue.size()
+	var log0: int = m.town.long_done_shown.size()
 	LongJob.tick(m.state, m.balance, LongJob.left_seconds(m.state, m.balance) + 1.0, m.rng)   # 준비: 의뢰를 끝냄
 	await _frames(2)
-	if en:   # 이 언어로 뜬 알림만 (완료 알림)
-		en_texts.append_array((m.town.notices_shown + m.town._notice_queue).slice(log0))
+	if en:   # 이 언어로 뜬 완료 글만 (U94 가운데 큰 글)
+		en_texts.append_array(m.town.long_done_shown.slice(log0))
 
 
 # ---------------- ⑨ U26 지역 ----------------

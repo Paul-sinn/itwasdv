@@ -13,7 +13,7 @@ const Stats = preload("res://scripts/core/stats.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 
-var b: Balance = Balance.load_file()
+var b: Balance = Balance.from_dict(short_lap(real_balance_dict()))   # v11 C46 전 짧은 바퀴 (버프 3바퀴·20건 손 계산). 진짜 json 1바퀴는 test_numbers
 
 
 ## 트럭 1대, 퀘스트 다 끝냄 (보상 돈이 안 섞이게)
@@ -82,8 +82,8 @@ func _connected(cells: Array) -> bool:
 
 ## ① json = 지시서 [초안] 숫자
 func test_numbers() -> void:
-	check_eq([b.mini_load_w, b.mini_load_h, b.mini_load_pieces, b.mini_load_limit, b.mini_load_cooldown, b.mini_load_laps],
-			[6, 4, PackedInt64Array([5, 7]), 45.0, 1200.0, 3], "짐 싣기 6×4, 조각 5~7, 45초, 쿨타임 20분, 3바퀴")
+	check_eq([b.mini_load_w, b.mini_load_h, b.mini_load_pieces, b.mini_load_limit, b.mini_load_cooldown, Balance.load_file().mini_load_laps],
+			[6, 4, PackedInt64Array([5, 7]), 45.0, 1200.0, 1], "짐 싣기 6×4, 조각 5~7, 45초, 쿨타임 20분, 1바퀴 (v11 C46 한 바퀴 3배 → 예전 3바퀴와 같은 건수)")
 	check_eq(b.mini_load_tiers, [[1.0, 0.2], [0.8, 0.1]], "다 채우면 +20%, 80% 이상 +10%")
 	check_eq([b.mini_route_w, b.mini_route_h, b.mini_route_points, b.mini_route_tiers], [7, 5, 6, [[1.0, 1.5], [1.2, 1.25]]],
 			"지름길 7×5·집 6곳, 최단 ×1.5, 120% 안 ×1.25")

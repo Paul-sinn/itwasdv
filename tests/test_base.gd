@@ -7,6 +7,7 @@ var check_count := 0
 
 
 const _Trip = preload("res://scripts/core/trip.gd")
+const _Balance = preload("res://scripts/core/balance.gd")
 
 
 ## 옛 Trip.route_income (v11 C15 마지막 단계에서 지움): 트럭 i가 노선 id ("long" 또는 주 노선)로 돌 때 시간당 번 돈. 상태는 안 바꿈
@@ -61,11 +62,23 @@ func no_tiers(d: Dictionary) -> Dictionary:
 	return d
 
 
-## v11 C44 손 계산 json: 구간 덤 없음 (no_tiers) + 출력이 싣기·정차에 안 드는 옛 규칙 (trip.power_on_unload 0).
-## 새 규칙 손 계산은 test_trip test_power_on_unload
+## v11 C44 손 계산 json: 구간 덤 없음 (no_tiers) + 출력이 싣기·정차에 안 드는 옛 규칙 (trip.power_on_unload 0) + C46 전 짧은 바퀴 (short_lap).
+## 새 규칙 손 계산은 test_trip test_power_on_unload, 3배 바퀴는 test_trip test_lap_x3_same_hourly
 func hand_calc(d: Dictionary) -> Dictionary:
 	d["trip"]["power_on_unload"] = 0
-	return no_tiers(d)
+	return short_lap(no_tiers(d))
+
+
+## v11 C46 전 한 바퀴 json d: 시골·주택가·도시 길·집 수를 ÷ 3 (C46 전 숫자 그대로), 주유 3바퀴, 짐 싣기 버프 3바퀴.
+## 손 계산 테스트가 예전 숫자 (동네 140초·20집, 시내 88초·40집 …) 로 식을 보게
+const SHORT_LAP := { "town": [1.0, 1.0], "city": [0.4, 2.0], "downtown": [0.4, 2.0] }   # [road_mult, stops_mult]
+func short_lap(d: Dictionary) -> Dictionary:
+	for r: String in SHORT_LAP:
+		d["routes"][r]["road_mult"] = SHORT_LAP[r][0]
+		d["routes"][r]["stops_mult"] = SHORT_LAP[r][1]
+	d["trip"]["fuel_every_laps"] = 3
+	d["minigame"]["load"]["laps"] = 3
+	return d
 
 
 ## v11 C9: 시험 json d의 장 k(기본 [1] = 2장 주택가) 라이벌을 rivals로 (트럭 1대씩, 이름 키 RIVAL_<번호>)
@@ -92,3 +105,12 @@ func net_money(s) -> int:
 ## v11 C4: 배송·팁 이벤트의 예전 식 돈 = pay − 그 건 기름값 (팁은 기름값 없음)
 func old_pay(e: Dictionary) -> int:
 	return e["pay"] - e.get("fuel", 0)
+
+
+## v11 C49 트럭 t의 이번 바퀴를 통째로 오버부스트 (구간 전부 = 예전 "걸린 바퀴") / 끔
+func set_boost(t, on: bool) -> void:
+	t.boost_legs = PackedByteArray()
+	if on:
+		t.boost_legs.resize(_Balance.MAX_BOOST_LEGS)
+		t.boost_legs.fill(1)
+	t.boost_lap = on

@@ -45,11 +45,16 @@ var long_unlocked: bool = false   ## 장거리 열림 알림을 보냈나 (한 �
 var long_next: float = -1.0       ## 다음 의뢰 전화까지 남은 켜 둔 초 (-1 = 아직 안 굴림 → 다음 tick에서)
 var long_ring: float = 0.0        ## 전화가 울리는 남은 초 (0 = 안 울림)
 var long_left: float = 0.0        ## 의뢰가 끝나기까지 남은 켜 둔 초 (0 = 의뢰 없음). > 0이면 내 트럭 다음 바퀴부터 장거리 (Trip)
-var long_bonus: int = 0           ## 이번 의뢰에서 쌓인 배수 몫 (번 돈, 원). 끝나면 받고, 실패하면 못 받음
+var long_bonus: int = 0           ## 이번 의뢰에서 쌓인 돈 (v11 C50: 내 트럭 번 돈 × 배수 = 평소 몫 + 덤, 원). 성공하면 한 번에 받고, 실패하면 전부 못 받음
 var long_jobs: int = 0            ## 끝낸 의뢰 수 (할 일 "장거리 의뢰 N번 완료")
 var long_offer: String = ""       ## v11 C17 울리는 전화의 의뢰 id (long_job.jobs, "" = 안 울림)
 var long_job: String = ""         ## v11 C17 진행 중 의뢰 id ("" = 없음)
-var long_mult: float = 1.0        ## v11 C17 진행 중 의뢰의 수익 배수 (받을 때 정해짐. 배수 몫 = 번 돈 × (이것 − 1), Trip)
+var long_mult: float = 1.0        ## v11 C17 진행 중 의뢰의 수익 배수 (받을 때 정해짐. v11 C50 쌓이는 돈 = 번 돈 × 이것, Trip)
+# --- v11 C50 장거리 의뢰 셔플 백·운행 시간. 전부 저장 (형식 34) ---
+var long_bag: Array = []          ## 이번 사이클에 아직 안 나온 맵 id (비면 다음 전화 때 새 사이클 = 전부)
+var long_last: String = ""        ## 마지막으로 나온 맵 id (새 사이클 첫 맵은 이것과 다르게)
+var long_offer_hours: int = 0     ## 울리는 의뢰의 운행 시간 (그 맵 hours 중 고른 것)
+var long_hours: int = 0           ## 진행 중 의뢰의 운행 시간 (받을 때 정해짐. 화면 "받을 총수입"용)
 
 # --- v11 C18 택배 보관함 (box.gd). 전부 저장 (형식 23) ---
 var boxes: Array = []             ## 쌓인 상자 종류 (들어온 순서, Box.KINDS "brown"/"blue"/"gold")
