@@ -116,14 +116,15 @@ static func needs_spare(b: Balance, star: int) -> bool:
 
 
 ## 트럭 i를 지금 강화할 수 있나? 못 하면 그 이유.
-##   스페어: 퍼질 수 있는 단계(+18 이상)면 쓸 스페어(보통 + [고급 스페어 쓰기]가 켜져 있으면 고급)가 1개 이상 (v11 C54 수리 스위치가 켜져 있어도 같음)
+##   스페어: 퍼질 수 있는 단계(+18 이상)면 쓸 스페어(보통 + [고급 스페어 쓰기]가 켜져 있으면 고급)가 1개 이상.
+##     v11 C56: 수리 준비됨(repair_ready: 스위치 켜짐 + 돈 ≥ 강화 비용 + 수리비)이면 스페어가 없어도 누름 (퍼지면 늘 수리라 스페어를 안 씀)
 ##   돈: 강화 비용
 ##   둘 다 모자라면 스페어부터 알려 준다 (스페어를 사는 데도 돈이 들어서, 모을 목표를 먼저 보여 줌)
 static func block_reason(state: GameState, b: Balance, i: int) -> Block:
 	var star := state.truck(i).star
 	if star >= b.max_star:
 		return Block.MAX_STAR
-	if needs_spare(b, star) and state.usable_spares() < 1:
+	if needs_spare(b, star) and state.usable_spares() < 1 and not repair_ready(state, b, i):
 		return Block.NO_SPARE
 	if state.money < Economy.enhance_cost(b, star, state, state.truck(i)):
 		return Block.NO_MONEY

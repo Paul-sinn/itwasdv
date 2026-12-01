@@ -459,16 +459,26 @@ func test_repair_enhance() -> void:
 	var bd := _balance_at(18, 0.0, 1.0)   # +18 늘 퍼짐
 	var s := _day_with("insurer", 18, true)
 	var t := s.truck(0)
-	s.spares = 0
-	check_eq(Enhance.block_reason(s, bd, 0), Enhance.Block.NO_SPARE, "스위치를 켜도 스페어는 필요 (지금대로)")
-	s.spares = 1
 	var fix := Economy.repair_cost(bd, 18)
 	var cost := Economy.enhance_cost(bd, 18, s, t)
+	# v11 C56 수리 준비됨이면 스페어 없이 누름 → 퍼져도 수리 (스페어 0 그대로). 돈이 1원 모자라면 스페어가 필요 (지금대로)
+	s.spares = 0
+	check_eq(Enhance.block_reason(s, bd, 0), Enhance.Block.NONE, "스위치 켜짐 + 돈 넉넉: 스페어 없이 누름")
+	var r0 := Enhance.try_enhance(s, bd, 0, _rng(12))
+	check_eq([r0["result"], r0["insured"], r0["repair"], t.star, s.spares], [Enhance.Result.FAIL, true, fix, 18, 0], "스페어 0: 퍼짐 → 수리, +18 그대로")
+	var keep := s.money
+	s.money = cost + fix - 1
+	check_eq(Enhance.block_reason(s, bd, 0), Enhance.Block.NO_SPARE, "돈이 강화비 + 수리비에 1원 모자람: 스페어 필요")
+	Enhance.set_repair_on(s, false)
+	s.money = keep
+	check_eq(Enhance.block_reason(s, bd, 0), Enhance.Block.NO_SPARE, "스위치 꺼짐: 스페어 필요")
+	Enhance.set_repair_on(s, true)
+	s.spares = 1
 	check_eq([Enhance.repair_ready(s, bd, 0), cost], [true, Economy.base_enhance_cost(bd, 18)], "수리 준비됨, 강화비는 평소 그대로")
 	var m0 := s.money
 	var r := Enhance.try_enhance(s, bd, 0, _rng(13))
 	check_eq([r["result"], r["insured"], r["repair"], r["drop_to"], t.star, s.spares, m0 - s.money, t.fail_count, t.destroy_count, Stats.get_all(s)["insured_saves"]],
-			[Enhance.Result.FAIL, true, fix, -1, 18, 1, cost + fix, 1, 0, 1], "수리: 퍼짐 → 실패, +18 그대로, 돈 = 강화비 + 수리비, 스페어 그대로")
+			[Enhance.Result.FAIL, true, fix, -1, 18, 1, cost + fix, 2, 0, 2], "수리: 퍼짐 → 실패, +18 그대로, 돈 = 강화비 + 수리비, 스페어 그대로 (실패·수리 수는 위 스페어 0 수리까지 2)")
 	check_eq(Enhance.chances_for(bd, s, 0), { "success": 0.0, "fail": 0.0, "destroy": 1.0 }, "확률 표시는 그대로 (퍼진 뒤 수리)")
 	# 돈 모자람: 강화비 + 수리비에 1원 모자람 → 평소 퍼짐
 	s.money = cost + fix - 1
@@ -513,6 +523,24 @@ func test_repair_enhance() -> void:
 	q.spares = 1
 	q.money = Economy.base_enhance_cost(b, 20) * 3 + 5
 	check_eq(Economy.tries(q, b, 0), 3, "N번 시도 = 돈 ÷ 강화비 (수리비는 안 셈)")
+	# v11 C56 스페어 0 + 스위치 켜짐: 수리비를 남겨 두고 (돈 − 수리비) ÷ 강화비 = 누를 수 있는 만큼 (block_reason과 같음)
+	q.spares = 0
+	var fix20 := Economy.repair_cost(b, 20)
+	var qa := _balance_at(20, 0.0, 1e-9)   # 늘 실패 (퍼짐은 사실상 0이지만 퍼질 수 있는 단계라 스페어·수리 규칙은 그대로, 수리비도 같음)
+	check_eq(Economy.repair_cost(qa, 20), fix20, "시험 balance 수리비 = 진짜")
+	for extra in [5, -1]:
+		q.money = Economy.base_enhance_cost(b, 20) * 3 + fix20 + extra
+		q.truck(0).star = 20
+		var n := Economy.tries(q, b, 0)
+		check_eq(n, 3 if extra >= 0 else 2, "스페어 0 + 스위치: (돈 − 수리비) ÷ 강화비 (여유 %d)" % extra)
+		var pressed := 0
+		while Enhance.block_reason(q, qa, 0) == Enhance.Block.NONE and pressed < 10:
+			Enhance.try_enhance(q, qa, 0, _rng(17))
+			pressed += 1
+		check_eq(pressed, n, "실제로 누른 횟수 = N번 시도 (여유 %d)" % extra)
+	Enhance.set_repair_on(q, false)
+	q.money = Economy.base_enhance_cost(b, 20) * 3 + fix20
+	check_eq(Economy.tries(q, b, 0), 0, "스페어 0 + 스위치 꺼짐: 0번")
 
 
 ## 중고 부품상: 그날 처음 tick에 고급 스페어 +1 (알림에 gift), 같은 날 다시 켜도 한 번. 고급 스페어는 [고급 스페어 쓰기]가 켜져 있으면 먼저 써서 +17

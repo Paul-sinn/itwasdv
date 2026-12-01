@@ -19,6 +19,12 @@ var lap_delay: float = 0.0     ## 돌발 상황으로 늦어지는 초 합 (장�
 var wrap: String = ""          ## 입힌 랩핑 id (v8a, Wrap.wear). "" = 랩핑 없음
 var view_map: String = ""      ## v11 C25 이 트럭의 보이는 동네 id (그림만, Company.truck_view_map). "" = 돈 버는 동네. 트럭 0은 GameState.view_map
 
+## v11 C56 보조 트럭 기사 (트럭 1~. 트럭 0 = 내 기사는 GameState의 같은 이름 칸이라 여기는 안 씀). Driver.of가 고름. 저장함
+var driver_level: int = 1
+var driver_xp: int = 0            ## 지금 레벨에서 쌓은 경험치
+var ability_points: int = 0       ## 받은 포인트 (찍어도 안 줄어듦)
+var abilities: Dictionary = {}    ## 능력치 id → 찍은 포인트 (Ability. 도시를 연 뒤에만 찍음)
+
 # 통계 (강화 버튼을 눌러서 나온 결과만 센다)
 var success_count: int = 0
 var fail_count: int = 0

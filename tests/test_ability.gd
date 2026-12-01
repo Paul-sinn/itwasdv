@@ -263,7 +263,7 @@ func test_mech_drop() -> void:
 			% [rates[0], rates[1], rates[1] / rates[0], o0.spare_drop_carry, o20.spare_drop_carry])
 
 
-## ⑧ 트럭 1(보조)에는 능력치가 안 들어감 (단가·팁·정차·드랍·시간당·꺼둔 동안 경험치)
+## ⑧ 트럭 1(보조)에는 내 기사 능력치가 안 들어감 (단가·팁·정차·드랍·시간당·꺼둔 동안 경험치. v11 C56 트럭 1은 그 트럭 기사 것: test_helper_driver_abilities)
 func test_helper_truck_no_abilities() -> void:
 	for picks in [{ "nego": 20, "kind": 30, "unload": 9 }, { "knowhow": 20, "mech": 20, "unload": 19 }]:
 		var s := _game(10, picks)
@@ -292,6 +292,46 @@ func test_helper_truck_no_abilities() -> void:
 	var p0 := floori(Trip.cargo(b, k, 0) * 3600.0 / Trip.avg_lap_seconds(b, k, 0) * 3.0 * b.night_rates[0])
 	check_eq(r["xp"], p0 * 5, "트럭 2대: 경험치는 트럭 0 배송(%d건)만, 전체 %d건" % [p0, r["parcels"]])
 	check(r["parcels"] > p0, "트럭 1 배송이 꺼둔 동안에 없음")
+
+
+## v11 C56 보조 트럭 기사 능력치: 도시를 연 뒤에만 찍음 (포인트는 그 전에도 쌓임), 트럭 1에는 트럭 1 기사 값 (내 기사와 같은 효과),
+## 내 기사 능력치·포인트와 따로, 초기화도 그 기사만
+func test_helper_driver_abilities() -> void:
+	var s := _game(10)
+	s.trucks.append(TruckState.new())
+	s.truck(1).star = 10
+	s.truck(1).ability_points = 59
+	s.company_stage = GameState.AGENCY
+	check_eq([Ability.unlocked(s, 0), Ability.unlocked(s, 1), Ability.can_add(b, s, "nego", 1), Ability.add(b, s, "nego", 1), Ability.points_left(s, 1)],
+			[true, false, false, false, 59], "주택가: 보조 기사는 잠김 (받은 포인트 59는 그대로)")
+	s.company_stage = GameState.CITY
+	check(Ability.unlocked(s, 1), "도시: 보조 기사 열림")
+	var picks := { "nego": 20, "kind": 30, "unload": 9 }
+	for id in picks:
+		for k in picks[id]:
+			check(Ability.add(b, s, id, 1), "트럭 1 %s %d번째 찍기가 막힘" % [id, k + 1])
+	check_eq([Ability.points_left(s, 1), Ability.can_add(b, s, "mech", 1), Ability.points(s, "nego", 1), Ability.value(b, s, "nego", 1)], [0, false, 20, 0.2], "트럭 1 기사 59포인트 다 찍음")
+	check_eq([Ability.points_left(s, 0), s.abilities, Ability.value(b, s, "nego")], [59, {}, 0.0], "내 기사는 그대로 (i 없이 부르면 내 기사)")
+	var mine := _game(10, picks)   # 같은 능력치를 내 기사가 가진 트럭 0 (같은 도시)
+	mine.company_stage = GameState.CITY
+	var plain := _game(10)
+	plain.company_stage = GameState.CITY
+	check_eq(Trip.parcel_pay(b, s, 1), Trip.parcel_pay(b, mine, 0), "배송 1건 = 내 기사와 같은 효과")
+	check_eq([Trip.tip_chance(b, s, 1), Trip.tip_pay(b, s, 1)], [Trip.tip_chance(b, mine, 0), Trip.tip_pay(b, mine, 0)], "팁")
+	check_near(Trip.lap_seconds(b, s, 1), Trip.lap_seconds(b, mine, 0), 1e-9, "한 바퀴 (상하차)")
+	check_near(Trip.hourly_income(b, s, 1), Trip.hourly_income(b, mine, 0), 1e-9, "시간당")
+	check_near(Trip.hourly_income(b, s, 0), Trip.hourly_income(b, plain, 0), 1e-9, "트럭 0은 그대로")
+	var mech := _game(10)
+	mech.company_stage = GameState.CITY
+	mech.trucks.append(TruckState.new())
+	mech.truck(1).ability_points = 20
+	for k in 20:
+		Ability.add(b, mech, "mech", 1)
+	check_near(Trip.spare_chance(b, mech, 1), b.spare_drop_chance * 2.0, 1e-15, "트럭 1 정비 지식 20 → 트럭 1 드랍 2배")
+	check_near(Trip.spare_chance(b, mech, 0), b.spare_drop_chance, 1e-15, "트럭 0 드랍은 그대로")
+	Ability.reset(s, 1)
+	check_eq([Ability.points_left(s, 1), s.truck(1).abilities], [59, {}], "초기화: 트럭 1 기사만, 포인트 돌려받음")
+	check_near(Trip.hourly_income(b, s, 1), Trip.hourly_income(b, plain, 0), 1e-9, "초기화 뒤 트럭 1 = 능력치 없음")
 
 
 ## ⑨ 시간당 수입(화면이 읽는 Trip.hourly_income)이 능력치 포함 advance 50시간 돈과 1% 안

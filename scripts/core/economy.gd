@@ -61,13 +61,17 @@ static func repair_cost(b: Balance, star: int) -> int:
 
 ## 트럭 i를 지금 돈으로 몇 번 강화할 수 있나 ("지금 돈이면 N번 시도 가능"). 지금 단계 비용이 계속 같다고 보고 센다.
 ##   1번 = 강화 비용. 퍼질 수 있는 단계인데 쓸 스페어(보통 + 켜 둔 고급)가 없으면 0 (퍼질 때 쓸 스페어·수리비는 안 셈). 최고 단계면 0
+##   v11 C56 스페어가 없어도 보험사 수리 스위치가 켜져 있으면 (Enhance.block_reason과 같이) 수리비를 남겨 두고 floor((돈 − 수리비) ÷ 강화 비용)
 static func tries(s: GameState, b: Balance, i: int) -> int:
 	var t = s.truck(i)
 	if t.star >= b.max_star:
 		return 0
+	var cost := enhance_cost(b, t.star, s, t)
 	if b.destroy[t.star] > 0.0 and s.usable_spares() < 1:
-		return 0
-	return floori(float(s.money) / enhance_cost(b, t.star, s, t))
+		if Visitor.today(s) != "insurer" or s.repair_day != s.visitor_day:   # = Enhance.repair_on (enhance.gd가 이 파일을 불러서 여기서 못 부름)
+			return 0
+		return maxi(0, floori(float(s.money - repair_cost(b, t.star)) / cost))
+	return floori(float(s.money) / cost)
 
 
 ## 스페어 엔진 가격: 단계와 상관없는 고정 금액 (balance.json engine.spare_price)

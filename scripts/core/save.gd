@@ -112,7 +112,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 36  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 37  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -133,6 +133,7 @@ const FORMAT_VERSION := 36  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 32: 트럭 top_star (엔진 구간 보너스, v11 C38) / 33: 트럭 boost_legs (오버부스트 구간마다, v11 C49)
                             ## 34: 장거리 의뢰 셔플 백 long_bag·long_last·long_offer_hours·long_hours (v11 C50)
                             ## 36: 옛 보험 insurer_event·insured_day 지움, 보험사 수리 스위치 repair_day (v11 C54)
+                            ## 37: 보조 트럭 기사 trucks[1~].driver = { level, xp, points, abilities } (v11 C56, 없으면 Lv1)
                             ## 35: 세팅 옵션 연속 배송 chain → 묶음 배송 bundle, 연쇄 배송 chain_again → 연쇄 묶음 bundle_chain (v11 C51, 옛 이름 줄은 RENAMED_OPTIONS로 바꿔 읽음)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
@@ -207,6 +208,8 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 			"settings": t.settings.duplicate(true),
 			"stickers": t.stickers.duplicate(true),
 		})
+		if trucks.size() > 1:   # v11 C56 보조 트럭 기사 (트럭 0 = 내 기사는 맨 바깥 칸)
+			trucks[-1]["driver"] = { "level": t.driver_level, "xp": t.driver_xp, "points": t.ability_points, "abilities": t.abilities.duplicate() }
 	var d := {
 		"version": FORMAT_VERSION,
 		"saved_at_utc": Time.get_datetime_string_from_unix_time(saved_at_unix),
@@ -329,6 +332,10 @@ static func from_dict(d, b: Balance) -> Dictionary:
 		if stickers == null:
 			return _broken("trucks[%d].stickers 모양이 틀림" % k)
 		t.stickers = stickers
+		if k > 0:
+			var why_d := _helper_driver_from(td.get("driver", {}), b, t)   # 형식 36까지는 없음 → Lv1
+			if why_d != "":
+				return _broken("trucks[%d].%s" % [k, why_d])
 		s.trucks.append(t)
 
 	var why := _progress_from(d, b, s)
@@ -923,9 +930,24 @@ static func _v14_from(d: Dictionary, s: GameState) -> String:
 	return ""
 
 
-## 형식 7 능력치 → s.abilities (ability_points를 먼저 읽은 뒤에). 틀린 모양이면 그 이유 (없으면 "")
+## v11 C56 형식 37 보조 트럭 기사 { level, xp, points, abilities } → t (없는 칸은 Lv1 처음 값). 레벨·경험치는 내 기사처럼 범위로 자름.
+## 틀린 모양이면 그 이유 (없으면 "")
+static func _helper_driver_from(v, b: Balance, t: TruckState) -> String:
+	if typeof(v) != TYPE_DICTIONARY:
+		return "driver 가 { } 묶음이 아님"
+	for key in ["level", "xp", "points"]:
+		if not _is_finite_number(v.get(key, 0)):
+			return "driver.%s 가 숫자가 아님: %s" % [key, v.get(key)]
+	t.driver_level = clampi(floori(v.get("level", 1)), 1, Driver.max_level(b))
+	t.driver_xp = clampi(floori(v.get("xp", 0)), 0, maxi(0, Driver.xp_need(b, t.driver_level) - 1))
+	t.ability_points = clampi(floori(v.get("points", 0)), 0, MAX_WHOLE)
+	var why := _abilities_from(v.get("abilities", {}), b, t)
+	return "driver." + why if why != "" else ""
+
+
+## 형식 7 능력치 → 기사 w (GameState 또는 v11 C56 보조 트럭 TruckState) 의 abilities (ability_points를 먼저 읽은 뒤에). 틀린 모양이면 그 이유 (없으면 "")
 ## 모르는 id는 버리고, 0~최대로 자르고(소수는 버림), 찍은 합이 받은 포인트를 넘으면 전부 0
-static func _abilities_from(v, b: Balance, s: GameState) -> String:
+static func _abilities_from(v, b: Balance, w) -> String:
 	if typeof(v) != TYPE_DICTIONARY:
 		return "abilities 가 { } 묶음이 아님"
 	for id in v:
@@ -935,9 +957,12 @@ static func _abilities_from(v, b: Balance, s: GameState) -> String:
 			return "abilities.%s 가 숫자가 아님: %s" % [id, v[id]]
 		var p := clampi(floori(v[id]), 0, Ability.max_points(b, id))
 		if p > 0:
-			s.abilities[id] = p
-	if Ability.points_left(s) < 0:
-		Ability.reset(s)
+			w.abilities[id] = p
+	var used := 0
+	for id in w.abilities:
+		used += w.abilities[id]
+	if used > w.ability_points:
+		w.abilities.clear()
 	return ""
 
 

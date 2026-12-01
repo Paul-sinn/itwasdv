@@ -195,6 +195,8 @@ CHECK_HOURS = 0.5         # 켜 둔 동안 몇 시간마다 살펴보나
 SETTING_SHARE = 0.2       # 번 돈 중 세팅 몫
 DEPOT_DAYS = 1.0          # 창고·야간팀: 가격이 하루 수입의 몇 배 이하면 사나
 V4_OFFLINE = (8.0, 0.5)   # v4 숫자 비교용: 꺼둔 동안 시간·비율 (v4 balance.json offline.cap_hours, rate)
+HELPER_XP_MULT = 1.0      # v11 C56 덧 숫자 안 비교: 보조 기사 배송 경험치 × 이것 (게임 = 1, json 칸 없음). --helper-xp-mult
+HELPER_XPP = None         # v11 C56 덧 숫자 안 비교: 보조 기사 배송 1건 경험치를 이 값 하나로 (None = 게임: 내 트럭과 같은 규칙). --helper-xpp
 SIM_DAYS = 90             # 판정은 30일. 그 뒤는 참고 + 후반 퍼짐 회복 비용용
 SNAP_DAYS = [1, 3, 7, 14, 30, 60, 90]
 JUDGE_DAY = 30            # v11 C9부터 참고 줄 (판정은 아래 장 판정)
@@ -740,6 +742,11 @@ class Truck:
         self.bought_on, self.bought_day, self.price = bought_on, bought_day, price
         self.earned = 0.0
         self.payback = None       # 산 뒤 켜 둔 몇 시간에 값만큼 벌었나
+        # v11 C56 보조 트럭 기사 (TruckState driver_*): 레벨·경험치·받은 포인트·찍은 포인트·효과 값 (도시 전엔 None),
+        # 도시를 연 때 레벨 (그 전에 샀으면), 만렙이 된 (날, 켜 둔 시간)
+        self.level, self.xp, self.ability_points, self.points, self.ab = 1, 0, 0, {}, None
+        self.city_level = None
+        self.max_at = None
 
 
     @property
@@ -972,6 +979,10 @@ class Player:
         if self.stage >= 1 and self._may_advance():   # v11 C15: 장거리 의뢰 중이면 [도시 진출]을 끝난 뒤로 (1위 순간은 그대로 적음)
             self.stage += 1
             self.chapter_day = self.t_day
+            if self.stage == 2:   # v11 C56 도시: 보조 기사 능력치 열림 → 쌓인 포인트를 한꺼번에
+                for t in self.trucks[1:]:
+                    t.city_level = t.level
+                    self._assign_helper(t)
             self.rank_best = None   # v11 C35 새 장
 
     def _rank_reward(self, rk, vals):
@@ -1027,8 +1038,54 @@ class Player:
         return b.city_xp if self.stage >= 1 else b.xp_per_parcel
 
     def _ab_of(self, t):
-        """능력치는 내 트럭만 (Trip._ability)"""
-        return self.ab if t is self.trucks[0] else None
+        """능력치 (Trip._ability): 트럭 0 = 내 기사, 보조 트럭 = 그 트럭 기사 (v11 C56)"""
+        return self.ab if t is self.trucks[0] else t.ab
+
+    def _helper_xpp(self):
+        """v11 C56 보조 트럭 배송 1건 경험치 (Trip._xp_per_parcel: 보조 트럭은 늘 주 노선 → 대리점이면 시내). 숫자 안 비교는 HELPER_XPP·HELPER_XP_MULT"""
+        if HELPER_XPP is not None:
+            return HELPER_XPP
+        return (self.b.city_xp if self.stage >= 1 else self.b.xp_per_parcel) * HELPER_XP_MULT
+
+    def _helper_add_xp(self, t, amount, when=None):
+        """v11 C56 Driver.add_xp(i > 0): 내 기사와 같은 레벨·포인트 규칙, 만렙 뒤 경험치는 버림 (평판 없음). when = 만렙이 된 (날, 켜 둔 시간)"""
+        b = self.b
+        if amount <= 0 or t.level >= b.max_level:
+            return
+        t.xp += amount
+        level0 = t.level
+        while t.level < b.max_level and t.xp >= b.xp_need[t.level]:
+            t.xp -= b.xp_need[t.level]
+            t.level += 1
+            t.ability_points += b.points_per_level + (b.bonus_points if t.level % 10 == 0 else 0)
+        if t.level >= b.max_level:
+            t.xp = 0
+            t.max_at = when or (self.t_day, self.on_hours)
+        if t.level != level0:
+            self._assign_helper(t)
+
+    def _helper_deliver_xp(self, t, n, hours, frac0, rate):
+        """켜 둔 동안 보조 트럭 배송 n건 → 그 기사 경험치 (만렙 시각은 _deliver처럼 이번 구간 안에서 나눠 잡음)"""
+        xpp = self._helper_xpp()
+        when = None
+        if t.level < self.b.max_level and xpp > 0 and rate > 0:
+            k = math.ceil((self.b.xp_to_max[t.level] - t.xp) / xpp)
+            if k <= n:
+                h = min(hours, max(0.0, (k - frac0) / rate))
+                when = (self.t_day + h / 24.0, self.on_hours + h)
+        self._helper_add_xp(t, n * xpp, when)
+
+    def _assign_helper(self, t):
+        """v11 C56 보조 기사 포인트: 도시를 연 뒤 (Ability.unlocked) 내 기사와 같은 빌드 순서로 바로 찍음. 그 전엔 쌓아 둠"""
+        if self.stage < 2:
+            return
+        left = t.ability_points - sum(t.points.values())
+        for k in self.build:
+            add = min(self.b.abilities[k][1] - t.points.get(k, 0), left)
+            if add > 0:
+                t.points[k] = t.points.get(k, 0) + add
+                left -= add
+        t.ab = self.b.ab_values(t.points)
 
     def sales(self):
         """순위 기준 시간당 매출: 모든 트럭 시간당 번 돈 합 (Company.hourly_sales)"""
@@ -1614,19 +1671,22 @@ class Player:
         n = math.floor(total)
         self.frac = total - n
         self._deliver(n, hours, frac0, rate)
-        for t in self.trucks[1:]:   # 보조 트럭: 직원 몫·세금 뗀 평균 돈, 경험치 0, 드랍은 평균값
+        for t in self.trucks[1:]:   # 보조 트럭: 직원 몫·세금 뗀 평균 돈, 드랍은 평균값, v11 C56 그 기사 능력치·경험치
             b = self.bt(t)
-            total = t.frac + b.parcels_per_hour(t.star, t.tot) * hours + 1e-9
+            rate_t = b.parcels_per_hour(t.star, t.tot, t.ab)
+            frac0 = t.frac
+            total = t.frac + rate_t * hours + 1e-9
             k = math.floor(total)
             t.frac = total - k
-            net = k * b.money_per_parcel(t.star, t.tot, cut=(True, self.stage))
+            net = k * b.money_per_parcel(t.star, t.tot, t.ab, cut=(True, self.stage))
             self._income(net)
             t.earned += net
             if t.payback is None and t.earned >= t.price:
                 t.payback = self.on_hours + hours - t.bought_on
             self.parcels_total += k
             self._weekly_add(k)
-            self.carry += k * b.drop_chance(None)
+            self.carry += k * b.drop_chance(t.ab)
+            self._helper_deliver_xp(t, k, hours, frac0, rate_t)
         rush = hours * self.b.rush_per_hour(self.star, self.tot, self.ab, self.accept, (False, self.stage),
                                             self.b.mini_route if self.games else 1.0)   # 급송 (평균, 내 트럭만)
         self.rush_money += rush
@@ -1842,7 +1902,7 @@ class Player:
         rate = b.parcels_per_hour(self.star, self.tot, self.ab)
         pay = b.money_per_parcel(self.star, self.tot, self.ab, cut=(False, self.stage))
         if rate > 0:
-            pay += (sum(self.bt(t).hourly(t.star, t.tot, None, (True, self.stage)) for t in self.trucks[1:])
+            pay += (sum(self.bt(t).hourly(t.star, t.tot, t.ab, (True, self.stage)) for t in self.trucks[1:])
                     + self._contract_net(self.contract_hourly())) / rate
         save = self.save if self._saving() else 0.0
         keep = pay * (1.0 - self.share)
@@ -1959,6 +2019,8 @@ class Player:
                 self.carry += n_t * b.drop_chance(self._ab_of(t))
                 if t is self.trucks[0]:
                     parcels0 = n_t
+                else:   # v11 C56 그 트럭 기사 노하우 (만렙 시각은 켜 둔 시간이 끝난 때로)
+                    self._helper_add_xp(t, b.offline_xp(n_t, t.ab, self._helper_xpp()))
             cap_h, night = self.cap_rate()
             self._boxes(min(off_h, cap_h), True)   # v11 C18 Box.apply_offline (3분 미만은 0: 하루 단위라 늘 넘음)
             cg, cn = self._contract_offline(off_h)   # 기업 계약 (Contract.offline)
@@ -2073,6 +2135,7 @@ def report(b, label, hours, players, seed, compare=None, v4=None, build=DEFAULT_
           + (f"  — 목표 30일 +{target}" if target else ""))
     print("=" * 100)
     report_chapters(b, players, hours)
+    report_helper_drivers(b, players)
     print("    날짜 | 지금 단계 중앙값 [하위 10% ~ 상위 10%] | 최고 도달(참고) | 퍼짐 평균 | 시간당 수입 중앙값 | 쓴 돈 중 세팅 | 스페어 "
           "| 기사 Lv | 퀘스트")
     for d in SNAP_DAYS:
@@ -2355,6 +2418,30 @@ def report_chapters(b, players, hours):
         print("    함께 보는 줄 — 살 게 없는 구간 (살펴볼 때 다음 살 것까지, 10분 넘는 것 중 가장 긴 것 중앙값): " + ", ".join(cells))
 
 
+def report_helper_drivers(b, players):
+    """v11 C56 보조 트럭 기사: 호차마다 산 날 / 도시를 열 때 레벨 / 만렙이 된 날 / 산 뒤 걸린 날·켜 둔 시간 (중앙값, 못 간 사람은 '못 감'으로 넣음)"""
+    n = len(players)
+    slots = max((len(p.trucks) for p in players), default=1)
+    if slots < 2:
+        return
+    fd = lambda x: "못 감" if x == math.inf else f"{x:g}일째"
+    fdd = lambda x: "못 감" if x == math.inf else f"{x:.1f}일"
+    fh = lambda x: "못 감" if x == math.inf else f"{x:.1f}시간"
+    xpp = "게임 그대로" if HELPER_XPP is None and HELPER_XP_MULT == 1.0 else (f"1건 {HELPER_XPP:g}" if HELPER_XPP is not None else f"× {HELPER_XP_MULT:g}")
+    print(f"  ▶ 보조 트럭 기사 (v11 C56, 배송 경험치 {xpp}, 만렙 {b.max_level} = 경험치 {b.xp_to_max[1]:,}) — 중앙값 (산 사람 중), 못 간 사람은 '못 감'으로 넣음")
+    for j in range(1, slots):
+        ts = [(p, p.trucks[j]) for p in players if len(p.trucks) > j]
+        bought = [int(t.bought_day) + 1 for _, t in ts]
+        pre = [t.city_level for _, t in ts if t.city_level is not None]
+        maxd = [math.inf if t.max_at is None else int(t.max_at[0]) + 1 for _, t in ts]
+        after = [math.inf if t.max_at is None else t.max_at[0] - t.bought_day for _, t in ts]
+        after_h = [math.inf if t.max_at is None else t.max_at[1] - t.bought_on for _, t in ts]
+        print(f"    {j + 1}호차: 산 사람 {len(ts) / n * 100:.0f}% | 산 날 {fd(pct(bought, 0.5))} [{fd(pct(bought, 0.1))} ~ {fd(pct(bought, 0.9))}] | "
+              f"도시 열 때 Lv {(f'{st.median(pre):g}' if pre else '-')} (도시 전에 산 {len(pre) / max(len(ts), 1) * 100:.0f}%) | "
+              f"만렙 날 {fd(pct(maxd, 0.5))} | 산 뒤 {fdd(pct(after, 0.5))} [{fdd(pct(after, 0.1))} ~ {fdd(pct(after, 0.9))}] · 켜 둔 {fh(pct(after_h, 0.5))} | "
+              f"만렙 닿은 {sum(1 for _, t in ts if t.max_at is not None) / max(len(ts), 1) * 100:.0f}%")
+
+
 def report_v7a(b, players, save):
     """v7a: 창업한 날, 보조 트럭 산 날·본전, 트럭별 단계, 주차별 시간당 매출·순위, 1위가 된 날"""
     n = len(players)
@@ -2632,7 +2719,11 @@ def main():
                          "always 늘 받고 끝날 때까지 켜 둠 (v11 C50 늘 받는 유저) / "
                          "on 받는 확률대로, 그날 끄면 실패 / off 없음 (비교) / smart 남은 켜 둔 시간이 모자라면 안 받음 / "
                          "pause 끄면 실패 대신 다음에 이어서 (제안 비교)")
+    ap.add_argument("--helper-xp-mult", type=float, default=1.0, help="v11 C56 덧 숫자 안: 보조 기사 배송 경험치 × 이것 (게임 = 1)")
+    ap.add_argument("--helper-xpp", type=float, default=None, help="v11 C56 덧 숫자 안: 보조 기사 배송 1건 경험치를 이 값 하나로")
     a = ap.parse_args()
+    global HELPER_XP_MULT, HELPER_XPP
+    HELPER_XP_MULT, HELPER_XPP = a.helper_xp_mult, a.helper_xpp
     if a.hours is not None and not 0 < a.hours <= 24:
         ap.error("--hours 는 0보다 크고 24 이하")
     if not 0.0 <= a.rush_accept <= 1.0:
