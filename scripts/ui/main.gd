@@ -123,6 +123,7 @@ const Logos = preload("res://scripts/ui/logos.gd")
 const PersonaDialog = preload("res://scripts/ui/persona_dialog.gd")
 const OddsDialog = preload("res://scripts/ui/odds_dialog.gd")
 const HelperDialog = preload("res://scripts/ui/helper_dialog.gd")
+const RankPopup = preload("res://scripts/ui/rank_popup.gd")
 const AskDialog = preload("res://scripts/ui/ask_dialog.gd")
 const BoxDialog = preload("res://scripts/ui/box_dialog.gd")
 const BoxTab = preload("res://scripts/ui/box_tab.gd")
@@ -229,6 +230,7 @@ var guide_village := false   ## 처음 안내 "마을로 가기"를 했나 (마�
 var persona: PersonaDialog   ## v11 U21 디버그 F7 "페르소나로 시작" 창 (큰 화면 가운데)
 var odds: OddsDialog         ## v11 U22 세팅 [?] 확률 창 (큰 화면 가운데)
 var helper_dialog: HelperDialog   ## v11 U98 보조 트럭 기사 작은 창 (사무실 호차 줄 [기사 Lv.N] → 큰 화면 가운데)
+var rank_popup: RankPopup         ## v11 U104 왼쪽 위 판 "N위" 누르면 그 아래 순위 팝업 (사무실 [순위]를 짧게)
 var ask: AskDialog           ## v11 U25 장거리 의뢰 전화 / 의뢰 실패 경고 창 (큰 화면 가운데, 맨 위). U27 분실물 [돌려주기] [가지기]도
 var box_dialog: BoxDialog    ## v11 U27 택배 보관함 창 (보관함 아이콘 → 큰 화면 가운데)
 var map_dialog: MapDialog    ## v11 U28 지도 창 ([지도] → 큰 화면 가운데)
@@ -492,6 +494,15 @@ func _ready() -> void:
 	helper_dialog.add_pressed.connect(_on_helper_ability)
 	helper_dialog.reset_pressed.connect(_on_helper_reset)
 	panel.office.driver_pressed.connect(_open_helper_driver)
+	rank_popup = RankPopup.new()   # v11 U104
+	rank_popup.visible = false
+	add_child(rank_popup)
+	rank_popup.close_pressed.connect(func(): rank_popup.visible = false)
+	town.rank_pressed.connect(func():
+		rank_popup.visible = not rank_popup.visible
+		if rank_popup.visible:
+			rank_popup.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
+			_place_rank_popup())
 
 	persona = PersonaDialog.new()
 	persona.visible = false
@@ -612,6 +623,7 @@ func _layout() -> void:
 		persona.visible = false
 		odds.visible = false
 		helper_dialog.visible = false   # U98
+		rank_popup.visible = false      # U104
 		ask.visible = false          # 작게 하면 닫힘 (전화는 벨이 끝날 때까지 아이콘에 남음, 끄기 경고는 [취소]와 같음)
 		box_dialog.visible = false   # 작게 하면 닫힘 (상자는 보관함에 그대로)
 		map_dialog.visible = false
@@ -686,6 +698,15 @@ func _fit(c: Control) -> void:
 			return
 		k *= 0.95
 		c.set_ui_scale(k)
+
+
+## v11 U104 순위 팝업: 채우고 "N위" 글 바로 아래 (캔버스 안으로)
+func _place_rank_popup() -> void:
+	rank_popup.refresh(balance, state)
+	rank_popup.reset_size()
+	var r := town.rank_rect()
+	var p := Vector2(r.position.x, r.end.y + Feel.RANK_POPUP_GAP)
+	rank_popup.position = p.clamp(canvas_rect.position, canvas_rect.end - rank_popup.size).round()
 
 
 ## 가운데에 놓을 창 (설정·요일·NPC·복귀 팝업): 캔버스 가운데
@@ -826,6 +847,11 @@ func _process(delta: float) -> void:
 			_center(helper_dialog)
 	if box_dialog.visible:
 		_center(box_dialog)
+	if rank_popup.visible:   # U104 순위 글이 안 보이면 (가게·작은 창) 닫음
+		if town.rank_shown():
+			_place_rank_popup()
+		else:
+			rank_popup.visible = false
 	if map_dialog.visible:
 		map_dialog.refresh(Company.map_list(state, balance), _truck_maps(), town.view_truck)
 	if ask.visible:
@@ -2414,7 +2440,7 @@ func _spec_data(i: int) -> Dictionary:
 
 ## 위에 뜨는 창 (자식 순서 거꾸로: Esc가 위에서부터 닫음)
 func _overlays() -> Array:
-	return [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, helper_dialog, ending, minigame, npc_dialog, call_dialog, phone, settings, radio, picker.list, spec_panel]
+	return [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, helper_dialog, rank_popup, ending, minigame, npc_dialog, call_dialog, phone, settings, radio, picker.list, spec_panel]
 
 
 # ---------------- 클릭 · 치트 키 ----------------

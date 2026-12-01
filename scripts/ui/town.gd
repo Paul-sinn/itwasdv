@@ -33,6 +33,7 @@ signal letter_pressed        ## 편지봉투 아이콘
 signal call_pressed          ## 전화 아이콘 (급송 벨이 없을 때): 전화번호부 (+ 주간 예고 전화면 요일 창). v10c U2
 signal box_pressed           ## v11 U27 택배 보관함 아이콘
 signal give_up_pressed       ## v11 U94 장거리 의뢰 줄 옆 [포기]
+signal rank_pressed          ## v11 U104 왼쪽 위 판 "N위" 글 → 순위 팝업
 
 ## 대형·VIP "+금액" 앞 글자 번역 키와 색 (배송 이벤트의 kind. "normal"은 글자 없음)
 const PAY_KEYS := { "large": "TOWN_PAY_LARGE", "vip": "TOWN_PAY_VIP" }
@@ -486,6 +487,8 @@ var mult_pop: Label            ## v11 U45·U49 화면 가운데 위 큰 줄 "×7
 var hourly_pop: Label          ## U49 그 아래 "시간당 115만원 ▲ +4만원" (내려가면 회색 "▼ −N")
 var powers_shown: Array[String] = []   ## U45 띄운 팝업 (다 올라간 뒤 두 줄 "큰 줄\n아래 줄". 확인용)
 var star_tag: Label           ## v11 U51 작은 창 트럭 옆 "+N" (보는 트럭, 구간 색, 어두운 외곽선)
+var helper_tag: Label         ## v11 U104 지나가는 우리 보조 트럭 위 이름표 "2호차 +12" (작은 창은 "2호차"). 라이벌 트럭에는 없음
+var _stars: Array = []        ## U104 트럭마다 강화 단계 (set_truck_stars)
 var tier_label: Label         ## v11 U46 구간을 처음 넘은 뒤 그 트럭이 보이는 운전 화면에서 "+10 달성" (구간 색)
 var tiers_shown: Array[String] = []    ## U46 띄운 "+N 달성" (확인용)
 var tier_sub: Label           ## v11 U62 큰 글 아래 줄 (순위 보너스 "보너스 +$…". 다른 큰 글이거나 돈 0이면 빈 글 = 숨김)
@@ -603,6 +606,11 @@ func _ready() -> void:
 	point_dot.add_theme_stylebox_override("panel", _dot_style)
 	_hud.add_child(point_dot)
 	_rank_label = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_RANK)
+	_rank_label.mouse_filter = Control.MOUSE_FILTER_STOP   # v11 U104 누르면 순위 팝업
+	_rank_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_rank_label.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			rank_pressed.emit())
 	_hud.add_child(_rank_label)
 	office_dot = Panel.new()   # v11 U102 레벨 옆 점과 같은 점
 	office_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -665,6 +673,10 @@ func _ready() -> void:
 	star_tag.add_theme_constant_override("outline_size", Feel.SMALL_STAR_OUTLINE)
 	star_tag.visible = false
 	add_child(star_tag)
+	helper_tag = make_label(Feel.HELPER_TAG_FONT_SIZE, Color.WHITE)   # v11 U104 star_tag와 같은 외곽선
+	helper_tag.add_theme_color_override("font_outline_color", Feel.COLOR_SMALL_STAR_OUTLINE)
+	helper_tag.visible = false
+	add_child(helper_tag)
 	for l: Label in [mult_pop, hourly_pop, tier_label, tier_sub]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.visible = false
@@ -795,6 +807,9 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	_set_font(hourly_pop, Feel.HOURLY_POP_FONT_SIZE)
 	_set_font(star_tag, Feel.SMALL_STAR_FONT_SIZE)
 	star_tag.add_theme_constant_override("outline_size", maxi(1, roundi(Feel.SMALL_STAR_OUTLINE * text_scale)))
+	_set_font(helper_tag, Feel.HELPER_TAG_SMALL_FONT_SIZE if kind == "small" else Feel.HELPER_TAG_FONT_SIZE)   # U104
+	helper_tag.add_theme_constant_override("outline_size", maxi(1, roundi(Feel.HELPER_TAG_OUTLINE * text_scale)))
+	helper_tag.add_theme_stylebox_override("normal", _dark_plate())   # rec104: 파란 구간 색 글이 하늘·건물 위에서 안 읽혀 "+$" 묶음 글과 같은 어두운 판
 	_set_font(tier_label, Feel.TIER_FONT_SIZE)
 	_set_font(tier_sub, Feel.RANK_SUB_FONT_SIZE)
 	for l in [_hook_top, mult_pop, hourly_pop, tier_label, tier_sub]:   # U40·U45·U46·U62 그림 위에서 읽히게 어두운 바탕
@@ -1090,6 +1105,7 @@ func _process(delta: float) -> void:
 	banner_step(delta / Engine.time_scale if Engine.time_scale > 0.0 else 0.0)
 	_fold_step()
 	_dice_step()
+	_place_helper_tag()
 	var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * Feel.MULT_SPARKLE_HZ) if _boosting and not Prefs.get_value("ui/reduce_motion") else 0.0
 	_speed_label.modulate = Color(Color.WHITE.lerp(Feel.COLOR_FLAME, k), _lines_alpha())
 
@@ -1154,6 +1170,7 @@ func set_logo(n: int) -> void:
 ## U36 트럭마다 강화 단계 (main.gd가 매 프레임): 구간 겹·작은 창 "+N" (v11 U63 위쪽 탈것 고르기 글·색은 main.picker)
 func set_truck_stars(stars: Array) -> void:
 	var fx: bool = Prefs.get_value("ui/truck_fx")   # v11 U77 트럭 이펙트를 끄면 겹 없음 (아래 "+N" 글 색은 그대로)
+	_stars = stars
 	for i in mini(stars.size(), trucks.size()):   # v11 U46 작은 창 뒷모습 겹, 옆모습은 보는 트럭 (탭·화면이 바뀌어도 매 프레임)
 		trucks[i].tier = Power.tier(stars[i]) if fx else 0
 	if side:
@@ -1644,6 +1661,41 @@ func _show_hook() -> void:
 
 
 ## U40 글자 자리: 보이는 트럭 가운데 위 (HOOK_LIFT칸 위)
+## v11 U104 지나가는 우리 보조 트럭 위 이름표 (매 프레임): 몇 호차 = 지나간 차례 (passer.turn)로 보는 트럭 말고 다른 트럭을 돌아가며.
+## 큰 운전 화면 "2호차 +12" (구간 색), 작은 창 "2호차". 터널 안처럼 차를 안 그리는 동안은 숨김
+func _place_helper_tag() -> void:
+	var p: Dictionary = side.passer if side else {}
+	var others := range(trucks.size()).filter(func(i): return i != view_truck)
+	var on: bool = (view == "small" or view == "drive") and p.get("helper", false) and not others.is_empty() \
+			and side.passers_shown.any(func(x): return x[3])
+	helper_tag.visible = on
+	if not on:
+		return
+	var i: int = others[int(p.get("turn", 0)) % others.size()]
+	var star: int = int(_stars[i]) if i < _stars.size() else 0
+	var name := tr("TRUCK_TAB_HELPER") % (i + 1) if i > 0 else tr("TRUCK_TAB_MINE")
+	var text := name if view == "small" else "%s +%d" % [name, star]
+	if helper_tag.text != text:
+		helper_tag.text = text
+		helper_tag.add_theme_color_override("font_color", Power.tier_color(Power.tier(star)) if view != "small" else Color.WHITE)
+		helper_tag.reset_size()
+	var r: Rect2 = side.passer_rect()
+	var p0 := to_view(Vector2(r.get_center().x, r.position.y - Feel.HELPER_TAG_LIFT)) - Vector2(helper_tag.size.x / 2.0, helper_tag.size.y)
+	var box := area()   # 화면 끝에서 들어올 때 글이 잘리지 않게 (트럭이 다 보이기 전엔 끝에 붙음)
+	p0.x = clampf(p0.x, box.position.x, maxf(box.position.x, box.end.x - helper_tag.size.x))
+	helper_tag.position = p0.round()
+
+
+## 순위 글 "N위"의 화면 사각형 (v11 U104 main이 순위 팝업을 그 아래에 둠)
+func rank_rect() -> Rect2:
+	return _rank_label.get_global_rect()
+
+
+## 순위 글이 보이는가 (U104 안 보이면 팝업을 닫음)
+func rank_shown() -> bool:
+	return _rank_label.is_visible_in_tree()
+
+
 ## U51 작은 창 "+N": 트럭 오른쪽, 트럭 몸 가운데 높이
 func _place_star_tag() -> void:
 	var r := _truck_rect()

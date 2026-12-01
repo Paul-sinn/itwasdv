@@ -183,6 +183,9 @@ const HDRIVER_STEPS := [[2.0, "city"], [3.5, "open", 0], [5.0, "add", "nego"], [
 ## --helperhint (v11 U102): 대리점, 돈 = 다음 보조 트럭 값 60% (판 맨 아래 "2호차까지 $M 남음") → HHINT_STEPS: "ready" 돈 = 값 (알림·순위 옆 점) →
 ##   "village" 마을 (사무실 건물 점) → "drive" 운전 화면
 const HHINT_STEPS := [[3.0, "ready"], [6.5, "village"], [9.5, "drive"]]
+## --tagrank (v11 U104): 도시 + 2호차 +12·3호차 +7 → TAGRANK_STEPS: "pass" 보조 트럭 하나 내보냄 (이름표) → "rank" 왼쪽 위 "N위" 진짜 누름 (팝업 열기·닫기).
+##   --mode=small이면 "rank"는 건너뜀 (작은 창엔 순위 글 없음)
+const TAGRANK_STEPS := [[0.8, "pass"], [4.5, "pass"], [8.0, "rank"], [11.5, "rank"]]
 const HDRIVER_LEVELS := 6        ## --helperdriver: 2호차 기사를 Lv.1에서 이만큼 올려 시작 (포인트가 생기게)
 const TUNNEL_SWITCH_AT := 1.0   ## --tunnel_switch: 보는 동네를 주택가로 바꾸는 초
 const TUNNEL_CRUISE := 80.0     ## --tunnel_switch: 땅 칸/초 (흐름 3배쯤)
@@ -293,6 +296,7 @@ var box := false     ## U27: 택배 보관함 창·여는 연출
 var map := false     ## U28: 지도 창 → 시골 다시 가 보기
 var helper := false  ## U36: 2호차
 var helper_hint := false     ## v11 U102 --helperhint
+var tag_rank := false        ## v11 U104 --tagrank
 var helper_driver := false   ## v11 U98 --helperdriver: 보조 트럭 기사 작은 창
 var view_helper := false   ## v11 U81 --view=1: 2호차 (+0, 짐 싣기를 마치고 달리는 중)를 봄 (위쪽 탈것 고르기와 같은 _pick_vehicle)
 var proto := 0       ## U37: 프로토타입 부품 수
@@ -425,6 +429,8 @@ func _initialize() -> void:
 			helper_driver = true
 		elif a == "--helperhint":   # v11 U102
 			helper_hint = true
+		elif a == "--tagrank":   # v11 U104
+			tag_rank = true
 		elif a == "--view=1":   # v11 U81 (--helper와 같이)
 			view_helper = true
 		elif a.begins_with("--proto="):
@@ -673,6 +679,17 @@ func _run() -> void:
 		s.company_stage = GameState.AGENCY
 		s.money = int(Company.helper_price(b, s) * 0.6)
 		where += ", 대리점 돈 %s (2호차 값 %s의 60%%) → %.1f초 살 수 있게" % [Fmt.money(s.money), Fmt.money(Company.helper_price(b, s)), HHINT_STEPS[0][0]]
+	if tag_rank:   # v11 U104 도시 + 2호차 +12 · 3호차 +7
+		s.money = maxi(s.money, 1000000000000)
+		s.company_stage = GameState.AGENCY
+		Company.buy_helper(b, s)
+		s.company_stage = GameState.CITY
+		Company.buy_helper(b, s)
+		s.truck(1).star = 12
+		s.truck(2).star = 7
+		s.money = 123456789
+		where += ", 도시 + 2호차 +12·3호차 +7 → 보조 트럭 %s → 순위 글 누름 %s" % [TAGRANK_STEPS.filter(func(x): return x[1] == "pass").map(func(x): return x[0]),
+				TAGRANK_STEPS.filter(func(x): return x[1] == "rank").map(func(x): return x[0])]
 	if helper_driver:   # v11 U98 대리점 + 2호차 (기사 Lv.1 + HDRIVER_LEVELS), 아직 도시 전 → 사무실 [트럭·직원]을 연 채 시작
 		s.money = maxi(s.money, 1000000000000)
 		s.company_stage = GameState.AGENCY
@@ -719,7 +736,7 @@ func _run() -> void:
 		s.spares = maxi(s.spares, 1)   # +15 위면 "스페어 필요" 대신 비용이 보이게
 		s.money = roundi((Economy.enhance_cost(b, t.star, s)) * HOOK_START)
 		where += ", 대리점 운전 화면 → %.1f초 정비소 [강화] → %.1f초 사무실 [순위] → %.1f초 운전 화면 → %.1f초 판 접기" % [DOLLAR_GARAGE, DOLLAR_RANK, DOLLAR_DRIVE, DOLLAR_FOLD]
-	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "" or bundle or helper_hint:   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
+	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "" or bundle or helper_hint or tag_rank:   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
 		Prefs.set_value("ui/guide", false)
 	Prefs.set_value("ui/truck_fx", not fx_off)   # v11 U77 (시험 설정 파일)
 	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)
@@ -762,8 +779,8 @@ func _run() -> void:
 		where += ", 정비소 [강화] 성공 → %s" % ("[뒤로] 운전 화면" if mode == "big" else "[작게] 작은 창")
 	# 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음. 작은 창은 오른쪽 아래에 늘 위라, 그 밑 터미널 등을 누르면
 	# 게임 규칙대로 "작은 창 짧게 누름 = 큰 화면"이 됨 (2026-11-19 첫 rec_small: 프레임 10부터 큰 화면)
-	m.set_process_unhandled_input(guide or persona or vehicle or spec or longmaps or helper_driver)   # U98 --helperdriver는 Esc에, 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에, U63 --vehicle은 숫자·화살표 키에, U88 --longmaps는 F8·F9에 씀)
-	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook and not vehicle and not spec and not tuning68 and not longmaps and not helper_driver   # 버튼·아이콘 (진짜 클릭·키를 넣는 녹화는 켜 둠. 이 값은 키도 막음)
+	m.set_process_unhandled_input(guide or persona or vehicle or spec or longmaps or helper_driver or tag_rank)   # U98 --helperdriver는 Esc에, 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에, U63 --vehicle은 숫자·화살표 키에, U88 --longmaps는 F8·F9에 씀)
+	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook and not vehicle and not spec and not tuning68 and not longmaps and not helper_driver and not tag_rank   # 버튼·아이콘 (진짜 클릭·키를 넣는 녹화는 켜 둠. 이 값은 키도 막음)
 	if m.screen.tray != null:              # 알림 영역 아이콘 클릭·메뉴 (큰 화면·설정)
 		m.screen.tray.queue_free()
 		m.screen.tray = null
@@ -838,6 +855,8 @@ func _run() -> void:
 		_helper_driver_show(m)
 	if helper_hint:
 		_helper_hint_show(m)
+	if tag_rank:
+		_tag_rank_show(m)
 	if persona:
 		_persona_show(m)
 	if box:
@@ -1331,6 +1350,25 @@ func _shop_now(m: Node, id: String, tab: String) -> void:
 	if m.panel._open_tween != null and m.panel._open_tween.is_valid():
 		m.panel._open_tween.custom_step(1.0)
 	m.panel.show_tab(tab)
+
+
+## --tagrank: TAGRANK_STEPS (v11 U104). 보조 트럭은 spawn_passer (진짜 내보내기와 같음), 순위 글은 진짜 누름
+func _tag_rank_show(m: Node) -> void:
+	var t = m.town
+	for st: Array in TAGRANK_STEPS:
+		await _until(st[0])
+		match st[1]:
+			"pass":
+				t.side.passer = {}
+				t.side.spawn_passer(Feel.SIDE_TRUCK, true)
+			"rank":
+				if t.view != "drive":
+					continue
+				await _tap_held(t.rank_rect().get_center())
+		for k in 6:
+			await process_frame
+		print("%s (%.1f초쯤, 프레임 %d쯤): 이름표 '%s' %s, 팝업 %s %s" % [st[1], _now_s(), floori(_now_s() / every), t.helper_tag.text, t.helper_tag.visible,
+				m.rank_popup.visible, m.rank_popup.rows.filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)])
 
 
 ## --helperhint: HHINT_STEPS (v11 U102, 함수로)

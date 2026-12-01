@@ -153,6 +153,7 @@ var passers_shown: Array = []  ## 이번 그림의 지나가는 차 [그림 이�
 var _ours := 0.0         ## 우리 트럭 진짜 배수 (달릴 때만, 섰으면 0) → 지나가는 차 상대 빠르기
 var _rng := RandomNumberGenerator.new()   ## 지나가는 차 (연출용 난수, 게임 난수 아님)
 var _pass_wait := -1.0   ## 다음 차까지 남은 진짜 초 (−1 = 아직 안 정함)
+var _helper_turn := 0    ## v11 U104 지나가는 보조 트럭 차례 (passer["turn"]: town이 몇 호차인지 고름. 난수를 안 써서 다른 차 순서는 그대로)
 var _sign_at := 0.0      ## U4: 지난 프레임 트럭 옆 (집 줄 칸) → 표지판 (U89 터널이면 출구 기둥) 자리를 넘으면 sign_passed. 처음엔 아직 모름
 var _sign_known := false
 var _no_tunnel := {}   ## U89 덧 바퀴 끝 물류센터·주유소를 맞출 자리가 없어 보통 사이 구간으로 바꾼 터널 이음 { Vector2i(구간 첫 조각, 이음 번호): true } (화면 밖 앞에서만)
@@ -2139,6 +2140,9 @@ func pick_passer() -> Array:
 ## v11 U48 라이벌 트럭: 넘은 회사가 있으면 그 회사 (pass, 내가 휙 지나감), 아니면 길 라이벌 회사 (로고)
 func spawn_passer(kind: String, helper := false) -> void:
 	var p := { "kind": kind, "helper": helper }
+	if helper:   # v11 U104 이름표 차례
+		p["turn"] = _helper_turn
+		_helper_turn += 1
 	if kind == "rival_truck" and not overtake.is_empty():
 		p["pass"] = overtake
 		p["logo"] = overtake["logo"]
@@ -2325,10 +2329,8 @@ func _draw_passer() -> void:
 	var kind: String = passer["kind"]
 	var flip: bool = passer["helper"]
 	var t := tex(kind)
-	var size := _passer_size(kind)
 	var wheel := pass_wheel_y()
-	var road_px := _road_px()   # v11 U81 길과 같은 칸에서 내림 (따로 내리면 길에 대해 1칸씩 떨림)
-	var r := Rect2(Vector2(floorf(passer["x"] + road_px) - floorf(road_px), wheel + 1.0 - size.y + (_lift_of(t) if t != null else 0.0)), size)
+	var r := passer_rect()
 	_shadow(r, wheel)   # v11 U78 땅에 붙게
 	var ground_r := r   # 오르내림 전 자리 (passers_shown = 바퀴가 길에 닿는 자리)
 	var still: bool = Prefs.get_value("ui/reduce_motion")
@@ -2365,6 +2367,16 @@ func _draw_passer() -> void:
 	elif kind == "rival_truck" or flip:
 		_draw_logo(-1 if flip else Feel.SIDE_RIVAL, _logo_spot(kind, r, flip), flip)
 	passers_shown.append([kind, ground_r, wheel, flip])
+
+
+## 지나가는 차가 그려지는 사각형 (캔버스. 없으면 빈 것). v11 U104 town 보조 트럭 이름표 자리도 이것
+func passer_rect() -> Rect2:
+	if passer.is_empty():
+		return Rect2()
+	var t := tex(passer["kind"])
+	var size := _passer_size(passer["kind"])
+	var road_px := _road_px()   # v11 U81 길과 같은 칸에서 내림 (따로 내리면 길에 대해 1칸씩 떨림)
+	return Rect2(Vector2(floorf(passer["x"] + road_px) - floorf(road_px), pass_wheel_y() + 1.0 - size.y + (_lift_of(t) if t != null else 0.0)), size)
 
 
 ## v11 U78 차 밑 그림자: 바퀴 바닥 줄(wheel_bottom)부터 2줄, 차 폭의 88% (가운데), 반투명 검정

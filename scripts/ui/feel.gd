@@ -1187,6 +1187,16 @@ const SMALL_STAR_FONT_SIZE := 18                ##   글자 (글자 배수 1 기
 const SMALL_STAR_OUTLINE := 4                   ##   어두운 외곽선 두께
 const COLOR_SMALL_STAR_OUTLINE := Color(0.04, 0.05, 0.07, 0.95)
 const SMALL_STAR_GAP := 3.0                     ##   트럭 오른쪽 끝에서 띄우는 칸 (캔버스)
+## v11 U104 지나가는 우리 보조 트럭 위 이름표 "2호차 +12" (큰 운전 화면은 구간 색, 작은 창은 흰 "2호차") [초안]
+const HELPER_TAG_FONT_SIZE := 11                ##   큰 운전 화면 글자 (글자 배수 1 기준)
+const HELPER_TAG_SMALL_FONT_SIZE := 12          ##   작은 창 글자
+const HELPER_TAG_OUTLINE := 3                   ##   어두운 외곽선 두께
+const HELPER_TAG_LIFT := 3.0                    ##   트럭 지붕 위로 띄우는 칸 (캔버스)
+## v11 U104 순위 팝업 (왼쪽 위 판 "N위" 누르면 그 아래) [초안]
+const RANK_POPUP_WIDTH := 300.0                 ##   폭 (판 배수 1)
+const RANK_POPUP_GAP := 4.0                     ##   판 아래로 띄우는 칸 (화면)
+const RANK_POPUP_ABOVE := 2                     ##   내 위로 보여 주는 줄 수 (1위 줄은 늘 맨 위)
+const RANK_POPUP_BELOW := 1                     ##   내 아래로 보여 주는 줄 수
 ## v11 U73 런닝머신 느낌 줄이기 (사용자 2026-11-28 "도로가 런닝머신처럼"): 옆 화면 트럭이 한 점에 못 박히지 않게 (움직임 줄이기면 끔).
 ## 문·셔터 맞춤 (U72)은 truck_rect (기준 자리) 그대로 = 서 있을 땐 늘 0으로 돌아옴
 const SIDE_START_PX := 6.0             ##   출발할 때 앞으로 나갔다 돌아오는 칸
