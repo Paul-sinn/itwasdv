@@ -26,7 +26,7 @@
 ##            quest_id (지금 차례 퀘스트 id. 목록에 있으면 quest_index 대신 이것으로 차례를 찾음 → 퀘스트 순서가 바뀌어도 안 밀림.
 ##                      ""·모르는 id·없는 칸이면 quest_index. Quest.check가 적은 뒤 번호를 직접 바꿨으면 ""로 씀)
 ##   (형식 15) trucks[].route = "auto" / "city" / "long" (v9c 노선 자동 고르기). 형식 14까지의 노선 스위치는 안 살리고 "auto" (출시 전)
-##            (이번 바퀴 연속 배송·돌발 상황 TruckState.lap_chain·lap_delay는 저장 안 함: 불러오면 그 바퀴는 둘 다 없이)
+##            (이번 바퀴 돌발 상황 TruckState.lap_delay는 저장 안 함: 불러오면 그 바퀴는 없이. v11 C51 묶음 이어짐 bundle_run도 저장 안 함)
 ##   (형식 16) fuel_due (쌓인 기름값, 외상 포함), fuel_debt (그중 외상), fuel_laps (지난 주유 뒤 내 트럭이 끝낸 바퀴) (v11 C4 주유소)
 ##            숫자가 아니면 깨진 저장. 0 이상으로 자르고, fuel_debt는 fuel_due까지, fuel_laps는 fuel_every_laps − 1까지. 형식 15까지는 0
 ##   (형식 17) rush_route (이번 급송 지름길 배수, 0 = 안 함), load_ready_at (짐 싣기 다시 할 수 있는 켜 둔 초), load_laps·load_bonus (적재량 버프),
@@ -111,7 +111,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 34  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 35  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -131,6 +131,7 @@ const FORMAT_VERSION := 34  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 30: 내 회사 로고 logo (v11 C31) / 31: 순위 보상 rank_best (v11 C35)
                             ## 32: 트럭 top_star (엔진 구간 보너스, v11 C38) / 33: 트럭 boost_legs (오버부스트 구간마다, v11 C49)
                             ## 34: 장거리 의뢰 셔플 백 long_bag·long_last·long_offer_hours·long_hours (v11 C50)
+                            ## 35: 세팅 옵션 연속 배송 chain → 묶음 배송 bundle, 연쇄 배송 chain_again → 연쇄 묶음 bundle_chain (v11 C51, 옛 이름 줄은 RENAMED_OPTIONS로 바꿔 읽음)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
 enum Status { OK, NONE, BROKEN }   ## 읽음 / 저장 파일 없음(새 게임) / 깨짐(새 게임)
@@ -176,6 +177,8 @@ const WEEKLY_VISIT_FIELDS := ["visit_week", "visit_who", "visit_weekday", "visit
 const TRUCK_ROUTES := ["route", "lap_route"]
 ## v11 C13에서 지운 세팅 옵션: 옛 저장의 그 줄은 같은 줄 등급의 그 부품 첫 잡옵(json 순서)으로 읽음
 const REMOVED_OPTIONS := ["long_fare", "rest_pass", "long_speed"]
+## v11 C51 이름이 바뀐 세팅 옵션: 옛 저장(형식 34까지·디버그 시작 저장)의 그 줄은 같은 줄 등급의 새 옵션으로 읽음
+const RENAMED_OPTIONS := { "chain": "bundle", "chain_again": "bundle_chain" }
 const STICKER_KINDS := ["speed3", "own3", "special_speed2", "build", "junk3"]   ## Setting.graduation kind ("" 말고)
 const MAX_WHOLE := 1 << 53   # JSON 숫자가 정확한 정수로 왕복하는 한계
 const MAX_MONEY := 999_999_999_999_999_999   ## 돈 글자 18자리까지. 넘으면 이 값으로 자름 (to_int가 넘치면 음수로 돌아감)
@@ -985,6 +988,8 @@ static func _grade_lines_from(v, b: Balance, part: String):
 		var op = line if typeof(line) == TYPE_STRING else (line.get("option") if typeof(line) == TYPE_DICTIONARY else null)
 		if op is String and REMOVED_OPTIONS.has(op) and junk != "":
 			op = junk
+		if op is String and RENAMED_OPTIONS.has(op):
+			op = RENAMED_OPTIONS[op]
 		if typeof(line) == TYPE_STRING and allowed.has(op):
 			lines.append({ "option": op, "grade": grade })
 		elif typeof(line) == TYPE_DICTIONARY and op is String and allowed.has(op) and _is_finite_number(line.get("grade")):

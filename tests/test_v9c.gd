@@ -68,7 +68,7 @@ func _lines(s: GameState, i: int, part: String, grade: int, lines: Array) -> voi
 func test_json() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
 	var want := {
-		"city_fare": ["city", GameState.AGENCY], "chain": ["city", 0], "downtown_fare": ["downtown", 2],
+		"city_fare": ["city", GameState.AGENCY], "downtown_fare": ["downtown", 2],
 	}
 	for id in want:
 		check_eq([Setting.option_route(b, id), b.setting_options[id]["after"]], want[id], "%s 꼬리표·열리는 단계" % id)
@@ -77,13 +77,13 @@ func test_json() -> void:
 	for part in Setting.part_ids(b):
 		var ops: PackedStringArray = b.setting_parts[part]["options"]
 		check(ops.has("city_fare") and ops.has("downtown_fare"), "%s 에 운임 두 개 (주택가·도시)" % part)
-		check_eq(ops.has("chain"), part == "side_step", "연속 배송은 사이드 스텝만 (%s)" % part)
+		check_eq(ops.has("bundle"), part == "side_step", "묶음 배송은 사이드 스텝만 (%s)" % part)
 	check_eq(b.routes["long"]["incidents"].keys(), ["flat", "drowsy"], "돌발 상황 순서")
 	check(b.routes["city"]["incidents"].is_empty() and b.routes["town"]["incidents"].is_empty(), "돌발 상황은 장거리만")
 	check_eq(Company.rival_trucks(b), [1, 1, 1, 2, 2, 3, 4, 4], "라이벌 트럭 수 (낮은 순위부터. state 없으면 2장 주택가 + 모자란 칸은 3장 값: v11 C9 옛 화면 호환)")
 	check_eq(Company.rival_trucks(b).size(), b.chapters[2]["rivals"].size(), "가장 긴 장 라이벌 수와 같음 (옛 화면이 3장에서 안 깨지게)")
 	for c in [
-		[func(d): d["setting"]["options"]["chain"]["route"] = "moon", "setting.options.chain.route = moon"],
+		[func(d): d["setting"]["options"]["city_fare"]["route"] = "moon", "setting.options.city_fare.route = moon"],
 		[func(d): d["setting"]["options"]["city_fare"]["after"] = "boss", "setting.options.city_fare.after = boss"],
 		[func(d): d["routes"]["long"]["incidents"]["flat"]["chance"] = 2, "routes.long.incidents.flat.chance = 2"],
 		[func(d): d["routes"]["long"]["incidents"]["drowsy"]["seconds"] = -1, "routes.long.incidents.drowsy.seconds = -1"],
@@ -154,75 +154,6 @@ func test_fare_after_agency() -> void:
 	_lines(solo, 0, "cargo_box", 2, ["city_fare"])
 	solo.company_stage = GameState.SOLO
 	check_eq(solo.truck(0).part("cargo_box")["lines"], ["city_fare"], "이미 붙은 줄은 그대로")
-
-
-## 연속 배송: 시내 바퀴에서 선 곳마다 확률로 옆집까지. 건수 그대로, 건너뛴 집은 안 서고 앞 집과 같은 때 배송 ("chain": true)
-func test_chain_lap() -> void:
-	var s := _game([10], true, "city")
-	_lines(s, 0, "side_step", 4, ["chain", "chain", "chain"])   # 60%
-	var rng := _rng(5)
-	Trip.advance(s, b, 0, 0.000001, rng)   # 바퀴 출발
-	var t := s.truck(0)
-	var c := t.lap_chain.count(1)
-	check_eq([t.lap_cargo, t.lap_chain.size()], [40, 40], "40건, 40집 자리")
-	check(c > 5 and c <= 20, "60%%면 건너뛴 집이 꽤 됨 (%d)" % c)
-	check_eq(t.lap_chain[0], 0, "첫 집은 늘 섬")
-	for h in range(1, 40):
-		check(not (t.lap_chain[h] == 1 and t.lap_chain[h - 1] == 1), "한 번 서서 최대 2건 (집 %d)" % (h + 1))
-	check_near(Trip.lap_seconds(b, s, 0), 20.0 + 32.0 + (40 - c) * 0.5, 1e-9, "한 바퀴 = 실제로 선 곳만 정차")
-	check_eq(Trip.stops(b, s, 0), 40, "stops = 집 자리 수 (건너뛴 집 포함)")
-	# 건너뛴 첫 집 k: 앞 집 k−1 정차가 끝나는 때 같이 배송
-	var k := t.lap_chain.find(1) + 1
-	var done := 20.0 + 32.0 * (k - 1) / 41.0 + (k - 1 - t.lap_chain.slice(0, k - 1).count(1)) * 0.5
-	Trip.advance(s, b, 0, done - 1e-6 - t.lap_clock, rng)
-	check_eq(t.lap_delivered, k - 2, "앞 집 끝나기 직전: 집 %d까지" % (k - 2))
-	var ev := Trip.advance(s, b, 0, 2e-6, rng).filter(func(e): return e["type"] == "parcel")
-	check_eq(ev.map(func(e): return [e["house"], e.get("chain", false)]), [[k - 2, false], [k - 1, true]], "앞 집 + 옆집(chain) 같은 때")
-	check_near(Trip.lap_stop_progress(b, s, 0), k - 1, 1e-5, "트럭은 앞 집(%d) 정차를 막 끝냄" % (k - 1))
-	Trip.advance(s, b, 0, 32.0 / 41.0 + 0.25 - 1e-6, rng)   # 옆집 자리까지 + 0.25초 더 (옆집엔 안 섬)
-	check_near(Trip.lap_stop_progress(b, s, 0), k + 0.25 / (32.0 / 41.0), 1e-6, "건너뛴 집 앞에서 안 서고 지나감")
-	var all := Trip.advance(s, b, 0, Trip.lap_seconds(b, s, 0) - 1e-6 - t.lap_clock, rng).filter(func(e): return e["type"] == "parcel")
-	check_eq(t.lap_delivered, 40, "바퀴 끝 직전에 40건 다")
-	check_eq(all.filter(func(e): return e.get("chain", false)).size() + ev.size() - 1, c, "chain 이벤트 수 = 건너뛴 집 수")
-	Trip.advance(s, b, 0, 2e-6, rng)
-	check_eq(t.lap_delivered, 0, "바퀴 끝 → 새 바퀴")
-
-
-## 연속 배송은 시내만 (동네·장거리 0, 난수도 안 씀). 평균 서는 곳·시간당 수입 = 굴린 결과의 평균
-func test_chain_average() -> void:
-	var s := _game([10], true, "city")
-	_lines(s, 0, "side_step", 4, ["chain", "chain"])   # 40%
-	_lines(s, 0, "cargo_box", 0, ["cargo"])   # 3.5% → 41.4건 (소수점)
-	check_near(Trip.cargo(b, s, 0), 41.4, 1e-9, "41.4건")
-	var t := s.truck(0)
-	var rng := _rng(11)
-	var sum := 0.0
-	var n := 20000
-	for k in n:
-		Trip._start_lap(s, b, 0, rng, [])
-		sum += ceili(t.lap_cargo) - t.lap_chain.count(1)
-	var want := Trip._avg_stops(b, s, 0)
-	check_near(sum / n / want, 1.0, 0.005, "평균 서는 곳 %.3f vs 굴린 평균 %.3f" % [want, sum / n])
-	note("연속 배송 40%%, 41.4건: 평균 서는 곳 %.2f (굴림 %.2f)" % [want, sum / n])
-	# 10시간 켜 두기 = 시간당 배송 수
-	var g := _game([10], true, "city")
-	_lines(g, 0, "side_step", 4, ["chain", "chain"])
-	_lines(g, 0, "cargo_box", 0, ["cargo"])
-	var parcels := 0
-	for k in 600:
-		parcels += Trip.advance(g, b, 0, 60.0, rng).filter(func(e): return e["type"] == "parcel").size()
-	var per_hour := Trip.cargo(b, g, 0) * 3600.0 / Trip.avg_lap_seconds(b, g, 0)
-	check_near(parcels / 10.0 / per_hour, 1.0, 0.015, "10시간 배송 %d건 vs 평균 %.1f건/시간" % [parcels, per_hour])
-	# 동네·장거리는 0
-	var solo := _game([10], false)
-	_lines(solo, 0, "side_step", 4, ["chain", "chain", "chain"])
-	Trip.advance(solo, b, 0, 1.0, rng)
-	check(solo.truck(0).lap_chain.is_empty(), "동네에서 연속 배송이 걸림")
-	var lg := _game([10], true, "long")
-	_lines(lg, 0, "side_step", 4, ["chain", "chain", "chain"])
-	Trip.advance(lg, b0, 0, 1.0, rng)
-	check(lg.truck(0).lap_chain.is_empty() and Trip.route_id(lg, 0) == "long", "장거리에서 연속 배송이 걸림")
-	check_near(Trip.avg_lap_seconds(b0, lg, 0), 428.0, 1e-9, "장거리 평균에도 안 들어감")
 
 
 ## 돌발 상황: 장거리 바퀴 출발 때 이벤트, 그 초만큼 바퀴가 길어짐 (복귀 길 한가운데에서 섬), 돈은 그대로
@@ -315,7 +246,7 @@ func test_auto_route() -> void:
 
 
 ## 저장 (v11 C15 형식 22): 옛 노선 스위치 route는 안 씀 (쓰지 않고 읽을 때 버림 → "auto"). 이번 바퀴 장거리는 내 트럭이 갈 수 있을 때만.
-## 바퀴 굴린 것(돌발·연속 배송)은 저장 안 함
+## 바퀴 굴린 것(돌발)은 저장 안 함 (lap_chain은 v11 C51부터 늘 빔)
 func test_save15() -> void:
 	var s := _game([12, 12, 9])
 	s.truck(0).lap_route = "long"

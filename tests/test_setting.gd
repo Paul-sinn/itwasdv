@@ -59,11 +59,11 @@ func test_json_matches_spec() -> void:
 		"maint_cut": ["own", 10.0, [0.18, 0.30, 0.45, 0.55, 0.60]],   # v7-bal C4 시뮬 (순정 15 → 18%)
 		"unload_speed": ["own", 10.0, [0.05, 0.08, 0.12, 0.20, 0.30]],   # v9 사이드 스텝 (스냅샷 5번)
 		"city_fare": ["common", b.setting_options["city_fare"]["weight"], b.setting_options["city_fare"]["values"]],
-		"chain": ["own", b.setting_options["chain"]["weight"], b.setting_options["chain"]["values"]],
+		"bundle": ["own", 10.0, [0.01, 0.015, 0.025, 0.035, 0.05]],   # v11 C51 묶음 배송 (C48 안 나)
 	}
 	# v11 C13 새 옵션 (값은 [초안] → 시뮬로 맞춤: 종류만 지시서대로)
 	var kinds := { "fare_all": "own", "downtown_fare": "common", "return_box": "own", "lost_find": "own", "tip_chance": "own",
-			"jackpot": "special", "full_boost": "special", "treasure": "special", "nitro_fare": "special", "chain_again": "special" }
+			"jackpot": "special", "full_boost": "special", "treasure": "special", "nitro_fare": "special", "bundle_chain": "special" }
 	for id in kinds:
 		want[id] = [kinds[id], b.setting_options[id]["weight"], b.setting_options[id]["values"]]
 	# v11 C13 잡옵: 가중치 8, 값 = 짝 옵션 같은 등급 값 × junk_share 0.25

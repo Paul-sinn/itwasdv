@@ -229,6 +229,7 @@ var rest_pass_cap: float = 0.0
 var line_keep_chance: float             ## v11 C11 둘째·셋째 줄이 부품 등급으로 나올 확률 (아니면 한 단계 아래. 첫째 줄은 늘 부품 등급)
 var junk_share: float                   ## v11 C13 잡옵 한 줄 = 짝 옵션("pair") 같은 등급 값 × 이것
 var jackpot_mult: float                 ## v11 C13 특수 "잭팟 택배"가 터진 배송 1건의 운임 배수
+var bundle_mult: float                  ## v11 C51 묶음 배송이 터진 집의 배송 돈 배수 (setting.bundle_mult)
 var setting_builds: Array = []          ## v11 C13 졸업 "build" 조합: [{ "id": String, "lines": { 옵션 id: 줄 수 } }] (합 = 3줄)
 var setting_parts: Dictionary = {}      ## 부품 id → { "unlock_star": int, "unlock_stage": int, "options": PackedStringArray (json 순서),
                                         ##   "weights": { 옵션 id: 그 부품에서 쓰는 가중치 } (v11 C14 json "weights", 없는 옵션은 옵션 weight) }
@@ -461,6 +462,7 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.line_keep_chance = float(setting["line_keep_chance"])
 	b.junk_share = float(setting["junk_share"])
 	b.jackpot_mult = float(setting["jackpot_mult"])
+	b.bundle_mult = float(setting["bundle_mult"])
 	for bd in setting["builds"]:
 		b.setting_builds.append({ "id": bd["id"], "lines": bd["lines"].duplicate() })
 	for id in setting["options"]:
@@ -1123,6 +1125,7 @@ static func _validate_setting(setting: Dictionary, max_star: int, stages: Array,
 	_check_number(setting, "setting", "line_keep_chance", errs, "0~1 사이여야 함", rate)
 	_check_number(setting, "setting", "junk_share", errs, "0~1 사이여야 함", rate)
 	_check_number(setting, "setting", "jackpot_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
+	_check_number(setting, "setting", "bundle_mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
 
 	var options = setting.get("options")
 	if typeof(options) != TYPE_DICTIONARY or options.is_empty():

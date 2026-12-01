@@ -13,8 +13,10 @@ var boost_legs: PackedByteArray = PackedByteArray()   ## v11 C49 이번 바퀴 �
 var leg_now: int = -1          ## v11 C49 마지막으로 본 구간 번호 (boost_leg 알림용, 저장 안 함: −1 = 모름 → 알림 없이 맞춤)
 var lap_cargo: int = 0         ## 지금 바퀴에 실은 건수 (바퀴 출발할 때 굴림). 0 = 아직 안 굴림 → 다음 Trip.advance에서 굴림
 var lap_route: String = ""     ## 이번 바퀴 노선 (바퀴 출발 때 route에서 정함): "" = 기본, "long". 화면·계산은 Trip.route_id로 읽음
-## 이번 바퀴에 굴린 것 (v9c, 바퀴 출발 때. 저장 안 함: 불러오면 그 바퀴는 둘 다 없이 끝까지)
-var lap_chain: PackedByteArray = PackedByteArray()   ## [집 번호 − 1] = 1이면 연속 배송으로 앞 집에서 같이 배송 (그 집엔 안 섬). 비면 없음
+## shortcut: v11 C51에서 연속 배송(옆집 건너뛰기)을 지워 계산은 이 값을 안 쓰고 늘 빔. 화면(main·town·side_view·road)과 check가 아직 넘기고 있어서 남김. U95가 화면에서 지우면 같이 지움
+var lap_chain: PackedByteArray = PackedByteArray()
+var bundle_run: int = 0        ## v11 C51 묶음 배송이 이어진 집 수: 지금(마지막으로 판정한) 집이 묶음이면 1~ (1 = 처음 터짐, 2~ = 연쇄 묶음으로 이어짐), 아니면 0. 저장 안 함 (불러오면 0)
+## 이번 바퀴에 굴린 것 (v9c, 바퀴 출발 때. 저장 안 함: 불러오면 그 바퀴는 없이 끝까지)
 var lap_delay: float = 0.0     ## 돌발 상황으로 늦어지는 초 합 (장거리. 복귀 길 한가운데에서 섬)
 var wrap: String = ""          ## 입힌 랩핑 id (v8a, Wrap.wear). "" = 랩핑 없음
 var view_map: String = ""      ## v11 C25 이 트럭의 보이는 동네 id (그림만, Company.truck_view_map). "" = 돈 버는 동네. 트럭 0은 GameState.view_map

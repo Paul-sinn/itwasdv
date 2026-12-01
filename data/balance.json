@@ -1,5 +1,5 @@
 {
-  "version": "0.63",
+  "version": "0.64",
   "trip": {
     "unit_price": 2500,
     "base_cargo": 20,
@@ -202,11 +202,12 @@
     "line_keep_chance": 0.15,
     "junk_share": 0.25,
     "jackpot_mult": 10,
+    "bundle_mult": 2,
     "builds": [
       { "id": "boost", "lines": { "full_boost": 1, "overboost": 2 } },
       { "id": "jackpot", "lines": { "jackpot": 1, "cargo": 2 } },
       { "id": "nitro", "lines": { "nitro_fare": 1, "fare_all": 2 } },
-      { "id": "chain", "lines": { "chain_again": 1, "chain": 2 } },
+      { "id": "bundle", "lines": { "bundle_chain": 1, "bundle": 2 } },
       { "id": "treasure", "lines": { "treasure": 1, "lost_find": 2 } }
     ],
     "parts": {
@@ -229,7 +230,7 @@
       },
       "side_step": {
         "unlock": "agency",
-        "options": ["speed", "fuel_cut", "unload_speed", "chain", "tip_chance", "city_fare", "downtown_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "chain_again"],
+        "options": ["speed", "fuel_cut", "unload_speed", "bundle", "tip_chance", "city_fare", "downtown_fare", "junk_ride", "junk_scent", "junk_cupholder", "junk_radio", "junk_gloss", "bundle_chain"],
         "weights": { "unload_speed": 20 }
       }
     },
@@ -276,12 +277,7 @@
         "weight": 10,
         "values": [0.01, 0.02, 0.03, 0.05, 0.07]
       },
-      "chain": {
-        "kind": "own",
-        "route": "city",
-        "weight": 10,
-        "values": [0.035, 0.055, 0.09, 0.14, 0.22]
-      },
+      "bundle": { "kind": "own", "weight": 10, "values": [0.01, 0.015, 0.025, 0.035, 0.05] },
       "fare_all": { "kind": "own", "weight": 10, "values": [0.025, 0.035, 0.055, 0.09, 0.13] },
       "downtown_fare": { "kind": "common", "route": "downtown", "after": "regional", "weight": 10, "values": [0.01, 0.015, 0.02, 0.035, 0.05] },
       "return_box": { "kind": "own", "needs": "boxes", "weight": 10, "values": [0.05, 0.08, 0.12, 0.2, 0.3] },
@@ -291,7 +287,7 @@
       "full_boost": { "kind": "special", "weight": 2, "values": [0, 0, 0, 1, 1] },
       "treasure": { "kind": "special", "needs": "boxes", "weight": 2, "values": [0, 0, 0, 1, 1] },
       "nitro_fare": { "kind": "special", "weight": 2, "values": [0, 0, 0, 0.5, 0.5] },
-      "chain_again": { "kind": "special", "weight": 2, "values": [0, 0, 0, 1, 1] },
+      "bundle_chain": { "kind": "special", "weight": 2, "values": [0, 0, 0, 0.6, 0.75] },
       "junk_ride": { "kind": "junk", "weight": 8, "pair": "speed" },
       "junk_scent": { "kind": "junk", "weight": 8, "pair": "unload_speed" },
       "junk_cupholder": { "kind": "junk", "weight": 8, "pair": "fuel_cut" },

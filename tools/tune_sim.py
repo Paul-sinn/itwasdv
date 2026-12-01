@@ -28,15 +28,15 @@
   v9b: 장거리 한 곳에 상자 boxes_per_stop개·정차 × stop_time_mult (Trip.stops·_avg_stops: 평균 서는 곳 = ceil(건수 ÷ 5)의 기대값),
   방문 뽑힐 무게 (visitors.weights: 쿨타임이 아닌 NPC 중 무게 비율), 라이벌이 다 자란 뒤 매주 ±rival_wobble (Company._wobble과 같은 정수 식).
   새 유저: --no-helpers (보조 트럭을 안 사고 본차만 키움). --table v9b 표: 속도·터보 빌드 vs 상하차·사이드 스텝 빌드를 시내·장거리에
-  v9c: 노선 옵션 4개 (장거리 운임·주택가 운임 = 그 노선 단가 × (1 + 줄 합), 대리점부터 뜸(json "after") / 연속 배송 = 시내 평균 서는 곳
-  E[m] = 1 + p E[m−2] + (1 − p) E[m−1] (Trip._places) / 휴게소 패스 = 돌발 상황 확률 × (1 − min(합, rest_pass_cap))),
+  v9c: 노선 옵션 4개 (장거리 운임·주택가 운임 = 그 노선 단가 × (1 + 줄 합), 대리점부터 뜸(json "after") / 연속 배송 (v11 C51에서 지움)
+  / 휴게소 패스 = 돌발 상황 확률 × (1 − min(합, rest_pass_cap))),
   장거리 돌발 상황 (평균 늦어지는 초 = 확률 × 초의 합을 한 바퀴에 더함, Trip._avg_delay), 노선 자동 고르기 = 아래 "v7b 노선 규칙"과 같음
   (Trip.best_route: 노선 옵션·돌발 상황까지 넣은 시간당 번 돈 비교). --table v9c 표: S3 빌드별 장거리 ÷ 시내, S5 노선 옵션 한 줄의 가치,
   S6 쓸모 있는 줄이 뜰 확률
   v11 C13 큐브 새로: 장거리 운임·휴게소 패스·장거리 속도 지움 (그 --table 표도 지움), 잡옵 = 짝 옵션 같은 등급 값 × junk_share (짝 합에 더함),
   터보 전체 운임 fare_all (단가 × (1 + 노선 운임 + 전체 운임)), 도시 운임 downtown_fare (도시 노선만, 3장부터 뜸), 팁 확률 tip_chance,
   특수 (부품 등급 줄에서만·한 결과 1줄): 잭팟 = 배송마다 확률로 × jackpot_mult, 니트로 = 오버부스트 바퀴 배송 × (1 + 값),
-  풀부스트 = 오버부스트 배수 + 값, 연쇄 배송 = 건너뛴 곳 다음 곳도 다시 판정 (Trip._places). "needs" 옵션(보관함)은 안 뜸.
+  풀부스트 = 오버부스트 배수 + 값. "needs" 옵션(보관함)은 안 뜸. (v11 C51: 연속·연쇄 배송 지움 → 묶음 배송·연쇄 묶음 = 묶음인 집 몫 × bundle_mult, Bal.bundle_share)
   페르소나(--persona)는 장거리를 안 고름 (장거리는 의뢰로 바뀔 예정)
   v11 C14: 상하차 = 능력치 + 큐브 상하차 합(잡옵 방향제 포함) 더하기, 합 ≥ trip.unload_zero_at(80%)이면 싣기·정차 0초 (Trip.unload_left·
   unload_cut), 부품만의 옵션 가중치 setting.parts.<부품>.weights (사이드 스텝 상하차 20), 꺼 둔 수익 depot.night_rates 0.2~0.5.
@@ -421,6 +421,7 @@ class Bal:
         self.ob_mult = float(st_["overboost_mult"])
         self.junk_share = float(st_["junk_share"])       # v11 C13 잡옵 = 짝 값 × 이것
         self.jackpot_mult = float(st_["jackpot_mult"])   # v11 C13 잭팟 배송 운임 배수
+        self.bundle_mult = float(st_["bundle_mult"])     # v11 C51 묶음 배송 집 돈 배수
         self.options = {}
         for oid, o in st_["options"].items():
             values = [0.0] * len(self.lines_by_grade) if o["kind"] == "junk" else [float(v) for v in o["values"]]
@@ -486,36 +487,23 @@ class Bal:
         return float(round(c)) if abs(c - round(c)) < 1e-9 else c
 
     def stops(self, tot):
-        """평균 서는 곳 (Trip._avg_stops, v9b): 실은 건수 floor / ceil(소수점 확률)마다 places의 기대값.
-        한 곳 1개이고 연속 배송이 없으면 평균 적재량 그대로"""
+        """평균 서는 곳 (Trip._avg_stops): 실은 건수 floor / ceil(소수점 확률)마다 ceil(건수 ÷ boxes_per_stop)의 기대값.
+        한 곳 1개면 평균 적재량 그대로 (v11 C51 연속 배송 지움: 건너뛰는 곳 없음)"""
         c = self.cargo(tot)
-        p = self.chain(tot)
-        if self.boxes_per_stop == 1 and p == 0.0:
+        if self.boxes_per_stop == 1:
             return c
         lo = math.floor(c)
         f = c - lo
-        a = min(tot.get("chain_again", 0.0), 1.0)
-        return (1.0 - f) * self.places(lo, p, a) + f * self.places(lo + 1, p, a)
+        return (1.0 - f) * math.ceil(lo / self.boxes_per_stop) + f * math.ceil((lo + 1) / self.boxes_per_stop)
 
-    _PLACES = {}
-
-    def places(self, n, p, a=0.0):
-        """Trip._places (v9c + v11 C13 연쇄 배송 a): 곳 m = ceil(n ÷ boxes_per_stop), 첫 곳은 늘 섬.
-        S[r] = p A[r−1] + (1 − p)(1 + S[r−1]), A[r] = ap A[r−1] + (1 − ap)(1 + S[r−1]) → 1 + S[m−1]"""
-        m = math.ceil(n / self.boxes_per_stop)
-        if p == 0.0 or m == 0:
-            return m
-        key = (m, p, a)
-        if key not in Bal._PLACES:
-            st = sk = 0.0
-            for _ in range(m - 1):
-                st, sk = p * sk + (1.0 - p) * (1.0 + st), a * p * sk + (1.0 - a * p) * (1.0 + st)
-            Bal._PLACES[key] = 1.0 + st
-        return Bal._PLACES[key]
-
-    def chain(self, tot):
-        """Trip._chain_chance (v9c): 시내(주택가·도시 v11 C9) 바퀴만 min(연속 배송 합, 1)"""
-        return min(tot.get("chain", 0.0), 1.0) if self.route in ("city", "downtown") else 0.0
+    @staticmethod
+    def bundle_share(tot):
+        """Trip.bundle_share (v11 C51): 묶음인 집 몫 = q / ((1 − q)(1 − c) + q), q = min(묶음 배송 합, 1), c = min(연쇄 묶음 합, 1). 모든 노선"""
+        q = min(tot.get("bundle", 0.0), 1.0)
+        if q <= 0.0:
+            return 0.0
+        c = min(tot.get("bundle_chain", 0.0), 1.0)
+        return q / ((1.0 - q) * (1.0 - c) + q)
 
     def avg_delay(self, tot):
         """Trip._avg_delay (v9c): 돌발 상황마다 확률 × 초의 합 (장거리 사본만. v11 C13 휴게소 패스 지움)"""
@@ -589,6 +577,8 @@ class Bal:
         nm = 1.0 + tot.get("nitro_fare", 0.0)
         np_ = min(tot.get("overboost", 0.0) + tot.get("tier_boost", 0.0), 1.0) if nm > 1.0 else 0.0
         extras = [(1.0, (1 - jp) * (1 - np_)), (self.jackpot_mult, jp * (1 - np_)), (nm, (1 - jp) * np_), (self.jackpot_mult * nm, jp * np_)]
+        bs = self.bundle_share(tot)   # v11 C51 묶음 배송 (Trip._hourly와 같은 2칸)
+        extras = [(x * y, w * v) for x, w in extras for y, v in ((1.0, 1.0 - bs), (self.bundle_mult, bs))]
         return sum(share * w * (net(self.parcel_pay(tot, ab, km * mult * x)) + tc * net(self.tip_pay(ab, km * mult * x, tot)))
                    for km, share in self.kind_shares(star) for x, w in extras if w > 0.0)
 
@@ -2494,7 +2484,7 @@ def report_v7b(b, players):
                              f"{st.mean(x[0].get('speed', 0.0) for x in g) * 100:.0f}% · 장거리 속도 {st.mean(x[0].get('long_speed', 0.0) for x in g) * 100:.0f}% · "
                              f"상하차 {st.mean(x[0].get('unload_speed', 0.0) for x in g) * 100:.0f}% · 장거리 운임 "
                              f"{st.mean(x[0].get('long_fare', 0.0) for x in g) * 100:.0f}% · 휴게소 패스 {st.mean(x[0].get('rest_pass', 0.0) for x in g) * 100:.0f}% · "
-                             f"주택가 운임 {st.mean(x[0].get('city_fare', 0.0) for x in g) * 100:.0f}% · 연속 배송 {st.mean(x[0].get('chain', 0.0) for x in g) * 100:.0f}%")
+                             f"주택가 운임 {st.mean(x[0].get('city_fare', 0.0) for x in g) * 100:.0f}% · 묶음 배송 {st.mean(x[0].get('bundle', 0.0) for x in g) * 100:.1f}%")
         print(f"    {d}일째 노선별 트럭 (S3 실제 갈림): " + " / ".join(cells))
     print(f"  ▶ v7b 기업 계약 (평판 {' / '.join(won(r) for r in b.contract_rep)}, 순위 매출 × "
           + " / ".join(f"{s * 100:g}%" for s in b.contract_share) + ")")

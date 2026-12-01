@@ -118,7 +118,7 @@ SETTING_SPECIAL_DESC_JACKPOT,잭팟 택배: 가끔 배달 한 건이 대박 운�
 SETTING_SPECIAL_DESC_FULL_BOOST,풀부스트: 오버부스트가 더 세짐,Full boost: overboost gets stronger
 SETTING_SPECIAL_DESC_TREASURE,보물 사냥꾼: 길에서 줍는 상자가 늘어남 (황금 상자 빼고),Treasure hunter: more boxes found on the road (not gold ones)
 SETTING_SPECIAL_DESC_NITRO_FARE,니트로 운임: 오버부스트 바퀴는 배달 운임이 늘어남,Nitro fare: deliveries pay more on overboost laps
-SETTING_SPECIAL_DESC_CHAIN_AGAIN,연쇄 배송: 연속 배송이 터지면 다음 집도 다시 판정,Chain reaction: a chain delivery rolls again for the next house
+SETTING_SPECIAL_DESC_BUNDLE_CHAIN,연쇄 묶음: 묶음이 터지면 다음 집도 높은 확률로 또 묶음,Bundle chain: after a bundle the next house likely bundles too
 SETTING_GRAD,졸업! %s · %s 스티커를 트럭에 붙였어요,Graduated! %s · %s sticker added to your truck
 SETTING_GRAD_PERFECT,완벽한 졸업! %s · %s 반짝이 스티커를 붙였어요,Perfect graduation! %s · %s shiny sticker added
 SETTING_GRAD_JUNK,%s · %s 장난 스티커를 붙였어요,%s · %s joke sticker added to your truck
@@ -598,9 +598,11 @@ SETTINGS_WINDOW_SIZE,창 크기,Window size
 SETTINGS_SCALE,%d배,%dx
 SETTINGS_REDUCE_MOTION,움직임 줄이기,Reduce motion
 SETTING_OPT_CITY_FARE,주택가 운임,City fare
-SETTING_OPT_CHAIN,연속 배송,Chain delivery
+SETTING_OPT_BUNDLE,묶음 배송,Bundle delivery
 SETTING_TAG_CITY,[주택가],[City]
 SETTING_CHAIN_NOTE,연속 배송: 확률로 옆집 것까지 한 번에 (주택가),Chain delivery: next door's parcel too (city)
+SETTING_BUNDLE_NOTE,묶음 배송: 집마다 %s 확률로 배달 돈 2배,Bundle delivery: each house has a %s chance to pay double
+SETTING_BUNDLE_CHAIN_NOTE,연쇄 묶음: 묶음이 터지면 다음 집도 %s 확률로 또,Bundle chain: after a bundle the next house bundles again at %s
 RANK_RIVAL_ROW,%d. %s · 트럭 %d대 · 시간당 %s,%d. %s · %d truck(s) · %s/h
 NOTICE_INCIDENT_FLAT,%s · 타이어 펑크! 갓길에서 교체 중,%s · Flat tire! Changing it on the shoulder
 NOTICE_INCIDENT_DROWSY,%s · 잠깐 쉬어갈게요,%s · Taking a short break
@@ -769,7 +771,7 @@ SETTING_OPT_JACKPOT,잭팟 택배,Jackpot parcel
 SETTING_OPT_FULL_BOOST,풀부스트,Full boost
 SETTING_OPT_TREASURE,보물 사냥꾼,Treasure hunter
 SETTING_OPT_NITRO_FARE,니트로 운임,Nitro fare
-SETTING_OPT_CHAIN_AGAIN,연쇄 배송,Chain reaction
+SETTING_OPT_BUNDLE_CHAIN,연쇄 묶음,Bundle chain
 LONG_CALL_TITLE,장거리 의뢰: %s,Long-haul job: %s
 LONG_CALL_TEXT,%s · 수익 ×%s\n다 채우면 약 %s를 한 번에 받아요\n게임을 끄거나 포기하면 전부 못 받아요,%s · ×%s income\nAbout %s paid at the end\nQuit or give up and you get none of it
 LONG_CALL_LEFT,%s 안에 받아야 해요,Answer within %s
