@@ -600,7 +600,6 @@ SETTINGS_REDUCE_MOTION,움직임 줄이기,Reduce motion
 SETTING_OPT_CITY_FARE,주택가 운임,City fare
 SETTING_OPT_BUNDLE,묶음 배송,Bundle delivery
 SETTING_TAG_CITY,[주택가],[City]
-SETTING_CHAIN_NOTE,연속 배송: 확률로 옆집 것까지 한 번에 (주택가),Chain delivery: next door's parcel too (city)
 SETTING_BUNDLE_NOTE,묶음 배송: 집마다 %s 확률로 배달 돈 2배,Bundle delivery: each house has a %s chance to pay double
 SETTING_BUNDLE_CHAIN_NOTE,연쇄 묶음: 묶음이 터지면 다음 집도 %s 확률로 또,Bundle chain: after a bundle the next house bundles again at %s
 RANK_RIVAL_ROW,%d. %s · 트럭 %d대 · 시간당 %s,%d. %s · %d truck(s) · %s/h
@@ -787,6 +786,8 @@ LONG_GIVEUP_TEXT,포기하면 쌓인 돈 %s 전부를 못 받아요. 포기할�
 LONG_GIVEUP_GO,포기하기,Give up
 LONG_DONE_BIG,장거리 의뢰 완료!,Long-haul job done!
 TOWN_PAY_BANKED,쌓임 +%s,Banked +%s
+TOWN_BUNDLE_X,×%s,×%s
+TOWN_BUNDLE_RUN,%d연속!,%d in a row!
 TOWN_LONG_JOB,%s 의뢰 · 쌓인 돈 %s · %s 남음,%s job · banked %s · %s left
 NOTICE_LONG_CALL,장거리 의뢰 전화가 왔어요!,A long-haul job is calling!
 NOTICE_LONG_MISSED,장거리 의뢰 전화를 놓쳤어요,You missed the long-haul job call

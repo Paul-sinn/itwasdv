@@ -549,8 +549,10 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 		notes.append(tr("SETTING_CARGO_NOW") % Fmt.num(Trip.cargo(b, s, truck), 1))
 	if chances.has("overboost"):
 		notes.append(tr("SETTING_OVERBOOST_NOTE") % Fmt.num(b.overboost_mult))
-	if chances.has("chain"):
-		notes.append(tr("SETTING_CHAIN_NOTE"))
+	if chances.has("bundle"):   # v11 U95 (C51) 묶음 배송: 지금 이 트럭 확률 (줄이 없으면 0%)
+		notes.append(tr("SETTING_BUNDLE_NOTE") % Fmt.percent(Trip.bundle_chance(b, s, truck)))
+	if chances.has("bundle_chain"):
+		notes.append(tr("SETTING_BUNDLE_CHAIN_NOTE") % Fmt.percent(Trip.bundle_again_chance(b, s, truck)))
 	_effect.text = "\n".join(notes)
 	unload.visible = chances.has("unload_speed") and p["pending"] == null   # U24 상하차 줄임 합계 (능력치 + 줄 + 방향제)
 	if unload.visible:

@@ -162,7 +162,6 @@ func _docks() -> void:
 		s.company_stage = GameState.SOLO if c[0] == "town" else GameState.AGENCY
 		var tk = s.truck(0)
 		tk.star = c[1]
-		tk.lap_chain = PackedByteArray()
 		tk.lap_delay = 0.0
 		s.fuel_laps = b.fuel_every_laps - 1 if c[2] else 0
 		s.fuel_due = 100 if c[2] else 0
@@ -246,7 +245,6 @@ func _gas_lap() -> void:
 		s.company_stage = GameState.SOLO if c[0] == "town" else GameState.AGENCY
 		var tk = s.truck(0)
 		tk.star = c[1]
-		tk.lap_chain = PackedByteArray()
 		tk.lap_delay = 0.0
 		s.fuel_laps = b.fuel_every_laps - 1
 		s.fuel_due = 100

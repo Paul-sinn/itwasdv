@@ -8,7 +8,7 @@
 ##    글자는 그림 위 왼쪽 위에 돈 → 배수 (시간당 없음), 알림 아이콘은 오른쪽 위. 창 자리 계산(DesktopWindow.small_rect)도 480x270·960x540
 ## ③ (일부) 조각 섞기: 씨앗 20개 × 조각 1000개에서 연속 같은 조각 없음·묶음마다 5개 다·씨앗마다 순서 다름 (조각 2개는 번갈아),
 ##    화면에서 집 줄·앞쪽 조각 끝 = 다음 조각 시작 (정수 칸, 여러 땅 거리)
-## ④ (U2) 서는 순간 문이 트럭 옆 (±2칸): +0 두 바퀴 서는 곳마다, 연속 배송으로 건너뛰는 곳은 안 서고 다음 곳 문에, +20(흐름 3배)은 상한 안에서 맞는 만큼.
+## ④ (U2) 서는 순간 문이 트럭 옆 (±2칸): +0 두 바퀴 서는 곳마다 (v11 C51 모든 곳에 섬), +20(흐름 3배)은 상한 안에서 맞는 만큼.
 ##    U4 진짜 그림: 문 없는 자리에 서는 것은 그 구간의 찾을 땅 범위 안에 문이 하나도 없을 때만, 사이 구간에서는 기사·상자 없이 트럭만.
 ##    U5 (진짜 창에서 구간마다 땅 빠르기가 7배 흔들림): 구간 땅 빠르기 = 이상의 1 ± SIDE_LEG_FIT배, 앞 구간에서 ± SIDE_LEG_FIT 안 (구간이 바뀔 때 안 튐),
 ##    설 때 전 층 멈춤 ("0.2초마다 집 줄 칸" 표는 U10에서 진짜 게임 프레임으로). U6: 조각 섞기 씨앗 20개 고정
@@ -22,7 +22,7 @@
 ##    [QA] 엔진 단계가 바뀌는 순간 땅이 안 뜀, 언어를 바꾸면 떠 있는·줄 선 알림도 새 언어로
 ## ⑫ U9 [사용자 2026-11-20]: 가게 손님 NPC (명장·마술사)는 그림이 없으면 안 그림 (도형 없음), 튜닝숍 큐브 "시간당 수익 +N.N%" (Setting.income_gain 값,
 ##    지금 줄 아래·고르는 화면 두 박스 아래, 높은 쪽 강조, 같으면 강조 없음, 박스를 고르면 갱신)
-##    배달 모습 4단계 (걷기·던지기 둘·날리기)·돌발 (펑크·졸음)·연속 배송 그림이 문·트럭 옆에, "+돈"은 옆 트럭 위,
+##    배달 모습 4단계 (걷기·던지기 둘·날리기)·돌발 (펑크·졸음) 그림이 문·트럭 옆에, "+돈"은 옆 트럭 위,
 ##    조각 위 낱개 (집 줄 조각 위, 1칸 들썩, 움직임 줄이기면 그대로), 트럭 1칸 통통·배기 연기 (달릴 때만, 움직임 줄이기면 없음)
 ## ⑤ 땅 거리 연속 (구간 안·섬·떠남·바퀴가 바뀔 때 진행만큼만 × 문 맞추기 배수 이하, 안 튐), 설 때 전 층 멈춤,
 ##    화면 흐름 3배 상한 (+20·+30 이상 빠르기 = +0의 3배까지, 문에 맞춘 구간도 상한 안), 움직임 줄이기 1배
@@ -132,7 +132,6 @@ func _run() -> void:
 func _layers() -> void:
 	var side = m.town.side
 	var tk = m.state.truck(0)
-	tk.lap_chain = PackedByteArray()
 	tk.lap_delay = 0.0
 	var start := _first("drive")
 	var arrive := _first("stop", start)
@@ -319,7 +318,6 @@ func _ground() -> void:
 	var tk = s.truck(0)
 	var side = m.town.side
 	tk.star = 0
-	tk.lap_chain = PackedByteArray()
 	tk.lap_delay = 0.0
 	var start := _first("drive")
 	var arrive := _first("stop", start)
@@ -391,7 +389,7 @@ func _speed(star: int) -> Array:
 
 # ---------------- ④ 배달 문 (U2) ----------------
 
-## 두 바퀴 동안 서는 곳마다 (진짜 시간 순서대로 lap_clock을 놓음). +0은 3·4번을 연속 배송(2번 옆집)으로 → 안 섬.
+## 두 바퀴 동안 서는 곳마다 (진짜 시간 순서대로 lap_clock을 놓음). (v11 C51: 연속 배송이 없어져 모든 곳에 섬)
 ## U5: 구간 땅 빠르기 = 이상의 1 ± SIDE_LEG_FIT배 (같은 배수면 구간마다 거의 같음), 앞 구간에서 ± SIDE_LEG_FIT 안 (구간이 바뀔 때 안 튐), 흐름 3배 상한 안.
 ## 문 앞에 서는 것은 그 구간의 찾을 범위 안에 문이 있을 때 (없으면 범위 안에 문이 하나도 없어야 함), U7: 선 곳은 트럭만 (기사·상자 0),
 ## 설 때 전 층 멈춤 (선 순간과 0.1초 뒤)
@@ -424,13 +422,6 @@ func _doors() -> void:
 		for star: int in [0, 20]:
 			tk.star = star
 			tk.lap_delay = 0.0
-			var n: int = Trip.stops(m.balance, s, 0)
-			var chain := PackedByteArray()
-			chain.resize(n)
-			if star == 0 and n >= 6:
-				chain[2] = 1
-				chain[3] = 1
-			tk.lap_chain = chain
 			tk.lap_clock = 0.0   # 싣는 중부터. U6: 별을 바꾸면 앞 별에서 계획한 구간 한가운데 → 배수가 올라 흐름 상한을 넘으면 그 자리에서 다시 계획
 			await _frames(2)
 			side._tosses.clear()   # 게임 시간이 멈춰 연출 시계도 멈춤 → 뿌린 상자가 안 사라짐
@@ -449,8 +440,6 @@ func _doors() -> void:
 						continue
 					seen += 1
 					var p: float = Trip.lap_stop_progress(m.balance, s, 0)
-					if p >= 1.0 and p <= chain.size() and chain[int(p) - 1] == 1:
-						bad.append("+%d: 연속 배송 곳 %s에 섬" % [star, p])
 					var near := _nearest_door(side)
 					var r: Array = side.last_stop   # 여기까지 온 구간 계획 [시작 진행, 시작 땅, 설 진행, 설 땅, 구간 길이, 문에 서나, 찾은 범위 아래 배수, 위 배수]
 					var ratio: float = SideView.leg_ratio(r)
@@ -462,7 +451,7 @@ func _doors() -> void:
 						if absf(ratio / prev - 1.0) > fit:
 							bad.append("+%d 곳 %s: 앞 구간 %.3f배 → %.3f배로 튐" % [star, p, prev, ratio])
 					prev = ratio
-					var shown: Array = side.fx_shown.filter(func(f): return f[0] == "driver" or f[0] == "parcel" or f[0] == "chain")
+					var shown: Array = side.fx_shown.filter(func(f): return f[0] == "driver" or f[0] == "parcel")
 					var gap: bool = side.section(floori((floorf(side.travel * _row()) + side.door_x()) / 480.0))[1]
 					if spray:   # U10: 닿는 순간 상자 하나 (사이 구간은 안 뿌림)
 						sprays += 1
@@ -510,12 +499,11 @@ func _doors() -> void:
 			res[star] = [res[star][0] + at_door, res[star][1] + seen]
 	side.shuffle_seed = keep_seed
 	tk.star = 0
-	tk.lap_chain = PackedByteArray()
 	var village0: int = res[0][1] - gap_stops.get(0, 0)
 	var village20: int = res[20][1] - gap_stops.get(20, 0)
 	var spread := func(a: Array) -> String: return "%.3f~%.3f" % [a.min(), a.max()] if not a.is_empty() else "없음"
 	_report(bad.is_empty() and spray_bad.is_empty() and res[0][0] >= 1 and village0 > 0 and res[0][1] >= 10 and res[20][1] >= 10 and sprays == res[20][1],
-			"④ 구간 땅 빠르기 (같은 배수, 서는 곳 사이 구간마다 문에 맞춘 계획, 조각 섞기 씨앗 %d개 × 두 바퀴): +0 %d곳 이상의 %s배, 앞 구간 대비 가장 큰 바뀜 %.1f%%, +20 %d곳 %s배, 바뀜 %.1f%% (한도 ±%d%%, 흐름 3배 상한 안). 문 앞에 섬 +0 마을 %d곳 중 %d곳 (%.0f%%), 나머지는 찾을 범위 안에 문이 없음. +20 (×%s 이상 = 안 서고 뿌림, U10)은 문 맞춤 없이 닿는 순간 상자 (마을 %d곳 모두, 사이 구간 %d곳은 안 뿌림). 사이 구간 +0 %d곳은 트럭만, 3·4번 = 2번 옆집은 안 섬 %s %s" % [
+			"④ 구간 땅 빠르기 (같은 배수, 서는 곳 사이 구간마다 문에 맞춘 계획, 조각 섞기 씨앗 %d개 × 두 바퀴): +0 %d곳 이상의 %s배, 앞 구간 대비 가장 큰 바뀜 %.1f%%, +20 %d곳 %s배, 바뀜 %.1f%% (한도 ±%d%%, 흐름 3배 상한 안). 문 앞에 섬 +0 마을 %d곳 중 %d곳 (%.0f%%), 나머지는 찾을 범위 안에 문이 없음. +20 (×%s 이상 = 안 서고 뿌림, U10)은 문 맞춤 없이 닿는 순간 상자 (마을 %d곳 모두, 사이 구간 %d곳은 안 뿌림). 사이 구간 +0 %d곳은 트럭만 %s %s" % [
 			DOOR_SEEDS, res[0][1], spread.call(ratios[0]), jumps[0] * 100.0, res[20][1], spread.call(ratios[20]), jumps[20] * 100.0, roundi(Feel.SIDE_LEG_FIT * 100.0),
 			village0, res[0][0], 100.0 * res[0][0] / maxi(village0, 1), Feel.SIDE_SPRAY_MULT, village20, gap_stops.get(20, 0),
 			gap_stops.get(0, 0), bad.slice(0, 5), spray_bad.slice(0, 5)])
@@ -550,7 +538,6 @@ func _holds() -> void:
 	var side = m.town.side
 	var t = m.town
 	var bad := []
-	tk.lap_chain = PackedByteArray()
 	tk.lap_delay = 0.0
 	tk.star = 0
 	# 짐 싣기 막대
@@ -671,7 +658,7 @@ func _frames_real(secs: float, dt := 1.0 / 60.0) -> Array:
 			tk.lap_clock -= Trip.lap_seconds(b, s, 0)
 		var ph := Trip.phase(b, s, 0)
 		side.set_state(Trip.route_id(s, 0), Trip.speed_mult(b, s, 0), Trip.lap_stop_progress(b, s, 0), Trip.stops(b, s, 0), ph,
-				Road.delivery_stage(Trip.unload_left(b, s, 0)), "", tk.lap_chain, tk.lap_clock)   # v11 U81 바퀴 시계도 (main과 같이: 짐 싣기 옮겨 대기)
+				Road.delivery_stage(Trip.unload_left(b, s, 0)), "", tk.lap_clock)   # v11 U81 바퀴 시계도 (main과 같이: 짐 싣기 옮겨 대기)
 		side._process(dt)
 		out.append([ph, side.travel, side.in_gap(), side.depots.has(floori((floorf(side.travel * row[1]) + side.door_x()) / w))])
 	return out
@@ -712,7 +699,6 @@ func _spray() -> void:
 	var keep_seed: int = side.shuffle_seed
 	side.shuffle_seed = 0
 	m.set_process(false)
-	tk.lap_chain = PackedByteArray()
 	tk.lap_delay = 0.0
 	for star: int in [0, 20, 28]:
 		tk.star = star
@@ -812,7 +798,6 @@ func _fuel_stop() -> void:
 	var apart_bad := []   # U14
 	var apart_seen := []
 	tk.star = 0
-	tk.lap_chain = PackedByteArray()
 	tk.lap_delay = 0.0
 	for c: Array in [[100000, 30000, 1, false], [10000, 30000, 1, false], [10000, 30000, 2, false], [10000, 30000, 1, true]]:   # [돈, 쌓인 기름값, 작은 창 배수, 큰 화면]
 		m.screen.set_small_scale(c[2])
@@ -932,7 +917,6 @@ func _star_jump() -> void:
 	var bad := []
 	var lines := []
 	m.set_process(false)
-	tk.lap_chain = PackedByteArray()
 	tk.lap_delay = 0.0
 	for c: Array in [[5, 0], [0, 5], [0, 20], [20, 0], [20, 30]]:
 		tk.star = c[0]
@@ -1012,7 +996,6 @@ func _delivery_looks() -> void:
 	var tk = s.truck(0)
 	var side = m.town.side
 	var t = m.town
-	tk.lap_chain = PackedByteArray()
 	tk.lap_delay = 0.0
 	tk.lap_clock = lerpf(_first("drive"), _stop_starts()[0], 0.5)
 	await _frames(2)
@@ -1742,7 +1725,6 @@ func _route_state(r: String, stage0: int) -> void:
 	tk.star = m.balance.routes["long"]["unlock_star"] if r == "long" else 0
 	tk.lap_route = "long" if r == "long" else ""
 	tk.lap_cargo = 0
-	tk.lap_chain = PackedByteArray()
 	tk.lap_delay = 0.0
 	m.town.side.cut()
 	await _frames(2)

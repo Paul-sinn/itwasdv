@@ -12,6 +12,7 @@ var map_id := "rural"     ## 보고 있는 맵 (main이 넣음)
 var track := ""           ## 지금 트는 곡 id ("" = 안 틂)
 var players: Array[AudioStreamPlayer] = []   ## [0] = 지금 곡, [1] = 흐려지며 나가는 곡
 var sfx_player: AudioStreamPlayer
+var sfx_log: Array = []   ## v11 U95 부른 효과음 [이름, 높이] (확인용, 파일이 없어도 셈)
 var fade := 1.0           ## 넘기는 정도 0 → 1 (지금 곡 커짐, 나가는 곡 작아짐)
 var _streams := {}        ## 파일 → AudioStream
 var _ms := 0              ## 지난 프레임 벽시계
@@ -59,14 +60,16 @@ func skip(d: int) -> void:
 	_switch(list[(list.find(track) + d + list.size()) % list.size()])
 
 
-## 효과음 한 번 (art/style/sfx/<name>.wav, 배경음 크기 × Feel.SFX_GAIN. 켜짐과 상관없음 = 끄는 딸깍도 들림)
-func sfx(name: String) -> void:
+## 효과음 한 번 (art/style/sfx/<name>.wav, 배경음 크기 × Feel.SFX_GAIN. 켜짐과 상관없음 = 끄는 딸깍도 들림). v11 U95 pitch = 높이 배 (묶음 배송 이어짐)
+func sfx(name: String, pitch := 1.0) -> void:
+	sfx_log.append([name, pitch])
 	var p := Feel.SFX_DIR + name + ".wav"
 	var v: float = Prefs.get_value("audio/bgm_volume") / 100.0 * Feel.SFX_GAIN.get(name, 1.0)
 	if v <= 0.0 or not ResourceLoader.exists(p):
 		return
 	sfx_player.stream = _load(p)
 	sfx_player.volume_db = linear_to_db(v)
+	sfx_player.pitch_scale = pitch
 	sfx_player.play()
 
 
