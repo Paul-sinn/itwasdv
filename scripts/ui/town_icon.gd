@@ -6,6 +6,7 @@
 extends Control
 
 const Feel = preload("res://scripts/ui/feel.gd")
+const Prefs = preload("res://scripts/ui/prefs.gd")
 
 signal pressed
 
@@ -22,6 +23,16 @@ func _init(k: String) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	visible = false
+
+
+## v11 U107 ③ 벨이 처음 울리는 동안 좌우로 흔들림 (town.set_rush). 움직임 줄이기면 안 흔들림
+var wiggle := false
+
+
+func _process(_dt: float) -> void:
+	var on: bool = wiggle and not Prefs.get_value("ui/reduce_motion")
+	pivot_offset = size / 2.0
+	rotation = sin(Time.get_ticks_msec() / 1000.0 * TAU * Feel.PHONE_WIGGLE_HZ) * deg_to_rad(Feel.PHONE_WIGGLE_DEG) if on else 0.0
 
 
 func _gui_input(event: InputEvent) -> void:

@@ -373,7 +373,8 @@ func _check_fits(m: Node, b: Balance) -> Array:
 		root.size = size
 		await _frames(3)
 		await Walk.open_tab(self, m, "car_center", "enhance")
-		p.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, tr("RESULT_DESTROY_NOTE") % [b.broken_drop_to, 0])   # 준비: 결과 두 줄
+		p.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, tr("RESULT_DESTROY_NOTE") % [b.broken_drop_to, 0] + "
+" + tr("RESULT_CLIMB_BACK") % [18, "123시간 45분"])   # 준비: 결과 두 줄 (v11 U107 + 다시 오르는 시간 줄)
 		await _frames(3)
 		_fit(m, bad, "강화 칸", size, m.picker.button.is_visible_in_tree() and p.engine.detail_lines().has(p.engine._master_line.text) and Visitor.master_bonuses_on(s, b).size() == 3 and p.engine._danger_note.visible \
 				and p.engine._wait.visible and p.engine.to_car_button.visible and p.engine._title.text == tr("GARAGE_TITLE") % 18)

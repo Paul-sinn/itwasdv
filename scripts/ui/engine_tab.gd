@@ -34,6 +34,7 @@ signal premium_toggled(on: bool)   ## [고급 스페어 쓰기] (main이 state.u
 signal to_store_pressed            ## 스페어가 없어 막혔을 때 [상점으로]
 signal repair_toggled(on: bool)    ## v11 U97 [터지면 보험사 수리] 스위치 (main이 Enhance.set_repair_on → 저장)
 signal help_pressed                 ## v11 U82 제목 줄 [?] → main이 자세히 창 (detail_lines)
+signal bulk_pressed                 ## v11 U107 ⑤ [+17까지 한 번에] (main이 Enhance.bulk_safe)
 
 enum Page { ENHANCE, STORE }
 
@@ -63,6 +64,7 @@ var _repair_note: Label          ## v11 U97 스위치 아래 "수리비 $N (다�
 var _wait: Label                 ## 못 누르는 이유: 스페어 없음 / 돈 모자람 (약 N분 뒤)
 var _enhance_row: HFlowContainer ## [강화] [고급 스페어 쓰기] [상점으로] (판 폭을 넘으면 다음 줄로)
 var _enhance_button: Button
+var bulk_button: Button   ## v11 U107 ⑤ [강화] 옆 [+17까지 한 번에] (퍼질 수 있는 단계 = Enhance.needs_spare면 숨김)
 var _car_box: VBoxContainer      ## [상점]
 var _car_spares: Label
 var _car_note: Label             ## "+18부터 강화하려면 1개가 있어야 해요…"
@@ -156,6 +158,8 @@ func _ready() -> void:
 	e.add_child(_enhance_row)
 	_enhance_button = _button(_enhance_row, "")
 	_enhance_button.pressed.connect(func(): enhance_pressed.emit())
+	bulk_button = _button(_enhance_row, "")   # U107
+	bulk_button.pressed.connect(func(): bulk_pressed.emit())
 	premium_button = _button(_enhance_row, "")
 	premium_button.toggle_mode = true
 	premium_button.add_theme_color_override("font_pressed_color", Feel.COLOR_SPARE)
@@ -163,7 +167,7 @@ func _ready() -> void:
 	premium_button.toggled.connect(func(on: bool): premium_toggled.emit(on))
 	to_car_button = _button(_enhance_row, "")
 	to_car_button.pressed.connect(func(): to_store_pressed.emit())
-	for btn in [_enhance_button, premium_button, to_car_button]:
+	for btn in [_enhance_button, bulk_button, premium_button, to_car_button]:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	repair_button = CheckButton.new()   # v11 U97 [강화] 바로 아래 (스위치 그림은 set_ui_scale이 판 배수로 그림)
 	_font_sizes[repair_button] = Feel.PANEL_TEXT_SIZE
@@ -242,6 +246,7 @@ func is_busy() -> bool:
 func begin_suspense() -> void:
 	_busy = true
 	_enhance_button.disabled = true
+	bulk_button.disabled = true
 	_enhance_button.text = tr("GARAGE_ENHANCING")
 
 
@@ -295,7 +300,7 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	_tier_line(b, t)   # v11 U67
 	if at_max:
 		_income.text = tr("GARAGE_HOURLY") % Fmt.money(now)
-		_set_visible([_income], [_chances, _danger, _danger_note, _cost_row, _wait, _enhance_row, _enhance_button, to_car_button, repair_button, _repair_note])
+		_set_visible([_income], [_chances, _danger, _danger_note, _cost_row, _wait, _enhance_row, _enhance_button, bulk_button, to_car_button, repair_button, _repair_note])
 	else:
 		var c := Enhance.chances_for(b, s, truck)
 		var cost := Economy.enhance_cost(b, t.star, s)
@@ -316,6 +321,8 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 			Enhance.Block.NO_MONEY:
 				_wait.text = tr("GARAGE_SHORT_WAIT") % Fmt.wait_text(Economy.seconds_to_afford(cost, s.money, mine))
 		_enhance_button.disabled = block != Enhance.Block.NONE or _busy or locked
+		bulk_button.text = tr("GARAGE_BULK") % (Enhance.first_risky_star(b) - 1)   # v11 U107 ⑤
+		bulk_button.disabled = _enhance_button.disabled
 		_cost_was.visible = master.has("cost_cut")   # U54·U56 명장 날: 옆에 작게 원래 값
 		if _cost_was.visible:
 			_cost_was.text = tr("GARAGE_COST_WAS") % [Fmt.money(Economy.base_enhance_cost(b, t.star)), Fmt.percent(b.master_bonuses.get("cost_cut", 0.0))]
@@ -324,6 +331,7 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 		_danger_note.visible = danger
 		_wait.visible = block != Enhance.Block.NONE
 		to_car_button.visible = block == Enhance.Block.NO_SPARE
+		bulk_button.visible = not Enhance.needs_spare(b, t.star)   # U107 퍼질 수 있는 단계에서는 안 보임
 		repair_button.visible = insurer
 		_repair_note.visible = insurer
 		if insurer:
@@ -397,12 +405,13 @@ func _repair_line(b: Balance, s: GameState, truck: int) -> void:
 	_repair_note.add_theme_color_override("font_color", Feel.COLOR_DANGER if short else (Feel.COLOR_INSURED if on else Feel.COLOR_DIM))
 
 
-## v11 U97 스위치 그림 (픽셀): 한 칸씩 깎은 둥근 막대 + 네모 손잡이. 켬 = 손잡이 오른쪽·보험 색, 끔 = 왼쪽·회색. h = 높이 픽셀 (너비 2h)
-static func switch_icon(on: bool, h: int) -> ImageTexture:
+## v11 U97 스위치 그림 (픽셀): 한 칸씩 깎은 둥근 막대 + 네모 손잡이. 켬 = 손잡이 오른쪽·on_color (기본 보험 색), 끔 = 왼쪽·회색. h = 높이 픽셀 (너비 2h).
+## v11 U103 튜닝숍 [자동 돌리기]도 씀
+static func switch_icon(on: bool, h: int, on_color := Feel.COLOR_INSURED) -> ImageTexture:
 	var w := h * 2
 	var u := maxi(1, h / 8)   # 깎는 모서리·손잡이 둘레 한 칸
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	var track: Color = Feel.COLOR_INSURED if on else Feel.COLOR_SWITCH_OFF
+	var track: Color = on_color if on else Feel.COLOR_SWITCH_OFF
 	img.fill_rect(Rect2i(u, 0, w - u * 2, h), track)
 	img.fill_rect(Rect2i(0, u, w, h - u * 2), track)
 	var k := h - u * 4

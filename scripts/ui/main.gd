@@ -123,6 +123,7 @@ const Logos = preload("res://scripts/ui/logos.gd")
 const PersonaDialog = preload("res://scripts/ui/persona_dialog.gd")
 const OddsDialog = preload("res://scripts/ui/odds_dialog.gd")
 const HelperDialog = preload("res://scripts/ui/helper_dialog.gd")
+const RankPopup = preload("res://scripts/ui/rank_popup.gd")
 const AskDialog = preload("res://scripts/ui/ask_dialog.gd")
 const BoxDialog = preload("res://scripts/ui/box_dialog.gd")
 const BoxTab = preload("res://scripts/ui/box_tab.gd")
@@ -229,6 +230,12 @@ var guide_village := false   ## 처음 안내 "마을로 가기"를 했나 (마�
 var persona: PersonaDialog   ## v11 U21 디버그 F7 "페르소나로 시작" 창 (큰 화면 가운데)
 var odds: OddsDialog         ## v11 U22 세팅 [?] 확률 창 (큰 화면 가운데)
 var helper_dialog: HelperDialog   ## v11 U98 보조 트럭 기사 작은 창 (사무실 호차 줄 [기사 Lv.N] → 큰 화면 가운데)
+var rank_popup: RankPopup         ## v11 U104 왼쪽 위 판 "N위" 누르면 그 아래 순위 팝업 (사무실 [순위]를 짧게)
+var auto_log: Array = []          ## v11 U103 이번 자동 돌리기 [진짜 ms, 멈출 이유 ("" = 계속)] (확인용)
+var auto_stops: Array = []        ## U103 멈춘 [이유, 돌린 수] (확인용)
+var bulk_results: Array = []      ## v11 U107 ⑤ [+17까지 한 번에] 결과 (Enhance.bulk_safe, 확인용)
+var climb_backs_shown: Array = [] ## U107 ② 퍼졌을 때 보인 아래 글 (확인용)
+var bundle_sum := {}              ## v11 U105 트럭마다 이어지는 묶음 배송 { "sum": "+$" 합, "n": 이어진 수 } (끊기면 "묶음 합계" 한 번)
 var ask: AskDialog           ## v11 U25 장거리 의뢰 전화 / 의뢰 실패 경고 창 (큰 화면 가운데, 맨 위). U27 분실물 [돌려주기] [가지기]도
 var box_dialog: BoxDialog    ## v11 U27 택배 보관함 창 (보관함 아이콘 → 큰 화면 가운데)
 var map_dialog: MapDialog    ## v11 U28 지도 창 ([지도] → 큰 화면 가운데)
@@ -361,6 +368,7 @@ func _ready() -> void:
 	add_child(panel.dialog)
 	stage.add_child(panel.picture)
 	panel.engine.enhance_pressed.connect(_on_enhance_pressed)
+	panel.engine.bulk_pressed.connect(_on_bulk_pressed)   # v11 U107 ⑤
 	panel.engine.spare_pressed.connect(_on_spare_pressed)
 	panel.replay_pressed.connect(_replay_garage)   # U34
 	panel.engine.premium_toggled.connect(_on_premium_toggled)
@@ -368,6 +376,7 @@ func _ready() -> void:
 	panel.engine.help_pressed.connect(_open_engine_help)   # v11 U82
 	panel.setting.roll_pressed.connect(_on_roll_pressed)
 	panel.setting.choose_pressed.connect(_on_choose_pressed)
+	panel.setting.auto_toggled.connect(_on_auto_toggled)   # v11 U103
 	panel.driver.upgrade_pressed.connect(_on_upgrade_pressed)
 	panel.driver.ability_pressed.connect(_on_ability_pressed)
 	panel.driver.reset_pressed.connect(_on_ability_reset)
@@ -492,6 +501,15 @@ func _ready() -> void:
 	helper_dialog.add_pressed.connect(_on_helper_ability)
 	helper_dialog.reset_pressed.connect(_on_helper_reset)
 	panel.office.driver_pressed.connect(_open_helper_driver)
+	rank_popup = RankPopup.new()   # v11 U104
+	rank_popup.visible = false
+	add_child(rank_popup)
+	rank_popup.close_pressed.connect(func(): rank_popup.visible = false)
+	town.rank_pressed.connect(func():
+		rank_popup.visible = not rank_popup.visible
+		if rank_popup.visible:
+			rank_popup.set_ui_scale(Feel.GARAGE_SCALE * _ui_scale)
+			_place_rank_popup())
 
 	persona = PersonaDialog.new()
 	persona.visible = false
@@ -526,6 +544,7 @@ func _ready() -> void:
 	add_child(ask)
 	ask.yes_pressed.connect(_on_ask_yes)
 	ask.no_pressed.connect(_on_ask_no)
+	ask.close_pressed.connect(func(): ask.visible = false)   # v11 U107 ③ 의뢰는 아이콘에 남음
 
 	var autosave := Timer.new()
 	autosave.name = "Autosave"
@@ -612,6 +631,7 @@ func _layout() -> void:
 		persona.visible = false
 		odds.visible = false
 		helper_dialog.visible = false   # U98
+		rank_popup.visible = false      # U104
 		ask.visible = false          # 작게 하면 닫힘 (전화는 벨이 끝날 때까지 아이콘에 남음, 끄기 경고는 [취소]와 같음)
 		box_dialog.visible = false   # 작게 하면 닫힘 (상자는 보관함에 그대로)
 		map_dialog.visible = false
@@ -688,6 +708,15 @@ func _fit(c: Control) -> void:
 		c.set_ui_scale(k)
 
 
+## v11 U104 순위 팝업: 채우고 "N위" 글 바로 아래 (캔버스 안으로)
+func _place_rank_popup() -> void:
+	rank_popup.refresh(balance, state)
+	rank_popup.reset_size()
+	var r := town.rank_rect()
+	var p := Vector2(r.position.x, r.end.y + Feel.RANK_POPUP_GAP)
+	rank_popup.position = p.clamp(canvas_rect.position, canvas_rect.end - rank_popup.size).round()
+
+
 ## 가운데에 놓을 창 (설정·요일·NPC·복귀 팝업): 캔버스 가운데
 func _center(c: Control) -> void:
 	c.reset_size()
@@ -737,6 +766,7 @@ func _process(delta: float) -> void:
 	town.lap_route = route   # v11 U65 옆 화면 땅 빠르기는 돈 버는 노선 길이 (보는 동네는 그림만: 시골을 봐도 주택가 빠르기)
 	if route != "long":   # U28 보기만: 보는 동네 그림 (장거리 바퀴는 의뢰 지역이 먼저)
 		route = Feel.MAP_VIEW_ROUTES.get(Company.truck_view_map(state, v), route)   # U36 트럭마다 보이는 동네
+	town.load_secs = _load_seconds(v) if Trip.phase(balance, state, v) == "load" else 0.0   # v11 U109 "짐 싣는 중" 막대가 처음 싣기부터 차오르게
 	town.set_drive(route, Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
 			Trip.unload_left(balance, state, v), vt.boost_lap and not town.dice_hides(v), incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
 			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_clock, vt.lap_delay,
@@ -767,7 +797,8 @@ func _process(delta: float) -> void:
 	_helper_hint()
 	var long_ring: bool = LongJob.ringing(state) and not Rush.is_ringing(state)   # U25 의뢰 벨 (급송 벨이 먼저)
 	town.set_rush(Rush.is_ringing(state) or long_ring, LongJob.ring_left(state, balance) / balance.long_ring_seconds if long_ring
-			else state.rush_ring / balance.rush_ring_seconds, Rush.parcels_left(state))
+			else state.rush_ring / balance.rush_ring_seconds, Rush.parcels_left(state),
+			not long_ring or LongJob.ring_left(state, balance) > 0.0)   # v11 U107 ③ (C61) 처음 울림만 막대·흔들림, 그 뒤 다음 전화까지 느낌표
 	town.set_quest(_quest_line())
 	var boxes := Box.count(state)   # U27 보관함 아이콘: 수 + 황금(먼저)·파랑 색 점
 	town.set_box(boxes.values().reduce(func(a, c): return a + c, 0),
@@ -826,6 +857,11 @@ func _process(delta: float) -> void:
 			_center(helper_dialog)
 	if box_dialog.visible:
 		_center(box_dialog)
+	if rank_popup.visible:   # U104 순위 글이 안 보이면 (가게·작은 창) 닫음
+		if town.rank_shown():
+			_place_rank_popup()
+		else:
+			rank_popup.visible = false
 	if map_dialog.visible:
 		map_dialog.refresh(Company.map_list(state, balance), _truck_maps(), town.view_truck)
 	if ask.visible:
@@ -835,6 +871,20 @@ func _process(delta: float) -> void:
 		_measure_seconds += delta
 	if _debug_label.visible:
 		_update_debug_label()
+
+
+## v11 U105 묶음 배송이 이어지다 끊기면 (묶음이 아닌 배송이 오거나 새 묶음이 1부터) 이어진 동안의 "+$" 합 → 트럭 위 "묶음 합계 +$N (M연속)" 한 번 크게 (2연속 이상만).
+## amount = 그 배송 "+$" 글 금액 (팁은 뺌)
+func _bundle_step(i: int, bundle: int, amount: int) -> void:
+	var run: Dictionary = bundle_sum.get(i, {})
+	if bundle > 0 and bundle >= int(run.get("n", 0)):   # 이어짐 (한 집 상자 여럿 = 같은 n)
+		bundle_sum[i] = { "sum": int(run.get("sum", 0)) + amount, "n": bundle }
+		return
+	if int(run.get("n", 0)) >= 2:
+		town.show_bundle_total(run["sum"], run["n"], i)
+	bundle_sum.erase(i)
+	if bundle > 0:   # 끊긴 바로 다음 집이 또 새 묶음
+		bundle_sum[i] = { "sum": amount, "n": bundle }
 
 
 ## 트럭 i를 delta초 진행 (Trip.advance) → 배송 이벤트("+금액" = 내 돈으로 들어온 금액)를 운전 장면 그 트럭 위에 (보이는 트럭만 글자)
@@ -853,6 +903,7 @@ func _advance_truck(i: int, delta: float) -> void:
 			"parcel":
 				var bundle := int(e.get("bundle", 0))   # v11 U95 묶음 배송 (C51: 이 집 돈은 이미 × bundle_mult, n = 이어진 수)
 				town.show_payout(e.get("banked", e["pay"]), e.get("kind", "normal"), e.get("rush", false), i, e.get("fuel", 0), e.has("banked"), bundle)   # U94 의뢰 중 = 쌓인 금액
+				_bundle_step(i, bundle, e.get("banked", e["pay"]))   # U105 ("+$" 글 뒤: 합계는 그 위에)
 				if bundle > 0 and town.shows(i):   # 이어질수록 높게 (보이는 트럭만)
 					bgm.sfx("bundle", pow(2.0, minf(Feel.BUNDLE_SEMITONES * (bundle - 1), Feel.BUNDLE_SEMITONES_MAX) / 12.0))
 				earned_total += e["pay"]
@@ -1116,6 +1167,9 @@ func _show_events(events: Array) -> void:
 			"long_call":   # U25 장거리 의뢰 전화가 옴 (벨은 전화 아이콘 막대)
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LONG_CALL") }
+			"first_spare":   # v11 U107 ② (C61) 어느 트럭이든 처음 +18 → 스페어 1개 선물
+				_notify(cur)
+				cur = { "head": func(): return tr("NOTICE_FIRST_SPARE") % Enhance.first_risky_star(balance) }
 			"long_resumed":   # v11 U100 (C59) 유예 안에 다시 켜서 멈춘 의뢰를 이어 감
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LONG_RESUMED") }
@@ -1234,16 +1288,16 @@ func _save_debug() -> void:
 		f.store_string(JSON.stringify(debug_log))
 
 
-## U106 디버그 키 key ("F1" 등) 누른 수
-func debug_count(key: String) -> int:
-	return int(debug_log.get("keys", {}).get(key, 0))
+## U106 디버그 키 key (KEY_F1 등) 누른 수. 기록 파일 이름은 OS.get_keycode_string ("F1")
+func debug_count(key: Key) -> int:
+	return int(debug_log.get("keys", {}).get(OS.get_keycode_string(key), 0))
 
 
 ## U106 장 k에서 1위를 처음 찍은 때 (이미 있으면 그대로): 켜 둔 초·F1 수·현지 날짜
 func _note_rank1(k: int) -> void:
 	var r1: Dictionary = debug_log.get_or_add("rank1", {})
 	if not r1.has(str(k)):
-		r1[str(k)] = { "seconds_on": float(state.stats.get("seconds_on", 0.0)), "f1": debug_count("F1"),
+		r1[str(k)] = { "seconds_on": float(state.stats.get("seconds_on", 0.0)), "f1": debug_count(KEY_F1),
 				"date": Time.get_datetime_string_from_unix_time(now_local(), true) }
 
 
@@ -1367,6 +1421,7 @@ func _open_long_call() -> void:
 			tr("LONG_CALL_TEXT") % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)), Fmt.money(int(o.get("est_total", 0))),
 					Fmt.away(balance.long_resume_grace_seconds)],   # v11 U100 "게임을 끄면 멈춰요. 1시간 안에 다시 켜면 이어 가요" 
 			tr("LONG_ACCEPT"), tr("LONG_DECLINE"), Feel.COLOR_LONG, pic)
+	ask.close_button.visible = true   # v11 U107 ③
 	_show_ask()
 
 
@@ -1391,9 +1446,9 @@ func _show_ask() -> void:
 
 ## 보이는 동안 매 프레임: 전화면 남은 벨 시간 (벨이 끝나면 닫음), 경고는 의뢰가 끝났으면 닫음
 func _refresh_ask() -> void:
-	if ask.reason == "call":
-		ask.visible = LongJob.ringing(state)
-		ask.set_note(tr("LONG_CALL_LEFT") % Fmt.duration(LongJob.ring_left(state, balance)))
+	if ask.reason == "call":   # v11 U107 ③ (C61) 의뢰는 다음 전화까지 남음: [×]·Esc로 닫아도 아이콘에 남고 다시 열림, "N분 안에" 글 없음
+		if not LongJob.ringing(state):
+			ask.visible = false
 	elif ask.reason == "lost":   # U27 분실물이 남아 있는 동안
 		ask.visible = Box.lost_pending(state)
 	else:
@@ -1861,6 +1916,8 @@ func _show_guide() -> void:
 	var st := guide_step()
 	if st in ["village", "setting", "ability"] and town.next_line.kind == "ready":   # U41 6·7: "강화 가능!"이면 안내는 강화가 먼저
 		st = "enhance"
+	if st == "parcel" and Trip.phase(balance, state, town.view_truck) == "load":   # v11 U109 싣는 동안은 트럭 위 "짐 싣는 중" 말풍선·막대가 보이게 (안내가 덮었음), 안내는 출발한 뒤
+		st = ""
 	var busy := not is_full() or (view == View.SHOP and panel.intro) or [logo_dialog, ask, popup, map_dialog, box_dialog, ending, persona, odds, helper_dialog, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
 	town.set_force_open(false)   # v11 U53 안내가 판의 "다음 강화" 줄을 가리킬 때 접힌 판을 펼쳤음 (U83 줄 없음)
 	var r := Rect2()
@@ -2011,6 +2068,10 @@ func _on_enhance_pressed() -> void:
 			else:
 				gauge.reveal("destroy", tr("GAUGE_DESTROY") % r["drop_to"], note, Color.WHITE, false, suspense_scale)
 			await gauge.revealed   # U50 계기판 유리가 깨지는 것을 다 본 뒤 예전 퍼짐 연출 그대로 (눌러서 건너뛰면 바로)
+			var back := Economy.climb_back_hours(balance, state, i, int(r["from"]))   # v11 U107 ② (C61) 다시 오르는 평균 돈 ÷ 시간당 내 돈 (버는 돈 0 = INF면 줄 없음)
+			if back > 0.0 and not is_inf(back):
+				note += "\n" + tr("RESULT_CLIMB_BACK") % [int(r["from"]), Fmt.away(back * 3600.0)]
+			climb_backs_shown.append(note)
 			panel.show_result(tr("RESULT_DESTROY"), Feel.COLOR_DANGER, Feel.DESTROY_TEXT_SIZE, note, false)   # 퍼진 직후 사장은 웃지 않음
 			town.clear_hook()   # U40 퍼짐은 지금 연출 그대로 (트럭 위 글자 없음)
 			town.trucks[i].smoke_burst(Feel.DESTROY_SMOKE_BURST)
@@ -2019,6 +2080,52 @@ func _on_enhance_pressed() -> void:
 			panel.clear_result()
 	panel.refresh(balance, state)
 	enhancing = false
+
+
+## v11 U109 트럭 i의 이번 바퀴 짐 싣기 초 = Trip.phase가 "load"에서 바뀌는 바퀴 시계 (반으로 나눠 찾기, 1/1000초까지).
+## shortcut: 계산 쪽에 싣는 초 공개 함수가 없어 (Trip._load) 바퀴 시계를 잠깐 바꿔 Trip.phase로 재고 바로 되돌림. Trip.load_seconds 같은 약속이 생기면 그것으로
+func _load_seconds(i: int) -> float:
+	var t := state.truck(i)
+	var keep := t.lap_clock
+	var lo := 0.0
+	var hi := Trip.lap_seconds(balance, state, i)
+	while hi - lo > 0.001:
+		t.lap_clock = (lo + hi) / 2.0
+		if Trip.phase(balance, state, i) == "load":
+			lo = t.lap_clock
+		else:
+			hi = t.lap_clock
+	t.lap_clock = keep
+	return hi
+
+
+## v11 U107 ⑤ 정비소 [+17까지 한 번에] → Enhance.bulk_safe (C61: 퍼질 수 없는 단계에서 돈이 되는 동안 한 번씩 누른 것과 같이) → 결과 한 줄
+## "+12 → +17 · 성공 N · 실패 M · 쓴 돈 $X" (계기판 뜸 없이 바로). 올랐으면 [강화] 성공처럼 축하·운전 화면 트럭 위 글·구간 번쩍
+func _on_bulk_pressed() -> void:
+	var i := panel.truck
+	if enhancing or rolling or Enhance.needs_spare(balance, state.truck(i).star) or Enhance.block_reason(state, balance, i) != Enhance.Block.NONE:
+		return
+	var best_before := Stats.best_star(state)
+	var r := Enhance.bulk_safe(state, balance, i, rng)
+	if r["presses"] <= 0:
+		return
+	streaks[i] = 0   # U71 연속 성공 글은 한 번씩 누를 때만
+	bulk_results.append(r)
+	Quest.check(state, balance)
+	_save()
+	var t := state.truck(i)
+	var up: bool = r["to"] > r["from"]
+	panel.show_result(tr("RESULT_BULK") % [r["from"], r["to"], r["success"], r["fail"], Fmt.money(r["spent"])], Feel.COLOR_SUCCESS if up else Feel.COLOR_FAIL)
+	if up:
+		panel.celebrate()
+		if i == TRUCK:
+			town.pop_star()
+		town.pend_speed_pop(i)
+		town.pend_hook(i, r["from"], t.star)
+		if Power.tier(t.star) > Power.tier(best_before):
+			town.pend_tier(i, t.star)
+		town.trucks[i].flash(Feel.FLASH_DURATION)
+	panel.refresh(balance, state)
 
 
 ## 흔들기: seconds 동안 px 세기로 시작해 0으로 줄어드는 떨림을 setter에 넣는다 (진짜 시간). 움직임 줄이기면 안 함
@@ -2094,6 +2201,87 @@ func _on_roll_pressed(part: String) -> void:
 		if SettingTab.all_top(pend["lines"], pend["grade"]):
 			panel.setting.sparkle()
 	rolling = false
+
+
+## v11 U103 [자동 돌리기] 켬 → 돈이 되는 동안 SETTING_AUTO_SECONDS마다 돌림 (예전 것을 남기고 = [돌리기]와 같은 try_reroll, 짧게: 뜸·줄 공개 없음).
+## 멈춤: ① 등급업 ② 새 결과의 시간당 수익 %가 지금 것보다 높음 ③ 특수 줄 ④ 돈 모자람 ⑤ 다시 누름 (+ 다른 부품·트럭·화면으로 가면).
+## 멈추면 마지막 결과를 [돌리기]처럼 보여 주고 (등급업 연출·줄 공개·특수 번쩍) 고르는 화면 그대로 (자동으로 고르지 않음), 저장
+func _on_auto_toggled(on: bool) -> void:
+	if not on or rolling or enhancing:   # 끄기 = 도는 중이면 다음 차례에 멈춤 (⑤)
+		return
+	var i := panel.truck
+	var part: String = panel.setting.selected
+	if Setting.reroll_block(state, balance, i, part) != Setting.Block.NONE:
+		panel.setting.auto_button.set_pressed_no_signal(false)
+		return
+	rolling = true
+	auto_log.clear()
+	var n := 0
+	var why := ""
+	var r := {}
+	var before: int = state.truck(i).part(part)["grade"]
+	panel.setting.clear_result()
+	while true:
+		if not panel.setting.auto_button.button_pressed or panel.truck != i or panel.setting.selected != part or not panel.setting.is_visible_in_tree():
+			why = "off"
+			break
+		if Setting.reroll_block(state, balance, i, part) != Setting.Block.NONE:
+			why = "money"
+			break
+		before = state.truck(i).part(part)["grade"]
+		r = Setting.try_reroll(state, balance, i, part, rng)
+		if not r["ok"]:
+			why = "money"
+			break
+		n += 1
+		why = auto_stop_reason(i, part, r)
+		auto_log.append([Time.get_ticks_msec(), why])
+		panel.setting.auto_count = n
+		panel.refresh(balance, state)
+		if why != "":
+			break
+		await get_tree().create_timer(Feel.SETTING_AUTO_SECONDS * suspense_scale, true, false, true).timeout   # 진짜 시간
+		if i >= state.trucks.size():   # 도는 동안 F3(처음부터)
+			why = "off"
+			break
+	panel.setting.auto_count = -1
+	auto_stops.append([why, n])
+	if n > 0:
+		Quest.check(state, balance)
+		_save()
+	panel.refresh(balance, state)
+	if why in ["up", "special", "better"]:   # 마지막 결과를 [돌리기]처럼 (등급업 큰 연출 → 줄 공개 → 특수 번쩍)
+		var pend: Dictionary = state.truck(i).part(part)["pending"]
+		var after: int = pend["grade"]
+		if r["grade_up"]:
+			await panel.setting.grade_up_show(before, after, r["pity"], suspense_scale, func():
+				panel.setting.show_roll_result(part, before, after, r["pity"])
+				var c: Color = Feel.SETTING_GRADE_COLORS[after]
+				c.a = Feel.SETTING_FLASH_ALPHA
+				panel.flash(c, Feel.SETTING_FLASH_DURATION)
+				bgm.sfx("setting_gradeup"))
+		await panel.setting.reveal_lines(pend["lines"].size(), suspense_scale, _on_line_revealed.bind(pend),
+				pend["lines"].map(func(l): return Setting.line_grade(l, pend["grade"])))
+		if SettingTab.all_top(pend["lines"], pend["grade"]):
+			panel.setting.sparkle()
+	if why != "up" and n > 0:
+		panel.setting.show_auto_stop(why, n)
+	rolling = false
+
+
+## U103 방금 자동으로 돌린 결과 r에서 멈출 이유: "up" 등급업 / "special" 특수 줄 / "better" 새 결과 시간당 수익 %가 지금 것보다 높음 (보이는 0.1% 자리에서) / "" 계속
+func auto_stop_reason(i: int, part: String, r: Dictionary) -> String:
+	if r.get("grade_up", false):
+		return "up"
+	var pend = state.truck(i).part(part)["pending"]
+	if pend == null:
+		return ""
+	if pend["lines"].any(func(l): return Setting.is_special(balance, Setting.line_option(l))):
+		return "special"
+	var gain := Setting.income_gain(state, balance, i, part)
+	if roundi(float(gain.get("new", gain["now"])) * 1000.0) > roundi(float(gain["now"]) * 1000.0):
+		return "better"
+	return ""
 
 
 ## U23 새 줄 하나가 보인 순간: 특수 옵션이면 가게 화면 번쩍 + 소리 자리
@@ -2414,7 +2602,7 @@ func _spec_data(i: int) -> Dictionary:
 
 ## 위에 뜨는 창 (자식 순서 거꾸로: Esc가 위에서부터 닫음)
 func _overlays() -> Array:
-	return [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, helper_dialog, ending, minigame, npc_dialog, call_dialog, phone, settings, radio, picker.list, spec_panel]
+	return [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, helper_dialog, rank_popup, ending, minigame, npc_dialog, call_dialog, phone, settings, radio, picker.list, spec_panel]
 
 
 # ---------------- 클릭 · 치트 키 ----------------
@@ -2781,7 +2969,7 @@ func _update_debug_label() -> void:
 	var text := tr("DEBUG_KEYS") % [
 		Fmt.num(Feel.CHEAT_TIME_SCALE), tr("DEBUG_ON") if Engine.time_scale != 1.0 else tr("DEBUG_OFF")]
 	var on_h := float(state.stats.get("seconds_on", 0.0)) / 3600.0   # v11 U106 F1 = 1시간치라 켜 둔 시간에 더함
-	text += "\n" + tr("DEBUG_F1_LINE") % [debug_count("F1"), "%.1f" % on_h, "%.1f" % (on_h + debug_count("F1"))]
+	text += "\n" + tr("DEBUG_F1_LINE") % [debug_count(KEY_F1), "%.1f" % on_h, "%.1f" % (on_h + debug_count(KEY_F1))]
 	var r1: Dictionary = debug_log.get("rank1", {})
 	for k: String in r1:
 		var x: Dictionary = r1[k]

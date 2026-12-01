@@ -105,6 +105,33 @@ static func roll(b: Balance, star: int, rng: RandomNumberGenerator) -> Result:
 	return decide(b, star, random01(rng))
 
 
+## v11 C61 처음으로 퍼질 수 있는 단계 (destroy > 0 인 가장 낮은 단계 = +18). 없으면 max_star
+static func first_risky_star(b: Balance) -> int:
+	for k in b.max_star:
+		if b.destroy[k] > 0.0:
+			return k
+	return b.max_star
+
+
+## v11 C61 [+17까지 한 번에]: 퍼질 수 없는 단계에서 누를 수 있는 동안 try_enhance 를 이어서 (한 번씩 누른 것과 같음: 확률·비용·명장·
+## 마일스톤·경험치·구간·첫 퍼짐 보호). 퍼질 수 있는 단계 (+18) 에 닿거나·최고 단계·돈이 모자라면 멈춤. 처음부터 퍼질 수 있는 단계면 아무것도 안 함.
+## 돌려줌 { "presses", "success", "fail", "double" (명장 2단계 수), "spent" (쓴 돈), "from", "to", "tiers" (처음 닿은 구간 단계들), "spare_gift" }
+static func bulk_safe(state: GameState, b: Balance, i: int, rng: RandomNumberGenerator) -> Dictionary:
+	var t := state.truck(i)
+	var out := { "presses": 0, "success": 0, "fail": 0, "double": 0, "spent": 0, "from": t.star, "to": t.star, "tiers": [], "spare_gift": false }
+	var m0 := state.money
+	while not needs_spare(b, t.star) and block_reason(state, b, i) == Block.NONE:
+		var r := try_enhance(state, b, i, rng)
+		out["presses"] += 1
+		out["success" if r["result"] == Result.SUCCESS else "fail"] += 1
+		out["double"] += 1 if r["double"] else 0
+		out["tiers"].append_array(r["tiers"])
+		out["spare_gift"] = out["spare_gift"] or r["spare_gift"]
+	out["spent"] = m0 - state.money
+	out["to"] = t.star
+	return out
+
+
 ## 퍼질 수 있는 단계(destroy[단계] > 0)라서 스페어를 1개 이상 들고 있어야 누를 수 있나
 static func needs_spare(b: Balance, star: int) -> bool:
 	return star >= 0 and star < b.max_star and b.destroy[star] > 0.0
@@ -131,20 +158,25 @@ static func block_reason(state: GameState, b: Balance, i: int) -> Block:
 ##   v11 C54 보험사 수리: 퍼졌는데 수리 스위치가 켜져 있고(repair_on) 돈(강화 비용을 낸 뒤) ≥ 수리비면 수리비가 나가고 실패(단계 유지)로, 스페어 안 씀.
 ##     스위치가 꺼져 있거나 돈이 모자라면 평소 퍼짐 (고급 스페어 → +17, 아니면 +15)
 ##   명장이 와 있으면 (v11 C32: 보너스 셋 다) 성공 때 double_step 확률로 한 단계 더 (+30은 안 넘음)
-## 결과: { "result": Result, "insured": bool (수리로 퍼짐을 막았나: result는 FAIL), "repair": int (그때 낸 수리비, 아니면 0),
+##   v11 C61 첫 퍼짐 보호: 어느 트럭이든 처음으로 퍼질 수 있는 단계 (first_risky_star = +18) 에 닿으면 스페어 1개 선물 (한 저장에 한 번:
+##     그 전 최고 단계 Stats.best_star 가 그 아래였을 때만), 알림 { "type": "first_spare", "truck": i }
+## 결과: { "result": Result, "from": 누르기 전 단계, "spare_gift": bool (v11 C61 첫 퍼짐 보호 스페어를 받았나),
+##         "insured": bool (수리로 퍼짐을 막았나: result는 FAIL), "repair": int (그때 낸 수리비, 아니면 0),
 ##         "double": bool (2단계 올랐나), "drop_to": int (퍼졌을 때 내려간 단계, 아니면 −1), "premium": bool (고급 스페어를 썼나),
 ##         "tiers": Array (v11 C38 이번에 처음 닿은 구간 단계들, 보통 [] = 화면 "구간 달성" 연출) }
 ## 강화할 수 없는 상태면 아무것도 안 하고 result = BLOCKED.
 static func try_enhance(state: GameState, b: Balance, i: int, rng: RandomNumberGenerator) -> Dictionary:
-	var out := { "result": Result.BLOCKED, "insured": false, "repair": 0, "double": false, "drop_to": -1, "premium": false, "tiers": [] }
+	var t := state.truck(i)
+	var out := { "result": Result.BLOCKED, "from": t.star, "spare_gift": false, "insured": false, "repair": 0, "double": false, "drop_to": -1,
+			"premium": false, "tiers": [] }
 	if block_reason(state, b, i) != Block.NONE:
 		return out
-	var t := state.truck(i)
 	state.money -= Economy.enhance_cost(b, t.star, state, t)
 	var before := t.star
 	var result := decide_chances(_rolled(b, state, i), random01(rng))
 	match result:
 		Result.SUCCESS:
+			var best0 := Stats.best_star(state)   # 올리기 전 최고 단계 (v11 C61 첫 퍼짐 보호)
 			t.star += 1
 			t.success_count += 1
 			Driver.on_star_reached(state, b, t.star)
@@ -155,6 +187,11 @@ static func try_enhance(state: GameState, b: Balance, i: int, rng: RandomNumberG
 			Stats.note_star(state, t.star)
 			out["tiers"] = Tier.note(state, b, i, before)   # v11 C38 처음 닿은 구간 (알림 tier_reached도)
 			Master.check_unlock(state, b)
+			var first := first_risky_star(b)
+			if best0 < first and t.star >= first:   # v11 C61 처음으로 퍼질 수 있는 단계 → 스페어 1개
+				state.spares += 1
+				out["spare_gift"] = true
+				state.add_event({ "type": "first_spare", "truck": i })
 		Result.FAIL:
 			t.fail_count += 1
 		Result.DESTROY:

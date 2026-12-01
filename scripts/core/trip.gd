@@ -741,6 +741,7 @@ static func _next_lap_route(s: GameState, i: int) -> String:
 
 
 ## 새 바퀴 출발: 이번 바퀴 노선을 정하고(장거리면 long_laps +1) 실을 건수를 굴림 (건수는 노선 stops_mult를 따름).
+## v11 C62 새 판의 첫 바퀴 (내 트럭, parcels_total 0) 는 싣기 초만큼 시계를 앞당겨 바로 출발 (+0 싣기 30초를 기다리지 않게)
 ## v9c: 돌발 상황(json 순서로 하나씩, 이벤트)을 굴림. 확률 0이면 난수를 안 씀
 static func _start_lap(s: GameState, b: Balance, i: int, rng: RandomNumberGenerator, events: Array) -> void:
 	var t := s.truck(i)
@@ -748,6 +749,8 @@ static func _start_lap(s: GameState, b: Balance, i: int, rng: RandomNumberGenera
 	if t.lap_route == "long":
 		s.long_laps += 1
 	t.lap_cargo = _roll_cargo(b, s, i, rng)
+	if i == 0 and s.parcels_total == 0:   # v11 C62 새 판 첫 바퀴 (아직 배송 0건): 짐이 실린 채로 바로 출발 = 싣기 구간을 건너뜀 (한 저장에 한 번)
+		t.lap_clock += _load(b, s, i)
 	if i == 0 and s.load_laps > 0:
 		s.load_laps -= 1
 		if s.load_laps == 0:

@@ -4,6 +4,8 @@
 ##    금색·어두운 판 (알림과 같은 바탕), 보인 묶음 글 수 = 보이는 트럭 bundle 알림 수, 3연속 이상이 한 번은 나옴
 ## ② 효과음 bundle: 묶음 글마다 한 번, 높이 = 2^(min(BUNDLE_SEMITONES × (n − 1), 최대) ÷ 12) → 이어질수록 올라감, 소리 파일이 있음
 ## ③ 튜닝숍 [세팅] 사이드 스텝 설명 두 줄 "묶음 배송: 집마다 N% 확률로 배달 돈 2배" (Trip.bundle_chance) / "연쇄 묶음: 묶음이 터지면 다음 집도 N% 확률로 또" (bundle_again_chance)
+## ⑤ (v11 U105) 묶음이 이어지다 끊기면 (2연속 이상) 트럭 위 "묶음 합계 +$N (M연속)" 한 번: 합 = 그 묶음 동안 "+$" 글 금액 합 (팁 뺌), 끊긴 배송의 "+$" 글보다 위,
+##    BUNDLE_TOTAL_FONT_SIZE (가장 큰 "N연속!"보다 큼), 금색·어두운 판. 1연속에서 끊기면 없음
 ## ④ 화면 코드가 옛 연속 배송을 안 읽음 (scripts/ui에 lap_chain·show_chain·chain_run·"chain" 알림 없음), en 글 (×2·N in a row!)에 한글 없음
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
@@ -31,6 +33,8 @@ var checks := 0
 var fails := 0
 var _now: PackedStringArray = []
 var _hangul := RegEx.create_from_string("[가-힣]")
+var _total_seen := {}            ## U105 본 "묶음 합계" 글
+var _total_plate_bad: Array = []
 
 
 func _initialize() -> void:
@@ -56,6 +60,8 @@ func _run() -> void:
 	await _frames(2)
 	var town = m.town
 	var b0: int = town.bundles_shown.size()
+	var p0: int = town.payout_log.size()   # U105
+	var t0n: int = town.bundle_totals_shown.size()
 	var s0: int = m.bgm.sfx_log.size()
 	var plate_bad := []
 	Engine.time_scale = Trip.lap_seconds(b, s, 0) / LAP_REAL
@@ -64,6 +70,11 @@ func _run() -> void:
 	while Time.get_ticks_msec() - t0 < 45000:
 		await process_frame
 		for l: Label in town.payouts():   # 떠 있는 묶음 글은 어두운 판 위
+			if l.text.begins_with("묶음 합계") and not _total_seen.has(l):   # U105 합계도 금색·어두운 판
+				_total_seen[l] = true
+				var tsb := l.get_theme_stylebox("normal") as StyleBoxFlat
+				if tsb == null or not tsb.bg_color.is_equal_approx(Feel.COLOR_NOTICE_BG) or not l.get_theme_color("font_color").is_equal_approx(Feel.COLOR_BUNDLE):
+					_total_plate_bad.append(l.text)
 			if seen_labels.has(l) or not l.text.contains("×"):
 				continue
 			seen_labels[l] = true
@@ -71,9 +82,11 @@ func _run() -> void:
 			if sb == null or not sb.bg_color.is_equal_approx(Feel.COLOR_NOTICE_BG):
 				plate_bad.append(l.text)
 		var got: Array = town.bundles_shown.slice(b0)
-		if got.size() >= 6 and got.any(func(x): return x[1] >= 3):
+		if got.size() >= 6 and got.any(func(x): return x[1] >= 3) and town.bundle_totals_shown.size() - t0n >= 2:   # U105 합계도 두 번
 			break
 	Engine.time_scale = 0.0
+	var p1: int = town.payout_log.size()   # U105 운전 화면에서 본 것까지만 (뒤에 가게로 가면 합계 글은 안 뜸)
+	var t1: int = town.bundle_totals_shown.size()
 	var got: Array = town.bundles_shown.slice(b0)
 	var x2 := "×%s" % Fmt.num(b.bundle_mult)
 	var text_bad := []
@@ -118,6 +131,8 @@ func _run() -> void:
 			"옛 연속 배송 읽기 %s, en %s" % [found, en])
 	print("    en: %s" % [en])
 	_report("④ 화면 코드에 옛 연속 배송 (lap_chain 등) 없음, en 글에 한글·키 없음")
+	_totals(town.payout_log.slice(p0, p1), town.bundle_totals_shown.slice(t0n, t1))
+	_report("⑤ 묶음이 끊기면 '묶음 합계 +$N (M연속)' 한 번 (합 = 그 묶음 '+$' 합, 2연속 이상만, 끊긴 '+$' 위, 더 큰 글·금색 판)")
 	_finish()
 
 
@@ -180,3 +195,29 @@ func _report(name: String) -> void:
 		for f in _now:
 			print("      - " + f)
 	_now = []
+
+
+## U105 payout_log [트럭, 금액, 기름값, 쌓임, 묶음 n]로 묶음 동안 합을 따로 다시 세어 "묶음 합계"와 견줌
+func _totals(log: Array, shown: Array) -> void:
+	var want := []
+	var sum := 0
+	var n := 0
+	for e: Array in log:
+		var k: int = e[4] if e.size() > 4 else 0
+		if k > 0 and k >= n:
+			sum += int(e[1])
+			n = k
+			continue
+		if n >= 2:
+			want.append([sum, n])
+		sum = int(e[1]) if k > 0 else 0
+		n = k
+	var got: Array = shown.map(func(x): return [x[1], x[2]])
+	var texts: Array = shown.map(func(x): return x[3])
+	var bad_text: Array = shown.filter(func(x): return x[3] != "묶음 합계 +%s (%d연속)" % [Fmt.money(x[1]), x[2]])
+	var bad_place: Array = shown.filter(func(x): return x[5] != INF and x[4] > float(x[5]) + 0.5)
+	var plate_ok := not _total_seen.is_empty() and _total_plate_bad.is_empty()
+	var size_ok := Feel.BUNDLE_TOTAL_FONT_SIZE > Feel.PAYOUT_FONT_SIZE + Feel.BUNDLE_FONT_STEP * Feel.BUNDLE_FONT_STEPS_MAX
+	print("    묶음 합계: %s (다시 센 것 %s)" % [texts, want])
+	_check(not got.is_empty() and got == want and bad_text.is_empty() and bad_place.is_empty() and plate_ok and size_ok,
+			"합계 %s / 기대 %s, 틀린 글 %s, '+$' 아래로 %s, 판·색 %s, 글자 %s" % [got, want, bad_text, bad_place, plate_ok, size_ok])

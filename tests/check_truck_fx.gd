@@ -2,7 +2,7 @@
 ## ① [설정] 게임 묶음 "트럭 이펙트" 켬/끔 (기본 켬, ko·en 글), 끔을 누르면 settings.cfg에 저장 (다시 읽어도 끔), [기본값으로] → 켬
 ## ② 끄면: 큰 운전 화면 옆 화면에 엔진 구간 겹(오라 전부: 흰 김·윤곽 빛·네온·배기 불꽃·잔상·불티·무지개)·프로토타입 금빛 꼬리 없음,
 ##    작은 창도 없음, 뒷모습 트럭 겹(tier)도 0. 켜면 다시 있음
-## ③ 꺼도 남는 것: 작은 창 "+N" 구간 색 글자, 구간을 처음 넘을 때 번쩍 (tier_flash)
+## ③ 꺼도 남는 것: 구간을 처음 넘을 때 번쩍 (tier_flash). (작은 창 "+N" 글자는 v11 U107 ④에서 지움)
 ## ④ 움직임 줄이기와 따로: 움직임 줄이기 + 이펙트 켬 = 겹 있음 (멈춘 채), 움직임 줄이기 끔 + 이펙트 끔 = 겹 없음
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
@@ -52,7 +52,7 @@ func _run() -> void:
 	await _drawn()
 	_report("② 끄면 큰 운전 화면·작은 창 옆 화면에 구간 겹·금빛 꼬리 없음, 뒷모습 겹 0, 켜면 다시 있음")
 	await _kept()
-	_report("③ 꺼도 작은 창 '+N' 구간 색 글자, 구간 처음 넘을 때 번쩍은 남음")
+	_report("③ 꺼도 구간 처음 넘을 때 번쩍은 남음")
 	await _apart()
 	_report("④ 움직임 줄이기와 따로 (줄이기 + 켬 = 겹 있음, 줄이기 끔 + 끔 = 겹 없음)")
 	Prefs.set_value("ui/truck_fx", true)
@@ -141,17 +141,12 @@ func _drawn() -> void:
 
 func _kept() -> void:
 	Prefs.set_value("ui/truck_fx", false)
-	m.screen.enter_small()
-	await _frames(4)
-	var tag: Label = m.town.star_tag
-	var tag_ok: bool = tag.is_visible_in_tree() and tag.text == "+%d" % STAR and tag.get_theme_color("font_color") == Power.tier_color(Power.tier(STAR))
-	m.screen.enter_full()
 	await _frames(3)
 	var side = m.town.side
 	side.tier_flash(Power.tier_color(Power.tier(STAR)))   # 구간을 처음 넘음 (U46)
 	await _frames(2)
 	var flash: bool = side.fx_shown.any(func(f): return f[0] == "tier_flash")
-	_check(tag_ok and flash, "작은 창 '+N' %s '%s' 색 %s, 번쩍 %s" % [tag.is_visible_in_tree(), tag.text, tag.get_theme_color("font_color"), flash])
+	_check(flash, "번쩍 %s" % flash)
 	Prefs.set_value("ui/truck_fx", true)
 
 

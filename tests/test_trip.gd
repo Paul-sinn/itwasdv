@@ -236,6 +236,7 @@ func test_small_steps_equal_one_step() -> void:
 ## 한 바퀴 안의 배송 시각: i번째 집 = 싣기 + (도로 ÷ 속도) × i ÷ (N+1) + i × 정차, 집 번호 0~N-1 (v3 숫자)
 func test_house_times_in_one_lap() -> void:
 	var s := _game(0)   # 속도 100: 도로 120초. 집 i = 10 + 20i + 2i
+	s.parcels_total = 1   # v11 C62 새 판 첫 바퀴가 아님 (배송한 적 있는 저장: 싣기부터 손 계산)
 	var rng := _rng(3)
 	var want := [32.0, 54.0, 76.0, 98.0, 120.0]
 	# 0.5초 단위로 움직여서 시각이 2진수로 정확히 떨어지게 함
@@ -693,3 +694,27 @@ func _count(events: Array, type: String) -> int:
 		if ev["type"] == type:
 			n += 1
 	return n
+
+
+## v11 C62 새 판 첫 바퀴 (내 트럭, 아직 배송 0건) 는 짐이 실린 채로 바로 출발: 싣기 구간을 건너뛰어 첫 집이 싣기 초만큼 빨리.
+## 둘째 바퀴부터·배송한 적 있는 저장·보조 트럭은 지금처럼 싣기부터 (한 저장에 한 번)
+func test_new_game_first_lap_loaded() -> void:
+	var b0 := Balance.load_file()
+	var fresh := GameState.new_game()
+	var load_s := Trip._load(b0, fresh, 0)
+	check_eq(load_s, 30.0, "+0 시골 싣기 30초 (load_seconds 10 × 시골 stops_mult 3, v11 C46 뒤)")
+	var rng := _rng(62)
+	var ev := Trip.advance(fresh, b0, 0, 1.0, rng)
+	check_eq([fresh.truck(0).lap_clock, ev.filter(func(e): return e["type"] == "parcel").size()], [load_s + 1.0, 0], "새 판: 첫 tick에 싣기 끝 (시계 = 싣기 + 1초)")
+	var lap := Trip.lap_seconds(b0, fresh, 0)
+	var old := GameState.new_game()
+	old.parcels_total = 1
+	Trip.advance(old, b0, 0, 1.0, _rng(62))
+	check_eq(old.truck(0).lap_clock, 1.0, "배송한 적 있는 저장: 싣기부터")
+	# 첫 바퀴를 끝까지: 둘째 바퀴는 싣기부터 (시계가 0 근처에서 다시 시작)
+	Trip.advance(fresh, b0, 0, lap - load_s - 1.0 + 0.5, rng)
+	check(fresh.parcels_total > 0 and fresh.truck(0).lap_clock < load_s, "둘째 바퀴: 싣기부터 (시계 %.2f)" % fresh.truck(0).lap_clock)
+	var helper := GameState.new_game()
+	helper.trucks.append(TruckState.new())
+	Trip.advance(helper, b0, 1, 1.0, _rng(62))
+	check_eq(helper.truck(1).lap_clock, 1.0, "보조 트럭은 그대로 싣기부터")
