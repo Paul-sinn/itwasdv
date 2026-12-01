@@ -185,8 +185,6 @@ const EXHAUST_SECONDS := 0.9                   ## 연기 덩이 하나가 사라
 ## 서는 곳(집·창고·휴게소)이 놓이는 거리 = Road.truck_z() (U14: 트럭 바로 옆, 트럭 바닥 높이)
 const STOP_SIDE := ROAD_RUMBLE                 ## U6: 서는 곳 안쪽(왼쪽) 끝 자리 = 흰 줄 바로 바깥, 오른쪽으로 뻗음 (주택가 도형 집은 작은 창 안, 시골 그림 집은 원래 크기라 오른쪽이 잘림)
 const STOP_DOOR := 0.4                         ## [초안] U6: 기사가 가는 문 앞 = 서는 곳 그림 왼쪽 끝에서 폭의 이만큼 (집 그림 문 자리)
-const CHAIN_GAP := 1.5                         ## 연속 배송 옆집: 서는 곳보다 이만큼 먼 거리 (U6: 원래 크기 집끼리 덜 겹치게 0.7 → 1.5. U14b: 구간 길이 반을 안 넘게)
-const CHAIN_RUN_SECONDS := 1.2                 ## 기사가 옆집까지 뛰어갔다 오는 초
 const WALK_SECONDS := 1.6                      ## 배달 모습 0: 기사가 문 앞까지 갔다 오는 한 번
 const THROW_SECONDS := 0.7                     ## 배달 모습 1·2: 상자 던지기 한 번
 const THROW_ARC := 16.0                        ## 던진 상자가 뜨는 높이
@@ -354,7 +352,7 @@ const SETTINGS_WIDTH := 300.0     ## [설정] 화면 폭 (v0 패널 크기 기�
 # --- v11 U64 배경음 + 자동차 라디오 (다듬기 13·더함·더함 2). 라디오 그림 = A6 art/style/radio, 조각 자리는 radio_layout.json을 옮겨 적음 (check_bgm 대조) ---
 const BGM_DIR := "res://art/style/bgm/"
 const SFX_DIR := "res://art/style/sfx/"       ## radio_static (방송·곡을 손으로 바꿀 때 치직), radio_click (누름 단추·켜짐 딸깍). 크기 = 배경음 크기 × SFX_GAIN
-const SFX_GAIN := { "radio_static": 0.06, "radio_click": 0.3, "enhance_up": 0.5, "enhance_tier": 0.6, "setting_gradeup": 0.6 }   ## v11 U67 enhance_up·enhance_tier = 강화 성공·구간 처음 넘음 [초안] (그림 담당이 소리 파일을 넣으면 남. 없으면 조용함)   ## U64b 효과음 크기 = 배경음 크기 × 이것 (치직 0.06 ≈ −24dB "들릴까 말까", 딸깍 0.3 ≈ −10dB. 사용자: 치직이 커서 놀람)
+const SFX_GAIN := { "radio_static": 0.06, "radio_click": 0.3, "enhance_up": 0.5, "enhance_tier": 0.6, "setting_gradeup": 0.6, "bundle": 0.35 }   ## v11 U67 enhance_up·enhance_tier = 강화 성공·구간 처음 넘음 [초안] (그림 담당이 소리 파일을 넣으면 남. 없으면 조용함)   ## U64b 효과음 크기 = 배경음 크기 × 이것 (치직 0.06 ≈ −24dB "들릴까 말까", 딸깍 0.3 ≈ −10dB. 사용자: 치직이 커서 놀람)
 ## 방송 = 맵 id (Company.truck_view_map) → 곡 목록 (차례대로, 끝나면 처음). 사용자가 빼라는 곡은 여기서만 뺌
 const BGM_MAPS := { "rural": ["rural_1", "rural_2", "rural_3"], "suburb": ["suburb_1", "suburb_2", "suburb_3", "suburb_4", "suburb_5"],
 	"downtown": ["downtown_1", "downtown_2", "downtown_3", "downtown_4"] }
@@ -415,6 +413,13 @@ const SPARE_RISE := 34.0
 const SPARE_DURATION := 2.2
 const COLOR_SPARE := Color(1.0, 0.80, 0.15)
 const BOOST_FONT_SIZE := 15       ## 오버부스트가 걸린 바퀴를 출발할 때 "오버부스트!" 글자
+## v11 U95 묶음 배송 (C51 배송 알림 bundle n): 트럭 위 "+$N ×2" (Balance.bundle_mult, 금색, 어두운 판 위), 이어지면 (n ≥ 2) 뒤에 "N연속!" +
+## 글자가 한 단계씩 커짐, 효과음 bundle 높이가 BUNDLE_SEMITONES 반음씩 올라감 (BUNDLE_SEMITONES_MAX까지). 보이는 트럭만 (소리도)
+const COLOR_BUNDLE := Color("ffd24a")   ## [초안] 묶음 "+$N ×2" 글
+const BUNDLE_FONT_STEP := 1           ## [초안] 이어질 때마다 글자 크기 + (PAYOUT_FONT_SIZE 기준)
+const BUNDLE_FONT_STEPS_MAX := 5      ## [초안] 그 위로는 안 커짐 (6연속부터 같음)
+const BUNDLE_SEMITONES := 2.0         ## [초안] 이어질 때마다 효과음 높이 + (반음, 2 = 온음: 도·레·미…)
+const BUNDLE_SEMITONES_MAX := 12.0    ## [초안] 한 옥타브까지
 ## v11 U93 오버부스트 주사위 (C49 구간마다 굴림): 보이는 트럭의 구간이 바뀌면 (시골 = 한 바퀴 3구간, 주택가·도시 = 바퀴마다) 트럭 오른쪽 위에서
 ## 주사위가 DICE_ROLL_SECONDS 구르다 (벽시계 초) 떨어짐. 걸림 = 6 (불꽃 색 몸) + 그때 지금 오버부스트 연출 (불꽃·"오버부스트!"·배수 반짝임) 시작,
 ## 안 걸림 = 1~5 그대로 흐려짐 (조용히). 오버부스트 줄이 없으면 (Trip.overboost_chance 0) 안 굴림. 움직임 줄이기면 구르지 않고 바로 떨어진 면
@@ -423,12 +428,14 @@ const DICE_HOLD_SECONDS := 0.8       ## [초안] 떨어진 면을 또렷이 보�
 const DICE_FADE_SECONDS := 0.4       ## [초안] 그 뒤 흐려지는 초
 const DICE_FACE_SECONDS := 0.07      ## [초안] 구르는 동안 면이 바뀌는 간격
 const DICE_FACES := [3, 6, 2, 5, 1, 4]   ## 구르는 동안 면 차례 (같은 면이 이어지지 않게)
-const DICE_PX := 9                   ## [초안] 주사위 한 변 (캔버스 칸, 테두리 포함. 모서리 한 칸은 비움)
-const DICE_HOP := 6.0                ## [초안] 구르는 동안 튀는 높이 (캔버스 칸, 두 번 튀며 줄어듦)
+const DICE_PX := 18                  ## [초안] 주사위 한 변 (캔버스 칸, 1칸 테두리 포함. 모서리 한 칸은 비움, 눈 2×2칸). 사용자 rec93: 작다 → 9에서 2배
+const DICE_HOP := 10.0               ## [초안] 구르는 동안 튀는 높이 (캔버스 칸, 두 번 튀며 줄어듦)
 const DICE_OFFSET := Vector2(3, -6)  ## [초안] 트럭 몸 오른쪽 위 끝 → 주사위 왼쪽 아래 (캔버스 칸)
 const COLOR_DICE := Color("f4f1e8")
 const COLOR_DICE_EDGE := Color("2b2b33")
 const COLOR_DICE_HIT := Color("ff9a3a")   ## 걸린 면 몸 (불꽃 색, 불투명)
+const COLOR_DICE_SHADE := Color("cfc8b8")      ## 몸 오른쪽·아래 안쪽 한 줄 (입체)
+const COLOR_DICE_HIT_SHADE := Color("d06a1e")
 const BOOST_RISE := 30.0
 const BOOST_DURATION_TEXT := 1.6
 

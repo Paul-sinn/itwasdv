@@ -81,7 +81,6 @@ var log = null           ## 미리보기(tests/preview_side.gd)가 배열을 넣
 var _p := -1.0           ## 지금 구간 진행도 (Trip.lap_stop_progress. −1 = 아직 안 받음)
 var _n := 0              ## 이번 바퀴 서는 곳 수 (Trip.stops)
 var _g := 0.0            ## 진행 누계 (바퀴가 바뀌어도 이어 셈. 계획은 이걸로)
-var _chain := PackedByteArray()   ## 이번 바퀴 연속 배송 곳 (TruckState.lap_chain)
 var _t := 0.0            ## 연출 시계 (진짜 초)
 var _v := 0.0            ## U7: 달리는 동안 땅 빠르기 (칸/게임 초, 지난 프레임에서 잰 것) → 빠른 배달로 선 곳을 지나갈 때
 var _last_travel := 0.0
@@ -265,8 +264,7 @@ func thumb(r: String) -> Array:
 ## 하는 일 Trip.phase, 배달 모습 Road.delivery_stage, 돌발 "flat"/"drowsy"/"", 이번 바퀴 연속 배송 곳).
 ## 진행이 는 만큼 누계를 더하고 (바퀴가 바뀌어 0으로 돌아가면 지난 바퀴 남은 몫 + 새 진행도 → 안 튐) 땅 거리는 계획 위 그 누계 자리.
 ## U11: clock = 바퀴 시계 (주유 뒤 물류센터로 가는 때), fuel = 이번 바퀴 끝에 주유
-func set_state(route: String, m: float, progress := 0.0, places := 0, p := "drive", d := 0, incident := "", chain := PackedByteArray(),
-		clock := 0.0, fuel := false) -> void:
+func set_state(route: String, m: float, progress := 0.0, places := 0, p := "drive", d := 0, incident := "", clock := 0.0, fuel := false) -> void:
 	if not Feel.SIDE_ROUTE_VILLAGES.has(route):
 		route = "town"
 	if _p < 0.0:   # U15 처음 (또는 보는 트럭을 바꿈 = cut): 다 그 노선으로
@@ -287,7 +285,6 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 	_ours = mult if look == "drive" else 0.0
 	phase = p
 	delivery = d
-	_chain = chain
 	fuel_next = fuel
 	var dp := 0.0
 	var wrap := progress < _p and (p == "load" or (_p >= _n - 0.000001 and progress < 1.0))   # 바퀴가 바뀜 (복귀 길 → 다음 바퀴 처음)
@@ -306,7 +303,7 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 	else:
 		ideal += dp * leg_len
 	if cruise > 0.0:   # 녹화 도우미: 땅은 _process가 (계획은 끝나면 그 자리에서 다시)
-		acts = Road.acts(mult, look, 0, "", route, false)
+		acts = Road.acts(mult, look, 0, "", route)
 		return
 	_follow((1.0 if reduce else Feel.ROAD_FLOW_CAP) / Road.flow_mult(mult))
 	if p == "load" and not _gas_now.is_empty():   # v11 U72 처음 SIDE_DOCK_MOVE초 동안 도착한 자리 → 셔터 (주유면 주유기). U11 주유: SIDE_GAS_SECONDS 뒤 SIDE_GAS_MOVE초 동안 셔터로
@@ -321,7 +318,7 @@ func set_state(route: String, m: float, progress := 0.0, places := 0, p := "driv
 			_coasted = true
 	elif p != "load":
 		_gas_now = []
-	acts = Road.acts(mult, look, d, incident, route, false)
+	acts = Road.acts(mult, look, d, incident, route)
 
 
 ## 땅 거리 = 지금 계획 위 (진행 누계로 곧게). 설 곳에 닿으면 그 자리에서 다음 계획 (한 번에 여러 곳을 지나도 차례로),
@@ -370,7 +367,7 @@ func _plan_from(g0: float, x0: float, stretch: float, prev: float) -> Array:
 	var q := _p - (_g - g0)   # 계획 시작 자리의 이번 바퀴 진행
 	if absf(q - roundf(q)) < 0.000001:
 		q = roundf(q)
-	var g1 := g0 + next_stop(q, _n, _chain) - q
+	var g1 := g0 + next_stop(q, _n) - q
 	var want := (g1 - g0) * leg_len
 	var lap_q := q - (_n + 1.0) if q >= _n + 1.0 - 0.000001 else q   # 이번 바퀴 진행 (물류센터 = 0)
 	if _depot_g < g0 + 0.000001:   # U8: 지난 물류센터를 떠남 (또는 처음) → 이번 바퀴 끝 물류센터를 화면 밖 앞에
@@ -500,11 +497,7 @@ func move_cap() -> float:
 func _coast(q: float) -> float:
 	if not spray:
 		return 0.0
-	var k := 0
-	for h in range(maxi(1, floori(q) + 1), _n + 1):
-		if h > _chain.size() or _chain[h - 1] == 0:
-			k += 1
-	return _v * _stop_s * k
+	return _v * _stop_s * maxi(0, _n + 1 - maxi(1, floori(q) + 1))   # 남은 서는 곳 수 (v11 C51: 모든 곳에 섬)
 
 
 ## 구간 계획의 땅 빠르기 배수 (이상 거리에 대한 계획 거리. 1 = U14b 그대로)
@@ -514,10 +507,8 @@ static func leg_ratio(p: Array) -> float:
 
 ## 진행 q 다음에 서는 곳 (이번 바퀴 진행 값): 연속 배송으로 건너뛰는 곳은 안 섬, 이번 바퀴에 더 없으면 물류센터 = n + 1 (U8: 짐 싣는 자리),
 ## 물류센터에서는 다음 바퀴 1번 = n + 2 (다음 바퀴 연속 배송은 아직 모름 → 섬). q가 음수(큰 걸음으로 지난 바퀴에서 계획)면 이번 바퀴 1번
-static func next_stop(q: float, n: int, chain: PackedByteArray) -> float:
+static func next_stop(q: float, n: int) -> float:
 	var h := 1 if q < 0.0 else floori(q) + 1
-	while h <= n and h <= chain.size() and chain[h - 1] == 1:
-		h += 1
 	if h <= n:
 		return float(h)
 	return n + 1.0 if q < n + 1.0 - 0.000001 else n + 2.0

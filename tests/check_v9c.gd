@@ -1,15 +1,15 @@
 ## v9c U2 (화면 쪽) 완료 기준 자동 확인. 진짜 게임 화면(main.tscn)에 진짜 클릭·진짜 프레임을 넣어서 본다.
 ## 돈·단계·세팅 줄·보조 트럭을 미리 넣는 것은 준비로만. 숫자는 json을 박지 않고 Balance·계산 함수 값과 비교 (계산 쪽 C2에서 숫자가 바뀌어도 그대로).
-## ① 새 옵션 4개 이름 (ko·en) + 설명 줄: 사이드 스텝 [세팅] "연속 배송: …"
+## ① 새 옵션 4개 이름 (ko·en) + 설명 줄: 사이드 스텝 [세팅] "묶음 배송: 집마다 N% 확률로 배달 돈 2배" (v11 C51·U95: 연속 배송 → 묶음 배송, 꼬리표 없음 = 모든 노선)
 ##   v11 U23: 장거리 운임·휴게소 패스는 C13에서 지움 → json에 남은 것만 보고, 휴게소 패스 설명 줄은 안 나와야 함. 도시 운임 꼬리표 [도시]
-## ② 세팅 줄 꼬리표: 노선 옵션 줄 = "[주택가] 연속 배송 +N%" / "[장거리] 장거리 운임 +N%" (Setting.option_route) + 그 노선 색,
+## ② 세팅 줄 꼬리표: 노선 옵션 줄 = "[주택가] 주택가 운임 +N%" / "[장거리] 장거리 운임 +N%" (Setting.option_route) + 그 노선 색,
 ##    다른 줄은 꼬리표·색 없음. 고르는 화면 두 칸도 같음. en "[City]" / "[Long haul]"
 ## ③ 확률 목록 = Setting.option_chances(b, 부품, 등급, s): 창업 전엔 운임 두 개가 안 보이고, 창업 뒤엔 보임
 ## ④ (v11 U25: 사무실 노선 스위치를 지움 → 장거리 의뢰 줄은 check_long_job ①)
 ## ⑤ [순위표] 라이벌마다 "이름 · 트럭 N대 · 시간당 M원" (Company.rival_trucks, rival_sales와 같은 순서), 내 줄엔 트럭 수 없음
 ## ⑥ 돌발 상황 알림 한 줄 (incident 이벤트, 진짜 프레임): "내 트럭 · 타이어 펑크! 갓길에서 교체 중", "내 트럭 · 잠깐 쉬어갈게요" (확률은 시험 안에서만 1).
 ##    v11 U25: 장거리는 의뢰를 받은 내 트럭만 (Walk.take_long 진짜 클릭)
-## ⑦ 연속 배송 시내 한 바퀴 (진짜 프레임): "+돈" 수 = 계산 배송 수 = lap_cargo (같이 배송된 집 포함)
+## ⑦ 묶음 배송 시내 한 바퀴 (진짜 프레임, v11 U95): "+돈" 수 = 계산 배송 수 = lap_cargo, 묶음 집은 "+$N ×2" (bundle 알림 수 = 보인 묶음 글 수)
 ## ⑧ ko·en 큰 화면 5가지(3배 이상): [세팅] 사이드 스텝·타이어 (꼬리표 줄 + 설명 줄, 보통·고르는 화면), 사무실 [트럭]·[순위표]가 캔버스 안,
 ##    [뒤로]·[작게]·[설정]과 안 겹침 (사무실 [트럭]은 U25 장거리 의뢰 줄)
 ## ⑨ 화면 코드가 옛 이름 Trip.route_choice·hourly_income_on을 안 부름   ⑩ en 글자에 한글·키 없음
@@ -36,13 +36,13 @@ const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_v9c.json"
 const TEST_SETTINGS := "user://test_v9c_settings.cfg"
 const FIT_SIZES := [Vector2i(1440, 810), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1500, 1300), Vector2i(2600, 900)]   ## 큰 화면 3배 이상
-const NEW_OPTIONS := ["long_fare", "city_fare", "chain", "rest_pass"]
-const KO_NAMES := { "long_fare": "장거리 운임", "city_fare": "주택가 운임", "chain": "연속 배송", "rest_pass": "휴게소 패스" }   ## 지시서 이름
-const ROUTES := { "long_fare": "long", "city_fare": "city", "chain": "city", "rest_pass": "long" }   ## NEW_OPTIONS 노선 꼬리표 값
+const NEW_OPTIONS := ["long_fare", "city_fare", "bundle", "rest_pass"]   ## v11 C51 chain → bundle
+const KO_NAMES := { "long_fare": "장거리 운임", "city_fare": "주택가 운임", "bundle": "묶음 배송", "rest_pass": "휴게소 패스" }   ## 지시서 이름
+const ROUTES := { "long_fare": "long", "city_fare": "city", "bundle": "", "rest_pass": "long" }   ## NEW_OPTIONS 노선 꼬리표 값
 const KO_TAGS := { "city": "[주택가]", "downtown": "[도시]" }   ## U23 장거리 꼬리표는 없어짐
 const EN_TAGS := { "city": "[City]", "downtown": "[Downtown]" }
 ## 꼬리표 시험 줄: 사이드 스텝에 노선 옵션 둘 + 보통 옵션 하나, 타이어에 도시 운임 + 주택가 운임 + 보통 하나
-const STEP_LINES := ["chain", "city_fare", "unload_speed"]
+const STEP_LINES := ["bundle", "city_fare", "unload_speed"]
 const TIRE_LINES := ["downtown_fare", "city_fare", "maint_cut"]   ## U23: 휴게소 패스·장거리 운임 대신 도시 운임
 
 var fails := PackedStringArray()
@@ -148,7 +148,7 @@ func _setting_lines(b: Balance, en: bool) -> void:
 		await _frames(2)
 		if en:
 			en_texts.append(notes[part])
-	var chain_note: String = tr("SETTING_CHAIN_NOTE")
+	var chain_note: String = tr("SETTING_BUNDLE_NOTE") % Fmt.percent(Trip.bundle_chance(b, s, 0))   # v11 U95
 	var all_notes := String(notes["tire"]) + String(notes["side_step"])   # U23 휴게소 패스 설명 줄은 없어짐 (번역 키도 지움)
 	var notes_ok: bool = String(notes["side_step"]).split("\n").has(chain_note) and not String(notes["tire"]).contains(chain_note) \
 			and not all_notes.contains("휴게소") and not all_notes.contains("Rest-stop")
@@ -286,7 +286,7 @@ func _incidents(b: Balance, en: bool) -> void:
 	await _close(m)
 
 
-# ---------------- ⑦ 연속 배송 한 바퀴 ----------------
+# ---------------- ⑦ 묶음 배송 한 바퀴 (v11 U95) ----------------
 
 func _chain_lap(b: Balance) -> void:
 	Save.delete_file(TEST_SAVE)
@@ -294,10 +294,10 @@ func _chain_lap(b: Balance) -> void:
 	var town = m.town
 	var s: GameState = m.state
 	_agency_with_helpers(b, s, 0)
-	s.truck(0).star = b.max_star   # 준비: 가장 빠른 단계 + 사이드 스텝 연속 배송 3줄 (가장 높은 등급), 시내 고정
+	s.truck(0).star = b.max_star   # 준비: 가장 빠른 단계 + 사이드 스텝 묶음 배송 3줄 (가장 높은 등급), 시내 고정
 	var step: Dictionary = s.truck(0).part("side_step")
 	step["grade"] = Setting.max_grade(b)
-	step["lines"] = ["chain", "chain", "chain"]
+	step["lines"] = ["bundle", "bundle", "bundle"]
 	await _frames(2)
 	Engine.time_scale = 10.0
 	var log0: int = town.payout_log.size()
@@ -305,20 +305,21 @@ func _chain_lap(b: Balance) -> void:
 	var n := -1
 	var shown := 0
 	var lap_parcels := -1
-	var chained := 0
+	var b0: int = town.bundles_shown.size()
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 30000:
 		await process_frame
 		if n < 0 and s.truck(0).lap_cargo > 0:
 			n = s.truck(0).lap_cargo   # 첫 바퀴 출발 때 정해짐
-			chained = Array(s.truck(0).lap_chain).count(1)
 		shown = town.payout_log.slice(log0).filter(func(e): return e[0] == 0).size()
 		if n > 0 and shown >= n:
 			lap_parcels = s.parcels_total - parcels0
 			break
 	Engine.time_scale = 0.0
-	_report(Trip.route_id(s, 0) == "city" and n > 0 and chained > 0 and shown == n and lap_parcels == n,
-			"⑦ 연속 배송 시내 첫 바퀴: '+돈' %d번 = 계산 배송 %d건 = lap_cargo %d (같이 배송된 곳 %d곳)" % [shown, lap_parcels, n, chained])
+	var bundles: Array = town.bundles_shown.slice(b0)
+	var x2: String = "×%s" % Fmt.num(b.bundle_mult)
+	_report(Trip.route_id(s, 0) == "city" and n > 0 and shown == n and lap_parcels == n and not bundles.is_empty() and bundles.all(func(x): return String(x[2]).contains(x2)),
+			"⑦ 묶음 배송 시내 첫 바퀴: '+돈' %d번 = 계산 배송 %d건 = lap_cargo %d, 묶음 글 %d개 (%s)" % [shown, lap_parcels, n, bundles.size(), bundles.slice(0, 3).map(func(x): return x[2])])
 	await _close(m)
 
 

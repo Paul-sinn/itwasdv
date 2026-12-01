@@ -71,6 +71,8 @@
 ## --longui (v11 U94): 시골 +10 큰 운전 화면 → LONGUI_STEPS 차례로 장거리 전화 울림 → 전화 창 (운행 시간·배수·받을 총수입·"끄거나 포기하면…") →
 ##   [받기] → 바퀴를 끝내 바로 장거리 (배송마다 "쌓임 +$N", 왼쪽 위 "… 의뢰 · 쌓인 돈 $N · 남음" + [포기]) → [포기] 창 → [취소] → 의뢰 시간을 다 흘림
 ##   → 가운데 "장거리 의뢰 완료!" + "+$N". --longui=fail 은 [포기] 창에서 [포기하기] → 실패 알림. 함수·신호로 (녹화 중 입력 막음). 15초 권장
+## --bundle (v11 U95): 내 트럭 사이드 스텝 프로토타입 = 연쇄 묶음 1줄 + 묶음 배송 2줄 (C51 빌드) → 묶음 집마다 "+$N ×2", 이어지면 "N연속!"·글자 커짐 (소리는 녹화에 안 들어감).
+##   묶음은 진짜 굴림이라 녹화마다 다름 (--speed=20 · 30초 권장: 서는 곳이 많아 이어짐이 잘 나옴)
 ## --dice=hit|miss (v11 U93): 시골 오버부스트 줄 (ECU 프로토타입 3줄), 이번 바퀴 둘째 구간만 걸림 (hit) / 안 걸림 (miss)으로 두고 (준비: TruckState.boost_legs)
 ##   그 구간 경계 DICE_BEFORE초 전부터 → 트럭 오른쪽 위 주사위 구름 → 떨어짐 (hit = 6·불꽃 색 + 불꽃·"오버부스트!" / miss = 1~5 그대로 흐려짐). 6초 권장
 ## --cruise=<땅 칸/초> (v11 U89 덧 4, --gap과 같이): 그 빠르기로 달림 (터널 안 장면은 SIDE_TUNNEL_INSIDE_SECONDS초라 땅 길이로 녹화 시간을 못 맞춤)
@@ -267,6 +269,7 @@ var cheer := false     ## U71: 작은 축하
 var rural := false   ## U61: 시골 순위·1위·창업 경고
 var longui := ""     ## v11 U94: "" / "ok" / "fail" (장거리 전화 창 → 의뢰 줄·[포기] → 완료 또는 실패)
 var dice := ""       ## v11 U93: "" / "hit" / "miss" (오버부스트 주사위)
+var bundle := false  ## v11 U95: 묶음 배송 빌드
 var rankup := false  ## U62: 순위 오름 연출
 var longmaps := false  ## U88: 디버그 F8 장거리 맵마다
 var persona := false ## U21: F7 페르소나로 시작 창
@@ -356,6 +359,8 @@ func _initialize() -> void:
 			longui = "fail" if a.ends_with("=fail") else "ok"
 		elif a.begins_with("--dice="):
 			dice = a.trim_prefix("--dice=")
+		elif a == "--bundle":
+			bundle = true
 		elif a == "--rankup":
 			rankup = true
 		elif a == "--longmaps":
@@ -545,6 +550,11 @@ func _run() -> void:
 	if longui != "":   # U94 시골 +10 (장거리 열림), 전화 시계는 녹화 때 울림
 		t.star = maxi(t.star, b.routes["long"].get("unlock_star", 0))
 		where += ", 장거리 전화 창 → 의뢰 줄·[포기] → %s" % ("[포기하기] 실패" if longui == "fail" else "[취소] → 완료")
+	if bundle:   # U95 묶음 배송 빌드 (프로토타입 연쇄 묶음 1 + 묶음 배송 2)
+		var stp: Dictionary = t.part("side_step")
+		stp["grade"] = Setting.max_grade(b)
+		stp["lines"] = ["bundle_chain", "bundle", "bundle"]
+		where += ", 묶음 배송 빌드 (묶음 %s, 이어짐 %s)" % [Fmt.percent(Trip.bundle_chance(b, s, 0)), Fmt.percent(Trip.bundle_again_chance(b, s, 0))]
 	if dice != "":   # U93 오버부스트 줄 + 둘째 구간 경계 DICE_BEFORE초 전 (게임 시계), 그 구간만 hit면 걸림
 		var ecu: Dictionary = t.part("ecu")
 		ecu["grade"] = 4
@@ -668,7 +678,7 @@ func _run() -> void:
 		s.spares = maxi(s.spares, 1)   # +15 위면 "스페어 필요" 대신 비용이 보이게
 		s.money = roundi((Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0)) * HOOK_START)
 		where += ", 대리점 운전 화면 → %.1f초 정비소 [강화] → %.1f초 사무실 [순위] → %.1f초 운전 화면 → %.1f초 판 접기" % [DOLLAR_GARAGE, DOLLAR_RANK, DOLLAR_DRIVE, DOLLAR_FOLD]
-	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "":   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
+	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "" or bundle:   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
 		Prefs.set_value("ui/guide", false)
 	Prefs.set_value("ui/truck_fx", not fx_off)   # v11 U77 (시험 설정 파일)
 	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)

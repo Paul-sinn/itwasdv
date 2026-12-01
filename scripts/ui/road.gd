@@ -171,18 +171,17 @@ static func leg_length(lap: float, n: int, shown: float, real: float) -> float:
 	return lap / (n + 1) * flow / maxf(real, flow)
 
 
-## 진행 p에서 뒤로 back·앞으로 ahead 구간 안의 서는 곳들 [곳 (lap_stop_progress 값), "stop"/"rest", 옆집 있음], 가까운 곳부터.
-## n = Trip.stops, chain = 이번 바퀴 연속 배송 (TruckState.lap_chain: 곳 k = chain[k − 1] == 1이면 안 서고 앞 곳의 옆집 = 옆집 있음),
-## rest = 이번 바퀴 졸음운전 돌발 (n + 0.5 휴게소. 펑크는 갓길이라 없음). 복귀 길에서는 다음 바퀴 곳도 n + 1 + 곳으로 미리 (다음 바퀴 연속 배송은 아직 모름 → 다 섬)
-static func stop_places(p: float, n: int, chain: PackedByteArray, rest: bool, back: float, ahead: float) -> Array:
+## 진행 p에서 뒤로 back·앞으로 ahead 구간 안의 서는 곳들 [곳 (lap_stop_progress 값), "stop"/"rest"], 가까운 곳부터.
+## n = Trip.stops (v11 C51: 연속 배송이 없어져 모든 곳에 섬), rest = 이번 바퀴 졸음운전 돌발 (n + 0.5 휴게소. 펑크는 갓길이라 없음).
+## 복귀 길에서는 다음 바퀴 곳도 n + 1 + 곳으로 미리
+static func stop_places(p: float, n: int, rest: bool, back: float, ahead: float) -> Array:
 	var out := []
 	for h in range(maxi(1, ceili(p - back)), mini(n, floori(p + ahead)) + 1):
-		if h > chain.size() or chain[h - 1] == 0:
-			out.append([float(h), "stop", h < chain.size() and chain[h] == 1])
+		out.append([float(h), "stop"])
 	if rest and n + 0.5 >= p - back and n + 0.5 <= p + ahead:
-		out.append([n + 0.5, "rest", false])
+		out.append([n + 0.5, "rest"])
 	for k in range(1, maxi(0, floori(p + ahead - n - 1.0)) + 1):
-		out.append([n + 1.0 + k, "stop", false])
+		out.append([n + 1.0 + k, "stop"])
 	return out
 
 
@@ -227,8 +226,7 @@ static func flow(mult: float, phase: String, delivery: int) -> float:
 ## 이번 프레임에 그릴 연출 이름들 (town.gd Picture 그리기와 확인이 같이 씀).
 ## 움직이는 동안: "exhaust" (늘), 속도 단계 1+ "wind", 2+ "afterimage"·"turbo"·"speed_lines", 3 "light_streak".
 ## 섬: 서는 곳 ("house"·"warehouse" = 맵 stop) + 배달 모습 "walk"/"throw"/"throw"/"fly". 돌발: "flat"(갓길 타이어 교체) / "rest"(휴게소).
-## 연속 배송 뛰어가는 중: "chain"
-static func acts(mult: float, phase: String, delivery: int, incident: String, route: String, chaining: bool) -> Array[String]:
+static func acts(mult: float, phase: String, delivery: int, incident: String, route: String) -> Array[String]:
 	var out: Array[String] = []
 	if flow(mult, phase, delivery) > 0.0:
 		out.append("exhaust")
@@ -244,8 +242,6 @@ static func acts(mult: float, phase: String, delivery: int, incident: String, ro
 		out.append(["walk", "throw", "throw", "fly"][delivery])
 	elif phase == "incident":
 		out.append("rest" if incident == "drowsy" else "flat")
-	if chaining:
-		out.append("chain")
 	return out
 
 

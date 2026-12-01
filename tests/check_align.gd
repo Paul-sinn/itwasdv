@@ -136,7 +136,6 @@ func _run_case(name: String, mode: String, v: int, keep_star := false) -> void:
 			while Trip.speed_mult(b, s, v) < Feel.SIDE_SPRAY_MULT and tk.star < b.max_star:
 				tk.star += 1
 	tk.lap_delay = 0.0
-	tk.lap_chain = PackedByteArray()
 	tk.lap_clock = 0.0
 	await _frames(3)
 	var step := STEP_FAST if mode == "fast60" else STEP

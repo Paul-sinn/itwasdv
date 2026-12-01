@@ -5,7 +5,7 @@
 ## ④ 속도 단계 경계 (2·5·12) (+ 게임 화면: 단계 2면 잔상·터보 불꽃·속도선)
 ## ⑤ 배달 단계 경계 (70·40·15%) (+ 섰을 때 흐름 0·0·0.35·1배, 게임 화면 기본 = 서서 기사가 내림, 계산 시간은 그대로)
 ## ⑥ 맵: town·city·long 다른 길가 묶음, long은 길가에 집·창고 0이고 설 때만 창고 (+ 게임 화면 맵이 노선대로)
-## ⑦ 돌발 2종(갓길 타이어 교체 / 휴게소 + 말풍선 "잠깐 쉬어갈게요")·연속 배송(옆집까지 뛰어감)이 걸린 상태에서 그 그림이 보임
+## ⑦ 돌발 2종(갓길 타이어 교체 / 휴게소 + 말풍선 "잠깐 쉬어갈게요")이 걸린 상태에서 그 그림이 보임 (v11 C51: 연속 배송 옆집 뛰어가기는 지움)
 ## ⑧ 트럭 그림: 파일이 있으면 그림 (64x64 바닥 가운데, 안 늘림), 없으면 도형 (둘 다)
 ## ⑨ 그림 층(캔버스 SubViewport)에 글자 0 (말풍선도 원래 해상도 층)
 ## ⑩ 작은 창 ↔ 큰 화면 200번 (진짜 클릭), 노선 바꾸기 100번 뒤에도 오류 0
@@ -18,7 +18,7 @@
 ## ⑯ 기존 확인 전부는 이 파일 밖 (run_tests + check_*.gd)
 ## U6 (배달할 곳이 다가오게 + 길가 다듬기): ⑰ 구간 진행 0 → 1에서 서는 곳 거리가 단조로 줄어 1에서 트럭 깊이(U14), 화면 자리도 지평선 → 트럭 옆으로 단조
 ##   (U14b: 거리 = 트럭 깊이 + (곳 − 진행) × 구간 길이, 거리에 고르게. 게임 화면: 다음 곳도 미리, 섰다 떠나면 땅과 같이 뒤로)
-## ⑱ phase가 stop(돌발은 incident)이 된 프레임에 서는 곳이 서는 자리(U14: 트럭 깊이 = 보이는 바퀴 바닥 줄)에: 시골 집·고속도로 창고·휴게소·주택가 연속 배송 옆집 (옆집은 다가올 때도 같이)
+## ⑱ phase가 stop(돌발은 incident)이 된 프레임에 서는 곳이 서는 자리(U14: 트럭 깊이 = 보이는 바퀴 바닥 줄)에: 시골 집·고속도로 창고·휴게소·주택가 집
 ## ⑲ (U8로 바꿈) 시골 레일(가드레일·울타리·돌담): 이웃 구간이 맞닿고 안 겹침 (틈·겹침 0~1칸), 구간 길이 = 그림 폭/높이 × EDGE_DEPTH (±5%),
 ##   가까운 끝~지평선까지 이어짐 (180·480, 커브 −1·0·1)
 ## ⑳ (U14로 바꿈) ㉙ 참고
@@ -137,7 +137,7 @@ func _run() -> void:
 		_check(Road.speed_stage(pair[0]) == pair[1], "배수 %s → 단계 %d (기대 %d)" % [pair[0], Road.speed_stage(pair[0]), pair[1]])
 	var stage_acts := {}
 	for k in 4:
-		stage_acts[k] = Road.acts([1.0, 2.0, 5.0, 12.0][k], "drive", 0, "", "town", false)
+		stage_acts[k] = Road.acts([1.0, 2.0, 5.0, 12.0][k], "drive", 0, "", "town")
 	_check(stage_acts[0] == ["exhaust"], "단계 0은 배기 연기만이어야: %s" % [stage_acts[0]])
 	_check(stage_acts[1].has("wind") and not stage_acts[1].has("afterimage"), "단계 1 = 바람선: %s" % [stage_acts[1]])
 	_check(stage_acts[2].has("wind") and stage_acts[2].has("afterimage") and stage_acts[2].has("turbo") and stage_acts[2].has("speed_lines")
@@ -156,7 +156,7 @@ func _run() -> void:
 		_check(Road.delivery_stage(pair[0]) == pair[1], "남는 몫 %s → 배달 모습 %d (기대 %d)" % [pair[0], Road.delivery_stage(pair[0]), pair[1]])
 	for d in 4:
 		_check(is_equal_approx(Road.flow(1.0, "stop", d), [0.0, 0.0, 0.35, 1.0][d]), "배달 모습 %d: 섰을 때 흐름 %s" % [d, Road.flow(1.0, "stop", d)])
-		_check(Road.acts(1.0, "stop", d, "", "town", false).has(["walk", "throw", "throw", "fly"][d]), "배달 모습 %d 그림 이름이 없음" % d)
+		_check(Road.acts(1.0, "stop", d, "", "town").has(["walk", "throw", "throw", "fly"][d]), "배달 모습 %d 그림 이름이 없음" % d)
 	_check(Road.flow(3.0, "load", 0) == 0.0 and Road.flow(3.0, "incident", 3) == 0.0, "싣는 중·돌발인데 흐름이 0이 아님")
 	var lap_before: float = Trip.lap_seconds(b, s, 0)
 	await _put("stop")
@@ -169,7 +169,7 @@ func _run() -> void:
 	_report("⑥ 맵: town·city·long 다른 길가 묶음, long은 길가 집·창고 0이고 설 때만 창고, 게임 화면 맵이 노선대로, 길 자리 300곳 그려도 오류 0")
 
 	await _incidents()
-	_report("⑦ 돌발: 갓길 타이어 교체 / 휴게소 + 말풍선 '잠깐 쉬어갈게요', 주택가 연속 배송: 기사가 옆집까지 뛰어감")
+	_report("⑦ 돌발: 갓길 타이어 교체 / 휴게소 + 말풍선 '잠깐 쉬어갈게요'")
 	_check(_canvas_texts.is_empty(), "캔버스 안에 글자·버튼: %s" % [_canvas_texts])
 	_canvas_texts = _no_text_in_canvas()
 	_check(_canvas_texts.is_empty(), "(끝날 때) 캔버스 안에 글자·버튼: %s" % [_canvas_texts])
@@ -205,7 +205,7 @@ func _run() -> void:
 	await _stops_game()
 	_report("⑰ (U14b) 서는 곳 거리 = 트럭 깊이 %.3f + (곳 − 진행) × 구간 길이: 거리에 고르게 줄어 진행 1에서 트럭 깊이, 다음 곳은 구간 길이 뒤에 미리, 떠나면 땅과 같이 뒤로. 구간 길이 = lap ÷ (곳 + 1), 땅 빠르기 1·2·3·3·3배 (움직임 줄이기 1배)" % m.town.picture.near_z())
 	await _arrivals()
-	_report("⑱ 섰을 때 그 프레임에 서는 곳이 트럭 깊이: 시골 집·고속도로 창고·휴게소(졸음운전)·주택가 연속 배송 옆집 (트럭 깊이 + CHAIN_GAP, 다가올 때도 같이)")
+	_report("⑱ 섰을 때 그 프레임에 서는 곳이 트럭 깊이: 시골 집·고속도로 창고·휴게소(졸음운전)·주택가 집")
 	_edges()
 	_report("⑲ 시골 레일: 이웃 구간이 맞닿고 안 겹침 (틈·겹침 0~1칸), 구간 길이 = 그림 폭/높이 × EDGE_DEPTH ±5%, 가까운 끝~지평선 (180·480, 커브 −1·0·1)")
 	print("[참고] ⑳ (U14로 바꿈: 원래 크기 거리 구간 → ㉙ 트럭 깊이에서 원래 크기)")
@@ -511,7 +511,7 @@ func _maps() -> void:
 		kinds[route] = seen.keys()
 	_check(Feel.ROAD_MAPS["town"]["sides"] != Feel.ROAD_MAPS["city"]["sides"], "시골·주택가 길가 묶음이 같음")
 	_check(not kinds["long"].has("house") and not kinds["long"].has("warehouse"), "고속도로 길가에 집·창고가 있음: %s" % [kinds["long"]])
-	_check(Road.acts(1.0, "stop", 0, "", "long", false).has("warehouse") and Road.acts(1.0, "stop", 0, "", "city", false).has("house"),
+	_check(Road.acts(1.0, "stop", 0, "", "long").has("warehouse") and Road.acts(1.0, "stop", 0, "", "city").has("house"),
 			"고속도로는 창고에, 주택가는 집에 서야 함")
 	_check(Road.map("모르는_노선") == Feel.ROAD_MAPS["town"], "모르는 노선이 시골로 안 감")
 
@@ -546,7 +546,7 @@ func _sweep(pic) -> void:
 	pic.set_process(true)
 
 
-# ---------------- ⑦ 돌발·연속 배송 ----------------
+# ---------------- ⑦ 돌발 ----------------
 
 func _incidents() -> void:
 	var b = m.balance
@@ -576,36 +576,6 @@ func _incidents() -> void:
 	t.lap_delay = 0.0
 	t.lap_route = ""
 
-	# 주택가 연속 배송: 1번 집 앞에 섰다가 끝나는 순간 2번 집도 같이 (chain 이벤트) → 기사가 옆집까지
-	var n: int = Trip.stops(b, s, 0)
-	t.lap_chain = PackedByteArray()
-	t.lap_chain.resize(n)
-	t.lap_chain.fill(0)
-	t.lap_chain[1] = 1   # 2번 집은 1번 집에서 같이
-	var stop_end := -1.0
-	var c := 0.0
-	var seen_stop := false
-	while c < Trip.lap_seconds(b, s, 0):   # 1번 집 앞에 서 있다가 다시 달리는 때
-		t.lap_clock = c
-		var here: String = Trip.phase(b, s, 0)
-		if here == "stop" and is_equal_approx(Trip.lap_stop_progress(b, s, 0), 1.0):
-			seen_stop = true
-		elif seen_stop:
-			stop_end = c
-			break
-		c += 0.01
-	_check(stop_end > 0.0, "1번 집 앞에 서는 때를 못 찾음")
-	t.lap_clock = stop_end - 0.02
-	t.lap_delivered = 0
-	Engine.time_scale = 1.0
-	var ran := false
-	for k in 3000:
-		await process_frame
-		if pic.acts.has("chain"):
-			ran = true
-			break
-	Engine.time_scale = 0.0
-	_check(ran and pic._chain_left > 0.0, "연속 배송이 걸렸는데 옆집까지 뛰어가는 그림이 없음: %s" % [pic.acts])
 
 
 ## 캔버스(SubViewport) 안의 글자·버튼 노드 이름들
@@ -659,15 +629,14 @@ func _stops_pure() -> void:
 				and is_equal_approx(Road.leg_length(lap, 20, minf(mult, 1.0), mult) * mult / base, 1.0),
 				"배수 %s: 땅 빠르기 %s배 (기대 %s), 움직임 줄이기 %s배" % [mult, Road.leg_length(lap, 20, mult, mult) * mult / base, minf(mult, 3.0),
 				Road.leg_length(lap, 20, minf(mult, 1.0), mult) * mult / base])
-	# 서는 곳 목록: 연속 배송 곳은 빼고 앞 곳에 옆집, 졸음운전 바퀴 휴게소 n + 0.5, 복귀 길에서 다음 바퀴 곳 미리, 싣는 중(진행 0)에 1·2번 곳
-	var chain := PackedByteArray([0, 1, 0, 0])   # 곳 2는 곳 1에서 같이
-	var a := Road.stop_places(0.3, 4, chain, false, 0.5, 3.0)
-	_check(a == [[1.0, "stop", true], [3.0, "stop", false]], "연속 배송 곳을 안 건너뜀: %s" % [a])
-	var r := Road.stop_places(4.2, 4, chain, true, 0.5, 3.0)
-	_check(r == [[4.0, "stop", false], [4.5, "rest", false], [6.0, "stop", false], [7.0, "stop", false]], "복귀 길 휴게소·다음 바퀴 곳이 틀림: %s" % [r])
-	_check(Road.stop_places(4.2, 4, chain, false, 0.5, 3.0) == [[4.0, "stop", false], [6.0, "stop", false], [7.0, "stop", false]], "졸음운전 아닌데 휴게소")
-	_check(Road.stop_places(0.0, 4, PackedByteArray(), false, 0.5, 2.0) == [[1.0, "stop", false], [2.0, "stop", false]], "싣는 중에 1·2번 곳이 안 보임")
-	_check(Road.stop_places(2.6, 4, PackedByteArray(), false, 0.5, 0.3).is_empty(), "범위 밖 곳이 보임: %s" % [Road.stop_places(2.6, 4, PackedByteArray(), false, 0.5, 0.3)])
+	# 서는 곳 목록: 모든 곳 (v11 C51: 연속 배송 없음), 졸음운전 바퀴 휴게소 n + 0.5, 복귀 길에서 다음 바퀴 곳 미리, 싣는 중(진행 0)에 1·2번 곳
+	var a := Road.stop_places(0.3, 4, false, 0.5, 3.0)
+	_check(a == [[1.0, "stop"], [2.0, "stop"], [3.0, "stop"]], "서는 곳 목록: %s" % [a])
+	var r := Road.stop_places(4.2, 4, true, 0.5, 3.0)
+	_check(r == [[4.0, "stop"], [4.5, "rest"], [6.0, "stop"], [7.0, "stop"]], "복귀 길 휴게소·다음 바퀴 곳이 틀림: %s" % [r])
+	_check(Road.stop_places(4.2, 4, false, 0.5, 3.0) == [[4.0, "stop"], [6.0, "stop"], [7.0, "stop"]], "졸음운전 아닌데 휴게소")
+	_check(Road.stop_places(0.0, 4, false, 0.5, 2.0) == [[1.0, "stop"], [2.0, "stop"]], "싣는 중에 1·2번 곳이 안 보임")
+	_check(Road.stop_places(2.6, 4, false, 0.5, 0.3).is_empty(), "범위 밖 곳이 보임: %s" % [Road.stop_places(2.6, 4, false, 0.5, 0.3)])
 
 
 ## 게임 화면 (U14b): 시골 1번 집으로 가는 구간 여러 곳에서 다가오는 집 = 트럭 깊이 + (1 − 진행 몫) × 구간 길이 (거리에 고르게),
@@ -678,7 +647,6 @@ func _stops_game() -> void:
 	var t = s.truck(0)
 	var pic = m.town.picture
 	await _route("town")
-	t.lap_chain = PackedByteArray()
 	t.lap_delay = 0.0
 	var start := _first("drive")
 	var arrive := _first("stop", start)
@@ -713,7 +681,6 @@ func _arrivals() -> void:
 	var s = m.state
 	var t = s.truck(0)
 	await _route("town")
-	t.lap_chain = PackedByteArray()
 	await _arrive("stop", "house", "시골 집")
 	t.lap_route = "long"
 	await _frames(2)
@@ -725,17 +692,11 @@ func _arrivals() -> void:
 	m.incident_kinds.erase(0)
 	t.lap_route = ""
 	await _route("city")
-	var n: int = Trip.stops(m.balance, s, 0)
-	t.lap_chain = PackedByteArray()
-	t.lap_chain.resize(n)
-	t.lap_chain.fill(0)
-	t.lap_chain[1] = 1   # 2번 집은 1번 집에서 같이
 	t.lap_delivered = 0
-	await _arrive("stop", "house", "주택가 연속 배송", true)
-	t.lap_chain = PackedByteArray()
+	await _arrive("stop", "house", "주택가 집")
 
 
-func _arrive(want: String, kind: String, what: String, chain := false) -> void:
+func _arrive(want: String, kind: String, what: String) -> void:
 	var t = m.state.truck(0)
 	var pic = m.town.picture
 	var c := _first(want, _first("drive"))
@@ -745,7 +706,6 @@ func _arrive(want: String, kind: String, what: String, chain := false) -> void:
 	var before: Array = pic.stops_shown.duplicate(true)
 	var near_ahead: Array = before.filter(func(x): return x[2] == "ahead" and x[0] == kind).map(func(x): return x[1])
 	var ahead: float = near_ahead.min() if not near_ahead.is_empty() else INF
-	var gap: float = minf(Feel.CHAIN_GAP, pic.leg_len / 2.0)
 	t.lap_clock = c
 	await _frames(1)
 	var here: Array = pic.stops_shown.duplicate(true)
@@ -755,11 +715,6 @@ func _arrive(want: String, kind: String, what: String, chain := false) -> void:
 			"%s: 선 프레임에 서는 곳 %s (기대 %s가 트럭 깊이 %s)" % [what, here, kind, near])
 	_check(ahead > near and ahead < near + 0.05 and before.any(func(x): return x[2] == "ahead" and x[0] == kind),
 			"%s: 바로 앞 프레임 다가오는 곳 %s / %s (트럭 깊이 바로 뒤여야)" % [what, ahead, before])
-	if chain:
-		var side_now: Array = here.filter(func(x): return x[2] == "chain")
-		var side_before: Array = before.filter(func(x): return x[2] == "chain")
-		_check(side_now.size() == 1 and is_equal_approx(side_now[0][1], near + gap), "%s: 선 프레임 옆집 %s (기대 트럭 깊이 + 옆집 간격)" % [what, side_now])
-		_check(side_before.size() == 1 and is_equal_approx(side_before[0][1], ahead + gap), "%s: 다가올 때 옆집이 같이 안 옴 %s" % [what, before])
 
 
 ## ⑲ 레일: 줄마다 가까운 구간부터 이웃끼리 앞 구간 먼 바닥 ↔ 뒤 구간 가까운 바닥 거리 (틈이든 겹침이든) ≤ 1칸, 거리 순서가 안 뒤집힘
@@ -898,7 +853,6 @@ func _stop_foot() -> void:
 	var pic = m.town.picture
 	var t = m.state.truck(0)
 	await _route("town")
-	t.lap_chain = PackedByteArray()
 	t.lap_delay = 0.0
 	var arrive := _first("stop", _first("drive"))
 	t.lap_clock = arrive - 0.01
@@ -967,7 +921,6 @@ func _stripes() -> void:
 	_check(bad.is_empty() and n > 20, "띠 %d개 봄, 틀림 %s" % [n, bad.slice(0, 5)])
 	# U14b: 땅은 진행도로만 흐름 → 서 있는 동안(lap_clock이 가도) 안 흐르고 달리면 흐름
 	var tk = m.state.truck(0)
-	tk.lap_chain = PackedByteArray()
 	tk.lap_delay = 0.0
 	var arrive := _first("stop", _first("drive"))
 	tk.lap_clock = arrive
@@ -991,7 +944,6 @@ func _one_ground() -> void:
 	var tk = s.truck(0)
 	var pic = m.town.picture
 	await _route("town")
-	tk.lap_chain = PackedByteArray()
 	tk.lap_delay = 0.0
 	var start := _first("drive")
 	var arrive := _first("stop", start)
@@ -1028,7 +980,7 @@ func _one_ground() -> void:
 		await _frames(2)
 		var p: float = Trip.lap_stop_progress(b, s, 0)
 		var want: float = pic.near_z() + (1.0 - p) * pic.leg_len
-		var one: Array = pic.stops_shown.filter(func(x): return x[0] == "house" and x[2] != "chain" and absf(x[1] - want) < 0.0001)
+		var one: Array = pic.stops_shown.filter(func(x): return x[0] == "house" and absf(x[1] - want) < 0.0001)
 		if one.size() != 1:
 			bad.append("lap_clock %.3f (진행 %.4f): 1번 집 %s 아님 (%s)" % [c, p, want, pic.stops_shown])
 		if not last.is_empty():

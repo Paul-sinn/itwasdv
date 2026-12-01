@@ -70,6 +70,8 @@
 ## v11 U94 장거리 새 규칙 (C50: 의뢰 동안 내 트럭 돈은 쌓였다가 성공 때 한 번에, 끄기·포기 = 전부 못 받음): 전화 창 = 운행 시간·배수·받을 총수입 어림 (offer est_total) +
 ##      "끄거나 포기하면 전부 못 받아요", 의뢰 줄 "쌓인 돈 · 남은 시간" (bonus_so_far) 옆 [포기] → 묻는 창 → LongJob.fail("give_up") → 저장,
 ##      끄기·[도시 진출] 경고에 쌓인 돈, 의뢰 중 배송·팁은 "+돈" 대신 "쌓임 +N" (알림 banked), 성공 = 가운데 큰 글 + 받은 돈 (town.show_long_done)
+## v11 U95 묶음 배송 (C51): 배송 알림 bundle n → 트럭 위 "+$N ×2" (n ≥ 2면 "N연속!"·글자 커짐, town.show_payout) + 효과음 bundle 높이가 n마다 올라감.
+##      옛 연속 배송 (옆집 건너뛰기·그 바퀴 칸 읽기·알림·기사 뛰어가기)은 지움
 ## v11 U93 오버부스트 주사위 (C49): 트럭마다 구간 번호 (Trip.boost_leg)·바퀴 시계를 지켜보다 구간이 바뀌면 (새 바퀴 포함) town.roll_dice (그 구간 Trip.leg_boosted).
 ##      오버부스트 줄이 없으면 (Trip.overboost_chance 0) 안 굴림. 알림 boost (첫 구간)·boost_leg (중간 구간)은 둘 다 "오버부스트!" (town이 주사위가 떨어질 때 띄움),
 ##      구르는 동안은 불꽃·배수 반짝임을 안 보임 (town.dice_hides)
@@ -424,6 +426,7 @@ func _ready() -> void:
 		_show_screen_settings())
 	town.rush_accept_pressed.connect(_on_rush_accept)
 	town.give_up_pressed.connect(_ask_fail.bind("give_up"))   # v11 U94 의뢰 줄 [포기]
+	town.bundle_mult = balance.bundle_mult   # v11 U95 묶음 "×2" 글자
 	screen.full_style_changed.connect(func(_style): _show_screen_settings())
 
 	phone = PhoneDialog.new()
@@ -721,7 +724,7 @@ func _process(delta: float) -> void:
 		route = Feel.MAP_VIEW_ROUTES.get(Company.truck_view_map(state, v), route)   # U36 트럭마다 보이는 동네
 	town.set_drive(route, Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
 			Trip.unload_left(balance, state, v), vt.boost_lap and not town.dice_hides(v), incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
-			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_chain, vt.lap_clock, vt.lap_delay,
+			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_clock, vt.lap_delay,
 			v == TRUCK and Trip.laps_to_fuel(balance, state) == 1)   # v11 U11: 이번 바퀴 끝에 주유 → 옆 화면 물류센터 앞 주유소
 	if town.side:   # v11 U23 보이는 트럭 짐칸 옆 졸업 스티커 (TruckState.stickers 차례)
 		town.side.stickers = vt.stickers.map(func(k): return [k["kind"], k["perfect"]])
@@ -826,9 +829,10 @@ func _advance_truck(i: int, delta: float) -> void:
 	for e in events:
 		match e["type"]:
 			"parcel":
-				town.show_payout(e.get("banked", e["pay"]), e.get("kind", "normal"), e.get("rush", false), i, e.get("fuel", 0), e.has("banked"))   # U94 의뢰 중 = 쌓인 금액
-				if e.get("chain", false):   # 연속 배송: 옆집까지 뛰어가는 그림 (v10b)
-					town.show_chain(i)
+				var bundle := int(e.get("bundle", 0))   # v11 U95 묶음 배송 (C51: 이 집 돈은 이미 × bundle_mult, n = 이어진 수)
+				town.show_payout(e.get("banked", e["pay"]), e.get("kind", "normal"), e.get("rush", false), i, e.get("fuel", 0), e.has("banked"), bundle)   # U94 의뢰 중 = 쌓인 금액
+				if bundle > 0 and town.shows(i):   # 이어질수록 높게 (보이는 트럭만)
+					bgm.sfx("bundle", pow(2.0, minf(Feel.BUNDLE_SEMITONES * (bundle - 1), Feel.BUNDLE_SEMITONES_MAX) / 12.0))
 				earned_total += e["pay"]
 				parcels_total += e.get("boxes", 1)
 				if _measuring:

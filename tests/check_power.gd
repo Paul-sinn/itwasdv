@@ -201,6 +201,8 @@ func _shop_up() -> void:
 			seen.append(town._power_value())
 		await process_frame
 		waited += 1
+	if town.mult_pop.visible and not seen.is_empty():
+		seen.append(town._power_value())   # 드르륵이 끝난 프레임 값도 (안 그러면 끝 바로 앞 값에서 멈춰 반올림 운에 따라 1 모자람)
 	await _until_done()
 	await _frames(1)
 	var new := _power()
