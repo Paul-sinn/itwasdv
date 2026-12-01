@@ -22,7 +22,7 @@
 ##   그림 11차 (해안 c1·사막 x1·설산 n1)가 들어와서 임시 빌리기 (Feel.SIDE_BORROW: 고속도로 h1 그림 + 지역 색)를 안 씀: 고속도로 조각마다 같은 이름의
 ##   그 지역 그림 파일·manifest 항목이 있고, 옆 화면이 그 파일을 읽고 (빌린 h1 아님) 색은 흰색, 작은 그림·장거리 바퀴 조각도 그 지역 것·흰색
 ## v11 U94 (C50 새 규칙: 의뢰 동안 내 트럭 돈은 쌓였다가 성공 때 한 번에, 끄기·포기 = 전부 못 받음):
-##   ② 전화 글 "2시간 · 수익 ×2 · 다 채우면 약 $N를 한 번에\n게임을 끄거나 포기하면 전부 못 받아요" (offer est_total)
+##   ② 전화 글 "2시간 · 수익 ×2\n다 채우면 약 $N를 한 번에 받아요\n게임을 끄거나 포기하면 전부 못 받아요" (offer est_total)
 ##   ③ 의뢰 줄 "해안도로 의뢰 · 쌓인 돈 $N · h:mm:ss 남음" (bonus_so_far) + 오른쪽 [포기] (캔버스 안·안 겹침, 운전 화면에서만)
 ##   ④⑤ 경고 글 "의뢰가 실패해 쌓인 돈 $N 전부를 못 받아요. 계속할까요?", 실패 알림 "장거리 의뢰 실패: 쌓인 돈 $N 전부를 못 받았어요"
 ##   ⑥ 의뢰 중 배송 "+돈" 대신 "쌓임 +N" (payout_log [3]), 완료 = 운전 화면 가운데 큰 글 "장거리 의뢰 완료!" + 아래 줄 "+$N" (알림 줄 아님)
@@ -185,7 +185,7 @@ func _call() -> void:
 	var o: Dictionary = LongJob.offer(s, b)   # U26 울리는 의뢰 (C17 ①)
 	var title := "장거리 의뢰: %s" % Fmt.job_name(String(o.get("id", "")))
 	_check(o.has("id") and o.has("hours") and o.has("mult") and o.has("est_total") and int(o["est_total"]) > 0 and Feel.SIDE_LONG_JOBS.has(o["id"]), "울리는 의뢰 offer %s" % [o])
-	var text := "%s · 수익 ×%s · 다 채우면 약 %s를 한 번에\n게임을 끄거나 포기하면 전부 못 받아요" % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)),
+	var text := "%s · 수익 ×%s\n다 채우면 약 %s를 한 번에 받아요\n게임을 끄거나 포기하면 전부 못 받아요" % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)),
 			Fmt.money(int(o.get("est_total", 0)))]
 	var note := "%s 안에 받아야 해요" % Fmt.duration(LongJob.ring_left(s, b))
 	_check(a.visible and a.reason == "call" and a._title.text == title and a._text.text == text and a._note.text == note and a._note.visible

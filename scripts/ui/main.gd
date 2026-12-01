@@ -1284,7 +1284,7 @@ func _on_rush_accept() -> void:
 
 ## U25 장거리 의뢰 전화 창, 남은 벨 시간은 매 프레임 _refresh_ask. 작은 창이면 큰 화면으로.
 ## U26 울리는 의뢰 (LongJob.offer): 제목 = 지역 이름, 작은 그림 = 그 지역 옆 화면 한 장면 (SideView.thumb),
-## U94 "3시간 · 수익 ×2 · 다 채우면 약 $N를 한 번에" (est_total) + "게임을 끄거나 포기하면 전부 못 받아요"
+## U94 "3시간 · 수익 ×2" / "다 채우면 약 $N를 한 번에 받아요" (est_total) / "게임을 끄거나 포기하면 전부 못 받아요" (세 줄)
 func _open_long_call() -> void:
 	var o: Dictionary = LongJob.offer(state, balance)   # 울리는 동안은 늘 있음 (C17 ①)
 	var id := String(o.get("id", ""))
