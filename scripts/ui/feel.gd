@@ -122,7 +122,8 @@ const ROAD_MAPS := {
 		"sky": Color(0.50, 0.72, 0.92), "far_shape": "peaks", "far": [Color(0.36, 0.56, 0.44), 26.0, 3],
 		## U14b [초안] lap = 1배로 한 바퀴 달리는 동안 흐르는 땅 길이 (구간 길이 = lap ÷ (서는 곳 + 1), Road.leg_length). 시골 105 = 서는 곳 20곳이면 구간 5
 		## (지평선까지 13.9라 다음·다다음 집이 미리 보임). 주택가·고속도로는 1배 땅 빠르기가 시골과 같게 (한 바퀴 달리는 초가 0.4배·5배)
-		"lap": 105.0,
+		## v11 U92 C46 한 바퀴 3배 (길·서는 곳 × 3): 시골 105 → 315, 주택가·도시 42 → 126 (구간 길이·땅 빠르기는 그대로, 한 바퀴에 시골 세 마을이 다 지나감). 장거리는 그대로
+		"lap": 315.0,
 		"grass": [Color(0.47, 0.60, 0.25), Color(0.42, 0.555, 0.215)], "guardrail": false, "stop": "house",   # U14: 줄무늬 차이를 견본 영상 오른쪽만큼 (약 0.05)
 		"road": [Color(0.44, 0.38, 0.45), Color(0.41, 0.35, 0.42)], "rumble": [Color(0.95, 0.93, 0.88), Color(0.95, 0.93, 0.88)],
 		"house": [Color(0.90, 0.82, 0.66), Color(0.86, 0.64, 0.52)], "roof": Color(0.80, 0.38, 0.22),
@@ -150,7 +151,7 @@ const ROAD_MAPS := {
 			"wall": ["res://art/style/wall_stone.png"], "bush": ["res://art/style/bush_flower.png"] },
 	},
 	"city": {   # 주택가: 집이 촘촘
-		"sky": Color(0.62, 0.74, 0.88), "far_shape": "blocks", "far": [Color(0.52, 0.56, 0.64), 14.0, 9], "lap": 42.0,
+		"sky": Color(0.62, 0.74, 0.88), "far_shape": "blocks", "far": [Color(0.52, 0.56, 0.64), 14.0, 9], "lap": 126.0,   # v11 U92 × 3
 		"grass": [Color(0.62, 0.62, 0.60), Color(0.57, 0.57, 0.55)], "guardrail": false, "stop": "house",
 		"house": [Color(0.92, 0.86, 0.72), Color(0.70, 0.80, 0.88), Color(0.88, 0.70, 0.62), Color(0.80, 0.84, 0.70)],
 		"roof": Color(0.40, 0.30, 0.34), "tree": [Color(0.26, 0.48, 0.28)],
@@ -414,6 +415,20 @@ const SPARE_RISE := 34.0
 const SPARE_DURATION := 2.2
 const COLOR_SPARE := Color(1.0, 0.80, 0.15)
 const BOOST_FONT_SIZE := 15       ## 오버부스트가 걸린 바퀴를 출발할 때 "오버부스트!" 글자
+## v11 U93 오버부스트 주사위 (C49 구간마다 굴림): 보이는 트럭의 구간이 바뀌면 (시골 = 한 바퀴 3구간, 주택가·도시 = 바퀴마다) 트럭 오른쪽 위에서
+## 주사위가 DICE_ROLL_SECONDS 구르다 (벽시계 초) 떨어짐. 걸림 = 6 (불꽃 색 몸) + 그때 지금 오버부스트 연출 (불꽃·"오버부스트!"·배수 반짝임) 시작,
+## 안 걸림 = 1~5 그대로 흐려짐 (조용히). 오버부스트 줄이 없으면 (Trip.overboost_chance 0) 안 굴림. 움직임 줄이기면 구르지 않고 바로 떨어진 면
+const DICE_ROLL_SECONDS := 0.7       ## [초안] 구르는 초 (그동안 불꽃·배수 반짝임은 안 보임 = 결과를 먼저 안 알림)
+const DICE_HOLD_SECONDS := 0.8       ## [초안] 떨어진 면을 또렷이 보이는 초
+const DICE_FADE_SECONDS := 0.4       ## [초안] 그 뒤 흐려지는 초
+const DICE_FACE_SECONDS := 0.07      ## [초안] 구르는 동안 면이 바뀌는 간격
+const DICE_FACES := [3, 6, 2, 5, 1, 4]   ## 구르는 동안 면 차례 (같은 면이 이어지지 않게)
+const DICE_PX := 9                   ## [초안] 주사위 한 변 (캔버스 칸, 테두리 포함. 모서리 한 칸은 비움)
+const DICE_HOP := 6.0                ## [초안] 구르는 동안 튀는 높이 (캔버스 칸, 두 번 튀며 줄어듦)
+const DICE_OFFSET := Vector2(3, -6)  ## [초안] 트럭 몸 오른쪽 위 끝 → 주사위 왼쪽 아래 (캔버스 칸)
+const COLOR_DICE := Color("f4f1e8")
+const COLOR_DICE_EDGE := Color("2b2b33")
+const COLOR_DICE_HIT := Color("ff9a3a")   ## 걸린 면 몸 (불꽃 색, 불투명)
 const BOOST_RISE := 30.0
 const BOOST_DURATION_TEXT := 1.6
 
@@ -825,7 +840,9 @@ const SIDE_GAP_PIECES := 1          ## 사이 구간 조각 수 (gap_row_1~SIDE_
 ## v11 U89 터널 (A14 조각 art/style/side/tunnel_*, U89 덧 A14b 둥근 아치 입구 → A14c 풀 언덕 + 아치로 바꿔 끼움: manifest y·h·"portal") [초안]:
 ## 터널 = 사이 구간을 SIDE_TUNNEL_PIECES조각 (입구 tunnel_in → 산 앞면 tunnel_face × (조각 수 − 2) → 출구 tunnel_out)으로 늘린 것. 사이 구간이라 문·물류센터·서는 곳이 안 놓임.
 ## 바깥에서는 입구 구멍 → 기둥 뒤로 사라짐, 트럭 앞이 기둥에 닿으면 어두워지고 가장 진할 때 화면 전체가 터널 안 그림 (tunnel_inside·tunnel_road·tunnel_front)으로 바뀜.
-## 출구 조각에 닿으면 다시 어두워지며 바깥 그림 (출구 기둥 뒤에서 나옴)
+## 출구 조각에 닿으면 다시 어두워지며 바깥 그림 (출구 기둥 뒤에서 나옴).
+## U89 덧 4 (A14f 나+): 입구 조각이 화면에 다 들어오면 그림 땅 (카메라)이 멈추고 트럭만 구멍으로, 안 장면은 SIDE_TUNNEL_INSIDE_SECONDS초 뒤 나옴 (어두울 때 땅을 출구로 건너뜀),
+## 출구 조각이 서 있는 화면에서 트럭이 나와 평소 자리에 오면 카메라가 다시 따라감 (SideView.view_travel). 산 앞면 (가운데 조각)은 안 그림
 ## 놓는 곳 (U89 덧 3 사용자: 시골·장거리에만, 도시·주택가 0): SIDE_TUNNEL_ROUTES 노선 이음 중 사이 구간 그림이 없는 노선 (장거리 hgap = 도형이던 곳)은 이음마다,
 ## 시골은 SIDE_TUNNEL_EVERY번째 이음마다 (SIDE_TUNNEL_AT번째). 노선이 바뀌는 이음은 한쪽이 SIDE_TUNNEL_ROUTES면 늘 (그림은 그쪽 것: 시골 → 주택가 출구도 시골 언덕·둘레).
 ## 터널 그림 (tunnel_in·tunnel_out)이 없으면 터널 없음 (예전 사이 구간 그대로)
@@ -834,11 +851,14 @@ const SIDE_TUNNEL := { "in": "tunnel_in", "inside": "tunnel_inside", "out": "tun
 	"rim_in": "tunnel_in_%s", "rim_out": "tunnel_out_%s" }   ## 조각 이름 (집 줄·길·앞 층, 둘레는 %s = SIDE_TUNNEL_RIM 값)
 const SIDE_TUNNEL_THEME := { "desert": "desert", "snow": "snow" }   ## U89 덧 A14c 노선 → 언덕 그림 tunnel_<값>_in·_in_front·_face·_out·_out_front (모래·눈 언덕, 자리 숫자 같음. 없으면 풀 언덕)
 const SIDE_TUNNEL_ROUTES := ["town", "long", "coast", "desert", "snow"]   ## U89 덧 3 터널을 놓는 노선 (주택가 city·도시 downtown은 안 놓음: "도시에는 터널이 거의 없으니까")
-const SIDE_TUNNEL_RIM := { "town": "rural", "long": "rural", "coast": "rural", "desert": "", "snow": "" }   ## 노선 → 입구·출구 둘레 tunnel_in_<둘레>·tunnel_out_<둘레> ("" = 둘레 없음: 사막·설산 둘레 그림이 아직 없음)
+const SIDE_TUNNEL_RIM := { "town": "", "long": "", "coast": "", "desert": "", "snow": "" }   ## 노선 → 입구·출구 둘레 tunnel_in_<둘레>·tunnel_out_<둘레> ("" = 둘레 없음). U89 덧 4 A14f (나+): 산 자락이 입구·출구 조각 안에 다 있어 둘레 안 씀
 ## manifest "portal"이 없을 때 입구·출구 자리 (조각 안 x, A14b): wall = 머리벽이 시작 (입구)·끝나는 (출구) 칸 (앞 층 노선 그림은 그 안쪽을 잘라 냄),
 ## hole = 아치 구멍 [왼쪽, 오른쪽) → 입구 기둥 = hole 오른쪽 ~ 조각 끝, 출구 기둥 = 조각 처음 ~ hole 왼쪽 (트럭·러닝하는 사람이 그 뒤로 사라짐)
-const SIDE_TUNNEL_PORTAL := { "in": { "wall": 306, "hole": [330, 442] }, "out": { "wall": 174, "hole": [37, 149] } }
-const SIDE_TUNNEL_PIECES := 3       ## [초안] 터널 사이 구간 조각 수 (3 = 입구·산 앞면·출구: 안 그림 518칸 = 1배 약 17초, 흐름 3배 약 6초)
+const SIDE_TUNNEL_PORTAL := { "in": { "wall": 296, "hole": [305, 425] }, "out": { "wall": 185, "hole": [55, 175] } }   # U89 덧 4 A14f 숫자
+const SIDE_TUNNEL_PIECES := 3       ## [초안] 터널 사이 구간 조각 수 (입구 + 안 + 출구). U89 덧 4: 안 장면 길이는 땅이 아니라 SIDE_TUNNEL_INSIDE_SECONDS (빠르면 출구 앞에서 땅을 붙잡음)
+const SIDE_TUNNEL_INSIDE_SECONDS := 12.0   ## [초안] U89 덧 4 덧붙임: 터널 안 장면 진짜 초 (흐름 배수와 상관없이). 다 되면 땅이 출구 앞이 아니어도 나오고, 가장 어두울 때 땅을 출구로 건너뜀
+const SIDE_TUNNEL_HOLD_MAX := 760.0      ## [초안] U89 덧 4: 안 장면 동안 트럭 앞을 출구 조각 앞에 붙잡아 둘 땅 칸 한도 (흐름 3배 + 구간 맞춤 땅 103칸/초 × 12.6초 − 안 그림 땅 560칸 ≈ 740). 넘으면 놓음 (확인 도우미가 진행을 크게 옮길 때 갇히지 않게)
+const SIDE_TUNNEL_STOP_EASE := 48.0       ## [초안] U89 덧 4: 입구 조각이 화면에 다 들어오면 그림 땅 (카메라)이 이 칸 앞에서부터 부드럽게 멈추고 (트럭만 구멍으로), 출구에서는 트럭이 평소 자리 이 칸 앞에 오면 다시 따라감
 const SIDE_TUNNEL_EVERY := 3        ## [초안] 그 밖 노선은 마을 이음 이 번에 한 번 (시골이면 한 바퀴에 한 번)
 const SIDE_TUNNEL_AT := 1           ## [초안] 그 묶음에서 몇 번째 이음 (0부터. 시골 1 = 읍내 → 어촌, 바다로 넘어가는 빈 하늘 구간)
 const SIDE_TUNNEL_DIM := 0.7        ## [초안] U89 덧 2: 0.45 → 0.7. 트럭 앞이 입구·출구 기둥에 닿을 때 옆 화면이 어두워지는 가장 진한 정도 (0~1, 완전 검정 아님)

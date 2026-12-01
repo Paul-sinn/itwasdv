@@ -160,6 +160,12 @@ var _no_tunnel := {}   ## U89 덧 바퀴 끝 물류센터·주유소를 맞출 �
 var tunnels_shown: Array = []  ## v11 U89 이번 그림의 터널 덧그림 [층, 조각 번호 k, 그림 이름, Rect2] (확인)
 var dims_shown: Array = []     ## v11 U89 어두워짐 [들어감(true)·나옴(false), 시작한 옆 화면 시계 _t] (확인, 차례로)
 var _in_tunnel := false        ## U89 지난 프레임 트럭 앞이 터널 안 (입구 기둥 ~ 출구 기둥)
+var _tc_k0 := -1               ## U89 덧 4 지금 안에 있는 터널 첫 조각 (−1 = 없음)
+var _tc_in := -100.0           ## 그 터널 안 장면이 시작된 때 (_t, 들어가는 어두워짐이 가장 진할 때)
+var _tc_out := -1              ## 안 장면 시간이 다 돼 나온 터널 첫 조각 (땅은 아직 안이어도 in_tunnel 거짓)
+var _tc_skip := false          ## 나오는 어두워짐이 가장 진할 때 땅을 출구로 건너뛸 것
+var _hold_debt := 0.0          ## U89 덧 4 이번 터널 안 장면 동안 출구 앞에 붙잡아 못 간 땅 칸 (안 그림은 이만큼 더 흐름)
+var skips_shown: Array = []    ## U89 덧 4 건너뛴 땅 [때, 칸] (확인)
 var _tunnel_known := false
 var _dim_at := -100.0          ## U89 어두워짐이 시작한 옆 화면 시계
 ## v11 U79 얇은 길 시험판 (실행 인자 Feel.SIDE_THIN_ARG, 시골·주택가 조각만). 확인은 직접 켬
@@ -450,6 +456,10 @@ func cut() -> void:
 	plan = []
 	_tunnel_known = false   # v11 U89 그 자리에서 다시 그리면 터널 안이어도 안 어두워짐
 	_dim_at = -100.0   # U89 덧 하던 어두워짐도 끝 (안·바깥 그림을 그 자리 것으로 바로)
+	_tc_k0 = -1   # U89 덧 4 안 장면 시계·나온 터널·건너뛰기도 처음부터
+	_tc_out = -1
+	_tc_skip = false
+	_hold_debt = 0.0
 	runners.clear()   # v11 U90 다른 트럭·동네 = 다른 인도
 	passer = {}   # v11 U81 다른 트럭 = 다른 길 (지나가던 차는 그 땅과 같이 툭 옮겨지므로 지움)
 
@@ -577,7 +587,7 @@ func _place_depot(g: float, x: float, x0: float, stretch: float, gas := false) -
 ## (3조각 터널은 짧은 시골 바퀴 (약 7조각) 끝 물류센터를 ±12% 안에 못 맞추게 막음. 노선이 바뀌는 터널은 물류센터 뒤라 안 건드림)
 func _drop_tunnels(k0: int, lim: int) -> bool:
 	var did := false
-	for k in range(k0 - 3, k0 + 4):
+	for k in range(k0 - Feel.SIDE_TUNNEL_PIECES, k0 + 4):   # U89 덧 4 바퀴 끝 둘레 = 터널 조각 수만큼 (조각 수를 바꿔도)
 		var s := section(k)
 		if s[1] and s[7] and s[9].y >= 0 and k - s[2] >= lim:
 			_no_tunnel[s[9]] = true
@@ -758,6 +768,7 @@ func _process(delta: float) -> void:
 		if _refit or fuel_next != _gas:
 			_refit = false
 			_replace_depot(fuel_next)
+	_hold_tunnel(real)   # U89 덧 4
 	_last_travel = travel
 	var rest := 0.0 if _parcels().is_empty() else Feel.SIDE_PARCEL_REST   # U59 닿은 뒤 놓인 그림을 잠깐
 	_tosses = _tosses.filter(func(k): return _t - k[0] < k[3] + rest)
@@ -1048,6 +1059,15 @@ func _piece_w(layer: Array) -> float:
 
 
 func _draw() -> void:
+	var real_travel := travel   # U89 덧 4 그리는 동안만 카메라 자리 (그림 기록·흐른 칸이 다 그 자리)
+	var vt := view_travel()
+	var shift := roundf((travel - vt) * _layer("row")[1])
+	travel = vt
+	_draw_all(shift)
+	travel = real_travel
+
+
+func _draw_all(shift: float) -> void:
 	drawn.clear()
 	layers_shown.clear()
 	pieces_shown.clear()
@@ -1102,8 +1122,10 @@ func _draw() -> void:
 		if layer[0] == "road":
 			if inside:
 				_draw_inside(["inside", "road"])   # 지나가는 차·트럭은 그 위에
-			_draw_passer()
+			else:
+				_draw_passer()   # U89 덧 4 터널 안 장면에서는 지나가는 차를 안 그림 (지시서: 들러리)
 			var r := _truck_at()
+			r.position.x += shift   # U89 덧 4 카메라가 터널 입구·출구에 멈춘 동안 트럭만 달림 (기둥 뒤로 사라지고 나옴)
 			_shadow(r, road["wheel_y_own"])   # v11 U78 땅에 붙게
 			_draw_behind(r)
 			_draw_truck(r)
@@ -1690,7 +1712,7 @@ func in_tunnel() -> bool:
 	var w := _piece_w(row)
 	var nose := floorf(travel * row[1]) + truck_rect().end.x
 	var tn := tunnel_at(floori(nose / w))
-	return not tn.is_empty() and nose >= tn[6] and nose < (tn[0] + tn[1] - 1) * w
+	return not tn.is_empty() and tn[0] != _tc_out and nose >= tn[6] and nose < (tn[0] + tn[1] - 1) * w
 
 
 ## U89 덧 지금 화면이 터널 안 그림인가: in_tunnel이 바뀌면 어두워짐이 가장 진할 때 (반쯤) 바꿔 보임. 움직임 줄이기면 어두워짐이 없어 바로
@@ -1700,13 +1722,110 @@ func inside_look() -> bool:
 
 
 ## U89 들어가거나 나오는 순간 어두워짐 시작 (움직임 줄이기면 없음. 처음 프레임·cut 뒤 첫 프레임은 그 자리 그대로)
+## U89 덧 4: 들어간 뒤 안 장면이 SIDE_TUNNEL_INSIDE_SECONDS를 채우면 땅이 아직 안이어도 나오는 어두워짐을 시작하고, 가장 진할 때 땅을 출구로 건너뜀 (_skip_to_exit)
 func _watch_tunnel() -> void:
+	var reduce: bool = Prefs.get_value("ui/reduce_motion")
+	var half := 0.0 if reduce else Feel.SIDE_TUNNEL_DIM_SECONDS / 2.0
+	if _in_tunnel and _tc_k0 >= 0 and _t >= _tc_in + Feel.SIDE_TUNNEL_INSIDE_SECONDS - half:
+		_tc_out = _tc_k0
+		_tc_skip = true
+	if _tc_out >= 0 and not _tc_skip:   # 나온 터널 조각들을 다 지나면 (또는 땅이 입구 기둥 앞으로 옮겨지면) 다시 들어갈 수 있게
+		var row0 := _layer("row")
+		var nose0 := floorf(travel * row0[1]) + truck_rect().end.x
+		var tn0 := tunnel_at(floori(nose0 / _piece_w(row0)))
+		if tn0.is_empty() or tn0[0] != _tc_out or nose0 < tn0[6]:
+			_tc_out = -1
 	var inside := in_tunnel()
-	if _tunnel_known and inside != _in_tunnel and not Prefs.get_value("ui/reduce_motion"):
+	if _tunnel_known and inside != _in_tunnel and not reduce:
 		_dim_at = _t
 		dims_shown.append([inside, _t])
+	if inside and not _in_tunnel:   # 들어감 (처음 프레임·cut 뒤 안이면 그때부터 셈)
+		_hold_debt = 0.0
+		var row := _layer("row")
+		_tc_k0 = tunnel_at(floori((floorf(travel * row[1]) + truck_rect().end.x) / _piece_w(row)))[0]
+		_tc_in = _t + (half if _tunnel_known else 0.0)
+	elif not inside:
+		_tc_k0 = -1
+	if _tc_skip and _t >= _dim_at + half:
+		_tc_skip = false
+		_skip_to_exit()
 	_in_tunnel = inside
 	_tunnel_known = true
+
+
+## U89 덧 4 안 장면 동안 (들어간 뒤 ~ 나오는 어두워짐 전) 트럭 앞을 출구 조각 처음 1칸 앞에 붙잡아 둠 → 빠를 때도 안 장면이 SIDE_TUNNEL_INSIDE_SECONDS를 채움.
+## 붙잡은 땅 (_hold_debt)이 SIDE_TUNNEL_HOLD_MAX를 넘거나, 한 프레임에 진짜 초보다 훨씬 많이 가면 (확인 도우미가 진행을 크게 옮김·게임 시간이 멈춘 확인) 놓음.
+## 못 간 땅은 붙잡는 동안 지금 자리에서 다시 계획 (_coasted)해 물류센터 맞춤 (aim·_refit)이 메움
+func _hold_tunnel(real: float) -> void:
+	if _tc_k0 < 0 or not _in_tunnel or _tc_skip or _hold_debt > Feel.SIDE_TUNNEL_HOLD_MAX:
+		return
+	var row := _layer("row")
+	var v: float = row[1]
+	var tn := tunnel_at(_tc_k0)
+	if tn.is_empty():
+		return
+	var lim: float = ((tn[0] + tn[1] - 1) * _piece_w(row) - 1.0 - truck_rect().end.x) / v
+	if travel > lim:
+		var over := (travel - lim) * v
+		if over > Feel.ROAD_FLOW_CAP * Feel.SIDE_PASS_PX * 2.0 * real + 1.0:   # 달려서는 못 갈 만큼 = 옮긴 땅 → 이 터널은 안 붙잡음
+			_hold_debt = Feel.SIDE_TUNNEL_HOLD_MAX + 1.0
+			return
+		_hold_debt += over
+		travel = lim
+		_coasted = true
+
+
+## U89 덧 4 땅을 나온 터널 (_tc_out) 출구 조각의 구멍 왼쪽에 트럭 앞이 오게 앞으로 건너뜀 (화면은 가장 어두울 때라 안 보임). 정차·물류센터는
+## 지금 자리에서 다시 계획 (_coasted → _plan_from, 물류센터까지 못 맞추면 _refit → 화면 밖 앞 물류센터를 다시 놓음). 이미 지났으면 그대로
+func _skip_to_exit() -> void:
+	if _tc_out < 0:
+		return
+	var row := _layer("row")
+	var v: float = row[1]
+	var w := _piece_w(row)
+	var tn := tunnel_at(_tc_out)
+	if tn.is_empty():
+		return
+	var want: float = (tn[0] + tn[1] - 1) * w + float(portal("out")["hole"][0]) - truck_rect().end.x   # 출구 조각에서 트럭 앞 = 구멍 왼쪽 (기둥 뒤)
+	var d := want - floorf(travel * v)
+	if d <= 0.0:
+		return
+	travel += d / v
+	_last_travel += d / v
+	_coasted = true
+	skips_shown.append([_t, d])
+
+
+## U89 덧 4 그릴 때 땅 자리 (카메라): 터널 입구 조각이 화면에 다 들어오면 (조각 왼쪽 = 화면 왼쪽) 멈추고 트럭만 구멍으로 달려 들어감,
+## 출구에서는 출구 조각이 다 보이는 자리에 서 있다가 구멍에서 나온 트럭이 평소 자리에 오면 다시 따라감. 둘 다 SIDE_TUNNEL_STOP_EASE칸에 걸쳐 부드럽게.
+## 터널 안 그림이면·터널이 없으면 travel 그대로 (땅 계산·정차·물류센터는 늘 travel)
+func view_travel() -> float:
+	if inside_look():
+		return travel
+	var row := _layer("row")
+	var v: float = row[1]
+	var w := _piece_w(row)
+	var x := travel * v
+	var e := Feel.SIDE_TUNNEL_STOP_EASE
+	var k := floori(x / w)
+	for kk: int in [k, k + 1]:
+		var tn := tunnel_at(kk)
+		if tn.is_empty():
+			continue
+		var x0: float = tn[0] * w
+		var x1: float = (tn[0] + tn[1] - 1) * w
+		var c := x
+		if x < (x0 + x1) / 2.0:   # 입구 쪽: x0 − e까지 그대로 → x0 + e에서 x0에 멈춤
+			c = x if x <= x0 - e else (x0 if x >= x0 + e else x - (x - x0 + e) * (x - x0 + e) / (4.0 * e))
+		else:   # 출구 쪽: x1 − e까지 x1에 서 있음 → x1 + e부터 그대로
+			c = x1 if x <= x1 - e else (x if x >= x1 + e else x1 + (x - x1 + e) * (x - x1 + e) / (4.0 * e))
+		return c / v
+	return travel
+
+
+## U89 덧 4 트럭을 그리는 x 밀림 (캔버스 칸) = 땅 − 그림 땅 (카메라가 멈춘 동안 트럭이 앞으로 감)
+func truck_shift() -> float:
+	return roundf((travel - view_travel()) * _layer("row")[1])
 
 
 ## U89 지금 옆 화면을 덮는 어두운 정도 (0 = 없음): SIDE_TUNNEL_DIM_SECONDS 동안 0 → SIDE_TUNNEL_DIM → 0
@@ -1745,7 +1864,7 @@ func _draw_tunnel(part: String, layer: Array) -> void:
 		if not s[1] or not s[7]:
 			continue
 		var end := "in" if s[2] == 0 else ("out" if s[2] == s[6] - 1 else "")
-		if part == "road" and end == "":   # U89 덧 가운데 조각 길은 산 앞면 (A14c 언덕) 밑이라 노선 길 그대로
+		if end == "":   # U89 덧 4 가운데 조각 (산 앞면)은 안 그림: 카메라가 입구·출구에 멈춰 안 보이고, 그 사이는 안 그림이 덮음
 			continue
 		var img := ""
 		if part == "row":
@@ -1767,7 +1886,7 @@ func _draw_tunnel(part: String, layer: Array) -> void:
 func _draw_inside(parts: Array) -> void:
 	var row := _layer("row")
 	var w := _piece_w(row)
-	var off := floorf(travel * row[1])
+	var off := floorf(travel * row[1] + _hold_debt)   # U89 덧 4 땅을 출구 앞에 붙잡아도 안 그림 (등·비상구 표지)은 달리던 만큼 흐름
 	for part: String in parts:
 		var img: String = Feel.SIDE_TUNNEL[part]
 		var t := tex(img)

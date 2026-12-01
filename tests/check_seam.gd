@@ -178,6 +178,7 @@ func _no_jump() -> void:
 		var load_moves := 0.0
 		var phase_was := ""
 		var steps := []
+		var was_inside := false
 		for i in roundi(lap / 0.1) + roundi((Feel.SIDE_GAS_SECONDS + Feel.SIDE_GAS_MOVE + 1.0) / 0.1):
 			c += 0.1
 			if c >= lap - 0.01 and phase_was != "wrap":   # 바퀴 끝 → 다음 바퀴 처음 (주유·짐 싣기)
@@ -192,7 +193,11 @@ func _no_jump() -> void:
 				c = 0.02
 			tk.lap_clock = c
 			await _frames(1)
-			var d := absf(side.travel - t_prev)
+			# U89 덧 4 터널 안 그림이 화면을 덮은 프레임 (그 사이 땅·먼 층은 안 보임). 이 확인은 게임 시간을 멈추고 바퀴 시계만 옮겨서 옆 화면 시계 (_t)가 안 가
+			# 어두워짐·안 장면이 안 시작함 → 트럭 앞이 터널 기둥 사이 (in_tunnel)인 동안도 덮인 것으로 (진짜 게임에서는 그동안 어두워짐·안 그림. 카메라가 입구 → 출구로 바뀌는 곳)
+			var covered: bool = side.inside_look() or side.in_tunnel() or was_inside
+			was_inside = side.inside_look() or side.in_tunnel()
+			var d := 0.0 if covered else absf(side.travel - t_prev)
 			biggest = maxf(biggest, d)
 			if Trip.phase(b, s, 0) == "load":
 				load_moves += d
@@ -200,7 +205,7 @@ func _no_jump() -> void:
 				bad.append("%d장 %.1f초 (%s): 땅 %.1f → %.1f" % [stage + 1, c, Trip.phase(b, s, 0), t_prev, side.travel])
 			var fnow := _fades(side)
 			for k: String in fnow:   # 앞·뒤 그림이 다른 (보이게 바뀌는) 층만
-				if f_prev.has(k) and f_prev[k][0] == fnow[k][0] and f_prev[k][2] and fnow[k][2] and absf(fnow[k][1] - f_prev[k][1]) > FADE_JUMP:
+				if not covered and f_prev.has(k) and f_prev[k][0] == fnow[k][0] and f_prev[k][2] and fnow[k][2] and absf(fnow[k][1] - f_prev[k][1]) > FADE_JUMP:
 					bad.append("%d장 %.1f초 먼 층 %s 비율 %.2f → %.2f" % [stage + 1, c, k, f_prev[k][1], fnow[k][1]])
 			t_prev = side.travel
 			f_prev = fnow

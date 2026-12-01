@@ -32,6 +32,7 @@ signal rush_accept_pressed   ## 급송 전화 아이콘
 signal letter_pressed        ## 편지봉투 아이콘
 signal call_pressed          ## 전화 아이콘 (급송 벨이 없을 때): 전화번호부 (+ 주간 예고 전화면 요일 창). v10c U2
 signal box_pressed           ## v11 U27 택배 보관함 아이콘
+signal give_up_pressed       ## v11 U94 장거리 의뢰 줄 옆 [포기]
 
 ## 대형·VIP "+금액" 앞 글자 번역 키와 색 (배송 이벤트의 kind. "normal"은 글자 없음)
 const PAY_KEYS := { "large": "TOWN_PAY_LARGE", "vip": "TOWN_PAY_VIP" }
@@ -472,6 +473,15 @@ var text_scale := 1.0         ## 글자 배수
 var payouts_shown := 0       ## 지금까지 띄운 "+금액" 수 (확인용. 안 보이는 트럭·화면 것도 셈)
 var spares_shown := 0        ## 지금까지 띄운 "스페어 엔진 +1" 수 (확인용)
 var boosts_shown := 0        ## 지금까지 띄운 "오버부스트!" 수 (확인용)
+var dice_shown: Array = []   ## v11 U93 굴린 주사위 [트럭, 걸림, 구간, 보였나] (확인용)
+var dice_texts := 0          ## U93 주사위가 떨어질 때 띄운 "오버부스트!" 수 (확인용)
+var _dice: Dice              ## U93 주사위 그림 (작은 창·운전 화면, 보이는 트럭 오른쪽 위)
+var _dice_ms := -1           ## 굴리기 시작한 벽시계 (Time.get_ticks_msec), −1 = 없음
+var _dice_which := 0
+var _dice_hit := false
+var _dice_rest := 1          ## 안 걸렸을 때 떨어질 면 (1~5, 그림만)
+var _dice_landed := false
+var _dice_text := false      ## 걸린 구간 "오버부스트!" 글을 떨어질 때 띄울 것 (show_boost가 구르는 중에 옴)
 var tips_shown: Array[String] = []   ## 지금까지 띄운 "팁! +금액" 글자 (확인용)
 var payout_log: Array = []   ## 지금까지 받은 "+금액"마다 [트럭 번호, 금액, 그 안의 기름값] (확인용. v11 C4: 금액 − 기름값 = 예전 식 내 돈)
 var fuel_shown: Array[String] = []   ## v11 U11: 지금까지 띄운 주유 글자 ("-N원" / "외상 N원") (확인용)
@@ -495,7 +505,10 @@ var tier_label: Label         ## v11 U46 구간을 처음 넘은 뒤 그 트럭�
 var tiers_shown: Array[String] = []    ## U46 띄운 "+N 달성" (확인용)
 var tier_sub: Label           ## v11 U62 큰 글 아래 줄 (순위 보너스 "보너스 +$…". 다른 큰 글이거나 돈 0이면 빈 글 = 숨김)
 var ranks_shown: Array[String] = []    ## U62 띄운 순위 오름 ("N위 달성!" + 있으면 아래 줄 "보너스 +$…", 알림으로 간 것도) (확인용)
+var long_done_shown: Array[String] = []   ## v11 U94 장거리 의뢰 성공 (가운데 큰 글 + 아래 줄 "+$…", 알림으로 간 것도) (확인용)
 var _rank_pop := {}           ## U62 떠 있는 순위 오름 { rank, money } (떠 있는 동안 또 오르면 합침)
+var _long_pop := false        ## v11 U94 가운데 글이 "장거리 의뢰 완료!" (떠 있는 동안 순위 오름·추월 글은 그 뒤에)
+var _rank_pend := {}          ## U94 완료 글 뒤에 띄울 순위 오름 { rank, money } (그동안 또 오르면 합침)
 var passes_shown: Array[String] = []   ## v11 U48 띄운 "○○ 추월! N위" (같은 글 자리, 확인용)
 var _overtake := {}           ## U48 순위를 올린 순간 넘은 회사 (옆 화면이 생기면 넘김)
 var _pass_pend := ""          ## v11 U87 덧 2 띄울 "○○ 추월! N위" (운전 화면·작은 창에서, 순위 오름 글이 떠 있으면 그 글 뒤)
@@ -549,7 +562,8 @@ var _sign_label: Label    ## v11 U3 사이 구간 초록 표지판 위 다음 �
 var _banner: Label        ## v11 U4 표지판이 트럭을 지난 뒤 위쪽 가운데 다음 마을 이름 (글자 층, 작은 창에서도)
 var _banner_left := 0.0   ## 그 글자가 떠 있을 남은 진짜 초
 var _quest_label: Label   ## "다음 할 일: 배송 20건 3/20" (v11 U88 오른쪽 위 전화 아이콘 아래, 어두운 받침)
-var _long_label: Label    ## U25 "해안도로 의뢰 1:02:05 남음 · 보너스 +N원" (의뢰 중일 때. set_long_job. 왼쪽 위 보너스 줄 아래. U26 지역 이름)
+var _long_label: Label    ## U25 "해안도로 의뢰 1:02:05 남음 · 보너스 +N원" (의뢰 중일 때. set_long_job. 왼쪽 위 보너스 줄 아래. U26 지역 이름). U94 "해안도로 의뢰 · 쌓인 돈 $N · 1:02:05 남음"
+var give_up_button: Button   ## v11 U94 그 줄 오른쪽 [포기] (판 위 작은 버튼, 판이 접히면 숨김) → give_up_pressed
 var _rush_left: Label     ## "급송 N건 남음" (받은 급송이 남아 있을 때)
 var _rank_label: Label    ## "N위" (창업 뒤)
 var _notice: Label        ## 지금 떠 있는 알림 (하나만)
@@ -629,6 +643,15 @@ func _ready() -> void:
 	add_child(_quest_label)
 	_long_label = make_label(Feel.QUEST_FONT_SIZE, Feel.COLOR_LONG)
 	add_child(_long_label)
+	_dice = Dice.new()   # U93
+	_dice.visible = false
+	_dice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_dice)
+	give_up_button = Button.new()   # U94
+	give_up_button.focus_mode = Control.FOCUS_NONE
+	give_up_button.visible = false
+	give_up_button.pressed.connect(give_up_pressed.emit)
+	add_child(give_up_button)
 	_notice = make_label(Feel.NOTICE_FONT_SIZE, Feel.COLOR_NOTICE)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_notice.visible = false
@@ -745,6 +768,8 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 		_set_font(_speed_label, Feel.HUD_SPEED_FONT_SIZE)   # U53 덜 중요한 줄 한 단계 작게
 	_set_font(_fold_mult, Feel.HUD_FONT_SIZE)
 	fold_button.add_theme_font_size_override("font_size", maxi(1, roundi(Feel.HUD_FOLD_FONT_SIZE * text_scale)))
+	give_up_button.add_theme_font_size_override("font_size", maxi(1, roundi(Feel.HUD_FOLD_FONT_SIZE * text_scale)))   # U94 같은 작은 버튼
+	give_up_button.add_theme_color_override("font_color", Feel.COLOR_LONG)
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:   # U53 판 위 작은 버튼
 		var fb := StyleBoxFlat.new()
 		fb.bg_color = Feel.COLOR_HUD_FOLD if st == "normal" else Feel.COLOR_HUD_FOLD_HOVER
@@ -754,7 +779,9 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 		fb.content_margin_top = roundf(Feel.HUD_FOLD_PAD.y * text_scale)
 		fb.content_margin_bottom = fb.content_margin_top
 		fold_button.add_theme_stylebox_override(st, fb)
+		give_up_button.add_theme_stylebox_override(st, fb)
 	fold_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	give_up_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for l in [_level_label, _rush_left, _rank_label]:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	var plate := StyleBoxFlat.new()
@@ -870,6 +897,7 @@ func _apply_visibility() -> void:
 	_buff_label.visible = _buff_on and lines
 	_quest_label.visible = drive
 	_long_label.visible = _long_on and lines
+	give_up_button.visible = _long_label.visible and not is_folded()   # U94 접힌 판 (흐려지는 중 포함)에서는 못 누름
 	next_line.visible = false   # v11 U83 판에서 뺌 (사용자: "다음 강화 빼고 시간당 수익"). 줄 값(kind)은 안내가 "강화 가능"을 알려고 씀
 	_hook_top.visible = _hook_left > 0.0 and (small or drive)   # U40
 	mult_pop.visible = _power_left > 0.0 and not small   # U45 큰 화면 (운전·마을·가게)
@@ -1072,6 +1100,7 @@ func _process(delta: float) -> void:
 			_apply_visibility()
 	banner_step(delta / Engine.time_scale if Engine.time_scale > 0.0 else 0.0)
 	_fold_step()
+	_dice_step()
 	var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * Feel.MULT_SPARKLE_HZ) if _boosting and not Prefs.get_value("ui/reduce_motion") else 0.0
 	_speed_label.modulate = Color(Color.WHITE.lerp(Feel.COLOR_FLAME, k), _lines_alpha())
 
@@ -1117,7 +1146,7 @@ func _fold_step() -> void:
 	var snap: bool = view != "drive" or Prefs.get_value("ui/reduce_motion")
 	_fold_k = want if snap else move_toward(_fold_k, want, dt / Feel.HUD_FOLD_SECONDS)
 	_apply_visibility()
-	for c: CanvasItem in [_mult_label, _hourly_label, next_line, _fuel_label, _buff_label, _long_label]:
+	for c: CanvasItem in [_mult_label, _hourly_label, next_line, _fuel_label, _buff_label, _long_label, give_up_button]:
 		c.modulate.a = _lines_alpha()
 	_fold_mult.modulate.a = _fold_k
 
@@ -1358,14 +1387,17 @@ func _place_power() -> void:
 
 
 ## "장거리 배송 중 · N분 N초": count = 나가 있는 장거리 트럭 수 (0 = 숨김), seconds = 가장 빨리 돌아오는 트럭의 남은 초
-## U25 장거리 의뢰 줄: on = 의뢰 중, left = 남은 켜 둔 초, bonus = 지금까지 쌓인 배수 몫 (main.gd: LongJob 값), U26 place = 지역 이름 (Fmt.job_name)
+## U25 장거리 의뢰 줄: on = 의뢰 중, left = 남은 켜 둔 초, bonus = 지금까지 쌓인 돈 (main.gd: LongJob 값. v11 C50 = 평소 몫 + 덤), U26 place = 지역 이름 (Fmt.job_name).
+## U94 "지역 의뢰 · 쌓인 돈 $N · h:mm:ss 남음" + 오른쪽 [포기]
 func set_long_job(on: bool, left: float, bonus: int, place := "") -> void:
-	var text := tr("TOWN_LONG_JOB") % [place, Fmt.duration(left), Fmt.money(bonus)]
+	var text := tr("TOWN_LONG_JOB") % [place, Fmt.money(bonus), Fmt.duration(left)]
 	if on == _long_on and _long_label.text == text:
 		return
 	_long_on = on
 	_long_label.text = text
 	_long_label.reset_size()
+	give_up_button.text = tr("LONG_GIVE_UP")
+	_place_give_up()
 	_apply_visibility()
 
 
@@ -1431,7 +1463,7 @@ func _place_plate() -> void:
 		return
 	var row := Rect2(_hud.global_position, _hud.get_combined_minimum_size())   # 숨긴 글만큼 줄어든 첫 줄 (상자 크기는 안 줄어서)
 	var r := row
-	for c: Control in [_mult_label, _hourly_label, _speed_label, next_line, _fuel_label, _buff_label, _long_label]:
+	for c: Control in [_mult_label, _hourly_label, _speed_label, next_line, _fuel_label, _buff_label, _long_label, give_up_button]:
 		if c.visible:
 			r = r.merge(c.get_global_rect())
 	r.size = r.size.lerp(row.size, _fold_k)
@@ -1497,7 +1529,11 @@ func _on_overtook(name: String, rank: int) -> void:
 ## v11 U87 덧 2 추월 글은 같은 오름의 "N위 달성! 보너스 +$…"를 안 덮음 (main은 한 프레임에 알림 → 순위 순서라 같이 오면 덮었음):
 ## 순위 오름 글이 끝난 뒤, 가게·마을이면 운전 화면·작은 창으로 돌아온 뒤 (하나만, 마지막 것)
 func _show_pass() -> void:
-	if _pass_pend == "" or not (view == "small" or view == "drive") or (_tier_left > 0.0 and not _rank_pop.is_empty()):
+	if not _rank_pend.is_empty() and not (_long_pop and _tier_left > 0.0):   # U94 완료 글이 끝남 → 미룬 순위 오름 먼저
+		var r := _rank_pend
+		_rank_pend = {}
+		show_rank_up(r["rank"], r["money"])
+	if _pass_pend == "" or not (view == "small" or view == "drive") or (_tier_left > 0.0 and (not _rank_pop.is_empty() or _long_pop)):
 		return
 	_show_big(_pass_pend, Feel.COLOR_STAR)
 	passes_shown.append(_pass_pend)
@@ -1509,6 +1545,7 @@ func _show_big(text: String, c: Color) -> void:
 	tier_label.text = text
 	tier_sub.text = ""   # U62 아래 줄은 순위 보너스만
 	_rank_pop = {}
+	_long_pop = false
 	tier_label.add_theme_color_override("font_color", c)
 	_tier_at = Time.get_ticks_msec()
 	_tier_left = Feel.TIER_SECONDS
@@ -1519,6 +1556,9 @@ func _show_big(text: String, c: Color) -> void:
 ## v11 U62 이 장에서 처음 오른 순위 (main: rank_up 알림, 오른 칸마다). 작은 창·운전 화면이면 가운데 큰 글 "N위 달성!" (1위는 1위 색) +
 ## 아래 줄 "보너스 +$…" (돈 0이면 없음), 떠 있는 동안 또 오르면 가장 높은 순위·돈 합으로 다시 띄움. 가게·마을이면 오른쪽 위 알림 한 줄 (돈이면 알림 끄기여도)
 func show_rank_up(rank: int, money: int) -> void:
+	if (view == "small" or view == "drive") and _long_pop and _tier_left > 0.0:   # U94 장거리 완료 글 뒤에
+		_rank_pend = { "rank": mini(rank, _rank_pend.get("rank", rank)), "money": money + _rank_pend.get("money", 0) }
+		return
 	if view == "small" or view == "drive":
 		if _tier_left > 0.0 and not _rank_pop.is_empty():
 			rank = mini(rank, _rank_pop["rank"])
@@ -1533,6 +1573,26 @@ func show_rank_up(rank: int, money: int) -> void:
 	else:
 		notify(func(): return tr("RANK_UP") % rank + (" " + tr("RANK_UP_BONUS") % Fmt.money(money) if money > 0 else ""), money > 0)
 	ranks_shown.append(tr("RANK_UP") % rank + ("\n" + tr("RANK_UP_BONUS") % Fmt.money(money) if money > 0 else ""))
+
+
+## v11 U94 장거리 의뢰 성공 (main: long_done, pay = 세금 뗀 받은 돈): 쌓인 돈이 한 번에 들어옴. 작은 창·운전 화면이면 가운데 큰 글 "장거리 의뢰 완료!" (의뢰 색) +
+## 아래 줄 "+$N" + 돈 글자 튀어 오름 + 옆 화면 빛 테 (움직임 줄이기면 빛 없음). 가게·마을이면 오른쪽 위 알림 한 줄 (알림 끄기여도)
+func show_long_done(pay: int) -> void:
+	if view == "small" or view == "drive":
+		if _tier_left > 0.0 and not passes_shown.is_empty() and tier_label.text == passes_shown[-1]:
+			_pass_pend = tier_label.text   # 떠 있던 추월 글은 이 글 뒤에 다시
+		_show_big(tr("LONG_DONE_BIG"), Feel.COLOR_LONG)
+		_long_pop = true
+		tier_sub.text = "+" + Fmt.money(pay)
+		_apply_visibility()
+		_place_tier()
+		pop(_money_label)
+		if side and not Prefs.get_value("ui/reduce_motion"):
+			side.tier_flash(Feel.COLOR_LONG)
+		long_done_shown.append(tier_label.text + " " + tier_sub.text)
+	else:
+		notify(func(): return tr("NOTICE_LONG_DONE") % Fmt.money(pay), true)
+		long_done_shown.append(tr("NOTICE_LONG_DONE") % Fmt.money(pay))
 
 
 ## U46 "+10 달성" (넘은 구간의 첫 단계, 구간 색) TIER_SECONDS초 + 트럭이 한 번 번쩍 (큰 화면 = 옆모습 빛 테, 작은 창 = 뒷모습 하얗게). 움직임 줄이기면 글만
@@ -1595,6 +1655,14 @@ func _place_hook() -> void:
 func _place_buff() -> void:
 	_buff_label.position = _fuel_label.position + Vector2(0, _fuel_label.get_combined_minimum_size().y if _fuel_on else 0.0)
 	_long_label.position = _buff_label.position + Vector2(0, _buff_label.get_combined_minimum_size().y if _buff_on else 0.0)
+	_place_give_up()
+
+
+## v11 U94 [포기]: 의뢰 줄 오른쪽 끝 + 틈, 줄 가운데 높이 (줄 글 폭이 바뀔 때마다: 쌓인 돈·남은 시간)
+func _place_give_up() -> void:
+	give_up_button.reset_size()
+	var lh := _long_label.size
+	give_up_button.position = (_long_label.position + Vector2(lh.x + roundf(Feel.HUD_FOLD_GAP * text_scale), (lh.y - give_up_button.size.y) / 2.0)).round()
 
 
 ## "다음 할 일" 한 줄 (글자는 main.gd가 만듦)
@@ -1670,9 +1738,10 @@ func pend_speed_pop(which: int) -> void:
 ## 배송 "+금액" (계산 쪽 배송 이벤트가 올 때). 운전 장면에 보이는 트럭(which)이면 그 트럭 위에서 떠올랐다가 사라짐.
 ## v6b: 대형·VIP·급송 배송은 앞에 글자("대형 +5,625", "급송 VIP +…")를 붙이고 색을 다르게 (대형·VIP 색이 급송 색보다 먼저)
 ## v7a: amount는 내 돈으로 들어온 금액. v11 C4: 기름값을 안 뺀 금액 (fuel = 그 안의 기름값, 다음 주유 때 냄)
-func show_payout(amount: int, kind := "normal", rush := false, which := 0, fuel := 0) -> void:
+## v11 U94 banked = 장거리 의뢰 중 내 트럭 (돈이 안 들어오고 쌓임): "쌓임 +N" (amount = 쌓인 금액, 의뢰 색)
+func show_payout(amount: int, kind := "normal", rush := false, which := 0, fuel := 0, banked := false) -> void:
 	payouts_shown += 1
-	payout_log.append([which, amount, fuel])
+	payout_log.append([which, amount, fuel, banked])   # U94 [3] = 의뢰 중 쌓임
 	if not _shows(which):
 		_last_payout = null
 		return
@@ -1681,8 +1750,8 @@ func show_payout(amount: int, kind := "normal", rush := false, which := 0, fuel 
 		words.append(tr("TOWN_PAY_RUSH"))
 	if PAY_KEYS.has(kind):
 		words.append(tr(PAY_KEYS[kind]))
-	words.append("+" + Fmt.money(amount))
-	var color: Color = PAY_COLORS.get(kind, Feel.COLOR_PAYOUT_RUSH if rush else Feel.COLOR_PAYOUT)
+	words.append(tr("TOWN_PAY_BANKED") % Fmt.money(amount) if banked else "+" + Fmt.money(amount))
+	var color: Color = Feel.COLOR_LONG if banked else PAY_COLORS.get(kind, Feel.COLOR_PAYOUT_RUSH if rush else Feel.COLOR_PAYOUT)
 	_last_payout = _float_text(" ".join(words), Feel.PAYOUT_FONT_SIZE, color, Feel.PAYOUT_RISE, Feel.PAYOUT_DURATION)
 
 
@@ -1745,11 +1814,102 @@ func _float_fuel(text: String) -> void:
 			_bubble_pos(true).y - Feel.FUEL_TEXT_GAP * text_scale)
 
 
-## 오버부스트가 걸린 바퀴 출발: 그 트럭(which) 위에 "오버부스트!"
+## 오버부스트가 걸린 바퀴 출발: 그 트럭(which) 위에 "오버부스트!". v11 U93 그 트럭 주사위가 구르는 중이면 떨어질 때 띄움
 func show_boost(which := 0) -> void:
 	boosts_shown += 1
-	if _shows(which):
-		_float_text(tr("TOWN_BOOST"), Feel.BOOST_FONT_SIZE, Feel.COLOR_FLAME, Feel.BOOST_RISE, Feel.BOOST_DURATION_TEXT)
+	if not _shows(which):
+		return
+	if dice_hides(which):
+		_dice_text = true
+		return
+	_float_text(tr("TOWN_BOOST"), Feel.BOOST_FONT_SIZE, Feel.COLOR_FLAME, Feel.BOOST_RISE, Feel.BOOST_DURATION_TEXT)
+
+
+## v11 U93 트럭 which의 새 구간 leg 주사위 (main._watch_leg, hit = Trip.leg_boosted). 보이는 트럭이면 오른쪽 위에서 굴림 (앞 주사위는 바로 바꿈),
+## 안 보이면 기록만. 움직임 줄이기면 구르지 않고 바로 떨어진 면
+func roll_dice(which: int, hit: bool, leg := 0) -> void:
+	var shown := _shows(which)
+	dice_shown.append([which, hit, leg, shown])
+	if not shown:
+		return
+	_dice_which = which
+	_dice_hit = hit
+	_dice_rest = 1 + randi() % 5
+	_dice_text = false
+	_dice_landed = false
+	_dice_ms = Time.get_ticks_msec()
+	_dice.hit = false
+	_dice_step()
+
+
+## 주사위가 구르는 중인가 (그 트럭 오버부스트 불꽃·배수 반짝임을 안 보임: 결과는 떨어질 때)
+func dice_hides(which: int) -> bool:
+	return _dice_ms >= 0 and not _dice_landed and which == _dice_which
+
+
+func _dice_roll_seconds() -> float:
+	return 0.0 if Prefs.get_value("ui/reduce_motion") else Feel.DICE_ROLL_SECONDS
+
+
+## U93 매 프레임: 구르기 (면 바뀜·두 번 튐) → 떨어짐 (걸림 = 6·불꽃 색 + 미뤄 둔 "오버부스트!") → 또렷이 → 흐려짐 → 숨김. 다른 화면으로 가면 숨김
+func _dice_step() -> void:
+	if _dice_ms < 0:
+		return
+	var t := (Time.get_ticks_msec() - _dice_ms) / 1000.0
+	var roll := _dice_roll_seconds()
+	if t >= roll and not _dice_landed:
+		_dice_landed = true
+		_dice.face = 6 if _dice_hit else _dice_rest
+		_dice.hit = _dice_hit
+		if _dice_text and _shows(_dice_which):
+			_float_text(tr("TOWN_BOOST"), Feel.BOOST_FONT_SIZE, Feel.COLOR_FLAME, Feel.BOOST_RISE, Feel.BOOST_DURATION_TEXT)
+			dice_texts += 1
+		_dice_text = false
+	if t >= roll + Feel.DICE_HOLD_SECONDS + Feel.DICE_FADE_SECONDS or not _shows(_dice_which):
+		_dice_ms = -1
+		_dice_landed = true   # 화면을 바꿔 숨긴 주사위도 불꽃은 다시 보임
+		_dice_text = false
+		_dice.visible = false
+		return
+	var hop := 0.0
+	if not _dice_landed:
+		_dice.face = Feel.DICE_FACES[int(t / Feel.DICE_FACE_SECONDS) % Feel.DICE_FACES.size()]
+		var f := t / roll
+		hop = Feel.DICE_HOP * (1.0 - f) * absf(sin(f * TAU))   # 두 번 튀며 줄어듦
+	var px := float(zoom)
+	var body := _truck_rect()
+	var n := float(Feel.DICE_PX)
+	var at := to_view(Vector2(body.end.x, body.position.y) + Feel.DICE_OFFSET - Vector2(0.0, n + roundf(hop)))
+	var box := area()
+	_dice.px = px
+	_dice.size = Vector2(n, n) * px
+	_dice.position = Vector2(clampf(at.x, box.position.x, box.end.x - _dice.size.x), clampf(at.y, box.position.y, box.end.y - _dice.size.y)).round()
+	_dice.modulate.a = 1.0 - clampf((t - roll - Feel.DICE_HOLD_SECONDS) / Feel.DICE_FADE_SECONDS, 0.0, 1.0)
+	_dice.visible = true
+	_dice.queue_redraw()
+
+
+## U93 주사위 그림: 캔버스 칸 (px) 네모만. 모서리 한 칸을 비운 테두리, 몸 (걸림 = 불꽃 색), 눈 (한 칸)
+class Dice extends Control:
+	const PIPS := {
+		1: [Vector2i(4, 4)],
+		2: [Vector2i(2, 2), Vector2i(6, 6)],
+		3: [Vector2i(2, 2), Vector2i(4, 4), Vector2i(6, 6)],
+		4: [Vector2i(2, 2), Vector2i(6, 2), Vector2i(2, 6), Vector2i(6, 6)],
+		5: [Vector2i(2, 2), Vector2i(6, 2), Vector2i(4, 4), Vector2i(2, 6), Vector2i(6, 6)],
+		6: [Vector2i(2, 2), Vector2i(2, 4), Vector2i(2, 6), Vector2i(6, 2), Vector2i(6, 4), Vector2i(6, 6)],
+	}
+	var face := 1
+	var hit := false
+	var px := 1.0
+
+	func _draw() -> void:
+		var n := float(Feel.DICE_PX)
+		draw_rect(Rect2(Vector2(px, 0.0), Vector2((n - 2.0) * px, n * px)), Feel.COLOR_DICE_EDGE)
+		draw_rect(Rect2(Vector2(0.0, px), Vector2(n * px, (n - 2.0) * px)), Feel.COLOR_DICE_EDGE)
+		draw_rect(Rect2(Vector2(px, px), Vector2((n - 2.0) * px, (n - 2.0) * px)), Feel.COLOR_DICE_HIT if hit else Feel.COLOR_DICE)
+		for p: Vector2i in PIPS[face]:
+			draw_rect(Rect2(Vector2(p) * px, Vector2(px, px)), Feel.COLOR_DICE_EDGE)
 
 
 ## 보이는 트럭 위쪽에서 글자가 떠올랐다가 사라짐 (캔버스 밖으로는 안 나감). hold초는 또렷이 있다가 흐려짐 (U14),

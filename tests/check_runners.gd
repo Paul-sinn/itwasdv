@@ -246,13 +246,13 @@ func _art() -> void:
 			side._tunnel_known = false   # 그 자리 안·바깥 그림 바로 (어두워짐 없이)
 			side._dim_at = -100.0
 			side._runner_px = side.travel * side._layer("front")[1]   # 땅을 크게 옮긴 것은 인도 흐름으로 안 셈
-			side.runners = [{ "name": name, "x": (tn[6] - at) - 10.0, "t0": 0.0 }]   # 입구 기둥 왼쪽보다 10칸 앞 (몸이 기둥에 걸침)
+			side.runners = [{ "name": name, "x": (tn[6] - k0 * w) - 10.0, "t0": 0.0 }]   # 입구 기둥 왼쪽보다 10칸 앞 (몸이 기둥에 걸침). U89 덧 4 카메라는 입구 조각 왼쪽에 멈춤
 			side.log = []
 			await _frames(2)
 			var tops: Array = side.log.filter(func(o): return o[0] == "tex_part" and o[1] == t)
 			side.log = null
 			looks.append([side.inside_look(), tops.map(func(o): return o[2])])
-		var pillar: float = tn[6] - (k0 * w + 100.0)
+		var pillar: float = tn[6] - k0 * w   # U89 덧 4 화면 속 입구 기둥 = 카메라 (입구 조각 왼쪽) 기준
 		hidden = not looks[0][0] and not looks[0][1].is_empty() and looks[0][1].all(func(r): return r.end.x <= pillar + 0.5)
 		gone = looks[1][0] and looks[1][1].is_empty()
 		print("    터널 %d: 바깥 입구 기둥 x %.0f, 그린 칸 %s / 안 그림 %s, 그린 칸 %s" % [k0, pillar, looks[0][1], looks[1][0], looks[1][1]])

@@ -2,7 +2,7 @@
 ## ① 차례: 주택가 = 판자집 주택가 s1 → 언덕마을 s2 → 학교앞길 s3 → 단풍마을 s4 → (s1), 도시 = 중심가 d1 → d2 → d3 → d4 → d5 → (d1).
 ##    마을마다 SIDE_VILLAGE_PIECES조각 (<앞글자>_row_1~5), 마을 사이 1조각 = 다음 마을 이음 <앞글자>_join_row (첫 마을로 돌아올 땐 sgap), 터널 없음
 ## ② 바탕: 이음과 그 앞 마을 끝 조각 바탕 = 그 마을 바탕 (s1_mid·d1_mid, 주택가식 전환 바탕 없음), 첫 마을로 돌아오는 sgap 앞뒤만 전환 바탕 (도시)
-## ③ 조각: 새 집 줄 35장 문 4~5개 (manifest), 이음 7장 문 없음 (piece_kind "gap"), 앞 층 14장, 그림이 다 읽힘
+## ③ 조각: 새 집 줄 35장 문 4~5개 (manifest, U91 덧 큰 학교 s3_row_1은 교문 하나·높이 170), 이음 7장 문 없음 (piece_kind "gap"), 앞 층 14장, 그림이 다 읽힘
 ## ④ 이름: 새 마을 7곳 + 바뀐 이름 (판자집 주택가·중심가) ko·en, 노선 안에서 안 겹침. 이음 가운데 표지판 = 다음 마을 이름, 지나면 sign_passed = 다음 마을
 ## 출력: 기준마다 "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과" (실패 있으면 종료 코드 1). 진짜 저장·설정 파일은 안 건드림
 ##
@@ -19,6 +19,7 @@ const Walk = preload("res://tests/ui_walk.gd")
 const TEST_SAVE := "user://test_villages.json"
 const TEST_SETTINGS := "user://test_villages_settings.cfg"
 const ORDER := { "city": ["s1", "s2", "s3", "s4"], "downtown": ["d1", "d2", "d3", "d4", "d5"] }
+const SCHOOL := "s3_row_1"   ## U91 덧 A13c 큰 학교 조각
 const NAMES := { "s1": ["판자집 주택가", "Clapboard Homes"], "s2": ["언덕마을", "Hillside"], "s3": ["학교앞길", "School Lane"], "s4": ["단풍마을", "Maple Row"],
 	"d1": ["중심가", "City Center"], "d2": ["시장거리", "Market Alley"], "d3": ["역전광장", "Station Square"], "d4": ["업무지구", "Office Row"], "d5": ["창고부두", "Dockside"] }
 
@@ -54,7 +55,7 @@ func _run() -> void:
 	_mids()
 	_report("② 바탕: 이음과 그 앞 마을 끝 = 그 노선 바탕 (전환 바탕 없음), 첫 마을로 돌아오는 sgap 앞뒤만 전환 바탕")
 	_pieces()
-	_report("③ 조각: 새 집 줄 35장 문 4~5개, 이음 7장 문 없음 (사이 구간), 앞 층 14장")
+	_report("③ 조각: 새 집 줄 35장 문 4~5개 (큰 학교는 교문 하나), 이음 7장 문 없음 (사이 구간), 앞 층 14장")
 	await _names()
 	_report("④ 이름 ko·en (판자집 주택가·중심가 + 새 7곳), 이음 표지판 = 다음 마을, 지나면 그 마을 이름")
 	m.set_process(true)
@@ -170,7 +171,9 @@ func _pieces() -> void:
 			var img := "%s_row_%d" % [p, i + 1]
 			var d: Array = side.doors(img, i, row_y)
 			n_rows += 1
-			if side.tex(img) == null or d.size() < 4 or d.size() > 5 or SideView.piece_kind(img) != "house":
+			var school := img == SCHOOL   # U91 덧 A13c 큰 학교: 문 = 교문 하나 (보도 바로 위), 조각이 집보다 훨씬 높음
+			var doors_ok: bool = (d.size() == 1 and d[0] == Vector2(245, 164) and side.tex(img).get_height() == 170) if school else (d.size() >= 4 and d.size() <= 5)
+			if side.tex(img) == null or not doors_ok or SideView.piece_kind(img) != "house":
 				bad.append("%s 문 %d %s" % [img, d.size(), SideView.piece_kind(img)])
 		var j := "%s_join_row" % p
 		if side.tex(j) == null or not side.doors(j, 0, row_y).is_empty() or SideView.piece_kind(j) != "gap":
