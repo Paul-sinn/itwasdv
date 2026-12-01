@@ -2,6 +2,8 @@
 extends "res://tests/test_base.gd"
 
 const Balance = preload("res://scripts/core/balance.gd")
+const Company = preload("res://scripts/core/company.gd")
+const Stats = preload("res://scripts/core/stats.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Enhance = preload("res://scripts/core/enhance.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
@@ -293,3 +295,88 @@ func test_preview_helper_truck() -> void:
 	check_near(p["income_gain"], Trip.hourly_net_at(b, s, 1, 6) / Trip.hourly_net(b, s, 1) - 1.0, 1e-12, "2호차 시간당 증가 (내 돈 기준)")
 	check(p["income_gain"] > 0.0 and p["mult_now"] != Enhance.preview(s, b, 0)["mult_now"], "내 트럭(+20)과 다른 값")
 	note("2호차 +5: ×%.2f → ×%.2f, 시간당 +%.2f%% / 내 트럭 +20: %s" % [p["mult_now"], p["mult_next"], p["income_gain"] * 100.0, Enhance.preview(s, b, 0)])
+
+
+## 단계 star 만 확률을 바꾼 balance
+func _bal(changes: Dictionary) -> Balance:
+	var d := real_balance_dict()
+	for star in changes:
+		d["engine"]["success"][star] = changes[star][0]
+		d["engine"]["destroy"][star] = changes[star][1]
+	var bal: Balance = Balance.from_dict(d)
+	assert(bal.is_ok(), ", ".join(bal.errors))
+	return bal
+
+
+## v11 C61 첫 퍼짐 보호: 어느 트럭이든 처음으로 퍼질 수 있는 단계 (+18) 에 닿으면 스페어 1개 + 알림 first_spare (한 저장에 한 번)
+func test_first_spare() -> void:
+	check_eq(Enhance.first_risky_star(b), 18, "처음으로 퍼질 수 있는 단계 = +18 (destroy[17] 0, destroy[18] > 0)")
+	var sure := _bal({ 17: [1.0, 0.0] })   # +17 늘 성공
+	var s := _game(17, 10 ** 15)
+	s.take_events()
+	var r := Enhance.try_enhance(s, sure, 0, RandomNumberGenerator.new())
+	check_eq([r["result"], r["from"], r["spare_gift"], s.truck(0).star, s.spares], [Enhance.Result.SUCCESS, 17, true, 18, 1], "+17 → +18: 스페어 1개")
+	check_eq(s.take_events().filter(func(e): return e["type"] == "first_spare"), [{ "type": "first_spare", "truck": 0 }], "알림 first_spare")
+	# 한 번만: 퍼져서 +15 → 다시 +18, 다른 트럭이 +18 이어도 없음
+	s.truck(0).star = 17
+	var r2 := Enhance.try_enhance(s, sure, 0, RandomNumberGenerator.new())
+	check_eq([r2["spare_gift"], s.spares], [false, 1], "두 번째 +18: 없음")
+	s.trucks.append(TruckState.new())
+	s.truck(1).star = 17
+	check_eq([Enhance.try_enhance(s, sure, 1, RandomNumberGenerator.new())["spare_gift"], s.spares], [false, 1], "다른 트럭 +18: 없음 (한 저장에 한 번)")
+	# 보조 트럭이 먼저 +18 이면 그 트럭이 받음. 이미 +18 이상이던 저장 (best_star 18) 은 없음
+	var h := _game(5, 10 ** 15)
+	h.trucks.append(TruckState.new())
+	h.truck(1).star = 17
+	check_eq([Enhance.try_enhance(h, sure, 1, RandomNumberGenerator.new())["spare_gift"], h.spares], [true, 1], "보조 트럭이 처음 +18: 받음")
+	var old := _game(17, 10 ** 15)
+	old.stats["best_star"] = 20
+	check_eq([Enhance.try_enhance(old, sure, 0, RandomNumberGenerator.new())["spare_gift"], old.spares], [false, 0], "전에 +20 까지 갔던 저장: 없음")
+	# 실패·+16 → +17 은 없음
+	var f := _game(16, 10 ** 15)
+	Enhance.try_enhance(f, _bal({ 16: [1.0, 0.0] }), 0, RandomNumberGenerator.new())
+	check_eq([f.truck(0).star, f.spares], [17, 0], "+17 은 퍼질 수 없는 단계: 없음")
+
+
+## v11 C61 [+17까지 한 번에]: 퍼질 수 없는 단계에서 돈이 되는 동안 이어서, +18 에 닿으면 멈춤. 한 번씩 누른 것과 같은 결과 (같은 난수)
+func test_bulk_safe() -> void:
+	var s := _game(0, 10 ** 15)
+	var one := _game(0, 10 ** 15)
+	var r := Enhance.bulk_safe(s, b, 0, _rng(41))
+	var rng := _rng(41)
+	var n := 0
+	while not Enhance.needs_spare(b, one.truck(0).star) and Enhance.block_reason(one, b, 0) == Enhance.Block.NONE:
+		Enhance.try_enhance(one, b, 0, rng)
+		n += 1
+	check_eq([r["from"], r["to"], r["presses"], r["success"] + r["fail"]], [0, 18, n, n], "+0 → +18 에서 멈춤, 한 번씩 누른 수와 같음")
+	check_eq([s.money, s.truck(0).star, s.driver_level, s.spares, s.truck(0).success_count, s.truck(0).fail_count],
+			[one.money, one.truck(0).star, one.driver_level, one.spares, one.truck(0).success_count, one.truck(0).fail_count],
+			"돈·단계·기사 레벨 (마일스톤)·스페어 (첫 퍼짐 보호)·통계 = 한 번씩 누른 것")
+	check_eq([r["spent"], r["spare_gift"], r["success"], r["fail"]], [10 ** 15 - s.money, true, 18 - r["double"], r["presses"] - 18 + r["double"]], "쓴 돈·첫 스페어·성공 수")
+	check(r["tiers"].size() > 0, "처음 닿은 구간 단계들 (%s)" % [r["tiers"]])
+	check_eq(Enhance.bulk_safe(s, b, 0, _rng(42))["presses"], 0, "+18 (퍼질 수 있는 단계): 아무것도 안 함")
+	# 돈이 모자라면 그 자리에서 멈춤
+	var poor := _game(10, Economy.base_enhance_cost(b, 10) * 2 + 5)
+	poor.truck(0).star = 10
+	var rp := Enhance.bulk_safe(poor, b, 0, _rng(43))
+	check(rp["presses"] >= 1 and Enhance.block_reason(poor, b, 0) != Enhance.Block.NONE, "돈이 모자라면 멈춤 (%d번)" % rp["presses"])
+	check(rp["to"] < 18, "+18 전에 멈춤")
+
+
+## v11 C61 퍼진 뒤 "다시 오르는 데 약 N시간" = 지금 단계 (떨어진 단계) 에서 퍼지기 전 단계까지 평균 돈 ÷ 시간당 내 돈 (Company.hourly_net)
+func test_climb_back_hours() -> void:
+	var s := _game(15, 0)
+	var net := Company.hourly_net(b, s)
+	check(net > 0.0, "시간당 내 돈")
+	check_near(Economy.climb_back_hours(b, s, 0, 20), Economy.climb_back_cost(b, 20) / net, 1e-9, "+20 에서 퍼져 +15: 평균 (+15→+20) ÷ 시간당")
+	s.truck(0).star = 17   # 고급 스페어로 +17
+	check_near(Economy.climb_back_hours(b, s, 0, 20), Economy.climb_back_cost(b, 20, 17) / Company.hourly_net(b, s), 1e-9, "+17 에서부터 (시간당도 +17 트럭으로)")
+	check(Economy.climb_back_cost(b, 20, 17) < Economy.climb_back_cost(b, 20), "+17 부터가 더 쌈")
+	check_eq(Economy.climb_back_hours(b, s, 0, 17), 0.0, "이미 그 단계: 0")
+	note("+20 퍼짐 → +15: 다시 오르는 데 %.1f시간 (평균 %s원 ÷ 시간당 %s원, 갓 시작한 트럭 1대)" % [Economy.climb_back_hours(b, _game(15, 0), 0, 20), Economy.climb_back_cost(b, 20), net])
+
+
+func _rng(seed_value: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	return rng
