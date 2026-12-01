@@ -44,12 +44,33 @@ static func check(state: GameState, b: Balance) -> bool:
 	var q := current(b, state)
 	var done: bool = not q.is_empty() and value_of(state, q, b) >= q["target"]
 	if done:
-		state.quest_index += 1
-		state.money += q["money"]
-		state.add_event({ "type": "quest_done", "id": q["id"], "xp": q["xp"], "money": q["money"] })
-		Driver.add_xp(state, b, q["xp"])
+		_complete(state, b, q)
 	note_id(state, b)
 	return done
+
+
+## v11 C63 "세팅 N번 돌리기" 할 일 종류 (돌린 횟수를 셈)
+const ROLL_KINDS := ["setting_rolls", "rolls"]
+
+
+## v11 C63 세팅 돌리기에서 등급이 오름 (Setting.try_roll 이 부름): 지금 할 일이 "세팅 N번 돌리기" (ROLL_KINDS) 면 횟수가 모자라도 바로 완료
+## (보상·알림은 check 와 같음). 등급업은 목표보다 좋은 결과이고, 등급이 오르면 돌리는 값이 뛰어서 (스트리트 8만 → 스포츠 160만) 남은 횟수가 막히므로.
+## 완료했으면 true. 업적 (같은 kind) 은 그대로 횟수로 셈
+static func on_grade_up(state: GameState, b: Balance) -> bool:
+	var q := current(b, state)
+	if q.is_empty() or not ROLL_KINDS.has(q["kind"]):
+		return false
+	_complete(state, b, q)
+	note_id(state, b)
+	return true
+
+
+## 지금 차례 할 일 q 완료: 다음 차례로, 보상 돈 + 경험치, 알림 quest_done
+static func _complete(state: GameState, b: Balance, q: Dictionary) -> void:
+	state.quest_index += 1
+	state.money += q["money"]
+	state.add_event({ "type": "quest_done", "id": q["id"], "xp": q["xp"], "money": q["money"] })
+	Driver.add_xp(state, b, q["xp"])
 
 
 ## v11 C20 튜토리얼 진행 { "done", "total" }: 튜토리얼 = 앞에서부터 업적 tutorial_done의 할 일까지 (json achievements[].quest,

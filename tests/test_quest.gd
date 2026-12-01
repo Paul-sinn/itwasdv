@@ -188,3 +188,41 @@ func test_new_game_first_hour() -> void:
 	check_eq(s.parcels_total, parcels, "배송 수")
 	note("+0 새 게임 1시간: 배송 %d건, 레벨 %d (경험치 %d/%d), 포인트 %d, 끝난 퀘스트 %d개, 돈 %d원"
 			% [parcels, s.driver_level, s.driver_xp, Driver.xp_need(b, s.driver_level), s.ability_points, s.quest_index, s.money])
+
+
+## v11 C63 "세팅 N번 돌리기" (roll_10, kind rolls) 는 돌리다 등급이 오르면 횟수가 모자라도 바로 완료 (보상·알림 그대로).
+## 등급업 없이는 횟수대로. 다른 할 일·업적 (같은 kind 의 횟수) 은 그대로
+func test_roll_quest_done_on_grade_up() -> void:
+	var dup := real_balance_dict()
+	dup["setting"]["up_chance"][1] = 1.0   # 스트리트 → 스포츠 늘 오름
+	var bu: Balance = Balance.from_dict(dup)
+	var dno := real_balance_dict()
+	dno["setting"]["up_chance"][1] = 0.0   # 천장 50 그대로라 한 번으로는 안 오름
+	var bn: Balance = Balance.from_dict(dno)
+	assert(bu.is_ok() and bn.is_ok(), ", ".join(bu.errors + bn.errors))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 63
+	for c in [[bu, true], [bn, false]]:
+		var bal: Balance = c[0]
+		var s := GameState.new_game()
+		s.truck(0).star = 10
+		s.quest_index = Quest.index_of(bal, "roll_10")
+		s.setting_rolls = 3
+		s.money = 10 ** 12
+		var part := "cargo_box"   # +0 부터 열림 (시골)
+		s.truck(0).part(part)["grade"] = 1   # 스트리트
+		s.take_events()
+		var m0 := s.money
+		var r := Setting.try_roll(s, bal, 0, part, rng)
+		check_eq([r["ok"], r["grade_up"]], [true, c[1]], "돌리기 (등급업 %s)" % c[1])
+		var done := _quest_ids(s.take_events())
+		if c[1]:
+			check_eq([done, s.quest_index, s.setting_rolls, s.money - m0], [["roll_10"], Quest.index_of(bal, "roll_10") + 1, 4, bal.quests[Quest.index_of(bal, "roll_10")]["money"] - Setting.roll_cost(bal, 1, s)],
+					"등급업: 4번째 돌리기에서 roll_10 완료 (보상 돈 들어옴)")
+		else:
+			check_eq([done, s.quest_index], [[], Quest.index_of(bal, "roll_10")], "등급업 없음: 그대로 (4/10)")
+	# 지금 할 일이 돌리기 횟수가 아니면 등급업이 아무것도 안 함
+	var o := GameState.new_game()
+	o.quest_index = Quest.index_of(b, "box_3")
+	check_eq([Quest.on_grade_up(o, b), o.quest_index, o.take_events().size()], [false, Quest.index_of(b, "box_3"), 0], "다른 할 일: 그대로")
+	check_eq(Quest.ROLL_KINDS, ["setting_rolls", "rolls"], "돌리기 횟수 종류")
