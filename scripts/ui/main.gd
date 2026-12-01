@@ -26,10 +26,11 @@
 ##      U2: 대리점이면 띠에 사무실 건물·구석 줄 "N위"(Company.rank), 사무실 [보조 트럭 사기] → Company.buy_helper → 저장,
 ##      처음 1위(rank_first 이벤트) → 알림
 ## v7-bal: NPC가 온 날(명장·보험사·마술사·부품상) 띠·큰 화면 오른쪽 위 편지봉투 + 느낌표 → 누르면 큰 화면 + NPC 대화 창(npc_dialog.gd).
-##      한 번 열면 그날은 느낌표만 꺼짐. 보험사 [예] → 가입 → 저장. 급송 전화는 전화 아이콘 → 큰 화면 없이 Rush.accept.
-##      누가 왔는지·이벤트·가입은 _visitor_info() 한 곳 (Visitor.today / insurer_event / is_insured).
-##      U1: 보험은 state가 정함 (Visitor.join_insurance → Enhance가 알아서 보험료·막음). 강화 칸 [고급 스페어 쓰기] → state.use_premium → 저장,
-##      퍼지면 r["drop_to"]·r["premium"]으로 "+17에서 다시"(고급 스페어 / 복구 보험) 구분. 특별 NPC 방문·주간 보상 돈 → 동네 알림
+##      한 번 열면 그날은 느낌표만 꺼짐. 급송 전화는 전화 아이콘 → 큰 화면 없이 Rush.accept.
+##      누가 왔는지는 _visitor_info() 한 곳 (Visitor.today). 강화 칸 [고급 스페어 쓰기] → state.use_premium → 저장,
+##      퍼지면 r["premium"]으로 "+17에서 다시"(고급 스페어) 구분. 특별 NPC 방문·주간 보상 돈 → 동네 알림
+##      v11 U97 (C54): 옛 보험 가입·보험료·제휴 할인·복구 보험은 지움. 보험사 날 정비소 [터지면 보험사 수리] 스위치 → Enhance.set_repair_on → 저장,
+##      켠 채 퍼지면 계산 쪽이 수리비를 내고 단계 그대로 (결과 FAIL + insured + repair) → 계기판 "보험이 막았다! −$N"
 ## v7b: 이번 바퀴 노선이 "long"인 트럭은 띠에서 화면 밖으로 나갔다 돌아오고(truck.far), "+금액"은 나간 쪽 가장자리, 나가 있는 동안
 ##      구석 "장거리 배송 중 · N분 N초". 사무실 [시내] [장거리] → Trip.set_route → 저장. 장거리 열림(long_unlocked) → 동네 알림
 ##      U2: 프레임마다 Contract.tick (기업 계약 체결·돈), 체결(contract) → 동네 알림, 꺼둔 동안 요약에 계약 줄
@@ -356,6 +357,7 @@ func _ready() -> void:
 	panel.engine.spare_pressed.connect(_on_spare_pressed)
 	panel.replay_pressed.connect(_replay_garage)   # U34
 	panel.engine.premium_toggled.connect(_on_premium_toggled)
+	panel.engine.repair_toggled.connect(_on_repair_toggled)   # v11 U97
 	panel.engine.help_pressed.connect(_open_engine_help)   # v11 U82
 	panel.setting.roll_pressed.connect(_on_roll_pressed)
 	panel.setting.choose_pressed.connect(_on_choose_pressed)
@@ -445,8 +447,6 @@ func _ready() -> void:
 	npc_dialog = NpcDialog.new()
 	npc_dialog.visible = false
 	add_child(npc_dialog)
-	npc_dialog.yes_pressed.connect(_on_npc_yes)
-	npc_dialog.no_pressed.connect(func(): npc_dialog.visible = false)
 	npc_dialog.close_pressed.connect(func(): npc_dialog.visible = false)
 	npc_dialog.scratch_pressed.connect(_open_scratch)
 	town.letter_pressed.connect(_open_letter)
@@ -741,8 +741,8 @@ func _process(delta: float) -> void:
 		var rad := minf(cr.size.x / 2.0, cr.size.y) * Feel.GAUGE_RADIUS
 		gauge.dial = Rect2(Vector2(cr.position.x + cr.size.x / 4.0, cr.position.y + cr.size.y * Feel.GAUGE_CENTER_Y) - Vector2(rad, rad), Vector2(rad, rad) * 2.0)
 	_watch_rank()
-	var nb := Enhance.block_reason(state, balance, v)   # v11 U39 보는 트럭의 다음 강화 (비용 + 보험료, 막힌 까닭은 계산 쪽 그대로)
-	town.set_next_enhance(NEXT_KINDS[nb], vt.star, 0 if nb == Enhance.Block.MAX_STAR else Economy.enhance_cost(balance, vt.star, state) + Enhance.insure_fee(state, balance, v),
+	var nb := Enhance.block_reason(state, balance, v)   # v11 U39 보는 트럭의 다음 강화 (비용, 막힌 까닭은 계산 쪽 그대로)
+	town.set_next_enhance(NEXT_KINDS[nb], vt.star, 0 if nb == Enhance.Block.MAX_STAR else Economy.enhance_cost(balance, vt.star, state),
 			state.money)
 	town.set_fuel_due(state.fuel_due if Trip.laps_to_fuel(balance, state) == 1 or state.fuel_debt > 0 else 0)   # U41 다음 바퀴가 주유이거나 외상일 때만
 	var buff := Minigame.load_buff(state)   # v11 U17 짐 싣기 보너스 남은 바퀴
@@ -1545,11 +1545,10 @@ func _box_line(type: String, n: int, id: String) -> String:
 	return type
 
 
-## 오늘 와 있는 NPC: { who: "master" / "insurer" / "magician" / "dealer" / "", event: 보험사 이벤트 id, insured: 오늘 가입했나,
-##   bonuses: 명장 보너스 id들 (v11 U56 Visitor.master_bonuses_on, 명장 날 셋 다) }. 한 주에 한 명 (계산 쪽 규칙). 효과 숫자는 대화 창이 balance에서 읽음
+## 오늘 와 있는 NPC: { who: "master" / "insurer" / "magician" / "dealer" / "",
+##   bonuses: 명장 보너스 id들 (v11 U56 Visitor.master_bonuses_on, 명장 날 셋 다), scratch: 복권을 긁을 수 있나 }. 한 주에 한 명 (계산 쪽 규칙). 효과 숫자는 대화 창이 balance에서 읽음
 func _visitor_info() -> Dictionary:
-	return { "who": Visitor.today(state), "event": Visitor.insurer_event(state), "insured": Visitor.is_insured(state),
-			"bonuses": Visitor.master_bonuses_on(state, balance), "scratch": Minigame.scratch_ready(state, balance) }
+	return { "who": Visitor.today(state), "bonuses": Visitor.master_bonuses_on(state, balance), "scratch": Minigame.scratch_ready(state, balance) }
 
 
 ## NPC 이름 (대화 창과 같은 번역 키)
@@ -1557,13 +1556,13 @@ func _npc_name(id: String) -> String:
 	return tr(NpcDialog.NAMES[id])
 
 
-## NPC 방문 알림 (계산 쪽 { "type": "visitor", "who", "event", "gift" }). 명장은 머리 줄 + 켜진 보너스 줄들 (on = Visitor.master_bonuses_on)
+## NPC 방문 알림 (계산 쪽 { "type": "visitor", "who", "gift" }, v11 C54부터 event는 늘 빈 글자). 명장은 머리 줄 + 켜진 보너스 줄들 (on = Visitor.master_bonuses_on)
 func _visitor_notice(e: Dictionary, on: Array) -> String:
 	match e["who"]:
 		"master":
 			return tr("NOTICE_MASTER_TODAY") + "\n" + Fmt.master_lines(balance.master_bonuses, on)
 		"insurer":
-			return tr("NOTICE_VISITOR_INSURER") % tr("NPC_EVENT_NAME_RECOVERY" if e["event"] == "recovery" else "NPC_EVENT_NAME_PARTNER_DISCOUNT")
+			return tr("NOTICE_VISITOR_INSURER")   # v11 U97 오늘은 수리 스위치
 		"magician":
 			return tr("NOTICE_VISITOR_MAGICIAN") % Fmt.num(balance.magician_up_mult)
 		"dealer":
@@ -1586,14 +1585,6 @@ func _open_letter() -> void:
 	npc_dialog.open(balance, info)
 	if not is_full():
 		screen.enter_full()
-
-
-## 보험사 [예] → 가입 (보험사가 온 날만) → 저장 → 창에 "가입됨"
-func _on_npc_yes() -> void:
-	if not Visitor.join_insurance(state, now_local()):
-		return
-	_save()
-	npc_dialog.open(balance, _visitor_info())
 
 
 # ---------------- 미니게임 (v11 U17. 안 해도 손해 없음, 끝까지 해야 보너스) ----------------
@@ -1873,14 +1864,14 @@ func _on_style_picked(style: ScreenMode.FullStyle) -> void:
 # ---------------- 강화 · 스페어 ----------------
 
 ## 강화 버튼: U50 계기판 조이기·긴장 (= 뜸) → 굴리기(enhance.gd) → 계기판 결과 reveal + 결과 연출 → 저장
-## 굴리기는 뜸이 끝난 뒤에 한다 (뜸 동안 꺼도 돈이 안 빠짐. 뜸 중 아무 데나 누르면 바로 굴림). 오늘 보험에 가입했으면 보험료·막기는 계산 쪽이 알아서
+## 굴리기는 뜸이 끝난 뒤에 한다 (뜸 동안 꺼도 돈이 안 빠짐. 뜸 중 아무 데나 누르면 바로 굴림). 보험사 수리 스위치를 켰으면 퍼질 때 수리비·막기는 계산 쪽이 알아서
 func _on_enhance_pressed() -> void:
 	var i := panel.truck   # 누른 순간 고른 트럭 (뜸 동안 탭을 바꿔도 이 트럭에)
 	if enhancing or rolling or Enhance.block_reason(state, balance, i) != Enhance.Block.NONE:
 		return
 	enhancing = true
 	var star := state.truck(i).star
-	var danger := Enhance.needs_spare(balance, star) and not Economy.insured_at(balance, star, state)
+	var danger := Enhance.needs_spare(balance, star)
 	panel.begin_suspense()
 	var wait := gauge.start(star, Enhance.chances_for(balance, state, i)["destroy"] > 0.0, suspense_scale)
 	if danger:
@@ -1913,8 +1904,8 @@ func _on_enhance_pressed() -> void:
 			var n := Power.tier(t.star)
 			gauge.reveal("success", tr("DRIVE_HOOK_UP") % [star_before, t.star], cheer, Power.tier_color(n) if n > 0 else Feel.COLOR_STAR,
 					n > Power.tier(best_before) or not reached.is_empty(), suspense_scale)
-		Enhance.Result.FAIL when r["insured"]:   # v11 U70 퍼짐이 떴지만 보험이 막음 = 터질 뻔 → 방패
-			gauge.reveal("insured", tr("GAUGE_INSURED"), tr("DRIVE_HOOK_KEEP") % t.star, Feel.COLOR_INSURED, false, suspense_scale)
+		Enhance.Result.FAIL when r["insured"]:   # v11 U70 퍼짐이 떴지만 보험이 막음 = 터질 뻔 → 방패. U97 낸 수리비 "보험이 막았다! −$N"
+			gauge.reveal("insured", tr("GAUGE_INSURED") % Fmt.money(r["repair"]), tr("DRIVE_HOOK_KEEP") % t.star, Feel.COLOR_INSURED, false, suspense_scale)
 		Enhance.Result.FAIL:
 			gauge.reveal("fail", tr("DRIVE_HOOK_KEEP") % t.star, "", Color.WHITE, false, suspense_scale)
 		Enhance.Result.BLOCKED:
@@ -1932,8 +1923,8 @@ func _on_enhance_pressed() -> void:
 				town.pend_tier(i, t.star)
 			town.trucks[i].flash(Feel.FLASH_DURATION)
 			town.trucks[i].boost(Feel.BOOST_DURATION)
-		Enhance.Result.FAIL when r["insured"]:   # 퍼짐이 떴지만 보험이 막음 (단계 그대로, 스페어 안 씀)
-			panel.show_result(tr("RESULT_INSURED") % t.star, Feel.COLOR_INSURED)
+		Enhance.Result.FAIL when r["insured"]:   # 퍼짐이 떴지만 보험사 수리 (수리비를 내고 단계 그대로, 스페어 안 씀)
+			panel.show_result(tr("RESULT_INSURED") % [Fmt.money(r["repair"]), t.star], Feel.COLOR_INSURED)
 			town.pend_hook(i, star_before, t.star)   # U40 "그대로 +N"
 		Enhance.Result.FAIL:
 			town.pend_hook(i, star_before, t.star)   # U40 "그대로 +N" (앞서 오른 게 있으면 그 글자 그대로)
@@ -1941,12 +1932,10 @@ func _on_enhance_pressed() -> void:
 			panel.picture.shake()
 			_shake(func(o): panel.position = panel.home + o, Feel.FAIL_SHAKE_PX * fx, Feel.FAIL_SHAKE_DURATION)
 		Enhance.Result.DESTROY:
-			# 스페어 엔진을 자동으로 써서 내려감 (보통 +15, 고급 스페어·복구 보험이면 +17). 트럭은 계속 달림
+			# 스페어 엔진을 자동으로 써서 내려감 (보통 +15, 고급 스페어면 +17). 트럭은 계속 달림
 			var note := tr("RESULT_DESTROY_NOTE") % [r["drop_to"], state.spares]
 			if r["premium"]:
 				note = tr("RESULT_DESTROY_PREMIUM") % [r["drop_to"], state.premium_spares]
-			elif r["drop_to"] > balance.broken_drop_to:   # 복구 보험 날 (보통 스페어를 쓰고도 덜 내려감)
-				note = tr("RESULT_DESTROY_RECOVERY") % [r["drop_to"], state.spares]
 			if r["premium"]:   # v11 U70 고급 스페어로 +17에 멈춤 = 보통 퍼짐과 다른 금색 한 줄
 				gauge.reveal("premium", tr("GAUGE_PREMIUM") % r["drop_to"], note, Color.WHITE, false, suspense_scale)
 			else:
@@ -1977,6 +1966,12 @@ func _shake(setter: Callable, px: float, seconds: float) -> void:
 func _on_premium_toggled(on: bool) -> void:
 	state.use_premium = on
 	_save()
+
+
+## v11 U97 [터지면 보험사 수리] 스위치 → Enhance.set_repair_on (보험사가 온 날만 바뀜, 켠 것은 그날 동안) → 저장
+func _on_repair_toggled(on: bool) -> void:
+	if Enhance.set_repair_on(state, on):
+		_save()
 
 
 ## 스페어 엔진 구매 (언제든, 돈이 있으면)

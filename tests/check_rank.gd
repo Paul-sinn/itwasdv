@@ -309,7 +309,7 @@ func _dot() -> void:
 	m._pick_vehicle(0)
 	s.truck(0).star = 12
 	s.truck(1).star = 0
-	s.money = Economy.enhance_cost(b, 0, s) + Enhance.insure_fee(s, b, 1) + 10   # 2호차 (+0)만 강화 가능
+	s.money = Economy.enhance_cost(b, 0, s) + 10   # 2호차 (+0)만 강화 가능
 	await _frames(3)
 	var ready := [Enhance.block_reason(s, b, 0) == Enhance.Block.NONE, Enhance.block_reason(s, b, 1) == Enhance.Block.NONE]
 	var on: bool = p.dot.is_visible_in_tree()

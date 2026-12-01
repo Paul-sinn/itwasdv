@@ -3,10 +3,10 @@
 ## 확인하는 동작은 진짜 클릭이나 진짜 프레임(main이 Master.tick → Visitor.tick → take_events)으로 한다.
 ## ① 편지봉투: NPC 없으면 없음, 명장 날 작은 창(1·2배) 오른쪽 위에 봉투 + 느낌표 (캔버스 안) → 누르면 큰 화면(운전) + 대화 창 (캔버스 안),
 ##    느낌표만 꺼지고 봉투는 남음 (작게 해도), [닫기], 큰 화면 마을에서도 오른쪽 위 봉투 → 대화 창 (마을 그대로)
-## ② 보험사(제휴 할인): 방문 알림, 대화 창 이름·대사·이벤트·보험료 규칙·[예] [아니오] → [아니오] 닫힘·가입 안 됨 → 다시 열어 [예] → "가입됨"·저장(insured_day)
-##    강화 칸: +17은 할인 비용만 (보험료 줄 없음), +18은 "보험 가입 중 · 보험료 +N · 합계"·"보험: 퍼져도 단계 유지"·N번 시도 = Economy.tries,
-##    스페어 0개로 누름, 퍼짐 → "보험 덕분에 살았어요!", 빠진 돈 = 할인 비용 + 보험료
-## ③ 보험사(복구 보험, 가입 안 함): 대화 창 이벤트 글, 강화 칸 "+17로"(Enhance.drop_to) + 복구 보험 설명 줄, 퍼짐 → "복구 보험 덕분에 +17에서 다시"
+## ② 보험사 (v11 U97, C54: 가입·보험료·제휴 할인·복구 보험 없어짐): 방문 알림, 대화 창 이름·대사·스위치 안내·수리비 규칙·[닫기]만 → 닫힘
+## ③ 보험사 날 강화 칸: +18 [터지면 보험사 수리] 스위치 기본 꺼짐 + "수리비 $N (다시 올리려면 평균 $M)" → 진짜 클릭 켬·저장(repair_day) →
+##    스페어 1개로 눌러 퍼짐 → "보험사가 고쳤어요! 수리비 −$N (+18 그대로)", 단계·스페어 그대로, 빠진 돈 = 비용 + 수리비 → 다음 날 스위치 없음 → 다음 보험사 날 다시 꺼짐
+##    (스위치 줄 색·돈 모자람·계기판 "보험이 막았다! −$N"은 check_insure)
 ## ④ 중고 부품상: 선물 알림·고급 스페어 +1 (봉투를 안 눌러도), 대화 창, 강화 칸 "고급 N개"·[고급 스페어 쓰기] → state.use_premium·저장,
 ##    퍼짐 → "고급 스페어 엔진 1개 사용 → +17에서 다시"
 ## ⑤ 마술사: 방문 알림, 대화 창, 세팅 칸 등급업 확률 옆 "(마술사 ×2)" (다음 날 없음)
@@ -15,7 +15,7 @@
 ##    누르면 큰 화면 없이 받음 (급송 N건), 큰 운전 화면에서도 오른쪽 위 아이콘 (알림은 그 왼쪽, 안 겹침) → 받음 (운전 화면 그대로)
 ## ⑧ 주간 보상: 물류센터 줄 "지금 N원 + 경험치" (Weekly.reward_money = 지금 받으면), 달성 알림 "+N원 · 경험치" = 들어온 돈
 ## ⑨ 번역·창 크기: en 대화 창 4명·강화 칸·결과·알림 글자에 한글·키 없음, 번역 파일에 "큐브" 없음,
-##    큰 화면 5가지(3배 이상)에서 보험사 대화 창, 강화 칸 (보험료 줄 + [고급 스페어 쓰기] / 복구 보험 줄 + 스페어 없음)이 캔버스 안
+##    큰 화면 5가지(3배 이상)에서 보험사 대화 창, 강화 칸 (수리 스위치 + [고급 스페어 쓰기] / 수리 스위치 + 스페어 없음)이 캔버스 안
 ## ⑩ 시내 노선: 창업 전 "town" → 창업 뒤 "city", 정차할 곳 수 = Trip.lap_cargo (세팅 없음 = (기본 20 + 엔진 구간 덤 적재, v11 C39) × 2)
 ## ⑫ 시내 첫 바퀴 (진짜 프레임): "+돈" 수 = 계산 배송 수 = lap_cargo
 ## (v10a: 띠의 시내 그림(집 40곳·빌딩·회사 건물·보이는 곳)은 없어져서 ⑪·⑬은 지움. 노선별 맵 그림은 v10b)
@@ -116,7 +116,7 @@ func _letter_master(b: Balance) -> void:
 	var want_effect := "오늘 효과:\n" + Fmt.master_lines(b.master_bonuses, Visitor.master_bonuses_on(m.state, b))   # v11 U56 셋 다
 	var open_ok: bool = m.is_full() and m.view == m.View.DRIVE and d.is_visible_in_tree() and d.who == "master" and d._name.text == "명장" \
 			and d._line.text == "오늘 하루, 엔진은 내가 봐 주지." and d._effect.text == want_effect and Visitor.master_bonuses_on(m.state, b).size() == 3 \
-			and d.close_button.is_visible_in_tree() and not d.yes_button.is_visible_in_tree() and not d._rule.visible \
+			and d.close_button.is_visible_in_tree() and not d._rule.visible \
 			and letter.is_visible_in_tree() and not letter.alert and _in_canvas(m, d)
 	_click(d.close_button.get_global_rect().get_center())
 	await _frames(2)
@@ -150,57 +150,41 @@ func _visitors(b: Balance) -> void:
 	var t = m.state.truck(0)
 	var day := _day_of(m)
 
-	# ② 보험사 (제휴 할인): 알림 → 봉투 → [아니오] → 다시 [예] → 가입됨·저장
-	await _visit(m, "insurer", "partner_discount")
-	var noticed: bool = _noticed_prefix(town, "보험사 직원이 왔어요 · 오늘 이벤트: ")
+	# ② 보험사 (v11 U97): 알림 → 봉투 → 대화 창 (스위치 안내 + 수리비 규칙 + [닫기]만, 가입 없음) → [닫기]
+	await _visit(m, "insurer")
+	var noticed: bool = _noticed(town, "보험사 직원이 왔어요 · 오늘은 엔진이 퍼져도 수리비를 내면 그대로 (정비소 수리 스위치)")
 	var alert0: bool = letter.is_visible_in_tree() and letter.alert
 	_click(letter.get_global_rect().get_center())
 	await _frames(3)
-	var ins_ok: bool = m.is_full() and d.is_visible_in_tree() and d._name.text == "보험사 직원" and d._line.text == "오늘 보험 가입하시겠어요?" \
-			and d._effect.text == "오늘 이벤트 · 제휴 할인: 가입하면 오늘 강화 비용 %s 할인" % Fmt.percent(b.partner_discount) \
-			and d._rule.is_visible_in_tree() and d._rule.text.begins_with("보험료 = 강화 비용 × 퍼짐 확률 × %s." % Fmt.num(b.insure_fee_mult)) \
-			and d.yes_button.is_visible_in_tree() and d.no_button.is_visible_in_tree() and d.yes_button.text == "예" and d.no_button.text == "아니오" \
-			and not d.close_button.is_visible_in_tree() and not d._status.visible
+	var ins_ok: bool = m.is_full() and d.is_visible_in_tree() and d._name.text == "보험사 직원" and d._line.text == "엔진이 퍼져도 걱정 마세요. 오늘은 제가 고쳐 드려요." \
+			and d._effect.text == "오늘은 정비소 [강화] 아래 '터지면 보험사 수리'를 켜면, 엔진이 퍼져도 수리비를 내고 단계 그대로예요" \
+			and d._rule.is_visible_in_tree() and d._rule.text == "수리비: 그 단계 강화 비용의 %s배와 +15부터 다시 올리는 평균의 %s 중 싼 쪽" % [Fmt.num(b.repair_mult), Fmt.percent(b.repair_cap_share)] \
+			and d.close_button.is_visible_in_tree()
 	var texts := [d._name.text, d._line.text, d._effect.text, d._rule.text]
-	_click(d.no_button.get_global_rect().get_center())
-	await _frames(2)
-	var no_ok: bool = not d.visible and not Visitor.is_insured(m.state)
-	_click(letter.get_global_rect().get_center())
-	await _frames(3)
-	var again: bool = d.is_visible_in_tree() and d.yes_button.is_visible_in_tree()
-	_click(d.yes_button.get_global_rect().get_center())
-	var saved = _saved_state(b)
-	await _frames(3)
-	var yes_ok: bool = Visitor.is_insured(m.state) and saved != null and saved.insured_day == day and d.is_visible_in_tree() \
-			and d._status.is_visible_in_tree() and d._status.text == "가입됨 · 오늘 퍼질 수 있는 강화마다 보험료가 같이 나가요" \
-			and not d.yes_button.is_visible_in_tree() and not d.no_button.is_visible_in_tree() and d.close_button.is_visible_in_tree()
 	_click(d.close_button.get_global_rect().get_center())
 	await _frames(2)
-	_report(noticed and alert0 and ins_ok and no_ok and again and yes_ok and not d.visible,
-			"② 보험사 알림·봉투: %s → [아니오] 닫힘·가입 안 됨 → 다시 열어 [예] → '%s' + [닫기], 저장 insured_day = 오늘" % [texts, d._status.text])
+	_report(noticed and alert0 and ins_ok and not d.visible and not Enhance.repair_on(m.state),
+			"② 보험사 알림·봉투: %s + [닫기]만 (가입 없음), 닫으면 사라짐, 스위치는 꺼진 채" % [texts])
 
-	# ② 가입한 날 강화 칸: +17 할인 비용만 → +18 보험료 줄·합계·N번 → 스페어 0개로 눌러 퍼짐 → "보험 덕분에"
+	# ③ 그날 강화 칸: +18 스위치 (기본 꺼짐) → 진짜 클릭 켬·저장 → 스페어 1개로 눌러 퍼짐 → 수리 (단계·스페어 그대로, 빠진 돈 = 비용 + 수리비)
+	#   → 다음 날 (보험사 떠남) 스위치 없음 → 그다음 보험사 날은 다시 꺼짐
 	await Walk.open_building(self, m, "tuning")
 	await Walk.open_tab(self, m, "car_center", "enhance")
-	t.star = 17
-	m.state.spares = 0
-	var cost17 := Economy.enhance_cost(b, 17, m.state)
-	m.state.money = cost17 * 10
-	await _frames(2)
-	var line17: String = p.engine._cost.text
-	var ok17: bool = cost17 == roundi(Economy.base_enhance_cost(b, 17) * (1.0 - b.partner_discount)) and not p.engine._insure.visible \
-			and line17 == "비용 %s (제휴 할인 %s)" % [Fmt.money(cost17), Fmt.percent(b.partner_discount)] and Enhance.insure_fee(m.state, b, 0) == 0
 	t.star = 18
+	m.state.spares = 1
 	var cost := Economy.enhance_cost(b, 18, m.state)
-	var fee := Enhance.insure_fee(m.state, b, 0)
-	m.state.money = (cost + fee) * 2 + 1
+	var fix := Enhance.repair_cost(m.state, b, 0)
+	m.state.money = (cost + fix) * 2
 	await _frames(2)
-	var line18: String = p.engine._insure.text
-	var ok18: bool = fee > 0 and fee == roundi(Economy.base_enhance_cost(b, 18) * b.destroy[18] * b.insure_fee_mult) and p.engine._insure.is_visible_in_tree() \
-			and line18 == "보험 가입 중 · 보험료 +%s · 합계 %s" % [Fmt.money(fee), Fmt.money(cost + fee)] \
-			and p.engine._cost.text == "비용 %s (제휴 할인 %s)" % [Fmt.money(cost), Fmt.percent(b.partner_discount)] \
-			and p.engine._danger.text == "보험: 퍼져도 단계 유지" and Economy.tries(m.state, b, 0) == 2 and p.engine._tries.text == "지금 돈이면 2번 시도 가능" \
-			and not p.engine._enhance_button.disabled and not p.engine._danger_note.visible
+	var sw = p.engine.repair_button
+	var sw_off: bool = sw.is_visible_in_tree() and not sw.button_pressed and p.engine._repair_note.text == "수리비 %s (다시 올리려면 평균 %s)" % [
+			Fmt.money(fix), Fmt.money(roundi(Economy.climb_back_cost(b, 18)))] and fix == Economy.repair_cost(b, 18)
+	p._scroll.ensure_control_visible(sw)
+	await _frames(2)
+	_click(sw.get_global_rect().get_center())
+	await _frames(3)
+	var saved = _saved_state(b)
+	var sw_on: bool = Enhance.repair_on(m.state) and sw.button_pressed and saved != null and saved.repair_day == m.state.visitor_day
 	var c18 := Enhance.chances(b, 18)   # 새 트럭 (세팅·명장 없음) = 굴리는 확률
 	var lo: float = c18["success"]
 	var hi: float = lo + c18["destroy"]
@@ -208,37 +192,17 @@ func _visitors(b: Balance) -> void:
 	var money0: int = m.state.money
 	await _press_enhance(m)
 	var saved_text: String = p._result.text
-	_report(ok17 and ok18 and saved_text == "보험 덕분에 살았어요! (+18 그대로)" and t.star == 18 and m.state.spares == 0 and money0 - m.state.money == cost + fee,
-			"② 가입한 날 강화 칸: +17 '%s' (보험료 줄 없음) / +18 '%s' · '%s' · '%s', 스페어 0개로 눌러 퍼짐 → '%s', 빠진 돈 %s = 할인 비용 + 보험료" % [
-			line17, p.engine._cost.text, line18, p.engine._tries.text, saved_text, Fmt.money(money0 - m.state.money)])
-
-	# ③ 다음 날 보험사 (복구 보험, 가입 안 함): 이벤트 글 → 강화 칸 설명 줄 → 퍼짐 → "+17에서 다시"
-	m.now_local_override = now + DAY
-	await _visit(m, "insurer", "recovery")
-	var rec_alert: bool = letter.alert and not Visitor.is_insured(m.state)
-	await Walk.to_village(self, m)   # 가게 화면엔 아이콘이 없음
-	_click(letter.get_global_rect().get_center())
+	var fixed_ok: bool = saved_text == "보험사가 고쳤어요! 수리비 −%s (+18 그대로)" % Fmt.money(fix) and t.star == 18 and m.state.spares == 1 and money0 - m.state.money == cost + fix
+	m.now_local_override = now + DAY   # 다음 날: 보험사 떠남
 	await _frames(3)
-	var want_rec := "오늘 이벤트 · 복구 보험: 가입 안 해도 오늘 퍼지면 +%d 대신 +%d에서 다시" % [b.broken_drop_to, b.recovery_star]
-	var rec_dialog: bool = d.is_visible_in_tree() and d._effect.text == want_rec and d.yes_button.is_visible_in_tree()
-	_click(d.no_button.get_global_rect().get_center())
-	await Walk.open_tab(self, m, "car_center", "enhance")
-	t.star = 18
-	m.state.spares = 1
-	cost = Economy.enhance_cost(b, 18, m.state)
-	m.state.money = cost * 3
+	var gone_ok: bool = Visitor.today(m.state) != "insurer" and not sw.is_visible_in_tree() and not Enhance.repair_on(m.state)
+	await _visit(m, "insurer")   # 그다음 보험사 날 (준비: 이번 주 손님을 또 보험사로)
+	var rec_alert: bool = letter.alert   # ⑥ 새 날 같은 NPC여도 느낌표 다시
 	await _frames(2)
-	var rec_note: String = p.engine._danger_note.text
-	var rec_panel: bool = not p.engine._insure.visible and p.engine._cost.text == "비용 %s" % Fmt.money(cost) \
-			and rec_note == "퍼지면 스페어 엔진 1개를 자동으로 써서 +%d로 (트럭은 계속 달림)\n오늘은 복구 보험: 가입 안 해도 퍼지면 +%d에서 다시" % [
-				Enhance.drop_to(m.state, b, 0), b.recovery_star] and Enhance.drop_to(m.state, b, 0) == b.recovery_star \
-			and p.engine._danger.text.begins_with("퍼질 확률")
-	m.rng.seed = _seed_for(func(r1: float, _r2: float): return r1 >= lo and r1 < hi)
-	await _press_enhance(m)
-	var rec_result: String = p._result_note.text
-	_report(rec_alert and rec_dialog and rec_panel and rec_result == "복구 보험 덕분에 +%d에서 다시 (남은 스페어 0개)" % b.recovery_star
-			and t.star == b.recovery_star and m.state.spares == 0,
-			"③ 복구 보험: 대화 창 '%s', 강화 칸 '%s', 퍼짐 → '%s' (+%d)" % [d._effect.text, rec_note.replace("\n", " / "), rec_result, t.star])
+	var again_off: bool = Visitor.today(m.state) == "insurer" and sw.is_visible_in_tree() and not sw.button_pressed and not Enhance.repair_on(m.state)
+	_report(sw_off and sw_on and fixed_ok and gone_ok and again_off,
+			"③ 보험사 날 강화 칸: 스위치 꺼짐 '%s' → 클릭 켬·저장 %s → 퍼짐 → '%s', 빠진 돈 %s = 비용 + 수리비, 다음 날 없음 %s, 다음 보험사 날 다시 꺼짐 %s" % [
+			p.engine._repair_note.text, sw_on, saved_text, Fmt.money(money0 - m.state.money), gone_ok, again_off])
 
 	# ④ 다음 날 중고 부품상: 선물 알림·고급 스페어 +1 → 대화 창 → 강화 칸 [고급 스페어 쓰기] → 퍼짐 → "+17에서 다시"
 	m.now_local_override = now + 2 * DAY
@@ -254,7 +218,7 @@ func _visitors(b: Balance) -> void:
 	await _frames(3)
 	var want_gift := "선물: 고급 스페어 엔진 %d개 (퍼지면 +%d 대신 +%d에서 다시, 보관 가능)" % [b.dealer_premium_spares, b.broken_drop_to, b.premium_drop_to]
 	var dealer_dialog: bool = d.is_visible_in_tree() and d._name.text == "중고 부품상" and d._line.text == "좋은 물건 하나 들고 왔어. 선물이야." \
-			and d._effect.text == want_gift and d.close_button.is_visible_in_tree() and not d.yes_button.is_visible_in_tree()
+			and d._effect.text == want_gift and d.close_button.is_visible_in_tree()
 	_click(d.close_button.get_global_rect().get_center())
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	cost = Economy.enhance_cost(b, 18, m.state)
@@ -441,40 +405,38 @@ func _lang_and_fit(b: Balance) -> void:
 		for who in ["insurer", "magician", "dealer", "master"]:
 			m.now_local_override = now + day_i * DAY
 			day_i += 1
-			await _visit(m, who, "recovery" if who == "insurer" else "")
+			await _visit(m, who)
 			_click(letter.get_global_rect().get_center())
 			await _frames(3)
 			texts.append_array(_visible_texts(d))
 			if who == "insurer":
-				# 복구 보험 글 → [예] → 가입됨 → 강화 칸 (보험료 줄) / 다음은 제휴 할인 글
-				_click(d.yes_button.get_global_rect().get_center())
-				await _frames(2)
-				texts.append(d._status.text)
+				# 대화 창 → [닫기] → 강화 칸 (수리 스위치 켬 + 돈 모자람 빨간 줄)
 				_click(d.close_button.get_global_rect().get_center())
 				await Walk.open_building(self, m, "tuning")
 				await Walk.open_tab(self, m, "car_center", "enhance")
 				t.star = 18
 				m.state.premium_spares = 1   # 준비: [고급 스페어 쓰기]가 보이게
 				m.state.money = 1
+				Enhance.set_repair_on(m.state, true)   # 준비: 스위치 켬 (진짜 클릭은 ③)
 				await _frames(2)
 				texts.append_array(_visible_texts(p))
-				texts.append(tr("NPC_EVENT_PARTNER_DISCOUNT") % Fmt.percent(b.partner_discount))
-				await _fit_engine(m, b, fit[locale], "보험료 줄")
+				texts.append(tr("GAUGE_INSURED") % Fmt.money(123456789))
+				await _fit_engine(m, b, fit[locale], "수리 스위치")
 			_click(m.small_button.get_global_rect().get_center())
 			await _frames(2)
-		# 보험사 대화 창 (가입 전, 가장 긴 창: 이벤트 + 규칙 + [예] [아니오]) + 복구 보험 날 강화 칸 (설명 두 줄 + 스페어 없음)
+		# 보험사 대화 창 (가장 긴 창: 스위치 안내 + 규칙 + [닫기]) + 보험사 날 강화 칸 (수리 스위치 + 스페어 없음)
 		m.now_local_override = now + day_i * DAY
-		await _visit(m, "insurer", "recovery")
+		await _visit(m, "insurer")
 		_click(letter.get_global_rect().get_center())
 		await _frames(3)
 		for size: Vector2i in FIT_SIZES:
 			root.size = size
 			await _frames(3)
-			if not _in_canvas(m, d) or not d.yes_button.is_visible_in_tree():
+			if not _in_canvas(m, d) or not d.close_button.is_visible_in_tree():
 				fit[locale].append("%s 보험사 창 %s" % [size, d.get_global_rect()])
 		root.size = Vector2i(1600, 900)
 		await _frames(2)
-		_click(d.no_button.get_global_rect().get_center())
+		_click(d.close_button.get_global_rect().get_center())
 		await Walk.open_building(self, m, "tuning")
 		await Walk.open_tab(self, m, "car_center", "enhance")
 		t.star = 18
@@ -484,13 +446,12 @@ func _lang_and_fit(b: Balance) -> void:
 		m.state.money = 1
 		await _frames(2)
 		texts.append_array(_visible_texts(p))
-		await _fit_engine(m, b, fit[locale], "복구 보험 + 스페어 없음")
+		await _fit_engine(m, b, fit[locale], "수리 스위치 + 스페어 없음")
 		await Walk.open_setting(self, m)
 		await _frames(2)
 		texts.append(tr("SETTING_MAGICIAN") % "2")
-		for key in ["RESULT_DESTROY_PREMIUM", "RESULT_DESTROY_RECOVERY"]:
-			texts.append(tr(key) % [17, 0])
-		texts.append(tr("RESULT_INSURED") % 18)
+		texts.append(tr("RESULT_DESTROY_PREMIUM") % [17, 0])
+		texts.append(tr("RESULT_INSURED") % [Fmt.money(123456789), 18])
 		texts.append(tr("DEPOT_WEEKLY") % ["1", "60,000", Fmt.money(123456789), "2,000"])
 		texts.append(tr("NOTICE_WEEKLY") % [Fmt.money(123456789), "2,000"])
 		texts.append_array(town.notices_shown)
@@ -509,7 +470,7 @@ func _lang_and_fit(b: Balance) -> void:
 			cube.append(line.get_slice(",", 0))
 	_report(cube.is_empty(), "⑨ 번역 파일(ko·en)에 '큐브'·'cube' 없음 (화면은 '세팅 돌리기') %s" % [cube])
 	_report(fit["ko"].is_empty() and fit["en"].is_empty(),
-			"⑨ ko·en 큰 화면 %d가지: 보험사 대화 창, 강화 칸 (보험료 줄 + [고급 스페어 쓰기] + 결과 두 줄 / 복구 보험 설명 + 스페어 없음 + [카센터로])이 캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침 %s %s" % [
+			"⑨ ko·en 큰 화면 %d가지: 보험사 대화 창, 강화 칸 (수리 스위치 + [고급 스페어 쓰기] + 결과 두 줄 / 수리 스위치 + 스페어 없음 + [카센터로])이 캔버스 안, [뒤로]·[작게]·[설정]과 안 겹침 %s %s" % [
 			FIT_SIZES.size(), fit["ko"], fit["en"]])
 
 
@@ -521,7 +482,7 @@ func _fit_engine(m: Node, b: Balance, bad: Array, what: String) -> void:
 		root.size = size
 		await _frames(3)
 		var pr: Rect2 = p.get_global_rect()
-		var shown: bool = p.engine.premium_button.is_visible_in_tree() and (p.engine._insure.is_visible_in_tree() if what == "보험료 줄" else p.engine.to_car_button.is_visible_in_tree())
+		var shown: bool = p.engine.premium_button.is_visible_in_tree() and p.engine.repair_button.is_visible_in_tree() and (what == "수리 스위치" or p.engine.to_car_button.is_visible_in_tree())
 		if not shown or not m.canvas_rect.encloses(pr) or pr.intersects(m.back_button.get_global_rect()) \
 				or pr.intersects(m.small_button.get_global_rect()) or pr.intersects(m.settings_button.get_global_rect()):
 			bad.append("강화 칸 %s %s %s" % [what, size, pr])
@@ -529,9 +490,8 @@ func _fit_engine(m: Node, b: Balance, bad: Array, what: String) -> void:
 	await _frames(2)
 
 
-## 준비: 오늘(main.now_local) NPC id가 오게 (v9: 이번 주 손님 = id, 고른 요일 = 오늘, 아직 방문 전) → 진짜 프레임으로 Visitor.tick.
-## event를 주면 굴린 보험사 이벤트를 그것으로 고정
-func _visit(m: Node, id: String, event := "") -> void:
+## 준비: 오늘(main.now_local) NPC id가 오게 (v9: 이번 주 손님 = id, 고른 요일 = 오늘, 아직 방문 전) → 진짜 프레임으로 Visitor.tick
+func _visit(m: Node, id: String) -> void:
 	var s = m.state
 	var t: int = m.now_local()
 	s.master_unlocked = true
@@ -539,10 +499,7 @@ func _visit(m: Node, id: String, event := "") -> void:
 	s.visit_who = id
 	s.visit_weekday = Master.weekday(t)
 	s.visit_status = ""
-	await _frames(2)
-	if event != "":
-		m.state.insurer_event = event
-	await _frames(1)
+	await _frames(3)
 
 
 func _day_of(m: Node) -> int:

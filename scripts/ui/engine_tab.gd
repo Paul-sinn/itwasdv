@@ -1,12 +1,13 @@
 ## v10c 정비소 메뉴 판 내용: [강화] = 엔진 강화, [상점] = 스페어 엔진 사기 (garage_panel.gd에서 떼어 옮김, 내용·연출 그대로).
-##   [강화]: "엔진 +N" + 스페어 개수, 명장 보너스 줄, 시간당 수입, 성공·실패·퍼짐 확률, 퍼짐 설명, 비용(제휴 할인), 보험료 줄,
+##   [강화]: "엔진 +N" + 스페어 개수, 명장 보너스 줄, 시간당 수입, 성공·실패·퍼짐 확률, 퍼짐 설명, 비용,
 ##          "지금 돈이면 N번 시도 가능", 못 누르는 이유(스페어 없음 / 돈 모자람 · 약 N분 뒤), [강화] [고급 스페어 쓰기] [상점으로], 통계
+##          v11 U97 보험사 날: [강화] 아래 [터지면 보험사 수리] 스위치 (기본 꺼짐) + "수리비 $N (다시 올리려면 평균 $M)" (켰는데 돈이 모자라면 빨강)
 ##   [상점]: 들고 있는 스페어 개수, 설명, [스페어 엔진 사기], 모자란 금액, 산 결과
 ## v11 U12: 제목 아래 "속도 ×지금 → ×성공하면" (크게, 오르는 쪽 강조색) + "시간당 수익 +N.N%" (튜닝숍과 같은 글자) + 엔진 힘 막대.
 ##   값은 Enhance.preview 그대로 (화면에서 배수·수익 계산 안 함). 최고 단계면 지금 배수만
 ## v11 U33 위 줄 스페어 = "필요/가진 수" ("스페어 1/10", 모자라면 빨강 + [상점으로], 안 퍼지는 단계 "스페어 0/10 · 이 단계는 안 퍼져요"), 줄면 깜빡.
 ##   스페어 값을 미리 떼어 두는 계산은 없음 (횟수·이유 줄은 Economy.tries·Enhance.block_reason 그대로)
-## 확률·비용·보험료·횟수는 Enhance·Economy 값을 그대로. 버튼은 신호만 → shop.gd → main.gd → scripts/core
+## 확률·비용·수리비·횟수는 Enhance·Economy 값을 그대로. 버튼은 신호만 → shop.gd → main.gd → scripts/core
 ## 강화 결과 한마디는 가게 대화창(shop.gd show_result)에 뜬다
 extends VBoxContainer
 
@@ -30,14 +31,16 @@ signal enhance_pressed
 signal spare_pressed
 signal premium_toggled(on: bool)   ## [고급 스페어 쓰기] (main이 state.use_premium에 넣고 저장)
 signal to_store_pressed            ## 스페어가 없어 막혔을 때 [상점으로]
+signal repair_toggled(on: bool)    ## v11 U97 [터지면 보험사 수리] 스위치 (main이 Enhance.set_repair_on → 저장)
 signal help_pressed                 ## v11 U82 제목 줄 [?] → main이 자세히 창 (detail_lines)
 
 enum Page { ENHANCE, STORE }
 
 var page := Page.ENHANCE
-var danger := false              ## 지금 단계가 퍼질 수 있나 (보험 안 듦). 가게 테두리 빨강 (refresh가 채움)
+var danger := false              ## 지금 단계가 퍼질 수 있나. 가게 테두리 빨강 (refresh가 채움)
 var premium_button: Button       ## [강화] 옆 [고급 스페어 쓰기] 켜기/끄기 (고급 스페어가 있을 때만 보임. 눌린 모양 = state.use_premium)
 var to_car_button: Button        ## 스페어가 없어 강화가 막혔을 때 [상점으로]
+var repair_button: CheckButton   ## v11 U97 보험사 날 [강화] 아래 [터지면 보험사 수리] 스위치 (눌린 모양 = Enhance.repair_on, 기본 꺼짐)
 
 var _engine_box: VBoxContainer   ## [강화]
 var _title_row: HBoxContainer    ## [엔진 +N] ... [스페어 엔진 N개]
@@ -54,11 +57,11 @@ var tier_label: Label            ## v11 U67 "다음 구간 +15까지 3단계 · 
 var _chances: Label
 var _danger: Label
 var _danger_note: Label          ## "퍼지면 스페어 엔진 1개를 써서 +15로"
-var _cost: Label                 ## "비용 N원" (제휴 할인 날 가입했으면 "(제휴 할인 50%)"). 값은 할인된 값 (Economy.enhance_cost)
+var _cost: Label                 ## "비용 N원". 값은 할인된 값 (Economy.enhance_cost)
 var _cost_row: HBoxContainer     ## v11 U54 [비용 줄 | 옆에 작게 원래 값]
 var _cost_was: Label             ## U54 명장 "강화비 할인" 날: "원래 1.75억원 · 명장 할인 −20%" (Label은 줄 긋기가 없어 글로)
-var _insure: Label               ## 가입한 날 +18 이상: "보험 가입 중 · 보험료 +N원 · 합계 N원"
-var _tries: Label                ## "지금 돈이면 N번 시도 가능" (보험료 포함)
+var _repair_note: Label          ## v11 U97 스위치 아래 "수리비 $N (다시 올리려면 평균 $M)" (끔 흐림 / 켬 보험 색 / 켰는데 돈이 모자라면 빨강) / 안 퍼지는 단계 안내
+var _tries: Label                ## "지금 돈이면 N번 시도 가능"
 var _wait: Label                 ## 못 누르는 이유: 스페어 없음 / 돈 모자람 (약 N분 뒤)
 var _enhance_row: HFlowContainer ## [강화] [고급 스페어 쓰기] [상점으로] (판 폭을 넘으면 다음 줄로)
 var _enhance_button: Button
@@ -151,7 +154,6 @@ func _ready() -> void:
 	_cost_was = _label(_cost_row, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_cost_was.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cost_was.size_flags_vertical = Control.SIZE_SHRINK_END   # 큰 비용 글 아랫줄에 맞춤
-	_insure = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_INSURED)
 	_tries = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_wait = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
 
@@ -169,6 +171,14 @@ func _ready() -> void:
 	to_car_button.pressed.connect(func(): to_store_pressed.emit())
 	for btn in [_enhance_button, premium_button, to_car_button]:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	repair_button = CheckButton.new()   # v11 U97 [강화] 바로 아래 (스위치 그림은 set_ui_scale이 판 배수로 그림)
+	_font_sizes[repair_button] = Feel.PANEL_TEXT_SIZE
+	repair_button.focus_mode = Control.FOCUS_NONE
+	repair_button.add_theme_color_override("font_pressed_color", Feel.COLOR_INSURED)
+	repair_button.add_theme_color_override("font_hover_pressed_color", Feel.COLOR_INSURED)
+	repair_button.toggled.connect(func(on: bool): repair_toggled.emit(on))
+	e.add_child(repair_button)
+	_repair_note = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_stats = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_more = VBoxContainer.new()   # v11 U82 판에서 뺀 줄들 (숨김. [?] 창이 읽음): 시간당 %·명장·시간당·배수·실패/퍼짐 세부·퍼짐 뒤·원래 값·시도 수·누른 횟수
 	_more.visible = false
@@ -198,6 +208,7 @@ func _ready() -> void:
 func retranslate() -> void:
 	_enhance_button.text = tr("GARAGE_ENHANCING" if _busy else "GARAGE_ENHANCE")
 	premium_button.text = tr("GARAGE_USE_PREMIUM")
+	repair_button.text = tr("GARAGE_REPAIR_SWITCH")
 	to_car_button.text = tr("GARAGE_TO_CAR")
 
 
@@ -215,6 +226,12 @@ func set_ui_scale(s: float) -> void:
 	for c: Control in _font_sizes:
 		c.add_theme_font_size_override("font_size", _px(_font_sizes[c]))
 	_bar.k = s
+	var h := maxi(Feel.REPAIR_SWITCH_HEIGHT, roundi(Feel.REPAIR_SWITCH_HEIGHT * s))   # v11 U97 스위치 그림 (판 배수만큼 크게)
+	for on: bool in [true, false]:
+		var tex := switch_icon(on, h)
+		var key := "checked" if on else "unchecked"
+		repair_button.add_theme_icon_override(key, tex)
+		repair_button.add_theme_icon_override(key + "_disabled", tex)
 	_bar.custom_minimum_size.y = roundf((Feel.ENGINE_BAR_HEIGHT + Feel.ENGINE_BAR_TICK_OVER * 2.0) * s)
 
 
@@ -282,16 +299,17 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	var mine := Company.hourly_net(b, s)   # "약 N분 뒤": 모든 트럭 시간당 내 돈 (직원 몫·세금 뗀 뒤)
 	premium_button.set_pressed_no_signal(s.use_premium)
 	premium_button.disabled = _busy or locked
+	var insurer := Visitor.today(s) == "insurer"   # v11 U97 보험사가 온 날만 수리 스위치
+	repair_button.set_pressed_no_signal(Enhance.repair_on(s))
+	repair_button.disabled = _busy or locked
 	_tier_line(b, t)   # v11 U67
 	if at_max:
 		_income.text = tr("GARAGE_HOURLY") % Fmt.money(now)
 		times_label.text = tr("GARAGE_TIMES_MAX") % Power.times_num(b, s, truck)
-		_set_visible([_income], [_chances, _danger, _danger_note, _cost_row, _insure, _tries, _wait, _enhance_row, _enhance_button, to_car_button])
+		_set_visible([_income], [_chances, _danger, _danger_note, _cost_row, _tries, _wait, _enhance_row, _enhance_button, to_car_button, repair_button, _repair_note])
 	else:
-		var c := Enhance.chances_for(b, s, truck)   # 오늘 보험이 덮으면 퍼짐 0 (그만큼 실패)
-		var insured := Economy.insured_at(b, t.star, s)
+		var c := Enhance.chances_for(b, s, truck)
 		var cost := Economy.enhance_cost(b, t.star, s)
-		var fee := Enhance.insure_fee(s, b, truck)
 		var block := Enhance.block_reason(s, b, truck)
 		var nxt := roundi(Trip.hourly_net_at(b, s, truck, t.star + 1))
 		_income.text = tr("GARAGE_HOURLY_NEXT") % [Fmt.money(now), Fmt.money(nxt)]   # v11 U49 예전 글로 (값은 U45 그대로)
@@ -299,40 +317,32 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 		_chances.text = tr("GARAGE_SUCCESS") % Fmt.percent(c["success"])   # v11 U82 판은 성공 확률만 (실패·퍼짐 세부는 [?])
 		_chances_all.text = tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])]
 		danger = c["destroy"] > 0.0
-		if insured:   # 퍼짐 확률 자리에 "보험: 퍼져도 단계 유지"
-			_danger.text = tr("GARAGE_INSURED_SAFE")
-			_danger.add_theme_color_override("font_color", Feel.COLOR_INSURED)
-		else:
-			_danger.text = tr("GARAGE_DANGER") % Fmt.percent(c["destroy"])
-			_danger.add_theme_color_override("font_color", Feel.COLOR_DANGER)
-		var drop := Enhance.drop_to(s, b, truck)   # 지금 퍼지면 내려갈 단계 (고급 스페어·복구 보험 규칙은 계산 쪽)
-		var notes := PackedStringArray([tr("GARAGE_DANGER_NOTE_PREMIUM") % [s.premium_spares, drop] if s.use_premium and s.premium_spares > 0 \
-				else tr("GARAGE_DANGER_NOTE") % drop])   # 글만 [고급 스페어 쓰기] 켬 + 남음으로 고름
-		if Visitor.insurer_event(s) == "recovery":   # 오늘 복구 보험 (가입 안 하고 퍼져도 이 단계 밑으로 안 내려감)
-			notes.append(tr("GARAGE_RECOVERY_NOTE") % b.recovery_star)
-		_danger_note.text = "\n".join(notes)
-		var partner := Visitor.is_insured(s) and Visitor.insurer_event(s) == "partner_discount"   # 할인 까닭만 화면이 고름 (값은 계산 쪽 Economy.enhance_cost)
-		_cost.text = tr("GARAGE_COST_PARTNER") % [Fmt.money(cost), Fmt.percent(b.partner_discount)] if partner \
-				else tr("GARAGE_COST") % Fmt.money(cost)
-		_insure.text = tr("GARAGE_INSURE_LINE") % [Fmt.money(fee), Fmt.money(cost + fee)]
+		_danger.text = tr("GARAGE_DANGER") % Fmt.percent(c["destroy"])
+		var drop := Enhance.drop_to(s, b, truck)   # 지금 퍼지면 내려갈 단계 (고급 스페어 규칙은 계산 쪽)
+		_danger_note.text = tr("GARAGE_DANGER_NOTE_PREMIUM") % [s.premium_spares, drop] if s.use_premium and s.premium_spares > 0 \
+				else tr("GARAGE_DANGER_NOTE") % drop   # 글만 [고급 스페어 쓰기] 켬 + 남음으로 고름
+		_cost.text = tr("GARAGE_COST") % Fmt.money(cost)
 		_tries.text = tr("GARAGE_TRIES") % Economy.tries(s, b, truck)
 		match block:
 			Enhance.Block.NO_SPARE:
 				_wait.text = tr("GARAGE_NEED_SPARE")
 			Enhance.Block.NO_MONEY:
-				_wait.text = tr("GARAGE_SHORT_WAIT") % Fmt.wait_text(Economy.seconds_to_afford(cost + fee, s.money, mine))
+				_wait.text = tr("GARAGE_SHORT_WAIT") % Fmt.wait_text(Economy.seconds_to_afford(cost, s.money, mine))
 		_enhance_button.disabled = block != Enhance.Block.NONE or _busy or locked
 		_cost_was.visible = master.has("cost_cut")   # U54·U56 명장 날: 옆에 작게 원래 값
 		if _cost_was.visible:
 			_cost_was.text = tr("GARAGE_COST_WAS") % [Fmt.money(Economy.base_enhance_cost(b, t.star)), Fmt.percent(b.master_bonuses.get("cost_cut", 0.0))]
 		_set_visible([_income, _chances, _cost_row, _enhance_row, _enhance_button], [])
-		_insure.visible = fee > 0   # +17 이하·가입 안 함이면 보험료 줄 없음
-		_danger.visible = danger or insured
+		_danger.visible = danger
 		_danger_note.visible = danger
 		_wait.visible = block != Enhance.Block.NONE
 		_tries.visible = not _wait.visible   # 못 누르면 이유 줄이 대신 (0번 줄은 안 보여 줌)
 		to_car_button.visible = block == Enhance.Block.NO_SPARE
-	# v11 U82 경고는 판에 한 줄: 스페어 필요 > 퍼짐 위험·보험 > 돈 모자람 (나머지 숫자는 _more → [?] 창)
+		repair_button.visible = insurer
+		_repair_note.visible = insurer
+		if insurer:
+			_repair_line(b, s, truck)
+	# v11 U82 경고는 판에 한 줄: 스페어 필요 > 퍼짐 위험 > 돈 모자람 (나머지 숫자는 _more → [?] 창)
 	_chances_all.visible = not at_max
 	if not at_max:
 		var no_spare := Enhance.block_reason(s, b, truck) == Enhance.Block.NO_SPARE
@@ -365,10 +375,10 @@ func detail_lines() -> PackedStringArray:
 
 
 ## U33 위 줄 스페어 "필요/가진 수". 가진 수 = 쓸 수 있는 스페어 (보통 + 켜 둔 고급, Enhance.block_reason과 같음).
-##   필요 = 퍼질 수 있는 단계이고 오늘 보험이 안 덮으면 1. 최고 단계는 개수만
+##   필요 = 퍼질 수 있는 단계면 1 (v11 C54 수리 스위치를 켜도 스페어는 있어야 누름). 최고 단계는 개수만
 func _show_spares(b: Balance, s: GameState, star: int, at_max: bool) -> void:
 	var have := s.usable_spares()
-	var need := 1 if not at_max and Enhance.needs_spare(b, star) and not Economy.insured_at(b, star, s) else 0
+	var need := 1 if not at_max and Enhance.needs_spare(b, star) else 0
 	if at_max:
 		_spares.text = tr("GARAGE_SPARES") % s.spares if s.premium_spares == 0 else tr("GARAGE_SPARES_BOTH") % [s.spares, s.premium_spares]
 	elif not Enhance.needs_spare(b, star):
@@ -385,6 +395,34 @@ func _show_spares(b: Balance, s: GameState, star: int, at_max: bool) -> void:
 		blink.tween_property(_spares, "modulate:a", 0.2, Feel.SPARE_BLINK_SECONDS)
 		blink.tween_property(_spares, "modulate:a", 1.0, Feel.SPARE_BLINK_SECONDS)
 	_last_have = have
+
+
+## v11 U97 스위치 아래 줄: 퍼질 수 있는 단계면 "수리비 $N (다시 올리려면 평균 $M)" (끔 흐림 / 켬 보험 색 / 켰는데 Enhance.repair_ready가 아니면
+## 빨강 "돈이 모자라 수리 못 함 · …"), 안 퍼지는 단계면 "이 단계는 안 퍼져요 (수리는 +N부터)". 값은 계산 쪽 Enhance.repair_cost·Economy.climb_back_cost 그대로
+func _repair_line(b: Balance, s: GameState, truck: int) -> void:
+	var fix := Enhance.repair_cost(s, b, truck)
+	if fix <= 0:
+		_repair_note.text = tr("GARAGE_REPAIR_SAFE") % first_spare_star(b)
+		_repair_note.add_theme_color_override("font_color", Feel.COLOR_DIM)
+		return
+	var on := Enhance.repair_on(s)
+	var short := on and not Enhance.repair_ready(s, b, truck)
+	var avg := roundi(Economy.climb_back_cost(b, s.truck(truck).star))
+	_repair_note.text = tr("GARAGE_REPAIR_SHORT" if short else "GARAGE_REPAIR_COST") % [Fmt.money(fix), Fmt.money(avg)]
+	_repair_note.add_theme_color_override("font_color", Feel.COLOR_DANGER if short else (Feel.COLOR_INSURED if on else Feel.COLOR_DIM))
+
+
+## v11 U97 스위치 그림 (픽셀): 한 칸씩 깎은 둥근 막대 + 네모 손잡이. 켬 = 손잡이 오른쪽·보험 색, 끔 = 왼쪽·회색. h = 높이 픽셀 (너비 2h)
+static func switch_icon(on: bool, h: int) -> ImageTexture:
+	var w := h * 2
+	var u := maxi(1, h / 8)   # 깎는 모서리·손잡이 둘레 한 칸
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var track: Color = Feel.COLOR_INSURED if on else Feel.COLOR_SWITCH_OFF
+	img.fill_rect(Rect2i(u, 0, w - u * 2, h), track)
+	img.fill_rect(Rect2i(0, u, w, h - u * 2), track)
+	var k := h - u * 4
+	img.fill_rect(Rect2i(w - u * 2 - k if on else u * 2, u * 2, k, k), Feel.COLOR_SWITCH_KNOB)
+	return ImageTexture.create_from_image(img)
 
 
 ## 스페어가 있어야 강화할 수 있는 첫 단계 (Enhance.needs_spare를 단계마다 물어봄. 설명 글 "+18부터")

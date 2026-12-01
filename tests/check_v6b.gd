@@ -12,7 +12,7 @@
 ##    "급송 N건 남음"이 큰 운전·마을 화면 캔버스 안 (작은 창은 숨김), 큰 화면 3배 이상 5가지에서 물류센터 화면·[설정]이 캔버스 안
 ## U2 ① [방문] 칸 잠김 글 → +10 뒤 전화 아이콘 (첫 손님 명장)   ② 전화 → 요일 창(남은 요일만) → 클릭 → 저장, 고른 뒤 못 바꿈
 ##    ③ 방문 전엔 보너스 없음 → 방문 알림·[방문] 칸 "오늘 와 있어요"·보너스 줄
-##    ④ 방문 중 강화 칸에 보너스 줄, 명장 날엔 보험 없음 (보험료 줄 없음), 실제 빠지는 돈 = 비용
+##    ④ 방문 중 강화 칸에 보너스 줄, 명장 날엔 보험사 수리 스위치 없음, 실제 빠지는 돈 = 비용
 ##    (⑤ 쿠폰 보험·⑥ [보험] 꺼짐은 v7-bal에서 지움)   ⑦ 2단계면 "+2!" (보험이 막은 퍼짐 글은 check_v7bal.gd)
 ##    ⑧ "지금 돈이면 N번 시도 가능" = 실제로 누른 횟수   ⑨ 방문 중 마을 튜닝숍 테두리 (캔버스 안)   ⑩ en, 창 크기 5가지 ([방문] 칸·요일 창)
 ## (v10a 창 틀: 건물은 작은 창 → 운전 → 마을 → 건물 클릭으로 감. 전화 아이콘은 작은 창·운전·마을에만 보여서 가게에서는 [뒤로] 마을에서 누름)
@@ -431,7 +431,7 @@ func _u2(b: Balance) -> void:
 			and vt._bonus.text == "이번 방문 보너스:\n" + bonus_text,
 			"③ 수요일엔 보너스 없음 → 목요일 알림 '%s', [방문] 칸 '%s' / '%s'" % [want_today, vt._today.text, vt._bonus.text])
 
-	# ④ 목요일(방문 중) +18: 보너스 줄, 명장 날엔 보험 없음 (보험료 줄 없음, 퍼질 확률 그대로) → [강화] 빠진 돈 = 비용
+	# ④ 목요일(방문 중) +18: 보너스 줄, 명장 날엔 수리 스위치 없음 (퍼질 확률 그대로) → [강화] 빠진 돈 = 비용
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	t.star = 18
 	m.state.spares = 1
@@ -440,16 +440,16 @@ func _u2(b: Balance) -> void:
 	await _frames(2)
 	var line: String = p.engine._master_line.text
 	var c: Dictionary = Enhance.chances_for(b, m.state, 0)
-	var visit_ok: bool = p.engine._cost.text == "비용 %s" % Fmt.money(cost) and not p.engine._insure.visible and p.engine._danger.text.begins_with("퍼질 확률") \
+	var visit_ok: bool = p.engine._cost.text == "비용 %s" % Fmt.money(cost) and not p.engine.repair_button.is_visible_in_tree() and p.engine._danger.text.begins_with("퍼질 확률") \
 			and p.engine._chances_all.text == tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])] \
-			and c["destroy"] > 0.0 and not p.engine._enhance_button.disabled and Enhance.insure_fee(m.state, b, 0) == 0
+			and c["destroy"] > 0.0 and not p.engine._enhance_button.disabled
 	var fail_from: float = c["success"] + c["destroy"]
 	m.rng.seed = _seed_for(func(r1: float, _r2: float): return r1 >= fail_from)   # 실패(유지)가 뜨는 씨앗 (단계·스페어 그대로)
 	var money0: int = m.state.money
 	await _press_enhance(m)
 	var paid: int = money0 - m.state.money
 	_report(line == "명장 방문 중: " + Fmt.master_lines(b.master_bonuses, on, true) and visit_ok and paid == cost and t.star == 18,
-			"④ 방문 중 '%s', 보험료 줄 없음 · '%s' · '%s', [강화] 빠진 돈 %s = 비용 (명장 날엔 보험 없음)" % [
+			"④ 방문 중 '%s', 수리 스위치 없음 · '%s' · '%s', [강화] 빠진 돈 %s = 비용" % [
 			line, p.engine._cost.text, p.engine._danger.text, Fmt.money(paid)])
 
 	# ⑦ 목요일(방문 중, v11 C32 셋 다라 "한 단계 더"도 켜짐) + 성공하고 한 번 더 뜨는 씨앗 → "+2!  +18 → +20"
@@ -549,7 +549,7 @@ func _u2(b: Balance) -> void:
 	texts.append_array(_visible_texts(p))
 	for key in ["VISIT_LOCKED", "VISIT_DAY_NONE", "CALL_TITLE", "CALL_NOTE", "CALL_LATER"]:
 		texts.append(tr(key))
-	texts.append(tr("RESULT_INSURED") % 18)
+	texts.append(tr("RESULT_INSURED") % [Fmt.money(123456789), 18])
 	texts.append(tr("RESULT_DOUBLE") % [18, 20])
 	for id: String in b.master_bonus_ids:
 		texts.append(Fmt.master_bonus(b.master_bonuses, id))

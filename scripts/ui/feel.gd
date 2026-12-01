@@ -573,7 +573,10 @@ const COLOR_RUSH_LEFT := Color(1.0, 0.65, 0.40)      ## 구석 줄 "급송 N건 
 
 # --- v6b: 명장·보험 (v9: 튜닝숍 [방문] 칸, 주간 전화 요일 창, 강화 칸 보험 줄, 마을의 튜닝숍 표시) ---
 const COLOR_MASTER := Color(0.40, 0.90, 1.0)          ## 명장 글자·방문 중 튜닝숍 테두리
-const COLOR_INSURED := Color(0.55, 0.85, 1.0)         ## "퍼져도 단계 유지"·"보험 덕분에 살았어요"
+const COLOR_INSURED := Color(0.55, 0.85, 1.0)         ## v11 U97 보험사 수리: 켠 스위치·"수리비" 줄·"보험사가 고쳤어요"
+const COLOR_SWITCH_OFF := Color(0.36, 0.38, 0.44)      ## v11 U97 꺼진 스위치 막대 [초안]
+const COLOR_SWITCH_KNOB := Color(0.96, 0.96, 0.96)     ## v11 U97 스위치 손잡이 [초안]
+const REPAIR_SWITCH_HEIGHT := 14                       ## v11 U97 정비소 수리 스위치 그림 높이 (판 배수 1, 너비 2배) [초안]
 ## 방문 중 마을 튜닝숍 테두리 두께 (캔버스 좌표). 건물 가장자리를 가운데로 그림
 const MASTER_MARK_WIDTH := BUILDING_GLOW_PX * 2.0
 const CALL_DAY_BUTTON_SIZE := 14                      ## 주간 전화 요일 창의 요일 버튼 글자 (v0 패널 크기 기준)

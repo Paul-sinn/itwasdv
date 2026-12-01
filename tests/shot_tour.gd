@@ -1,5 +1,5 @@
 ## v11 U38 새 게임 첫 10분 진짜 창 사진 (눈으로 보는 도구, 확인 목록 아님). 큰 운전 화면을 게임 시간 0초·30초·3분·10분에 찍고,
-## 돈이 처음 (강화 비용 + 보험료)만큼 되면 "첫 강화 직전"을 찍은 뒤 진짜 클릭으로 운전 → 정비소 [강화] → 운전 (클릭 수를 셈) → "직후" 0.5초·3초.
+## 돈이 처음 강화 비용만큼 되면 "첫 강화 직전"을 찍은 뒤 진짜 클릭으로 운전 → 정비소 [강화] → 운전 (클릭 수를 셈) → "직후" 0.5초·3초.
 ## 두 번째 강화 돈이 처음 되면 그 순간도 찍음 (운전 화면에서 알 수 있나 보려고, 누르지는 않음). 사진마다 화면에 보이는 글·버튼·막대를 줄로 찍음.
 ## 시간은 Engine.time_scale로 빨리 (게임 F2 배속과 같은 길: 배송·돈은 배속, 켜 둔 시간 통계는 진짜 초). 강화하러 가는 동안만 1배.
 ## 진짜 저장·설정 파일은 안 건드림 (record_drive와 같은 시험 파일, 끝나면 지움). 녹화 중 마우스를 게임 창 위에 두지 말 것.
@@ -67,7 +67,7 @@ func _run() -> void:
 		if game_t >= todo[0][0]:
 			await _shot(m, todo.pop_front()[1])
 		var t = s.truck(0)
-		var cost: int = Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0)
+		var cost: int = Economy.enhance_cost(b, t.star, s)
 		if not enhanced and s.money >= cost:
 			enhanced = true
 			await _first_enhance(m)

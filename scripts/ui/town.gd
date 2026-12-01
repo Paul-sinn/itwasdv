@@ -1418,7 +1418,7 @@ func _place_left() -> void:
 
 
 ## v11 U39 "다음 강화" 줄 (main.gd가 매 프레임, 보는 트럭): kind "" = 숨김 (최고 단계) / "money" / "ready" / "spare", star = 지금 단계,
-## cost = Economy.enhance_cost + Enhance.insure_fee, have = 가진 돈
+## cost = Economy.enhance_cost, have = 가진 돈
 ## v11 U41 큰 화면 보관함·전화 아이콘을 보일지 (main: 첫 상자 뒤 / 첫 전화·명함 뒤)
 func set_unlocks(box: bool, phone: bool) -> void:
 	if box != box_unlocked or phone != phone_unlocked:

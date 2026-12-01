@@ -25,6 +25,8 @@
 ##   --garage=fail (v11 U50): 실패(유지) 씨앗. 계기판(U50) 조이기·긴장·결과가 [강화] 뒤에 그대로 찍힘
 ##   --master (v11 U54, --garage와 같이): 오늘 명장이 와 있고 보너스 = 강화비 할인 (cost_cut) → 명장 줄·할인된 비용 + 옆에 작게 원래 값
 ##   --garage=insured·--garage=premium (v11 U70): 보험이 막음 (계기판 방패 "보험이 막았다!") / 고급 스페어로 +17 (금색 "고급 스페어가 받쳤다 +17"). --speed는 퍼질 수 있는 단계
+##     v11 U97: insured = 오늘 보험사, 대화 창 GARAGE_NPC초 → [터지면 보험사 수리] 스위치 꺼진 채 → GARAGE_SHOW 절반에 켬 (pressed 신호) → 퍼짐 → 수리 "보험이 막았다! −$N"
+##   --garage=repair_short (v11 U97): 보험사 날 스위치를 켰지만 돈 = 강화 비용뿐 → 빨간 "돈이 모자라 수리 못 함" → 평소 퍼짐 (+15)
 ##   --garage=destroy (U33): 성공 대신 퍼짐 씨앗, 스페어 GARAGE_DESTROY_SPARES개로 시작 → 위 줄 "스페어 1/10" → 퍼져서 줄며 깜빡 (--speed는 퍼질 수 있는 단계)
 ## --minigame=load|route|scratch (v11 U18): 그 미니게임 창을 진짜 클릭으로 열고 (녹화 MINI_START초) → MINI_SOLVE초에 걸쳐 진짜 끌기·클릭으로 풀어 결과 글자까지 (큰 화면).
 ##   load = 물류센터 [짐 싣기] 칸을 연 채 시작 → [짐 싣기 시작] → 상자를 하나씩 끌어 짐칸을 다 채움 → "다음 N바퀴 적재량 +M%"
@@ -131,6 +133,7 @@ const GARAGE_SHOW := 2.0      ## --garage [강화]를 누르기 전 보여 주�
 const GARAGE_RESULT := 1.5    ## 성공 뒤 새 단계 글자를 보여 주는 초
 const GARAGE_VILLAGE := 0.5   ## big: [뒤로] 마을에 머무는 초 (그다음 [뒤로] 운전 화면)
 const GARAGE_DESTROY_SPARES := 10   ## --garage=destroy: 시작 스페어 수
+const GARAGE_NPC := 2.0       ## v11 U97 --garage=insured: 처음 보험사 대화 창을 띄워 두는 초
 const MINI_START := 0.5       ## --minigame: 녹화 시작 뒤 여는 버튼을 누르는 초
 const MINI_PAUSE := 0.4       ## 창이 뜨고 풀기 시작할 때까지 (복권: 편지봉투 → [복권 긁기] 사이도)
 const MINI_SOLVE := 2.5       ## 푸는 데 쓰는 초 (사용자 지시 2~3초)
@@ -248,7 +251,8 @@ var fuel := ""       ## U13: "" / "paid" / "debt" (켜면 depot도 켬)
 var garage := false  ## U13: 정비소 [강화] 성공 → 운전 화면 배수 글자
 var garage_destroy := false   ## U33 --garage=destroy: 퍼짐
 var garage_fail := false      ## v11 U50 --garage=fail: 실패(유지) 씨앗 (계기판 바늘이 떨어짐)
-var garage_insured := false   ## v11 U70 --garage=insured: 오늘 보험 가입 + 보험이 없으면 퍼질 씨앗 → 보험이 막음 (방패)
+var garage_insured := false   ## v11 U70·U97 --garage=insured: 오늘 보험사 + 녹화 중 수리 스위치를 켬 + 퍼질 씨앗 → 수리 (방패)
+var garage_short := false     ## v11 U97 --garage=repair_short: 오늘 보험사 + 스위치 켬 + 돈 = 강화 비용뿐 → 빨간 줄 → 평소 퍼짐
 var garage_premium := false   ## v11 U70 --garage=premium: 고급 스페어 1개 (쓰기 켬)·보통 스페어 0 + 퍼짐 씨앗 → +17
 var minigame := ""   ## U18: "" / "load" / "route" / "scratch"
 var ending := false  ## U19: 1장 엔딩 창이 뜨는 장면
@@ -338,10 +342,11 @@ func _initialize() -> void:
 		elif a == "--garage=fail":
 			garage = true
 			garage_fail = true
-		elif a == "--garage=insured" or a == "--garage=premium":
+		elif a == "--garage=insured" or a == "--garage=premium" or a == "--garage=repair_short":
 			garage = true
 			garage_destroy = true
 			garage_insured = a == "--garage=insured"
+			garage_short = a == "--garage=repair_short"
 			garage_premium = a == "--garage=premium"
 		elif a.begins_with("--minigame="):
 			minigame = a.trim_prefix("--minigame=")
@@ -616,7 +621,7 @@ func _run() -> void:
 			pass
 		for k in s.trucks.size():
 			s.truck(k).star = [12, 5, 18, 3, 0][k]
-		s.money = Economy.enhance_cost(b, 5, s) + Enhance.insure_fee(s, b, 1) + 1000
+		s.money = Economy.enhance_cost(b, 5, s) + 1000
 		where += ", 트럭 %d대 (단계 %s, 돈 %s)" % [s.trucks.size(), s.trucks.map(func(x): return x.star), Fmt.money(s.money)]
 	if spec:   # U66 2호차 + 내 트럭 세팅 줄·능력치 (check_spec 준비와 같음)
 		s.money = maxi(s.money, 1000000000000)
@@ -663,11 +668,11 @@ func _run() -> void:
 	if hook:   # U39·U40 (정비소 사장 설명은 본 것으로, 첫 배달도 한 것으로. 처음 안내는 그대로)
 		ScreenMode.save_value(m.panel.INTRO_SECTION, m.panel.GARAGE_INTRO_KEY, true)
 		s.parcels_total = maxi(s.parcels_total, 1)
-		s.money = roundi((Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0)) * HOOK_START)
+		s.money = roundi((Economy.enhance_cost(b, t.star, s)) * HOOK_START)
 		where += ", %.1f초 돈 다 참 → %.1f초 다음 강화 줄 → %.1f초 [강화] (성공) → %.1f초 [뒤로] ×2 → 트럭 위 글자 (녹화 중 마우스를 창 위에 두지 말 것)" % [
 				HOOK_READY, HOOK_CLICK, HOOK_ENHANCE, HOOK_BACK]
 	if fold:
-		s.money = roundi((Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0)) * HOOK_START)   # "다음 강화" 줄 + 막대가 보이게
+		s.money = roundi((Economy.enhance_cost(b, t.star, s)) * HOOK_START)   # "다음 강화" 줄 + 막대가 보이게
 		where += ", %.1f초 판 접기 → %.1f초 한 단계 오름 (×배 팝업) → %.1f초 판 펼치기" % [FOLD_CLOSE, FOLD_UP, FOLD_OPEN]
 	if logo:
 		where += ", 로고 고르는 창 → %.1f초·%.1f초 로고 %s → %.1f초 [이걸로 시작] → %.1f초 시골 라이벌 트럭" % [LOGO_PICK_A, LOGO_PICK_B, LOGO_CHOICES, LOGO_GO, LOGO_RIVAL]
@@ -676,7 +681,7 @@ func _run() -> void:
 		s.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # v11 C34 준비: 시골 1위 (창업 조건)
 		Company.found(b, s)
 		s.spares = maxi(s.spares, 1)   # +15 위면 "스페어 필요" 대신 비용이 보이게
-		s.money = roundi((Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0)) * HOOK_START)
+		s.money = roundi((Economy.enhance_cost(b, t.star, s)) * HOOK_START)
 		where += ", 대리점 운전 화면 → %.1f초 정비소 [강화] → %.1f초 사무실 [순위] → %.1f초 운전 화면 → %.1f초 판 접기" % [DOLLAR_GARAGE, DOLLAR_RANK, DOLLAR_DRIVE, DOLLAR_FOLD]
 	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "" or bundle:   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
 		Prefs.set_value("ui/guide", false)
@@ -686,10 +691,10 @@ func _run() -> void:
 	if guide:
 		where += ", 새 게임 처음 안내 (첫 배달 → [마을로 가기] → 정비소 → [강화], 녹화 중 마우스를 창 위에 두지 말 것)"
 	if garage:   # 정비소 [강화]를 연 채로 녹화 시작 (잡담은 넘기고 판이 튀어나오는 움직임은 끝까지 = ui_walk.skip_talk와 같게)
-		s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))
+		s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s))
 		if Enhance.needs_spare(b, t.star):
 			s.spares = maxi(s.spares, GARAGE_DESTROY_SPARES if garage_destroy else 1)
-		if garage_insured:   # v11 U70 오늘 보험사가 와서 가입함 (check_insure와 같음)
+		if garage_insured or garage_short:   # v11 U97 오늘 보험사가 와 있음 (check_insure와 같음). 스위치는 기본 꺼짐
 			var now: int = m.now_local()
 			s.master_unlocked = true
 			s.visit_week = Master.week_index(now)
@@ -697,9 +702,14 @@ func _run() -> void:
 			s.visit_weekday = Master.weekday(now)
 			s.visit_status = ""
 			Visitor.tick(s, b, now, m.rng)
-			s.insured_day = s.visitor_day
-			s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))   # 가입하면 보험료가 붙음
-			where += ", 오늘 보험 가입 (보험사)"
+			var cost := Economy.enhance_cost(b, t.star, s)
+			if garage_short:   # 켰지만 돈 = 강화 비용뿐 → 빨간 줄
+				Enhance.set_repair_on(s, true)
+				s.money = cost
+				where += ", 오늘 보험사 · 수리 스위치 켬 · 돈 모자람 (빨강) → 평소 퍼짐"
+			else:
+				s.money = maxi(s.money, cost + Enhance.repair_cost(s, b, 0))   # 수리비까지
+				where += ", 오늘 보험사 · 수리 스위치 꺼짐 → %.1f초에 켬 → 퍼짐 → 수리 −%s" % [GARAGE_SHOW / 2.0, Fmt.money(Enhance.repair_cost(s, b, 0))]
 		if garage_premium:
 			s.spares = 0
 			s.premium_spares = 1
@@ -849,7 +859,19 @@ func _finish(m: Node, code: int) -> void:
 ## --garage: 녹화 시작부터 GARAGE_SHOW초 [강화] 화면 → 성공 → GARAGE_RESULT초 → big [뒤로]·[뒤로] / small [작게]. 녹화 루프와 같이 돎
 func _garage_show(m: Node) -> void:
 	var t = m.state.truck(0)
-	await create_timer(GARAGE_SHOW, true, false, true).timeout
+	if garage_insured:   # v11 U97 보험사 대화 창 GARAGE_NPC초 → 닫음 → 꺼진 스위치 (흐린 줄) → 절반에 켬 (보험 색 줄)
+		await process_frame   # 녹화 준비가 길었던 첫 프레임 시간이 다음 프레임에 한꺼번에 들어와 타이머가 바로 끝나지 않게
+		await process_frame
+		m.npc_dialog.open(m.balance, m._visitor_info())
+		await create_timer(GARAGE_NPC, true, false, true).timeout
+		print("보험사 대화 창 '%s' / '%s' (%.1f초쯤)" % [m.npc_dialog._line.text, m.npc_dialog._effect.text, _now_s()])
+		m.npc_dialog.visible = false
+		await create_timer(GARAGE_SHOW / 2.0, true, false, true).timeout
+		m.panel.engine.repair_button.button_pressed = true   # 눌린 것과 같이 toggled 신호 → main → Enhance.set_repair_on
+		print("수리 스위치 켬 %s (%.1f초쯤), 줄 '%s'" % [Enhance.repair_on(m.state), _now_s(), m.panel.engine._repair_note.text])
+		await create_timer(GARAGE_SHOW / 2.0, true, false, true).timeout
+	else:
+		await create_timer(GARAGE_SHOW, true, false, true).timeout
 	Engine.time_scale = 0.0   # 뜸 동안 진행 멈춤 → m.rng를 강화만 씀 (다른 굴리기는 delta 0이면 안 굴림)
 	await process_frame       # 이번 프레임 delta는 이미 1배로 정해져서 한 프레임 넘김
 	var star0: int = t.star
@@ -1170,7 +1192,7 @@ func _hook_show(m: Node) -> void:
 	var nl = m.town.next_line
 	print("다음 강화 줄 (%.1f초쯤): '%s' 막대 %.2f" % [_now_s(), nl.label.text, nl.bar.value])
 	await _until(HOOK_READY)
-	s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s) + Enhance.insure_fee(s, b, 0))
+	s.money = maxi(s.money, Economy.enhance_cost(b, t.star, s))
 	await process_frame
 	await process_frame
 	print("돈 다 참 (%.1f초쯤, 프레임 %d쯤): '%s' 깜빡 %s, 안내 '%s' %s" % [_now_s(), floori(_now_s() / every), nl.label.text, nl.pulsing(), m.guide.step, m.guide.label.text if m.guide.visible else "(없음)"])
@@ -1912,7 +1934,7 @@ func _wait(secs: float) -> void:
 
 ## 다음 강화 굴리기(try_enhance의 첫 난수)가 성공이 나오는 씨앗을 m.rng에 (굴리는 확률 = Enhance.chances_for의 성공 몫 그대로)
 func _seed_result(m: Node, want_result: Enhance.Result) -> bool:
-	var c := Enhance.chances_for(m.balance, m.state, 0) if not garage_insured else Enhance._rolled(m.balance, m.state, 0)   # v11 U70 보험이면 보험 없는 굴림으로 (퍼짐 → 보험이 막음)
+	var c := Enhance.chances_for(m.balance, m.state, 0)   # v11 C54 수리는 굴린 뒤 (퍼짐 → 수리로 막음)라 굴리는 확률 그대로
 	var probe := RandomNumberGenerator.new()
 	for k in 100000:
 		probe.seed = k

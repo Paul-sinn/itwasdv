@@ -1,6 +1,6 @@
 ## v11 다듬기 2 U39 다음 강화 줄 + U40 강화 성공 표시 완료 기준 (docs/PROTOTYPE_V11.md "다듬기 2"). 진짜 게임 화면(main.tscn)에 진짜 클릭.
-## 값은 계산 쪽 함수 그대로 비교 (Economy.enhance_cost + Enhance.insure_fee, Enhance.block_reason, Enhance.preview, Trip.hourly_net)
-## ① 큰 운전 화면 배수 글자 바로 아래 "다음 강화 +0 → +1 · 9.5만원" (U53 가진 돈은 첫 줄에 있어 뺌) + 막대 = 가진 돈 / (비용 + 보험료), 기름값 줄은 그 아래, 작은 창·마을·가게엔 없음
+## 값은 계산 쪽 함수 그대로 비교 (Economy.enhance_cost, Enhance.block_reason, Enhance.preview, Trip.hourly_net)
+## ① 큰 운전 화면 배수 글자 바로 아래 "다음 강화 +0 → +1 · 9.5만원" (U53 가진 돈은 첫 줄에 있어 뺌) + 막대 = 가진 돈 / 비용, 기름값 줄은 그 아래, 작은 창·마을·가게엔 없음
 ## ② 돈이 차면 "강화 가능!"·막대·글자 금색·깜빡 (움직임 줄이기면 색만), 스페어가 없어 막히면 "스페어 필요", 최고 단계면 줄 숨김 (기름값 줄이 그 자리로)
 ## ③ 줄 사람 클릭 → 정비소 [강화] 탭 (처음이면 사장 설명 묶음부터, 그다음엔 잡담 없이 메뉴 판) → [강화]까지 클릭 2번
 ## ④ 2호차 탭이면 2호차의 다음 강화 (글·비용), 줄 클릭 → 정비소 2호차
@@ -66,7 +66,7 @@ func _run() -> void:
 	Engine.time_scale = 0.0   # 배송으로 돈이 바뀌지 않게 (강화 뜸·글자 시간은 진짜 초)
 
 	await _line()
-	_report("① (v11 U83 줄은 판에서 빠지고 값만: 안 보임, 기름값 줄은 시간당 바로 아래) 배수 글자 아래 '다음 강화 +0 → +1 · 비용 중 가진 돈' + 막대 = 돈 / (비용 + 보험료), 기름값 줄은 그 아래, 큰 운전 화면에만")
+	_report("① (v11 U83 줄은 판에서 빠지고 값만: 안 보임, 기름값 줄은 시간당 바로 아래) 배수 글자 아래 '다음 강화 +0 → +1 · 비용 중 가진 돈' + 막대 = 돈 / 비용, 기름값 줄은 그 아래, 큰 운전 화면에만")
 	await _states()
 	_report("② 돈이 차면 '강화 가능!'·금색·깜빡 (움직임 줄이기면 색만), 스페어 없으면 '스페어 필요', 최고 단계면 숨김")
 	await _click_line()
@@ -93,10 +93,10 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-## 보는 트럭 i의 (비용 + 보험료) = 계산 쪽 값
+## 보는 트럭 i의 강화 비용 = 계산 쪽 값
 func _cost(i: int) -> int:
 	var s = m.state
-	return Economy.enhance_cost(m.balance, s.truck(i).star, s) + Enhance.insure_fee(s, m.balance, i)
+	return Economy.enhance_cost(m.balance, s.truck(i).star, s)
 
 
 # ---------------- ① ----------------
@@ -397,7 +397,7 @@ func _u44() -> void:
 	var btn: Rect2 = e._enhance_button.get_global_rect()
 	var bubble: Rect2 = g.label.get_global_rect()
 	var covered := []
-	for c: Label in [e._income, e._chances, e._cost, e._insure, e._tries, e._wait, e._stats]:
+	for c: Label in [e._income, e._chances, e._cost, e._repair_note, e._tries, e._wait, e._stats]:
 		if c.is_visible_in_tree() and c.get_global_rect().intersects(bubble):
 			covered.append(c.text)
 	_check(m.view == m.View.SHOP and g.visible and g.step == "enhance" and g.target.is_equal_approx(btn) and bubble.position.y > btn.end.y and covered.is_empty()

@@ -121,7 +121,7 @@ func _size() -> void:
 			"글 크기 +N %d ×배 %d 시간당 %d 속도 %d 다음 강화 %d" % [star, mult, hourly, _fs(t._speed_label), t.next_line.label.get_theme_font_size("font_size")])
 	var inside: bool = [t._hud, t._mult_label, t._hourly_label, t._speed_label, t.fold_button].all(func(c): return c.visible and p.encloses(c.get_global_rect()))
 	_check(inside and m.canvas_rect.encloses(p), "판 %s 이 글·버튼을 다 감싸지 않음 또는 캔버스 밖" % p)
-	var cost: int = Economy.enhance_cost(m.balance, 0, m.state) + Enhance.insure_fee(m.state, m.balance, 0)
+	var cost: int = Economy.enhance_cost(m.balance, 0, m.state)
 	_check(not t.next_line.visible and t.next_line.label.text == "다음 강화 +0 → +1 · %s" % Fmt.money(cost), "다음 강화 줄은 판에서 빠짐 (v11 U83, 값만 안내용) '%s' 보임 %s" % [t.next_line.label.text, t.next_line.visible])
 	_check(t.fold_button.text == "▲" and not t._fold_mult.visible and t._level_label.visible, "펼친 판: 버튼 '%s' 알약 %s 레벨 %s" % [t.fold_button.text, t._fold_mult.visible, t._level_label.visible])
 	var money := _fs(t._money_label)
@@ -261,7 +261,7 @@ func _guide() -> void:
 	s.money = 0
 	await _frames(3)
 	_check(t.folded and t.is_folded() and m.guide_step() == "village" and not m.guide.visible, "돈 모자람: 접힘 %s 단계 '%s' 말풍선 %s" % [t.is_folded(), m.guide_step(), m.guide.visible])
-	s.money = Economy.enhance_cost(m.balance, 0, s) + Enhance.insure_fee(s, m.balance, 0)
+	s.money = Economy.enhance_cost(m.balance, 0, s)
 	await _real(Feel.HUD_FOLD_SECONDS + 0.1)
 	await _frames(3)
 	var nl: Rect2 = m.to_village_button.get_global_rect()   # v11 U83 "다음 강화" 줄이 없어 [마을로 가기]를 가리킴, 판은 접힌 채

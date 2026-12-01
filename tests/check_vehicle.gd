@@ -101,7 +101,7 @@ func _one_button() -> void:
 		pass
 	for k in s.trucks.size():
 		s.truck(k).star = STARS[k]
-	s.money = Economy.enhance_cost(b, 5, s) + Enhance.insure_fee(s, b, 1) + 1000   # +5 강화는 되고 +12는 안 되게
+	s.money = Economy.enhance_cost(b, 5, s) + 1000   # +5 강화는 되고 +12는 안 되게
 	m._pick_vehicle(0)
 	await _frames(3)
 	var r: Rect2 = p.button.get_global_rect()

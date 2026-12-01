@@ -324,9 +324,8 @@ SETTINGS_LOGO_CHANGE,바꾸기,Change
 MASTER_BONUS_SUCCESS_MULT,성공 확률 ×%s,Success chance ×%s
 MASTER_BONUS_DOUBLE_STEP,%s 확률로 한 단계 더,%s chance of one extra level
 GARAGE_MASTER_VISIT,명장 방문 중:,Master visiting:
-GARAGE_INSURED_SAFE,보험: 퍼져도 단계 유지,Insured: no drop on blow-up
 GARAGE_TRIES,지금 돈이면 %d번 시도 가능,You can try %d times with your money
-RESULT_INSURED,보험 덕분에 살았어요! (+%d 그대로),Insurance saved you! (still +%d)
+RESULT_INSURED,보험사가 고쳤어요! 수리비 −%s (+%d 그대로),The insurer fixed it! Repair −%s (still +%d)
 RESULT_DOUBLE,+2!  +%d → +%d,+2!  +%d → +%d
 NOTICE_MASTER_TODAY,오늘 명장이 와 있어요!,The Master is here today!
 SETTING_PART_TIRE,타이어·휠,Tires
@@ -417,7 +416,7 @@ NOTICE_RANK_FIRST,1위 대리점이 됐어요! 다음 업데이트에서 지역 
 NPC_MASTER,명장,Master Mechanic
 NPC_MASTER_HELLO,"오늘 하루, 엔진은 내가 봐 주지.","Today, I'll look after your engine."
 NPC_INSURER,보험사 직원,Insurance agent
-NPC_INSURER_HELLO,오늘 보험 가입하시겠어요?,Would you like insurance today?
+NPC_INSURER_HELLO,엔진이 퍼져도 걱정 마세요. 오늘은 제가 고쳐 드려요.,Don't worry if your engine blows. Today I'll fix it.
 NPC_MAGICIAN,마술사,Magician
 NPC_MAGICIAN_HELLO,"오늘 하루, 세팅에 마법을 걸어 드리죠.","For today only, I'll cast a spell on your setups."
 NPC_DEALER,중고 부품상,Used parts dealer
@@ -425,29 +424,23 @@ NPC_DEALER_HELLO,"좋은 물건 하나 들고 왔어. 선물이야.","Brought yo
 NPC_EFFECT_MASTER,오늘 효과:,Today:
 NPC_EFFECT_MAGICIAN,오늘 효과: 세팅 돌리기 등급업 확률 ×%s,Today: setup roll grade-up chance ×%s
 NPC_EFFECT_DEALER,"선물: 고급 스페어 엔진 %d개 (퍼지면 +%d 대신 +%d에서 다시, 보관 가능)","Gift: %d premium spare engine (a blow-up restarts you not at +%d but at +%d; keep it for later)"
-NPC_EVENT_PARTNER_DISCOUNT,오늘 이벤트 · 제휴 할인: 가입하면 오늘 강화 비용 %s 할인,Today's event · Partner discount: join and today's upgrades cost %s less
-NPC_EVENT_RECOVERY,"오늘 이벤트 · 복구 보험: 가입 안 해도 오늘 퍼지면 +%d 대신 +%d에서 다시","Today's event · Recovery cover: even without insurance, a blow-up today restarts you not at +%d but at +%d"
-NPC_INSURER_RULE,"보험료 = 강화 비용 × 퍼짐 확률 × %s. 오늘 퍼질 수 있는 강화마다 같이 나가고, 퍼짐이 나와도 단계 유지","Fee = upgrade cost × blow-up chance × %s, paid with every risky upgrade today. A blow-up keeps your level"
-NPC_INSURED,가입됨 · 오늘 퍼질 수 있는 강화마다 보험료가 같이 나가요,Insured · the fee is paid with every risky upgrade today
-NPC_YES,예,Yes
-NPC_NO,아니오,No
+NPC_INSURER_RULE,수리비: 그 단계 강화 비용의 %s배와 +15부터 다시 올리는 평균의 %s 중 싼 쪽,"Repair fee = upgrade cost × %s or %s of the average cost to climb back from +15, whichever is cheaper"
+NPC_EFFECT_INSURER,"오늘은 정비소 [강화] 아래 '터지면 보험사 수리'를 켜면, 엔진이 퍼져도 수리비를 내고 단계 그대로예요","Today, turn on 'Insurer repair on blow-up' under [Upgrade] at the garage: a blow-up costs a repair fee and keeps your level"
+GARAGE_REPAIR_SWITCH,터지면 보험사 수리,Insurer repair on blow-up
+GARAGE_REPAIR_COST,수리비 %s (다시 올리려면 평균 %s),Repair %s (climbing back averages %s)
+GARAGE_REPAIR_SHORT,돈이 모자라 수리 못 함 · 수리비 %s (다시 올리려면 평균 %s),Not enough money to repair · repair %s (climbing back averages %s)
+GARAGE_REPAIR_SAFE,이 단계는 안 퍼져요 (수리는 +%d부터),This level can't blow up (repairs from +%d)
 GARAGE_SPARES_BOTH,스페어 엔진 %d개 · 고급 %d개,Spare engines: %d · premium %d
 GARAGE_SPARE_NEED,스페어 %d/%d,Spares %d/%d
 GARAGE_SPARE_NEED_BOTH,스페어 %d/%d · 고급 %d개,Spares %d/%d · premium %d
 GARAGE_SPARE_SAFE,스페어 0/%d · 이 단계는 안 퍼져요,Spares 0/%d · this level can't blow up
 GARAGE_USE_PREMIUM,고급 스페어 쓰기,Use premium
 GARAGE_DANGER_NOTE_PREMIUM,"퍼지면 고급 스페어 엔진(%d개 있음)을 먼저 써서 +%d로 (트럭은 계속 달림)","If it blows up, a premium spare (you have %d) is used first and it drops only to +%d (the truck keeps running)"
-GARAGE_RECOVERY_NOTE,오늘은 복구 보험: 가입 안 해도 퍼지면 +%d에서 다시,Recovery cover today: a blow-up restarts at +%d
-GARAGE_COST_PARTNER,비용 %s (제휴 할인 %s),Cost %s (partner discount %s)
 GARAGE_COST_WAS,원래 %s · 명장 할인 −%s,was %s · Master −%s
-GARAGE_INSURE_LINE,보험 가입 중 · 보험료 +%s · 합계 %s,Insured · fee +%s · total %s
 RESULT_DESTROY_PREMIUM,고급 스페어 엔진 1개 사용 → +%d에서 다시 (남은 고급 %d개),Used 1 premium spare → restart at +%d (%d premium left)
-RESULT_DESTROY_RECOVERY,복구 보험 덕분에 +%d에서 다시 (남은 스페어 %d개),Recovery cover: restart at +%d (%d spares left)
-NOTICE_VISITOR_INSURER,보험사 직원이 왔어요 · 오늘 이벤트: %s (편지봉투를 눌러 보세요),The insurance agent is here · today's event: %s (open the letter)
+NOTICE_VISITOR_INSURER,보험사 직원이 왔어요 · 오늘은 엔진이 퍼져도 수리비를 내면 그대로 (정비소 수리 스위치),The insurance agent is here · today a blow-up can be repaired for a fee (garage repair switch)
 NOTICE_VISITOR_MAGICIAN,마술사가 왔어요 · 오늘 세팅 돌리기 등급업 확률 ×%s,The magician is here · setup roll grade-up chance ×%s today
 NOTICE_VISITOR_DEALER,중고 부품상이 왔어요 · 고급 스페어 엔진 +%d,The used parts dealer is here · premium spare engine +%d
-NPC_EVENT_NAME_PARTNER_DISCOUNT,제휴 할인,Partner discount
-NPC_EVENT_NAME_RECOVERY,복구 보험,Recovery cover
 SETTING_MAGICIAN,(마술사 ×%s),(Magician ×%s)
 SETTING_PART_TURBO,터보,Turbo
 SETTING_LOCKED_AGENCY_STAR,%s · 대리점 + 엔진 +%d에 열려요,%s · opens with an agency + engine +%d
@@ -511,7 +504,7 @@ STAT_TRIES,강화 시도,Upgrade tries
 STAT_SUCCESSES,강화 성공,Upgrade successes
 STAT_FAILS,강화 실패 (단계 유지),Upgrade fails (level kept)
 STAT_DESTROYS,엔진 퍼짐,Engine blow-ups
-STAT_INSURED_SAVES,보험이 막은 퍼짐,Blow-ups saved by insurance
+STAT_INSURED_SAVES,보험사 수리로 막은 퍼짐,Blow-ups repaired by the insurer
 STAT_SETTING_ROLLS,세팅 돌린 수,Setup rolls
 STAT_TIPS,받은 팁,Tips received
 STAT_MASTER_VISITS,명장 방문,Master visits
@@ -545,8 +538,8 @@ ACH_STAR_25,괴물 엔진,Monster engine
 ACH_STAR_25_DESC,엔진 +%s 달성,Reach engine +%s
 ACH_FIRST_DESTROY,"괜찮아, 다시 하면 돼","It's okay, try again"
 ACH_FIRST_DESTROY_DESC,엔진이 처음 퍼짐,Blow up an engine for the first time
-ACH_INSURED_SAVE,들어 두길 잘했다,Glad I had insurance
-ACH_INSURED_SAVE_DESC,보험으로 퍼짐을 처음 막음,Insurance saves your engine for the first time
+ACH_INSURED_SAVE,고쳐 쓰길 잘했다,Glad I had it fixed
+ACH_INSURED_SAVE_DESC,보험사 수리로 퍼짐을 처음 막음,Repair a blow-up with the insurer for the first time
 ACH_SETTING_RACING,레이싱 세팅,Racing setup
 ACH_SETTING_RACING_DESC,세팅 등급 %s 달성,Get a %s-grade setup
 ACH_SETTING_PROTOTYPE,프로토타입 세팅,Prototype setup
@@ -964,7 +957,7 @@ SETTING_PAIR_MAINT_CUT,정비비,upkeep
 SETTINGS_TRUCK_FX,트럭 이펙트,Truck effects
 RETURN_RANK_UP,순위 %d위 → %d위로 올랐어요,Rank up: #%d → #%d
 RETURN_LEVEL_UP,기사 레벨 %d → %d,Driver level %d → %d
-GAUGE_INSURED,보험이 막았다!,Insurance blocked it!
+GAUGE_INSURED,보험이 막았다! −%s,Insurance blocked it! −%s
 GAUGE_PREMIUM,고급 스페어가 받쳤다 +%d,Premium spare caught it at +%d
 CHEER_STREAK,%d연속 성공!,%d in a row!
 CHEER_MONEY,누적 수익 %s 돌파!,Total earnings passed %s!

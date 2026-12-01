@@ -527,7 +527,7 @@ func _overflow_at_2x() -> void:
 		if not canvas.encloses(r):
 			over.append("%s %dx%d (아래로 %d 넘침)" % [sc[0], r.size.x, r.size.y, maxi(0, int(r.end.y - canvas.end.y))])
 	m.show_view(m.View.DRIVE)
-	for d: Array in [["설정", m.settings, func(): m.open_settings()], ["NPC 대화", m.npc_dialog, func(): m.npc_dialog.open(m.balance, { "who": "insurer", "event": "recovery", "insured": false, "bonus": "" })],
+	for d: Array in [["설정", m.settings, func(): m.open_settings()], ["NPC 대화", m.npc_dialog, func(): m.npc_dialog.open(m.balance, { "who": "insurer" })],
 			["요일 고르기", m.call_dialog, func(): m.call_dialog.open("master", [0, 1, 2, 3, 4, 5, 6])]]:
 		d[2].call()
 		await _frames(2)

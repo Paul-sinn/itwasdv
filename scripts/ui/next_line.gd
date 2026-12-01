@@ -1,7 +1,7 @@
 ## v11 U39 큰 운전 화면 "다음 강화" 줄 (배수 글자 바로 아래, 늘 보임): "다음 강화 +3 → +4 · 20.6만원" + 막대 (가진 돈 / 비용).
 ## (U53 판 줄이기: 가진 돈은 바로 위 첫 줄에 있어 "중 12만원"을 뺌. 막대가 얼마나 찼는지 보여 줌)
 ## 돈이 차면 막대·글자 금색 + "강화 가능!" + 은은한 깜빡 (움직임 줄이기면 색만). 스페어가 없어 막히면 "스페어 필요".
-## 누르면 pressed → main이 정비소 [강화]로 바로. 값은 main이 보는 트럭으로 계산 쪽 함수 그대로 (Economy.enhance_cost + Enhance.insure_fee, Enhance.block_reason)
+## 누르면 pressed → main이 정비소 [강화]로 바로. 값은 main이 보는 트럭으로 계산 쪽 함수 그대로 (Economy.enhance_cost, Enhance.block_reason)
 extends Button
 
 const Feel = preload("res://scripts/ui/feel.gd")
