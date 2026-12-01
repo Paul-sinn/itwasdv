@@ -16,7 +16,7 @@
   v7a: 대리점 창업(돈을 모아 삼), 보조 트럭 2대(직원 몫 30%), 세금(대리점 3%), 타이어·휠(정비비 감소, 대리점에 열림),
   창고 Lv4(대리점부터), 시내 경험치(내 트럭 배송만), 순위표(모든 트럭 시간당 매출 vs 라이벌).
   v7-bal: 명장 보너스 3개(퍼짐 감소·성공 상승·2단계), 특별 NPC 3명(보험사·마술사·중고 부품상, 21~28일마다, 첫 방문 1~28일),
-  보험(보험사 날 [예]만, 보험료 = 기본 비용 × 퍼짐(표 값) × fee_mult), 제휴 할인·복구 보험, 마술사 날 등급업 × 2, 고급 스페어(+17),
+  보험사 수리 (v11 C54: 보험사 날 퍼지면 수리비 내고 단계 그대로), 마술사 날 등급업 × 2, 고급 스페어(+17),
   주간 목표 돈 보상(하루치 = 시간당 내 돈 × reward_hours), 시내 노선(창업 뒤 모든 트럭: 단가·도로·한 바퀴 싣는 수·싣는 시간).
   v7b: 장거리 노선(대리점 + 그 트럭 +10, 트럭마다 스위치), 터보(대리점 + +10, 장거리 속도 옵션은 장거리에서만), 장거리 경험치,
   기업 계약(평판 기준마다 체결, 맺을 때 순위 매출 × 비율로 고정, 협상, 세금, 꺼둔 동안 야간팀 %), 퀘스트 3개.
@@ -54,11 +54,11 @@ scripts/core/trip.gd, economy.gd, enhance.gd, setting.gd, driver.gd, ability.gd,
     친절 → 팁 확률 + 값, 노하우 → 꺼둔 동안 경험치 floor(배송 × xp_per_parcel × 값), 정비 지식 → 드랍 확률 × (1 + 값)
   대형·VIP (Trip._kind_shares): VIP 몫(+18부터) → 아니면 대형 몫(+15부터). 단가 × 배수 = round(협상 단가 × 배수) 기준으로 돈·팁.
     게임은 배송마다 굴리지만 시뮬은 평균 (게임 시간당 수입·꺼둔 동안과 같음)
-  명장 보너스 (v11 C32: 와 있는 날 셋 다, 뽑기 없음): 강화비 할인 = 엔진 강화 비용 × (1 − cost_cut) (Economy.enhance_cost, 제휴 할인과 곱), 성공 × success_mult (성공 + 퍼짐 ≤ 1로 자름), 성공 때 double_step 확률로
+  명장 보너스 (v11 C32: 와 있는 날 셋 다, 뽑기 없음): 강화비 할인 = 엔진 강화 비용 × (1 − cost_cut) (Economy.enhance_cost), 성공 × success_mult (성공 + 퍼짐 ≤ 1로 자름), 성공 때 double_step 확률로
     한 단계 더 (+30 상한)
-  보험 (economy·enhance, v7-bal): 보험사 날 가입하면 그날 퍼짐(표 값) > 0인 단계 강화마다 보험료 round(기본 비용 × 퍼짐(표 값) × fee_mult),
-    퍼짐 → 실패, 스페어 없이도 누름. 제휴 할인 날 가입이면 강화 비용 round(기본 × (1 − 할인)) (모든 단계, 보험료는 기본 비용 기준).
-    복구 보험 날 가입 안 하고 퍼지면 +17. 고급 스페어(켜 둠)는 퍼질 때 먼저 써서 +17. "스페어 1개 필요"는 보통 + 고급
+  보험사 수리 (v11 C54, Enhance.try_enhance·Economy.repair_cost): 보험사가 와 있는 날 퍼지면 돈(강화비를 낸 뒤) ≥ 수리비일 때 수리비를 내고 단계 그대로
+    (가상 유저는 그날 늘 스위치를 켬 = "돈이 되면 늘 수리"). 수리비 = round(min(기본 비용 × repair_mult, +15부터 다시 올라오는 평균 × repair_cap_share)).
+    모자라면 평소 퍼짐. 고급 스페어(켜 둠)는 퍼질 때 먼저 써서 +17. "스페어 1개 필요"는 보통 + 고급 (수리 날도)
   노선 (Trip._route, v7-bal C2): 창업 뒤 모든 트럭이 시내. 단가 = round(unit_price × price_mult × (1 + 협상)), 도로 × road_mult,
     한 바퀴 싣는 수 = 적재량 × stops_mult, 싣는 시간 × stops_mult. 시뮬은 노선마다 Bal 사본(Bal.routed)을 써서 같은 식을 그대로 씀
   장거리 (v11 C15): 노선 스위치가 없어짐 → 트럭은 늘 지금 장 노선 (Player._can_long = False). 장거리는 가끔 오는 의뢰 (long_job.gd):
@@ -79,7 +79,6 @@ special / rush / weekly / master / visitors / routes / contracts / depot_upgrade
        python -I -X utf8 tools/tune_sim.py --no-setting     세팅 안 돌림 (v3와 비교용)
        python -I -X utf8 tools/tune_sim.py --build speed    능력치 빌드 (money 돈벌이(기본) / speed 스피드 / relax 쉬엄쉬엄 /
                                                              enhance 강화 / none 안 찍음). 아래 "능력치 규칙"
-       python -I -X utf8 tools/tune_sim.py --style insure   보험사가 온 날 보험에 가입 (기본 normal = 가입 안 함). 아래 "특별 NPC 규칙"
        python -I -X utf8 tools/tune_sim.py --quick          세팅 없음·v4 비교 줄을 안 돌림 (3배 빠름)
        python -I -X utf8 tools/tune_sim.py --rush-accept 0.5   급송 전화를 받는 비율 (기본 0.5)
        python -I -X utf8 tools/tune_sim.py --save 0.5       창업 전 강화 몫 돈 중 창업 자금으로 모으는 비율 (기본 0.5, 0 = 창업 안 함)
@@ -142,10 +141,10 @@ v4 숫자 비교: 같은 유저를 꺼둔 동안 V4_OFFLINE(8시간 × 50%) 고�
   - 주간 목표: 켜 둔·꺼둔 배송을 다 셈, 처음 닿으면 돈(floor(모든 트럭 시간당 내 돈 × reward_hours), 번 돈처럼 세팅 몫·강화 몫으로)
       + 경험치 (몇 주차 무슨 요일에 채웠나 기록)
   - v9 주간 방문 규칙 (Visitor.tick): +10 첫 달성에 열림. 주(월요일)가 바뀌면 그 주 NPC를 굴림 (처음은 명장, 그 뒤 쿨타임이 아닌 NPC 중 visitors.weights 무게 비율, v9b).
-      가상 유저는 매일 켜서 전화를 받자마자 MASTER_DAY(토)를 고름 (이미 지났으면 오늘). 그날 켜 둔 동안 효과 (명장 보너스·보험사 이벤트·마술사).
-      돈 모으기(--no-hold면 안 함): 고른 날 전까지 명장 → 강화, 마술사 → 세팅 돌리기, 보험사(insure 유저만) → 강화를 안 하고 모아 둠.
+      가상 유저는 매일 켜서 전화를 받자마자 MASTER_DAY(토)를 고름 (이미 지났으면 오늘). 그날 켜 둔 동안 효과 (명장 보너스·보험사 수리·마술사).
+      돈 모으기(--no-hold면 안 함): 고른 날 전까지 명장 → 강화, 마술사 → 세팅 돌리기를 안 하고 모아 둠 (보험사는 안 모음).
       --no-events = 전화를 안 받음 → 매주 놓침(no_call), 효과 없음 (쿨타임은 그대로 셈). 급송·주간 목표는 그대로
-      보험사 이벤트 50:50. normal = 보험 가입 안 함, insure = 보험사 날 늘 가입 (그날은 모은 돈으로 버는 족족 강화). 고급 스페어는 늘 켜 둠
+      보험사 날은 퍼지면 돈이 되면 늘 수리 (v11 C54). 고급 스페어는 늘 켜 둠
   - 퍼진 뒤 회복 비용: 퍼진 순간부터 원래 단계로 다시 올라갈 때까지 (내 트럭) 강화·스페어에 쓴 돈을
     "원래 단계에서의 하루 수입(켜 둔 시간 + 꺼둔 동안)"으로 나눈 값. 퍼질 때 쓴 스페어 1개와 세팅 돈, 보조 트럭에 쓴 돈은 안 셈
   - v7a 창업 규칙 (v11 C34): 시골 1위를 한 뒤부터 강화 몫 돈(번 돈 − 세팅 몫)의 SAVE_SHARE(--save)를 창업 자금으로 따로 모은다
@@ -225,12 +224,11 @@ BUILDS = {
 }
 DEFAULT_BUILD = "money"
 ## v7-bal 보험 유저 두 가지 (지시서 "시뮬" 3)
-STYLES = {"normal": "보험 안 씀", "insure": "보험사 날 가입"}
+STYLES = {"normal": "보험사 날 퍼지면 돈 되면 수리 (v11 C54)"}
 DEFAULT_STYLE = "normal"
 VISITOR_IDS = ["master", "magician", "insurer", "dealer"]   # Visitor.IDS (그 주에 올 수 있는 사람 중 visitors.weights 무게 비율)
 COOLDOWN_IDS = ["master", "magician"]                       # Visitor.COOLDOWN_IDS (뽑히면 그 주 + 3~4주째까지 안 뽑힘)
 SIM_WEEK0 = 2920          # v9b: 1일째의 주 번호 (Master.week_index, 2025-12 무렵). 라이벌 오르락내리락 값이 주 번호로 정해져서
-INSURER_EVENTS = ["partner_discount", "recovery"]           # Visitor.INSURER_EVENTS (고르게)
 MASTER_DAY = 5            # 가상 유저가 전화를 받으면 고르는 요일 (0 = 월 … 5 = 토. 이미 지났으면 오늘)
 RUSH_ACCEPT = 0.5         # 급송 전화를 받는 비율 (지시서 기본 50%)
 SAVE_SHARE = 1.0          # v7a 창업 전: 강화 몫 돈 중 창업 자금으로 모으는 비율 (--save. 0 = 창업 안 함). v11 C34: 시골 1위 뒤에만 모음 → 창업이 먼저 (다 모음, 전 0.5)
@@ -326,9 +324,8 @@ class Bal:
         vi = d["visitors"]
         self.cooldown_weeks = (int(vi["cooldown_weeks"][0]), int(vi["cooldown_weeks"][1]))   # v9 주간 방문: 명장·마술사 쿨타임
         self.visitor_weights = {k: float(vi["weights"][k]) for k in VISITOR_IDS}          # v9b 뽑힐 무게
-        self.insure_fee_mult = float(vi["insurer"]["fee_mult"])
-        self.partner_discount = float(vi["insurer"]["events"]["partner_discount"])
-        self.recovery_star = int(vi["insurer"]["events"]["recovery_star"])
+        self.repair_mult = float(vi["insurer"]["repair_mult"])          # v11 C54 보험사 수리비
+        self.repair_cap_share = float(vi["insurer"]["repair_cap_share"])
         self.magician_mult = float(vi["magician"]["up_mult"])
         self.dealer_spares = int(vi["dealer"]["premium_spares"])
         self.premium_drop_to = int(vi["dealer"]["premium_drop_to"])
@@ -640,20 +637,26 @@ class Bal:
         """Economy.base_enhance_cost (보너스 없음)"""
         return self.cost[star]
 
-    def cost_now(self, star, partner=False, bonus=False, cut=0.0):
-        """Economy.enhance_cost: round(기본 × 할인들의 곱) (모든 단계). 보험사 "제휴 할인" 날 가입 (1 − partner_discount),
-        명장이 와 있는 날 bonus (1 − cost_cut, v11 C30·C32). 할인이 없으면 기본 그대로"""
+    def cost_now(self, star, bonus=False, cut=0.0):
+        """Economy.enhance_cost: round(기본 × 할인들의 곱) (모든 단계). 명장이 와 있는 날 bonus (1 − cost_cut, v11 C30·C32). 할인이 없으면 기본 그대로"""
         c = self.enhance_cost(star)
         m = 1.0 - cut   # v11 C38 그 트럭 구간 덤 강화비 할인 (Economy.enhance_cost와 같은 곱 순서)
-        if partner:
-            m *= 1.0 - self.partner_discount
         if bonus:
             m *= 1.0 - self.bonuses["cost_cut"]
         return c if m == 1.0 else roundi(c * m)
 
-    def insure_fee(self, star):
-        """Economy.insure_fee (가입한 날): round(기본 비용(할인 전) × 퍼짐(표 값) × fee_mult). 퍼짐 0인 단계는 0"""
-        return roundi(self.enhance_cost(star) * self.destroy[star] * self.insure_fee_mult) if self.needs_spare(star) else 0
+    def climb_back_cost(self, star):
+        """Economy.climb_back_cost (v11 C54): drop_to(+15)부터 star까지 다시 올라오는 평균 돈 (엔진만의 표, 길에서 또 퍼지면 +15부터, 스페어 값 안 셈)"""
+        total = 0.0
+        for k in range(self.drop_to, min(star, self.max_star)):
+            total += (self.cost[k] + self.destroy[k] * total) / self.success[k]
+        return total
+
+    def repair_cost(self, star):
+        """Economy.repair_cost (v11 C54): round(min(기본 비용 × repair_mult, climb_back_cost × repair_cap_share)). 퍼짐 0·최고 단계면 0"""
+        if star < 0 or star >= self.max_star or self.destroy[star] <= 0.0:
+            return 0
+        return roundi(min(self.cost[star] * self.repair_mult, self.climb_back_cost(star) * self.repair_cap_share))
 
     def success_chance(self, star, d, bonus=False):
         """Enhance.chances_for 성공: 명장 날 bonus면 × success_mult (성공 + 퍼짐 d가 1을 넘으면 자름)"""
@@ -857,17 +860,12 @@ class Player:
         self.cooldown = {}        # 명장·마술사 → 이 주까지 막힘
         self.missed = 0           # 놓친 방문 수
         self.visitor = ""         # 오늘 와 있는 NPC (켜 둔 동안, 명장 포함)
-        self.ins_event = ""       # 오늘 보험사 이벤트
-        self.joined = False       # 오늘 보험 가입
         self.visits = {v: 0 for v in VISITOR_IDS}
         self.premium = 0          # 고급 스페어
         self.premium_got = 0
         self.premium_used = 0
-        self.recovered = 0        # 복구 보험 날 퍼져서 +17로
-        self.partner_presses = 0  # 제휴 할인으로 누른 강화 수
         self.magic_rolls = 0      # 마술사 날 돌리기 수
-        self.insured = 0          # 보험 건 강화 수
-        self.saved = 0            # 보험이 퍼짐을 막은 수
+        self.saved = 0            # v11 C54 보험사 수리로 막은 퍼짐 수 (insured_saves)
         self.doubles = 0
         self.weekly_money = 0     # 주간 목표 보상 돈 합
         self.weekly = 0
@@ -891,7 +889,7 @@ class Player:
         self.rolls = 0
         self.spares_bought = 0
         self.spares_dropped = 0
-        self.spent = {"engine": 0, "spare": 0, "setting": 0, "depot": 0, "insure": 0, "upgrade": 0, "wrap": 0}
+        self.spent = {"engine": 0, "spare": 0, "setting": 0, "depot": 0, "repair": 0, "upgrade": 0, "wrap": 0}
         # v5: 창고·야간팀, 기사 레벨, 퀘스트
         self.depot = {"warehouse": 1, "night": 1}
         self.level = 1
@@ -1367,7 +1365,7 @@ class Player:
             self._visit_now()
 
     def _visit_now(self):
-        """Visitor._visit: 명장 → 보너스 셋 다 (v11 C32), 보험사 → 이벤트 (insure 유저는 가입), 부품상 → 고급 스페어. 효과는 그날 켜 둔 동안"""
+        """Visitor._visit: 명장 → 보너스 셋 다 (v11 C32), 보험사 → 그날 퍼지면 수리 (v11 C54, _enhance), 부품상 → 고급 스페어. 효과는 그날 켜 둔 동안"""
         who = self.visit_who
         self.visit_status = "visited"
         self.visitor = who
@@ -1375,9 +1373,6 @@ class Player:
         if who == "master":
             self.master_visits += 1
             self._set_bonus(True)
-        elif who == "insurer":
-            self.ins_event = self.rng.choice(INSURER_EVENTS)
-            self.joined = self.style == "insure"
         elif who == "dealer":
             self.premium += self.b.dealer_spares
             self.premium_got += self.b.dealer_spares
@@ -1398,13 +1393,13 @@ class Player:
                     self.scratch_spares += prize[2]
 
     def _holding(self, kind):
-        """고른 날 전이라 그 NPC에 쓸 돈을 모으는 중인가: 명장(강화) / 마술사(세팅) / 보험사(강화, insure 유저만)"""
+        """고른 날 전이라 그 NPC에 쓸 돈을 모으는 중인가: 명장(강화) / 마술사(세팅)"""
         if not self.hold or self.visit_status != "" or self.visit_pick <= self.weekday:
             return False
         w = self.visit_who
         if kind == "setting":
             return w == "magician"
-        return w == "master" or (w == "insurer" and self.style == "insure")
+        return w == "master"
 
     def _star_reached(self, star):
         """Driver.on_star_reached: 그 단계 이상의 보너스 단계 중 처음인 것마다 (어느 트럭이든)"""
@@ -1762,16 +1757,9 @@ class Player:
         live = [t for t in self.trucks if t.star < self.b.max_star]
         return min(live, key=lambda t: t.star) if live else None
 
-    def _insured_at(self, t):
-        """Economy.insured_at: 오늘 가입 + 그 단계 퍼짐(표 값) > 0"""
-        return self.joined and self.b.needs_spare(t.star)
-
-    def _partner(self):
-        """오늘 제휴 할인 (가입한 날만, 모든 단계)"""
-        return self.joined and self.ins_event == "partner_discount"
-
     def _enhance(self, day):
-        """누를 수 있는 동안 계속 강화 (단계가 가장 낮은 트럭부터). 스페어(보통 + 고급)가 없으면 필요할 때 1개만 삼 (보험이 덮으면 안 삼)"""
+        """누를 수 있는 동안 계속 강화 (단계가 가장 낮은 트럭부터). 스페어(보통 + 고급)가 없으면 필요할 때 1개만 삼 (수리 날도).
+        v11 C54 보험사 날 퍼지면 돈(강화비 낸 뒤) ≥ 수리비면 수리비를 내고 단계 그대로"""
         b = self.b
         if self._holding("enhance"):
             return
@@ -1780,25 +1768,17 @@ class Player:
             if t is None:
                 return
             mine = t is self.trucks[0]
-            insured = self._insured_at(t)
-            if not insured and b.needs_spare(t.star) and self.spares + self.premium == 0:
+            if b.needs_spare(t.star) and self.spares + self.premium == 0:
                 if self.money < b.spare_price:
                     return
                 self._spend(b.spare_price, "spare", mine)
                 self.spares += 1
                 self.spares_bought += 1
                 continue
-            cost = b.cost_now(t.star, self._partner(), self.bonus, t.tot.get("tier_cut", 0.0))
-            fee = b.insure_fee(t.star) if insured else 0
-            if self.money < cost + fee:
+            cost = b.cost_now(t.star, self.bonus, t.tot.get("tier_cut", 0.0))
+            if self.money < cost:
                 return
             self._spend(cost, "engine", mine)
-            if fee:
-                self._spend(fee, "insure", mine)
-            if insured:
-                self.insured += 1
-            if self._partner():
-                self.partner_presses += 1
             self.presses += 1
             r = self.rng.random()            # Enhance.decide_chances: 성공 → 퍼짐 → 실패 순서
             d = b.destroy_chance(t.star, t.tot, self.bonus)
@@ -1815,24 +1795,23 @@ class Player:
                 self._close_climbs(day)
                 self._settings()             # ECU가 열렸을 수 있음
             elif r < s + d:
-                if insured:
-                    self.saved += 1          # 보험: 퍼짐 → 실패 (단계 유지, 스페어 안 씀)
+                fix = b.repair_cost(t.star)
+                if self.visitor == "insurer" and 0 < fix <= self.money:   # v11 C54 보험사 수리 (단계 유지, 스페어 안 씀)
+                    self._spend(fix, "repair", mine)
+                    self.saved += 1
                     continue
                 if mine:
                     self.destroys += 1
                     self.open_climbs.append([t.star, 0, day])
                 else:
                     self.helper_destroys += 1
-                to = b.drop_to               # Enhance.force_destroy: 고급 스페어 먼저 (+17), 복구 보험 날이면 +17 아래로 안 감
+                to = b.drop_to               # Enhance.force_destroy: 고급 스페어 먼저 (+17)
                 if self.premium > 0:
                     self.premium -= 1
                     self.premium_used += 1
                     to = b.premium_drop_to
                 else:
                     self.spares -= 1
-                if self.ins_event == "recovery" and to < b.recovery_star:
-                    to = b.recovery_star
-                    self.recovered += 1
                 t.star = min(t.star, to)
 
     def _close_climbs(self, day):
@@ -1871,11 +1850,10 @@ class Player:
         wait = math.inf
         t = None if self._holding("enhance") else self._enhance_target()
         if t is not None:
-            insured = self._insured_at(t)
-            if not insured and b.needs_spare(t.star) and self.spares + self.premium == 0:
+            if b.needs_spare(t.star) and self.spares + self.premium == 0:
                 price = b.spare_price
             else:
-                price = b.cost_now(t.star, self._partner(), self.bonus, t.tot.get("tier_cut", 0.0)) + (b.insure_fee(t.star) if insured else 0)
+                price = b.cost_now(t.star, self.bonus, t.tot.get("tier_cut", 0.0))
             wait = self._hours_until(price - self.money, pool, rate)
         tp = self._roll_part() if self.setting and not self._holding("setting") else None
         if tp is not None:
@@ -1957,7 +1935,7 @@ class Player:
                     "stage": self.stage, "stars": [t.star for t in self.trucks], "sales": self.sales(),
                     "spent": dict(self.spent), "hourly": b.hourly(self.star, self.tot, self.ab), "tot": dict(self.tot),
                     "points": dict(self.points),
-                    "insured": self.insured, "saved": self.saved, "premium": self.premium, "weekly_money": self.weekly_money,
+                    "saved": self.saved, "premium": self.premium, "weekly_money": self.weekly_money,
                     "master": self.master,
                     "level": self.level, "depot": dict(self.depot), "quests": self.quest_index,
                     "routes": [t.route for t in self.trucks], "contracts": len(self.contracts),
@@ -1967,7 +1945,7 @@ class Player:
                     "ach": len(self.ach_done), "ups": sum(self.ups.values()),
                 }
             self._set_bonus(False)                       # 꺼둔 동안은 보너스·급송·특별 NPC 효과 없음
-            self.visitor, self.ins_event, self.joined = "", "", False
+            self.visitor = ""
             money, parcels, parcels0 = 0, 0, 0
             # v11 C14 안 켜는 날(H = 0): 어제 끈 때부터 이어서 꺼 둔 것 → 창고 시간까지 남은 몫만 더 (보통 0)
             prev = getattr(self, "away", 0.0)
@@ -2063,7 +2041,7 @@ def table(b):
           + ", ".join(f"+{s} ×{sum(m * sh for m, sh in b.kind_shares(s)):.4g}" for s in (14, lu, vu)) + " (시간당 수입 칸에 들어감)")
     print(f"  급송: 벨 {b.rush_min:g}~{b.rush_max:g}분, 받으면 다음 {b.rush_parcels}건 ×{b.rush_mult:g} (시간당 칸에는 안 들어감). "
           f"주간 목표 {b.weekly_target:,}건 → 돈(시간당 내 돈 × {b.weekly_hours:g}) + 경험치 {b.weekly_xp:,}. "
-          f"명장·특별 NPC +{b.master_unlock}부터, 보험료 = 기본 비용 × 퍼짐(표 값) × {b.insure_fee_mult:g}")
+          f"명장·특별 NPC +{b.master_unlock}부터, 보험사 수리비 = min(기본 비용 × {b.repair_mult:g}, 다시 올라오는 평균 × {b.repair_cap_share:g})")
     print()
     print("■ 능력치 하나만 최대일 때 시간당 수입 (세팅 없음, 창고·야간팀 Lv1. 수입이 아닌 노하우·정비 지식은 효과만)")
     print("  능력치 (최대) |   효과   | " + " | ".join(f"+{s} 시간당 (차이)" for s in ABILITY_STARS))
@@ -2197,15 +2175,13 @@ def report(b, label, hours, players, seed, compare=None, v4=None, build=DEFAULT_
     for i in range(0, len(cells), 7):
         print("    " + " | ".join(cells[i:i + 7]))
     j = [p.snaps[JUDGE_DAY] for p in players]
-    print(f"  ▶ 명장·특별 NPC·보험 ({JUDGE_DAY}일째 / {SIM_DAYS}일째 평균): 열림 {sum(1 for x in j if x['master']) / n * 100:.0f}%, "
-          f"보험 건 강화 {st.mean(x['insured'] for x in j):.1f} / {st.mean(p.insured for p in players):.1f}번, "
-          f"보험이 막은 퍼짐 {st.mean(x['saved'] for x in j):.2f} / {st.mean(p.saved for p in players):.2f}번, "
-          f"2단계 {st.mean(p.doubles for p in players):.2f}번, 쓴 돈 중 보험료 {st.median(share_of(p.spent, 'insure') for p in players) * 100:.1f}%")
-    print(f"    {SIM_DAYS}일 방문 평균 (주간 방문: 전화 받으면 토요일, 그날까지 명장·마술사·(insure면) 보험사 몫을 모음): "
+    print(f"  ▶ 명장·특별 NPC·보험사 수리 ({JUDGE_DAY}일째 / {SIM_DAYS}일째 평균): 열림 {sum(1 for x in j if x['master']) / n * 100:.0f}%, "
+          f"수리로 막은 퍼짐 {st.mean(x['saved'] for x in j):.2f} / {st.mean(p.saved for p in players):.2f}번, "
+          f"2단계 {st.mean(p.doubles for p in players):.2f}번, 쓴 돈 중 수리비 {st.mean(share_of(p.spent, 'repair') for p in players) * 100:.2f}% (평균)")
+    print(f"    {SIM_DAYS}일 방문 평균 (주간 방문: 전화 받으면 토요일, 그날까지 명장·마술사 몫을 모음): "
           + ", ".join(f"{v} {st.mean(p.visits[v] for p in players):.2f}번" for v in VISITOR_IDS)
           + f", 놓침 {st.mean(p.missed for p in players):.2f}번"
-          + f" / 제휴 할인으로 누른 강화 {st.mean(p.partner_presses for p in players):.1f}번, 복구 보험으로 +17 {st.mean(p.recovered for p in players):.2f}번, "
-          f"고급 스페어 받음 {st.mean(p.premium_got for p in players):.2f}·씀 {st.mean(p.premium_used for p in players):.2f}개, "
+          + f" / 고급 스페어 받음 {st.mean(p.premium_got for p in players):.2f}·씀 {st.mean(p.premium_used for p in players):.2f}개, "
           f"마술사 날 돌리기 {st.mean(p.magic_rolls for p in players):.1f}번")
     print(f"  ▶ 급송: {SIM_DAYS}일 동안 급송으로 더 번 돈 중앙값 {won(st.median(p.rush_money for p in players))}")
     if games:
@@ -2594,16 +2570,11 @@ def table_v7bal(b):
                     rs.append((bb.hourly(star, {o: b.options[o]["values"][g]}) / h0 - 1) / up)
                 cells.append(o + " " + "/".join(f"{r:.2f}" for r in rs))
             print(f"  {name} +{star:<2} " + " | ".join(cells))
-    E15, E17 = climb_costs(b, b.drop_to), climb_costs(b, b.recovery_star)
-    print(f"\n■ v7-bal 보험 1번의 기대 이득 (돈, 그 단계 강화 비용의 몇 배). 막아 준 퍼짐 손해 = 퍼짐 × (스페어 {won(b.spare_price)} + 다시 오르는 기대 돈) − 보험료"
-          f" (+ 제휴 할인 날은 비용 {b.partner_discount * 100:g}% 할인). + 이면 가입이 이득")
-    print("  단계 | 강화 비용 | 퍼짐 | 보험료 | 보통 날이라면 | 제휴 할인 날 | 복구 보험 날 (안 들면 +17)")
+    print(f"\n■ v11 C54 보험사 수리비 = min(기본 비용 × {b.repair_mult:g}, +{b.drop_to}부터 다시 올라오는 평균 × {b.repair_cap_share:g}) (Economy.repair_cost)")
+    print("  단계 | 강화 비용 | 다시 올라오는 평균 | 수리비 | 수리비 ÷ 강화 비용 | 수리비 ÷ 다시 올라오는 평균")
     for k in range(18, b.max_star):
-        c, d, fee = b.enhance_cost(k), b.destroy[k], b.insure_fee(k)
-        loss15 = d * (b.spare_price + sum(E15[b.drop_to:k]))
-        loss17 = d * (b.spare_price + sum(E15[b.recovery_star:k]))
-        print(f"  +{k} | {won(c):>7} | {d * 100:3.0f}% | {fee / c:.2f}배 | {(loss15 - fee) / c:+8.2f}배 | "
-              f"{(loss15 - fee + c - b.cost_now(k, True)) / c:+8.2f}배 | {(loss17 - fee) / c:+8.2f}배")
+        c, back, fix = b.enhance_cost(k), b.climb_back_cost(k), b.repair_cost(k)
+        print(f"  +{k} | {won(c):>7} | {won(back):>9} | {won(fix):>8} | {fix / c:4.2f}배 | {fix / back:4.2f}")
     print(f"\n■ v7-bal 마술사 날 (등급업 × {b.magician_mult:g}): 다음 등급까지 기대 돌리기 수·돈 (천장 포함)")
     for g in range(b.max_grade):
         p1, C, cost = b.up_chance[g], b.ceiling[g], b.roll_cost[g]

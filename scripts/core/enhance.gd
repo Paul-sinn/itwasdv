@@ -50,18 +50,41 @@ static func preview(state: GameState, b: Balance, i: int) -> Dictionary:
 			"income_gain": Trip.hourly_net_at(b, state, i, star + 1) / Trip.hourly_net(b, state, i) - 1.0 }
 
 
-## 트럭 i의 확률 세 개 (화면에 보여 줄 확률). 최고 단계에서는 부르지 않는다.
-##   퍼짐·성공은 _rolled (try_enhance가 굴리는 확률). 오늘 보험이 이 강화를 덮으면(Economy.insured_at) 퍼짐 → 실패(유지)로: 퍼짐 0, 그만큼 실패
+## 트럭 i의 확률 세 개 (화면에 보여 줄 확률). 최고 단계에서는 부르지 않는다. 퍼짐·성공은 _rolled (try_enhance가 굴리는 확률).
+## v11 C54 수리 스위치가 켜져 있어도 퍼짐 확률은 그대로 (퍼지는 순간 수리비를 내고 막는 것)
 static func chances_for(b: Balance, state: GameState, i: int) -> Dictionary:
-	var c := _rolled(b, state, i)
-	if Economy.insured_at(b, state.truck(i).star, state):
-		return { "success": c["success"], "fail": c["fail"] + c["destroy"], "destroy": 0.0 }
-	return c
+	return _rolled(b, state, i)
 
 
-## 지금 누르면 강화 비용과 같이 나갈 보험료 (가입 안 했거나 그 단계 퍼짐 확률(표 값)이 0이면 0). Economy.insure_fee
-static func insure_fee(state: GameState, b: Balance, i: int) -> int:
-	return Economy.insure_fee(b, state.truck(i).star, state)
+## shortcut: v11 C54에서 옛 보험료를 지웠지만 화면(main·town·next_line)과 check가 아직 더해서 늘 0으로 남김. U97이 화면에서 지우면 같이 지움
+static func insure_fee(_state: GameState, _b: Balance, _i: int) -> int:
+	return 0
+
+
+## v11 C54 보험사 수리 스위치가 지금 켜져 있나: 보험사가 와 있는 날(Visitor.today == "insurer")이고 그날 켰음 (state.repair_day == 그날).
+## 기본 꺼짐. 켠 상태는 그날 동안 (저장됨, 다음 보험사 날은 다시 꺼짐)
+static func repair_on(state: GameState) -> bool:
+	return Visitor.today(state) == "insurer" and state.repair_day == state.visitor_day
+
+
+## v11 C54 [수리] 스위치 켬/끔. 보험사가 와 있는 날만 바뀌고 true, 다른 날은 아무것도 안 하고 false
+static func set_repair_on(state: GameState, on: bool) -> bool:
+	if Visitor.today(state) != "insurer":
+		return false
+	state.repair_day = state.visitor_day if on else -1
+	return true
+
+
+## v11 C54 트럭 i가 지금 단계에서 퍼지면 낼 수리비 (Economy.repair_cost. 퍼질 수 없는 단계면 0). 스위치·돈과 상관없는 값 (화면 "수리비 $N")
+static func repair_cost(state: GameState, b: Balance, i: int) -> int:
+	return Economy.repair_cost(b, state.truck(i).star)
+
+
+## v11 C54 트럭 i를 지금 누르면 퍼질 때 수리로 막을 수 있나 = 스위치 켜짐 + 퍼질 수 있는 단계 + 돈 ≥ 강화 비용 + 수리비 (화면 "돈이 모자라 수리 못 함"은 이것이 false인데 스위치가 켜진 때)
+static func repair_ready(state: GameState, b: Balance, i: int) -> bool:
+	var t := state.truck(i)
+	var cost := repair_cost(state, b, i)
+	return repair_on(state) and cost > 0 and state.money >= Economy.enhance_cost(b, t.star, state, t) + cost
 
 
 ## 확률 세 개(chances 모양)와 난수 r(0 이상 1 미만) 하나로 결과를 정한다.
@@ -93,35 +116,35 @@ static func needs_spare(b: Balance, star: int) -> bool:
 
 
 ## 트럭 i를 지금 강화할 수 있나? 못 하면 그 이유.
-##   스페어: 퍼질 수 있는 단계(+18 이상)면 쓸 스페어(보통 + [고급 스페어 쓰기]가 켜져 있으면 고급)가 1개 이상. 오늘 보험이 덮으면 없어도 됨
-##   돈: 강화 비용(제휴 할인 반영) + 보험료
+##   스페어: 퍼질 수 있는 단계(+18 이상)면 쓸 스페어(보통 + [고급 스페어 쓰기]가 켜져 있으면 고급)가 1개 이상 (v11 C54 수리 스위치가 켜져 있어도 같음)
+##   돈: 강화 비용
 ##   둘 다 모자라면 스페어부터 알려 준다 (스페어를 사는 데도 돈이 들어서, 모을 목표를 먼저 보여 줌)
 static func block_reason(state: GameState, b: Balance, i: int) -> Block:
 	var star := state.truck(i).star
 	if star >= b.max_star:
 		return Block.MAX_STAR
-	if needs_spare(b, star) and not Economy.insured_at(b, star, state) and state.usable_spares() < 1:
+	if needs_spare(b, star) and state.usable_spares() < 1:
 		return Block.NO_SPARE
-	if state.money < Economy.enhance_cost(b, star, state, state.truck(i)) + Economy.insure_fee(b, star, state):
+	if state.money < Economy.enhance_cost(b, star, state, state.truck(i)):
 		return Block.NO_MONEY
 	return Block.NONE
 
 
-## 트럭 i 강화 버튼 1번: 비용 + 보험료를 내고, 굴리고, 결과를 상태에 반영하고, 통계를 센다. 성공하면 강화 첫 달성 보너스(driver.gd),
+## 트럭 i 강화 버튼 1번: 비용을 내고, 굴리고, 결과를 상태에 반영하고, 통계를 센다. 성공하면 강화 첫 달성 보너스(driver.gd),
 ## 명장 열림(master.gd). 퍼지면 스페어를 1개 써서 내려감 (force_destroy). 트럭은 안 멈춘다.
-##   오늘 보험이 덮는 강화면 퍼짐이 떠도 실패(단계 유지), 스페어 안 씀
+##   v11 C54 보험사 수리: 퍼졌는데 수리 스위치가 켜져 있고(repair_on) 돈(강화 비용을 낸 뒤) ≥ 수리비면 수리비가 나가고 실패(단계 유지)로, 스페어 안 씀.
+##     스위치가 꺼져 있거나 돈이 모자라면 평소 퍼짐 (고급 스페어 → +17, 아니면 +15)
 ##   명장이 와 있으면 (v11 C32: 보너스 셋 다) 성공 때 double_step 확률로 한 단계 더 (+30은 안 넘음)
-## 결과: { "result": Result, "insured": bool (보험이 퍼짐을 막았나), "double": bool (2단계 올랐나),
-##         "drop_to": int (퍼졌을 때 내려간 단계, 아니면 −1), "premium": bool (고급 스페어를 썼나),
+## 결과: { "result": Result, "insured": bool (수리로 퍼짐을 막았나: result는 FAIL), "repair": int (그때 낸 수리비, 아니면 0),
+##         "double": bool (2단계 올랐나), "drop_to": int (퍼졌을 때 내려간 단계, 아니면 −1), "premium": bool (고급 스페어를 썼나),
 ##         "tiers": Array (v11 C38 이번에 처음 닿은 구간 단계들, 보통 [] = 화면 "구간 달성" 연출) }
 ## 강화할 수 없는 상태면 아무것도 안 하고 result = BLOCKED.
 static func try_enhance(state: GameState, b: Balance, i: int, rng: RandomNumberGenerator) -> Dictionary:
-	var out := { "result": Result.BLOCKED, "insured": false, "double": false, "drop_to": -1, "premium": false, "tiers": [] }
+	var out := { "result": Result.BLOCKED, "insured": false, "repair": 0, "double": false, "drop_to": -1, "premium": false, "tiers": [] }
 	if block_reason(state, b, i) != Block.NONE:
 		return out
 	var t := state.truck(i)
-	var insured := Economy.insured_at(b, t.star, state)
-	state.money -= Economy.enhance_cost(b, t.star, state, t) + Economy.insure_fee(b, t.star, state)
+	state.money -= Economy.enhance_cost(b, t.star, state, t)
 	var before := t.star
 	var result := decide_chances(_rolled(b, state, i), random01(rng))
 	match result:
@@ -139,9 +162,12 @@ static func try_enhance(state: GameState, b: Balance, i: int, rng: RandomNumberG
 		Result.FAIL:
 			t.fail_count += 1
 		Result.DESTROY:
-			if insured:
+			var fix := Economy.repair_cost(b, t.star)
+			if repair_on(state) and fix > 0 and state.money >= fix:   # v11 C54 수리로 막음 (단계 그대로, 스페어 안 씀)
+				state.money -= fix
 				result = Result.FAIL
 				out["insured"] = true
+				out["repair"] = fix
 				t.fail_count += 1
 				Stats.add(state, "insured_saves", 1)
 			else:
@@ -155,7 +181,6 @@ static func try_enhance(state: GameState, b: Balance, i: int, rng: RandomNumberG
 
 ## 퍼짐 처리: 스페어 1개를 쓰고 단계를 내린다 (그보다 낮으면 그대로). 돌려줌 { "drop_to": 내려간 뒤 단계, "premium": 고급을 썼나 }
 ##   [고급 스페어 쓰기]가 켜져 있고 고급이 있으면 고급 1개 → premium_drop_to(+17), 아니면 보통 1개(없으면 0 그대로) → broken_drop_to(+15)
-##   보험사 "복구 보험" 날이면 recovery_star(+17)보다 아래로 안 내려감 (고급과 겹쳐도 +17)
 ## 강화에서 퍼졌을 때와 치트 F5 "강제로 퍼지게 하기"에서 같이 쓴다. 통계는 안 센다 (강화 버튼 결과만 셈).
 static func force_destroy(state: GameState, b: Balance, i: int) -> Dictionary:
 	var premium := _premium_now(state)
@@ -169,11 +194,9 @@ static func force_destroy(state: GameState, b: Balance, i: int) -> Dictionary:
 
 
 ## 트럭 i가 지금 퍼지면 내려갈 단계 (아무것도 안 바꿈. force_destroy와 같은 규칙, 화면 안내 줄용):
-##   고급 스페어 켜짐 + 남음 → premium_drop_to(+17), 아니면 broken_drop_to(+15). 복구 보험 날이면 recovery_star 밑으로 안 감. 지금 단계보다 높으면 지금 단계
+##   고급 스페어 켜짐 + 남음 → premium_drop_to(+17), 아니면 broken_drop_to(+15). 지금 단계보다 높으면 지금 단계
 static func drop_to(state: GameState, b: Balance, i: int) -> int:
 	var to := b.premium_drop_to if _premium_now(state) else b.broken_drop_to
-	if Visitor.insurer_event(state) == "recovery":
-		to = maxi(to, b.recovery_star)
 	return mini(state.truck(i).star, to)
 
 

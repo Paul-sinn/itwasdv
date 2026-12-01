@@ -198,9 +198,10 @@ func test_stats_counting() -> void:
 	check_eq(Enhance.try_enhance(e, be, 0, _rng(1))["result"], Enhance.Result.DESTROY, "+18 퍼짐")
 	e.visitor_today = "insurer"
 	e.visitor_day = 7
-	e.insured_day = 7
+	Enhance.set_repair_on(e, true)   # v11 C54 보험사 수리 스위치 (스페어는 그대로 필요)
+	e.spares = 1
 	e.truck(0).star = 18
-	check(Enhance.try_enhance(e, be, 0, _rng(1))["insured"], "보험이 퍼짐을 안 막음")
+	check(Enhance.try_enhance(e, be, 0, _rng(1))["insured"], "수리가 퍼짐을 안 막음")
 	e.truck(0).star = 15
 	var es := Stats.get_all(e)
 	check_eq([es["tries"], es["successes"], es["fails"], es["destroys"], es["best_star"], es["insured_saves"]], [3, 1, 1, 1, 18, 1],

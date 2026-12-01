@@ -52,14 +52,12 @@ func _arrive(s: GameState, who: String, now: int, rng: RandomNumberGenerator) ->
 	Master.tick(s, b, now, rng)
 
 
-## who가 오늘(NOW) 와 있는 상태. event를 주면 보험사 이벤트를 그것으로. join = 보험 가입
-func _day_with(who: String, star: int, event: String = "", join: bool = false, money: int = 10 ** 15) -> GameState:
+## who가 오늘(NOW) 와 있는 상태. repair = 보험사 수리 스위치를 켬 (v11 C54, 보험사 날만 켜짐)
+func _day_with(who: String, star: int, repair: bool = false, money: int = 10 ** 15) -> GameState:
 	var s := _game(star, money)
 	_arrive(s, who, NOW, _rng(1))
-	if event != "":
-		s.insurer_event = event
-	if join:
-		Visitor.join_insurance(s, NOW)
+	if repair:
+		Enhance.set_repair_on(s, true)
 	s.take_events()
 	return s
 
@@ -102,7 +100,7 @@ func test_json_matches_spec() -> void:
 	check(b.is_ok(), "진짜 balance.json에 문제가 있음: %s" % ", ".join(b.errors))
 	check_eq([Array(b.visitor_cooldown_weeks), b.visitor_card_per_day], [[3, 4], 0.04], "쿨타임 3~4주, 명함 24시간 4% (v9b)")
 	check_eq(b.visitor_weights, { "master": 3.0, "magician": 3.0, "insurer": 1.0, "dealer": 1.0 }, "뽑힐 무게 명장·마술사 3, 보험사·부품상 1 (v9b)")
-	check_eq([b.insure_fee_mult, b.partner_discount, b.recovery_star], [10.0, 0.5, 17], "보험료 × 10, 제휴 할인 50%, 복구 보험 +17")
+	check_eq([b.repair_mult, b.repair_cap_share], [5.0, 0.5], "보험사 수리비 = min(강화 비용 × 5, 다시 올라오는 평균 × 0.5) (v11 C54)")
 	check_eq([b.magician_up_mult, b.dealer_premium_spares, b.premium_drop_to], [2.0, 1, 17], "마술사 ×2, 고급 스페어 1개 → +17")
 	check_eq(Visitor.IDS, ["master", "magician", "insurer", "dealer"], "NPC 4명")
 	check_eq([D, Master.weekday(NOW)], [floori(NOW / 86400.0), 2], "테스트 날짜 번호, 수요일")
@@ -239,8 +237,7 @@ func test_visit_on_day() -> void:
 				check_eq([Visitor.master_bonuses_on(s, b), s.active_bonus, Master.week_bonus(s), Stats.get_all(s)["master_visits"]], [b.master_bonus_ids, ev[0]["bonus"], ev[0]["bonus"], 1],
 						"명장: 그날 보너스 셋 다 (v11 C32), 방문 수 1")
 			"insurer":
-				check(Visitor.INSURER_EVENTS.has(ev[0]["event"]), "보험사 이벤트: %s" % ev[0]["event"])
-				check_eq(Visitor.insurer_event(s), ev[0]["event"], "오늘 보험사 이벤트")
+				check_eq([ev[0]["event"], Enhance.repair_on(s)], ["", false], "보험사: 이벤트 없음, 수리 스위치 기본 꺼짐 (v11 C54)")
 			"dealer":
 				check_eq([ev[0]["gift"], s.premium_spares], [1, 1], "부품상: 고급 스페어 바로 +1")
 			"magician":
@@ -250,7 +247,7 @@ func test_visit_on_day() -> void:
 		Master.tick(s, b, fri + DAY - 1, _rng(6))
 		check_eq([_events(s, "visitor").size(), Visitor.today(s), s.premium_spares], [0, who, 1 if who == "dealer" else 0], "%s: 금 23:59:59 그대로, 알림·선물 한 번" % who)
 		Master.tick(s, b, fri + DAY, _rng(6))
-		check_eq([Visitor.today(s), s.active_bonus, Visitor.master_bonuses_on(s, b), Visitor.insurer_event(s), Setting.up_chance(b, 1, s)], ["", "", [], "", b.up_chance[1]], "%s: 토요일 효과 끝" % who)
+		check_eq([Visitor.today(s), s.active_bonus, Visitor.master_bonuses_on(s, b), Enhance.repair_on(s), Setting.up_chance(b, 1, s)], ["", "", [], false, b.up_chance[1]], "%s: 토요일 효과 끝" % who)
 	# 오늘을 고르면 다음 tick에서 바로 방문
 	var t := _game(10)
 	Master.tick(t, b, NOW, _rng(7))
@@ -415,137 +412,107 @@ func test_clock_jumps() -> void:
 	check(masters > 0, "50주 거꾸로: 명장 쿨타임이 풀림 (40번 중 %d번 명장)" % masters)
 
 
-## [예]: 보험사가 온 날만 가입, 그날만 유효. [아니오]를 눌러도(= 아무 함수도 안 부름) 그날 다시 [예] 가능
-func test_join() -> void:
+## v11 C54 수리 스위치: 보험사가 와 있는 날만 켜고 끔, 기본 꺼짐, 켠 상태는 그날 동안. 다음 날·다음 보험사 날은 꺼짐
+func test_repair_switch() -> void:
 	var m := _day_with("magician", 18)
-	check_eq([Visitor.join_insurance(m, NOW), Visitor.is_insured(m), Visitor.insurer_event(m)], [false, false, ""], "마술사 날: 가입 안 됨")
+	check_eq([Enhance.set_repair_on(m, true), Enhance.repair_on(m), m.repair_day], [false, false, -1], "마술사 날: 못 켬")
 	var s := _day_with("insurer", 18)
-	check(Visitor.INSURER_EVENTS.has(Visitor.insurer_event(s)), "보험사 이벤트: %s" % Visitor.insurer_event(s))
-	check(not Visitor.is_insured(s), "누르기 전에 가입됨")
-	check_eq([Visitor.join_insurance(s, NOW + 3600), Visitor.is_insured(s), s.insured_day], [true, true, D], "[예] → 가입")
-	check(Visitor.join_insurance(s, NOW + 7200), "두 번 눌러도 true")
-	check(not Visitor.join_insurance(s, NOW + DAY), "다음 날 시각으로는 가입 안 됨")
+	check(not Enhance.repair_on(s), "보험사 날 기본 꺼짐")
+	check_eq([Enhance.set_repair_on(s, true), Enhance.repair_on(s), s.repair_day], [true, true, D], "켬")
+	check_eq([Enhance.set_repair_on(s, false), Enhance.repair_on(s), s.repair_day], [true, false, -1], "끔")
+	Enhance.set_repair_on(s, true)
+	Master.tick(s, b, NOW + 3600, _rng(11))
+	check(Enhance.repair_on(s), "같은 날 그대로")
 	Master.tick(s, b, NOW + DAY, _rng(11))
-	check_eq([Visitor.today(s), Visitor.is_insured(s), Visitor.insurer_event(s)], ["", false, ""], "다음 날: 보험 끝")
-	# 보험사 이벤트는 두 가지가 다 나옴 (많이 굴려 비율)
-	var counts := { "partner_discount": 0, "recovery": 0 }
-	var r := _rng(12)
-	for k in 2000:
-		var v := _game(10)
-		_arrive(v, "insurer", NOW, r)
-		counts[_events(v, "visitor")[0]["event"]] += 1
-	check_near(counts["partner_discount"] / 2000.0, 0.5, 0.05, "제휴 할인 비율 (%s)" % [counts])
+	check_eq([Visitor.today(s), Enhance.repair_on(s)], ["", false], "다음 날: 보험사 없음 → 꺼짐")
+	s.visitor_today = "insurer"   # 다음 보험사 방문 날 (다른 날짜 번호)
+	s.visitor_day = D + 7
+	check(not Enhance.repair_on(s), "다음 보험사 날은 다시 꺼짐")
 
 
-## 보험료 = round(강화 비용(할인 전) × 퍼짐 확률(표 값) × 10). +17 이하·가입 안 함 → 0. 엔진 보호·명장 감소는 보험료에 안 들어감
-func test_insure_fee() -> void:
-	var s := _day_with("insurer", 18, "recovery", true)
-	for star in [18, 20, 22, 29]:
+## v11 C54 다시 올라오는 평균 값 (+15부터, 엔진만의 표, 길에서 또 퍼지면 +15부터) = 지시서 계산, 수리비 = min(비용 × 5, 그 값 × 0.5)
+func test_repair_cost() -> void:
+	for c in [[18, 237.8e6], [19, 1042.0e6], [20, 2188.0e6], [22, 6489.0e6]]:   # 지시서: +18 $238K, +19 $1.04M, +20 $2.19M, +22 $6.49M
+		check_near(Economy.climb_back_cost(b, c[0]), c[1], c[1] * 0.002, "+%d 다시 올라오는 평균" % c[0])
+	check_eq([Economy.climb_back_cost(b, 15), Economy.climb_back_cost(b, 10)], [0.0, 0.0], "+15 이하 0")
+	check_near(Economy.climb_back_cost(b, 16), b.cost[15] / b.success[15], 1e-6, "+16 = cost[15] ÷ success[15]")
+	var s := _day_with("insurer", 18)
+	for star in [18, 19, 20, 22, 25, 29]:
+		var want := roundi(minf(b.cost[star] * 5.0, Economy.climb_back_cost(b, star) * 0.5))
 		s.truck(0).star = star
-		var want := roundi(Economy.base_enhance_cost(b, star) * b.destroy[star] * 10.0)
-		check_eq([Enhance.insure_fee(s, b, 0), Economy.insure_fee(b, star, s)], [want, want], "+%d 보험료" % star)
-		note("+%d: 강화 비용 %d원, 보험료 %d원 (%.2f배)" % [star, Economy.base_enhance_cost(b, star), want, want / float(Economy.base_enhance_cost(b, star))])
-	check_eq(Economy.insure_fee(b, 20, s), roundi(Economy.base_enhance_cost(b, 20) * 0.4), "+20 = 비용 × 0.4 (퍼짐 4% × 10)")
-	for star in [0, 10, 17]:
-		s.truck(0).star = star
-		check_eq(Enhance.insure_fee(s, b, 0), 0, "+%d 보험료 0 (퍼짐 0)" % star)
-	s.truck(0).star = 30
-	check_eq(Enhance.insure_fee(s, b, 0), 0, "+30 보험료 0")
+		check_eq([Economy.repair_cost(b, star), Enhance.repair_cost(s, b, 0)], [want, want], "+%d 수리비" % star)
+		note("+%d: 강화 비용 %d원, 다시 올라오는 평균 %.0f원, 수리비 %d원 (%s)" % [star, b.cost[star], Economy.climb_back_cost(b, star), want,
+				"비용 × 5" if want == roundi(b.cost[star] * 5.0) else "평균 × 0.5"])
+	check_eq(Economy.repair_cost(b, 18), roundi(Economy.climb_back_cost(b, 18) * 0.5), "+18 은 평균 × 0.5 쪽 (1.19억)")
+	check_eq(Economy.repair_cost(b, 22), roundi(b.cost[22] * 5.0), "+22 는 비용 × 5 쪽")
+	for star in [0, 10, 17, 30]:
+		check_eq(Economy.repair_cost(b, star), 0, "+%d 수리비 0 (퍼짐 없음·최고)" % star)
 	s.truck(0).star = 20
 	var ecu := s.truck(0).part("ecu")
 	ecu["grade"] = 4
 	ecu["lines"] = ["engine_guard", "engine_guard", "engine_guard"]
-	check_eq(Enhance.insure_fee(s, b, 0), roundi(Economy.base_enhance_cost(b, 20) * 0.4), "엔진 보호가 있어도 표 값으로")
-	var no := _day_with("insurer", 20, "recovery", false)
-	check_eq(Enhance.insure_fee(no, b, 0), 0, "가입 안 함: 0")
-	var p := _day_with("insurer", 20, "partner_discount", true)
-	check_eq([Enhance.insure_fee(p, b, 0), Economy.enhance_cost(b, 20, p)],
-			[roundi(Economy.base_enhance_cost(b, 20) * 0.4), roundi(Economy.base_enhance_cost(b, 20) * 0.5)], "제휴 할인 날: 보험료는 원래 비용 기준")
+	check_eq(Enhance.repair_cost(s, b, 0), Economy.repair_cost(b, 20), "엔진 보호가 있어도 표 값으로")
 
 
-## 가입한 날 +18 이상: 강화 비용 + 보험료가 나가고, 퍼짐이 떠도 실패(단계 유지), 스페어 안 씀. 스페어 없이도 누름. 확률 표시는 퍼짐 0
-func test_insured_enhance() -> void:
+## v11 C54 스위치 켜짐 + 돈 ≥ 수리비: 퍼지는 순간 수리비가 나가고 실패(단계 유지), 스페어 안 씀. 꺼짐·돈 모자람: 평소 퍼짐 (+15, 고급이면 +17)
+func test_repair_enhance() -> void:
 	var bd := _balance_at(18, 0.0, 1.0)   # +18 늘 퍼짐
-	var s := _day_with("insurer", 18, "recovery", true)
-	s.spares = 0
+	var s := _day_with("insurer", 18, true)
 	var t := s.truck(0)
-	check_eq(Enhance.block_reason(s, bd, 0), Enhance.Block.NONE, "보험: 스페어 0이어도 누름")
-	var pay := Economy.enhance_cost(bd, 18, s) + Economy.insure_fee(bd, 18, s)
-	check_eq(pay, Economy.base_enhance_cost(bd, 18) + roundi(Economy.base_enhance_cost(bd, 18) * 10.0), "+18 퍼짐 100%: 비용 + 비용 × 10")
+	s.spares = 0
+	check_eq(Enhance.block_reason(s, bd, 0), Enhance.Block.NO_SPARE, "스위치를 켜도 스페어는 필요 (지금대로)")
+	s.spares = 1
+	var fix := Economy.repair_cost(bd, 18)
+	var cost := Economy.enhance_cost(bd, 18, s, t)
+	check_eq([Enhance.repair_ready(s, bd, 0), cost], [true, Economy.base_enhance_cost(bd, 18)], "수리 준비됨, 강화비는 평소 그대로")
 	var m0 := s.money
 	var r := Enhance.try_enhance(s, bd, 0, _rng(13))
-	check_eq([r["result"], r["insured"], r["drop_to"], t.star, s.spares, m0 - s.money, t.fail_count, t.destroy_count],
-			[Enhance.Result.FAIL, true, -1, 18, 0, pay, 1, 0], "보험: 퍼짐 → 실패, +18 그대로, 돈 = 비용 + 보험료")
-	check_eq(Enhance.chances_for(bd, s, 0), { "success": 0.0, "fail": 1.0, "destroy": 0.0 }, "보험 확률: 퍼짐 0, 실패 1")
-	var c := Enhance.chances_for(b, s, 0)
-	check_near(c["fail"], 1.0 - b.success[18], 1e-12, "진짜 +18: 실패 = 1 − 성공")
-	s.money = pay - 1
-	check_eq(Enhance.block_reason(s, bd, 0), Enhance.Block.NO_MONEY, "비용 + 보험료에 1원 모자람")
-	s.money = pay
-	check_eq(Enhance.block_reason(s, bd, 0), Enhance.Block.NONE, "딱 맞음")
-	# +17: 보험료 0, 확률 그대로, 스페어 필요 없음 (퍼짐 0)
-	t.star = 17
-	s.money = 10 ** 15
-	check_eq([Enhance.insure_fee(s, b, 0), Enhance.chances_for(b, s, 0), Enhance.block_reason(s, b, 0)],
-			[0, Enhance.chances(b, 17), Enhance.Block.NONE], "+17: 보험료 0, 확률 그대로")
-	# 가입 안 한 날: 퍼짐 → +15, 스페어 −1, 스페어 없으면 못 누름
-	var n := _day_with("insurer", 18, "partner_discount", false)
-	check_eq(Enhance.block_reason(n, bd, 0), Enhance.Block.NO_SPARE, "가입 안 함: 스페어 필요")
-	n.spares = 2
-	var rn := Enhance.try_enhance(n, bd, 0, _rng(14))
-	check_eq([rn["result"], rn["insured"], rn["drop_to"], n.truck(0).star, n.spares], [Enhance.Result.DESTROY, false, 15, 15, 1], "가입 안 함: +15")
-	# 10만 번: 가입한 +20은 퍼짐 0, 성공률 그대로
-	var w := _day_with("insurer", 20, "recovery", true)
+	check_eq([r["result"], r["insured"], r["repair"], r["drop_to"], t.star, s.spares, m0 - s.money, t.fail_count, t.destroy_count, Stats.get_all(s)["insured_saves"]],
+			[Enhance.Result.FAIL, true, fix, -1, 18, 1, cost + fix, 1, 0, 1], "수리: 퍼짐 → 실패, +18 그대로, 돈 = 강화비 + 수리비, 스페어 그대로")
+	check_eq(Enhance.chances_for(bd, s, 0), { "success": 0.0, "fail": 0.0, "destroy": 1.0 }, "확률 표시는 그대로 (퍼진 뒤 수리)")
+	# 돈 모자람: 강화비 + 수리비에 1원 모자람 → 평소 퍼짐
+	s.money = cost + fix - 1
+	check(not Enhance.repair_ready(s, bd, 0), "돈 모자람: 준비 안 됨")
+	var r2 := Enhance.try_enhance(s, bd, 0, _rng(14))
+	check_eq([r2["result"], r2["insured"], r2["repair"], r2["drop_to"], t.star, s.spares, s.money], [Enhance.Result.DESTROY, false, 0, 15, 15, 0, fix - 1],
+			"돈 모자람: +15, 스페어 씀, 수리비 안 나감")
+	# 스위치 꺼짐: 평소 퍼짐 / 고급 스페어 켜짐이면 +17
+	for c in [[false, 0, 15], [true, 1, 17]]:
+		var n := _day_with("insurer", 18)
+		n.spares = 1
+		n.use_premium = c[0]
+		n.premium_spares = c[1]
+		var rn := Enhance.try_enhance(n, bd, 0, _rng(15))
+		check_eq([rn["result"], rn["insured"], rn["repair"], n.truck(0).star], [Enhance.Result.DESTROY, false, 0, c[2]], "스위치 꺼짐 (고급 %s): +%d" % [c[0], c[2]])
+	# 치트 F5 (force_destroy)는 스위치와 상관없이 퍼짐
+	var cheat := _day_with("insurer", 22, true)
+	Enhance.force_destroy(cheat, b, 0)
+	check_eq(cheat.truck(0).star, 15, "치트 F5: 스위치가 켜져 있어도 +15")
+	# +17 이하: 수리비 0, 준비 안 됨 (퍼짐이 없음)
+	var low := _day_with("insurer", 17, true)
+	check_eq([Enhance.repair_cost(low, b, 0), Enhance.repair_ready(low, b, 0)], [0, false], "+17: 수리 없음")
+	# 진짜 +20 10만 번 (스위치 켜짐, 돈·스페어 넉넉): 퍼짐 0, 수리 ≈ 퍼짐 확률, 성공률 그대로
+	var w := _day_with("insurer", 20, true)
+	w.spares = 10
 	var counts := [0, 0, 0]
-	var rr := _rng(15)
+	var fixed := 0
+	var rr := _rng(16)
 	for k in 100000:
 		w.truck(0).star = 20
-		counts[Enhance.try_enhance(w, b, 0, rr)["result"]] += 1
-	check_eq(counts[Enhance.Result.DESTROY], 0, "가입한 +20 10만 번: 퍼짐 0")
+		var o := Enhance.try_enhance(w, b, 0, rr)
+		counts[o["result"]] += 1
+		fixed += 1 if o["insured"] else 0
+	check_eq([counts[Enhance.Result.DESTROY], w.spares], [0, 10], "켜진 +20 10만 번: 퍼짐 0, 스페어 안 씀")
+	check_near(fixed / 100000.0, b.destroy[20], 0.003, "수리 비율 = 퍼짐 확률")
 	check_near(counts[Enhance.Result.SUCCESS] / 100000.0, b.success[20], 0.01, "성공률 그대로")
-
-
-## 제휴 할인: 그날 가입한 사람만 강화 비용 50% (모든 단계), 가입 안 했거나 복구 보험 날이면 그대로. N번 시도 = 실제로 누른 횟수
-func test_partner_discount() -> void:
-	var p := _day_with("insurer", 5, "partner_discount", true)
-	var no := _day_with("insurer", 5, "partner_discount", false)
-	var rec := _day_with("insurer", 5, "recovery", true)
+	# 보험사 날 강화비는 평소 그대로 (옛 제휴 할인 없음), N번 시도도 강화비만으로
+	var q := _day_with("insurer", 5, true)
 	for star in [0, 5, 17, 18, 25]:
-		var base := Economy.base_enhance_cost(b, star)
-		check_eq([Economy.enhance_cost(b, star, p), Economy.enhance_cost(b, star, no), Economy.enhance_cost(b, star, rec)],
-				[roundi(base * 0.5), base, base], "+%d 비용: 가입 50%% / 안 함 / 복구 보험 날" % star)
-	var m0 := p.money
-	Enhance.try_enhance(p, b, 0, _rng(16))
-	check_eq(m0 - p.money, roundi(Economy.base_enhance_cost(b, 5) * 0.5), "+5 실제로 빠진 돈 = 반값 (보험료 0)")
-	# tries: 늘 실패(퍼짐은 보험이 막음)하는 +18로 BLOCKED까지 누른 횟수
-	var bf := _balance_at(18, 0.0, 0.05)
-	var q := _day_with("insurer", 18, "partner_discount", true, 0)
-	var one := Economy.enhance_cost(bf, 18, q) + Economy.insure_fee(bf, 18, q)
-	check_eq(one, roundi(Economy.base_enhance_cost(bf, 18) * 0.5) + roundi(Economy.base_enhance_cost(bf, 18) * 0.05 * 10.0), "1번 = 반값 + 보험료")
-	q.money = one * 7 + 123
-	var want := Economy.tries(q, bf, 0)
-	var pressed := 0
-	while Enhance.try_enhance(q, bf, 0, _rng(17))["result"] != Enhance.Result.BLOCKED:
-		pressed += 1
-	check_eq([want, pressed, q.truck(0).star], [7, 7, 18], "N번 시도 가능 = 실제로 누른 횟수 (가입·제휴 할인)")
-
-
-## 복구 보험: 그날 가입 안 하고 퍼지면 +15 대신 +17 (스페어는 1개 씀). 다른 날·제휴 할인 날은 +15
-func test_recovery() -> void:
-	var bd := _balance_at(20, 0.0, 1.0)
-	for c in [["recovery", 17], ["partner_discount", 15]]:
-		var s := _day_with("insurer", 20, c[0], false)
-		s.spares = 3
-		var r := Enhance.try_enhance(s, bd, 0, _rng(18))
-		check_eq([r["result"], r["drop_to"], r["premium"], s.truck(0).star, s.spares], [Enhance.Result.DESTROY, c[1], false, c[1], 2],
-				"%s 날 가입 안 하고 퍼짐 → +%d" % c)
-	var other := _day_with("magician", 20)
-	other.insurer_event = "recovery"   # 지난 보험사 이벤트가 남아 있어도 오늘 보험사가 없으면 안 걸림
-	other.spares = 1
-	check_eq(Enhance.try_enhance(other, bd, 0, _rng(19))["drop_to"], 15, "보험사 없는 날: +15")
-	var cheat := _day_with("insurer", 22, "recovery", false)
-	Enhance.force_destroy(cheat, b, 0)
-	check_eq(cheat.truck(0).star, 17, "치트 F5도 복구 보험 날이면 +17")
+		check_eq(Economy.enhance_cost(b, star, q), Economy.base_enhance_cost(b, star), "+%d 강화비 그대로" % star)
+	q.truck(0).star = 20
+	q.spares = 1
+	q.money = Economy.base_enhance_cost(b, 20) * 3 + 5
+	check_eq(Economy.tries(q, b, 0), 3, "N번 시도 = 돈 ÷ 강화비 (수리비는 안 셈)")
 
 
 ## 중고 부품상: 그날 처음 tick에 고급 스페어 +1 (알림에 gift), 같은 날 다시 켜도 한 번. 고급 스페어는 [고급 스페어 쓰기]가 켜져 있으면 먼저 써서 +17
@@ -578,21 +545,21 @@ func test_dealer_and_premium() -> void:
 	check_eq(Enhance.block_reason(k, b, 0), Enhance.Block.NONE, "켜져 있고 고급 2: 누름")
 	check_eq(Economy.tries(k, b, 0), floori(float(k.money) / Economy.enhance_cost(b, 18, k)), "tries도 고급을 셈")
 	check_eq(k.usable_spares(), 2, "쓸 수 있는 스페어 = 고급 2")
-	# 복구 보험 + 고급 스페어: 둘 다 +17
-	var both := _day_with("insurer", 25, "recovery", false)
+	# 보험사 날 + 고급 스페어: 고급 규칙 그대로 +17
+	var both := _day_with("insurer", 25)
 	both.use_premium = true
 	both.premium_spares = 1
 	Enhance.force_destroy(both, b, 0)
-	check_eq([both.truck(0).star, both.premium_spares], [17, 0], "복구 보험 + 고급: +17")
+	check_eq([both.truck(0).star, both.premium_spares], [17, 0], "보험사 날 + 고급: +17")
 
 
 ## 화면 안내용 Enhance.drop_to: 아무것도 안 바꾸고, 바로 뒤 force_destroy가 내려가는 단계와 같음
 func test_drop_to() -> void:
-	# [오늘 온 NPC, 보험사 이벤트, 단계, 고급 쓰기, 고급 수, 기대 단계]
-	for c in [["magician", "", 20, false, 0, 15], ["magician", "", 20, true, 1, 17], ["magician", "", 20, true, 0, 15],
-			["magician", "", 20, false, 1, 15], ["insurer", "recovery", 22, false, 0, 17], ["insurer", "recovery", 22, true, 1, 17],
-			["insurer", "partner_discount", 22, false, 0, 15], ["insurer", "recovery", 16, false, 0, 16], ["magician", "", 16, true, 1, 16]]:
-		var s := _day_with(c[0], c[2], c[1], false)
+	# [오늘 온 NPC, 수리 스위치, 단계, 고급 쓰기, 고급 수, 기대 단계] (v11 C54 수리 스위치는 drop_to를 안 바꿈: 수리는 try_enhance에서)
+	for c in [["magician", false, 20, false, 0, 15], ["magician", false, 20, true, 1, 17], ["magician", false, 20, true, 0, 15],
+			["magician", false, 20, false, 1, 15], ["insurer", true, 22, false, 0, 15], ["insurer", true, 22, true, 1, 17],
+			["insurer", false, 22, false, 0, 15], ["insurer", true, 16, false, 0, 15], ["magician", false, 16, true, 1, 16]]:
+		var s := _day_with(c[0], c[2], c[1])
 		s.use_premium = c[3]
 		s.premium_spares = c[4]
 		s.spares = 2
@@ -638,9 +605,9 @@ func test_magician() -> void:
 ## ⑩ 저장 형식 14: 주간 방문 칸 왕복 (visitor_today·active_bonus는 저장 안 함 → tick이 같은 NPC·보너스로, 알림 다시 안 줌),
 ## 형식 13(명장 요일·visitor_next 있음) 읽힘 → 버리고 첫 tick에 명장 전화, 범위·모양
 func test_save_v14() -> void:
-	var keys := ["master_unlocked", "master_bonus", "premium_spares", "use_premium", "visitor_day", "insurer_event", "insured_day",
+	var keys := ["master_unlocked", "master_bonus", "premium_spares", "use_premium", "visitor_day", "repair_day",
 			"visit_week", "visit_who", "visit_weekday", "visit_status", "visit_cooldown", "visit_cards"]
-	var s := _day_with("insurer", 20, "partner_discount", true)
+	var s := _day_with("insurer", 20, true)
 	s.premium_spares = 3
 	s.use_premium = true
 	s.visit_cards = ["dealer", "master"]
@@ -655,11 +622,23 @@ func test_save_v14() -> void:
 		for k in keys:
 			got.append(g.get(k))
 		check_eq(got, want, "형식 14 칸")
-		check_eq([g.visitor_today, g.active_bonus, Visitor.is_insured(g)], ["", "", false], "visitor_today·active_bonus는 저장 안 함 (tick 전)")
+		check_eq([g.visitor_today, g.active_bonus, Enhance.repair_on(g)], ["", "", false], "visitor_today·active_bonus는 저장 안 함 (tick 전)")
 		Master.tick(g, b, NOW + 3600, _rng(25))
-		check_eq([Visitor.today(g), Visitor.is_insured(g), Visitor.insurer_event(g), g.take_events()],
-				["insurer", true, "partner_discount", []], "다시 켜고 tick: 같은 보험사·가입 그대로·이벤트 같음, 알림 없음")
-		check_eq(Economy.enhance_cost(b, 20, g), roundi(Economy.base_enhance_cost(b, 20) * 0.5), "다시 켜도 제휴 할인")
+		check_eq([Visitor.today(g), Enhance.repair_on(g), g.take_events()], ["insurer", true, []], "다시 켜고 tick: 같은 보험사·수리 스위치 그대로, 알림 없음")
+	# v11 C54 형식 35까지의 옛 보험 칸 (insurer_event·insured_day = "오늘 가입됨") 은 버림: 수리 스위치 꺼짐
+	var d35 := Save.to_dict(_day_with("insurer", 20), 1794000000)
+	d35["version"] = 35
+	d35.erase("repair_day")
+	d35.merge({ "insurer_event": "recovery", "insured_day": D }, true)
+	var r35 := Save.from_dict(JSON.parse_string(JSON.stringify(d35)), b)
+	check_eq(r35["status"], Save.Status.OK, "형식 35 읽기 (%s)" % r35["error"])
+	if r35["state"] != null:
+		var g35: GameState = r35["state"]
+		Master.tick(g35, b, NOW + 3600, _rng(25))
+		check_eq([Visitor.today(g35), g35.repair_day, Enhance.repair_on(g35)], ["insurer", -1, false], "옛 가입은 버림 → 스위치 꺼짐")
+	var dbad := Save.to_dict(s, 1794000000)
+	dbad["repair_day"] = "어제"
+	check_eq(Save.from_dict(JSON.parse_string(JSON.stringify(dbad)), b)["status"], Save.Status.BROKEN, "repair_day 가 숫자가 아니면 깨진 저장")
 	# 명장 날 껐다 켬: 같은 보너스, 방문 수 그대로
 	var m := _day_with("master", 20)
 	var bonus := m.active_bonus
@@ -734,10 +713,9 @@ func test_bad_numbers() -> void:
 		[func(d): d["visitors"]["weights"].erase("dealer"), "visitors.weights.dealer 이 없음"],
 		[func(d): d["visitors"]["weights"]["master"] = 0, "visitors.weights.master = 0"],
 		[func(d): d["visitors"]["weights"]["clown"] = 1, "visitors.weights.clown 는 모르는 NPC"],
-		[func(d): d["visitors"]["insurer"]["fee_mult"] = -1, "visitors.insurer.fee_mult = -1"],
-		[func(d): d["visitors"]["insurer"]["events"]["partner_discount"] = 1.0, "visitors.insurer.events.partner_discount = 1"],
-		[func(d): d["visitors"]["insurer"]["events"]["recovery_star"] = 30, "visitors.insurer.events.recovery_star = 30"],
-		[func(d): d["visitors"]["insurer"].erase("events"), "visitors.insurer.events 가 없거나"],
+		[func(d): d["visitors"]["insurer"]["repair_mult"] = -1, "visitors.insurer.repair_mult = -1"],
+		[func(d): d["visitors"]["insurer"]["repair_cap_share"] = -0.5, "visitors.insurer.repair_cap_share = -0.5"],
+		[func(d): d["visitors"]["insurer"].erase("repair_mult"), "visitors.insurer.repair_mult 이 없음"],
 		[func(d): d["visitors"]["magician"]["up_mult"] = 0.5, "visitors.magician.up_mult = 0.5"],
 		[func(d): d["visitors"]["dealer"]["premium_spares"] = 1.5, "visitors.dealer.premium_spares = 1.5"],
 		[func(d): d["visitors"]["dealer"]["premium_drop_to"] = -1, "visitors.dealer.premium_drop_to = -1"],

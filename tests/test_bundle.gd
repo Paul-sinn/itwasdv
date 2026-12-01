@@ -216,7 +216,7 @@ func test_save_rename() -> void:
 	p["lines"] = [{ "option": "bundle", "grade": 3 }, { "option": "speed", "grade": 4 }, { "option": "bundle_chain", "grade": 4 }]
 	s.truck(0).bundle_run = 3
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1794000000)))
-	check_eq(d["version"], 35.0, "저장 형식 35")
+	check_eq(d["version"], float(Save.FORMAT_VERSION), "지금 저장 형식 (C51 은 35부터)")
 	check(not d["trucks"][0].has("bundle_run"), "bundle_run은 저장 안 함")
 	var got: GameState = Save.from_dict(d, b)["state"]
 	check_eq(got.truck(0).part("side_step")["lines"], p["lines"], "새 형식 그대로")
