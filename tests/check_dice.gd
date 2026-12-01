@@ -1,8 +1,8 @@
-## v11 U93 오버부스트 주사위 완료 기준 (docs/PROTOTYPE_V11.md "돌려도 됨 > U93", 약속은 _reports/core_v11_c49.md). 진짜 게임 화면 (main.tscn), 진짜 프레임.
+## v11 U93 오버부스트 주사위 → U101 터보 게이지 완료 기준 (이름은 check_dice 그대로) (docs/PROTOTYPE_V11.md "돌려도 됨 > U93", 약속은 _reports/core_v11_c49.md). 진짜 게임 화면 (main.tscn), 진짜 프레임.
 ## 준비만 손으로: 내 트럭 ECU 프로토타입 오버부스트 3줄 (check_town_hour와 같음), 게임 시간 배속.
 ## ① 시골 (구간 3): 구간이 바뀔 때마다 (새 바퀴 포함) 주사위 한 번 = 이 확인이 센 구간 바뀜 수, 주사위마다 걸림 = 그때 Trip.leg_boosted (구간 = Trip.boost_leg)
 ## ② 구르는 동안 (town.dice_hides) 불꽃 (truck.boosting)·배수 반짝임 없음, 떨어진 다음 프레임부터 = 지금 구간 boost_lap. 주사위는 캔버스 안
-## ③ 걸린 주사위만 떨어질 때 "오버부스트!" (dice_texts = 보인 걸린 수 = 그동안 boost·boost_leg 알림 수), 떨어진 면 = 걸림 6 / 안 걸림 1~5, 걸림·안 걸림 둘 다 나옴
+## ③ 걸린 게이지만 결과 때 "오버부스트!" (dice_texts = 보인 걸린 수 = 그동안 boost·boost_leg 알림 수), 결과 바늘 = 걸림 빨간 칸까지 (불꽃 색) / 안 걸림 빨간 칸 앞에서 내려감, 둘 다 나옴
 ## ④ 작은 창에서도 굴림 (보이는 트럭)
 ## ⑤ 움직임 줄이기: 구르지 않음 (굴린 프레임에 바로 떨어진 면)
 ## ⑥ 오버부스트 줄이 없으면 (Trip.overboost_chance 0) 주사위 없음
@@ -58,7 +58,8 @@ func _run() -> void:
 	_report("② 구르는 동안 불꽃·배수 반짝임 없음 (%d프레임), 떨어진 뒤 = boost_lap, 캔버스 안" % r["hide_frames"])
 	_check(r["hits"] > 0 and r["misses"] > 0, "걸림 %d 안 걸림 %d (둘 다 있어야)" % [r["hits"], r["misses"]])
 	_check(r["texts"] == r["hits"] and r["boost_events"] == r["hits"], "'오버부스트!' %d개, 알림 %d번 (기대 걸림 %d)" % [r["texts"], r["boost_events"], r["hits"]])
-	_report("③ 걸린 주사위만 떨어질 때 '오버부스트!' (걸림 %d · 안 걸림 %d), 면 6 / 1~5" % [r["hits"], r["misses"]])
+	_check(int(r.get("red", 0)) > 0, "걸린 게이지 바늘이 빨간 칸까지 안 감")   # v11 U101
+	_report("③ 걸린 게이지만 결과 때 '오버부스트!' (걸림 %d · 안 걸림 %d), 바늘 빨간 칸 / 내려감" % [r["hits"], r["misses"]])
 	await Walk.to_small(self, m)
 	r = await _drive(1, 2.0 * LAP_REAL)
 	_check(r["shown"] >= 1, "작은 창 보인 주사위 %d" % r["shown"])
@@ -140,10 +141,13 @@ func _drive(min_laps: int, limit: float, instant := false) -> Dictionary:
 			out["hits" if dr[1] else "misses"] += 1
 			if dr[1] != Trip.leg_boosted(s, 0, dr[2]) or dr[2] != leg:
 				bad.append("주사위 %s ≠ 구간 %d 걸림 %s" % [dr, leg, Trip.leg_boosted(s, 0, leg)])
-		if town._dice_landed and town._dice.visible and town._dice_which == 0:
+		if town._dice_landed and town._dice.visible and town._dice_which == 0:   # v11 U101 결과: 걸림 = 빨간 칸까지 (불꽃 색), 안 걸림 = 빨간 칸 앞에서 내려감
 			var want: bool = town._dice_hit
-			if (town._dice.face == 6) != want or town._dice.hit != want:
-				bad.append("떨어진 면 %d 걸림색 %s (걸림 %s)" % [town._dice.face, town._dice.hit, want])
+			var v: float = town._dice.value
+			if town._dice.hit != want or (want and v < Feel.TURBO_SWEEP - 0.001) or (not want and (v > Feel.TURBO_SWEEP + 0.001 or v >= Feel.TURBO_RED_FROM)):
+				bad.append("결과 바늘 %.2f 걸림색 %s (걸림 %s)" % [v, town._dice.hit, want])
+			if want and v >= Feel.TURBO_RED_FROM:
+				out["red"] = int(out.get("red", 0)) + 1
 		if min_laps > 0 and out["laps"] >= min_laps and (min_laps < 3 or (out["hits"] > 0 and out["misses"] > 0)):
 			break
 	Engine.time_scale = 0.0
