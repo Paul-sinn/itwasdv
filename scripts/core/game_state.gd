@@ -120,8 +120,10 @@ var visit_cooldown: Dictionary = {}  ## 명장·마술사 id → 이 주(Master.
 var visit_cards: Array = []       ## 명함이 있는 NPC id (얻은 순서, 안 사라짐)
 var visitor_today: String = ""    ## 오늘 와 있는 NPC id ("master" 포함), 없으면 "". 저장 안 함 (Visitor.tick이 채움)
 var visitor_day: int = -1         ## 방문을 처리한 날짜 번호 (현지, 1970-01-01 = 0). 그날 0~24시 동안 와 있음
-var insurer_event: String = ""    ## visitor_day에 정한 보험사 이벤트 ("partner_discount" / "recovery")
-var insured_day: int = -1         ## 보험사가 온 날 [예]를 누른 날짜 번호
+var repair_day: int = -1          ## v11 C54 보험사 수리 스위치를 켠 날짜 번호 (visitor_day와 같으면 그날 켜짐, Enhance.repair_on). -1 = 꺼짐
+## shortcut: v11 C54에서 옛 보험을 지웠지만 화면 check·녹화 스크립트가 아직 쓰고 있어서 남김 (계산은 안 읽음, 저장 안 함). U97이 지우면 같이 지움
+var insurer_event: String = ""
+var insured_day: int = -1
 
 # --- 물류센터 (depot.gd) ---
 var warehouse_level: int = 1

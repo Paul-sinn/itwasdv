@@ -16,7 +16,8 @@
 ##            (형식 9~13의 master_day, master_next_day, master_week, master_bonus_week, master_next_bonus, master_notice_week,
 ##             master_visit_week는 형식 14에서 지움: 읽을 때 버림)
 ##   (형식 10) company_stage, today_day, today_sales, today_staff, today_tax, rank_first_done
-##   (형식 11) premium_spares, use_premium, visitor_day, insurer_event, insured_day
+##   (형식 11) premium_spares, use_premium, visitor_day (insurer_event·insured_day는 v11 C54 형식 36부터 안 읽음: 옛 보험 "오늘 가입됨"은 버림)
+##   (형식 36) repair_day (v11 C54 보험사 수리 스위치를 켠 날)
 ##            (visitor_today는 저장 안 함: Visitor.tick이 채움. 형식 11~13의 visitor_next는 형식 14에서 지움: 읽을 때 버림)
 ##   (형식 12) trucks[].route, trucks[].lap_route (""/"long"), long_laps, long_unlocked, contracts [ 시간당 금액 ], contract_carry, today_contract
 ##   (형식 13) depot_upgrades { 업그레이드 id: 레벨 }, wraps [ 랩핑 id ], trucks[].wrap, stats { 통계 칸: 숫자 },
@@ -111,7 +112,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 35  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 36  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -131,6 +132,7 @@ const FORMAT_VERSION := 35  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 30: 내 회사 로고 logo (v11 C31) / 31: 순위 보상 rank_best (v11 C35)
                             ## 32: 트럭 top_star (엔진 구간 보너스, v11 C38) / 33: 트럭 boost_legs (오버부스트 구간마다, v11 C49)
                             ## 34: 장거리 의뢰 셔플 백 long_bag·long_last·long_offer_hours·long_hours (v11 C50)
+                            ## 36: 옛 보험 insurer_event·insured_day 지움, 보험사 수리 스위치 repair_day (v11 C54)
                             ## 35: 세팅 옵션 연속 배송 chain → 묶음 배송 bundle, 연쇄 배송 chain_again → 연쇄 묶음 bundle_chain (v11 C51, 옛 이름 줄은 RENAMED_OPTIONS로 바꿔 읽음)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
 
@@ -148,7 +150,7 @@ const MASTER_FIELDS := ["master_unlocked", "master_bonus"]
 ## 형식 10에 더한 회사 칸 (GameState 변수 이름 그대로). 읽기는 _v10_from
 const COMPANY_FIELDS := ["company_stage", "today_day", "today_sales", "today_staff", "today_tax", "rank_first_done", "chapter_week"]
 ## 형식 11에 더한 칸 중 남은 것 (GameState 변수 이름 그대로). 읽기는 _v11_from
-const VISITOR_FIELDS := ["premium_spares", "use_premium", "visitor_day", "insurer_event", "insured_day"]
+const VISITOR_FIELDS := ["premium_spares", "use_premium", "visitor_day", "repair_day"]
 ## 형식 16 주유소 칸 (GameState 변수 이름 그대로, 정수). 읽기는 _v16_from
 const FUEL_FIELDS := ["fuel_due", "fuel_debt", "fuel_laps"]
 ## 형식 17 미니게임 칸 (GameState 변수 이름 그대로, 숫자). 읽기는 _v17_from
@@ -660,18 +662,16 @@ static func _v17_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	return ""
 
 
-## 형식 11 칸 (고급 스페어·방문 날·보험) → s. 없는 칸은 GameState 처음 값. 틀린 모양이면 그 이유 (없으면 "")
+## 형식 11 칸 (고급 스페어·방문 날) + 형식 36 수리 스위치 날 → s. 없는 칸은 GameState 처음 값. 틀린 모양이면 그 이유 (없으면 "")
 static func _v11_from(d: Dictionary, s: GameState) -> String:
 	for key in VISITOR_FIELDS:
 		var v = d.get(key, s.get(key))
 		var want := typeof(s.get(key))
-		var ok := (want == TYPE_BOOL and typeof(v) == TYPE_BOOL) or (want == TYPE_STRING and typeof(v) == TYPE_STRING) 				or (want == TYPE_INT and _is_finite_number(v))
+		var ok := (want == TYPE_BOOL and typeof(v) == TYPE_BOOL) or (want == TYPE_INT and _is_finite_number(v))
 		if not ok:
 			return "%s 모양이 틀림: %s" % [key, v]
 		if want == TYPE_INT:
 			v = clampi(floori(v), 0, MAX_WHOLE) if key == "premium_spares" else floori(v)
-		elif want == TYPE_STRING and not Visitor.INSURER_EVENTS.has(v):
-			v = ""
 		s.set(key, v)
 	return ""
 

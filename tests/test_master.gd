@@ -164,12 +164,10 @@ func test_bonuses() -> void:
 	check_eq(Economy.tries(on, b, 0), 1, "지금 돈이면 1번 (할인된 값)")
 	Enhance.try_enhance(on, b, 0, _rng(11))
 	check_eq(on.money, 0, "할인된 값만큼 빠짐")
-	# 명장과 보험사 제휴 할인은 같은 날 못 옴 (오늘 와 있는 NPC는 하나): 보험사 날이면 제휴 할인만
+	# 명장과 보험사는 같은 날 못 옴 (오늘 와 있는 NPC는 하나): 보험사 날이면 명장 할인 없음 (v11 C54 제휴 할인도 지움 → 원래 값)
 	var ins := _visiting(20, now)
 	ins.visitor_today = "insurer"
-	ins.insured_day = ins.visitor_day
-	ins.insurer_event = "partner_discount"
-	check_eq([Visitor.master_bonuses_on(ins, b), Economy.enhance_cost(b, 20, ins)], [[], 109500000], "보험사 날: 명장 보너스 없음, 제휴 할인 2.19억 × 0.5")
+	check_eq([Visitor.master_bonuses_on(ins, b), Economy.enhance_cost(b, 20, ins)], [[], 219000000], "보험사 날: 명장 보너스 없음, 강화비 2.19억 그대로")
 	# success_mult: 성공 × 1.2, 성공 + 퍼짐이 1을 넘으면 성공을 자름, 10만 번 평균
 	var sm := _visiting(20, now)
 	check_near(Enhance.chances_for(b, sm, 0)["success"], 0.216, 1e-12, "+20 성공 18% × 1.2 (v11 C5)")

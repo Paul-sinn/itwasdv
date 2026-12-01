@@ -158,9 +158,12 @@ var master_bonus_ids: Array[String] = []   ## json 순서 (v11 C32: 명장 날 �
 var visitor_cooldown_weeks: PackedInt64Array   ## [최소, 최대]: 명장·마술사가 뽑히면 그 주 + 이 사이(고르게)째 주까지 다시 안 뽑힘
 var visitor_weights: Dictionary = {}    ## NPC id → 그 주에 뽑힐 무게 (v9b: 쿨타임이 아닌 NPC 중 무게 비율로. 명장·마술사 3, 보험사·부품상 1)
 var visitor_card_per_day: float         ## 놓친(no_show) 주에 켜 둔 24시간마다 그 NPC 명함이 나올 확률 (v9b: 켜 둔 t초 → 1 − (1 − 이것)^(t ÷ 86400))
-var insure_fee_mult: float              ## 보험료 = 그 회 강화 비용(할인 전) × 그 단계 퍼짐 확률(표 값) × 이것
-var partner_discount: float             ## 보험사 "제휴 할인" 날 가입하면 강화 비용 × (1 − 이것)
-var recovery_star: int                  ## 보험사 "복구 보험" 날 가입 안 하고 퍼지면 이 단계로 (broken_drop_to 대신)
+var repair_mult: float                  ## v11 C54 보험사 수리비 = min(그 단계 기본 강화 비용 × 이것, 다시 올라오는 평균 값 × repair_cap_share) (Economy.repair_cost)
+var repair_cap_share: float             ## v11 C54 위 식의 상한 몫 (다시 올라오는 평균 값 Economy.climb_back_cost에 곱함)
+## shortcut: v11 C54에서 옛 보험(보험료·제휴 할인·복구 보험)을 지웠지만 화면(engine_tab·npc_dialog)이 아직 읽어서 0으로 남김. U97이 화면에서 지우면 같이 지움
+var insure_fee_mult: float = 0.0
+var partner_discount: float = 0.0
+var recovery_star: int = 0
 var magician_up_mult: float             ## 마술사 날 세팅 등급업 확률 × 이것 (최대 1)
 var dealer_premium_spares: int          ## 중고 부품상이 주는 고급 스페어 수
 var premium_drop_to: int                ## 고급 스페어를 쓰고 퍼지면 이 단계로
@@ -398,9 +401,8 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	for id in VISITOR_IDS:
 		b.visitor_weights[id] = float(visitors["weights"][id])
 	b.visitor_card_per_day = float(visitors["card_per_day"])
-	b.insure_fee_mult = float(visitors["insurer"]["fee_mult"])
-	b.partner_discount = float(visitors["insurer"]["events"]["partner_discount"])
-	b.recovery_star = int(visitors["insurer"]["events"]["recovery_star"])
+	b.repair_mult = float(visitors["insurer"]["repair_mult"])
+	b.repair_cap_share = float(visitors["insurer"]["repair_cap_share"])
 	b.magician_up_mult = float(visitors["magician"]["up_mult"])
 	b.dealer_premium_spares = int(visitors["dealer"]["premium_spares"])
 	b.premium_drop_to = int(visitors["dealer"]["premium_drop_to"])
@@ -892,13 +894,8 @@ static func _validate_visitors(v: Dictionary, max_star: int, errs: PackedStringA
 			errs.append("visitors.%s 가 없거나 { } 묶음이 아님" % k)
 			return
 	var ins: Dictionary = v["insurer"]
-	_check_number(ins, "visitors.insurer", "fee_mult", errs, "0 이상이어야 함", func(x): return x >= 0.0)
-	if typeof(ins.get("events")) != TYPE_DICTIONARY:
-		errs.append("visitors.insurer.events 가 없거나 { } 묶음이 아님")
-	else:
-		var ev: Dictionary = ins["events"]
-		_check_number(ev, "visitors.insurer.events", "partner_discount", errs, "0 이상 1 미만이어야 함", func(x): return x >= 0.0 and x < 1.0)
-		_check_number(ev, "visitors.insurer.events", "recovery_star", errs, "0~%d 정수여야 함" % (max_star - 1), star)
+	_check_number(ins, "visitors.insurer", "repair_mult", errs, "0 이상이어야 함", func(x): return x >= 0.0)
+	_check_number(ins, "visitors.insurer", "repair_cap_share", errs, "0 이상이어야 함", func(x): return x >= 0.0)
 	_check_number(v["magician"], "visitors.magician", "up_mult", errs, "1 이상이어야 함", func(x): return x >= 1.0)
 	_check_number(v["dealer"], "visitors.dealer", "premium_spares", errs, "0 이상의 정수여야 함", func(x): return x >= 0.0 and x == floorf(x))
 	_check_number(v["dealer"], "visitors.dealer", "premium_drop_to", errs, "0~%d 정수여야 함" % (max_star - 1), star)

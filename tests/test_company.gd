@@ -498,18 +498,24 @@ func test_helper_enhance_setting_insure_kinds() -> void:
 		Setting.choose(s, 1, part, true)
 		check(not s.truck(1).part(part)["lines"].is_empty(), "2호차 %s 줄이 없음" % part)
 	check(not s.truck(0).settings.has("tire"), "2호차 세팅이 내 트럭에 들어감")
-	# 보험: +20 2호차, 스페어 없이 (보험사가 온 날 가입)
+	# v11 C54 보험사 수리: +20 2호차, 스위치를 켜도 스페어는 필요. 퍼지면 수리비를 내고 +20 그대로 (2호차도)
 	s.truck(1).star = 20
 	s.spares = 0
-	check_eq(Enhance.block_reason(s, b, 1), Enhance.Block.NO_SPARE, "보험 없이: 스페어 필요")
+	check_eq(Enhance.block_reason(s, b, 1), Enhance.Block.NO_SPARE, "스페어 필요")
 	s.visitor_today = "insurer"   # 보험사가 온 날 (Visitor.tick이 채우는 칸)
 	s.visitor_day = 20408
-	s.insured_day = 20408
-	check_eq(Enhance.block_reason(s, b, 1), Enhance.Block.NONE, "보험이면 누를 수 있음")
-	var m0 := s.money
-	var out := Enhance.try_enhance(s, b, 1, rng)
-	check(out["result"] != Enhance.Result.DESTROY and out["result"] != Enhance.Result.BLOCKED, "보험인데 퍼지거나 막힘: %s" % [out])
-	check_eq(m0 - s.money, Economy.enhance_cost(b, 20, s) + Economy.insure_fee(b, 20, s), "강화 비용 + 보험료")
+	check(Enhance.set_repair_on(s, true), "보험사 날 수리 스위치 켬")
+	s.spares = 1
+	var fixed := 0
+	for k in 400:
+		s.truck(1).star = 20
+		var m0 := s.money
+		var out := Enhance.try_enhance(s, b, 1, rng)
+		check(out["result"] != Enhance.Result.DESTROY and out["result"] != Enhance.Result.BLOCKED, "수리 켜짐인데 퍼지거나 막힘: %s" % [out])
+		if out["insured"]:
+			fixed += 1
+			check_eq([s.truck(1).star, m0 - s.money, s.spares], [20, Economy.enhance_cost(b, 20, s, s.truck(1)) + Economy.repair_cost(b, 20), 1], "2호차 수리: 강화비 + 수리비")
+	check(fixed > 0, "400번에 수리가 한 번도 없음")
 	# 대형·VIP: +18 2호차
 	s.truck(1).star = 18
 	var kinds := {}
