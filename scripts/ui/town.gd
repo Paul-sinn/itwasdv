@@ -544,7 +544,7 @@ var _mult := 1.0          ## 보이는 트럭의 진짜 배수 (글자용)
 var _boosting := false    ## 보이는 트럭이 오버부스트 바퀴 (배수 글자 반짝임)
 var _bubble: Label        ## 휴게소 말풍선 "잠깐 쉬어갈게요" (돌발 졸음운전으로 서 있는 동안). v11 U8 옆 화면: 오래 서는 까닭 (짐 싣는 중·펑크·졸음)
 var hold_bar: ProgressBar ## v11 U8 옆 화면: 그 말풍선 아래 진행 막대 (짐 싣기 = 지난번 싣기 초, 돌발 = lap_delay. 아직 모르면 흐르는 막대)
-var _load_total := 0.0    ## U8: 지난번 짐 싣기 초 (바퀴 시계로 잼. 0 = 아직 못 잼)
+var load_secs := 0.0      ## v11 U109 보는 트럭 이번 짐 싣기 초 (main이 싣는 동안 매 프레임, 0 = 모름 → 흐르는 막대). 전엔 지난번 싣기를 재서 켜고 첫 싣기는 늘 흐르는 막대였음
 var _hold_from := 0.0     ## U8: 돌발로 서기 시작한 바퀴 시계
 var _was := ""            ## U8: 지난 set_drive의 하는 일
 var _sign_label: Label    ## v11 U3 사이 구간 초록 표지판 위 다음 마을 이름 (원래 해상도 글자 층, side.sign_board 자리. U4: 큰 운전 화면 2배 이상만)
@@ -692,7 +692,7 @@ func _ready() -> void:
 	hold_bar.max_value = 1.0
 	hold_bar.step = 0.0
 	var bar_bg := StyleBoxFlat.new()
-	bar_bg.bg_color = Feel.COLOR_BUBBLE_BG
+	bar_bg.bg_color = Feel.COLOR_HOLD_BAR_BG   # v11 U109 빈 칸이 보이게 (어두운 칸 + 초록 채움)
 	var bar_fill := StyleBoxFlat.new()
 	bar_fill.bg_color = Feel.COLOR_HOLD_BAR
 	hold_bar.add_theme_stylebox_override("background", bar_bg)
@@ -970,8 +970,6 @@ func set_drive(route: String, mult: float, phase: String, unload_left: float, bo
 ## 트럭 위 말풍선 + 진행 막대 (v11 U8: 옆 화면에서 오래 서는 까닭. 뒤 화면은 예전처럼 졸음 말풍선만).
 ## 짐 싣기 = "짐 싣는 중", 막대 = 바퀴 시계 ÷ 지난번 싣기 초. 돌발 = 펑크·졸음 말풍선, 막대 = 선 뒤 바퀴 시계 ÷ lap_delay
 func _show_hold(phase: String, incident: String, clock: float, delay: float) -> void:
-	if _was == "load" and phase != "load" and clock > 0.0:
-		_load_total = clock   # shortcut: 싣는 초를 싣기가 끝난 프레임의 바퀴 시계로 잼 (켜고 첫 싣기는 흐르는 막대). Trip에 싣는 초 약속 함수가 생기면 그것으로
 	if phase == "incident" and _was != "incident":
 		_hold_from = clock
 	if phase != "load":
@@ -994,7 +992,7 @@ func _show_hold(phase: String, incident: String, clock: float, delay: float) -> 
 				_fuel_text = ""
 		elif clock >= from:
 			key = "DRIVE_LOAD_BUBBLE"
-			fill = (clock - from) / (_load_total - from) if _load_total > from else 2.0
+			fill = (clock - from) / (load_secs - from) if load_secs > from else 2.0
 	elif side and phase == "incident":
 		key = "DRIVE_REST_BUBBLE" if incident == "drowsy" else "DRIVE_FLAT_BUBBLE"
 		fill = (clock - _hold_from) / delay if delay > 0.0 else 2.0

@@ -766,6 +766,7 @@ func _process(delta: float) -> void:
 	town.lap_route = route   # v11 U65 옆 화면 땅 빠르기는 돈 버는 노선 길이 (보는 동네는 그림만: 시골을 봐도 주택가 빠르기)
 	if route != "long":   # U28 보기만: 보는 동네 그림 (장거리 바퀴는 의뢰 지역이 먼저)
 		route = Feel.MAP_VIEW_ROUTES.get(Company.truck_view_map(state, v), route)   # U36 트럭마다 보이는 동네
+	town.load_secs = _load_seconds(v) if Trip.phase(balance, state, v) == "load" else 0.0   # v11 U109 "짐 싣는 중" 막대가 처음 싣기부터 차오르게
 	town.set_drive(route, Trip.speed_mult(balance, state, v), Trip.phase(balance, state, v),
 			Trip.unload_left(balance, state, v), vt.boost_lap and not town.dice_hides(v), incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
 			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_clock, vt.lap_delay,
@@ -1915,6 +1916,8 @@ func _show_guide() -> void:
 	var st := guide_step()
 	if st in ["village", "setting", "ability"] and town.next_line.kind == "ready":   # U41 6·7: "강화 가능!"이면 안내는 강화가 먼저
 		st = "enhance"
+	if st == "parcel" and Trip.phase(balance, state, town.view_truck) == "load":   # v11 U109 싣는 동안은 트럭 위 "짐 싣는 중" 말풍선·막대가 보이게 (안내가 덮었음), 안내는 출발한 뒤
+		st = ""
 	var busy := not is_full() or (view == View.SHOP and panel.intro) or [logo_dialog, ask, popup, map_dialog, box_dialog, ending, persona, odds, helper_dialog, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
 	town.set_force_open(false)   # v11 U53 안내가 판의 "다음 강화" 줄을 가리킬 때 접힌 판을 펼쳤음 (U83 줄 없음)
 	var r := Rect2()
@@ -2077,6 +2080,23 @@ func _on_enhance_pressed() -> void:
 			panel.clear_result()
 	panel.refresh(balance, state)
 	enhancing = false
+
+
+## v11 U109 트럭 i의 이번 바퀴 짐 싣기 초 = Trip.phase가 "load"에서 바뀌는 바퀴 시계 (반으로 나눠 찾기, 1/1000초까지).
+## shortcut: 계산 쪽에 싣는 초 공개 함수가 없어 (Trip._load) 바퀴 시계를 잠깐 바꿔 Trip.phase로 재고 바로 되돌림. Trip.load_seconds 같은 약속이 생기면 그것으로
+func _load_seconds(i: int) -> float:
+	var t := state.truck(i)
+	var keep := t.lap_clock
+	var lo := 0.0
+	var hi := Trip.lap_seconds(balance, state, i)
+	while hi - lo > 0.001:
+		t.lap_clock = (lo + hi) / 2.0
+		if Trip.phase(balance, state, i) == "load":
+			lo = t.lap_clock
+		else:
+			hi = t.lap_clock
+	t.lap_clock = keep
+	return hi
 
 
 ## v11 U107 ⑤ 정비소 [+17까지 한 번에] → Enhance.bulk_safe (C61: 퍼질 수 없는 단계에서 돈이 되는 동안 한 번씩 누른 것과 같이) → 결과 한 줄

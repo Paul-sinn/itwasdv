@@ -303,6 +303,7 @@ var helper := false  ## U36: 2호차
 var helper_hint := false     ## v11 U102 --helperhint
 var tag_rank := false        ## v11 U104 --tagrank
 var auto_roll := false       ## v11 U103 --autoroll
+var fresh := false           ## v11 U109 --fresh: 새 판 그대로 (첫 바퀴 시계 0 = 물류센터에서 첫 싣기부터, 처음 안내도 그대로)
 var helper_driver := false   ## v11 U98 --helperdriver: 보조 트럭 기사 작은 창
 var view_helper := false   ## v11 U81 --view=1: 2호차 (+0, 짐 싣기를 마치고 달리는 중)를 봄 (위쪽 탈것 고르기와 같은 _pick_vehicle)
 var proto := 0       ## U37: 프로토타입 부품 수
@@ -439,6 +440,8 @@ func _initialize() -> void:
 			tag_rank = true
 		elif a == "--autoroll":   # v11 U103
 			auto_roll = true
+		elif a == "--fresh":   # v11 U109
+			fresh = true
 		elif a == "--view=1":   # v11 U81 (--helper와 같이)
 			view_helper = true
 		elif a.begins_with("--proto="):
@@ -539,7 +542,8 @@ func _run() -> void:
 		return
 	# 1번 집까지 구간 한가운데에서 시작 (곧 배달 정차가 들어옴)
 	var start := _first(m, "drive", 0.0)
-	t.lap_clock = (start + _first(m, "stop", start)) / 2.0
+	if not fresh:   # v11 U109 --fresh는 새 판 그대로 (첫 싣기부터)
+		t.lap_clock = (start + _first(m, "stop", start)) / 2.0
 	var side = m.town.side
 	var where := ""
 	if (village > 0 or gap) and side == null:
