@@ -201,7 +201,8 @@ SNAP_DAYS = [1, 3, 7, 14, 30, 60, 90]
 JUDGE_DAY = 30            # v11 C9부터 참고 줄 (판정은 아래 장 판정)
 # v11 C9 장 줄 (이름, 장, 최소, 최대). v11 C14부터 판정은 페르소나 A (PERSONAS "a", JUDGE_PERSONA = 같은 칸) — 하루 JUDGE_HOURS시간 유저는 참고 줄
 # v11 C34 (사용자 2026-11-27 "시골 18h / 주택가 28h / 도시 34h"): A 켜 둔 시간 누적 18 / 46 / 80h. 창업 = 시골 1위 + 창업 값
-CHAPTER_JUDGE = [("창업 (1장 끝 = 시골 1위 뒤)", 1, 16.0, 20.0), ("주택가 1위 (2장 끝)", 2, 43.0, 49.0), ("도시 1위 (3장 끝 = 출시 엔딩)", 3, 76.0, 84.0)]
+# v11 C53 (사용자 2026-11-30): 도시 1위 = 시즌 1 엔딩 60~80h (전 76~84h), 주택가 1위 40~49h [초안] (전 43~49h). 게임 숫자는 그대로
+CHAPTER_JUDGE = [("창업 (1장 끝 = 시골 1위 뒤)", 1, 16.0, 20.0), ("주택가 1위 (2장 끝)", 2, 40.0, 49.0), ("도시 1위 (3장 끝 = 시즌 1 엔딩)", 3, 60.0, 80.0)]
 JUDGE_HOURS = 2.5
 END_SPREAD = (-0.40, 0.30)       # 마지막 장 끝 10% ~ 90%가 중앙값의 이 비율 안
 WAIT_LIMIT_MIN = {2: 120, 3: 60} # 함께 보는 줄: 장 안 "다음 살 것까지" 가장 긴 것 (10분 넘는 것만) 중앙값이 이 분 안
@@ -775,7 +776,7 @@ class Player:
         self.b0, self.bc, self.bl = self.rb["town"], self.rb["city"], self.rb["long"]
         self.chapter_day = 0.0    # v11 C9 지금 장을 시작한 때 (처음 켠 때 = 1장 시골 v11 C34·창업·도시 진출, 0일 0시부터 날 수. Company.rival_sales 기준 주)
         self.found_on = None      # 창업한 켜 둔 시간
-        self.ch_first = {}        # 장 → (처음 1위가 된 켜 둔 시간, 날 수). 마지막 장 = 출시 엔딩
+        self.ch_first = {}        # 장 → (처음 1위가 된 켜 둔 시간, 날 수). 마지막 장 = 시즌 1 엔딩
         self.waits = []           # (켜 둔 시간, 다음 살 것까지 시간, 장): 살펴볼 때마다, 엔딩 전까지 ("살 게 없는 구간")
         self.off_earned = 0.0     # v11 C10 꺼 둔 동안 들어온 내 돈 합 (직원 몫·세금 뗀 뒤)
         self.all_earned = 0.0     # 들어온 돈 합 (켜 둔 + 꺼 둔 + 할 일 보상)
@@ -949,7 +950,7 @@ class Player:
 
     def _chapter_check(self):
         """Company.check_first + [도시 진출] (v11 C9): 지금 장 1위(가장 큰 라이벌 이상)면 그 장 처음 1위를 적고, 다음 장이 있으면
-        바로 넘어감 (가상 유저는 버튼을 바로 누름). 마지막 장 1위 = 출시 엔딩 (rank1_day). 살펴볼 때·켜 둔 구간 끝마다.
+        바로 넘어감 (가상 유저는 버튼을 바로 누름). 마지막 장 1위 = 시즌 1 엔딩 (rank1_day). 살펴볼 때·켜 둔 구간 끝마다.
         v11 C34: 1장 시골 1위는 적기만 (다음 장은 창업 _found)"""
         ch = self.stage + 1
         if ch in self.ch_first and (ch >= len(self.b0.chapters) or self.stage == 0):
@@ -1892,7 +1893,7 @@ class Player:
         return self.H
 
     def finished(self):
-        """True면 그날 끝에서 멈춤 (페르소나 표: 출시 엔딩 뒤는 안 봄)"""
+        """True면 그날 끝에서 멈춤 (페르소나 표: 시즌 1 엔딩 뒤는 안 봄)"""
         return False
 
     def first_look(self, H):
@@ -2422,7 +2423,7 @@ def report_v7a(b, players, save):
         print("    " + " | ".join(cells[i:i + 7]))
     r1 = [math.inf if p.rank1_day is None else p.rank1_day for p in players]   # 못 간 사람은 "아직" (중앙값에 넣음)
     day = lambda x: "못 감" if x == math.inf else f"{x:g}일째 ({x / 7:.1f}주)"
-    print(f"    마지막 장 1위 (출시 엔딩): {SIM_DAYS}일 안에 {sum(1 for x in r1 if x < math.inf) / n * 100:.0f}%, 처음 된 날 (못 간 사람 포함) "
+    print(f"    마지막 장 1위 (시즌 1 엔딩): {SIM_DAYS}일 안에 {sum(1 for x in r1 if x < math.inf) / n * 100:.0f}%, 처음 된 날 (못 간 사람 포함) "
           f"중앙값 {day(pct(r1, 0.5))} [하위 10% {day(pct(r1, 0.9))} ~ 상위 10% {day(pct(r1, 0.1))}]")
     peaks = [max(p.sales_log.values()) if p.sales_log else 0.0 for p in players]
     print(f"    {SIM_DAYS}일 안 가장 높았던 시간당 매출 (창업 안 한 사람은 0): 하위 20% {won(pct(peaks, 0.2))}, 중앙값 {won(pct(peaks, 0.5))}"
@@ -2653,7 +2654,7 @@ def main():
     ap.add_argument("--first3h", action="store_true", help="v8a 첫 3시간(켜 둔 시간) 새로운 것 표만 (1분마다 살펴봄, 최대 300명)")
     ap.add_argument("--persona", default=None, help="v11 C14 페르소나 표만 (쉼표로: a,b,c,d,e 또는 all). 하나씩 돌림 (D는 100명까지)")
     ap.add_argument("--quests20", default=None, help="v11 C20 처음 할 일 표만: 페르소나(쉼표로, 예 a,e)가 각 할 일을 끝내는 켜 둔 분")
-    ap.add_argument("--after-end", action="store_true", help="페르소나를 출시 엔딩 뒤에도 90일까지 (0초 닿는 때)")
+    ap.add_argument("--after-end", action="store_true", help="페르소나를 시즌 1 엔딩 뒤에도 90일까지 (0초 닿는 때)")
     ap.add_argument("--box", choices=["on", "off"], default="on", help="v11 C18 택배 보관함 (off = 보관함·보관함 옵션 없음 비교)")
     ap.add_argument("--long-job", choices=["stay", "always", "on", "off", "smart", "pause"], default="stay",
                     help="v11 C15·C17 페르소나 장거리 의뢰: stay 받는 확률대로 받고 받은 날은 끝날 때까지 켜 둠 (C17 가정, 기본) / "
@@ -2703,7 +2704,8 @@ def main():
         print(f"■ 함께 보는 줄 — 마지막 장 끝 날 중앙값: 열심히 {hard:g}일째 vs 가볍게 {light:g}일째 × {HARD_DAY_RATIO:g} = "
               f"{light * HARD_DAY_RATIO:g}일 → {'맞음' if ok else '못 맞춤'}")
     if a.hours is None and not a.first3h:   # v11 C14 판정 = 페르소나 A (켜 둔 시간 중앙값, 지시서 C14 "판정")
-        print("\n■ 판정 = 페르소나 A (창업 8~12 / 주택가 1위 35~45 / 도시 1위 70~85시간, 날로는 7주 안. 나머지 페르소나는 --persona all)")
+        print("\n■ 판정 = 페르소나 A (켜 둔 시간 중앙값: " + " / ".join(f"{name.split(' (')[0]} {lo:g}~{hi:g}" for name, _, lo, hi in CHAPTER_JUDGE)
+              + "시간. 도시 1위 = 시즌 1 엔딩. 나머지 페르소나는 --persona all)")
         report_persona(b, "a", a.players, a.seed)
 
 
@@ -2754,7 +2756,7 @@ def n_unload(t):
 class PersonaPlayer(Player):
     """Player + 페르소나 하루 (켜 둔 시간·안 켜는 날·살펴보는 때·아는 정도·돈 쓰는 법·미니게임 날). 나머지는 판정 유저 그대로"""
     persona = None
-    after_end = False   # True면 출시 엔딩 뒤에도 SIM_DAYS까지 (0초 닿는 때를 잼)
+    after_end = False   # True면 시즌 1 엔딩 뒤에도 SIM_DAYS까지 (0초 닿는 때를 잼)
     fine = 0.0          # > 0이면 켜 둔 구간을 이 시간 이하로 나눠 셈 (v11 C20 --quests20)
 
     def __init__(self, *a, **k):
