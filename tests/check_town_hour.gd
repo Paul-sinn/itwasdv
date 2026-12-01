@@ -3,6 +3,7 @@
 ##    "+돈" 기록(payouts_shown) 수 = 계산 쪽 배송 이벤트 수, "+돈" 기록(payout_log) 합 = 번 돈 − 팁 = 배송 1건 돈 × 건수
 ## v4: 오버부스트(ECU 프로토타입 3줄)가 걸린 바퀴마다 "오버부스트!" 글자, 1시간 돈이 평균 시간당 수입과 맞나
 ## v6-bal U1 ②: 오버부스트가 걸린 바퀴 내내 트럭 뒤 불꽃 (10초가 아니라), 다음 안 걸린 바퀴에서 꺼짐
+##   (v11 C49·U93: 바퀴 → 구간 (boost_lap = 지금 구간). 주사위가 구르는 동안과 떨어진 바로 다음 한 프레임은 꺼짐으로 안 셈)
 ## v6b: +15부터는 대형·VIP 배송이 섞여 배송 1건 돈이 1875 / 5625 / 9375원으로 갈림 → 1시간 돈이 한 바퀴치 안에 들어올 수 없음.
 ##      그래서 +15 이상 경우는 대형·VIP 몫을 0으로 바꾼 balance로 돌린다 (보통 배송만). 대형·VIP 평균은 계산 쪽 50시간 테스트가 봄
 ## v11 C18: 택배 보관함이 배송마다 같은 rng로 상자를 굴려 오버부스트·팁 굴림 순서가 바뀜 → 보관함을 끈 json
@@ -56,6 +57,8 @@ var _plain_frames := 0        ## 안 걸린 바퀴 동안 프레임 수
 var _plain_lit := 0           ## 그중 불꽃이 있던 프레임 수
 var _boost_ends := 0          ## 걸린 바퀴 → 안 걸린 바퀴로 바뀐 번 수
 var _was_boost := false
+var _hid_before := false        ## v11 U93 지난 프레임 첫머리에 주사위가 구르고 있었나 (main이 불꽃을 정할 때 본 값)
+var _boost_late := 0          ## 주사위가 막 떨어져 불꽃이 다음 프레임에 켜진 프레임 수 (꺼짐으로 안 셈)
 
 
 func _initialize() -> void:
@@ -117,6 +120,8 @@ func _start() -> void:
 	_plain_lit = 0
 	_boost_ends = 0
 	_was_boost = false
+	_hid_before = false
+	_boost_late = 0
 	var town = _main.town
 	_start_counts = { "shown": town.payouts_shown, "log": town.payout_log.size(), "boosts": town.boosts_shown, "parcels": _main.parcels_total, "boost_events": _main.boosts_found,
 			"tips": _main.tips_total, "tip_events": _main.tips_found, "tips_shown": town.tips_shown.size() }
@@ -137,9 +142,15 @@ func _on_frame() -> void:
 	if CASES[_case].get("overboost", false):
 		var on: bool = _main.state.truck(0).boost_lap
 		var lit: bool = truck.flaming()
+		var hides: bool = _main.town.dice_hides(0)
 		if on:
 			_boost_frames += 1
-			_boost_dark += 0 if lit or _main.town.dice_hides(0) else 1   # v11 U93 주사위가 구르는 동안은 결과를 안 보임
+			# v11 U93 주사위가 구르는 동안은 결과를 안 보임. main은 town이 주사위를 떨어뜨리기 전에 불꽃을 정해서,
+			# 떨어진 바로 다음 프레임 하나는 아직 꺼져 있음 (지난 프레임에 구르던 중 = 그때 정한 값) → 꺼짐으로 안 셈
+			if not lit and not hides and _hid_before:
+				_boost_late += 1
+			elif not lit and not hides:
+				_boost_dark += 1
 			_boost_run += Engine.time_scale / 60.0   # --fixed-fps 60: 한 프레임 = 1/60초 × 배속
 			_boost_run_max = maxf(_boost_run_max, _boost_run)
 		else:
@@ -148,6 +159,7 @@ func _on_frame() -> void:
 			_boost_ends += 1 if _was_boost else 0
 			_boost_run = 0.0
 		_was_boost = on
+		_hid_before = hides
 	var every: int = CASES[_case]["switch"]
 	if every > 0 and _case_frames % every == 0:
 		var was_full: bool = _main.is_full()
@@ -198,8 +210,8 @@ func _on_frame() -> void:
 		var boost_events: int = _main.boosts_found - _start_counts["boost_events"]
 		_report(boosts == boost_events and boosts > 0, "%s 오버부스트 (ECU 프로토타입 3줄): '오버부스트!' 글자 %d개 = 이벤트 %d번" % [what, boosts, boost_events])
 		_report(_boost_frames > 0 and _boost_dark == 0 and _boost_run_max > 10.0 and _plain_frames > 0 and _plain_lit == 0 and _boost_ends > 0,
-				"%s: v6-bal U1 ② 오버부스트 걸린 바퀴 내내 불꽃 (%d프레임 중 꺼짐 %d, 가장 길게 이어진 불꽃 게임 %.0f초 > 10초), 안 걸린 바퀴에서는 꺼짐 (%d프레임 중 켜짐 %d, 걸린 바퀴 → 안 걸린 바퀴 %d번)" % [
-				what, _boost_frames, _boost_dark, _boost_run_max, _plain_frames, _plain_lit, _boost_ends])
+				"%s: v6-bal U1 ② 오버부스트 걸린 구간 내내 불꽃 (%d프레임 중 꺼짐 %d (주사위가 막 떨어진 프레임 %d은 뺌), 가장 길게 이어진 불꽃 게임 %.0f초 > 10초), 안 걸린 바퀴에서는 꺼짐 (%d프레임 중 켜짐 %d, 걸린 바퀴 → 안 걸린 바퀴 %d번)" % [
+				what, _boost_frames, _boost_dark, _boost_late, _boost_run_max, _plain_frames, _plain_lit, _boost_ends])
 
 	_main._toggle_fast_time()   # 배속 끄기
 	root.remove_child(_main)    # 바로 빼야 이번 프레임에 옛 트럭이 또 움직이지 않음
