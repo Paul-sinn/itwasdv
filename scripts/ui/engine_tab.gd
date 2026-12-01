@@ -281,7 +281,7 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	_master_line.visible = not master.is_empty()
 	if _master_line.visible:
 		_master_line.text = tr("GARAGE_MASTER_VISIT") + " " + Fmt.master_lines(b.master_bonuses, master, true)
-	_show_spares(b, s, t.star, at_max)
+	_show_spares(b, s, truck, at_max)
 	var pv := Enhance.preview(s, b, truck)   # U12: 배수·수익은 계산 쪽 값 그대로
 	_speed.text = tr("GARAGE_SPEED" if at_max else "GARAGE_SPEED_FROM") % Road.mult_text(pv["mult_now"])   # 운전 화면 배수 글자와 같은 숫자
 	_speed_next.text = tr("DRIVE_SPEED") % Road.mult_text(pv["mult_next"])
@@ -375,10 +375,11 @@ func detail_lines() -> PackedStringArray:
 
 
 ## U33 위 줄 스페어 "필요/가진 수". 가진 수 = 쓸 수 있는 스페어 (보통 + 켜 둔 고급, Enhance.block_reason과 같음).
-##   필요 = 퍼질 수 있는 단계면 1 (v11 C54 수리 스위치를 켜도 스페어는 있어야 누름). 최고 단계는 개수만
-func _show_spares(b: Balance, s: GameState, star: int, at_max: bool) -> void:
+##   필요 = 퍼질 수 있는 단계면 1, 단 보험사 수리 준비됨 (Enhance.repair_ready: 스위치 켬 + 돈)이면 0 (v11 C56: 퍼지면 늘 수리라 스페어 없이 누름). 최고 단계는 개수만
+func _show_spares(b: Balance, s: GameState, truck: int, at_max: bool) -> void:
+	var star := s.truck(truck).star
 	var have := s.usable_spares()
-	var need := 1 if not at_max and Enhance.needs_spare(b, star) else 0
+	var need := 1 if not at_max and Enhance.needs_spare(b, star) and not Enhance.repair_ready(s, b, truck) else 0
 	if at_max:
 		_spares.text = tr("GARAGE_SPARES") % s.spares if s.premium_spares == 0 else tr("GARAGE_SPARES_BOTH") % [s.spares, s.premium_spares]
 	elif not Enhance.needs_spare(b, star):

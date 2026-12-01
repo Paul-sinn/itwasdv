@@ -106,7 +106,7 @@ func _office_trucks(b: Balance) -> void:
 		want.append("%s  +0 · 시간당 %s" % ["내 트럭" if i == 0 else "%d호차" % (i + 1), Fmt.money(int(Trip.hourly_income(b, s, i)))])
 	var shown: Array = lines.map(func(l): return l.text if l.is_visible_in_tree() else "(안 보임)")
 	var lock := "장거리 의뢰는 엔진 +%d부터" % b.routes["long"]["unlock_star"]
-	var buttons: Array = o._pages[o.Page.TRUCKS].find_children("*", "Button", true, false)
+	var buttons: Array = o._pages[o.Page.TRUCKS].find_children("*", "Button", true, false).filter(func(x): return not o.driver_buttons.has(x))   # v11 U98 호차 줄 [기사 Lv.N]은 빼고
 	_report(shown == want and o.long_line.is_visible_in_tree() and o.long_line.text == lock and buttons.size() == 1 and buttons[0] == o.buy_button,
 			"① 사무실 [트럭] 트럭 3대 %s, 노선 스위치 없음 (버튼 = [보조 트럭 사기]만), 장거리 의뢰 줄 '%s'" % [shown, o.long_line.text])
 	await _close(m)
@@ -138,8 +138,11 @@ func _long_money_xp(b: Balance) -> void:
 	var tips0: int = m.tips_total
 	var log0: int = town.payout_log.size()
 	var parcels0: int = m.parcels_total
-	Engine.time_scale = 1.0
-	await _frames(2)
+	Engine.time_scale = 30.0   # 첫 "+금액"이 나올 때까지 빨리 (바퀴 절반 지점에서 다음 정차까지는 바퀴 시작 돌발 굴림에 따라 0초~수십 초)
+	var n := 0
+	while town.payout_log.size() == log0 and n < 3000:
+		await process_frame
+		n += 1
 	Engine.time_scale = 0.0
 	await _frames(2)
 	var entries: Array = town.payout_log.slice(log0)   # v9b: "+금액"은 서는 곳마다 하나 (한 곳 상자 5개 몫) → 경험치는 배송 건수로

@@ -3,7 +3,7 @@
 ## ① 보험사 날만 [강화] 바로 아래 [터지면 보험사 수리] 스위치 (기본 꺼짐) + 줄 "수리비 $N (다시 올리려면 평균 $M)" (Enhance.repair_cost·Economy.climb_back_cost, 흐림),
 ##    진짜 클릭 → 켜짐 (Enhance.repair_on·저장 repair_day, 보험 색 줄) → 다시 클릭 → 꺼짐, +17 이하는 "이 단계는 안 퍼져요 (수리는 +18부터)", 다른 날은 스위치·줄 없음, 판 안·[강화]와 안 겹침
 ## ② 켰는데 돈이 모자람 (강화 비용 + 수리비 − 1) → 빨간 "돈이 모자라 수리 못 함 · 수리비 …", 그대로 누르면 평소 퍼짐 (+15, 스페어 1개 씀, 수리비 안 나감)
-## ③ 켠 채 퍼짐: 창 없이 계기판 "insured" — 바늘이 끝을 넘었다 제자리, 빨간 번쩍 → 파란 방패, 유리 글 "보험이 막았다! −$N" (보험 색) + "그대로 +N",
+## ③ (C56) 켜고 돈이 되면 스페어 0개여도 [강화]가 눌리고 위 줄 "스페어 0/0" (빨강 아님). 켠 채 퍼짐: 창 없이 계기판 "insured" — 바늘이 끝을 넘었다 제자리, 빨간 번쩍 → 파란 방패, 유리 글 "보험이 막았다! −$N" (보험 색) + "그대로 +N",
 ##    단계·스페어 그대로, 빠진 돈 = 강화 비용 + 수리비 N (= 결과 repair), 가게 글 "보험사가 고쳤어요! 수리비 −$N (+N 그대로)"
 ## ④ 끈 채 퍼짐: 고급 스페어면 "premium" 금색 "고급 스페어가 받쳤다 +17", 보통이면 "destroy" 빨강 "엔진 퍼짐… +15" (U70 그대로)
 ## ⑤ 옛 보험 없음: 번역에 옛 가입·보험료·제휴 할인·복구 보험 키 없음, scripts/ui가 옛 함수 (insure_fee·insured_at·is_insured·insurer_event·join_insurance)·옛 숫자를 안 부름,
@@ -223,6 +223,13 @@ func _repaired() -> void:
 	await _click_switch()
 	var cost: int = Economy.enhance_cost(b, STAR, m.state)
 	var fix: int = Enhance.repair_cost(m.state, b, 0)
+	var e = m.panel.engine
+	m.state.spares = 0   # v11 C56: 수리 준비됨이면 +18 이상도 스페어 없이 누름 → 위 줄 "스페어 0/0" (빨강 아님)
+	await _frames(3)
+	var nospare: bool = not e._enhance_button.disabled and e._spares.text == tr("GARAGE_SPARE_NEED") % [0, 0] and e._spares.get_theme_color("font_color") == Feel.COLOR_TEXT
+	var nospare_text: String = e._spares.text
+	m.state.spares = 1
+	await _frames(2)
 	var ok_seed := _seed_raw(Enhance.Result.DESTROY) and Enhance.repair_ready(m.state, b, 0)
 	var spares0: int = m.state.spares
 	var money0: int = m.state.money
@@ -230,6 +237,7 @@ func _repaired() -> void:
 	var shop: String = m.panel._result.text
 	print("    수리: 씨앗 %s, %s, 단계 %d, 스페어 %d → %d, 빠진 돈 %s (비용 %s + 수리비 %s), 가게 글 '%s'" % [ok_seed, r, m.state.truck(0).star, spares0, m.state.spares,
 			Fmt.money(money0 - m.state.money), Fmt.money(cost), Fmt.money(fix), shop])
+	_check(nospare, "스페어 0개·수리 준비됨: [강화] 꺼짐 %s, 위 줄 '%s'" % [e._enhance_button.disabled, nospare_text])
 	_check(ok_seed and r[0] == "insured" and r[1] == "보험이 막았다! −%s" % Fmt.money(fix) and r[2] == tr("DRIVE_HOOK_KEEP") % STAR and r[3] == Feel.COLOR_GAUGE_TEXT["insured"]
 			and r[4].has("danger") and r[4].has("shield") and r[5] > 1.0 and absf(r[6] - Feel.GAUGE_HOLD_AT) < 0.02 and not r[7]
 			and m.state.truck(0).star == STAR and m.state.spares == spares0 and money0 - m.state.money == cost + fix

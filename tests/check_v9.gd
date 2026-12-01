@@ -190,7 +190,7 @@ func _letters(b: Balance) -> void:
 		if not ok:
 			bad.append("%s 봉투 %s 창 %s '%s'" % [id, alert, d.who, effect])
 		got.append("%s: %s" % [d._name.text, effect])
-		_click((d.no_button if d.no_button.is_visible_in_tree() else d.close_button).get_global_rect().get_center())
+		_click(d.close_button.get_global_rect().get_center())   # v11 U97 보험사도 [닫기]만 ([예]·[아니오] 지움)
 		await _frames(2)
 		_click(m.small_button.get_global_rect().get_center())
 		await _frames(2)

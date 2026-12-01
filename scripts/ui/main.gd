@@ -122,6 +122,7 @@ const LogoDialog = preload("res://scripts/ui/logo_dialog.gd")
 const Logos = preload("res://scripts/ui/logos.gd")
 const PersonaDialog = preload("res://scripts/ui/persona_dialog.gd")
 const OddsDialog = preload("res://scripts/ui/odds_dialog.gd")
+const HelperDialog = preload("res://scripts/ui/helper_dialog.gd")
 const AskDialog = preload("res://scripts/ui/ask_dialog.gd")
 const BoxDialog = preload("res://scripts/ui/box_dialog.gd")
 const BoxTab = preload("res://scripts/ui/box_tab.gd")
@@ -222,6 +223,7 @@ var _shop_from: View = View.VILLAGE   ## v11 U42 가게 [뒤로]·Esc로 갈 곳
 var guide_village := false   ## 처음 안내 "마을로 가기"를 했나 (마을 화면을 한 번 보면 true, 설정 파일)
 var persona: PersonaDialog   ## v11 U21 디버그 F7 "페르소나로 시작" 창 (큰 화면 가운데)
 var odds: OddsDialog         ## v11 U22 세팅 [?] 확률 창 (큰 화면 가운데)
+var helper_dialog: HelperDialog   ## v11 U98 보조 트럭 기사 작은 창 (사무실 호차 줄 [기사 Lv.N] → 큰 화면 가운데)
 var ask: AskDialog           ## v11 U25 장거리 의뢰 전화 / 의뢰 실패 경고 창 (큰 화면 가운데, 맨 위). U27 분실물 [돌려주기] [가지기]도
 var box_dialog: BoxDialog    ## v11 U27 택배 보관함 창 (보관함 아이콘 → 큰 화면 가운데)
 var map_dialog: MapDialog    ## v11 U28 지도 창 ([지도] → 큰 화면 가운데)
@@ -478,6 +480,13 @@ func _ready() -> void:
 	add_child(odds)
 	odds.close_pressed.connect(func(): odds.visible = false)
 	panel.setting.odds_pressed.connect(_open_odds)
+	helper_dialog = HelperDialog.new()   # v11 U98
+	helper_dialog.visible = false
+	add_child(helper_dialog)
+	helper_dialog.close_pressed.connect(func(): helper_dialog.visible = false)
+	helper_dialog.add_pressed.connect(_on_helper_ability)
+	helper_dialog.reset_pressed.connect(_on_helper_reset)
+	panel.office.driver_pressed.connect(_open_helper_driver)
 
 	persona = PersonaDialog.new()
 	persona.visible = false
@@ -597,6 +606,7 @@ func _layout() -> void:
 		logo_dialog.visible = false  # U55 작게 하면 닫힘 (안 골랐으면 큰 화면을 다시 열 때 또)
 		persona.visible = false
 		odds.visible = false
+		helper_dialog.visible = false   # U98
 		ask.visible = false          # 작게 하면 닫힘 (전화는 벨이 끝날 때까지 아이콘에 남음, 끄기 경고는 [취소]와 같음)
 		box_dialog.visible = false   # 작게 하면 닫힘 (상자는 보관함에 그대로)
 		map_dialog.visible = false
@@ -802,6 +812,12 @@ func _process(delta: float) -> void:
 		_center(persona)
 	if odds.visible:
 		_center(odds)
+	if helper_dialog.visible:   # U98 트럭이 없어지거나 (F3) 잠기면 닫음
+		if helper_dialog.truck >= state.trucks.size() or not Ability.unlocked(state, helper_dialog.truck):
+			helper_dialog.visible = false
+		else:
+			helper_dialog.refresh(balance, state)
+			_center(helper_dialog)
 	if box_dialog.visible:
 		_center(box_dialog)
 	if map_dialog.visible:
@@ -1037,6 +1053,7 @@ func _tutorial_done() -> bool:
 func _show_events(events: Array) -> void:
 	var cur := {}
 	var achieved := []   # 이번 프레임에 달성한 업적 (마지막에 한 알림으로)
+	var helper_levels := {}   # U98 트럭 → 이번 프레임 마지막 레벨
 	for e: Dictionary in events:
 		match e["type"]:
 			"tier_reached":   # v11 U67 엔진 구간에 처음 닿음 (그 트럭)
@@ -1059,6 +1076,8 @@ func _show_events(events: Array) -> void:
 				cur["points"] = cur.get("points", 0) + e["points"]
 			"max_level":
 				cur["max"] = true
+			"helper_level_up":   # v11 U98 (C56) 보조 기사 레벨업: 조용한 한 줄 (트럭마다 이번 프레임 마지막 레벨)
+				helper_levels[int(e["truck"])] = int(e["level"])
 			"weekly_done":   # 경험치 보상으로 레벨업하면 그 줄이 이 알림에 붙음
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_WEEKLY") % [Fmt.money(e["money"]), Fmt.count(e["xp"])] }
@@ -1122,6 +1141,9 @@ func _show_events(events: Array) -> void:
 				cur = { "head": func(): return tr("NOTICE_CONTRACT") % Fmt.money(e["hourly"]) }
 	_notify(cur)
 	_notify_achievements(achieved)
+	for i: int in helper_levels:
+		var lv: int = helper_levels[i]
+		town.notify(func(): return tr("NOTICE_HELPER_LEVEL") % [tr("TRUCK_TAB_HELPER") % (i + 1), lv])
 
 
 ## 업적 알림 한 개로 묶기 (옛 저장을 읽은 첫 프레임에 한꺼번에 달성해도 알림이 줄줄이 안 뜨게):
@@ -1789,7 +1811,7 @@ func _show_guide() -> void:
 	var st := guide_step()
 	if st in ["village", "setting", "ability"] and town.next_line.kind == "ready":   # U41 6·7: "강화 가능!"이면 안내는 강화가 먼저
 		st = "enhance"
-	var busy := not is_full() or (view == View.SHOP and panel.intro) or [logo_dialog, ask, popup, map_dialog, box_dialog, ending, persona, odds, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
+	var busy := not is_full() or (view == View.SHOP and panel.intro) or [logo_dialog, ask, popup, map_dialog, box_dialog, ending, persona, odds, helper_dialog, minigame, npc_dialog, call_dialog, phone, settings].any(func(w): return w.visible)
 	town.set_force_open(false)   # v11 U53 안내가 판의 "다음 강화" 줄을 가리킬 때 접힌 판을 펼쳤음 (U83 줄 없음)
 	var r := Rect2()
 	var below := false   # U41 줄 아래에 (위의 왼쪽 위 글을 안 가림). v11 U83 줄 없음 → [마을로 가기] 기본 자리
@@ -2154,6 +2176,30 @@ func _on_ability_reset() -> void:
 	panel.refresh(balance, state)
 
 
+## v11 U98 사무실 호차 줄 [기사 Lv.N] → 그 기사 작은 창 (도시 전이면 버튼이 잠겨 안 옴)
+func _open_helper_driver(i: int) -> void:
+	if i < state.trucks.size() and Ability.unlocked(state, i):
+		helper_dialog.open(balance, state, i)
+		_fit(helper_dialog)
+
+
+## U98 작은 창 [+] → 그 기사 Ability.add (포인트 없음·최대·잠김이면 그대로) → 저장
+func _on_helper_ability(id: String) -> void:
+	if Ability.add(balance, state, id, helper_dialog.truck):
+		helper_dialog.show_added(id)
+		_save()
+	helper_dialog.refresh(balance, state)
+	panel.refresh(balance, state)
+
+
+## U98 작은 창 [초기화] 두 번째 누름 → 그 기사만 0 (포인트 돌려받음) → 저장
+func _on_helper_reset() -> void:
+	Ability.reset(state, helper_dialog.truck)
+	_save()
+	helper_dialog.refresh(balance, state)
+	panel.refresh(balance, state)
+
+
 ## 고르다 만 부품이 있으면 튜닝숍을 그 트럭·그 부품 탭으로 열어 둔다 (껐다 켜도 고르는 화면이 다시 뜸)
 func _open_pending_setting() -> void:
 	for i in state.trucks.size():
@@ -2300,7 +2346,7 @@ func _spec_data(i: int) -> Dictionary:
 
 ## 위에 뜨는 창 (자식 순서 거꾸로: Esc가 위에서부터 닫음)
 func _overlays() -> Array:
-	return [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, ending, minigame, npc_dialog, call_dialog, phone, settings, radio, picker.list, spec_panel]
+	return [logo_dialog, ask, popup, map_dialog, box_dialog, persona, odds, helper_dialog, ending, minigame, npc_dialog, call_dialog, phone, settings, radio, picker.list, spec_panel]
 
 
 # ---------------- 클릭 · 치트 키 ----------------

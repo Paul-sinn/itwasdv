@@ -362,6 +362,11 @@ DRIVE_MULT,×%s배,×%s
 DRIVE_SPEED_HUD,속도 ×%s,Speed ×%s
 NPC_OFFICE,사무실 실장,Office manager
 OFFICE_TRUCK_LINE,%s  +%d · 시간당 %s,%s  +%d · %s/h
+HELPER_DRIVER_BUTTON,기사 Lv.%d,Driver Lv.%d
+HELPER_DRIVER_TITLE,%s 기사 Lv.%d,%s driver Lv.%d
+HELPER_DRIVER_TITLE_MAX,%s 기사 Lv.%d (만렙),%s driver Lv.%d (max)
+OFFICE_DRIVER_LOCKED,기사 능력치는 도시에 진출하면 열려요,Driver skills open once you move to the city
+NOTICE_HELPER_LEVEL,%s 기사 Lv.%d,%s driver Lv.%d
 OFFICE_NO_HELPER,아직 보조 트럭이 없어요,No extra trucks yet
 OFFICE_BUY_HELPER,보조 트럭 사기 (%s),Buy an extra truck (%s)
 OFFICE_HELPER_FULL,더 살 수 없어요,You can't buy any more

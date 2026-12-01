@@ -23,6 +23,8 @@
 ##      [계속]이면 main.gd가 advance_box를 엶 → [진출하기]에서 실패 처리)
 ## v11 U61 시골(개인 기사)에도 사무실 (C34 시골 1~11위): [순위] 제목 "시골 순위", 내 줄 "나 (개인 기사)", 잠긴 줄에 주택가도, 1위면 창업 안내.
 ## v11 U62 라이벌 줄마다 넘으면 받을 보너스 " · 넘으면 +$…" (Company.rank_reward > 0일 때만: 이미 오른 순위·json 숫자 전이면 없음)
+## v11 U98 (C56) 보조 트럭 줄 오른쪽 작은 [기사 Lv.N] (+ 찍을 포인트가 남으면 점) → driver_pressed → main.gd가 그 기사 작은 창 (helper_dialog.gd).
+##      도시 전 (Ability.unlocked 거짓)이면 버튼이 잠기고 줄들 아래 한 줄 "기사 능력치는 도시에 진출하면 열려요"
 extends VBoxContainer
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -31,6 +33,8 @@ const Contract = preload("res://scripts/core/contract.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const LongJob = preload("res://scripts/core/long_job.gd")
+const Ability = preload("res://scripts/core/ability.gd")
+const Driver = preload("res://scripts/core/driver.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
@@ -40,6 +44,7 @@ const Town = preload("res://scripts/ui/town.gd")
 signal buy_pressed   ## [보조 트럭 사기]
 signal advance_pressed   ## U20 [도시 진출] → 확인 칸 [진출하기]
 signal advance_blocked   ## U25 장거리 의뢰 중에 [도시 진출] (확인 칸 대신 main.gd 묻는 창)
+signal driver_pressed(i: int)   ## v11 U98 보조 트럭 i 줄 [기사 Lv.N]
 
 enum Page { TRUCKS, RANK, BOOKS }   ## shop.gd 사무실 탭 순서와 같음
 ## 잠긴 순위표 줄 (위가 큰 무대): 번역 키, 그 장 번호 (U20: 지금 장보다 위만 보임)
@@ -54,6 +59,9 @@ var advance_no: Button           ## [취소]
 var _advance_info: Label         ## "세금 3% → 5% · 새 라이벌 8곳 · 보조 트럭 4대까지"
 var buy_button: Button
 var truck_lines: Array[Label] = []   ## 보조 트럭 줄 (2호차부터)
+var driver_buttons: Array[Button] = []   ## v11 U98 보조 트럭 줄 오른쪽 [기사 Lv.N] (truck_lines와 같은 순서)
+var driver_dots: Array[Panel] = []       ## v11 U98 그 버튼 옆 점: 찍을 포인트가 남음 (열렸을 때만)
+var driver_lock: Label                   ## v11 U98 도시 전 "기사 능력치는 도시에 진출하면 열려요"
 var mine_line: Label                 ## 내 트럭 줄 (맨 위)
 var long_line: Label                 ## U25 내 트럭 줄 아래 "장거리 의뢰: …"
 var locked_rows: Array[Label] = []   ## 잠긴 줄 3개
@@ -79,6 +87,7 @@ var _tax_list: VBoxContainer
 var _scale := 1.0
 var _font_sizes := {}     ## 글자 → 배수 곱하기 전 크기
 var _blocks: Array[BoxContainer] = []   ## 확인 칸 (간격을 배수에 맞춤)
+var _dot_style: StyleBoxFlat   ## U98 점 (둥근 바탕, town 레벨 옆 점과 같은 색)
 var _job_blocks := false   ## U25 장거리 의뢰 중 (LongJob.blocks_advance, refresh)
 
 
@@ -118,6 +127,9 @@ func _ready() -> void:
 	trucks.add_child(_truck_list)
 	mine_line = _truck_line()
 	long_line = _label(_truck_list, Feel.PANEL_SMALL_SIZE, Feel.COLOR_LONG)
+	_dot_style = StyleBoxFlat.new()
+	_dot_style.bg_color = Feel.COLOR_POINT_DOT
+	driver_lock = _label(trucks, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)   # U98 보조 트럭 줄들 바로 아래
 	_no_helper = _label(trucks, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
 	buy_button = _button(trucks, "")
 	buy_button.pressed.connect(func(): buy_pressed.emit())
@@ -153,6 +165,7 @@ func _ready() -> void:
 ## 한 번만 넣는 글자 (언어를 바꾸면 main.gd가 다시 부름). 바뀌는 글자는 refresh가 매 프레임
 func retranslate() -> void:
 	_no_helper.text = tr("OFFICE_NO_HELPER")
+	driver_lock.text = tr("OFFICE_DRIVER_LOCKED")
 	advance_button.text = tr("OFFICE_ADVANCE")
 	advance_yes.text = tr("OFFICE_ADVANCE_YES")
 	advance_no.text = tr("OFFICE_ADVANCE_NO")
@@ -178,6 +191,10 @@ func set_ui_scale(s: float) -> void:
 		c.add_theme_font_size_override("font_size", _px(_font_sizes[c]))
 	for icon in rank_logos:   # U55 24칸 그림 정수배
 		icon.custom_minimum_size = Vector2.ONE * Feel.LOGO_ROW_PX * maxi(1, floori(s))
+	var d := maxf(2.0, roundf(Feel.POINT_DOT_SIZE * s))   # U98 점 지름
+	_dot_style.set_corner_radius_all(int(ceilf(d / 2.0)))
+	for dot in driver_dots:
+		dot.custom_minimum_size = Vector2(d, d)
 
 
 ## [트럭·직원] / [순위] / [장부] (shop.gd 탭 줄이 부름)
@@ -204,13 +221,21 @@ func refresh(b: Balance, s: GameState) -> void:
 func _refresh_trucks(b: Balance, s: GameState) -> void:
 	var n := Company.helper_count(s)
 	while truck_lines.size() < n:
-		truck_lines.append(_truck_line())
+		_helper_row()
 	for i in truck_lines.size() + 1:   # 트럭 번호 i (0 = 내 트럭, 보조 트럭 줄 = truck_lines[i − 1], 이름 "(i + 1)호차")
 		var line := mine_line if i == 0 else truck_lines[i - 1]
 		line.visible = i <= n
+		if i > 0:
+			line.get_parent().visible = line.visible   # U98 [줄 | 기사 버튼 | 점]
 		if i <= n:
 			line.text = tr("OFFICE_TRUCK_LINE") % [tr("TRUCK_TAB_MINE") if i == 0 else tr("TRUCK_TAB_HELPER") % (i + 1), s.truck(i).star,
 					Fmt.money(int(Trip.hourly_income(b, s, i)))]
+		if i > 0 and i <= n:   # U98 그 기사 Lv, 도시 전 잠김, 찍을 포인트 점
+			var open := Ability.unlocked(s, i)
+			driver_buttons[i - 1].text = tr("HELPER_DRIVER_BUTTON") % Driver.of(s, i).driver_level
+			driver_buttons[i - 1].disabled = not open
+			driver_dots[i - 1].visible = open and Ability.points_left(s, i) > 0
+	driver_lock.visible = n > 0 and not Ability.unlocked(s, 1)
 	if not LongJob.unlocked(b, s):
 		long_line.text = tr("OFFICE_LONG_LOCKED") % b.routes["long"].get("unlock_star", 0)
 	elif LongJob.active(s):
@@ -232,11 +257,36 @@ func _refresh_trucks(b: Balance, s: GameState) -> void:
 
 
 ## 트럭 줄 하나 (만든 순서 = 트럭 번호)
-func _truck_line() -> Label:
-	var l := _label(_truck_list, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+func _truck_line(parent: Node = null) -> Label:
+	var l := _label(parent if parent != null else _truck_list, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 산 순간 커질 기준점
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	return l
+
+
+## v11 U98 보조 트럭 줄: [트럭 줄 | (빈 칸) | [기사 Lv.N] 점]
+func _helper_row() -> void:
+	var i := truck_lines.size() + 1   # 이 줄의 트럭 번호
+	var row := HBoxContainer.new()
+	_truck_list.add_child(row)
+	truck_lines.append(_truck_line(row))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(gap)
+	var btn := _button(row, "", Feel.PANEL_SMALL_SIZE)
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn.tooltip_text = tr("OFFICE_DRIVER_LOCKED")
+	btn.pressed.connect(func(): driver_pressed.emit(i))
+	driver_buttons.append(btn)
+	var dot := Panel.new()   # 둥근 바탕 = 점 (글꼴에 ● 가 없어도 보이게, town 레벨 옆 점과 같음)
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dot.add_theme_stylebox_override("panel", _dot_style)
+	var d := maxf(2.0, roundf(Feel.POINT_DOT_SIZE * _scale))
+	dot.custom_minimum_size = Vector2(d, d)
+	row.add_child(dot)
+	driver_dots.append(dot)
 
 
 ## U20 [도시 진출]: can_advance일 때만. 확인 칸 글 = 세금 지금 장 → 다음 장 (balance tax_rates), 다음 장 라이벌 수·보조 트럭 수 (balance chapters)

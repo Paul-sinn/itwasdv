@@ -109,6 +109,7 @@ const Save = preload("res://scripts/core/save.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Ability = preload("res://scripts/core/ability.gd")
+const Driver = preload("res://scripts/core/driver.gd")
 const Enhance = preload("res://scripts/core/enhance.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
@@ -173,6 +174,11 @@ const LONGUI_STEPS := [[0.3, "ring"], [1.0, "open"], [4.5, "accept"], [8.5, "giv
 const DICE_BEFORE := 2.0         ## --dice: 구간 경계 이 게임 초 전부터
 const RURAL_STEPS := [[0.3, "weak"], [1.5, "office"], [4.0, "depot"], [6.0, "drive"], [6.5, "max"], [9.5, "close"], [10.0, "long"], [10.5, "weak"], [11.0, "found"], [13.0, "yes"], [14.5, "drive"]]   ## --rural
 const RUNNER_AGAIN := 0.5        ## --runners: 다 지나간 뒤 다음 사람까지 초
+## --helperdriver (v11 U98): 사무실 [트럭·직원] (대리점·2호차 기사 Lv.7, 도시 전 = 잠김) → "city" 도시 진출 + 3호차 → 2호차 [기사 Lv.N] → 작은 창 → [+]·[초기화] 두 번 → [×]
+##   → 3호차 창 → Esc → 2호차 기사 경험치 (조용한 레벨업 알림). 누르기는 진짜 입력 (_tap_held), 준비만 함수로
+const HDRIVER_STEPS := [[2.0, "city"], [3.5, "open", 0], [5.0, "add", "nego"], [5.6, "add", "nego"], [6.2, "add", "unload"], [7.0, "reset"], [7.5, "reset"],
+		[8.5, "close"], [9.0, "open", 1], [10.5, "esc"], [11.0, "xp"]]
+const HDRIVER_LEVELS := 6        ## --helperdriver: 2호차 기사를 Lv.1에서 이만큼 올려 시작 (포인트가 생기게)
 const TUNNEL_SWITCH_AT := 1.0   ## --tunnel_switch: 보는 동네를 주택가로 바꾸는 초
 const TUNNEL_CRUISE := 80.0     ## --tunnel_switch: 땅 칸/초 (흐름 3배쯤)
 const LONGMAP_STEPS := [[2.0, KEY_F8], [12.0, KEY_F8], [22.0, KEY_F8], [32.0, KEY_F8], [42.0, KEY_F9]]   ## --longmaps: [초, 디버그 키]
@@ -280,6 +286,7 @@ var persona := false ## U21: F7 페르소나로 시작 창
 var box := false     ## U27: 택배 보관함 창·여는 연출
 var map := false     ## U28: 지도 창 → 시골 다시 가 보기
 var helper := false  ## U36: 2호차
+var helper_driver := false   ## v11 U98 --helperdriver: 보조 트럭 기사 작은 창
 var view_helper := false   ## v11 U81 --view=1: 2호차 (+0, 짐 싣기를 마치고 달리는 중)를 봄 (위쪽 탈것 고르기와 같은 _pick_vehicle)
 var proto := 0       ## U37: 프로토타입 부품 수
 var aura := false    ## v11 U46: 구간마다 트럭 겉모습
@@ -404,6 +411,8 @@ func _initialize() -> void:
 			map = true
 		elif a == "--helper":
 			helper = true
+		elif a == "--helperdriver":   # v11 U98
+			helper_driver = true
 		elif a == "--view=1":   # v11 U81 (--helper와 같이)
 			view_helper = true
 		elif a.begins_with("--proto="):
@@ -648,6 +657,17 @@ func _run() -> void:
 			where += " (2호차 +0을 봄)"
 	if tuning or tuning68:
 		where += _tuning_setup(m)
+	if helper_driver:   # v11 U98 대리점 + 2호차 (기사 Lv.1 + HDRIVER_LEVELS), 아직 도시 전 → 사무실 [트럭·직원]을 연 채 시작
+		s.money = maxi(s.money, 1000000000000)
+		s.company_stage = GameState.AGENCY
+		Company.buy_helper(b, s)
+		var xp := 0
+		for lv in range(1, 1 + HDRIVER_LEVELS):
+			xp += Driver.xp_need(b, lv)
+		Driver.add_xp(s, b, xp, 1)
+		s.money = 123456789
+		_open_tab(m, "office", "trucks")
+		where += ", 사무실 [트럭·직원] 2호차 기사 Lv.%d (도시 전 잠김) → %.1f초 도시 진출" % [s.truck(1).driver_level, HDRIVER_STEPS[0][0]]
 	if talk != "":
 		m.open_building(talk)
 		if m.panel._open_tween != null and m.panel._open_tween.is_valid():
@@ -726,8 +746,8 @@ func _run() -> void:
 		where += ", 정비소 [강화] 성공 → %s" % ("[뒤로] 운전 화면" if mode == "big" else "[작게] 작은 창")
 	# 녹화 중엔 마우스·키·알림 영역 아이콘을 안 받음. 작은 창은 오른쪽 아래에 늘 위라, 그 밑 터미널 등을 누르면
 	# 게임 규칙대로 "작은 창 짧게 누름 = 큰 화면"이 됨 (2026-11-19 첫 rec_small: 프레임 10부터 큰 화면)
-	m.set_process_unhandled_input(guide or persona or vehicle or spec or longmaps)   # 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에, U63 --vehicle은 숫자·화살표 키에, U88 --longmaps는 F8·F9에 씀)
-	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook and not vehicle and not spec and not tuning68 and not longmaps   # 버튼·아이콘 (진짜 클릭·키를 넣는 녹화는 켜 둠. 이 값은 키도 막음)
+	m.set_process_unhandled_input(guide or persona or vehicle or spec or longmaps or helper_driver)   # U98 --helperdriver는 Esc에, 작은 창 누르기·끌기·오른쪽 클릭 메뉴·Esc·치트 키 (--guide는 마을 건물 클릭·잡담 넘기기에, U63 --vehicle은 숫자·화살표 키에, U88 --longmaps는 F8·F9에 씀)
+	root.gui_disable_input = minigame == "" and not ending and not guide and not tuning and not persona and not box and not map and not hook and not vehicle and not spec and not tuning68 and not longmaps and not helper_driver   # 버튼·아이콘 (진짜 클릭·키를 넣는 녹화는 켜 둠. 이 값은 키도 막음)
 	if m.screen.tray != null:              # 알림 영역 아이콘 클릭·메뉴 (큰 화면·설정)
 		m.screen.tray.queue_free()
 		m.screen.tray = null
@@ -798,6 +818,8 @@ func _run() -> void:
 		_tunnel_switch_show(m)
 	if runners:
 		_runners_show(m)
+	if helper_driver:
+		_helper_driver_show(m)
 	if persona:
 		_persona_show(m)
 	if box:
@@ -1284,6 +1306,36 @@ func _shop_now(m: Node, id: String, tab: String) -> void:
 	if m.panel._open_tween != null and m.panel._open_tween.is_valid():
 		m.panel._open_tween.custom_step(1.0)
 	m.panel.show_tab(tab)
+
+
+## --helperdriver: HDRIVER_STEPS (v11 U98)
+func _helper_driver_show(m: Node) -> void:
+	var s = m.state
+	var b = m.balance
+	var o = m.panel.office
+	var d = m.helper_dialog
+	for st: Array in HDRIVER_STEPS:
+		await _until(st[0])
+		match st[1]:
+			"city":   # 준비: 도시 진출 (보조 기사 능력치가 열림) + 3호차
+				s.company_stage = GameState.CITY
+				s.money = maxi(s.money, 1000000000000)
+				Company.buy_helper(b, s)
+				s.money = 123456789
+			"open": await _tap_held(o.driver_buttons[st[2]].get_global_rect().get_center())
+			"add": await _tap_held(d.add_buttons[st[2]].get_global_rect().get_center())
+			"reset": await _tap_held(d.reset_button.get_global_rect().get_center())
+			"close": await _tap_held(d.close_button.get_global_rect().get_center())
+			"esc":
+				for pressed in [true, false]:
+					var e := InputEventKey.new()
+					e.keycode = KEY_ESCAPE
+					e.pressed = pressed
+					root.push_input(e)
+			"xp": Driver.add_xp(s, b, Driver.xp_need(b, s.truck(1).driver_level) - int(s.truck(1).driver_xp), 1)
+		await process_frame
+		print("%s (%.1f초쯤, 프레임 %d쯤): 버튼 %s, 창 %s '%s' %s, 떠 있는 창 %s" % [st[1], _now_s(), floori(_now_s() / every), o.driver_buttons.map(func(x): return [x.text, x.disabled]),
+				d.visible, d.title.text, d._points.text, m._overlays().filter(func(w): return w.visible).map(func(w): return w.get_class() + ":" + String(w.get_script().resource_path.get_file() if w.get_script() else ""))])
 
 
 ## --longui: LONGUI_STEPS (U94, 함수·신호로)
