@@ -54,7 +54,7 @@
 ##      누르면 묻는 창(ask_dialog.gd) "장거리 의뢰가 들어왔어요…" [받기] = LongJob.accept / [거절] = decline (→ 저장).
 ##      의뢰 중: 운전 화면 왼쪽 위 "장거리 의뢰 1:02:05 남음 · 보너스 +N원", 끄기 붙잡음 (screen.hold_quit) →
 ##      창 닫기·메뉴 [끝내기]·사무실 [도시 진출]이면 "의뢰가 실패합니다…" [계속] [취소].
-##      끄기 [계속] = LongJob.fail("quit") → 저장 → 끔, [도시 진출] [계속] = 확인 칸 → [진출하기]에서 LongJob.fail("leave") → Company.advance.
+##      끄기 [계속] = 저장 → 끔 (v11 U100·C59: 의뢰는 멈춘 채 저장, 1시간 안에 다시 켜면 이어 감 → 알림 long_resumed "장거리 의뢰를 이어 갑니다"), [도시 진출] [계속] = 확인 칸 → [진출하기]에서 LongJob.fail("leave") → Company.advance.
 ##      사무실 노선 스위치(Trip.set_route)는 지움
 ## v11 U27 택배 보관함 (Box): 운전 화면·마을 보관함 아이콘 (상자 수 + 황금·파랑 색 점, 늘면 커졌다 돌아옴) → 보관함 창 (box_dialog.gd) = 물류센터 [보관함] 탭과 같은 칸 (box_tab.gd):
 ##      상자 그림 → Box.open → 흔들림·뚜껑·내용 줄, [한 번에 다 열기] = Box.open_all, [자동 열기] = Box.set_auto_open (→ 저장).
@@ -162,6 +162,10 @@ const GUIDE_STEPS := { "parcel": "parcels", "village": "", "enhance": "star", "s
 
 ## 저장 파일 위치. 확인 스크립트는 진짜 저장을 건드리지 않게 add_child 전에 바꾼다.
 var save_path := Save.DEFAULT_PATH
+## v11 U106 디버그 기록 (출시 때 디버그 줄과 같이 없앰): { "keys": { "F1": 누른 수, … }, "rank1": { "장 번호": { seconds_on, f1, date } } }.
+## shortcut: 계산 쪽 Save가 stats는 Stats.COUNTERS 숫자 칸만 읽어서 저장 옆 파일 <저장 이름>_debug.json에 따로 둠, save.json에 넣으려면 계산 쪽 칸 추가
+var debug_log := {}
+const DEBUG_KEYS := [KEY_F1, KEY_F2, KEY_F4, KEY_F5, KEY_F6, KEY_F8, KEY_F9]   ## 돈·시간·진행을 건너뛰는 디버그 키 (F3 처음부터·F7 페르소나는 안 셈)
 ## 게임 숫자 파일 위치 (확인 스크립트가 시험용 json을 쓸 때 add_child 전에 바꿈. 진짜 게임은 data/balance.json)
 var balance_path := Balance.DEFAULT_PATH
 ## 현지 시각을 바꿔 넣기 (확인 스크립트용. 0 이상이면 now_local()이 이 값). 켤 때부터 쓰려면 add_child 전에
@@ -198,6 +202,7 @@ var back_button: Button      ## 마을·가게 [뒤로] (가게 → 마을 → �
 var route_button: Button     ## v11 U17 큰 운전 화면 [지름길 찾기] (급송을 받은 뒤 한 번, [마을로 가기] 왼쪽)
 var settings: SettingsPanel  ## [설정]을 누르면 가운데 뜨는 설정 창
 var phone: PhoneDialog       ## v10c U2 전화번호부 창 (전화 아이콘 → 큰 화면 가운데. 예전 튜닝숍 [방문] 칸)
+var helper_ready := -1       ## v11 U102 보조 트럭을 살 수 있나 (지난 프레임, -1 = 아직 모름: 켤 때 이미 살 수 있으면 알림 안 함)
 var phone_alert := false     ## 새 명함을 아직 전화번호부에서 안 봄 (전화 아이콘 "!". 저장 안 함)
 var call_dialog: CallDialog  ## 주간 예고 전화: 요일 고르는 창 (큰 화면 가운데, 전화번호부 창 위)
 var npc_dialog: NpcDialog    ## NPC 대화 창 (편지봉투를 누르면 큰 화면 가운데)
@@ -759,6 +764,7 @@ func _process(delta: float) -> void:
 	town.set_load_buff(buff["laps"], buff["bonus"])
 	_check_unlocks()
 	town.set_point_dot(Ability.points_left(state) > 0 and unlocks["dot"])   # U41 안내가 능력치 단계에 온 뒤부터
+	_helper_hint()
 	var long_ring: bool = LongJob.ringing(state) and not Rush.is_ringing(state)   # U25 의뢰 벨 (급송 벨이 먼저)
 	town.set_rush(Rush.is_ringing(state) or long_ring, LongJob.ring_left(state, balance) / balance.long_ring_seconds if long_ring
 			else state.rush_ring / balance.rush_ring_seconds, Rush.parcels_left(state))
@@ -929,6 +935,7 @@ static func merge_stops(events: Array) -> Array:
 ## 알려줄 일(백업에서 살림 / 옛 형식 파일을 남김 / 깨져서 새로 시작)이 있으면 그 글자를 돌려준다.
 func _load_save() -> String:
 	var r := Save.read_file(save_path, balance)
+	_load_debug(r["status"] == Save.Status.OK)   # v11 U106 새 판이면 0부터
 	var broken_name := save_path.get_file() + ".broken"
 	match r["status"]:
 		Save.Status.OK:
@@ -1098,6 +1105,7 @@ func _show_events(events: Array) -> void:
 			"rank_first", "chapter_first":   # 지금 장에서 처음 1위 (계산 쪽이 장마다 한 번). U61 1장 = 시골 1위·U20 2장 = 주택가 1위 작은 축하, 3장 = 엔딩 창 (작은 창이면 큰 화면을 열 때).
 				# 옛 이름 rank_first (C9 ① 전)도 같이: 장 번호가 없으면 지금 장. 같은 장이 두 번 오면 한 번만
 				var k := clampi(e.get("chapter", Company.chapter(state)), 1, 3)
+				_note_rank1(k)   # v11 U106
 				if ending_pending != k:
 					_notify(cur)
 					cur = { "head": func(): return tr("NOTICE_CHAPTER_FIRST_%d" % k) }
@@ -1108,6 +1116,9 @@ func _show_events(events: Array) -> void:
 			"long_call":   # U25 장거리 의뢰 전화가 옴 (벨은 전화 아이콘 막대)
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LONG_CALL") }
+			"long_resumed":   # v11 U100 (C59) 유예 안에 다시 켜서 멈춘 의뢰를 이어 감
+				_notify(cur)
+				cur = { "head": func(): return tr("NOTICE_LONG_RESUMED") }
 			"long_call_missed":
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_LONG_MISSED") }
@@ -1197,6 +1208,43 @@ func _save() -> void:
 	var err := Save.write_file(save_path, state, int(Time.get_unix_time_from_system()))
 	if err != OK:
 		push_warning("저장 실패 (오류 %d): %s" % [err, save_path])
+	_save_debug()
+
+
+## v11 U106 디버그 기록 파일 (저장 옆). 새 판 (저장이 없음·깨짐)이면 지우고 0부터
+func _debug_path() -> String:
+	return save_path.get_basename() + "_debug.json"
+
+
+func _load_debug(keep: bool) -> void:
+	debug_log = {}
+	if keep and FileAccess.file_exists(_debug_path()):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(_debug_path()))
+		if d is Dictionary:
+			debug_log = d
+	elif not keep:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_debug_path()))
+
+
+func _save_debug() -> void:
+	if debug_log.is_empty():
+		return
+	var f := FileAccess.open(_debug_path(), FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(debug_log))
+
+
+## U106 디버그 키 key ("F1" 등) 누른 수
+func debug_count(key: String) -> int:
+	return int(debug_log.get("keys", {}).get(key, 0))
+
+
+## U106 장 k에서 1위를 처음 찍은 때 (이미 있으면 그대로): 켜 둔 초·F1 수·현지 날짜
+func _note_rank1(k: int) -> void:
+	var r1: Dictionary = debug_log.get_or_add("rank1", {})
+	if not r1.has(str(k)):
+		r1[str(k)] = { "seconds_on": float(state.stats.get("seconds_on", 0.0)), "f1": debug_count("F1"),
+				"date": Time.get_datetime_string_from_unix_time(now_local(), true) }
 
 
 func _notification(what: int) -> void:
@@ -1316,7 +1364,8 @@ func _open_long_call() -> void:
 	var id := String(o.get("id", ""))
 	var pic: Array = town.side.thumb(Feel.SIDE_LONG_JOBS.get(id, "long")) if town.side else []
 	ask.open("call", tr("LONG_CALL_TITLE") % Fmt.job_name(id),
-			tr("LONG_CALL_TEXT") % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)), Fmt.money(int(o.get("est_total", 0)))],
+			tr("LONG_CALL_TEXT") % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)), Fmt.money(int(o.get("est_total", 0))),
+					Fmt.away(balance.long_resume_grace_seconds)],   # v11 U100 "게임을 끄면 멈춰요. 1시간 안에 다시 켜면 이어 가요" 
 			tr("LONG_ACCEPT"), tr("LONG_DECLINE"), Feel.COLOR_LONG, pic)
 	_show_ask()
 
@@ -1327,6 +1376,8 @@ func _ask_fail(why: String) -> void:
 	var lost := Fmt.money(LongJob.bonus_so_far(state))
 	if why == "give_up":
 		ask.open(why, tr("LONG_GIVEUP_TITLE"), tr("LONG_GIVEUP_TEXT") % lost, tr("LONG_GIVEUP_GO"), tr("LONG_WARN_CANCEL"), Feel.COLOR_DANGER)
+	elif why == "quit":   # v11 U100 (C59) 끄면 멈춤 → 유예 안에 켜면 이어 감
+		ask.open(why, tr("LONG_WARN_TITLE"), tr("LONG_QUIT_TEXT") % Fmt.away(balance.long_resume_grace_seconds), tr("LONG_WARN_GO"), tr("LONG_WARN_CANCEL"), Feel.COLOR_DANGER)
 	else:
 		ask.open(why, tr("LONG_WARN_TITLE"), tr("LONG_WARN_TEXT") % lost, tr("LONG_WARN_GO"), tr("LONG_WARN_CANCEL"), Feel.COLOR_DANGER)
 	_show_ask()
@@ -1351,15 +1402,14 @@ func _refresh_ask() -> void:
 		_center(ask)
 
 
-## [받기] / [계속]: 전화 → LongJob.accept → 저장, 끄기 → LongJob.fail("quit") → 저장 → 끔, [도시 진출] → 확인 칸 (실패는 [진출하기]에서)
+## [받기] / [계속]: 전화 → LongJob.accept → 저장, 끄기 → 저장 → 끔 (U100: 의뢰는 멈춤, 실패시키지 않음), [도시 진출] → 확인 칸 (실패는 [진출하기]에서)
 func _on_ask_yes() -> void:
 	ask.visible = false
 	match ask.reason:
 		"call":
 			if LongJob.accept(state, balance):
 				_save()
-		"quit":
-			LongJob.fail(state, balance, "quit")
+		"quit":   # v11 U100 (C59) fail("quit")을 부르지 않음: 의뢰가 멈춘 채 저장 → 유예 안에 켜면 이어 감
 			_save()
 			get_tree().quit()
 		"give_up":   # v11 U94 [포기] → 실패 (알림은 state로 다음 프레임) → 저장
@@ -1827,10 +1877,8 @@ func _show_guide() -> void:
 			var c := guide_control(st)
 			if c != null and c.is_visible_in_tree():
 				r = c.get_global_rect()
-				if c == panel.engine._enhance_button:   # U44 [강화] 위 비용·시도 줄을 안 가리게 아래로, 바로 아래 "누른 횟수" 줄도 비킴
+				if c == panel.engine._enhance_button:   # U44 [강화] 위 비용 줄을 안 가리게 아래로
 					below = true
-					if panel.engine._stats.is_visible_in_tree():
-						clear = panel.engine._stats.get_global_rect()
 	guide.size = get_viewport_rect().size
 	var text := tr("GUIDE_NEXT" if st == "enhance" and view == View.DRIVE else "GUIDE_%s" % st.to_upper()) if st != "" else ""   # U41 줄을 가리킬 때
 	guide.point(st, r, text, Feel.GARAGE_SCALE * _ui_scale, below, clear)
@@ -2161,6 +2209,26 @@ func _on_advance_pressed() -> void:
 	panel.refresh(balance, state)
 
 
+## v11 U102 보조 트럭 사라는 안내 (매 프레임): 다음 보조 트럭 값 (Company.helper_price, 이 장에서 더 못 사면 -1)의 절반 이상 모이면 판 맨 아래
+## "N호차까지 $M 남음 · 약 N시간 뒤" (Economy.seconds_to_afford), 살 수 있게 된 순간 한 번 알림, 살 수 있거나 보조 기사 포인트가 남으면 순위 옆·마을 사무실 점
+func _helper_hint() -> void:
+	var price := Company.helper_price(balance, state)
+	var ready := price > 0 and state.money >= price
+	var text := ""
+	if price > 0 and not ready and state.money * 2 >= price:
+		text = tr("TOWN_HELPER_HINT") % [tr("TRUCK_TAB_HELPER") % (Company.helper_count(state) + 2), Fmt.money(price - state.money),
+				Fmt.wait_text(Economy.seconds_to_afford(price, state.money, Company.hourly_net(balance, state)))]
+	town.set_helper_hint(text)
+	var points := false
+	for i in range(1, state.trucks.size()):
+		points = points or (Ability.unlocked(state, i) and Ability.points_left(state, i) > 0)
+	town.set_office_dot(ready or points)
+	village.set_office_alert(ready or points)
+	if ready and helper_ready == 0:
+		town.notify(tr("NOTICE_HELPER_READY"))
+	helper_ready = 1 if ready else 0
+
+
 ## 능력치 [+] → Ability.add (포인트 없거나 최대면 그대로) → 찍은 직후 저장
 func _on_ability_pressed(id: String) -> void:
 	if Ability.add(balance, state, id):
@@ -2439,6 +2507,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if key == null or not key.pressed or key.echo:
 		return
+	if DEBUG_KEYS.has(key.keycode):   # v11 U106 키마다 센다 (저장은 다음 _save)
+		var keys: Dictionary = debug_log.get_or_add("keys", {})
+		var name := OS.get_keycode_string(key.keycode)
+		keys[name] = int(keys.get(name, 0)) + 1
 	match key.keycode:
 		KEY_F1: _cheat_money()
 		KEY_F2: _toggle_fast_time()
@@ -2631,6 +2703,7 @@ func _toggle_fast_time() -> void:
 func _cheat_reset() -> void:
 	Save.delete_file(save_path)
 	state = GameState.new_game()
+	_load_debug(false)   # v11 U106 새 판 = 0부터
 	tutorial_seen = false
 	earned_total = 0
 	parcels_total = 0
@@ -2707,6 +2780,13 @@ func _end_lap() -> void:
 func _update_debug_label() -> void:
 	var text := tr("DEBUG_KEYS") % [
 		Fmt.num(Feel.CHEAT_TIME_SCALE), tr("DEBUG_ON") if Engine.time_scale != 1.0 else tr("DEBUG_OFF")]
+	var on_h := float(state.stats.get("seconds_on", 0.0)) / 3600.0   # v11 U106 F1 = 1시간치라 켜 둔 시간에 더함
+	text += "\n" + tr("DEBUG_F1_LINE") % [debug_count("F1"), "%.1f" % on_h, "%.1f" % (on_h + debug_count("F1"))]
+	var r1: Dictionary = debug_log.get("rank1", {})
+	for k: String in r1:
+		var x: Dictionary = r1[k]
+		var h := float(x.get("seconds_on", 0.0)) / 3600.0
+		text += " · " + tr("DEBUG_RANK1") % [tr("DEBUG_CHAPTER_" + k), "%.1f" % (h + int(x.get("f1", 0))), int(x.get("f1", 0))]
 	if _last_cheat != "":
 		text += "   ▶ " + _last_cheat
 	if _measure_seconds > 0.0:
@@ -2714,7 +2794,10 @@ func _update_debug_label() -> void:
 		var ratio := _measure_earned / expected * 100.0 if expected > 0.0 else 0.0
 		text += "   " + tr("DEBUG_MEASURE") % [
 			Fmt.duration(_measure_seconds), Fmt.money(_measure_earned), Fmt.money(int(expected)), ratio]
+	var bottom := _debug_label.position.y + _debug_label.get_combined_minimum_size().y   # v11 U106 두 줄이 되어도 아래 끝 그대로 (위로 늘어남)
 	_debug_label.text = text
+	_debug_label.reset_size()
+	_debug_label.position.y = bottom - _debug_label.get_combined_minimum_size().y
 
 
 ## balance.json이 틀렸을 때: 어디가 틀렸는지 보여주고 게임을 시작하지 않는다.

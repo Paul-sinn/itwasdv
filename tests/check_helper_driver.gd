@@ -85,7 +85,7 @@ func _xp_for(i: int, n: int) -> int:
 	var total := -int(w.driver_xp)
 	for lv in range(w.driver_level, w.driver_level + n):
 		total += Driver.xp_need(m.balance, lv)
-	return total
+	return total if i == 0 else ceili(total / maxf(m.balance.helper_xp_mult, 0.000001))   # v11 C58 보조 기사는 경험치 × helper_xp_mult만 받음
 
 
 func _locked() -> void:

@@ -466,14 +466,13 @@ func _u2(b: Balance) -> void:
 	_report(Visitor.master_bonuses_on(m.state, b).has("double_step") and double_text == "+2!  +18 → +20" and t.star == 20,
 			"⑦ 방문 중 '2단계' 보너스 → '%s'" % double_text)
 
-	# ⑧ 목요일 방문 중 +18: "지금 돈이면 N번 시도 가능" = Economy.tries = 누를 수 있는 만큼 누른 횟수 (보험료가 붙는 날은 check_v7bal.gd)
+	# ⑧ 목요일 방문 중 +18: Economy.tries = 누를 수 있는 만큼 누른 횟수 (v11 U99 "지금 돈이면 N번 시도 가능" 글은 정비소 [?]에서 뺌)
 	t.star = 18
 	m.state.spares = 1
 	await _frames(2)
 	cost = Economy.enhance_cost(b, 18, m.state)
 	m.state.money = cost * 3 + 1
 	await _frames(2)
-	var tries_text: String = p.engine._tries.text
 	var n := Economy.tries(m.state, b, 0)
 	var pressed := 0
 	while not p.engine._enhance_button.disabled and pressed < 10:
@@ -482,8 +481,8 @@ func _u2(b: Balance) -> void:
 		t.star = 18   # 준비: 단계·스페어를 되돌림 (글은 "지금 단계 비용으로 N번")
 		m.state.spares = 1
 		await _frames(2)
-	_report(tries_text == "지금 돈이면 %d번 시도 가능" % n and n == 3 and pressed == n and m.state.money == 1,
-			"⑧ '%s' (Economy.tries), 실제로 %d번 누르고 막힘" % [tries_text, pressed])
+	_report(n == 3 and pressed == n and m.state.money == 1,
+			"⑧ Economy.tries %d, 실제로 %d번 누르고 막힘" % [n, pressed])
 
 	# ⑨ 큰 화면 5가지 마을: 방문 중이면 정비소 테두리가 캔버스 안 (v10c U2: 명장은 정비소), 방문일이 아니면 없음 (테두리는 마을 화면에만)
 	_click(m.back_button.get_global_rect().get_center())

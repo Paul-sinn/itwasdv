@@ -420,22 +420,20 @@ const BUNDLE_FONT_STEP := 1           ## [초안] 이어질 때마다 글자 크
 const BUNDLE_FONT_STEPS_MAX := 5      ## [초안] 그 위로는 안 커짐 (6연속부터 같음)
 const BUNDLE_SEMITONES := 2.0         ## [초안] 이어질 때마다 효과음 높이 + (반음, 2 = 온음: 도·레·미…)
 const BUNDLE_SEMITONES_MAX := 12.0    ## [초안] 한 옥타브까지
-## v11 U93 오버부스트 주사위 (C49 구간마다 굴림): 보이는 트럭의 구간이 바뀌면 (시골 = 한 바퀴 3구간, 주택가·도시 = 바퀴마다) 트럭 오른쪽 위에서
-## 주사위가 DICE_ROLL_SECONDS 구르다 (벽시계 초) 떨어짐. 걸림 = 6 (불꽃 색 몸) + 그때 지금 오버부스트 연출 (불꽃·"오버부스트!"·배수 반짝임) 시작,
-## 안 걸림 = 1~5 그대로 흐려짐 (조용히). 오버부스트 줄이 없으면 (Trip.overboost_chance 0) 안 굴림. 움직임 줄이기면 구르지 않고 바로 떨어진 면
-const DICE_ROLL_SECONDS := 0.7       ## [초안] 구르는 초 (그동안 불꽃·배수 반짝임은 안 보임 = 결과를 먼저 안 알림)
-const DICE_HOLD_SECONDS := 0.8       ## [초안] 떨어진 면을 또렷이 보이는 초
+## v11 U101 오버부스트 터보 게이지 (U93 주사위 자리, C49 구간마다 굴림): 보이는 트럭의 구간이 바뀌면 (시골 = 한 바퀴 3구간, 주택가·도시 = 바퀴마다)
+## 트럭 오른쪽 위 작은 반원 계기판 (정비소 계기판과 같은 색) 바늘이 DICE_ROLL_SECONDS 동안 빨간 칸 바로 앞까지 휙 올라가며 떨림 (벽시계 초).
+## 걸림 = 빨간 칸까지 치고 (빨간 칸이 불꽃 색) 그때 지금 오버부스트 연출 (불꽃·"오버부스트!"·배수 반짝임) 시작, 안 걸림 = 조용히 내려가며 흐려짐.
+## 오버부스트 줄이 없으면 (Trip.overboost_chance 0) 안 뜸. 움직임 줄이기면 바로 결과 (걸림 = 빨간 칸, 안 걸림 = 0). 이름 DICE_*는 시간 값이라 그대로 둠
+const DICE_ROLL_SECONDS := 0.7       ## [초안] 바늘이 올라가는 초 (그동안 불꽃·배수 반짝임은 안 보임 = 결과를 먼저 안 알림)
+const DICE_HOLD_SECONDS := 0.8       ## [초안] 결과를 또렷이 보이는 초 (안 걸림은 이 동안 바늘이 내려감)
 const DICE_FADE_SECONDS := 0.4       ## [초안] 그 뒤 흐려지는 초
-const DICE_FACE_SECONDS := 0.07      ## [초안] 구르는 동안 면이 바뀌는 간격
-const DICE_FACES := [3, 6, 2, 5, 1, 4]   ## 구르는 동안 면 차례 (같은 면이 이어지지 않게)
-const DICE_PX := 18                  ## [초안] 주사위 한 변 (캔버스 칸, 1칸 테두리 포함. 모서리 한 칸은 비움, 눈 2×2칸). 사용자 rec93: 작다 → 9에서 2배
-const DICE_HOP := 10.0               ## [초안] 구르는 동안 튀는 높이 (캔버스 칸, 두 번 튀며 줄어듦)
-const DICE_OFFSET := Vector2(3, -6)  ## [초안] 트럭 몸 오른쪽 위 끝 → 주사위 왼쪽 아래 (캔버스 칸)
-const COLOR_DICE := Color("f4f1e8")
-const COLOR_DICE_EDGE := Color("2b2b33")
-const COLOR_DICE_HIT := Color("ff9a3a")   ## 걸린 면 몸 (불꽃 색, 불투명)
-const COLOR_DICE_SHADE := Color("cfc8b8")      ## 몸 오른쪽·아래 안쪽 한 줄 (입체)
-const COLOR_DICE_HIT_SHADE := Color("d06a1e")
+const TURBO_GAUGE_PX := 24           ## [초안] 게이지 폭 (캔버스 칸, 높이는 절반 + 2). 반원 = 바늘 0 (왼쪽) → 1 (오른쪽 끝)
+const TURBO_RED_FROM := 0.8          ## [초안] 빨간 칸이 시작하는 바늘 값
+const TURBO_SWEEP := 0.74            ## [초안] 올라가는 동안 바늘이 멈추는 값 (빨간 칸 바로 앞)
+const TURBO_SHAKE := 0.04            ## [초안] 올라가며 떨리는 폭 (끝에 갈수록 커짐)
+const TURBO_HIT_SECONDS := 0.12      ## [초안] 걸림: 빨간 칸 끝까지 치는 초
+const TURBO_OFFSET := Vector2(3, -4) ## [초안] 트럭 몸 오른쪽 위 끝 → 게이지 왼쪽 아래 (캔버스 칸)
+const COLOR_TURBO_HIT := Color("ff9a3a")   ## 걸림: 빨간 칸이 불꽃 색으로
 const BOOST_RISE := 30.0
 const BOOST_DURATION_TEXT := 1.6
 
@@ -463,7 +461,6 @@ const SETTING_SPARKLE_SIZE := 16.0     ## U22 세 줄 전부 부품 등급 반�
 const SETTING_SPARKLE_SECONDS := 0.7   ## 반짝임 커졌다 사라지는 진짜 초 [초안]
 const COLOR_SETTING_SPARKLE := Color(1.0, 0.97, 0.75)
 const SETTING_ODDS_WIDTH := 380.0      ## U22 [?] 확률 창 폭 (v0 패널 기준. U24 글자를 키워서 320 → 380)
-const SETTING_ODDS_SCROLL_HEIGHT := 400.0   ## U24 [?] 창 가운데(줄 등급·옵션 표·설명) 높이. 넘치면 굴림 (창 전체를 줄이지 않게)
 const COLOR_SETTING_BOX_BG := Color(1, 1, 1, 0.04)   ## U9 고르는 박스 바탕 (테두리는 패널 테두리 색, 마우스를 올리면 COLOR_STAR)
 ## v11 U23 → U68 줄 하나씩 뒤집어 깜 (돌린 직후 새 박스, 위에서부터. 움직임 줄이기면 바로 다). 초는 진짜 시간 × main.suspense_scale [초안]
 const SETTING_FLIP_STEP := 0.2         ## 줄 하나 사이 (세 줄 합 약 0.6초, 빛 샘 포함)
