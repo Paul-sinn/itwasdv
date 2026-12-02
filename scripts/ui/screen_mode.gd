@@ -7,6 +7,8 @@
 ##   enum FullStyle { FULLSCREEN, WINDOWED } / var full_style (기본 WINDOWED) / signal full_style_changed(style) / set_full_style()
 ##   var small_scale (1·2) / set_small_scale() / signal small_scale_changed(k) / var small_pos (옮긴 자리, 없으면 null)
 ##   var small_canvas: 작은 창 캔버스 (v11: main이 add_child 전에 넣음. 옆 화면 480x270 / 옛 뒤 화면 180x270)
+##   v11 U112: var small_width / small_size() / set_small_width(w) / signal small_width_changed(w) / resize_side(at) / is_resizing():
+##     옆 화면 작은 창은 왼쪽·오른쪽 끝을 끌어 가로만 늘림 (캔버스 480 ~ 모니터 폭 ÷ 배수, 세로 그대로). 늘린 폭은 [small] width
 ##   small_press / small_motion / small_release: 작은 창 누르기·끌기 (main.gd가 마우스 입력을 넘김)
 ##   open_menu_at_mouse() / signal menu_asked / signal settings_asked (메뉴 "설정") / quit_game()
 ##   U25: hold_quit(on) / var quit_held: 켜 두면 창 닫기·quit_game이 안 끄고 main.gd의 WM_CLOSE_REQUEST만 (묻는 창)
@@ -30,6 +32,7 @@ const SCALE_KEY := "scale"
 const POS_KEY := "position"
 const ON_TOP_KEY := "on_top"            ## [small] 작은 창 항상 위 (v10d)
 const BIG_SCALE_KEY := "window_scale"   ## [screen] 큰 화면 창 모드 크기 배수 (v10d. 없으면 처음 배수)
+const WIDTH_KEY := "width"              ## [small] v11 U112 늘린 작은 창 캔버스 폭 (옆 화면만. 없으면 안 늘림)
 
 enum Mode { SMALL, FULL }
 
@@ -42,6 +45,8 @@ signal mode_changed(mode: Mode)
 signal full_style_changed(style: FullStyle)
 ## 작은 창 크기(1배·2배)가 바뀐 뒤에 보냄
 signal small_scale_changed(k: int)
+## v11 U112 작은 창 캔버스 폭이 바뀜 (끌어 늘리는 동안 매번)
+signal small_width_changed(w: int)
 ## open_menu_at_mouse()가 불림 (화면 없는 테스트에서는 아이콘이 없어 이것만)
 signal menu_asked
 ## 메뉴 "설정" (main.gd가 큰 화면 + 설정 창)
@@ -58,6 +63,9 @@ var small_scale := 1
 var small_canvas := Feel.SMALL_CANVAS   ## 작은 창 캔버스 (1배 = 창 크기). main.small_canvas()
 var small_pos: Variant = null   ## 사용자가 옮겨 둔 작은 창 왼쪽 위 (Godot 화면 좌표, Vector2i). 없으면 null = 오른쪽 아래
 var small_on_top := true       ## 작은 창 항상 위 (설정 창에서 끌 수 있음)
+var small_width := 0           ## v11 U112 늘린 작은 창 캔버스 폭 (0 = 안 늘림. 쓰는 값은 small_size)
+var _resizing := 0             ## U112 끌어 늘리는 중: −1 왼쪽 끝, 1 오른쪽 끝, 0 아님
+var _press_size := Vector2i()  ## 누를 때 작은 창 크기 (화면 픽셀)
 var big_scale := 0             ## 큰 화면 창 모드 크기로 고른 배수 (0 = 안 고름. 쓰는 값은 big_scale_now)
 var quit_held := false         ## U25 끄기를 붙잡음 (hold_quit. main.gd가 장거리 의뢰 중에 켬)
 var hidden := false            ## 창이 최소화됨 (진짜 창만 앎. 가려짐은 Godot 4.6.3이 안 알려 줌)
@@ -82,6 +90,7 @@ func _ready() -> void:
 	small_scale = load_small_scale()
 	small_pos = load_small_pos()
 	small_on_top = load_small_on_top()
+	small_width = load_small_width()
 	big_scale = load_big_scale()
 	_real = DisplayServer.get_name() != "headless"
 	_apply_fps()
@@ -120,6 +129,52 @@ func enter_small() -> void:
 		_apply_small()
 	_apply_fps()
 	mode_changed.emit(mode)
+
+
+## v11 U112 지금 작은 창 캔버스: 옆 화면이면 가로를 늘린 폭 (small_canvas 폭 ~ 창이 있는 모니터 폭 ÷ 배수), 세로는 그대로. 옛 뒤 화면은 small_canvas 그대로
+func small_size() -> Vector2i:
+	if small_canvas.x < Feel.SIDE_SMALL_CANVAS.x:
+		return small_canvas
+	return Vector2i(clampi(small_width, small_canvas.x, maxi(small_canvas.x, _usable_width() / small_scale)), small_canvas.y)
+
+
+## U112 작은 창 캔버스 폭 바꾸기 (save = 설정에 저장. 끄는 동안은 안 하고 뗄 때). 작은 창이면 창 크기도 바로
+func set_small_width(w: int, save := true) -> void:
+	var before := small_size().x
+	small_width = w
+	small_width = small_size().x if w > 0 else 0
+	if save:
+		save_value(SMALL_SECTION, WIDTH_KEY, small_width if small_width > small_canvas.x else null)
+	if small_size().x == before:
+		return
+	if mode == Mode.SMALL and _real:
+		var win := get_window()
+		var x := win.position.x + win.size.x - small_size().x * small_scale if _resizing < 0 else win.position.x   # 왼쪽 끝을 끌면 오른쪽 끝을 그대로
+		DesktopWindow.apply_small(win, Rect2i(Vector2i(x, win.position.y), small_size() * small_scale), small_on_top)
+	small_width_changed.emit(small_size().x)
+
+
+## U112 at (화면 좌표)이 작은 창 왼쪽 (−1)·오른쪽 (1) 끝 SMALL_RESIZE_EDGE칸 안인가 (0 = 아님, 옛 뒤 화면도 0)
+func resize_side(at: Vector2i) -> int:
+	if mode != Mode.SMALL or small_canvas.x < Feel.SIDE_SMALL_CANVAS.x:
+		return 0
+	var r := Rect2i(_small_origin(), small_size() * small_scale)
+	if not r.has_point(at):
+		return 0
+	if at.x < r.position.x + Feel.SMALL_RESIZE_EDGE:
+		return -1
+	return 1 if at.x >= r.end.x - Feel.SMALL_RESIZE_EDGE else 0
+
+
+func is_resizing() -> bool:
+	return _resizing != 0
+
+
+## 창이 있는 모니터 (화면 없으면 Feel.HEADLESS_USABLE)의 쓸 수 있는 폭
+func _usable_width() -> int:
+	if not _real:
+		return Feel.HEADLESS_USABLE.x
+	return DisplayServer.screen_get_usable_rect(get_window().current_screen).size.x
 
 
 ## 큰 화면 띄우는 방식 바꾸기 (설정 화면에서 부름). 저장하고, 큰 화면에 있으면 바로 바꾼다.
@@ -194,6 +249,7 @@ func reset_settings() -> void:
 	set_full_style(FullStyle.WINDOWED)
 	set_small_scale(1)
 	set_small_on_top(true)
+	set_small_width(0)
 	big_scale = 0
 	save_value(SETTINGS_SECTION, BIG_SCALE_KEY, null)   # null = 파일에서 지움
 
@@ -215,10 +271,15 @@ func small_press(at: Vector2i) -> void:
 	_press_at = at
 	_press_win = _small_origin()
 	_press_usec = Time.get_ticks_usec()
+	_resizing = resize_side(at)   # U112 끝을 누르면 옮기기 대신 가로 늘리기
+	_press_size = small_size() * small_scale
 
 
 func small_motion(at: Vector2i) -> void:
 	if not _pressing:
+		return
+	if _resizing != 0:
+		set_small_width(roundi((_press_size.x + (at.x - _press_at.x) * _resizing) / float(small_scale)), false)
 		return
 	if not _dragging and DesktopWindow.press_kind(_moved(at), _held(), false) == "drag":
 		_dragging = true
@@ -231,6 +292,13 @@ func small_release(at: Vector2i) -> bool:
 	if not _pressing:
 		return false
 	_pressing = false
+	if _resizing != 0:   # U112 다 늘림: 폭과 (왼쪽 끝이면 옮겨진) 자리를 저장
+		set_small_width(roundi((_press_size.x + (at.x - _press_at.x) * _resizing) / float(small_scale)))
+		_resizing = 0
+		if _real and get_window().position != _press_win:
+			small_pos = get_window().position
+			save_value(SMALL_SECTION, POS_KEY, small_pos)
+		return false
 	var kind := "drag" if _dragging else DesktopWindow.press_kind(_moved(at), _held(), true)
 	_dragging = false
 	if kind != "drag":
@@ -267,7 +335,7 @@ func _move_small(pos: Vector2i) -> void:
 
 
 func _small_rect() -> Rect2i:
-	return DesktopWindow.small_rect(DesktopWindow.usable_rects(), DisplayServer.get_primary_screen(), small_pos, small_scale, small_canvas)
+	return DesktopWindow.small_rect(DesktopWindow.usable_rects(), DisplayServer.get_primary_screen(), small_pos, small_scale, small_size())
 
 
 # ---------------- 진짜 창 ----------------
@@ -314,7 +382,7 @@ func _process(_delta: float) -> void:
 	_next_recheck_usec = now + int(Feel.WINDOW_RECHECK_SECONDS * 1e6)
 	# 해상도·모니터가 바뀌어 창이 화면 밖이면 오른쪽 아래로 (지금 자리 기준. 저장된 자리는 그대로 둠: 모니터를 다시 꽂으면 돌아감)
 	var win := get_window()
-	var want := DesktopWindow.small_rect(DesktopWindow.usable_rects(), DisplayServer.get_primary_screen(), win.position, small_scale, small_canvas)
+	var want := DesktopWindow.small_rect(DesktopWindow.usable_rects(), DisplayServer.get_primary_screen(), win.position, small_scale, small_size())
 	if want != Rect2i(win.position, win.size):
 		DesktopWindow.apply_small(win, want, small_on_top)
 
@@ -345,7 +413,14 @@ static func load_big_scale() -> int:
 	return v if v is int and v >= Feel.BIG_MIN_SCALE else 0
 
 
+## v11 U112 늘린 작은 창 캔버스 폭. 없거나 이상하면 0 (안 늘림)
+static func load_small_width() -> int:
+	var v: Variant = load_value(SMALL_SECTION, WIDTH_KEY, 0)
+	return v if v is int and v > 0 else 0
+
+
 ## 옮겨 둔 작은 창 자리. 없거나 이상하면 null
+
 static func load_small_pos() -> Variant:
 	var v: Variant = load_value(SMALL_SECTION, POS_KEY, null)
 	return v if v is Vector2i else null

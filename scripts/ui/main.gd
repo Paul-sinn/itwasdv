@@ -176,8 +176,11 @@ var drive_view: String = Feel.DRIVE_VIEW
 
 
 ## 작은 창 캔버스 (1배 = 창 크기): 옆 화면은 가로 480x270 (그림 그대로, 사용자 확정 2026-11-19), 옛 뒤 화면은 세로 180x270
+## v11 U112: 옆 화면은 가로를 늘린 폭 (screen.small_size: 480 ~ 모니터 폭, 세로 그대로)
 func small_canvas() -> Vector2i:
-	return Feel.SIDE_SMALL_CANVAS if drive_view == "side" else Feel.BACK_SMALL_CANVAS
+	if drive_view != "side":
+		return Feel.BACK_SMALL_CANVAS
+	return screen.small_size() if screen != null else Feel.SIDE_SMALL_CANVAS
 
 ## 큰 화면 안 세 화면 (UI_PLAN 5.3)
 enum View { DRIVE, VILLAGE, SHOP }
@@ -321,6 +324,7 @@ func _ready() -> void:
 	screen.small_canvas = small_canvas()   # v11: 작은 창 모양 (창을 처음 놓기 전에)
 	add_child(screen)
 	screen.mode_changed.connect(_on_mode_changed)
+	screen.small_width_changed.connect(func(_w): _layout())   # v11 U112 작은 창 가로를 늘림
 	screen.small_scale_changed.connect(func(_k):   # 설정 창 또는 오른쪽 클릭 메뉴에서 바꿈 → 설정 창 값도 같게
 		_layout()
 		_show_screen_settings())
@@ -642,6 +646,7 @@ func _layout() -> void:
 	if not full:
 		# 작은 창: 글자도 정수배 그대로 (1배 = 원래 크기)
 		_ui_scale = 1.0
+		town.small_canvas = Vector2(canvas)   # v11 U112 늘린 폭
 		town.layout(canvas_rect.position, canvas_scale, canvas_scale, "small", 0.0)
 		return
 
@@ -2625,8 +2630,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if motion != null:
-			screen.small_motion(_screen_pos(motion.position))
+			var at := _screen_pos(motion.position)
+			screen.small_motion(at)
+			# v11 U112 왼쪽·오른쪽 끝 = 가로 늘리기 (좌우 화살표)
+			Input.set_default_cursor_shape(Input.CURSOR_HSIZE if screen.is_resizing() or screen.resize_side(at) != 0 else Input.CURSOR_ARROW)
 			return
+
 		# 오른쪽 클릭 → 메뉴 (큰 화면 열기 / 크기 / 설정 / 끄기). 누를 때 말고 뗄 때 띄운다
 		# (누르자마자 띄우면 떼는 순간 마우스 밑 메뉴 항목이 눌릴 수 있음)
 		if mouse != null and not mouse.pressed and mouse.button_index == MOUSE_BUTTON_RIGHT:

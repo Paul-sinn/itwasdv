@@ -37,6 +37,9 @@
 ##   길·앞 층 = 터널 것 (입구 기둥·산 앞면·출구 기둥, 앞 층의 노선 그림은 머리벽 사이를 잘라 냄), 트럭 앞이 입구·출구 기둥에 닿으면 옆 화면만 잠깐 어두워지고 (dim_alpha)
 ##   가장 진할 때 화면 전체가 터널 안 그림 ↔ 바깥 그림으로 바뀜 (inside_look).
 ##   사이 구간이라 문·물류센터·서는 곳이 안 놓이고, 터널 안에서는 돌발 정차도 안 섬 (나올 때까지 달리던 빠르기로)
+## v11 U112 넓은 작은 창 [지시서 v11 다듬기 25]: 화면 폭 view_w (큰 화면 480, 작은 창은 가로를 늘린 폭)만큼 조각을 더 이어 그림 (트럭은 왼쪽 그 자리).
+##   "화면 밖 앞" (물류센터·서는 곳·노선 바꾸기)·들러리가 나타나고 사라지는 끝·먼 층 겹쳐 바꾸기 가운데도 그 폭. 터널: 입구 조각 오른쪽 끝이 화면 오른쪽 끝에
+##   닿으면 카메라가 멈추고 (480이면 지금처럼 입구 조각 왼쪽 = 화면 왼쪽), 넓으면 트럭만 SIDE_TUNNEL_RUN_SECONDS 만에 구멍까지 달려 땅을 건너뜀 (_run_in)
 ## 그리기만 한다. 계산은 town.set_drive가 넘긴 값(Trip)만 씀
 extends Node2D
 
@@ -50,6 +53,7 @@ const Power = preload("res://scripts/ui/power.gd")
 const Logos = preload("res://scripts/ui/logos.gd")
 const Gauge = preload("res://scripts/ui/gauge.gd")   # U46 오라 그림도 art/style/fx (같은 manifest·그림 읽기)
 
+var view_w := float(Feel.BIG_CANVAS.x)   ## v11 U112 화면 폭 (캔버스 칸. town.layout이 넣음: 큰 화면 480, 늘린 작은 창은 그 폭)
 var travel := 0.0        ## 화면 땅 거리 (길 층 칸). 서는 곳마다 문에 맞춘 계획(plan) 위
 var ideal := 0.0         ## U14b 땅 거리 그대로 (진행이 는 만큼 × 구간 길이. 확인 ⑤의 흐름 배수는 이걸로)
 var leg_len := 0.0       ## 구간 하나 이상 땅 길이 (칸. 0 = 아직 상태를 안 받음)
@@ -169,6 +173,11 @@ var _hold_debt := 0.0          ## U89 덧 4 이번 터널 안 장면 동안 출�
 var skips_shown: Array = []    ## U89 덧 4 건너뛴 땅 [때, 칸] (확인)
 var _tunnel_known := false
 var _dim_at := -100.0          ## U89 어두워짐이 시작한 옆 화면 시계
+var _run_k0 := -1              ## v11 U112 넓은 화면 터널 입구에서 카메라가 멈춰 트럭만 달려 들어가는 터널 첫 조각 (−1 = 아님)
+var _run_t0 := 0.0             ## 그 달리기 시작 (_t)
+var _run_from := 0.0           ## 그때 트럭 밀림 (캔버스 칸)
+var _run_now := 0.0            ## 지금 달리기 트럭 밀림 (truck_shift가 땅 밀림과 큰 쪽)
+var runs_shown: Array = []     ## U112 [터널 첫 조각, 시작 _t, 구멍에 닿은 _t (−1 = 아직), 건너뛴 땅 칸] (확인)
 ## v11 U79 얇은 길 시험판 (실행 인자 Feel.SIDE_THIN_ARG, 시골·주택가 조각만). 확인은 직접 켬
 var thin_road: bool = Feel.SIDE_THIN_ARG in OS.get_cmdline_args() or Feel.SIDE_THIN_ARG in OS.get_cmdline_user_args()
 
@@ -409,7 +418,7 @@ func _place_stop(x: float, x0: float) -> Array:
 	var kf := floori((x * v + at) / w)
 	if Feel.SIDE_ROUTE_VILLAGES[section(kf)[5]]["stop"] <= 0:
 		return []
-	var first := maxi(kf - 2, ceili((floorf(x0 * v) + Feel.BIG_CANVAS.x) / w))
+	var first := maxi(kf - 2, ceili((floorf(x0 * v) + view_w) / w))
 	var best := []
 	for k in range(first, first + 5):
 		var s := section(k)
@@ -436,7 +445,7 @@ func _switch_route(r: String) -> void:
 	var row := _layer("row")
 	var w := _piece_w(row)
 	var off := floorf(travel * row[1])
-	var k := ceili((off + Feel.BIG_CANVAS.x) / w)
+	var k := ceili((off + view_w) / w)
 	if _depot_g >= 0.0:
 		k = maxi(k, _depot_k + 1)
 	while segs.size() > 1 and segs[-1][0] >= k:
@@ -538,7 +547,7 @@ func _place_depot(g: float, x: float, x0: float, stretch: float, gas := false) -
 	var w := _piece_w(row)
 	var center := truck_rect().get_center().x
 	var kf := (x * v + center - Feel.BIG_CANVAS.x / 2.0) / w   # 고르기 시작 자리 (셔터가 조각 가운데쯤이라고 봄)
-	var first := floori(kf) - 2 if x0 == -INF else maxi(floori(kf) - 2, ceili((floorf(x0 * v) + Feel.BIG_CANVAS.x) / w))
+	var first := floori(kf) - 2 if x0 == -INF else maxi(floori(kf) - 2, ceili((floorf(x0 * v) + view_w) / w))
 	var lo := 1.0 - Feel.SIDE_LEG_FIT * 0.8
 	var hi := minf(1.0 + Feel.SIDE_LEG_FIT * 0.8, stretch)
 	var best := first
@@ -558,7 +567,7 @@ func _place_depot(g: float, x: float, x0: float, stretch: float, gas := false) -
 				best = k
 				best_cost = cost
 				best_at = at
-		if best_cost < 10.0 or again > 0 or _depot_g < 0.0 or not _drop_tunnels(floori(kf), maxi(first, ceili((floorf(travel * v) + Feel.BIG_CANVAS.x) / w))):
+		if best_cost < 10.0 or again > 0 or _depot_g < 0.0 or not _drop_tunnels(floori(kf), maxi(first, ceili((floorf(travel * v) + view_w) / w))):
 			break
 		best_cost = INF
 	for list: Dictionary in [depots, gases]:   # U11: 주유 뒤 계획은 셔터 자리(x0)에서지만 화면은 아직 주유기 옆 → 지금 땅과 x0 중 앞 것으로
@@ -580,7 +589,8 @@ func _place_depot(g: float, x: float, x0: float, stretch: float, gas := false) -
 ## (3조각 터널은 짧은 시골 바퀴 (약 7조각) 끝 물류센터를 ±12% 안에 못 맞추게 막음. 노선이 바뀌는 터널은 물류센터 뒤라 안 건드림)
 func _drop_tunnels(k0: int, lim: int) -> bool:
 	var did := false
-	for k in range(k0 - Feel.SIDE_TUNNEL_PIECES, k0 + 4):   # U89 덧 4 바퀴 끝 둘레 = 터널 조각 수만큼 (조각 수를 바꿔도)
+	var wide := maxi(0, ceili(view_w / _piece_w(_layer("row"))) - 1)   # v11 U112 넓은 화면은 입구 앞 (화면 폭 − 1조각)에서 카메라가 멈춰 트럭이 건너뛰므로 그만큼 앞 터널도
+	for k in range(k0 - Feel.SIDE_TUNNEL_PIECES, k0 + 4 + wide):   # U89 덧 4 바퀴 끝 둘레 = 터널 조각 수만큼 (조각 수를 바꿔도)
 		var s := section(k)
 		if s[1] and s[7] and s[9].y >= 0 and k - s[2] >= lim:
 			_no_tunnel[s[9]] = true
@@ -595,7 +605,7 @@ func _replace_depot(gas: bool) -> void:
 	var row := _layer("row")
 	var w := _piece_w(row)
 	var first := _depot_k - (1 if _gas else 0)
-	if _depot_g <= _g or plan.is_empty() or first * w < floorf(travel * row[1]) + Feel.BIG_CANVAS.x:
+	if _depot_g <= _g or plan.is_empty() or first * w < floorf(travel * row[1]) + view_w:
 		return
 	depots.erase(_depot_k)
 	gases.erase(first)
@@ -762,6 +772,7 @@ func _process(delta: float) -> void:
 			_refit = false
 			_replace_depot(fuel_next)
 	_hold_tunnel(real)   # U89 덧 4
+	_run_in()   # v11 U112
 	_last_travel = travel
 	var rest := 0.0 if _parcels().is_empty() else Feel.SIDE_PARCEL_REST   # U59 닿은 뒤 놓인 그림을 잠깐
 	_tosses = _tosses.filter(func(k): return _t - k[0] < k[3] + rest)
@@ -1016,7 +1027,7 @@ func _front_piece(j: int) -> Array:
 func fade_now() -> Array:
 	var row := _layer("row")
 	var w := _piece_w(row)
-	var c := floorf(travel * row[1]) + Feel.BIG_CANVAS.x / 2.0
+	var c := floorf(travel * row[1]) + view_w / 2.0
 	var k := floori(c / w)
 	var s := section(k)
 	if not s[1]:
@@ -1054,7 +1065,7 @@ func _piece_w(layer: Array) -> float:
 func _draw() -> void:
 	var real_travel := travel   # U89 덧 4 그리는 동안만 카메라 자리 (그림 기록·흐른 칸이 다 그 자리)
 	var vt := view_travel()
-	var shift := roundf((travel - vt) * _layer("row")[1])
+	var shift := truck_shift()
 	travel = vt
 	_draw_all(shift)
 	travel = real_travel
@@ -1131,11 +1142,11 @@ func _draw_all(shift: float) -> void:
 		for k in Feel.SPEED_LINES * 2:
 			var f := fmod(_t / cycle * 1.5 + float(k) / (Feel.SPEED_LINES * 2), 1.0)
 			var y := 20.0 + (Feel.BIG_CANVAS.y - 40.0) * (k + 0.5) / (Feel.SPEED_LINES * 2)
-			_rect(Rect2(Feel.BIG_CANVAS.x * (1.0 - f), y, 40.0, 1.0), Feel.COLOR_SPEED_LINE)
+			_rect(Rect2(view_w * (1.0 - f), y, 40.0, 1.0), Feel.COLOR_SPEED_LINE)
 		fx_shown.append(["speed_lines"])
 	var dim := dim_alpha()
 	if dim > 0.0:   # v11 U89 터널 입구·출구에서 옆 화면만 잠깐 어둡게 (HUD·알림은 바깥 층이라 그대로)
-		_rect(Rect2(Vector2.ZERO, Vector2(Feel.BIG_CANVAS)), Color(Feel.COLOR_TUNNEL_DIM, dim))
+		_rect(Rect2(Vector2.ZERO, Vector2(view_w, Feel.BIG_CANVAS.y)), Color(Feel.COLOR_TUNNEL_DIM, dim))
 		fx_shown.append(["tunnel_dim", dim])
 
 
@@ -1233,8 +1244,8 @@ func _draw_marks(layer: Array, road_img: String, alpha: float) -> void:
 
 
 ## 화면에 걸친 조각 번호들 (흐른 칸 off, 조각 폭 w)
-static func _span(off: float, w: float) -> Array:
-	return range(floori(off / w), floori((off + Feel.BIG_CANVAS.x - 1.0) / w) + 1)
+func _span(off: float, w: float) -> Array:
+	return range(floori(off / w), floori((off + view_w - 1.0) / w) + 1)
 
 
 ## 화면에 걸친 집 줄 조각의 낱개·게시판 [이름 (게시판은 "board"), 캔버스 발 자리 (게시판은 Rect2), 조각 번호, 집 줄 뒤에 그리나]
@@ -1801,25 +1812,65 @@ func view_travel() -> float:
 	var w := _piece_w(row)
 	var x := travel * v
 	var e := Feel.SIDE_TUNNEL_STOP_EASE
+	var tn := _tunnel_near(x, w)
+	if tn.is_empty():
+		return travel
+	var x0: float = tn[0] * w + w - view_w   # v11 U112 입구 조각 오른쪽 끝 = 화면 오른쪽 끝 (480이면 입구 조각 왼쪽 = 화면 왼쪽)
+	var x1: float = (tn[0] + tn[1] - 1) * w
+	var c := x
+	if x < (tn[0] * w + x1) / 2.0:   # 입구 쪽: x0 − e까지 그대로 → x0 + e에서 x0에 멈춤
+		c = x if x <= x0 - e else (x0 if x >= x0 + e else x - (x - x0 + e) * (x - x0 + e) / (4.0 * e))
+	else:   # 출구 쪽: x1 − e까지 x1에 서 있음 → x1 + e부터 그대로
+		c = x1 if x <= x1 - e else (x if x >= x1 + e else x1 + (x - x1 + e) * (x - x1 + e) / (4.0 * e))
+	return c / v
+
+
+## v11 U112 화면 왼쪽이 땅 x (집 줄 칸)일 때 화면 (view_w)에 걸친 첫 터널 (tunnel_at 모양, 없으면 [])
+func _tunnel_near(x: float, w: float) -> Array:
 	var k := floori(x / w)
-	for kk: int in [k, k + 1]:
+	for kk in range(k, k + ceili(view_w / w) + 1):
 		var tn := tunnel_at(kk)
-		if tn.is_empty():
-			continue
-		var x0: float = tn[0] * w
-		var x1: float = (tn[0] + tn[1] - 1) * w
-		var c := x
-		if x < (x0 + x1) / 2.0:   # 입구 쪽: x0 − e까지 그대로 → x0 + e에서 x0에 멈춤
-			c = x if x <= x0 - e else (x0 if x >= x0 + e else x - (x - x0 + e) * (x - x0 + e) / (4.0 * e))
-		else:   # 출구 쪽: x1 − e까지 x1에 서 있음 → x1 + e부터 그대로
-			c = x1 if x <= x1 - e else (x if x >= x1 + e else x1 + (x - x1 + e) * (x - x1 + e) / (4.0 * e))
-		return c / v
-	return travel
+		if not tn.is_empty():
+			return tn
+	return []
 
 
-## U89 덧 4 트럭을 그리는 x 밀림 (캔버스 칸) = 땅 − 그림 땅 (카메라가 멈춘 동안 트럭이 앞으로 감)
+## U89 덧 4 트럭을 그리는 x 밀림 (캔버스 칸) = 땅 − 그림 땅 (카메라가 멈춘 동안 트럭이 앞으로 감). v11 U112 넓은 화면 터널 입구는 달리기 (_run_in)와 큰 쪽
 func truck_shift() -> float:
-	return roundf((travel - view_travel()) * _layer("row")[1])
+	var g := roundf((travel - view_travel()) * _layer("row")[1])
+	return maxf(g, _run_now) if _run_k0 >= 0 else g
+
+
+## v11 U112 넓은 화면 (view_w > 조각 폭): 입구 조각 오른쪽 끝이 화면 오른쪽 끝에 닿아 카메라가 멈추면 (view_travel), 트럭만 SIDE_TUNNEL_RUN_SECONDS 만에
+## 구멍 (입구 기둥)까지 점점 빠르게 (땅이 더 빨리 닿으면 땅대로) → 다 가면 땅을 그 자리로 건너뜀 (화면은 멈춰 있어 안 보임) → in_tunnel → 어두워짐 → 안 장면.
+## 건너뛴 땅 사이의 정차·물류센터는 지금 자리에서 다시 계획 (_coasted, 바퀴 끝 둘레 터널은 _drop_tunnels가 화면 폭만큼 더 봄). 480 폭은 안 함 (지금 그대로)
+func _run_in() -> void:
+	var row := _layer("row")
+	var v: float = row[1]
+	var w := _piece_w(row)
+	var x := travel * v
+	var tn := _tunnel_near(x, w) if view_w > w + 0.5 and not _in_tunnel else []
+	var x0: float = tn[0] * w + w - view_w if not tn.is_empty() else 0.0
+	if tn.is_empty() or x < x0 + Feel.SIDE_TUNNEL_STOP_EASE or x >= tn[0] * w + w:   # 카메라가 아직 안 멈춤 / 입구 조각을 지남
+		_run_k0 = -1
+		return
+	var goal: float = tn[6] - truck_rect().end.x   # 트럭 앞이 입구 기둥에 닿는 땅
+	if _run_k0 != tn[0]:
+		_run_k0 = tn[0]
+		_run_t0 = _t
+		_run_from = roundf(x - x0)
+		runs_shown.append([tn[0], _t, -1.0, 0.0])
+	var u := clampf((_t - _run_t0) / Feel.SIDE_TUNNEL_RUN_SECONDS, 0.0, 1.0)
+	_run_now = roundf(lerpf(_run_from, goal - x0, u * u * (3.0 - 2.0 * u)))
+	if u < 1.0 or x >= goal:
+		return
+	var d := goal - floorf(x)
+	travel += d / v
+	_last_travel += d / v
+	_coasted = true
+	runs_shown[-1][2] = _t
+	runs_shown[-1][3] = d
+
 
 
 ## U89 지금 옆 화면을 덮는 어두운 정도 (0 = 없음): SIDE_TUNNEL_DIM_SECONDS 동안 0 → SIDE_TUNNEL_DIM → 0
@@ -1959,7 +2010,7 @@ func _draw_joins() -> void:
 	var row := _layer("row")
 	var w := _piece_w(row)
 	var off := floorf(travel * row[1])
-	for k in range(floori(off / w), floori((off + Feel.BIG_CANVAS.x) / w) + 2):
+	for k in range(floori(off / w), floori((off + view_w) / w) + 2):
 		var x := k * w - off
 		var s := section(k)
 		var left: String = _ends(layer_piece(row, k - 1)[0])[1]
@@ -1985,7 +2036,7 @@ func _draw_cap(img: String, x: float, flip: bool, drop := 0.0) -> void:   # drop
 	var t := tex(img)
 	var size: Vector2 = t.get_size() if t != null else Feel.SIDE_CAP_SHAPE
 	var r := Rect2(Vector2(floorf(x - size.x / 2.0), road["cap_bottom"] + drop - size.y), size)
-	if r.end.x < 0.0 or r.position.x > Feel.BIG_CANVAS.x:
+	if r.end.x < 0.0 or r.position.x > view_w:
 		return
 	if t != null:
 		_texture(t, r, tint_of(img), flip)
@@ -2002,7 +2053,7 @@ func _draw_sign(x: float, to: int, drop := 0.0) -> void:   # drop = v11 U79 얇�
 	var t := tex(Feel.SIDE_SIGN)
 	var size: Vector2 = t.get_size() if t != null else Feel.SIDE_SIGN_SHAPE
 	var r := Rect2(Vector2(floorf(x - size.x / 2.0), road["cap_bottom"] + Feel.SIDE_SIGN_DROP + drop - size.y), size)
-	if r.end.x < 0.0 or r.position.x > Feel.BIG_CANVAS.x:
+	if r.end.x < 0.0 or r.position.x > view_w:
 		return
 	var b := Feel.SIDE_SIGN_BOARD
 	var board := Rect2((r.position + b.position * size).round(), (b.size * size).round())
@@ -2013,7 +2064,7 @@ func _draw_sign(x: float, to: int, drop := 0.0) -> void:   # drop = v11 U79 얇�
 		_rect(Rect2(r.get_center().x - 2.0, board.end.y, 4.0, r.end.y - board.end.y), Feel.COLOR_SIDE_CURB)
 		_rect(board, Feel.COLOR_SIDE_SIGN)
 		drawn["shape:" + Feel.SIDE_SIGN] = true
-	if Rect2(Vector2.ZERO, Feel.BIG_CANVAS).encloses(board):
+	if Rect2(0.0, 0.0, view_w, Feel.BIG_CANVAS.y).encloses(board):
 		sign_board = board
 		sign_village = to
 
@@ -2153,7 +2204,7 @@ func spawn_passer(kind: String, helper := false) -> void:
 		p["logo"] = road_rival["logo"]
 	var v := passer_speed(kind, helper, p.get("pass", {}))
 	p["v"] = v
-	p["x"] = -_passer_size(kind).x if v > 0.0 else float(Feel.BIG_CANVAS.x)
+	p["x"] = -_passer_size(kind).x if v > 0.0 else view_w
 	_pass_t = _road_px()
 	passer = p
 
@@ -2220,7 +2271,7 @@ func _move_runners(real: float) -> void:
 	# 화면 밖에서 멀어지는 사람은 바로 지움 (들어오던 사람이 우리가 서서 돌아 나가면 바깥에 남아 다음 사람을 막았음)
 	var keep := func(r: Dictionary) -> bool:
 		var x: float = r["x"]
-		return x < Feel.BIG_CANVAS.x + spread and x > -spread and not (x >= Feel.BIG_CANVAS.x and d > 0.0) and not (x + _runner_art(r["name"])[1].x <= 0.0 and d < 0.0)
+		return x < view_w + spread and x > -spread and not (x >= view_w and d > 0.0) and not (x + _runner_art(r["name"])[1].x <= 0.0 and d < 0.0)
 	runners = runners.filter(keep)
 	if not runners.is_empty() or real <= 0.0:
 		return
@@ -2236,7 +2287,7 @@ func _move_runners(real: float) -> void:
 func spawn_runners(n: int) -> void:
 	var pool: Array = Feel.SIDE_RUNNERS.duplicate()
 	var right := runner_speed() <= 0.0
-	var edge := float(Feel.BIG_CANVAS.x) if right else 0.0
+	var edge := view_w if right else 0.0
 	runners = []
 	for i in mini(n, pool.size()):
 		var name: String = pool.pop_at(_rng.randi_range(0, pool.size() - 1))
@@ -2295,7 +2346,7 @@ func _move_passer(real: float) -> void:
 		passer["x"] += own * real - flowed
 		if not Prefs.get_value("ui/reduce_motion") and Feel.SIDE_WHEEL_R.has(passer["kind"]):   # v11 U78 바퀴가 땅에 대한 자기 빠르기만큼 구름
 			passer["spin"] = passer.get("spin", 0.0) + minf(absf(own) / Feel.SIDE_WHEEL_R[passer["kind"]], Feel.SIDE_SPIN_MAX) * real * signf(own if not passer["helper"] else -own)
-		if passer["x"] > Feel.BIG_CANVAS.x + 1.0 or passer["x"] < -_passer_size(passer["kind"]).x - 1.0:
+		if passer["x"] > view_w + 1.0 or passer["x"] < -_passer_size(passer["kind"]).x - 1.0:
 			passer = {}
 		return
 	if real <= 0.0:

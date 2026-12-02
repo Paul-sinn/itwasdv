@@ -303,6 +303,7 @@ var helper := false  ## U36: 2호차
 var helper_hint := false     ## v11 U102 --helperhint
 var tag_rank := false        ## v11 U104 --tagrank
 var auto_roll := false       ## v11 U103 --autoroll
+var wide := 0                ## v11 U112 --wide=<캔버스 폭>: 작은 창 가로를 그 폭으로 늘린 채 켬 (설정 [small] width를 시험 설정에 써 둠, 480 ~ 모니터 폭)
 var fresh := false           ## v11 U109 --fresh: 새 판 그대로 (첫 바퀴 시계 0 = 물류센터에서 첫 싣기부터, 처음 안내도 그대로)
 var helper_driver := false   ## v11 U98 --helperdriver: 보조 트럭 기사 작은 창
 var view_helper := false   ## v11 U81 --view=1: 2호차 (+0, 짐 싣기를 마치고 달리는 중)를 봄 (위쪽 탈것 고르기와 같은 _pick_vehicle)
@@ -440,6 +441,8 @@ func _initialize() -> void:
 			tag_rank = true
 		elif a == "--autoroll":   # v11 U103
 			auto_roll = true
+		elif a.begins_with("--wide="):   # v11 U112
+			wide = a.trim_prefix("--wide=").to_int()
 		elif a == "--fresh":   # v11 U109
 			fresh = true
 		elif a == "--view=1":   # v11 U81 (--helper와 같이)
@@ -489,6 +492,8 @@ func _run() -> void:
 		Save.write_file(TEST_SAVE, old, floori(Time.get_unix_time_from_system()) - 3 * 3600)
 	(ScreenMode as Object).set("settings_path", TEST_SETTINGS)   # 진짜 설정 파일을 안 건드리게
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
+	if wide > 0:   # v11 U112 늘린 작은 창으로 켬 (사용자가 늘려 둔 것과 같은 길)
+		ScreenMode.save_value(ScreenMode.SMALL_SECTION, ScreenMode.WIDTH_KEY, wide)
 	var m: Node = load("res://scenes/main.tscn").instantiate()
 	m.save_path = TEST_SAVE
 	m.logo_ask = 1 if logo else 0   # U55 녹화 저장은 시험 저장이라 --logo일 때만 고르는 창
@@ -563,9 +568,9 @@ func _run() -> void:
 				while k < k1 and not (side.section(k)[1] and side.section(k)[7]):
 					k += 1
 				g0 = (k * w + 0.5) / row[1]
-			side.travel = g0 - Feel.BIG_CANVAS.x / row[1]
+			side.travel = g0 - side.view_w / row[1]   # v11 U112 넓은 작은 창이면 그 폭
 			var sec: Array = side.section(floori(g0 * row[1] / w))   # v11 U89 터널이면 그 조각 수
-			side.cruise = (w * sec[6] + Feel.BIG_CANVAS.x) / row[1] / (seconds * 0.95) if cruise_px <= 0.0 else cruise_px / row[1]
+			side.cruise = (w * sec[6] + side.view_w) / row[1] / (seconds * 0.95) if cruise_px <= 0.0 else cruise_px / row[1]
 			where = ", %d번 마을 뒤 %s (%d조각, 진행 대신 땅 %.0f칸/초로)" % [v + 1, "터널" if sec[7] else "사이 구간", sec[6], side.cruise]
 		else:
 			side.travel = side.travel_at(v)

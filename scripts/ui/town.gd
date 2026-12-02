@@ -434,9 +434,9 @@ class Picture extends Node2D:
 class SideShow extends Node2D:
 	var stage: SubViewport        ## 옆 화면 그림 캔버스
 
-	## 그림이 놓이는 곳 (운전 캔버스 좌표)
+	## 그림이 놓이는 곳 (운전 캔버스 좌표. v11 U112 늘린 작은 창이면 그 폭)
 	func rect() -> Rect2:
-		return Rect2(Vector2.ZERO, Feel.BIG_CANVAS)
+		return Rect2(Vector2.ZERO, Vector2(stage.size))
 
 	func _draw() -> void:
 		draw_texture_rect(stage.get_texture(), rect(), false)
@@ -446,6 +446,7 @@ var picture := Picture.new()   ## 캔버스 쪽 그림 (main.gd가 SubViewport�
 var side: SideView = null     ## v11 옆 화면 (main.drive_view "side"면 make_side). null = 뒤에서 보는 옛 화면 (picture)
 var side_stage: SubViewport   ## 옆 화면 그림 캔버스 480x270 (큰 화면·작은 창이 같은 그림. main.gd가 stage 안에 넣음)
 var side_show: SideShow       ## side_stage 그림을 운전 캔버스에 붙이는 것 (main.gd가 stage에 넣음)
+var small_canvas := Vector2(Feel.SIDE_SMALL_CANVAS)   ## v11 U112 옆 화면 작은 창 캔버스 (가로를 늘린 폭. main이 layout 전에)
 var truck: Truck              ## 내 트럭 (= trucks[0])
 var trucks: Array[Truck] = []   ## 계산 쪽 트럭 번호 순 (1~ = 보조 트럭). 운전 장면에는 view_truck 하나만 보임
 var view_truck := 0           ## 운전 장면에 보이는 트럭 (작은 창은 늘 0, 큰 화면은 v11 U63 위쪽 탈것 고르기 main.picker)
@@ -757,7 +758,11 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	view = kind
 	_top_px = top_px
 	# 지금 캔버스 (아이콘·글자 자리도 이것 기준). 작은 창 = 옆 화면이면 가로 480x270, 옛 뒤 화면이면 세로 180x270 (옆 화면일 때 옛 그림은 숨김)
-	picture.canvas = Vector2((Feel.SIDE_SMALL_CANVAS if side else Feel.BACK_SMALL_CANVAS) if kind == "small" else Feel.BIG_CANVAS)
+	picture.canvas = (small_canvas if side else Vector2(Feel.BACK_SMALL_CANVAS)) if kind == "small" else Vector2(Feel.BIG_CANVAS)
+	if side:   # v11 U112 옆 화면 폭 = 캔버스 폭 (큰 화면 480, 늘린 작은 창은 그 폭)
+		side.view_w = picture.canvas.x
+		side_stage.size = Vector2i(picture.canvas)
+		side_show.queue_redraw()
 	if kind == "small":
 		view_truck = 0
 	_place_trucks()
@@ -1066,7 +1071,8 @@ func banner_step(real: float) -> void:
 	if not _banner.visible:
 		return
 	_banner.reset_size()
-	_banner.position = (to_view(Vector2(Feel.BIG_CANVAS.x / 2.0, Feel.SIDE_BANNER_Y)) - _banner.size / 2.0).round()
+	_banner.position = (to_view(Vector2(picture.canvas.x / 2.0, Feel.SIDE_BANNER_Y)) - _banner.size / 2.0).round()
+
 	var edge := minf(_banner_left, Feel.SIDE_BANNER_SECONDS - _banner_left)
 	_banner.modulate.a = 1.0 if Prefs.get_value("ui/reduce_motion") else clampf(edge / Feel.SIDE_BANNER_FADE, 0.0, 1.0)
 
