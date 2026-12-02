@@ -137,6 +137,7 @@ const Bgm = preload("res://scripts/ui/bgm.gd")
 const Radio = preload("res://scripts/ui/radio.gd")
 const VehiclePicker = preload("res://scripts/ui/vehicle_picker.gd")
 const SpecPanel = preload("res://scripts/ui/spec_panel.gd")
+const Fonts = preload("res://scripts/ui/fonts.gd")
 
 const AUTOSAVE_SECONDS := 30.0        ## 30초마다 저장 (배속과 상관없이 진짜 30초)
 const TRUCK := 0   ## 내 트럭 번호 (구석 줄 "+N", 치트 키). 강화·세팅은 panel.truck (튜닝숍 트럭 탭)
@@ -285,6 +286,7 @@ var _measure_seconds := 0.0
 var _measure_earned := 0
 var _measure_hourly := 0.0
 var _debug_label: Label
+var _font_tag: Label   ## v11 U113 디버그 F10 글꼴 조합 이름 (화면 위 가운데 잠깐)
 var _last_cheat := ""
 var _bg: ColorRect
 var _ui_scale := 1.0               ## 큰 화면 건물 화면·설정·대화 창 배수 (캔버스가 1600x900이면 1)
@@ -302,6 +304,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE   # 빈 곳 클릭은 _unhandled_input에서 처리
 	Prefs.read_file()
+	if Feel.FONT_SET != 0:   # v11 U113 게임 글꼴 (0 = 지금 글꼴 그대로라 안 건드림)
+		Fonts.apply(get_tree(), Feel.FONT_SET)
 	if Prefs.get_value("ui/locale") != "":   # 안 골랐으면 Godot이 이미 PC 언어 (한국어가 아니면 en)
 		TranslationServer.set_locale(Prefs.locale())
 	_line_language_all()
@@ -2718,6 +2722,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F7: _open_persona()
 		KEY_F8: cheat_long()
 		KEY_F9: cheat_long_end()
+		KEY_F10: next_font()   # v11 U113 글꼴 후보 (출시 때 뺌)
 		_: return
 	get_viewport().set_input_as_handled()
 
@@ -2945,6 +2950,28 @@ func cheat_long() -> void:
 	LongJob.accept(state, balance)
 	_end_lap()
 	_last_cheat = tr("CHEAT_LONG") % Fmt.job_name(id)
+
+
+## v11 U113 디버그 F10: 다음 글꼴 조합 (Feel.FONT_SETS, 끝에서 처음으로) + 이름을 화면 위 가운데 FONT_NAME_SECONDS초 (출시 때 뺌)
+func next_font() -> void:
+	var name := Fonts.apply(get_tree(), Fonts.now + 1)
+	if _font_tag == null:
+		_font_tag = Label.new()
+		_font_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_font_tag.add_theme_constant_override("outline_size", 4)
+		_font_tag.add_theme_color_override("font_outline_color", Color.BLACK)
+		add_child(_font_tag)
+	_font_tag.text = tr("DEBUG_FONT") % [Fonts.now + 1, Feel.FONT_SETS.size(), name]
+	_font_tag.reset_size()
+	_font_tag.position = Vector2(roundf((get_viewport_rect().size.x - _font_tag.size.x) / 2.0), 8.0)
+	_font_tag.visible = true
+	move_child(_font_tag, -1)   # 열린 창들 위에
+	if _font_tag.has_meta(&"tween"):
+		(_font_tag.get_meta(&"tween") as Tween).kill()
+	var tw := create_tween()
+	tw.tween_interval(Feel.FONT_NAME_SECONDS)
+	tw.tween_callback(func(): _font_tag.visible = false)
+	_font_tag.set_meta(&"tween", tw)
 
 
 ## v11 U88 F9: 장거리 끝 (돌아오기). 의뢰 시간을 다 흘려 진짜 끝 (LongJob.tick → 배수 몫 받음·완료 알림).

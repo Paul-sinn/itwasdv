@@ -47,6 +47,13 @@ const TRAY_ICON_SIZE := 32                    ## 알림 영역 아이콘 그림 
 const TRAY_MENU_DELAY := 0.3                  ## 아이콘 오른쪽 클릭 뒤 메뉴를 띄우기까지 초 (버튼을 뗀 뒤에 뜨게)
 ## 큰 화면 글자 배수 = 정수배 × 이 값 (캔버스 높이가 270으로 같아도 큰 화면은 정보가 많아 글자를 작게). 작은 창은 정수배 그대로
 const BIG_TEXT_PER_SCALE := 0.55
+## v11 U113 게임 글꼴 (한 곳): 조합 = art/fonts 파일 이름 차례 (앞 글꼴에 없는 글자는 다음 글꼴로). [] = 지금 글꼴 (Godot 기본, 한글은 Windows 글꼴).
+## 칸 크기 (그 배수 크기에서 또렷): PixeloidSans 9px (한글 없음) · Galmuri11 12px · Galmuri9 10px · Mulmaru 12px · neodgm (Neo둥근모) 16px. 라이선스는 art/fonts/*_LICENSE.txt (전부 SIL OFL 1.1)
+const FONT_DIR := "res://art/fonts/"
+const FONT_SETS := [[], ["PixeloidSans.ttf", "Galmuri11.ttf"], ["PixeloidSans.ttf", "Galmuri9.ttf"], ["PixeloidSans.ttf", "Mulmaru.ttf"], ["PixeloidSans.ttf", "neodgm.ttf"],
+		["Galmuri11.ttf"], ["Mulmaru.ttf"], ["neodgm.ttf"]]   ## [초안] 후보 (사용자가 진짜 창에서 디버그 F10으로 넘겨 보고 고름)
+const FONT_SET := 0                 ## 쓰는 조합 (FONT_SETS 번호). 0 = 지금 글꼴 그대로. 사용자가 고르면 이 한 줄
+const FONT_NAME_SECONDS := 1.5      ## [초안] 디버그 F10으로 바꾸면 조합 이름이 화면 위 가운데 뜨는 진짜 초
 
 # --- v10a: 운전 화면 도형 (캔버스 좌표. 작은 창 180 폭·큰 화면 480 폭 둘 다, 높이 270) ---
 ## v10b U4 [초안]: 목표 그림(art/style/target_rural.png)을 180x270으로 줄여 잰 값에 맞춤. 지평선만 바꾸면 길·하늘·길가가 다 따라감
