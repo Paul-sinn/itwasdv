@@ -304,6 +304,9 @@ var helper_hint := false     ## v11 U102 --helperhint
 var tag_rank := false        ## v11 U104 --tagrank
 var auto_roll := false       ## v11 U103 --autoroll
 var wide := 0                ## v11 U112 --wide=<캔버스 폭>: 작은 창 가로를 그 폭으로 늘린 채 켬 (설정 [small] width를 시험 설정에 써 둠, 480 ~ 모니터 폭)
+var fast_from := -1.0        ## 다듬기 26 --fast=<시작 초>,<끝 초>: 그 사이 F2처럼 게임 시간 Feel.CHEAT_TIME_SCALE배 (문워크 재현)
+var fast_to := -1.0
+var widen := 0               ## 다듬기 26 --widen=<캔버스 폭>: 달리다 다음 터널 입구가 화면 안 (왼쪽 200칸 ~ 오른쪽 끝 60칸 앞)에 오면 작은 창을 그 폭으로 늘림 (장거리 중 창을 늘린 버그 재현)
 var fresh := false           ## v11 U109 --fresh: 새 판 그대로 (첫 바퀴 시계 0 = 물류센터에서 첫 싣기부터, 처음 안내도 그대로)
 var helper_driver := false   ## v11 U98 --helperdriver: 보조 트럭 기사 작은 창
 var view_helper := false   ## v11 U81 --view=1: 2호차 (+0, 짐 싣기를 마치고 달리는 중)를 봄 (위쪽 탈것 고르기와 같은 _pick_vehicle)
@@ -443,6 +446,12 @@ func _initialize() -> void:
 			auto_roll = true
 		elif a.begins_with("--wide="):   # v11 U112
 			wide = a.trim_prefix("--wide=").to_int()
+		elif a.begins_with("--fast="):   # 다듬기 26
+			var p := a.trim_prefix("--fast=").split(",")
+			fast_from = float(p[0])
+			fast_to = float(p[1])
+		elif a.begins_with("--widen="):   # 다듬기 26
+			widen = a.trim_prefix("--widen=").to_int()
 		elif a == "--fresh":   # v11 U109
 			fresh = true
 		elif a == "--view=1":   # v11 U81 (--helper와 같이)
@@ -877,6 +886,10 @@ func _run() -> void:
 		_tunnel_switch_show(m)
 	if runners:
 		_runners_show(m)
+	if widen > 0:
+		_widen_show(m)
+	if fast_from >= 0.0:
+		_fast_show(m)
 	if helper_driver:
 		_helper_driver_show(m)
 	if helper_hint:
@@ -1569,6 +1582,33 @@ func _runners_show(m: Node) -> void:
 			print("사람 (%.1f초쯤, 프레임 %d쯤): %s 화면 빠르기 %.1f칸/초 (자기 %.1f, 땅 %.1f)" % [_now_s(), floori(_now_s() / every),
 					side.runners.map(func(r): return r["name"]), side.runner_speed(), side.runner_own(), side.ground_px()])
 		had = side.runners.size()
+		await process_frame
+
+
+## --fast: fast_from초 ~ fast_to초에 게임 시간 CHEAT_TIME_SCALE배 (main._toggle_fast_time과 같은 배수)
+func _fast_show(m: Node) -> void:
+	while _now_s() < fast_from:
+		await process_frame
+	Engine.time_scale = Feel.CHEAT_TIME_SCALE
+	print("빠르게 %.0f배 (%.1f초쯤, 프레임 %d쯤)" % [Feel.CHEAT_TIME_SCALE, _now_s(), floori(_now_s() / every)])
+	while _now_s() < fast_to:
+		await process_frame
+	Engine.time_scale = 1.0
+	print("보통 빠르기 (%.1f초쯤, 프레임 %d쯤)" % [_now_s(), floori(_now_s() / every)])
+
+
+## --widen: 다음 터널 입구가 화면 안에 오면 작은 창을 그 폭으로 (진짜 창 크기도 바뀜)
+func _widen_show(m: Node) -> void:
+	var side = m.town.side
+	while _now_s() < seconds and is_instance_valid(side):
+		var row: Array = side._layer("row")
+		var x: float = side.travel * row[1]
+		var w: float = side._piece_w(row)
+		var tn: Array = side._tunnel_near(x, w) if not side._in_tunnel else []
+		if not tn.is_empty() and tn[0] * w > x + 200.0 and tn[0] * w < x + side.view_w - 60.0:
+			print("창 늘림 (%.1f초쯤, 프레임 %d쯤): 터널 입구 화면 x %.0f, 폭 %d → %d" % [_now_s(), floori(_now_s() / every), tn[0] * w - x, side.view_w, widen])
+			m.screen.set_small_width(widen)
+			return
 		await process_frame
 
 

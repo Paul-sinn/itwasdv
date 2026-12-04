@@ -64,6 +64,7 @@ func _run() -> void:
 	var b = m.balance
 	var s = m.state
 	b.routes["long"]["unlock_star"] = b.max_star + 1   # 준비: 장거리 의뢰는 안 섞음
+	s.parcels_total = maxi(s.parcels_total, 1)   # v11 C62 새 판 첫 바퀴 앞당김은 끔: 바퀴 시계를 0으로 되돌리면 한 바퀴를 한 프레임에 지난 것으로 읽음 (check_align과 같음)
 	var dock_rows := []
 	var tossed := [0, []]
 	for w: int in WIDTHS:

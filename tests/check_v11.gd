@@ -792,6 +792,7 @@ func _fuel_stop() -> void:
 	var apart_seen := []
 	tk.star = 0
 	tk.lap_delay = 0.0
+	s.parcels_total = maxi(s.parcels_total, 1)   # v11 C62 새 판 첫 바퀴 앞당김 (배송 0건이면 바퀴마다 싣기 건너뜀)은 끔: 이 확인은 바퀴 시계만 넘겨 배송 수가 0에 머묾
 	for c: Array in [[100000, 30000, 1, false], [10000, 30000, 1, false], [10000, 30000, 2, false], [10000, 30000, 1, true]]:   # [돈, 쌓인 기름값, 작은 창 배수, 큰 화면]
 		m.screen.set_small_scale(c[2])
 		if c[3] != (m.screen.mode == ScreenMode.Mode.FULL):

@@ -177,6 +177,9 @@ var _run_k0 := -1              ## v11 U112 넓은 화면 터널 입구에서 카
 var _run_t0 := 0.0             ## 그 달리기 시작 (_t)
 var _run_from := 0.0           ## 그때 트럭 밀림 (캔버스 칸)
 var _run_now := 0.0            ## 지금 달리기 트럭 밀림 (truck_shift가 땅 밀림과 큰 쪽)
+var _stop_k0 := -1             ## 다듬기 26 카메라가 멈출 자리를 정해 둔 터널 첫 조각 (_pin_stop)
+var _stop_x0 := 0.0            ## 그 터널 입구에서 카메라가 멈출 땅 (집 줄 칸, INF = 안 멈추고 땅대로)
+var _stop_w := 0.0             ## 그때 화면 폭
 var runs_shown: Array = []     ## U112 [터널 첫 조각, 시작 _t, 구멍에 닿은 _t (−1 = 아직), 건너뛴 땅 칸] (확인)
 ## v11 U79 얇은 길 시험판 (실행 인자 Feel.SIDE_THIN_ARG, 시골·주택가 조각만). 확인은 직접 켬
 var thin_road: bool = Feel.SIDE_THIN_ARG in OS.get_cmdline_args() or Feel.SIDE_THIN_ARG in OS.get_cmdline_user_args()
@@ -387,13 +390,21 @@ func _plan_from(g0: float, x0: float, stretch: float, prev: float) -> Array:
 	if g1 <= _depot_g + 0.000001:
 		aim = (_depot_t - x0 - _coast(lap_q)) / ((_depot_g - g0) * leg_len)
 	var fit := Feel.SIDE_LEG_FIT
-	var lo := maxf(1.0 - fit, prev / (1.0 + fit))
 	var hi := minf(1.0 + fit, minf(prev * (1.0 + fit), stretch))
+	var lo := minf(maxf(1.0 - fit, prev / (1.0 + fit)), hi)   # 다듬기 26 문워크: 앞 구간이 상한보다 빨랐으면 (60배속 등) lo > hi → 새 계획도 상한을 넘어 매 프레임 다시 계획 = 트럭이 선 채 진행만 가다 물류센터를 지나쳐 거꾸로 옮겨 댐
 	var x1 := x0 + want * clampf(aim, lo, hi)
+	if g1 >= _depot_g - 0.000001 and aim < lo:   # 다듬기 26 마지막 구간은 느려져도 셔터에 (지나쳐 뒤로 옮겨 대지 않게. 이미 지났으면 그 자리)
+		x1 = x0 + want * maxf(aim, 0.0)
 	if g1 < _depot_g - 0.000001 and (aim < lo - 0.001 or aim > hi + 0.001):
 		_refit = true
 	var door := false
-	var stop := _place_stop(x1, x0) if g1 < _depot_g - 0.000001 else []   # U15 고속도로: 서는 곳 조각을 놓고 그 문에 (안 서고 뿌리면 놓기만)
+	# U15 고속도로: 서는 곳 조각을 놓고 그 문에 (안 서고 뿌리면 놓기만). 다듬기 26 문은 흐름 상한 (stretch) 안만: 넓은 화면은 화면 밖 첫 조각이 멀어
+	# 상한 넘는 문에 맞추면 매 프레임 다시 계획 (선 채 진행만 감) → 한 번에 튀어 감·물류센터를 지나쳐 뒤로 옮겨 댐. 그 안에 문이 없으면 길에 섬
+	var stop := _place_stop(x1, x0, x0, x0 + want * stretch) if g1 < _depot_g - 0.000001 else []
+	var g2 := g1 + next_stop(q + g1 - g0, _n) - (q + g1 - g0)
+	if g2 < _depot_g - 0.000001:   # 다듬기 26 다음 구간 서는 곳은 아직 화면 밖일 때 미리 놓음 (넓은 화면은 그 구간을 계획할 때 이미 화면 안)
+		var x2 := x1 + (g2 - g1) * leg_len
+		_place_stop(x2, x0, x2 - (g2 - g1) * leg_len * fit, x2 + (g2 - g1) * leg_len * fit)
 	if not stop.is_empty():
 		if not spray:
 			x1 = stop[0]
@@ -410,7 +421,7 @@ func _plan_from(g0: float, x0: float, stretch: float, prev: float) -> Array:
 ## U15 고속도로 (그 자리 노선 stop > 0): 땅 x(문이 트럭 옆에 오길 바라는 자리)에 가장 가까운 문이 오게, 화면 밖 앞 집 줄 조각 하나를 서는 곳 조각
 ## (<앞글자>_stop_<섞기>)으로 바꿈 → [그 문이 트럭 옆에 오는 땅]. 사이 구간·물류센터·주유소 조각과 지금(땅 x0) 화면에 보이는 조각은 안 바꿈.
 ## 그 자리 노선에 서는 곳 조각이 없으면 (시골·주택가) 빈 것 → 집 줄 문 찾기 그대로
-func _place_stop(x: float, x0: float) -> Array:
+func _place_stop(x: float, x0: float, a := -INF, b := INF) -> Array:
 	var row := _layer("row")
 	var v: float = row[1]
 	var w := _piece_w(row)
@@ -420,7 +431,9 @@ func _place_stop(x: float, x0: float) -> Array:
 		return []
 	var first := maxi(kf - 2, ceili((floorf(x0 * v) + view_w) / w))
 	var best := []
-	for k in range(first, first + 5):
+	var ks: Array = range(first, first + 5)
+	ks.append_array(stops_at.keys().filter(func(k): return k < first and k >= kf - 3))   # 다듬기 26 이미 놓은 (화면에 보이는) 서는 곳도
+	for k: int in ks:
 		var s := section(k)
 		var n: int = Feel.SIDE_ROUTE_VILLAGES[s[5]]["stop"]
 		if s[1] or n <= 0 or depots.has(k) or gases.has(k):
@@ -428,6 +441,8 @@ func _place_stop(x: float, x0: float) -> Array:
 		var pick: int = stops_at.get(k, piece(shuffle_seed + 503, k, n))
 		for d: Vector2 in doors("%s_stop_%d" % [Feel.SIDE_VILLAGES[s[0]][1], pick + 1], pick, row[3]):
 			var t := (k * w + d.x - at + 0.5) / v
+			if t < a or t > b:   # 다듬기 26 이 구간 범위 밖
+				continue
 			if best.is_empty() or absf(t - x) < absf(best[0] - x):
 				best = [t, k, pick]
 	if best.is_empty():
@@ -468,6 +483,7 @@ func cut() -> void:
 	_tc_out = -1
 	_tc_skip = false
 	_hold_debt = 0.0
+	_stop_k0 = -1   # 다듬기 26
 	runners.clear()   # v11 U90 다른 트럭·동네 = 다른 인도
 	passer = {}   # v11 U81 다른 트럭 = 다른 길 (지나가던 차는 그 땅과 같이 툭 옮겨지므로 지움)
 
@@ -752,7 +768,10 @@ func _process(delta: float) -> void:
 		var coast := (phase == "stop" and (spray or in_gap())) or (phase == "incident" and in_tunnel_slot())   # U8 사이 구간·U10 진짜 배수 SIDE_SPRAY_MULT 이상 (U81 짧은 구간도)은 안 섬. v11 U89 터널 안에서는 돌발로도 안 섬
 		if coast or (_was_coast and phase == "drive"):   # v11 U81 그 정차에 들어가고 나오는 프레임도: 계획이 간 몫이 모자라면 달리던 빠르기만큼 채움 (전엔 한 프레임 튐·멈칫)
 			if moved >= 0.0 and moved < _v * delta:   # 밖에서 땅을 옮긴 프레임 (확인·녹화 도우미, 뒤로)은 안 채움
+				var was := travel
 				travel += _v * delta - moved
+				if _depot_g > _g + 0.000001 and travel > _depot_t:   # 다듬기 26 바퀴 끝 물류센터 셔터 (주유기)를 지나쳐 흐르지 않음 (터널 안 돌발·60배속에 지나쳐 뒤로 옮겨 댔음)
+					travel = maxf(_depot_t, was)
 				_coasted = true
 		elif phase == "drive" and moved >= 0.0:   # 밖에서 땅을 뒤로 옮긴 프레임 (확인·녹화 도우미)은 안 잼 (−수만 칸/초로 재서 바퀴 끝 자리가 틀어졌음)
 			_v = moved / delta
@@ -772,6 +791,7 @@ func _process(delta: float) -> void:
 			_refit = false
 			_replace_depot(fuel_next)
 	_hold_tunnel(real)   # U89 덧 4
+	_pin_stop()   # 다듬기 26
 	_run_in()   # v11 U112
 	_last_travel = travel
 	var rest := 0.0 if _parcels().is_empty() else Feel.SIDE_PARCEL_REST   # U59 닿은 뒤 놓인 그림을 잠깐
@@ -1742,7 +1762,8 @@ func _watch_tunnel() -> void:
 			_tc_out = -1
 	var inside := in_tunnel()
 	if _tunnel_known and inside != _in_tunnel and not reduce:
-		_dim_at = _t
+		var u := (_t - _dim_at) / Feel.SIDE_TUNNEL_DIM_SECONDS
+		_dim_at = -100.0 if u >= 0.0 and u < 0.5 else _t   # 다듬기 26 앞 어두워짐이 반도 안 됐으면 (60배속에 터널을 그 사이 지남) 둘 다 없던 것으로: 안 그림이 한 프레임 튐
 		dims_shown.append([inside, _t])
 	if inside and not _in_tunnel:   # 들어감 (처음 프레임·cut 뒤 안이면 그때부터 셈)
 		_hold_debt = 0.0
@@ -1815,7 +1836,7 @@ func view_travel() -> float:
 	var tn := _tunnel_near(x, w)
 	if tn.is_empty():
 		return travel
-	var x0: float = tn[0] * w + w - view_w   # v11 U112 입구 조각 오른쪽 끝 = 화면 오른쪽 끝 (480이면 입구 조각 왼쪽 = 화면 왼쪽)
+	var x0 := _stop_at(tn, w)   # v11 U112 입구 조각 오른쪽 끝 = 화면 오른쪽 끝 (480이면 입구 조각 왼쪽 = 화면 왼쪽). 다듬기 26 정해 둔 자리
 	var x1: float = (tn[0] + tn[1] - 1) * w
 	var c := x
 	if x < (tn[0] * w + x1) / 2.0:   # 입구 쪽: x0 − e까지 그대로 → x0 + e에서 x0에 멈춤
@@ -1825,14 +1846,41 @@ func view_travel() -> float:
 	return c / v
 
 
-## v11 U112 화면 왼쪽이 땅 x (집 줄 칸)일 때 화면 (view_w)에 걸친 첫 터널 (tunnel_at 모양, 없으면 [])
+## v11 U112 화면 왼쪽이 땅 x (집 줄 칸)일 때 화면 (view_w)에 걸친 첫 터널 (tunnel_at 모양, 없으면 []).
+## 다듬기 26 출구를 지나 카메라가 다시 땅대로인 터널은 건너뜀 (바로 뒤 터널의 멈출 자리를 그 앞에서 정하게: 전엔 앞 터널을 놓을 때 뒤 터널 멈춤 자리로 화면이 뒤로 튐)
 func _tunnel_near(x: float, w: float) -> Array:
 	var k := floori(x / w)
 	for kk in range(k, k + ceili(view_w / w) + 1):
 		var tn := tunnel_at(kk)
-		if not tn.is_empty():
+		if not tn.is_empty() and x < (tn[0] + tn[1] - 1) * w + Feel.SIDE_TUNNEL_STOP_EASE:
 			return tn
 	return []
+
+
+## 다듬기 26 터널 tn 입구에서 카메라가 멈출 땅 (INF = 안 멈춤): 정해 둔 것 (_pin_stop), 없으면 입구 조각 오른쪽 끝 = 화면 오른쪽 끝
+func _stop_at(tn: Array, w: float) -> float:
+	return _stop_x0 if tn[0] == _stop_k0 else tn[0] * w + w - view_w
+
+
+## 다듬기 26 카메라가 멈출 자리를 터널을 처음 볼 때 정하고, 화면 폭이 바뀌면 다시 정함. 그 자리를 이미 지났으면 (멈추기 전에 창을 넓힘·바로 앞 터널)
+## 안 멈추고 땅대로 (INF: 트럭도 달려 들어가지 않고 땅 빠르기로 구멍에). 이미 멈췄거나 멈추는 중이면 그 자리 그대로 (폭이 바뀌어도 화면이 안 튐)
+func _pin_stop() -> void:
+	var row := _layer("row")
+	var w := _piece_w(row)
+	var x: float = travel * row[1]
+	var tn := _tunnel_near(x, w) if not _in_tunnel else []
+	if tn.is_empty():
+		return
+	var e := Feel.SIDE_TUNNEL_STOP_EASE
+	var x0: float = tn[0] * w + w - view_w
+	if tn[0] != _stop_k0 or not _tunnel_known:   # 처음 프레임·cut·자리 옮김 뒤 (이전 프레임 없음)는 다시 정하고 예전대로 멈춤
+		_stop_k0 = tn[0]
+		_stop_x0 = x0 if x <= x0 - e + 0.5 or not _tunnel_known else INF
+	elif view_w != _stop_w and x <= _stop_x0 - e:   # 아직 멈추기 전에 폭이 바뀜
+		_stop_x0 = x0 if x <= x0 - e else INF
+	_stop_w = view_w
+	if x <= _stop_x0 - e and _depot_g > _g + 0.000001 and _depot_t * row[1] > x and _depot_t * row[1] < tn[6] - truck_rect().end.x:
+		_stop_x0 = INF   # 바퀴 끝 물류센터가 입구 앞: 멈춰 달려 들어가면 땅을 건너뛰며 물류센터를 지나쳐 터널 안에서 뒤로 옮겨 댐 → 땅대로
 
 
 ## U89 덧 4 트럭을 그리는 x 밀림 (캔버스 칸) = 땅 − 그림 땅 (카메라가 멈춘 동안 트럭이 앞으로 감). v11 U112 넓은 화면 터널 입구는 달리기 (_run_in)와 큰 쪽
@@ -1850,7 +1898,7 @@ func _run_in() -> void:
 	var w := _piece_w(row)
 	var x := travel * v
 	var tn := _tunnel_near(x, w) if view_w > w + 0.5 and not _in_tunnel else []
-	var x0: float = tn[0] * w + w - view_w if not tn.is_empty() else 0.0
+	var x0: float = _stop_at(tn, w) if not tn.is_empty() else 0.0
 	if tn.is_empty() or x < x0 + Feel.SIDE_TUNNEL_STOP_EASE or x >= tn[0] * w + w:   # 카메라가 아직 안 멈춤 / 입구 조각을 지남
 		_run_k0 = -1
 		return
@@ -1909,7 +1957,7 @@ func _draw_tunnel(part: String, layer: Array) -> void:
 		if not s[1] or not s[7]:
 			continue
 		var end := "in" if s[2] == 0 else ("out" if s[2] == s[6] - 1 else "")
-		if end == "":   # U89 덧 4 가운데 조각 (산 앞면)은 안 그림: 카메라가 입구·출구에 멈춰 안 보이고, 그 사이는 안 그림이 덮음
+		if end == "" and not (k - s[2] == _stop_k0 and _stop_x0 == INF):   # 가운데 조각은 카메라가 안 멈추는 터널만 (멈추면 화면 밖, 다듬기 26)
 			continue
 		var img := ""
 		if part == "row":

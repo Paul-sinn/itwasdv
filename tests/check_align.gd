@@ -113,6 +113,7 @@ func _launch() -> Node:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	main.save_path = TEST_SAVE
 	root.add_child(main)
+	main.state.parcels_total = 1   # v11 C62 새 판 첫 바퀴 앞당김 (싣기 건너뜀)은 끔: 이 확인은 바퀴 시계를 0부터 넘기는데, 앞당긴 시계를 0으로 되돌리면 옆 화면이 한 바퀴를 한 프레임에 지난 것으로 읽음 (진짜 게임은 시계를 안 되돌림)
 	main.screen.mode_changed.connect(func(mode): root.size = Feel.BACK_SMALL_CANVAS * main.screen.small_scale if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
 	main.state.rush_enabled = false
 	main.state.rank_best = 1   # 순위 보상 알림이 안 끼게
