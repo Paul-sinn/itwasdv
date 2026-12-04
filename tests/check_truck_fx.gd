@@ -134,9 +134,10 @@ func _drawn() -> void:
 	m.screen.enter_full()
 	await _frames(3)
 	print("    켬 %s\n    끔 %s\n    작은 창 끔 %s / 켬 %s" % [on, off, small_off, small_on])
-	_check(on["aura"].size() >= 5 and on["trail"] and on["tier"] == Power.tier(STAR) and on["side_tier"] == Power.tier(STAR), "켬 %s" % [on])
+	# v11 U110: 옆모습 차 밑 네온 빛·구간 색 배기 불꽃은 A17c 그림 (truck_fx_shown, check_truck_stage)으로 옮겨, 겹은 김·잔상·불티·무지개·그림 오라·윤곽 중 그 구간 것 (+25 = 4개)
+	_check(on["aura"].size() >= 3 and on["trail"] and on["tier"] == Power.tier(STAR) and on["side_tier"] == Power.tier(STAR), "켬 %s" % [on])
 	_check(off["aura"].is_empty() and not off["trail"] and off["tier"] == 0 and off["side_tier"] == 0, "끔 %s" % [off])
-	_check(small_off["aura"].is_empty() and not small_off["trail"] and small_on["aura"].size() >= 5, "작은 창 끔 %s 켬 %s" % [small_off, small_on])
+	_check(small_off["aura"].is_empty() and not small_off["trail"] and small_on["aura"].size() >= 3, "작은 창 끔 %s 켬 %s" % [small_off, small_on])
 
 
 func _kept() -> void:
