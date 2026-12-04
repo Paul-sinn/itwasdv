@@ -72,6 +72,7 @@ const Depot = preload("res://scripts/core/depot.gd")
 const Driver = preload("res://scripts/core/driver.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Enhance = preload("res://scripts/core/enhance.gd")
+const Gear = preload("res://scripts/core/gear.gd")   # v11 C65 부품 합성 깡스탯 (trip ↔ gear ↔ company 고리)
 const GameState = preload("res://scripts/core/game_state.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Setting = preload("res://scripts/core/setting.gd")
@@ -139,11 +140,11 @@ static func lap_seconds_left(b: Balance, s: GameState, i: int) -> float:
 	return maxf(0.0, lap_seconds(b, s, i) - s.truck(i).lap_clock)
 
 
-## 트럭 i의 평균 한 바퀴 싣는 수 = (기본 적재량 + 기본 적재함 업그레이드) × (1 + 적재량 % 합) × 노선 stops_mult. 소수점 그대로 (예: 21.6, 시내 32.4).
+## 트럭 i의 평균 한 바퀴 싣는 수 = (기본 적재량 + 기본 적재함 업그레이드 + 구간 덤 + 부품 등급 적재함 (v11 C65)) × (1 + 적재량 % 합) × 노선 stops_mult. 소수점 그대로 (예: 21.6, 시내 32.4).
 ## bonus = 짐 싣기 버프 (_roll_cargo만 넘김, v11 C7)
 ## 실제로 싣는 건수(= 그 바퀴 집 수)는 lap_cargo
 static func cargo(b: Balance, s: GameState, i: int, bonus := 0.0) -> float:
-	var c: float = (b.base_cargo + Upgrade.value(b, s, "box") + Tier.value(b, s.truck(i), "cargo")) * (1.0 + Setting.total(b, s.truck(i), "cargo")) * _route(b, s, i)["stops_mult"] * (1.0 + bonus)
+	var c: float = (b.base_cargo + Upgrade.value(b, s, "box") + Tier.value(b, s.truck(i), "cargo") + Gear.value(b, s, "cargo")) * (1.0 + Setting.total(b, s.truck(i), "cargo")) * _route(b, s, i)["stops_mult"] * (1.0 + bonus)
 	# 20 × 1.4처럼 딱 떨어져야 할 곱이 27.999…로 나와 정수가 아니게 되지 않게 (실수 찌꺼기만 막음)
 	return float(roundi(c)) if absf(c - roundi(c)) < 1e-9 else c
 
@@ -331,6 +332,7 @@ static func advance(state: GameState, b: Balance, i: int, dt: float, rng: Random
 		_drive(state, b, i, dt, rng, events)
 		if i == 0:
 			Visitor.on_time(state, b, dt, rng)
+			Gear.on_time(b, state, dt, rng)   # v11 C65 부품 드랍 (회사 하나의 켜 둔 시계)
 	Quest.check(state, b)
 	if i == 0 and not state.long_unlocked and can_long(b, state, 0):
 		state.long_unlocked = true
@@ -526,8 +528,11 @@ static func apply_offline(state: GameState, b: Balance, seconds_away: float) -> 
 	state.parcels_total += parcels
 	Driver.add_xp(state, b, xp)
 	Weekly.add_parcels(state, b, parcels)
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
 	return { "money": money, "staff": staff, "tax": tax, "parcels": parcels, "spares": spares, "hours": hours, "xp": xp,
-			"full": hours >= cap, "ignored": false, "contract": con[0], "debt_paid": debt_paid }
+			"full": hours >= cap, "ignored": false, "contract": con[0], "debt_paid": debt_paid,
+			"gear": Gear.apply_offline(b, state, hours * rate, rng) }   # v11 C65 꺼 둔 동안 부품 { count, parts, money }
 
 
 ## 속도 = 출력 × (1 + 이동 속도 %). %끼리 더함
@@ -537,7 +542,7 @@ static func _speed_at(b: Balance, t: TruckState, star: int) -> float:
 
 ## 트럭 i의 달리는 초 = 도로(× 노선 road_mult) ÷ 속도. 오버부스트가 걸린 바퀴는 ÷ boost_mult (바퀴 내내 운전 속도 boost_mult배)
 static func _drive_at(b: Balance, s: GameState, i: int, star: int, boosted: bool) -> float:
-	var drive: float = b.road_length * _route(b, s, i)["road_mult"] / _speed_at(b, s.truck(i), star)
+	var drive: float = b.road_length * _route(b, s, i)["road_mult"] / _speed_at(b, s.truck(i), star) * (1.0 - Gear.value(b, s, "drive"))   # v11 C65 터보 부품 등급
 	return drive / boost_mult(b, s.truck(i)) if boosted else drive
 
 
@@ -636,7 +641,7 @@ static func _unit(b: Balance, s: GameState, i: int) -> int:
 		return roundi(_as_route(s, i, "", func(): return _unit(b, s, i)) * _long_scale(b, s, i))
 	var fare := Setting.total(b, t, route_id(s, i, b) + "_fare") + Setting.total(b, t, "fare_all")
 	return roundi(b.unit_price * _route(b, s, i)["price_mult"] * (1.0 + fare) * (1.0 + _ability(b, s, i, "nego")) * (1.0 + Upgrade.value(b, s, "zone"))
-			* (1.0 + Tier.value(b, t, "income")))   # v11 C38 구간 덤 수익
+			* (1.0 + Tier.value(b, t, "income")) * (1.0 + Gear.value(b, s, "fare")))   # v11 C38 구간 덤 수익, C65 ECU 부품 등급
 
 
 ## v11 C15 장거리 바퀴 단가·경험치 배수 = 주 노선 시간당 배송 수 ÷ 장거리 시간당 배송 수 (둘 다 평균: 적재량 ÷ 평균 한 바퀴 초.
@@ -661,7 +666,7 @@ static func _pay(b: Balance, s: GameState, i: int, mult: float) -> int:
 ## 단가 × mult인 배송 1건의 기름값 = round(그 단가 × fuel_rate × (1 − min(기름값 절감 합, fuel_cut_cap))). _pay가 빼는 값 그대로
 static func _fuel(b: Balance, s: GameState, i: int, mult: float) -> int:
 	var f := minf(Setting.total(b, s.truck(i), "fuel_cut"), b.fuel_cut_cap)
-	return roundi(roundi(_unit(b, s, i) * mult) * b.fuel_rate * (1.0 - f))
+	return roundi(roundi(_unit(b, s, i) * mult) * b.fuel_rate * (1.0 - f) * (1.0 - Gear.value(b, s, "fuel")))   # v11 C65 타이어 부품 등급 (절감 상한과 따로)
 
 
 ## 트럭 0이 이번 바퀴를 포함해 몇 바퀴 뒤 끝에서 주유하나 (1 = 이번 바퀴 끝, v11 C4. 화면이 주유소 조각을 미리 깔 때)
@@ -694,7 +699,7 @@ static func _take_in(s: GameState, amount: int) -> int:
 
 ## 단가 × mult인 배송의 팁 = round(그 단가 × tip_rate)
 static func _tip(b: Balance, s: GameState, i: int, mult: float) -> int:
-	return roundi(roundi(_unit(b, s, i) * mult) * b.tip_rate)
+	return roundi(roundi(_unit(b, s, i) * mult) * b.tip_rate * (1.0 + Gear.value(b, s, "tip")))   # v11 C65 사이드 스텝 부품 등급
 
 
 ## 그 단계의 배송 종류 몫 { "normal", "large", "vip" } (합 1). VIP 몫 먼저, 아니면 대형 몫 (열린 것만)

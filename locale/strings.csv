@@ -198,6 +198,8 @@ QUEST_FIRST_ABILITY,첫 능력치,First skill point
 QUEST_FIRST_ABILITY_DESC,물류센터 [기사]에서 능력치 1포인트 찍기,Spend 1 skill point in the Depot's Driver tab
 QUEST_FIRST_SETTING,첫 세팅 돌리기,First setup roll
 QUEST_FIRST_SETTING_DESC,튜닝숍에서 부품 하나를 한 번 돌리기,Roll a setup once at the Tuning Shop
+QUEST_FUSE_FIRST,첫 부품 합성,First part fusion
+QUEST_FUSE_FIRST_DESC,튜닝숍에서 같은 부품 3개를 합쳐 한 등급 올리기,Combine 3 of the same part at the Tuning Shop to raise its grade
 QUEST_FIRST_JUNK,첫 잡옵,First junk option
 QUEST_FIRST_JUNK_DESC,세팅 돌리기 결과에 잡옵(효과 없는 줄)이 한 번 뜨기,Get a junk option (a line with no effect) from a setup roll
 QUEST_STAR_3,엔진 +3,Engine +3

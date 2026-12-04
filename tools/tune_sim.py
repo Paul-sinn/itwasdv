@@ -197,6 +197,7 @@ DEPOT_DAYS = 1.0          # 창고·야간팀: 가격이 하루 수입의 몇 �
 V4_OFFLINE = (8.0, 0.5)   # v4 숫자 비교용: 꺼둔 동안 시간·비율 (v4 balance.json offline.cap_hours, rate)
 HELPER_XP_MULT = None     # v11 C56 덧 숫자 안 비교: 보조 기사 경험치 배수를 이것으로 (None = json driver.helper_xp_mult, v11 C58). --helper-xp-mult
 WANDER = None             # v11 C58 덧 2 "헤매는 유저" (--wander 몫): 번 돈의 이 몫을 큐브에 (세팅 몫 20% 대신), 살펴볼 때 강화를 보조 트럭보다 먼저
+FUSION_ON = True   # v11 C65 False = json fusion 을 안 읽음 (합성 전과 비교: --no-fusion)
                           # (페르소나 C·E의 cheap 순서), 보조 기사 포인트는 도시 뒤 하루 한 번만·받은 것의 절반까지 찍음 [초안]. None = 효율 유저
 HELPER_XPP = None         # v11 C56 덧 숫자 안 비교: 보조 기사 배송 1건 경험치를 이 값 하나로 (None = 게임: 내 트럭과 같은 규칙). --helper-xpp
 SIM_DAYS = 90             # 판정은 30일. 그 뒤는 참고 + 후반 퍼짐 회복 비용용
@@ -315,6 +316,13 @@ class Bal:
                         "book": (list(bk["steps"]), float(bk["drop_per_step"]), float(bk["gold_per_max"])) if bk else None,
                         "kinds": {k: (float(v["per_hour"]), ev(v["items"])) for k, v in bx["kinds"].items()},
                         "lost": (float(bx["lost"]["per_hour"]), float(bx["lost"]["return_minutes"]), int(bx["lost"]["return_xp"]))}
+        fu = d.get("fusion")   # v11 C65 부품 합성 (Player._gear). 없으면 None = 합성 없음
+        self.fusion = None if not fu or not FUSION_ON else {
+            "parts": {p: (v["stat"], [float(x) for x in v["values"]]) for p, v in fu["parts"].items()},
+            "steps": [(int(n), float(m) / 60.0) for n, m in fu["drop_steps"]],   # (떨어진 수 이상, 켜 둔 시간 h) C65 덧
+            "grades": {k: [float(x) for x in c] for k, c in fu["grade_chances"].items()},
+            "n": int(fu["fuse_n"]), "share": float(fu["wanted_share"]), "sell": [float(x) for x in fu["sell_minutes"]],
+            "gift": fu["gift"]}
         lj = d["long_job"]   # v11 C15 장거리 의뢰 (페르소나만 씀: PersonaPlayer._long_job)
         self.long_every = (float(lj["every_hours"][0]), float(lj["every_hours"][1]))
         # v11 C50 맵 (id, 운행 시간 후보 [시간], 배수). 맵은 셔플 백 (LongJob._pick), 시간은 후보 중 고르게
@@ -487,7 +495,8 @@ class Bal:
 
     def cargo(self, tot):
         """평균 한 바퀴 싣는 수 (Trip.cargo, 소수점 그대로) = (기본 적재량 + 기본 적재함 업그레이드) × (1 + 적재량 %) × 노선 stops_mult"""
-        c = (self.base_cargo + self.up["box"] + tot.get("tier_cargo", 0.0)) * (1.0 + tot.get("cargo", 0.0)) * self.stops_mult   # v11 C38 구간 덤 적재
+        c = ((self.base_cargo + self.up["box"] + tot.get("tier_cargo", 0.0) + tot.get("tier_gcargo", 0.0)) * (1.0 + tot.get("cargo", 0.0))
+             * self.stops_mult)   # v11 C38 구간 덤 적재, C65 적재함 부품 등급
         return float(round(c)) if abs(c - round(c)) < 1e-9 else c
 
     def stops(self, tot):
@@ -524,7 +533,7 @@ class Bal:
         + 전체 운임 fare_all (v11 C13)"""
         fare = (tot or {}).get(self.route + "_fare", 0.0) + (tot or {}).get("fare_all", 0.0)
         return roundi(roundi(self.unit_price * (1.0 + fare) * (1.0 + (ab or {}).get("nego", 0.0)) * (1.0 + self.up["zone"])
-                             * (1.0 + (tot or {}).get("tier_income", 0.0))) * mult)   # v11 C38 구간 덤 수익 (Trip._unit)
+                             * (1.0 + (tot or {}).get("tier_income", 0.0)) * (1.0 + (tot or {}).get("tier_gfare", 0.0))) * mult)   # v11 C38 구간 덤 수익, C65 ECU 부품 등급 (Trip._unit)
 
     def unload_cut(self, tot, ab=None):
         """Trip.unload_cut (v11 C14): 능력치 상하차 + 큐브 상하차 속도 합(잡옵 방향제 포함) 0~1"""
@@ -544,7 +553,7 @@ class Bal:
         return min(1.0, self.tip_base + (ab or {}).get("kind", 0.0) + (tot or {}).get("tip_chance", 0.0))
 
     def tip_pay(self, ab=None, mult=1.0, tot=None):
-        return roundi(self.unit(ab, mult, tot) * self.tip_rate)
+        return roundi(self.unit(ab, mult, tot) * self.tip_rate * (1.0 + (tot or {}).get("tier_gtip", 0.0)))   # v11 C65 사이드 스텝 부품 등급
 
     def drop_chance(self, ab=None):
         """Trip.spare_chance: 드랍 × (1 + 정비 지식)"""
@@ -563,7 +572,8 @@ class Bal:
         f = min(tot.get("fuel_cut", 0.0), self.fuel_cut_cap)
         m = min(tot.get("maint_cut", 0.0), self.maint_cut_cap)
         u = self.unit(ab, mult, tot)
-        return u - roundi(u * self.fuel_rate * (1.0 - f)) - roundi(u * self.maint_rate * (1.0 - m))
+        return (u - roundi(u * self.fuel_rate * (1.0 - f) * (1.0 - tot.get("tier_gfuel", 0.0)))   # v11 C65 타이어 부품 등급
+                - roundi(u * self.maint_rate * (1.0 - m)))
 
     def split(self, gross, helper, stage):
         """Trip._split: 번 돈 → (직원 몫, 세금, 내 돈). 직원 몫은 보조 트럭만, 세금은 직원 몫 뗀 나머지를 안 넘음"""
@@ -600,7 +610,7 @@ class Bal:
     def lap_seconds(self, star, tot, boosted=False, ab=None):
         """한 바퀴 초 (싣기·정차 둘 다 상하차 반영: Trip._load·_stop, 정차는 평균 서는 곳 = stops). 걸린 바퀴는 달리는 초 ÷ overboost_mult.
         싣기 × (1 − 분류 속도 업그레이드). v11 C44 싣기·정차 × (처음 출력 ÷ 그 단계 출력)^power_on_unload (Trip._power_cut)"""
-        drive = self.road / self.speed(star, tot)
+        drive = self.road / self.speed(star, tot) * (1.0 - tot.get("tier_gdrive", 0.0))   # v11 C65 터보 부품 등급
         if boosted:
             drive /= self.ob_mult + tot.get("full_boost", 0.0)   # v11 C13 풀부스트
         k = (self.base_power / self.power(star)) ** self.power_on_unload if self.power_on_unload else 1.0
@@ -738,6 +748,7 @@ class Truck:
         self.star = 0
         self.top = 0              # v11 C38 닿은 최고 단계 (TruckState.top_star)
         self.fx = {}              # v11 C38 구간 덤 칸 (Bal.tier_fx)
+        self.gx = {}              # v11 C65 부품 등급 깡스탯 칸 tier_g* (회사 전체: Player._regear 가 모든 트럭에 같은 것)
         self.parts = {p: {"grade": 0, "lines": [], "counters": [0] * (b.max_grade + 1)} for p in b.parts}
         self.tot = {}
         self.frac = 0.0
@@ -762,6 +773,7 @@ class Truck:
     def tot(self, v):
         self._tot = {k: x for k, x in v.items() if not k.startswith("tier_")}
         self._tot.update(self.fx)
+        self._tot.update(self.gx)
 
     def retier(self, b):
         """단계가 오른 뒤 (Tier.note): 닿은 최고 단계를 올리고 구간 덤 칸을 다시"""
@@ -842,6 +854,18 @@ class Player:
         self.book = [0] * (b.box["junk_n"] if b.box else 0)   # v11 C22 물건마다 모은 수
         self.book_acc = 0.0       # 물건 기대 수의 소수 나머지 (1이 되면 하나 들어옴)
         self.book_rng = random.Random(hash(rng.getstate()[1][4:8]))   # 어느 물건인지 (다른 굴림이 안 밀리게)
+        # v11 C65 부품 합성 (gear.gd): 부품함 [순정, 스트리트, 스포츠, 레이싱, 프로토], 확정 지급 뒤 켜 둔 시계, 따로 굴림
+        self.gear = {p: [0] * 5 for p in b.fusion["parts"]} if b.fusion else {}
+        self.gx = {}
+        self.g_on = False
+        self.g_clock = 0.0
+        self.g_rng = random.Random(hash(rng.getstate()[1][8:12]))
+        self.g_first = {}         # 2·3·4 = 어느 부품이든 처음 그 등급, "all" = 다섯 다 프로토 → (켜 둔 시간, 날, 장)
+        self.g_drops = 0
+        self.g_money = 0.0
+        self.g_drop_at = []       # 드랍마다 켜 둔 시간 (꺼 둔 동안 것은 그날 켜 둔 끝), 첫 3시간 표용
+        self.g_fuse_at = []       # 합성마다 켜 둔 시간
+        self.fusions = 0
         self.book_all = {}        # 단계 k → (켜 둔 시간, 날): 물건 전부가 그 단계에 닿은 때
         self.box_money = 0.0
         self.box_2h = 0.0
@@ -1158,6 +1182,8 @@ class Player:
                 return
             self.money -= nxt[1]
             self.trucks.append(Truck(self.b, True, self.on_hours, self.t_day, nxt[1]))
+            self.trucks[-1].gx = self.gx   # v11 C65 부품 등급은 회사 전체
+            self.trucks[-1].tot = self.trucks[-1]._tot
 
     # ---------- v8a 물류센터 업그레이드·랩핑·업적 ----------
     def _event(self, kind, eid):
@@ -1490,6 +1516,8 @@ class Player:
             return self.rolls
         if k == "tickets_used":   # v11 C24 무료권으로 돌린 수
             return self.tickets_used
+        if k == "fusions":   # v11 C65 합성한 수
+            return self.fusions
         if k == "setting_grade":
             return max(p["grade"] for t in self.trucks for p in t.parts.values())
         if k == "part_rolled":
@@ -1545,6 +1573,8 @@ class Player:
             q = qs[self.quest_index]
             self.quest_index += 1
             self._event("quest", q["id"])
+            if self.b0.fusion and q["id"] == self.b0.fusion["gift"]["quest"]:   # v11 C65 확정 지급 (Quest._complete → Gear.give_gift)
+                self._gift()
             self._income(q["money"])
             self._add_xp(q["xp"])
             done += 1
@@ -1610,6 +1640,96 @@ class Player:
             for k in range(1, low + 1):
                 self.book_all.setdefault(k, (self.on_hours, self.t_day))
 
+    # ---------- v11 C65 부품 합성 (gear.gd) ----------
+    def _glevel(self, p):
+        row = self.gear[p]
+        return next((g for g in range(4, 0, -1) if row[g] > 0), 0)
+
+    def _regear(self):
+        """Gear.value 를 모든 트럭 tot 에 (tier_g<칸>). 회사 전체"""
+        gx = {}
+        for p, (stat, vals) in self.b0.fusion["parts"].items():
+            v = vals[self._glevel(p)]
+            if v:
+                gx["tier_g" + stat] = gx.get("tier_g" + stat, 0.0) + v
+        if gx != self.gx:
+            self.gx = gx
+            for t in self.trucks:
+                t.gx = gx
+                t.tot = t._tot
+        lv = [self._glevel(p) for p in self.gear]
+        for g in (2, 3, 4):
+            if max(lv) >= g and g not in self.g_first:
+                self.g_first[g] = (self.on_hours, self.t_day, self.stage)
+        if min(lv) == 4 and "all" not in self.g_first:
+            self.g_first["all"] = (self.on_hours, self.t_day, self.stage)
+
+    def _gift(self):
+        g = self.b0.fusion["gift"]
+        self.g_on = True
+        self.gear[g["part"]][int(g["grade"])] += int(g["n"])
+        self._gfuse()
+
+    def _gwanted(self):
+        """찾는 부품 = 적재함부터 json 차례로 졸업 안 한 첫 부품 (지시서: 유저는 적재함부터 차례로)"""
+        return next((p for p in self.gear if self._glevel(p) < 4), "")
+
+    def _gfuse(self):
+        """유저는 모이면 바로 합성 (낮은 등급부터). 프로토가 되면 남은 아래 등급 매각"""
+        fu = self.b0.fusion
+        hourly = None
+        for p, row in self.gear.items():
+            for g in range(1, 4):
+                while row[g] >= fu["n"]:
+                    row[g] -= fu["n"]
+                    row[g + 1] += 1
+                    self.fusions += 1
+                    self.g_fuse_at.append(self.on_hours)
+                    if g + 1 == 4:
+                        hourly = self.hourly_net_all() if hourly is None else hourly
+                        m = sum(row[k] * hourly * fu["sell"][k] / 60.0 for k in range(1, 4))
+                        row[1] = row[2] = row[3] = 0
+                        self.g_money += m
+                        self._income(m)
+        self._regear()
+
+    def _gear(self, hours):
+        """Gear.on_time / apply_offline: hours = 켜 둔 시간 (꺼 둔 동안은 창고 시간까지 × 야간팀 비율). 간격마다 1개"""
+        fu = self.b0.fusion
+        if not fu or not self.g_on or hours <= 0:
+            return
+        self.g_clock += hours
+        while True:
+            mid = self.b0.chapters[self.stage]["id"]
+            every = next(h for n, h in reversed(fu["steps"]) if self.g_drops >= n)   # Gear.drop_minutes
+            if self.g_clock < every:
+                return
+            self.g_clock -= every
+            self.g_drops += 1
+            self.g_drop_at.append(self.on_hours)
+            r, acc, grade = self.g_rng.random(), 0.0, 1
+            for g in range(1, 4):
+                if fu["grades"][mid][g] > 0:
+                    grade = g
+                    acc += fu["grades"][mid][g]
+                    if r < acc:
+                        break
+            pool = [p for p in self.gear if self._glevel(p) < 4 and self._open(self.trucks[0], p)]
+            if not pool:
+                if all(self._glevel(p) == 4 for p in self.gear):   # 다 졸업: 매각 돈
+                    m = self.hourly_net_all() * fu["sell"][grade] / 60.0
+                    self.g_money += m
+                    self._income(m)
+                continue
+            want = self._gwanted()
+            if want in pool and (len(pool) == 1 or self.g_rng.random() < fu["share"]):
+                p = want
+            else:
+                rest = [x for x in pool if x != want]
+                p = rest[self.g_rng.randrange(len(rest))]
+            self.gear[p][grade] += 1
+            self._gfuse()
+
     def _boxes(self, hours, offline=False):
         """v11 C18 택배 보관함 (box.gd 기대값): 배송 hours시간 (켜 둔 1시간 = 1, 꺼 둔 동안 = 창고 시간까지 × 야간팀 비율)에 오는 상자를 바로 엶.
         돈 = 회사 시간당 내 돈 × 분 (_income), 무료권은 세팅 돌리기 1번씩 (_roll_price), 스페어는 소수를 이어서, 잡동사니는 이미 가진 몫만큼 돈,
@@ -1674,6 +1794,7 @@ class Player:
 
     def _earn(self, hours):
         self._boxes(hours)
+        self._gear(hours)
         rate = self.b.parcels_per_hour(self.star, self.tot, self.ab)
         if self.games:
             rate *= 1.0 + self.b.load_share(self.star, self.tot, self.ab)
@@ -2044,6 +2165,7 @@ class Player:
                     self._helper_add_xp(t, b.offline_xp(n_t, t.ab, self._helper_xpp()))
             cap_h, night = self.cap_rate()
             self._boxes(min(off_h, cap_h), True)   # v11 C18 Box.apply_offline (3분 미만은 0: 하루 단위라 늘 넘음)
+            self._gear(min(off_h, cap_h) * night)   # v11 C65 Gear.apply_offline (창고 시간까지 × 야간팀 비율)
             cg, cn = self._contract_offline(off_h)   # 기업 계약 (Contract.offline)
             self.contract_gross += cg
             self._income(money + cn)
@@ -2736,6 +2858,7 @@ def main():
     ap.add_argument("--persona", default=None, help="v11 C14 페르소나 표만 (쉼표로: a,b,c,d,e 또는 all). 하나씩 돌림 (D는 100명까지)")
     ap.add_argument("--quests20", default=None, help="v11 C20 처음 할 일 표만: 페르소나(쉼표로, 예 a,e)가 각 할 일을 끝내는 켜 둔 분")
     ap.add_argument("--after-end", action="store_true", help="페르소나를 시즌 1 엔딩 뒤에도 90일까지 (0초 닿는 때)")
+    ap.add_argument("--no-fusion", action="store_true", help="v11 C65 부품 합성 없음 (합성 전과 비교)")
     ap.add_argument("--box", choices=["on", "off"], default="on", help="v11 C18 택배 보관함 (off = 보관함·보관함 옵션 없음 비교)")
     ap.add_argument("--long-job", choices=["stay", "always", "on", "off", "smart", "pause"], default="stay",
                     help="v11 C15·C17 페르소나 장거리 의뢰: stay 받는 확률대로 받고 받은 날은 끝날 때까지 켜 둠 (C17 가정, 기본) / "
@@ -2754,8 +2877,9 @@ def main():
         ap.error("--rush-accept 는 0~1")
     if not 0.0 <= a.save <= 1.0:
         ap.error("--save 는 0 이상 1 이하")
-    global LONG_MODE, BOX_ON
+    global LONG_MODE, BOX_ON, FUSION_ON
     LONG_MODE = a.long_job
+    FUSION_ON = not a.no_fusion
     BOX_ON = a.box == "on"   # Bal 전에 (뽑기표가 보관함 옵션을 넣을지 봄)
     b = Bal(BALANCE_PATH)
     if a.table:
