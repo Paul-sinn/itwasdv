@@ -1279,7 +1279,10 @@ func _place_icons() -> void:
 
 func _icons_right_top() -> Vector2:
 	var right := origin.x + picture.canvas.x * zoom + Feel.DRIVE_ICON_RIGHT_TOP.x * zoom
-	var top := origin.y + (_top_px if view != "small" else Feel.DRIVE_ICON_RIGHT_TOP.y * zoom)
+	var s := Feel.TOWN_ICON_SIZE * text_scale
+	var a := deg_to_rad(Feel.PHONE_WIGGLE_DEG)
+	var rise := s.x / 2.0 * sin(a) + s.y / 2.0 * cos(a) - s.y / 2.0   # U107 흔들리는 전화 아이콘 모서리가 위 버튼 줄 ([작게]·[설정])에 안 닿게
+	var top := origin.y + (_top_px + rise if view != "small" else Feel.DRIVE_ICON_RIGHT_TOP.y * zoom)
 	return Vector2(right, top)
 
 

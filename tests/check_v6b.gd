@@ -286,6 +286,21 @@ func _ring(m: Node) -> void:
 	await _frames(2)
 
 
+## v11 U107 ③ 벨이 처음 울리는 동안 전화 아이콘이 돌며 흔들림 → 한 번 흔들리는 동안 (진짜 시간) 실제로 그려진 범위 (돈 네 꼭짓점)를 합친 네모
+## (get_global_rect는 돈 Control의 그린 범위가 아님: 한 순간만 재면 흔들림 때에 따라 겹침을 놓치거나 잘못 잡음)
+func _drawn_box(c: Control) -> Rect2:
+	var box := Rect2()
+	var end := Time.get_ticks_msec() + int(1000.0 / Feel.PHONE_WIGGLE_HZ) + 50
+	while true:
+		var xf := c.get_global_transform()
+		for p: Vector2 in [Vector2.ZERO, Vector2(c.size.x, 0), c.size, Vector2(0, c.size.y)]:
+			box = Rect2(xf * p, Vector2.ZERO) if box.size == Vector2.ZERO and box.position == Vector2.ZERO else box.expand(xf * p)
+		if Time.get_ticks_msec() >= end:
+			return box
+		await process_frame
+	return box
+
+
 ## ⑦: 작은 창 1배·2배 (벨: 전화 아이콘) + 마을 (아이콘 ↔ 처음 말풍선·건물) + 받은 뒤 "급송 N건 남음" (작은 창 숨김, 큰 운전·마을 화면)
 ##    + 큰 화면 5가지 (물류센터 [창고·할 일], [설정]). 문제 목록
 func _check_fits(m: Node, b: Balance) -> Array:
@@ -298,7 +313,7 @@ func _check_fits(m: Node, b: Balance) -> Array:
 	for k: int in Feel.SMALL_SCALES:
 		m.screen.set_small_scale(k)   # 오른쪽 클릭 메뉴 [작은 창 N배]가 부르는 함수
 		await _frames(3)
-		var r: Rect2 = town.rush_button.get_global_rect()
+		var r: Rect2 = await _drawn_box(town.rush_button)
 		if not town.rush_button.is_visible_in_tree() or root.size != Feel.SMALL_CANVAS * k or not m.canvas_rect.encloses(r):
 			bad.append("작은 창 %d배 전화 아이콘 %s 캔버스 %s 밖" % [k, r, m.canvas_rect])
 		for o in [["돈 줄", town._hud.get_global_rect()], ["배수", town._speed_label.get_global_rect()]]:
@@ -308,7 +323,7 @@ func _check_fits(m: Node, b: Balance) -> Array:
 	await _frames(2)
 	# 마을: 전화 아이콘이 캔버스 안, 처음 말풍선·건물·위 버튼과 안 겹침
 	await Walk.to_village(self, m)
-	var vr: Rect2 = town.rush_button.get_global_rect()
+	var vr: Rect2 = await _drawn_box(town.rush_button)
 	if not m.village.hint.is_visible_in_tree():
 		bad.append("마을 처음 말풍선이 안 떠 있음 (확인 준비)")
 	if not town.rush_button.is_visible_in_tree() or not m.canvas_rect.encloses(vr):
