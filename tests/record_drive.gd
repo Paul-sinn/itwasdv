@@ -160,6 +160,11 @@ const TUNING68_STEPS := [[0.8, "roll"], [2.8, "old"], [3.3, "ceiling"], [3.4, "r
 ## --return69 (v11 U69): 3시간 전에 저장한 시험 저장 (노하우 20 = 꺼 둔 동안 경험치로 레벨 오름)으로 켬 → 큰 화면 복귀 팝업 금액이 차오름 (동전), 그동안 바뀐 것 줄. 5초 권장
 ## --cheer (v11 U71): 정비소 [강화]를 연 채 CHEER_STEPS: +3에서 세 번 이어 성공 (계기판 아래 "2연속 성공!"·"3연속 성공!") → 누적 수익을 $1M 넘김 ("누적 수익 $1M 돌파!" 알림). 12초 권장
 const CHEER_STEPS := [[1.0, "press"], [3.6, "press"], [6.2, "press"], [9.0, "money"]]
+## --night (v11 U110): 옆 화면 night = 1 (+18부터 차체 아래 빛). 하늘·가로등은 아직 없음 (U108)
+## --toss (v11 U107 ①): 내 트럭 사이드 스텝 프로토타입 상하차 속도 3줄 (상하차 0초, check_polish23 ①과 같은 준비) → 집 앞에서 안 서고 문 앞으로 상자를 던짐
+## --garage=bulk (v11 U107 ⑤): 정비소 [강화] (--speed 단계, 퍼질 수 있는 단계 아래)에서 GARAGE_SHOW초에 [+17까지 한 번에] → 결과 한 줄 → [뒤로]
+## --longui=close (v11 U107 ③): LONGUI_CLOSE_STEPS: 전화 울림 (흔들림·막대) → 아이콘 → 가운데 창 → [×] → 아이콘 다시 → 창 → Esc와 같은 닫기 →
+##   처음 울림이 끝남 ("!"만) → 아이콘 → 창 → [받기]. 함수·신호로 (녹화 중 입력 막음). 12초 권장
 ## --fxoff (v11 U77): [설정] 트럭 이펙트 끔으로 녹화 (구간 겹·금빛 꼬리 없음. 같은 --speed로 켬/끔 한 쌍을 찍어 견줌)
 ## --thin-road (v11 U79): 얇은 길 시험판 (시골·주택가만, 옆 화면이 실행 인자를 직접 읽음. 다른 옵션과 같이 씀)
 ## --passers=near (v11 U79): 같은 차례인데 트럭에서 PASSER_NEAR칸 떨어진 곳에서 시작 (지나가는 차가 트럭과 겹치는 순간을 찍음)
@@ -173,6 +178,7 @@ const TUNING_ROLL := 1.0         ## --tuning: [돌리기]를 누르는 초
 const TALK_NEXT := 2.0           ## --talk: 다음 대사 (Enter) 초
 const LEAVE_BEFORE := 1.5        ## --leave: 짐 싣기가 끝나기 이 초 전부터
 const LONGUI_QUIT_STEPS := [[0.3, "ring"], [1.0, "open"], [4.5, "accept"], [6.5, "quitwarn"], [10.0, "cancel"], [10.5, "resumed"]]   ## --longui=quit (v11 U100)
+const LONGUI_CLOSE_STEPS := [[0.3, "ring"], [2.0, "icon"], [4.0, "close"], [5.5, "icon"], [7.0, "close"], [8.0, "ringend"], [9.5, "icon"], [11.0, "accept"]]   ## --longui=close (v11 U107 ③)
 const LONGUI_STEPS := [[0.3, "ring"], [1.0, "open"], [4.5, "accept"], [8.5, "giveup"], [10.5, "answer"], [12.0, "done"]]   ## --longui
 const DICE_BEFORE := 2.0         ## --dice: 구간 경계 이 게임 초 전부터
 const RURAL_STEPS := [[0.3, "weak"], [1.5, "office"], [4.0, "depot"], [6.0, "drive"], [6.5, "max"], [9.5, "close"], [10.0, "long"], [10.5, "weak"], [11.0, "found"], [13.0, "yes"], [14.5, "drive"]]   ## --rural
@@ -293,6 +299,9 @@ var passers := false ## U78: 지나가는 차 차례로
 var stop_rival := false   ## v11 U86: --stop_rival
 var passers_near := false   ## U79: --passers=near
 var fx_off := false  ## U77: [설정] 트럭 이펙트 끔 (시험 설정 파일에서만)
+var toss := false    ## v11 U107 ① --toss: 상하차 0초 (던지기)
+var garage_bulk := false   ## v11 U107 ⑤ --garage=bulk: [+17까지 한 번에]
+var night := false   ## v11 U110 --night: 옆 화면 밤 (차체 아래 빛. U108 낮밤 전 시험)
 var tuning68 := false  ## U68: 튜닝 연출
 var return69 := false  ## U69: 복귀 팝업
 var cheer := false     ## U71: 작은 축하
@@ -399,8 +408,8 @@ func _initialize() -> void:
 			radio = true
 		elif a == "--rural":
 			rural = true
-		elif a == "--longui" or a == "--longui=fail" or a == "--longui=quit":   # v11 U100 quit = 끌 때 경고 창 + 다시 켰을 때 알림
-			longui = "fail" if a.ends_with("=fail") else ("quit" if a.ends_with("=quit") else "ok")
+		elif a == "--longui" or a == "--longui=fail" or a == "--longui=quit" or a == "--longui=close":   # v11 U100 quit = 끌 때 경고 창 + 다시 켰을 때 알림, U107 close
+			longui = a.trim_prefix("--longui=") if a.contains("=") else "ok"
 		elif a.begins_with("--dice="):
 			dice = a.trim_prefix("--dice=")
 		elif a == "--bundle":
@@ -425,6 +434,13 @@ func _initialize() -> void:
 			passers_near = true
 		elif a == "--fxoff":
 			fx_off = true
+		elif a == "--night":
+			night = true
+		elif a == "--toss":
+			toss = true
+		elif a == "--garage=bulk":   # v11 U107 ⑤
+			garage = true
+			garage_bulk = true
 		elif a == Feel.SIDE_THIN_ARG:   # v11 U79 얇은 길 시험판 (옆 화면이 인자를 직접 읽음)
 			pass
 		elif a == "--tuning68":
@@ -616,7 +632,13 @@ func _run() -> void:
 		where += ", %s 조각 %d이 오른쪽에서 들어옴 (땅 %.0f칸/초로)" % [piece_img, k, side.cruise]
 	if longui != "":   # U94 시골 +10 (장거리 열림), 전화 시계는 녹화 때 울림
 		t.star = maxi(t.star, b.routes["long"].get("unlock_star", 0))
-		where += ", 장거리 전화 창 → 의뢰 줄·[포기] → %s" % ("[포기하기] 실패" if longui == "fail" else "[취소] → 완료")
+		where += ", 장거리 전화 창 → %s" % ("[×]·닫기로 닫아도 아이콘에 남음 → 처음 울림 끝 → 다시 열어 [받기]" if longui == "close"
+				else "의뢰 줄·[포기] → %s" % ("[포기하기] 실패" if longui == "fail" else "[취소] → 완료"))
+	if toss:   # U107 ① 상하차 0초 (check_polish23 ①과 같은 준비)
+		var tst: Dictionary = t.part("side_step")
+		tst["grade"] = Setting.max_grade(b)
+		tst["lines"] = [{ "option": "unload_speed", "grade": tst["grade"] }, { "option": "unload_speed", "grade": tst["grade"] }, { "option": "unload_speed", "grade": tst["grade"] }]
+		where += ", 상하차 0초 %s (던지기)" % Trip.unload_zero(b, s, 0)
 	if bundle:   # U95 묶음 배송 빌드 (프로토타입 연쇄 묶음 1 + 묶음 배송 2)
 		var stp: Dictionary = t.part("side_step")
 		stp["grade"] = Setting.max_grade(b)
@@ -788,6 +810,9 @@ func _run() -> void:
 	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "" or bundle or helper_hint or tag_rank or auto_roll or fusion:   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
 		Prefs.set_value("ui/guide", false)
 	Prefs.set_value("ui/truck_fx", not fx_off)   # v11 U77 (시험 설정 파일)
+	if night and m.town.side:
+		m.town.side.night = 1.0
+		where += ", 밤 (U110 차체 아래 빛만. 하늘·조명은 U108)"
 	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)
 		where += ", 대리점 + 보조 트럭 +최고, 내 트럭 꼴찌 → %.1f초 한 단계 (순위 오름) → %.1f초 강화 성공 글 (녹화 중 마우스를 창 위에 두지 말 것)" % [PASS_UP, PASS_SURGE]
 	if guide:
@@ -812,6 +837,9 @@ func _run() -> void:
 			else:
 				s.money = maxi(s.money, cost + Enhance.repair_cost(s, b, 0))   # 수리비까지
 				where += ", 오늘 보험사 · 수리 스위치 꺼짐 → %.1f초에 켬 → 퍼짐 → 수리 −%s" % [GARAGE_SHOW / 2.0, Fmt.money(Enhance.repair_cost(s, b, 0))]
+		if garage_bulk:   # U107 ⑤ +17까지 넉넉히
+			s.money = maxi(s.money, 10 ** 12)
+			where += ", [+%d까지 한 번에]" % (Enhance.first_risky_star(b) - 1)
 		if garage_premium:
 			s.spares = 0
 			s.premium_spares = 1
@@ -836,6 +864,9 @@ func _run() -> void:
 	want = ScreenMode.Mode.FULL if mode == "big" or scene else ScreenMode.Mode.SMALL
 	var switched: Array[int] = []   # 그래도 화면 모드가 바뀐 프레임 (입력을 막았으니 게임이 스스로 바꾼 것 → 게임 버그. 되돌리고 계속)
 	await create_timer(SETTLE, true, false, true).timeout
+	if garage and not master:   # U107 준비 때 단계를 건너뛰며 쌓인 업적·첫 달성 알림은 버림 (첫 +18 스페어 알림 등 녹화 중 알림이 바로 보이게)
+		m.town._notice_queue.clear()
+		m.town._notice_make.clear()
 	if master:   # U54·U56 이번 주 손님 = 명장, 오늘 = 고른 요일 → 방문 (보너스 셋 다, check_master_bonus와 같은 준비). 정비소를 연 뒤 녹화 바로 앞:
 		# 준비 중 쌓인 알림(업적 등)은 버림 → 방문 알림이 녹화 처음 몇 초 안에 (rec56: 줄이 바쁘면 0.8초씩이라 찍힘이 들쭉날쭉)
 		m.town._notice_queue.clear()
@@ -998,6 +1029,15 @@ func _garage_show(m: Node) -> void:
 	Engine.time_scale = 0.0   # 뜸 동안 진행 멈춤 → m.rng를 강화만 씀 (다른 굴리기는 delta 0이면 안 굴림)
 	await process_frame       # 이번 프레임 delta는 이미 1배로 정해져서 한 프레임 넘김
 	var star0: int = t.star
+	if garage_bulk:   # U107 ⑤ 한 번에 (Enhance.bulk_safe, 연출 없이 결과 한 줄)
+		m.panel.engine.bulk_button.pressed.emit()
+		await process_frame
+		Engine.time_scale = 1.0
+		print("한 번에 +%d → +%d (%.1f초쯤, 프레임 %d쯤), 결과 '%s'" % [star0, t.star, _now_s(), floori(_now_s() / every), m.panel._result.text])
+		await create_timer(GARAGE_RESULT, true, false, true).timeout
+		if mode == "big":
+			m.back_button.pressed.emit()
+		return
 	if not _seed_result(m, Enhance.Result.DESTROY if garage_destroy else (Enhance.Result.FAIL if garage_fail else Enhance.Result.SUCCESS)):
 		print("[주의] +%d에서 원하는 결과가 나오는 씨앗을 못 찾음 (그대로 굴림)" % star0)
 	m.panel.engine._enhance_button.pressed.emit()
@@ -1525,7 +1565,7 @@ func _helper_driver_show(m: Node) -> void:
 func _longui_show(m: Node) -> void:
 	var s = m.state
 	var b = m.balance
-	for st: Array in (LONGUI_QUIT_STEPS if longui == "quit" else LONGUI_STEPS):
+	for st: Array in { "quit": LONGUI_QUIT_STEPS, "close": LONGUI_CLOSE_STEPS }.get(longui, LONGUI_STEPS):
 		await _until(st[0])
 		match st[1]:
 			"quitwarn": m._ask_fail("quit")   # v11 U100 창 닫기와 같은 경고 (누르지 않음)
@@ -1533,6 +1573,9 @@ func _longui_show(m: Node) -> void:
 			"resumed": s.add_event({ "type": "long_resumed", "id": LongJob.job_id(s), "away": 120.0 })   # 다시 켰을 때와 같은 알림
 			"ring":
 				Walk.ring_long(m)
+			"icon": m.town.rush_button.pressed.emit()   # U107 ③ 전화 아이콘 (울리는 동안 = 의뢰 창)
+			"close": m.ask.close_pressed.emit()   # [×] (Esc도 같은 닫기)
+			"ringend": LongJob.tick(s, b, b.long_ring_seconds + 5.0, m.rng)   # 처음 울림이 끝남 (의뢰는 다음 전화까지 남음)
 			"open":
 				m._open_long_call()
 			"accept":
@@ -1553,6 +1596,9 @@ func _longui_show(m: Node) -> void:
 		print("장거리 %s (%.1f초쯤, 프레임 %d쯤): 창 %s '%s' 의뢰 %s 줄 '%s' [포기] %s 쌓인 돈 %s 큰 글 '%s' '%s' 노선 %s" % [st[1], _now_s(), floori(_now_s() / every),
 				m.ask.visible, m.ask._text.text.replace("\n", " / "), LongJob.active(s), m.town._long_label.text if m.town._long_label.visible else "", m.town.give_up_button.visible,
 				Fmt.money(LongJob.bonus_so_far(s)), m.town.tier_label.text if m.town.tier_label.visible else "", m.town.tier_sub.text, Trip.route_id(s, 0, b)])
+		if longui == "close":   # U107 ③ 전화 아이콘 [보임, 흔들림, 막대, "!"], 울리는 중
+			var ic = m.town.rush_button
+			print("    아이콘 %s 울림 %s" % [[ic.visible, ic.wiggle, ic.bar, ic.alert], LongJob.ringing(s)])
 
 
 ## --rural: RURAL_STEPS (함수·신호로, 녹화 중엔 입력을 안 받음)

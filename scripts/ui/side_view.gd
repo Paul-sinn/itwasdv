@@ -79,6 +79,11 @@ var pieces_shown: Array = []   ## 그린 조각마다 [층, 조각 번호 k, 그
 var boats_shown: Array = []    ## v11 U76 그린 배마다 [그림, Rect2, 바다 조각 왼쪽 x, 투명도] (확인)
 var doors_shown: Array = []    ## 이번 그림의 문 (캔버스 자리 = 문 가운데 아래) (확인 ④)
 var props_shown: Array = []    ## 이번 그림의 낱개 [그림 이름, Rect2, 움직인 칸 Vector2] (확인)
+var truck_fx_shown: Array = []  ## v11 U110 이번 그림의 트럭 단계 겉모습 [누구 "me"/"helper", "glow"/"flame"/"wheel", 그림, 장 번호, 자리] (확인)
+var night := 0.0               ## v11 U110 밤 정도 (0 낮 ~ 1 밤. U108이 정함): +18부터 차체 아래 빛
+var stars: Array = []          ## v11 U110 트럭마다 강화 단계 (town.set_truck_stars)
+var view_i := 0                ## 보는 트럭 (town.view_truck)
+var _fx_art := {}              ## U110 그림 캐시
 var fx_shown: Array = []       ## 이번 그림의 연출 [이름, 자리 …] ("parcel", "smoke", "bounce" …) (확인 ④)
 var truck_drawn := Rect2()     ## 이번에 그린 트럭 (통통 포함)
 var hover_truck := false       ## v11 U66 마우스가 트럭 위 (옅은 테두리, 누르면 스펙 판. main이 넣음)
@@ -1103,6 +1108,7 @@ func _draw_all(shift: float) -> void:
 	doors_shown.clear()
 	props_shown.clear()
 	fx_shown.clear()
+	truck_fx_shown.clear()
 	fades_shown.clear()
 	marks_shown.clear()
 	caps_shown.clear()
@@ -1156,7 +1162,10 @@ func _draw_all(shift: float) -> void:
 			r.position.x += shift   # U89 덧 4 카메라가 터널 입구·출구에 멈춘 동안 트럭만 달림 (기둥 뒤로 사라지고 나옴)
 			_shadow(r, road["wheel_y_own"])   # v11 U78 땅에 붙게
 			_draw_behind(r)
+			var my_star: int = int(stars[view_i]) if view_i < stars.size() else 0
+			_draw_stage("me", r, my_star, true, acts.has("exhaust"))   # v11 U110 밤 빛 → 불꽃 (트럭 뒤)
 			_draw_truck(r)
+			_draw_stage("me", r, my_star, false, false)   # 은색 휠 (트럭 위, 바큇살 아래)
 			var body := tex(Feel.SIDE_TRUCK)
 			if body != null and r.size == Vector2(body.get_size()):   # v11 U78 그림 트럭만 (도형 트럭은 바퀴 자리가 다름)
 				_draw_spokes(Feel.SIDE_TRUCK, r, spin, false)
@@ -1541,6 +1550,67 @@ func _draw_stickers(spot: Rect2, logo: Rect2) -> void:
 		stickers_shown.append([s[0], s[1], r])
 
 
+## v11 U110 가게 안 트럭 그림 (튜닝숍 컷)에도 +15 은색 휠: r = k배로 그린 트럭 그림 자리. 그렸으면 true
+static func paint_wheel(ci: CanvasItem, r: Rect2, k: float, star: int, tint := Color.WHITE) -> bool:
+	var p: String = Feel.SIDE_DIR + Feel.TRUCK_FX_DIR + Feel.TRUCK_FX_WHEEL[0] + ".png"
+	if star < Feel.TRUCK_FX_WHEEL[1] or not ResourceLoader.exists(p):
+		return false
+	ci.draw_texture_rect_region(load(p), Rect2(r.position + Feel.TRUCK_FX_OFFSET * k, Feel.TRUCK_FX_SIZE * k), Rect2(Vector2.ZERO, Feel.TRUCK_FX_SIZE), tint)
+	return true
+
+
+## v11 U110 지나가는 우리 보조 트럭의 강화 단계 (town._place_helper_tag와 같은 차례: 보는 트럭 말고 다른 트럭을 passer.turn으로 돌아가며). 없으면 0
+func helper_star() -> int:
+	var others := range(stars.size()).filter(func(i): return i != view_i)
+	if others.is_empty():
+		return 0
+	return int(stars[others[int(passer.get("turn", 0)) % others.size()]])
+
+
+## v11 U110 트럭 단계 겉모습 (A17c). behind = 트럭 그리기 전 (밤 빛 → 배기 불꽃, 트럭 이펙트를 끄면 없음), 아니면 트럭 그린 뒤 (은색 휠, 늘).
+## moving = 달리는 중 (서 있으면 불꽃 끔). flip = 왼쪽을 봄 (조각 자리도 트럭 오른쪽 끝 기준으로 뒤집음). 움직임 줄이기면 첫 장만
+func _draw_stage(who: String, r: Rect2, star: int, behind: bool, moving: bool, flip := false) -> void:
+	var at := Rect2(Vector2(r.end.x - Feel.TRUCK_FX_OFFSET.x - Feel.TRUCK_FX_SIZE.x if flip else r.position.x + Feel.TRUCK_FX_OFFSET.x,
+			r.position.y + Feel.TRUCK_FX_OFFSET.y), Feel.TRUCK_FX_SIZE)
+	if not behind:
+		if star >= Feel.TRUCK_FX_WHEEL[1]:
+			_fx_frame(who, "wheel", Feel.TRUCK_FX_WHEEL[0], 0, at, Color.WHITE, flip)
+		return
+	if not Prefs.get_value("ui/truck_fx"):
+		return
+	var still: bool = Prefs.get_value("ui/reduce_motion")
+	var tick := 0 if still else floori(_t * Feel.TRUCK_FX_FPS)
+	if night > 0.0 and star >= Feel.TRUCK_FX_GLOW[1]:
+		var gc := Color.WHITE if star < 21 else Feel.TRUCK_FX_GLOW_BLUE if star < 24 else Color.from_hsv(0.0 if still else fmod(_t / Feel.TRUCK_FX_GLOW_CYCLE, 1.0), Feel.TRUCK_FX_GLOW_SAT, 1.0)
+		gc.a = clampf(night, 0.0, 1.0)
+		_fx_frame(who, "glow", Feel.TRUCK_FX_GLOW[0], tick % int(Feel.TRUCK_FX_GLOW[2]), at, gc, flip)
+	if moving:
+		for f: Array in Feel.TRUCK_FX_FLAMES:
+			if star >= f[1]:
+				_fx_frame(who, "flame", f[0], tick % int(f[2]), at, Color.WHITE, flip)
+				break
+
+
+## 조각 그림 name의 k번째 장을 at에 (그림이 없으면 안 그림)
+func _fx_frame(who: String, kind: String, name: String, k: int, at: Rect2, tint: Color, flip: bool) -> void:
+	if not _fx_art.has(name):
+		var p: String = Feel.SIDE_DIR + Feel.TRUCK_FX_DIR + name + ".png"
+		_fx_art[name] = load(p) if ResourceLoader.exists(p) else null
+	var t: Texture2D = _fx_art[name]
+	if t == null:
+		return
+	var src := Rect2(Vector2(Feel.TRUCK_FX_SIZE.x * k, 0.0), Feel.TRUCK_FX_SIZE)
+	if flip:
+		draw_set_transform(Vector2(at.end.x, at.position.y), 0.0, Vector2(-1, 1))
+		draw_texture_rect_region(t, Rect2(Vector2.ZERO, at.size), src, tint)
+		draw_set_transform(Vector2.ZERO)
+	else:
+		draw_texture_rect_region(t, at, src, tint)
+	if log != null:
+		log.append(["tex_part", t, at, src, tint])
+	truck_fx_shown.append([who, kind, name, k, at])
+
+
 ## 옆모습 도형 트럭 (Truck.body_shapes + 바퀴 둘, r 안. flip = 왼쪽을 봄)
 func _truck_shape(r: Rect2, color: Color, wrap_id: String, flip: bool) -> void:
 	var k := Feel.SIDE_TRUCK_SHAPE_SCALE
@@ -1559,15 +1629,7 @@ func _draw_behind(r: Rect2) -> void:
 	var aura: Array[String] = []   # U46 이번에 그린 겹 (확인용 fx_shown "aura")
 	var sizes := {}   # 조율자 rec46 뒤: 겹 크기 (확인용 fx_shown "aura" 5번째)
 	var sil: Texture2D = Power.silhouette(tex(Feel.SIDE_TRUCK)) if aura_tier > 0 and tex(Feel.SIDE_TRUCK) != null else null
-	if aura_tier >= 2:   # 차 밑 네온 빛 (트럭보다 먼저 = 뒤에): 트럭 길이만큼, 아래로 줄이 쌓이며 넓어지고 흐려짐
-		var y := ground - 3.0
-		for g: Array in Feel.AURA_GLOW:
-			var gc := aura_c
-			gc.a = g[2]
-			_rect(Rect2(r.position.x - g[0], y, r.size.x + g[0] * 2.0, g[1]), gc)
-			y += g[1]
-		aura.append("glow")
-		sizes["glow"] = [r.size.x, Feel.AURA_GLOW[1][2]]
+	# v11 U110: U46 차 밑 네온 빛 (+10부터)은 A17c 밤 차체 아래 빛 (_draw_stage)으로 바꿔 끼움
 	if acts.has("light_streak"):   # 단계 3: 미등에서 화면 왼쪽 끝으로
 		var y := ground + Feel.SIDE_TAIL_LIGHT.y
 		_rect(Rect2(0.0, y - Feel.LIGHT_STREAK_WIDTH / 2.0, r.position.x + Feel.SIDE_TAIL_LIGHT.x, Feel.LIGHT_STREAK_WIDTH), Feel.COLOR_LIGHT_STREAK)
@@ -1596,14 +1658,7 @@ func _draw_behind(r: Rect2) -> void:
 			var sc := steam
 			sc.a = 0.8 * (1.0 - f)
 			_circle(at + Feel.AURA_STEAM_DRIFT * f, lerpf(Feel.AURA_STEAM_SIZE.x, Feel.AURA_STEAM_SIZE.y, f), sc)
-		aura.append("steam")
-		if aura_tier >= 3:   # 트럭 높이 1/3 두께로 뒤로 길게 (안쪽 흰빛 심)
-			var len := r.size.y * Feel.AURA_FLAME.x * (1.0 if still else 0.85 + 0.15 * sin(_t * 31.0))
-			var half := r.size.y * Feel.AURA_FLAME.y / 2.0
-			_poly(PackedVector2Array([at + Vector2(0, -half), at + Vector2(-len * 0.35, -half * 0.8), at + Vector2(-len, 0), at + Vector2(-len * 0.35, half * 0.8), at + Vector2(0, half)]), aura_c)
-			_poly(PackedVector2Array([at + Vector2(0, -half / 2.0), at + Vector2(-len / 2.0, 0), at + Vector2(0, half / 2.0)]), aura_c.lerp(Color.WHITE, 0.65))
-			aura.append("flame")
-			sizes["flame"] = Vector2(len, half * 2.0)
+		aura.append("steam")   # v11 U110: U46 구간 색 배기 불꽃 (+15부터)은 A17c 배기 불꽃 (_draw_stage)으로 바꿔 끼움
 	if aura_tier >= 5 and not proto_trail:   # U46 불티: 트럭 뒤로 흘러 사라지는 네모 (트럭 높이 전체에서, 겹마다 흰빛 섞음)
 		var n := Feel.AURA_SPARKS
 		for k in n:
@@ -1721,7 +1776,7 @@ func _draw_over(r: Rect2) -> void:
 		fx_shown.append(["wind"])
 	if acts.has("turbo"):   # 배기구 불꽃
 		var at := Vector2(r.position.x + Feel.SIDE_EXHAUST.x, road["wheel_y_own"] + 1.0 + Feel.SIDE_EXHAUST.y)
-		_poly(PackedVector2Array([at + Vector2(0, -2), at + Vector2(-7 - 2.0 * sin(_t * 30.0), 0), at + Vector2(0, 2)]), Feel.COLOR_FLAME)
+		_poly(PackedVector2Array([at + Vector2(0, -2), at + Vector2(-7 - 2.0 * sin(_t * 30.0), 0), at + Vector2(0, 2)]), Feel.COLOR_TURBO_FLAME)
 		fx_shown.append(["turbo"])
 
 
@@ -2440,9 +2495,14 @@ func _draw_passer() -> void:
 	_shadow(r, wheel)   # v11 U78 땅에 붙게
 	var ground_r := r   # 오르내림 전 자리 (passers_shown = 바퀴가 길에 닿는 자리)
 	var still: bool = Prefs.get_value("ui/reduce_motion")
+	var hs: int = helper_star() if flip and kind == Feel.SIDE_TRUCK else -1   # v11 U110 지나가는 우리 보조 트럭 = 그 트럭 단계 겉모습
 	if t != null:
+		if hs >= 0:
+			_draw_stage("helper", r, hs, true, true, true)
 		_texture(t, r, Color.WHITE, flip)
 		drawn[dir + kind + ".png"] = true
+		if hs >= 0:
+			_draw_stage("helper", r, hs, false, true, true)
 		if Feel.SIDE_WHEELS.has(kind):
 			_draw_spokes(kind, r, passer.get("spin", 0.0), flip)
 		if kind == "cultivator" and not still:   # v11 U78 배기 연기 세 덩이 (뒤·위로 퍼지며 사라짐)

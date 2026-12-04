@@ -1267,3 +1267,16 @@ const GEAR_FUSE_MS := [350.0, 550.0, 750.0]    ## 합성 연출 [셋이 모임 �
 const GEAR_POP_SECONDS := 0.7                  ## 드랍: 문 → 트럭 지붕 (옆 화면 시계)
 const GEAR_POP_ARC := 24.0                     ##   가운데에서 위로 솟는 칸 (캔버스)
 const GEAR_POP_PX := 13.0                      ##   아이콘 한 변 (캔버스. 9칸 격자라 작으면 모양이 뭉개짐)
+
+## v11 U110 트럭 단계 겉모습 (그림 담당 A17c 채택, art/style/side/truck_fx/ = manifest_a17c.json). 조각마다 104×64 한 장, 가로로 장을 이어 붙임
+const TRUCK_FX_DIR := "truck_fx/"                  ## SIDE_DIR 아래
+const TRUCK_FX_OFFSET := Vector2(-24, -14)         ## 조각 왼쪽 위 = 트럭 그림 왼쪽 위 + 이만큼 (뒤집으면 오른쪽 끝 기준)
+const TRUCK_FX_SIZE := Vector2(104, 64)
+const TRUCK_FX_FPS := 12.0
+const TRUCK_FX_WHEEL := ["parts_15", 15]           ## 은색 스포크 휠: 이 단계부터 (트럭 위, 바큇살 아래)
+const TRUCK_FX_FLAMES := [["flame_24", 24, 24], ["flame_21", 21, 8], ["flame_18", 18, 16]]   ## [그림, 이 단계부터, 장 수] 배기 불꽃 (트럭 뒤, 달릴 때만)
+const TRUCK_FX_GLOW := ["underglow", 18, 8]        ## 밤 차체 아래 빛 [그림, 이 단계부터, 장 수] (흰 그림 × 단계 색)
+const TRUCK_FX_GLOW_BLUE := Color(0.45, 0.70, 1.0) ## +21~+23
+const TRUCK_FX_GLOW_CYCLE := 4.0                   ## +24부터 색이 한 바퀴 도는 초
+const TRUCK_FX_GLOW_SAT := 0.55
+const COLOR_TURBO_FLAME := Color(0.30, 0.95, 0.75, 0.9)   ## 옆 화면 속도 단계 2+ 배기구 분사: 강화 불꽃 (주황 → 파랑)과 헷갈리지 않게 청록 (A17c 안)

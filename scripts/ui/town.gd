@@ -1183,6 +1183,8 @@ func set_truck_stars(stars: Array) -> void:
 		trucks[i].tier = Power.tier(stars[i]) if fx else 0
 	if side:
 		side.aura_tier = Power.tier(stars[view_truck]) if view_truck < stars.size() and fx else 0
+		side.stars = stars   # v11 U110 트럭 단계 겉모습 (내 트럭·지나가는 보조 트럭)
+		side.view_i = view_truck
 
 
 ## 큰 운전 화면에 보일 트럭 (v11 U63 main._pick_vehicle: 위쪽 탈것 고르기·키보드. 작은 창은 늘 본차)

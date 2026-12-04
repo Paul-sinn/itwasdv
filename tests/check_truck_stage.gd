@@ -86,6 +86,10 @@ func _phase(want: String) -> void:
 		t.lap_clock = c + 1.0
 	m.town.side.plan = []
 	await _frames(4)
+	while want == "drive" and not m.town.side.acts.has("exhaust") and c < lap:   # 바퀴 시계가 운전이어도 옆 화면 트럭이 집 앞에 서 있으면 (배달) 불꽃 끔 → 달리는 순간으로
+		c += 0.25
+		t.lap_clock = c + 1.0
+		await _frames(2)
 
 
 func _mine() -> Array:
@@ -96,31 +100,33 @@ func _stages() -> void:
 	var t = m.state.truck(0)
 	var side = m.town.side
 	var want := { 14: [], 15: ["wheel:parts_15"], 18: ["flame:flame_18", "wheel:parts_15"], 21: ["flame:flame_21", "wheel:parts_15"], 24: ["flame:flame_24", "wheel:parts_15"] }
+	var order: Array = []
 	for star: int in want:
 		t.star = star
 		await _phase("drive")
 		var got: Array = _mine().map(func(x): return "%s:%s" % [x[1], x[2]])
+		if star == 21:
+			order = side.truck_fx_shown.map(func(x): return x[1])
 		var r: Rect2 = side.truck_drawn
 		var at := r.position + Feel.TRUCK_FX_OFFSET
 		var placed: bool = _mine().all(func(x): return Rect2(x[4]).position.is_equal_approx(at) and Rect2(x[4]).size == Vector2(104, 64))
 		print("    +%d 달림: %s (자리 %s, 트럭 %s)" % [star, got, placed, r])
 		_check(got == want[star] and placed, "+%d: %s (기대 %s), 자리 %s" % [star, got, want[star], placed])
-	# 장이 넘어감 (12fps): 진짜 시간 0.5초 동안 불꽃 장 번호가 여럿
+	# 장이 넘어감 (12fps): 진짜 시간으로 달리는 동안 불꽃 장 번호가 여럿 (집 앞에 서면 그동안은 없음. 3초 안에 4장)
 	t.star = 21
 	Engine.time_scale = 1.0
 	var frames := {}
-	var end := Time.get_ticks_msec() + 600
-	while Time.get_ticks_msec() < end:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() < t0 + 3000 and frames.size() < 4:
 		await process_frame
 		for x: Array in _mine():
 			if x[1] == "flame":
 				frames[x[3]] = true
 	Engine.time_scale = 0.0
-	print("    +21 0.6초 불꽃 장 %s" % [frames.keys()])
+	print("    +21 불꽃 장 %s (%d ms)" % [frames.keys(), Time.get_ticks_msec() - t0])
 	_check(frames.size() >= 4, "불꽃 장이 안 넘어감 %s" % [frames.keys()])
 	# 그리는 차례: 불꽃 (트럭 그리기 전) → 휠 (트럭 그린 뒤)
-	var fx_idx: Array = side.truck_fx_shown.map(func(x): return x[1])
-	_check(fx_idx.find("flame") >= 0 and fx_idx.find("flame") < fx_idx.find("wheel"), "그리는 차례 %s" % [fx_idx])
+	_check(order.find("flame") >= 0 and order.find("flame") < order.find("wheel"), "그리는 차례 %s" % [order])
 
 
 func _standing() -> void:

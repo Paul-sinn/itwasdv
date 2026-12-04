@@ -47,6 +47,7 @@ const UnloadBar = preload("res://scripts/ui/unload_bar.gd")
 const EngineTab = preload("res://scripts/ui/engine_tab.gd")
 const Gear = preload("res://scripts/core/gear.gd")
 const PartIcon = preload("res://scripts/ui/part_icon.gd")
+const SideView = preload("res://scripts/ui/side_view.gd")
 ## U114 깡스탯 칸 → [이름 번역 키, 값 글 모양 (비율은 × 100)]
 const GEAR_STAT_TEXT := { "cargo": ["GEAR_STAT_CARGO", "+%s"], "fare": ["GEAR_STAT_FARE", "+%s%%"], "fuel": ["GEAR_STAT_FUEL", "-%s%%"],
 		"drive": ["GEAR_STAT_DRIVE", "-%s%%"], "tip": ["GEAR_STAT_TIP", "+%s%%"] }
@@ -79,7 +80,7 @@ var icons := {}             ## U22 글자 → 그 안 왼쪽 등급 아이콘 (L
 var old_box: PanelContainer ## 고르는 화면 왼쪽 박스 (지금 쓰는 것). 누르면 예전 것으로
 var new_box: PanelContainer ## 오른쪽 박스 (새로 나온 것). 누르면 새 것으로
 
-var _lock_note: Label       ## 부품 버튼 아래 "타이어·휠 · 대리점을 차리면 열려요" (잠긴 부품이 있을 때만, 고르는 동안은 숨김)
+var _lock_note: Label       ## 판 맨 아래 "타이어·휠 · 대리점을 차리면 열려요" (잠긴 부품이 있을 때만, 고르는 동안은 숨김)
 var _grade: Label           ## "적재함 · 스트리트" (등급 색)
 var _lines: VBoxContainer   ## 지금 쓰는 줄
 var _effect: Label          ## 이 부품에서 나오는 옵션의 효과: "한 바퀴 적재량 21.6건" / 오버부스트 설명 (고르는 중엔 숨김)
@@ -148,13 +149,17 @@ func _ready() -> void:
 	_fx_layer.visible = false
 	_fx_layer.draw.connect(_draw_fx)
 	add_child.call_deferred(_fx_layer)
-	_lock_note = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_build_gear()   # v11 U114
-	option_caption = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
-	_grade = _label(self, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
+	var grade_row := HBoxContainer.new()   # U114: "옵션 등급 (돌리기)" 머리는 등급 이름 줄 오른쪽 끝 (줄을 아껴 960×540에서도 [돌리기]가 판 안에)
+	add_child(grade_row)
+	_grade = _label(grade_row, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
 	_grade.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 글자 폭만큼만 (커질 때 기준점이 글자에 맞게)
 	_grade.autowrap_mode = TextServer.AUTOWRAP_OFF   # 글자 폭만큼이라 줄바꿈하면 한 글자씩 꺾임
 	_add_icon(_grade)
+	option_caption = _label(grade_row, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	option_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	option_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	option_caption.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_lines = _box(self)
 	_gain = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
 	_effect = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
@@ -178,7 +183,6 @@ func _ready() -> void:
 	for l: Label in [_ceil_name, _up]:
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_chances = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	# 비용과 [돌리기]는 한 줄 (v9c: 사이드 스텝 확률 목록이 11개로 길어져 줄 하나를 아낌)
 	_roll_row = HBoxContainer.new()
 	add_child(_roll_row)
@@ -218,6 +222,9 @@ func _ready() -> void:
 	_old_gain = _label(old_col, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
 	_new_gain = _label(new_col, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
 	_choose.visible = false
+	_chances = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)     # U114 뒤: 확률 목록·잠긴 부품 안내는 [돌리기] 아래 (위에 두면 960×540에서 [돌리기]가 판 밖으로 밀림)
+	_lock_note = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	move_child(_ceil_row, auto_button.get_index())   # 천장 막대는 [돌리기]·[자동 돌리기] 바로 아래 (같은 까닭. 앞에 있던 자리가 빠져 이 번호 = 스위치 뒤)
 
 	retranslate()
 	set_ui_scale(_scale)
@@ -482,6 +489,8 @@ func _draw_fx() -> void:
 	var fade := 1.0 - maxf(0.0, q - 0.8) / 0.2
 	if body != null:
 		_fx_layer.draw_texture_rect(body, Rect2(tpos, tsize), false, Color(1, 1, 1, fade))
+		if _s != null:
+			SideView.paint_wheel(_fx_layer, Rect2(tpos, tsize), k2, _s.truck(truck).star, Color(1, 1, 1, fade))   # v11 U110 그 트럭 +15부터 은색 휠
 	else:
 		_fx_layer.draw_rect(Rect2(tpos, tsize), Color(0.9, 0.9, 0.9, fade))
 	var dock := tpos + Vector2(tsize.x * 0.35, tsize.y * 0.45)   # 짐칸 옆면 가운데쯤
@@ -953,9 +962,7 @@ func _build_gear() -> void:
 	gear_bag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fuse_button = _button(mid, "", Feel.PANEL_TEXT_SIZE)
 	fuse_button.pressed.connect(func(): fuse_pressed.emit(selected, fuse_grade))
-	var low := HBoxContainer.new()
-	col.add_child(low)
-	fuse_all_button = _button(low, "", Feel.PANEL_TEXT_SIZE)
+	fuse_all_button = _button(mid, "", Feel.PANEL_TEXT_SIZE)   # 두 줄 칸 (세 줄이면 960×540에서 [돌리기]가 판 밖으로 밀림)
 	fuse_all_button.pressed.connect(func(): fuse_all_pressed.emit())
 	gear_auto_button = CheckButton.new()
 	_font_sizes[gear_auto_button] = Feel.PANEL_TEXT_SIZE
@@ -963,7 +970,7 @@ func _build_gear() -> void:
 	gear_auto_button.add_theme_color_override("font_pressed_color", Feel.COLOR_SETTING_AUTO)
 	gear_auto_button.add_theme_color_override("font_hover_pressed_color", Feel.COLOR_SETTING_AUTO)
 	gear_auto_button.toggled.connect(func(on: bool): gear_auto_toggled.emit(on))
-	low.add_child(gear_auto_button)
+	mid.add_child(gear_auto_button)
 	_gear_fx = Control.new()
 	_gear_fx.top_level = true
 	_gear_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
