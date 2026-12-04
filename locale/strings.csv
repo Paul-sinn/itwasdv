@@ -68,10 +68,15 @@ CHEAT_LONG,F8 장거리 의뢰: %s (F8 다음 맵 · F9 끝),F8 long-haul job: %
 CHEAT_LONG_END,F9 장거리 끝 (완료) → 주 노선,F9 long-haul ended (done) → home route
 CHEAT_LONG_FAIL,F9 장거리 끝 (+10 전이라 의뢰 시간이 안 흘러 실패로) → 주 노선,F9 long-haul ended (failed: clock only runs from +10) → home route
 CHEAT_LONG_NONE,F9 장거리 의뢰 중이 아님,F9 no long-haul job running
-DEBUG_KEYS,[디버그] F1 돈 · F2 %s배속(%s) · F3 처음부터 · F4 단계 +1 · F5 퍼짐 · F6 스페어 +1 · F7 페르소나로 시작 · F8 장거리 맵 · F9 장거리 끝 · F10 글꼴,[debug] F1 money · F2 ×%s speed (%s) · F3 restart · F4 +1 · F5 blow-up · F6 spare +1 · F7 start as a persona · F8 long-haul map · F9 end long-haul · F10 font
+DEBUG_KEYS,[디버그] F1 돈 · F2 %s배속(%s) · F3 처음부터 · F4 단계 +1 · F5 퍼짐 · F6 스페어 +1 · F7 페르소나로 시작 · F8 장거리 맵 · F9 장거리 끝 · F10 글꼴 · F11 시각 +3,[debug] F1 money · F2 ×%s speed (%s) · F3 restart · F4 +1 · F5 blow-up · F6 spare +1 · F7 start as a persona · F8 long-haul map · F9 end long-haul · F10 font · F11 time +3
 DEBUG_F1_LINE,F1 %d번 · 켜 둔 %s시간 · 합쳐서 %s시간,F1 ×%d · on %s h · total %s h
 DEBUG_FONT,글꼴 %d/%d: %s,font %d/%d: %s
 DEBUG_FONT_BASE,지금 글꼴 (Godot 기본 + Windows 한글),current font (Godot default + Windows Korean)
+DEBUG_CLOCK,시각 %s (%s),time %s (%s)
+DAY_MORNING,아침,morning
+DAY_NOON,낮,day
+DAY_SUNSET,노을,sunset
+DAY_NIGHT,밤,night
 DEBUG_RANK1,%s 1위 %s시간 (F1 %d번),%s #1 at %s h (F1 ×%d)
 DEBUG_CHAPTER_1,시골,Countryside
 DEBUG_CHAPTER_2,주택가,Suburbs

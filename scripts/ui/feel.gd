@@ -1280,3 +1280,27 @@ const TRUCK_FX_GLOW_BLUE := Color(0.45, 0.70, 1.0) ## +21~+23
 const TRUCK_FX_GLOW_CYCLE := 4.0                   ## +24부터 색이 한 바퀴 도는 초
 const TRUCK_FX_GLOW_SAT := 0.55
 const COLOR_TURBO_FLAME := Color(0.30, 0.95, 0.75, 0.9)   ## 옆 화면 속도 단계 2+ 배기구 분사: 강화 불꽃 (주황 → 파랑)과 헷갈리지 않게 청록 (A17c 안)
+
+## v11 U108 낮과 밤 (컴퓨터 실제 시각). [초안] 색은 사용자가 녹화를 본 뒤 고침
+## [시, 화면 색조 (옆 화면·마을 그림에 곱함), 밤 정도 0~1 (불빛 세기·U110 차체 아래 빛), 이름 키]. 사이는 선형으로 이음, 0시 = 24시
+const DAY_KEYS := [
+	[0.0, Color(0.30, 0.34, 0.60), 1.0, "DAY_NIGHT"],
+	[4.5, Color(0.30, 0.34, 0.60), 1.0, "DAY_NIGHT"],
+	[6.0, Color(0.92, 0.70, 0.78), 0.35, "DAY_MORNING"],   # 새벽 분홍
+	[7.5, Color(1.0, 1.0, 1.0), 0.0, "DAY_NOON"],
+	[17.0, Color(1.0, 1.0, 1.0), 0.0, "DAY_NOON"],
+	[18.5, Color(1.0, 0.74, 0.55), 0.25, "DAY_SUNSET"],   # 노을 주황
+	[19.5, Color(0.58, 0.46, 0.70), 0.7, "DAY_SUNSET"],    # 저녁 보라
+	[20.5, Color(0.30, 0.34, 0.60), 1.0, "DAY_NIGHT"],
+	[24.0, Color(0.30, 0.34, 0.60), 1.0, "DAY_NIGHT"],
+]
+const DAY_DEBUG_STEP := 3.0   ## 디버그 F11 한 번에 앞당기는 시 (출시 때 뺌)
+const NIGHT_DIR := "night/"   ## SIDE_DIR 아래: 집 줄 조각과 같은 이름의 창문 불빛 그림 + lamps.json (tools/night_lights.py가 만듦)
+const NIGHT_WINDOW := Color(1.0, 0.82, 0.55, 0.85)   ## 창문 불빛 (더하기, × 밤 정도)
+const NIGHT_LAMP := Color(1.0, 0.85, 0.55)           ## 가로등 빛
+const NIGHT_LAMP_RINGS := [[11.0, 0.10], [7.0, 0.16], [3.5, 0.35]]   ## [반지름 칸, 세기] 바깥부터 (계단 진 둥근 빛 = 도트 느낌)
+const NIGHT_HEAD := Color(1.0, 0.93, 0.70)           ## 전조등
+const NIGHT_HEAD_SPOT := { "truck": Vector2(-2, 28), "rival_truck": Vector2(-2, 24) }   ## 트럭 그림 오른쪽 위 기준 전조등 자리 (뒤집으면 왼쪽)
+const NIGHT_HEAD_BEAM := Vector2(64, 9)              ## 빛줄기 길이·끝 반높이 (칸)
+const NIGHT_HEAD_ALPHA := 0.32                       ## 빛줄기 시작 세기 (끝은 0)
+const NIGHT_GLOW_SPILL_Y := 54.0   ## U110 차체 아래 빛 조각 (64칸 높이)에서 이 줄 아래 = 트럭 바닥 밑 땅 → 밤 색조 위에 한 번 더 더함

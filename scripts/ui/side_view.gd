@@ -80,7 +80,14 @@ var boats_shown: Array = []    ## v11 U76 그린 배마다 [그림, Rect2, 바�
 var doors_shown: Array = []    ## 이번 그림의 문 (캔버스 자리 = 문 가운데 아래) (확인 ④)
 var props_shown: Array = []    ## 이번 그림의 낱개 [그림 이름, Rect2, 움직인 칸 Vector2] (확인)
 var truck_fx_shown: Array = []  ## v11 U110 이번 그림의 트럭 단계 겉모습 [누구 "me"/"helper", "glow"/"flame"/"wheel", 그림, 장 번호, 자리] (확인)
-var night := 0.0               ## v11 U110 밤 정도 (0 낮 ~ 1 밤. U108이 정함): +18부터 차체 아래 빛
+var night := 0.0               ## v11 U110 밤 정도 (0 낮 ~ 1 밤. U108 set_hour가 정함): +18부터 차체 아래 빛, U108 밤 불빛 세기
+var day_tint := Color.WHITE    ## v11 U108 화면 색조 (Feel.DAY_KEYS, 곱하기. main이 시각마다 set_hour). 흰색 = 낮
+var lights_shown: Array = []   ## v11 U108 이번 프레임 밤 불빛 (확인) ["window", 조각 이름, Rect2] / ["lamp", 조각 이름, Vector2] / ["head", 차 종류, Vector2] / ["spill", who, Rect2]
+var _shade: Node2D             ## U108 곱하기 겹 (색조): 옆 화면을 다 그린 뒤 위에
+var _glow: Node2D              ## U108 더하기 겹 (밤 불빛): 색조 위에
+var _night_art := {}           ## U108 조각 이름 → 창문 불빛 그림 (dir + Feel.NIGHT_DIR, 없으면 null)
+var _lamps = null              ## U108 dir + Feel.NIGHT_DIR + lamps.json (처음 쓸 때 읽음)
+var _truck_r := Rect2()        ## U108 이번 프레임 내 트럭 자리 (창문 불빛이 트럭 위로 안 비치게)
 var stars: Array = []          ## v11 U110 트럭마다 강화 단계 (town.set_truck_stars)
 var view_i := 0                ## 보는 트럭 (town.view_truck)
 var _fx_art := {}              ## U110 그림 캐시
@@ -199,6 +206,39 @@ func _init() -> void:
 
 func _ready() -> void:
 	_rng.seed = hash([shuffle_seed, "passer"])
+	_shade = _blend_layer(CanvasItemMaterial.BLEND_MODE_MUL, _draw_shade)   # v11 U108 (자식은 이 노드 그림 뒤에 그려짐: 색조 → 불빛)
+	_glow = _blend_layer(CanvasItemMaterial.BLEND_MODE_ADD, _draw_glow)
+
+
+func _blend_layer(mode: CanvasItemMaterial.BlendMode, paint: Callable) -> Node2D:
+	var n := Node2D.new()
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = mode
+	n.material = mat
+	n.visible = false
+	n.draw.connect(paint)
+	add_child(n)
+	return n
+
+
+## v11 U108 hour시 (0~24, 넘으면 돌림)의 [색조, 밤 정도, 이름 키] (Feel.DAY_KEYS 사이를 선형으로)
+static func day_look(hour: float) -> Array:
+	var h := fposmod(hour, 24.0)
+	var keys: Array = Feel.DAY_KEYS
+	for i in keys.size() - 1:
+		var a: Array = keys[i]
+		var b: Array = keys[i + 1]
+		if h <= b[0]:
+			var f: float = 0.0 if b[0] <= a[0] else (h - a[0]) / (b[0] - a[0])
+			return [(a[1] as Color).lerp(b[1], f), lerpf(a[2], b[2], f), a[3] if f < 0.5 else b[3]]
+	return [keys[-1][1], keys[-1][2], keys[-1][3]]
+
+
+## v11 U108 main이 매 프레임: 지금 시각 → 색조·밤 정도
+func set_hour(hour: float) -> void:
+	var look := day_look(hour)
+	day_tint = look[0]
+	night = look[1]
 
 
 ## 그림 폴더 (<이름>.png + manifest.json). 확인 스크립트가 없는 폴더·시험 manifest로 바꿔 봄 (문 자리가 바뀌니 계획도 다시)
@@ -214,6 +254,8 @@ func use_dir(d: String) -> void:
 	_tex.clear()
 	_tint.clear()
 	_lift.clear()
+	_night_art.clear()
+	_lamps = null
 	plan = []
 
 
@@ -809,6 +851,15 @@ func _process(delta: float) -> void:
 	_watch_sign()
 	_watch_tunnel()
 	queue_redraw()
+	if _shade != null:   # v11 U108 이 노드 다음에 (같은 프레임 기록으로 그림)
+		_shade.visible = day_tint != Color.WHITE
+		_glow.visible = night > 0.0
+		if not _glow.visible:
+			lights_shown.clear()   # 숨긴 겹은 안 그려져서 지난 밤 기록이 남음
+		if _shade.visible:
+			_shade.queue_redraw()
+		if _glow.visible:
+			_glow.queue_redraw()
 
 
 ## 사이 구간 표지판 가운데 (U89 터널이면 출구 기둥 오른쪽)가 트럭 옆(door_x)을 지나면 sign_passed (한 조각 안쪽으로 움직였을 때만:
@@ -1118,6 +1169,7 @@ func _draw_all(shift: float) -> void:
 	passers_shown.clear()
 	tunnels_shown.clear()
 	runners_shown.clear()
+	_truck_r = Rect2()
 	var inside := inside_look()   # v11 U89 덧 터널 안 그림 (바깥을 그린 위에 덮음: 확인용 기록은 그대로)
 	var fade := fade_now()
 	# v11 U74 바다가 낀 바꾸기 (어촌·해안): 산·먼 마을 층은 앞 그림이 다 진 뒤에 뒤 그림이 떠오름 (겹쳐 녹이면 바다 위로 산이 비침)
@@ -1160,6 +1212,7 @@ func _draw_all(shift: float) -> void:
 				_draw_passer()   # U89 덧 4 터널 안 장면에서는 지나가는 차를 안 그림 (지시서: 들러리)
 			var r := _truck_at()
 			r.position.x += shift   # U89 덧 4 카메라가 터널 입구·출구에 멈춘 동안 트럭만 달림 (기둥 뒤로 사라지고 나옴)
+			_truck_r = r
 			_shadow(r, road["wheel_y_own"])   # v11 U78 땅에 붙게
 			_draw_behind(r)
 			var my_star: int = int(stars[view_i]) if view_i < stars.size() else 0
@@ -1608,7 +1661,7 @@ func _fx_frame(who: String, kind: String, name: String, k: int, at: Rect2, tint:
 		draw_texture_rect_region(t, at, src, tint)
 	if log != null:
 		log.append(["tex_part", t, at, src, tint])
-	truck_fx_shown.append([who, kind, name, k, at])
+	truck_fx_shown.append([who, kind, name, k, at, tint, flip])
 
 
 ## 옆모습 도형 트럭 (Truck.body_shapes + 바퀴 둘, r 안. flip = 왼쪽을 봄)
@@ -2006,6 +2059,111 @@ func _tunnel_spans(pillars := false) -> Array:
 
 ## U89 터널 조각 위 덧그림 (집 줄 흐른 칸 자리: 기둥 앞면이 머리벽과 같이 흐름). part "row" = 입구·출구 둘레 (노선마다 Feel.SIDE_TUNNEL_RIM),
 ## "road" = 터널 길 (입구·안·출구), "front" = 기둥 앞면·U89 덧 산 앞면 (가운데 조각, 꽉 참). 터널 안 그림이면 안 그림 (_draw_inside가 덮음)
+## v11 U108 곱하기 겹: 화면 전체 색조 (옆 화면 그림 위. 글자·HUD는 바깥 층이라 그대로)
+func _draw_shade() -> void:
+	_shade.draw_rect(Rect2(Vector2.ZERO, Vector2(maxf(view_w, get_viewport_rect().size.x), Feel.BIG_CANVAS.y)), day_tint)
+
+
+## v11 U108 더하기 겹 (밤 정도만큼): 집 줄 창문 (조각 불빛 그림, 앞에 선 차 자리는 뺌) · 가로등 · 전조등 · U110 차체 아래 빛이 땅에 번진 몫
+func _draw_glow() -> void:
+	lights_shown.clear()
+	var a := clampf(night, 0.0, 1.0)
+	if a <= 0.0:
+		return
+	var covers: Array = [_truck_r]
+	for p: Array in passers_shown:
+		covers.append(p[1])
+	if not inside_look():   # 터널 안 장면엔 집이 없음
+		for pc: Array in pieces_shown:
+			if pc[0] != "row" or (pc[3] as Rect2).size.y <= 0.0:
+				continue
+			var img: String = pc[2]
+			var r: Rect2 = pc[3]
+			var t := _night_tex(img)
+			if t != null:
+				for part: Rect2 in uncovered(r, covers):
+					_glow.draw_texture_rect_region(t, part, Rect2(part.position - r.position, part.size), Feel.NIGHT_WINDOW * Color(1, 1, 1, a))
+				lights_shown.append(["window", img, r])
+			for p: Array in _lamps_of(img):
+				var at := r.position + Vector2(p[0], p[1])
+				for ring: Array in Feel.NIGHT_LAMP_RINGS:
+					_glow.draw_circle(at, ring[0], Color(Feel.NIGHT_LAMP, ring[1] * a))
+				lights_shown.append(["lamp", img, at])
+	if _truck_r.size.x > 0.0:
+		_head(Feel.SIDE_TRUCK, _truck_r, false, a)
+	for p: Array in passers_shown:
+		if Feel.NIGHT_HEAD_SPOT.has(p[0]):
+			_head(p[0], p[1], p[3], a)
+	for f: Array in truck_fx_shown:   # U110 밤 빛은 트럭 뒤 (색조 아래)라 트럭 바닥 밑 줄만 한 번 더
+		if f[1] != "glow" or f.size() < 7:
+			continue
+		var at: Rect2 = f[4]
+		var src := Rect2(Feel.TRUCK_FX_SIZE.x * f[3], Feel.NIGHT_GLOW_SPILL_Y, Feel.TRUCK_FX_SIZE.x, Feel.TRUCK_FX_SIZE.y - Feel.NIGHT_GLOW_SPILL_Y)
+		var dst := Rect2(at.position + Vector2(0.0, Feel.NIGHT_GLOW_SPILL_Y), src.size)
+		if f[6]:
+			_glow.draw_set_transform(Vector2(dst.end.x, dst.position.y), 0.0, Vector2(-1, 1))
+			_glow.draw_texture_rect_region(_fx_art[f[2]], Rect2(Vector2.ZERO, dst.size), src, f[5])
+			_glow.draw_set_transform(Vector2.ZERO)
+		else:
+			_glow.draw_texture_rect_region(_fx_art[f[2]], dst, src, f[5])
+		lights_shown.append(["spill", f[0], dst])
+
+
+## U108 전조등: 앞 범퍼 자리에서 앞으로 퍼지며 사라지는 빛줄기 + 등 (flip = 왼쪽을 봄)
+func _head(kind: String, r: Rect2, flip: bool, a: float) -> void:
+	var spot: Vector2 = Feel.NIGHT_HEAD_SPOT.get(kind, Vector2(-2.0, r.size.y * 0.65))
+	var at := Vector2(r.position.x - spot.x if flip else r.end.x + spot.x, r.position.y + spot.y)
+	var far := at + Vector2(-Feel.NIGHT_HEAD_BEAM.x if flip else Feel.NIGHT_HEAD_BEAM.x, 0.0)
+	var c := Color(Feel.NIGHT_HEAD, Feel.NIGHT_HEAD_ALPHA * a)
+	var c0 := Color(Feel.NIGHT_HEAD, 0.0)
+	_glow.draw_polygon(PackedVector2Array([at + Vector2(0, -1.5), far + Vector2(0, -Feel.NIGHT_HEAD_BEAM.y * 0.4), far + Vector2(0, Feel.NIGHT_HEAD_BEAM.y), at + Vector2(0, 1.5)]),
+			PackedColorArray([c, c0, c0, c]))
+	_glow.draw_circle(at, 2.0, Color(Feel.NIGHT_HEAD, 0.7 * a))
+	lights_shown.append(["head", kind, at])
+
+
+## U108 r에서 covers (Rect2 목록)를 뺀 네모들 (겹치는 곳마다 위·아래·왼쪽·오른쪽 남은 띠로 나눔)
+static func uncovered(r: Rect2, covers: Array) -> Array:
+	var parts: Array = [r]
+	for c: Rect2 in covers:
+		var next: Array = []
+		for p: Rect2 in parts:
+			var i := p.intersection(c)
+			if i.size.x <= 0.0 or i.size.y <= 0.0:
+				next.append(p)
+				continue
+			if i.position.y > p.position.y:
+				next.append(Rect2(p.position.x, p.position.y, p.size.x, i.position.y - p.position.y))
+			if i.end.y < p.end.y:
+				next.append(Rect2(p.position.x, i.end.y, p.size.x, p.end.y - i.end.y))
+			if i.position.x > p.position.x:
+				next.append(Rect2(p.position.x, i.position.y, i.position.x - p.position.x, i.size.y))
+			if i.end.x < p.end.x:
+				next.append(Rect2(i.end.x, i.position.y, p.end.x - i.end.x, i.size.y))
+		parts = next
+	return parts
+
+
+## U108 조각 img의 창문 불빛 그림 (tools/night_lights.py가 만든 것, 없으면 null)
+func _night_tex(img: String) -> Texture2D:
+	if not _night_art.has(img):
+		var p := dir + Feel.NIGHT_DIR + img + ".png"
+		_night_art[img] = load(p) if ResourceLoader.exists(p) else null
+	return _night_art[img]
+
+
+## U108 조각 img의 가로등 머리 자리 [[x, y], …] (조각 그림 안의 칸)
+func _lamps_of(img: String) -> Array:
+	if _lamps == null:
+		_lamps = {}
+		var p := dir + Feel.NIGHT_DIR + "lamps.json"
+		if FileAccess.file_exists(p):
+			var j = JSON.parse_string(FileAccess.get_file_as_string(p))
+			if j is Dictionary:
+				_lamps = j
+	return _lamps.get(img, [])
+
+
 func _draw_tunnel(part: String, layer: Array) -> void:
 	if inside_look():
 		return

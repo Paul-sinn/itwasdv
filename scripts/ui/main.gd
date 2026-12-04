@@ -139,6 +139,7 @@ const Radio = preload("res://scripts/ui/radio.gd")
 const VehiclePicker = preload("res://scripts/ui/vehicle_picker.gd")
 const SpecPanel = preload("res://scripts/ui/spec_panel.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
+const SideView = preload("res://scripts/ui/side_view.gd")   ## v11 U108 day_look (F11 시각 이름)
 
 const AUTOSAVE_SECONDS := 30.0        ## 30초마다 저장 (배속과 상관없이 진짜 30초)
 const TRUCK := 0   ## 내 트럭 번호 (구석 줄 "+N", 치트 키). 강화·세팅은 panel.truck (튜닝숍 트럭 탭)
@@ -173,6 +174,9 @@ const DEBUG_KEYS := [KEY_F1, KEY_F2, KEY_F4, KEY_F5, KEY_F6, KEY_F8, KEY_F9]   #
 var balance_path := Balance.DEFAULT_PATH
 ## 현지 시각을 바꿔 넣기 (확인 스크립트용. 0 이상이면 now_local()이 이 값). 켤 때부터 쓰려면 add_child 전에
 var now_local_override := -1
+## v11 U108 낮밤 시각 고정 (0~24시, 음수 = 컴퓨터 시각). 화면 없는 실행 (확인)은 _ready에서 한낮으로 = 밤에 돌려도 결과가 같게. 녹화는 record_drive --hour
+var hour_override := -1.0
+var clock_shift := 0.0   ## v11 U108 디버그 F11로 앞당긴 시 (출시 때 뺌)
 ## v11 운전 화면 모양: "side" 옆 화면 / "back" 뒤에서 보는 옛 화면 (Feel.DRIVE_VIEW). 옛 화면 확인 스크립트는 add_child 전에 "back"으로
 var drive_view: String = Feel.DRIVE_VIEW
 
@@ -301,6 +305,8 @@ var suspense_scale := 1.0
 
 
 func _ready() -> void:
+	if hour_override < 0.0 and DisplayServer.get_name() == "headless":
+		hour_override = 12.0
 	get_tree().node_added.connect(_line_language)   # U60 새로 만드는 글 칸마다 (이미 있는 것은 아래 _line_language_all)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE   # 빈 곳 클릭은 _unhandled_input에서 처리
@@ -785,6 +791,9 @@ func _process(delta: float) -> void:
 			Trip.unload_left(balance, state, v), vt.boost_lap and not town.dice_hides(v), incident_kinds.get(v, "") if vt.lap_delay > 0.0 else "",
 			Trip.lap_stop_progress(balance, state, v), Trip.stops(balance, state, v), vt.lap_clock, vt.lap_delay,
 			v == TRUCK and Trip.laps_to_fuel(balance, state) == 1)   # v11 U11: 이번 바퀴 끝에 주유 → 옆 화면 물류센터 앞 주유소
+	if town.side:   # v11 U108 낮밤: 옆 화면 색조·밤 불빛, 마을 그림도 같은 색조
+		town.side.set_hour(day_hour())
+		village.picture.modulate = town.side.day_tint
 	if town.side:   # v11 U23 보이는 트럭 짐칸 옆 졸업 스티커 (TruckState.stickers 차례)
 		town.side.stickers = vt.stickers.map(func(k): return [k["kind"], k["perfect"]])
 		town.side.proto_trail = proto_parts(v) >= Feel.PROTO_TRAIL_PARTS and Prefs.get_value("ui/truck_fx")   # U37 빛 꼬리 (v11 U77 트럭 이펙트를 끄면 없음)
@@ -2752,6 +2761,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F8: cheat_long()
 		KEY_F9: cheat_long_end()
 		KEY_F10: next_font()   # v11 U113 글꼴 후보 (출시 때 뺌)
+		KEY_F11: next_hour()   # v11 U108 낮밤 시각 넘기기 (출시 때 뺌)
 		_: return
 	get_viewport().set_input_as_handled()
 
@@ -2984,13 +2994,32 @@ func cheat_long() -> void:
 ## v11 U113 디버그 F10: 다음 글꼴 조합 (Feel.FONT_SETS, 끝에서 처음으로) + 이름을 화면 위 가운데 FONT_NAME_SECONDS초 (출시 때 뺌)
 func next_font() -> void:
 	var name := Fonts.apply(get_tree(), Fonts.now + 1)
+	_debug_tag(tr("DEBUG_FONT") % [Fonts.now + 1, Feel.FONT_SETS.size(), name])
+
+
+## v11 U108 지금 낮밤 시각 (0~24시): 고정값 또는 컴퓨터 현지 시각 + F11로 앞당긴 시
+func day_hour() -> float:
+	if hour_override >= 0.0:
+		return hour_override
+	return fposmod(float(now_local() % 86400) / 3600.0 + clock_shift, 24.0)
+
+
+## v11 U108 디버그 F11: 낮밤 시각을 Feel.DAY_DEBUG_STEP시 앞당김 (하루가 지나면 0) + 시각·이름을 위 가운데 잠깐 (출시 때 뺌)
+func next_hour() -> void:
+	clock_shift = fposmod(clock_shift + Feel.DAY_DEBUG_STEP, 24.0)
+	var h := day_hour()
+	_debug_tag(tr("DEBUG_CLOCK") % ["%02d:%02d" % [floori(h), floori(fmod(h, 1.0) * 60.0)], tr(SideView.day_look(h)[2])])
+
+
+## 디버그 글 (글꼴 이름·시각)을 화면 위 가운데 FONT_NAME_SECONDS초
+func _debug_tag(text: String) -> void:
 	if _font_tag == null:
 		_font_tag = Label.new()
 		_font_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_font_tag.add_theme_constant_override("outline_size", 4)
 		_font_tag.add_theme_color_override("font_outline_color", Color.BLACK)
 		add_child(_font_tag)
-	_font_tag.text = tr("DEBUG_FONT") % [Fonts.now + 1, Feel.FONT_SETS.size(), name]
+	_font_tag.text = text
 	_font_tag.reset_size()
 	_font_tag.position = Vector2(roundf((get_viewport_rect().size.x - _font_tag.size.x) / 2.0), 8.0)
 	_font_tag.visible = true
