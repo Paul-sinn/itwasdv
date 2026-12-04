@@ -198,6 +198,8 @@ QUEST_FIRST_ABILITY,첫 능력치,First skill point
 QUEST_FIRST_ABILITY_DESC,물류센터 [기사]에서 능력치 1포인트 찍기,Spend 1 skill point in the Depot's Driver tab
 QUEST_FIRST_SETTING,첫 세팅 돌리기,First setup roll
 QUEST_FIRST_SETTING_DESC,튜닝숍에서 부품 하나를 한 번 돌리기,Roll a setup once at the Tuning Shop
+QUEST_FUSE_FIRST,첫 부품 합성,First part fusion
+QUEST_FUSE_FIRST_DESC,튜닝숍에서 같은 부품 3개를 합쳐 한 등급 올리기,Combine 3 of the same part at the Tuning Shop to raise its grade
 QUEST_FIRST_JUNK,첫 잡옵,First junk option
 QUEST_FIRST_JUNK_DESC,세팅 돌리기 결과에 잡옵(효과 없는 줄)이 한 번 뜨기,Get a junk option (a line with no effect) from a setup roll
 QUEST_STAR_3,엔진 +3,Engine +3
@@ -992,3 +994,28 @@ SPEC_TIER,엔진 구간,Engine tier
 SPEC_TIER_NONE,아직 없음,None yet
 SPEC_TIER_NOTE,다음 +%d까지 %d단계 · %s,Next +%d in %d steps · %s
 SPEC_UNLOAD_TIP,%s 이상부터 상하차 0초,From %s up: no loading or stop time
+GEAR_OPTION_CAPTION,옵션 등급 (돌리기),Option grade (rolls)
+GEAR_TITLE,부품 등급 %s,Part grade %s
+GEAR_BAG_EMPTY,부품함 비어 있음 · 배달하다 보면 떨어져요,No parts yet · they drop as you deliver
+GEAR_GRADUATED,졸업! 더 안 떨어져요,Maxed out! No more drops
+GEAR_FUSE,합성,Fuse
+GEAR_FUSE_ALL,모두 합성,Fuse all
+GEAR_AUTO,자동 합성,Auto-fuse
+GEAR_WANTED_ON,찾는 중,Hunting
+GEAR_WANTED_OFF,찾기,Hunt
+GEAR_STAT_CARGO,기본 적재량,Base cargo
+GEAR_STAT_FARE,기본 운임,Base fare
+GEAR_STAT_FUEL,기름값,Fuel cost
+GEAR_STAT_DRIVE,이동 시간,Drive time
+GEAR_STAT_TIP,팁,Tips
+GEAR_FUSED,%s %s! %s → %s,%s %s! %s → %s
+GEAR_GAIN,시간당 +%s,+%s/h
+GEAR_FUSED_MANY,합성 %d번! 시간당 +%s,Fused %d times! +%s/h
+GEAR_FUSED_SAME,%s %s 합성!,Fused a %s %s!
+GEAR_DROP_TEXT,%s %s 부품!,%s %s part!
+NOTICE_GEAR_GIFT,부품 %d개를 받았어요 (%s %s) · 튜닝숍에서 3개를 합성해 보세요,Got %d parts (%s %s) · fuse 3 at the Tuning Shop
+NOTICE_GEAR_GRADUATED,%s 졸업! 프로토타입이 됐어요,%s maxed out! It's a Prototype now
+NOTICE_GEAR_SOLD,남는 부품 %d개 매각 +%s,Sold %d spare parts +%s
+NOTICE_GEAR_WANTED,찾는 부품: %s,Now hunting: %s
+RETURN_GEAR,모인 부품 %d개,Parts collected: %d
+RETURN_GEAR_SOLD,남는 부품 매각 +%s,spare parts sold +%s

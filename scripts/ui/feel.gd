@@ -1255,3 +1255,15 @@ const SIDE_GLINT_ALPHA := 0.7                  ##   흰 윤곽 처음 진하기 
 const SIDE_GLINT_STARS := [[0.22, 0.0], [0.55, 0.18], [0.85, 0.08]]   ##   별 [트럭 폭 비율 x, 나오는 때 (반짝임 비율)]
 const SIDE_GLINT_STAR_PX := 4.0                ##   별 팔 길이 (캔버스 칸, 가장 클 때)
 const SIDE_KICK_PX := 14.0                     ##   가장 멀리 나가는 칸 (캔버스)
+
+# --- v11 U114 부품 합성 (튜닝숍 부품 등급 칸·드랍 연출) [초안] ---
+const GEAR_ICON_SIZE := 13.0                   ## 부품 아이콘 한 변 (v0 패널 기준. 등급 아이콘 SETTING_ICON_SIZE와 같음)
+const GEAR_PANEL_PAD := 4.0                    ## 부품 등급 칸 안 여백
+const COLOR_GEAR_PANEL_BG := Color(0.10, 0.11, 0.14, 0.6)   ## 부품 등급 칸 바탕 (옵션 칸과 나눔)
+const COLOR_GEAR_PANEL_LINE := Color(0.45, 0.48, 0.55)     ##   테두리
+const COLOR_PART_ICON_INK := Color(0.10, 0.11, 0.14)       ## 부품 아이콘 모양·테두리 (바탕 = 부품 등급 색: 바쁜 그림 위에서도 보이게)
+const GEAR_TEXT_GAP := 2.0                     ## 드랍 글과 그 아래 "+$" 글 사이 (v0 글 기준)
+const GEAR_FUSE_MS := [350.0, 550.0, 750.0]    ## 합성 연출 [셋이 모임 끝, 나온 것 커짐 끝, 고리 끝] (ms, 진짜 시간)
+const GEAR_POP_SECONDS := 0.7                  ## 드랍: 문 → 트럭 지붕 (옆 화면 시계)
+const GEAR_POP_ARC := 24.0                     ##   가운데에서 위로 솟는 칸 (캔버스)
+const GEAR_POP_PX := 13.0                      ##   아이콘 한 변 (캔버스. 9칸 격자라 작으면 모양이 뭉개짐)

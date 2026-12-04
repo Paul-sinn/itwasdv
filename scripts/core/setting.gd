@@ -13,6 +13,7 @@ extends RefCounted
 
 const Balance = preload("res://scripts/core/balance.gd")
 const Enhance = preload("res://scripts/core/enhance.gd")
+const Quest = preload("res://scripts/core/quest.gd")   # v11 C63 등급업이면 "N번 돌리기" 할 일 완료 (setting ↔ quest ↔ trip 고리, trip ↔ company처럼)
 const GameState = preload("res://scripts/core/game_state.gd")
 const Stats = preload("res://scripts/core/stats.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
@@ -157,7 +158,8 @@ static func block_reason(state: GameState, b: Balance, i: int, part: String) -> 
 
 
 ## 돌리기 1번. 못 돌리면 { "ok": false }.
-## 돌렸으면 { "ok": true, "grade_up": bool, "pity": bool(천장으로 오름) } 이고 part의 "pending"에 새 상태가 들어감
+## 돌렸으면 { "ok": true, "grade_up": bool, "pity": bool(천장으로 오름) } 이고 part의 "pending"에 새 상태가 들어감.
+## v11 C63 등급이 오르면 Quest.on_grade_up (지금 할 일이 "N번 돌리기" 면 바로 완료, 알림 quest_done)
 ## pending = { "grade", "lines", "graduation": graduation_of 결과 (v11 C13, 화면은 새 결과 축하에 써도 됨. 고르면 choose가 스티커로 남김) }
 static func try_roll(state: GameState, b: Balance, i: int, part: String, rng: RandomNumberGenerator) -> Dictionary:
 	if block_reason(state, b, i, part) != Block.NONE:
@@ -197,6 +199,8 @@ static func try_roll(state: GameState, b: Balance, i: int, part: String, rng: Ra
 	Stats.see_lines(b, state, new_grade, lines)   # 잡옵 도감 (고르기 전에)
 	state.setting_rolls += 1
 	state.parts_rolled[part] = true
+	if up:
+		Quest.on_grade_up(state, b)   # v11 C63 "N번 돌리기" 할 일은 등급업이면 바로 완료
 	return { "ok": true, "grade_up": up, "pity": pity }
 
 

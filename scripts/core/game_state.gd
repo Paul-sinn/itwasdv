@@ -67,6 +67,15 @@ var box_lost_book: Array = []     ## 가진 분실물 id
 var box_auto: bool = false        ## 자동 열기
 var box_first: int = 0            ## 새 게임 첫 갈색: 0 아직 / 1 들어옴 (안 열음) / 2 열음
 
+# --- v11 C65 부품 합성 (gear.gd). 전부 저장 (형식 39, 옛 저장 = 전부 순정·빈 부품함) ---
+var gear_bag: Dictionary = {}     ## 부품함: 부품 id → [순정(안 씀), 스트리트, 스포츠, 레이싱, 프로토] 개수. 장착 등급 = 가진 가장 높은 등급
+var gear_wanted: String = ""      ## 찾는 부품 ("" = 기본: json 순서로 졸업 안 한 첫 부품 = 적재함). Gear.wanted
+var gear_clock: float = 0.0       ## 다음 드랍까지 쌓인 켜 둔 초 (꺼 둔 동안 = 창고 시간까지 × 야간팀 비율)
+var gear_drops: int = 0           ## 지금까지 시계로 떨어진 수 (확정 지급 빼고). 간격표 칸을 고름 (C65 덧)
+var gear_auto: bool = false       ## 자동 합성 (기본 꺼짐)
+var gear_gift: bool = false       ## 확정 지급 (json fusion.gift) 을 받았나. 받은 뒤부터 드랍 시계가 돎
+var fusions: int = 0              ## 합성한 수 (할 일 fusions)
+
 # --- v11 C19 지도 (company.gd map_list·view_map). 전부 저장 ---
 var view_map: String = ""         ## 보는 동네 id (그림만, Company.MAP_IDS). "" = 돈 버는 동네를 따라감
 var map_opened: bool = false      ## 지도를 연 적 있나 (Quest.note_map_open, 할 일 map_open)
@@ -202,6 +211,10 @@ func add_event(event: Dictionary) -> void:
 ##     { "type": "visitor", "who": String, "gift": int(부품상 선물, 아니면 0), "bonus": String(명장 보너스 또는 "") } /
 ##     { "type": "visit_missed", "who": String, "reason": "no_call" | "no_show" } / { "type": "card", "who": String } (명함)
 ##   { "type": "achievement", "id": String, "wrap": String(보상 랩핑 id 또는 "") } (v8a: Achievement.check)
+##   v11 C65 부품 합성 (gear.gd): { "type": "part_drop", "part", "grade", "gift": bool(확정 지급), "level_from", "level_to" (장착 등급, 처음 얻으면 오름) } (켜 둔 동안만. 꺼 둔 동안은 Trip.apply_offline 결과 "gear") /
+##     { "type": "fusion_ready", "part", "grade": 재료 등급 (그 개수가 딱 fuse_n이 됨, 자동 합성 꺼졌을 때) } /
+##     { "type": "fused", "part", "grade": 나온 등급, "level_from", "level_to", "stat", "value_from", "value_to", "gain": 회사 시간당 내 돈 +N } /
+##     { "type": "part_graduated", "part" } / { "type": "part_sold", "part"("" = 다 졸업한 뒤 드랍), "count", "money" } / { "type": "wanted_changed", "part"("" = 다 졸업) }
 func take_events() -> Array:
 	var out := _events
 	_events = []

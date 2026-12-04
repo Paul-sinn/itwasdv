@@ -122,6 +122,7 @@ const Walk = preload("res://tests/ui_walk.gd")
 const LongJob = preload("res://scripts/core/long_job.gd")
 const Company = preload("res://scripts/core/company.gd")
 const Setting = preload("res://scripts/core/setting.gd")
+const Gear = preload("res://scripts/core/gear.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const Power = preload("res://scripts/ui/power.gd")
 const TEST_SAVE := "user://test_rec.json"
@@ -188,6 +189,11 @@ const HHINT_STEPS := [[3.0, "ready"], [6.5, "village"], [9.5, "drive"]]
 const TAGRANK_STEPS := [[0.8, "pass"], [4.5, "pass"], [8.0, "rank"], [11.5, "rank"]]
 ## --autoroll (v11 U103): 튜닝숍 적재함 스트리트 (지금 줄 = 그 등급 가장 좋은 줄, 천장 AUTO_PITY_LEFT번 전) → AUTOROLL_STEPS:
 ##   "on" [자동 돌리기] 진짜 누름 (천장까지 돌다 등급업에서 멈춤) → "old" 예전 것 고르기 (진짜 누름) → "money" 돈 = 세 번 값 → "on" (세 번 돌고 돈이 모자라 멈춤)
+## --fusion (v11 U114): 새 판 시골 큰 화면, 확정 지급 받은 뒤 적재함 스트리트 2개 + 드랍 시계가 FUSION_DROP_AT초에 참 → 부품이 떨어짐 (다음 배달 집에서 아이콘이
+##   트럭으로, 큰 화면 글) → 왼쪽 위 판 부품 아이콘 → FUSION_STEPS: "shop" 튜닝숍 적재함 탭 (스트리트 3/3, [합성] 켜짐) → "fuse" [합성] (pressed) → 연출 +
+##   "스포츠 적재함! …" → "drive" 운전 화면. 줄마다 다음 바퀴 평균 적재량 (Trip.cargo) 을 찍음
+const FUSION_DROP_AT := 0.5
+const FUSION_STEPS := [[5.0, "shop"], [7.5, "fuse"], [11.5, "drive"]]
 const AUTOROLL_STEPS := [[1.0, "on"], [6.5, "old"], [7.0, "money"], [7.5, "on"]]
 const AUTO_PITY_LEFT := 8
 const AUTO_LINES := [["cargo", 1], ["cargo", 1]]   ## --autoroll 스트리트 지금 줄 (적재량 둘)
@@ -303,7 +309,11 @@ var helper := false  ## U36: 2호차
 var helper_hint := false     ## v11 U102 --helperhint
 var tag_rank := false        ## v11 U104 --tagrank
 var auto_roll := false       ## v11 U103 --autoroll
+var fusion := false          ## v11 U114 --fusion
 var wide := 0                ## v11 U112 --wide=<캔버스 폭>: 작은 창 가로를 그 폭으로 늘린 채 켬 (설정 [small] width를 시험 설정에 써 둠, 480 ~ 모니터 폭)
+var fast_from := -1.0        ## 다듬기 26 --fast=<시작 초>,<끝 초>: 그 사이 F2처럼 게임 시간 Feel.CHEAT_TIME_SCALE배 (문워크 재현)
+var fast_to := -1.0
+var widen := 0               ## 다듬기 26 --widen=<캔버스 폭>: 달리다 다음 터널 입구가 화면 안 (왼쪽 200칸 ~ 오른쪽 끝 60칸 앞)에 오면 작은 창을 그 폭으로 늘림 (장거리 중 창을 늘린 버그 재현)
 var fresh := false           ## v11 U109 --fresh: 새 판 그대로 (첫 바퀴 시계 0 = 물류센터에서 첫 싣기부터, 처음 안내도 그대로)
 var helper_driver := false   ## v11 U98 --helperdriver: 보조 트럭 기사 작은 창
 var view_helper := false   ## v11 U81 --view=1: 2호차 (+0, 짐 싣기를 마치고 달리는 중)를 봄 (위쪽 탈것 고르기와 같은 _pick_vehicle)
@@ -439,10 +449,18 @@ func _initialize() -> void:
 			helper_hint = true
 		elif a == "--tagrank":   # v11 U104
 			tag_rank = true
+		elif a == "--fusion":   # v11 U114
+			fusion = true
 		elif a == "--autoroll":   # v11 U103
 			auto_roll = true
 		elif a.begins_with("--wide="):   # v11 U112
 			wide = a.trim_prefix("--wide=").to_int()
+		elif a.begins_with("--fast="):   # 다듬기 26
+			var p := a.trim_prefix("--fast=").split(",")
+			fast_from = float(p[0])
+			fast_to = float(p[1])
+		elif a.begins_with("--widen="):   # 다듬기 26
+			widen = a.trim_prefix("--widen=").to_int()
 		elif a == "--fresh":   # v11 U109
 			fresh = true
 		elif a == "--view=1":   # v11 U81 (--helper와 같이)
@@ -705,6 +723,11 @@ func _run() -> void:
 		s.money = Setting.roll_cost(b, 1, s) * 100
 		_open_tab(m, "tuning", "cargo_box")
 		where += ", 튜닝숍 적재함 스트리트 천장 %d번 전 → %s (녹화 중 마우스를 창 위에 두지 말 것)" % [AUTO_PITY_LEFT, AUTOROLL_STEPS]
+	if fusion:   # v11 U114
+		s.gear_gift = true
+		s.gear_bag["cargo_box"] = [0, 2, 0, 0, 0]
+		s.gear_clock = Gear.drop_minutes(b, s.gear_drops) * 60.0 - FUSION_DROP_AT
+		where += ", 적재함 스트리트 2개, %.1f초에 부품 드랍 → 다음 배달 집에서 아이콘 → %s" % [FUSION_DROP_AT, FUSION_STEPS]
 	if tag_rank:   # v11 U104 도시 + 2호차 +12 · 3호차 +7
 		s.money = maxi(s.money, 1000000000000)
 		s.company_stage = GameState.AGENCY
@@ -762,7 +785,7 @@ func _run() -> void:
 		s.spares = maxi(s.spares, 1)   # +15 위면 "스페어 필요" 대신 비용이 보이게
 		s.money = roundi((Economy.enhance_cost(b, t.star, s)) * HOOK_START)
 		where += ", 대리점 운전 화면 → %.1f초 정비소 [강화] → %.1f초 사무실 [순위] → %.1f초 운전 화면 → %.1f초 판 접기" % [DOLLAR_GARAGE, DOLLAR_RANK, DOLLAR_DRIVE, DOLLAR_FOLD]
-	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "" or bundle or helper_hint or tag_rank or auto_roll:   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
+	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "" or bundle or helper_hint or tag_rank or auto_roll or fusion:   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
 		Prefs.set_value("ui/guide", false)
 	Prefs.set_value("ui/truck_fx", not fx_off)   # v11 U77 (시험 설정 파일)
 	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)
@@ -877,6 +900,10 @@ func _run() -> void:
 		_tunnel_switch_show(m)
 	if runners:
 		_runners_show(m)
+	if widen > 0:
+		_widen_show(m)
+	if fast_from >= 0.0:
+		_fast_show(m)
 	if helper_driver:
 		_helper_driver_show(m)
 	if helper_hint:
@@ -885,6 +912,8 @@ func _run() -> void:
 		_tag_rank_show(m)
 	if auto_roll:
 		_auto_roll_show(m)
+	if fusion:
+		_fusion_show(m)
 	if persona:
 		_persona_show(m)
 	if box:
@@ -1380,6 +1409,38 @@ func _shop_now(m: Node, id: String, tab: String) -> void:
 	m.panel.show_tab(tab)
 
 
+## --fusion: 드랍 → FUSION_STEPS (v11 U114). 버튼은 pressed 신호
+func _fusion_show(m: Node) -> void:
+	var st = m.panel.setting
+	var b = m.balance
+	var s = m.state
+	var c0: float = Trip.cargo(b, s, 0)
+	var dropped := false
+	var popped := false
+	for step: Array in FUSION_STEPS:
+		while _now_s() < step[0]:
+			if not dropped and not m.town.parts_dropped.is_empty():
+				dropped = true
+				print("드랍 (%.1f초쯤, 프레임 %d쯤): %s, 부품함 %s" % [_now_s(), floori(_now_s() / every), m.town.parts_dropped, s.gear_bag["cargo_box"]])
+			if not popped and m.town.side != null and not m.town.side.part_pops.is_empty():
+				popped = true
+				print("아이콘 튐 (%.1f초쯤, 프레임 %d쯤): 판 부품 아이콘 %s" % [_now_s(), floori(_now_s() / every), m.town.gear_dot.visible])
+			await process_frame
+		match step[1]:
+			"shop": _open_tab(m, "tuning", "cargo_box")
+			"fuse": st.fuse_button.pressed.emit()
+			"drive":
+				m.back_button.pressed.emit()
+				await _wait(0.4)
+				m.back_button.pressed.emit()
+		for k in 4:
+			await process_frame
+		print("%s (%.1f초쯤, 프레임 %d쯤): 부품함 %s, 칸 '%s' / '%s', [합성] 켜짐 %s, 한마디 '%s', 적재량 %.2f → %.2f" % [step[1], _now_s(), floori(_now_s() / every),
+				s.gear_bag["cargo_box"], st.gear_title.text, st.gear_bag.text, not st.fuse_button.disabled, st.result_text(), c0, Trip.cargo(b, s, 0)])
+	if not dropped or not popped:
+		print("[주의] 드랍 %s 아이콘 %s (녹화 안에 배달이 없었나)" % [dropped, popped])
+
+
 ## --autoroll: AUTOROLL_STEPS (v11 U103). 스위치·예전 것 박스는 진짜 누름
 func _auto_roll_show(m: Node) -> void:
 	var st = m.panel.setting
@@ -1569,6 +1630,33 @@ func _runners_show(m: Node) -> void:
 			print("사람 (%.1f초쯤, 프레임 %d쯤): %s 화면 빠르기 %.1f칸/초 (자기 %.1f, 땅 %.1f)" % [_now_s(), floori(_now_s() / every),
 					side.runners.map(func(r): return r["name"]), side.runner_speed(), side.runner_own(), side.ground_px()])
 		had = side.runners.size()
+		await process_frame
+
+
+## --fast: fast_from초 ~ fast_to초에 게임 시간 CHEAT_TIME_SCALE배 (main._toggle_fast_time과 같은 배수)
+func _fast_show(m: Node) -> void:
+	while _now_s() < fast_from:
+		await process_frame
+	Engine.time_scale = Feel.CHEAT_TIME_SCALE
+	print("빠르게 %.0f배 (%.1f초쯤, 프레임 %d쯤)" % [Feel.CHEAT_TIME_SCALE, _now_s(), floori(_now_s() / every)])
+	while _now_s() < fast_to:
+		await process_frame
+	Engine.time_scale = 1.0
+	print("보통 빠르기 (%.1f초쯤, 프레임 %d쯤)" % [_now_s(), floori(_now_s() / every)])
+
+
+## --widen: 다음 터널 입구가 화면 안에 오면 작은 창을 그 폭으로 (진짜 창 크기도 바뀜)
+func _widen_show(m: Node) -> void:
+	var side = m.town.side
+	while _now_s() < seconds and is_instance_valid(side):
+		var row: Array = side._layer("row")
+		var x: float = side.travel * row[1]
+		var w: float = side._piece_w(row)
+		var tn: Array = side._tunnel_near(x, w) if not side._in_tunnel else []
+		if not tn.is_empty() and tn[0] * w > x + 200.0 and tn[0] * w < x + side.view_w - 60.0:
+			print("창 늘림 (%.1f초쯤, 프레임 %d쯤): 터널 입구 화면 x %.0f, 폭 %d → %d" % [_now_s(), floori(_now_s() / every), tn[0] * w - x, side.view_w, widen])
+			m.screen.set_small_width(widen)
+			return
 		await process_frame
 
 

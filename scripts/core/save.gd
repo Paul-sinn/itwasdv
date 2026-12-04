@@ -96,6 +96,7 @@
 ## 형식 1·2 파일(v2까지)은 변환하지 않고 같은 폴더 save.v2.json 으로 옮겨 남긴 뒤 새 게임.
 extends RefCounted
 
+const Gear = preload("res://scripts/core/gear.gd")   # v11 C65 옛 저장 드랍 시계
 const Balance = preload("res://scripts/core/balance.gd")
 const Company = preload("res://scripts/core/company.gd")
 const Depot = preload("res://scripts/core/depot.gd")
@@ -111,7 +112,7 @@ const TruckState = preload("res://scripts/core/truck_state.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 
 const DEFAULT_PATH := "user://save.json"
-const FORMAT_VERSION := 38  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
+const FORMAT_VERSION := 39  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제·트럭 여러 대(v3) / 4: 세팅 돌리기(v4) / 5: 기사 레벨·퀘스트·창고(v5)
                             ## 6: 트럭 lap_cargo (지금 바퀴에 실은 건수, v6-bal) / 7: 기사 능력치 abilities (v5b)
                             ## 8: 쿠폰·주간 배송 목표·급송 전화 (v6b C1) / 9: 명장 방문일 (v6b C2) / 10: 회사·오늘 집계 (v7a)
                             ## 11: 고급 스페어·특별 NPC·보험, 쿠폰 지움 (v7-bal) / 12: 노선 스위치·장거리 (v7b)
@@ -133,6 +134,7 @@ const FORMAT_VERSION := 38  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 34: 장거리 의뢰 셔플 백 long_bag·long_last·long_offer_hours·long_hours (v11 C50)
                             ## 36: 옛 보험 insurer_event·insured_day 지움, 보험사 수리 스위치 repair_day (v11 C54)
                             ## 37: 보조 트럭 기사 trucks[1~].driver = { level, xp, points, abilities } (v11 C56, 없으면 Lv1)
+                            ## 39: 부품 합성 gear_bag·gear_wanted·gear_clock·gear_drops·gear_auto·gear_gift·fusions (v11 C65, 없으면 전부 순정·빈 부품함)
                             ## 38: 보조 기사 경험치 소수 나머지 trucks[1~].driver.carry (v11 C58 helper_xp_mult, 없으면 0)
                             ## 35: 세팅 옵션 연속 배송 chain → 묶음 배송 bundle, 연쇄 배송 chain_again → 연쇄 묶음 bundle_chain (v11 C51, 옛 이름 줄은 RENAMED_OPTIONS로 바꿔 읽음)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
@@ -174,6 +176,8 @@ const QUEST_LOG_FIELDS := ["boxes_opened", "minigames", "small_seconds", "ticket
 const LOGO_FIELDS := ["logo"]
 ## 형식 31 칸 (v11 C35). 읽기는 _v31_from
 const RANK_FIELDS := ["rank_best"]
+## 형식 39 칸 (v11 C65 부품 합성). 읽기는 _v39_from
+const GEAR_FIELDS := ["gear_bag", "gear_wanted", "gear_clock", "gear_drops", "gear_auto", "gear_gift", "fusions"]
 ## 형식 14 주간 방문 칸 (GameState 변수 이름 그대로). 읽기는 _v14_from
 const WEEKLY_VISIT_FIELDS := ["visit_week", "visit_who", "visit_weekday", "visit_status", "visit_cooldown", "visit_cards"]
 ## 형식 12에 더한 트럭 칸 (TruckState 변수 이름 그대로, 글자. 이번 바퀴 lap_route는 ""/"long". 옛 스위치 route는 형식 22부터 안 씀: 글자인지만 봄)
@@ -241,7 +245,7 @@ static func to_dict(s: GameState, saved_at_unix: int) -> Dictionary:
 		"achievements_done": s.achievements_done.duplicate(),
 		"chapter_firsts": _firsts_to_dict(s),
 	}
-	for key in MASTER_FIELDS + COMPANY_FIELDS + VISITOR_FIELDS + WEEKLY_VISIT_FIELDS + FUEL_FIELDS + MINIGAME_FIELDS + ENDING_FIELDS + LONG_JOB_FIELDS + BOX_FIELDS + LONG_PICK_FIELDS + LONG_BAG_FIELDS + MAP_FIELDS + QUEST_LOG_FIELDS + LOGO_FIELDS + RANK_FIELDS:
+	for key in MASTER_FIELDS + COMPANY_FIELDS + VISITOR_FIELDS + WEEKLY_VISIT_FIELDS + FUEL_FIELDS + MINIGAME_FIELDS + ENDING_FIELDS + LONG_JOB_FIELDS + BOX_FIELDS + LONG_PICK_FIELDS + LONG_BAG_FIELDS + MAP_FIELDS + QUEST_LOG_FIELDS + LOGO_FIELDS + RANK_FIELDS + GEAR_FIELDS:
 		var v = s.get(key)
 		d[key] = v.duplicate() if v is Dictionary or v is Array else v
 	for key in PROGRESS_INTS:
@@ -370,6 +374,8 @@ static func from_dict(d, b: Balance) -> Dictionary:
 		why = _v25_from(d, s)   # 형식 24까지는 없음 → 처음 값 (회사 단계를 읽은 뒤)
 	if why == "":
 		why = _v31_from(d, b, s)   # 형식 30까지는 없음 → −1 (v11 C35)
+	if why == "":
+		why = _v39_from(d, b, s)   # 형식 38까지는 없음 → 전부 순정·빈 부품함 (v11 C65)
 	if why != "":
 		return _broken(why)
 	return _result(Status.OK, s, saved_at)
@@ -744,6 +750,37 @@ static func _v31_from(d: Dictionary, b: Balance, s: GameState) -> String:
 		return "rank_best 가 숫자가 아님: %s" % [d.get("rank_best")]
 	var best := floori(d.get("rank_best", -1))
 	s.rank_best = best if best >= 1 and best <= b.chapters[s.company_stage]["rivals"].size() + 1 else -1
+	return ""
+
+
+## 형식 39 칸 (v11 C65 부품 합성) → s. 틀린 모양이면 그 이유. 모르는 부품 줄은 버림, 개수는 0 이상 정수로, 찾는 부품이 모르는 id면 ""
+static func _v39_from(d: Dictionary, b: Balance, s: GameState) -> String:
+	var bag = d.get("gear_bag", {})
+	if typeof(bag) != TYPE_DICTIONARY:
+		return "gear_bag 가 { } 묶음이 아님: %s" % [bag]
+	for part in bag:
+		var row = bag[part]
+		if typeof(row) != TYPE_ARRAY or row.size() != Balance.SETTING_GRADES or not row.all(func(x): return _is_finite_number(x)):
+			return "gear_bag.%s 가 숫자 %d개 목록이 아님: %s" % [part, Balance.SETTING_GRADES, row]
+		if b.fusion_parts.has(part):
+			s.gear_bag[part] = row.map(func(x): return clampi(floori(x), 0, MAX_WHOLE))
+			s.gear_bag[part][0] = 0
+	if typeof(d.get("gear_wanted", "")) != TYPE_STRING:
+		return "gear_wanted 가 글자가 아님: %s" % [d.get("gear_wanted")]
+	s.gear_wanted = d.get("gear_wanted", "") if b.fusion_parts.has(d.get("gear_wanted", "")) else ""
+	for key in ["gear_clock", "gear_drops", "fusions"]:
+		if not _is_finite_number(d.get(key, 0)):
+			return "%s 가 숫자가 아님: %s" % [key, d.get(key)]
+	s.gear_clock = maxf(float(d.get("gear_clock", 0.0)), 0.0)
+	s.fusions = clampi(floori(d.get("fusions", 0)), 0, MAX_WHOLE)
+	s.gear_drops = clampi(floori(d.get("gear_drops", 0)), 0, MAX_WHOLE)
+	for key in ["gear_auto", "gear_gift"]:
+		if typeof(d.get(key, false)) != TYPE_BOOL:
+			return "%s 가 true/false가 아님: %s" % [key, d.get(key)]
+	s.gear_auto = d.get("gear_auto", false)
+	s.gear_gift = d.get("gear_gift", false)
+	if not d.has("gear_gift") and Gear.past_gift(b, s):   # 형식 38까지: 지급 할 일을 지났으면 빈 부품함으로 드랍 시계만 켬
+		s.gear_gift = true
 	return ""
 
 

@@ -18,7 +18,7 @@ var b: Balance = Balance.load_file()
 ## v11 C20: 손으로 하는 할 일 (상자·지도·업그레이드 3·미니게임·상자 5·돌리기 10·잡옵 5·작은 창 10분), first_junk·parcels_100·
 ##   first_upgrade·parcels_200 뺌. C20 고침: 앞 10개 = 튜토리얼 (small_10까지), level_5 앞으로, night_2 옛 자리 (test_quest_v20). C24: box_first 뒤 ticket_first (튜토리얼 11개)
 ## v11 C27: 배송 N건 할 일 8개를 사이사이로 (100·250·550 = 첫 1시간, 1200~3750 뒤로 펴기, 튜토리얼 12개, test_quest_v20)
-const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "ticket_first", "map_open", "first_ability", "upgrade_3",
+const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_setting", "fuse_first", "box_first", "ticket_first", "map_open", "first_ability", "upgrade_3",
 		"minigame_first", "parcels_100", "small_10", "star_3", "setting_street", "level_5", "parcels_250", "roll_10", "box_3", "parcels_550",
 		"star_5", "ecu_first", "junk_5", "warehouse_2", "parcels_1200", "star_8", "parcels_1700", "setting_sport", "night_2", "parcels_2000",
 		"star_10", "parcels_3500", "level_10", "warehouse_3", "star_12", "first_spare", "parcels_3750", "level_20", "setting_racing", "star_15", "star_18", "found_agency", "first_helper", "tire_first",
@@ -31,7 +31,7 @@ func _quest_ids(events: Array) -> Array:
 
 ## v5 C1 ⑨: 목록 22개 (v7a +3, v7b +3, v9 +4 +9 = 41, v11 C9 장 +5 = 46, v11 C20 +8 −4 = 50), 처음 차례·진행, 조건이 안 찼으면 아무 일 없음
 func test_list_and_first() -> void:
-	check_eq(Quest.count(b), 51, "퀘스트 수 (v11 C24 ticket_first)")
+	check_eq(Quest.count(b), 52, "퀘스트 수 (v11 C65 fuse_first)")
 	var ids := []
 	for q in b.quests:
 		ids.append(q["id"])
@@ -62,6 +62,7 @@ func test_all_in_order_one_per_check() -> void:
 		s.junk_seen[Stats.cell("junk_ride", g)] = 1
 	s.boxes_opened = 5
 	s.tickets_used = 1   # v11 C24
+	s.fusions = 1   # v11 C65
 	s.map_opened = true
 	s.minigames = 1
 	s.small_seconds = 600.0
@@ -114,6 +115,7 @@ func test_conditions_by_kind() -> void:
 		["first_ability", func(s): s.abilities = { "kind": 1 }, [0, 1], [1, 1]],   # v9
 		["junk_5", func(s): for g in 5: s.junk_seen[Stats.cell("junk_gloss", g)] = 3, [0, 5], [5, 5]],   # v11 C20
 		["upgrade_3", func(s): s.depot_upgrades = { "box": 2, "zone": 1 }, [0, 3], [3, 3]],
+		["fuse_first", func(s): s.fusions = 1, [0, 1], [1, 1]],   # v11 C65
 		["box_first", func(s): s.boxes_opened = 1, [0, 1], [1, 1]],
 		["ticket_first", func(s): s.tickets_used = 1, [0, 1], [1, 1]],   # v11 C24
 		["box_3", func(s): s.boxes_opened = 4, [0, 3], [4, 3]],   # v11 C18b box_5 → box_3
@@ -188,3 +190,41 @@ func test_new_game_first_hour() -> void:
 	check_eq(s.parcels_total, parcels, "배송 수")
 	note("+0 새 게임 1시간: 배송 %d건, 레벨 %d (경험치 %d/%d), 포인트 %d, 끝난 퀘스트 %d개, 돈 %d원"
 			% [parcels, s.driver_level, s.driver_xp, Driver.xp_need(b, s.driver_level), s.ability_points, s.quest_index, s.money])
+
+
+## v11 C63 "세팅 N번 돌리기" (roll_10, kind rolls) 는 돌리다 등급이 오르면 횟수가 모자라도 바로 완료 (보상·알림 그대로).
+## 등급업 없이는 횟수대로. 다른 할 일·업적 (같은 kind 의 횟수) 은 그대로
+func test_roll_quest_done_on_grade_up() -> void:
+	var dup := real_balance_dict()
+	dup["setting"]["up_chance"][1] = 1.0   # 스트리트 → 스포츠 늘 오름
+	var bu: Balance = Balance.from_dict(dup)
+	var dno := real_balance_dict()
+	dno["setting"]["up_chance"][1] = 0.0   # 천장 50 그대로라 한 번으로는 안 오름
+	var bn: Balance = Balance.from_dict(dno)
+	assert(bu.is_ok() and bn.is_ok(), ", ".join(bu.errors + bn.errors))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 63
+	for c in [[bu, true], [bn, false]]:
+		var bal: Balance = c[0]
+		var s := GameState.new_game()
+		s.truck(0).star = 10
+		s.quest_index = Quest.index_of(bal, "roll_10")
+		s.setting_rolls = 3
+		s.money = 10 ** 12
+		var part := "cargo_box"   # +0 부터 열림 (시골)
+		s.truck(0).part(part)["grade"] = 1   # 스트리트
+		s.take_events()
+		var m0 := s.money
+		var r := Setting.try_roll(s, bal, 0, part, rng)
+		check_eq([r["ok"], r["grade_up"]], [true, c[1]], "돌리기 (등급업 %s)" % c[1])
+		var done := _quest_ids(s.take_events())
+		if c[1]:
+			check_eq([done, s.quest_index, s.setting_rolls, s.money - m0], [["roll_10"], Quest.index_of(bal, "roll_10") + 1, 4, bal.quests[Quest.index_of(bal, "roll_10")]["money"] - Setting.roll_cost(bal, 1, s)],
+					"등급업: 4번째 돌리기에서 roll_10 완료 (보상 돈 들어옴)")
+		else:
+			check_eq([done, s.quest_index], [[], Quest.index_of(bal, "roll_10")], "등급업 없음: 그대로 (4/10)")
+	# 지금 할 일이 돌리기 횟수가 아니면 등급업이 아무것도 안 함
+	var o := GameState.new_game()
+	o.quest_index = Quest.index_of(b, "box_3")
+	check_eq([Quest.on_grade_up(o, b), o.quest_index, o.take_events().size()], [false, Quest.index_of(b, "box_3"), 0], "다른 할 일: 그대로")
+	check_eq(Quest.ROLL_KINDS, ["setting_rolls", "rolls"], "돌리기 횟수 종류")
