@@ -68,7 +68,7 @@ func test_json_matches_spec() -> void:
 	check_eq(b.weekly_reward_hours, 6.0, "주간 보상 6시간치 (Q27-1)")
 	check_eq(b.setting_options["unload_speed"]["values"], PackedFloat64Array([0.05, 0.08, 0.12, 0.2, 0.3]), "상하차 속도 5~30% (Q27-3)")
 	check_eq(Upgrade.IDS.map(func(id): return b.depot_upgrades[id]["per_level"]), [0.02, 0.06, 1.0], "물류센터 효과 원래 세기 (Q30-1)")
-	check_eq([b.rival_growth, b.rival_growth_weeks, b.chapters[2]["rivals"][-1]], [0.016, 3, 412700000.0], "라이벌 (v11 C9 안 D, v11 C14 도시 × 1.65, v11 C18 × 1.05, v11 C34 × 0.98, v11 C36 × 1.05, v11 C39 × 1.16, v11 C44 × 2.45, v11 C58 덧 × 1.05: 도시 1위 4.127억, v11 C32: 주 1.6%, 3주 뒤 멈춤)")
+	check_eq([b.rival_growth, b.rival_growth_weeks, b.chapters[2]["rivals"][-1]], [0.016, 3, 515880000.0], "라이벌 (v11 C9 안 D, v11 C14 도시 × 1.65, v11 C18 × 1.05, v11 C34 × 0.98, v11 C36 × 1.05, v11 C39 × 1.16, v11 C44 × 2.45, v11 C58 덧 × 1.05, v11 C65 위 5곳 × 1.25: 도시 1위 5.159억, v11 C32: 주 1.6%, 3주 뒤 멈춤)")
 	check_eq(Upgrade.IDS.map(func(id): return Array(b.depot_upgrades[id]["prices"])),
 			[[7500, 110000, 160000, 210000, 600000], [1700, 36000, 52000, 68000, 300000], [16000, 150000, 310000, 380000, 700000]],
 			"업그레이드 값 (C3: Lv1 본전 약 20분, Lv5는 열심히 첫 3시간 끝·가볍게 이틀째)")

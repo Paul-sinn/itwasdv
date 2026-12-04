@@ -76,8 +76,8 @@ func test_json_matches_spec() -> void:
 	check_eq(b.chapters[0]["rival_names"], PackedStringArray(range(10).map(func(k): return "RIVAL_%d" % k)), "시골 라이벌 이름 = 게시판 RIVAL_0~9")
 	check_eq(b.chapters[1]["rivals"], PackedFloat64Array([56950000, 76730000, 91880000, 108110000, 126710000]),
 			"주택가 라이벌 5곳 (v11 C34: 0.54 값 × 0.95, v11 C39 × 1.11, v11 C44 × 2.1, 만 원 단위)")
-	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([214940000, 242570000, 270210000, 312740000, 341730000, 367580000, 390150000, 412700000]),
-			"도시 라이벌 8곳 (v11 C34: 0.54 값 × 0.98, v11 C36 × 1.05, v11 C39 × 1.16, v11 C44 × 2.45, v11 C58 덧 위 5곳 × 1.05, 만 원 단위)")
+	check_eq(b.chapters[2]["rivals"], PackedFloat64Array([214940000, 242570000, 270210000, 390920000, 427160000, 459480000, 487690000, 515880000]),
+			"도시 라이벌 8곳 (v11 C34: 0.54 값 × 0.98, v11 C36 × 1.05, v11 C39 × 1.16, v11 C44 × 2.45, v11 C58 덧 위 5곳 × 1.05, v11 C65 위 5곳 × 1.25, 만 원 단위)")
 	check_eq([b.chapters[0]["rival_trucks"], b.chapters[1]["rival_trucks"], b.chapters[2]["rival_trucks"]],
 			[PackedInt64Array([1, 1, 1, 1, 1, 1, 1, 1, 2, 2]), PackedInt64Array([1, 1, 1, 2, 2]), PackedInt64Array([1, 2, 2, 2, 3, 3, 4, 4])], "라이벌 트럭 수")
 	check_eq(b.routes["downtown"]["price_mult"], 1.5, "도시 노선 단가 ×1.5 (주택가 ×1.2)")
