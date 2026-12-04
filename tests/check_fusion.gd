@@ -15,6 +15,7 @@ extends SceneTree
 
 const ErrorWatch = preload("res://tests/error_watch.gd")
 const Save = preload("res://scripts/core/save.gd")
+const GameState = preload("res://scripts/core/game_state.gd")
 const Gear = preload("res://scripts/core/gear.gd")
 const Trip = preload("res://scripts/core/trip.gd")
 const Quest = preload("res://scripts/core/quest.gd")
@@ -197,6 +198,42 @@ func _run() -> void:
 	_check(bag6 == b.fusion_gift["n"] and line6.contains(Fmt.quest_name("fuse_first")) and not notes6.is_empty() and done6 and s.fusions == 1,
 			"첫 합성 안내 %d '%s' %s %s" % [bag6, line6, notes6, done6])
 	_report("⑥ 새 판: 첫 세팅 돌리기 끝 → 스트리트 적재함 3개 + 알림 → 할 일 줄 \"첫 부품 합성\" → 합성하면 끝")
+
+	# ⑦ 부품 등급 칸이 생겨도 [돌리기]는 스크롤 없이 보임 (진짜 창 녹화에서 판 밖으로 밀린 것을 봄). 새 판 = 잠긴 부품 안내 줄이 있는 때
+	_drop()
+	await _launch()
+	st = m.panel.setting
+	var cargo: Dictionary = m.state.truck(0).part("cargo_box")   # 가장 긴 때: 레이싱 줄 3개 (확률 목록 3줄) + 잠긴 부품 안내 (record_drive --tuning과 같은 준비)
+	cargo["grade"] = 3
+	cargo["lines"] = [["speed", 3], ["fuel_cut", 2], ["junk_radio", 2]].map(func(l): return { "option": l[0], "grade": l[1] })
+	cargo["pending"] = null
+	for big: Vector2i in [Vector2i(960, 540), Vector2i(1440, 810), Vector2i(1920, 1080)]:
+		root.size = big
+		await _frames(3)
+		await _shop("cargo_box")
+		await _frames(3)
+		var sc: ScrollContainer = m.panel._scroll
+		var view := sc.get_global_rect()
+		var roll: Rect2 = st.roll_button.get_global_rect()
+		var auto: Rect2 = st.auto_button.get_global_rect()   # [자동 돌리기]도 (check_setting_auto가 진짜 클릭)
+		print("    %s: 판 %s, [돌리기] %s (아래로 %.0f칸 넘침, 남은 %.0f칸), [자동 돌리기] 끝 %.0f, 스크롤 %d, 잠김 안내 %s, 부품 등급 칸 %s, 옵션 줄 %d" % [big, view, roll, maxf(0.0, roll.end.y - view.end.y), view.end.y - roll.end.y, auto.end.y, sc.scroll_vertical, st._lock_note.visible, st.gear_panel.visible, cargo["lines"].size()])
+		_check(st.roll_button.is_visible_in_tree() and sc.scroll_vertical == 0 and view.encloses(roll) and view.encloses(auto), "%s [돌리기] %s·[자동 돌리기] %s 가 판 %s 밖" % [big, roll, auto, view])
+	# 사이드 스텝 (상하차 막대 한 줄 더, 대리점 뒤) 960×540
+	m.state.company_stage = GameState.AGENCY
+	var step: Dictionary = m.state.truck(0).part("side_step")
+	step["grade"] = 3
+	step["lines"] = [["unload_speed", 3], ["unload_speed", 2], ["junk_scent", 2]].map(func(l): return { "option": l[0], "grade": l[1] })
+	step["pending"] = null
+	_bag(m.state, "side_step", [0, 2, 1, 0, 0])   # 부품함 등급 둘 (줄이 가장 긴 때)
+	root.size = Vector2i(960, 540)
+	await _frames(3)
+	await _shop("side_step")
+	await _frames(3)
+	var sc7: ScrollContainer = m.panel._scroll
+	var roll7: Rect2 = st.roll_button.get_global_rect()
+	print("    사이드 스텝 960: [돌리기] %s, [자동 돌리기] 끝 %.0f, 판 끝 %.0f (남은 %.0f칸), 상하차 막대 %s, 부품 등급 칸 %s (높이 %.0f, 부품함 '%s')" % [roll7, st.auto_button.get_global_rect().end.y, sc7.get_global_rect().end.y, sc7.get_global_rect().end.y - roll7.end.y, st.unload.visible, st.gear_panel.visible, st.gear_panel.size.y, st.gear_bag.text])
+	_check(st.roll_button.is_visible_in_tree() and sc7.scroll_vertical == 0 and sc7.get_global_rect().encloses(roll7), "사이드 스텝 [돌리기] %s 가 판 밖" % [roll7])
+	_report("⑦ 큰 화면 960·1440·1920: 튜닝숍 첫 화면에서 [돌리기]가 스크롤 없이 보임 (부품 등급 칸 + 잠긴 부품 안내가 있어도)")
 
 	_drop()
 	Save.delete_file(TEST_SAVE)

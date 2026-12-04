@@ -996,7 +996,7 @@ SPEC_TIER_NOTE,다음 +%d까지 %d단계 · %s,Next +%d in %d steps · %s
 SPEC_UNLOAD_TIP,%s 이상부터 상하차 0초,From %s up: no loading or stop time
 GEAR_OPTION_CAPTION,옵션 등급 (돌리기),Option grade (rolls)
 GEAR_TITLE,부품 등급 %s,Part grade %s
-GEAR_BAG_EMPTY,부품함 비어 있음 · 배달하다 보면 떨어져요,No parts yet · they drop as you deliver
+GEAR_BAG_EMPTY,부품함 비어 있음,No parts yet
 GEAR_GRADUATED,졸업! 더 안 떨어져요,Maxed out! No more drops
 GEAR_FUSE,합성,Fuse
 GEAR_FUSE_ALL,모두 합성,Fuse all
