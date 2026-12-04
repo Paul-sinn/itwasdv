@@ -1516,8 +1516,8 @@ class Player:
             return self.rolls
         if k == "tickets_used":   # v11 C24 무료권으로 돌린 수
             return self.tickets_used
-        if k == "fusions":   # v11 C65 합성한 수
-            return self.fusions
+        if k == "fusions":   # v11 C65 합성한 수 (--no-fusion 이면 넘김: 안 그러면 할 일 줄이 여기서 멈춤)
+            return self.fusions if self.b0.fusion else q["target"]
         if k == "setting_grade":
             return max(p["grade"] for t in self.trucks for p in t.parts.values())
         if k == "part_rolled":
