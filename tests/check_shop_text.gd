@@ -1,6 +1,7 @@
 ## v11 U82 튜닝숍·정비소 글 줄이기 (docs/PROTOTYPE_V11.md "다듬기 20" U82). 진짜 게임 화면(main.tscn)에 진짜 클릭.
 ## ① 튜닝숍: 천장 = 막대 (카운터 ÷ 천장) + 옆 작은 "n/m", 판에 "등급업 확률" 없음, [?] 창에는 등급이 오를 확률·N번 안에는 꼭 (v11 U99 세 줄)
-## ② 정비소 [강화] +5·+18: 판에 보이는 글 = 제목 "엔진 +N" + "→ +N+1"·속도 "×A → ×B" (U84 덧, 단계 줄 바로 아래)·스페어·성공 확률·경고 한 줄·비용·[강화]·다음 구간 (그 밖 숫자 줄 없음)
+## ② 정비소 [강화] +5·+18: 판에 보이는 글 = 제목 "엔진 +N" + "→ +N+1"·속도 "×A → ×B" (U84 덧, 단계 줄 바로 아래)·스페어·경고 한 줄·[강화]·다음 구간 (그 밖 숫자 줄 없음)
+##    v11 U111: + 정보판 돈·성공·유지·퍼짐 3칸 (Enhance.chances_for, 같은 크기)·"성공하면 시간당 +$N" (다음 단계 − 지금)·[강화] 안 비용. "성공 확률"·"비용" 줄은 숨김
 ## ③ [?] → 창에 판에서 뺀 줄 (v11 U99 5줄 이하: 시간당·성공/실패/퍼짐·퍼짐 뒤), 값은 계산 함수 그대로
 ## ④ en 글에 한글·키 없음
 ## 출력: "[통과] …" / "[실패] …", 마지막 줄 "확인 N개 중 M개 통과". 진짜 저장·설정 파일은 안 건드림
@@ -86,11 +87,16 @@ func _run() -> void:
 		var e = m.panel.engine
 		var shown: Array = _texts(e._engine_box)
 		var c: Dictionary = Enhance.chances_for(b, s, 0)
-		var allowed := [e._title.text, e._title_next.text, e._speed.text, e._speed_next.text, e._spares.text, e._chances.text, e._danger.text, e._wait.text, e._cost.text, e._repair_note.text, e.repair_button.text, e.tier_label.text, "?", e._enhance_button.text, e.premium_button.text, e.to_car_button.text, e.bulk_button.text]   # v11 U107 ⑤ [+N까지 한 번에]
+		var allowed: Array = [e._title.text, e._title_next.text, e._speed.text, e._speed_next.text, e._spares.text, e._chances.text, e._danger.text, e._wait.text, e._cost.text, e._repair_note.text, e.repair_button.text, e.tier_label.text, "?", e._enhance_button.text, e.premium_button.text, e.to_car_button.text, e.bulk_button.text,   # v11 U107 ⑤ [+N까지 한 번에]
+				e._money.text, e.gain_label.text, e.cost_in.text] + e.cell_names.map(func(l): return l.text) + e.cell_pcts.map(func(l): return l.text)   # v11 U111
 		var extra: Array = shown.filter(func(x): return not allowed.has(x))
 		var pv := Enhance.preview(s, b, 0)
-		var speed_ok: bool = e._speed.text == tr("GARAGE_SPEED_FROM") % Road.mult_text(pv["mult_now"]) and e._speed_next.text == tr("DRIVE_SPEED") % Road.mult_text(pv["mult_next"]) 				and e._speed_next.is_visible_in_tree() and e._speed_row.get_index() == e._title_row.get_index() + 1   # U84 덧 단계 줄 바로 아래
-		var panel_ok: bool = speed_ok and e._title_next.text == "→ +%d" % (star + 1) and e._chances.text == tr("GARAGE_SUCCESS") % Fmt.percent(c["success"]) and extra.is_empty() \
+		var speed_ok: bool = e._speed.text == tr("GARAGE_SPEED_FROM") % Road.mult_text(pv["mult_now"]) and e._speed_next.text == tr("DRIVE_SPEED") % Road.mult_text(pv["mult_next"]) 				and e._speed_next.is_visible_in_tree() and e._speed_row.get_parent().get_index() == e._title_row.get_index() + 1   # U84 덧 단계 줄 바로 아래 (U111 정보판 둘째 줄)
+		var gain := roundi(Trip.hourly_net_at(b, s, 0, star + 1)) - Power.of(b, s, 0)
+		var cells_ok: bool = e.cell_pcts.map(func(l): return l.text) == [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])] \
+				and e.cells.all(func(x): return (x.size - e.cells[0].size).abs().x <= 1.0 and x.size.y == e.cells[0].size.y and x.is_visible_in_tree()) and e.gain_label.text == tr("GARAGE_GAIN") % Fmt.money(gain) \
+				and e.cost_in.text == Fmt.money(Economy.enhance_cost(b, star, s)) and not e._chances.is_visible_in_tree() and not e._cost.is_visible_in_tree()   # v11 U111
+		var panel_ok: bool = speed_ok and cells_ok and e._title_next.text == "→ +%d" % (star + 1) and e._chances.text == tr("GARAGE_SUCCESS") % Fmt.percent(c["success"]) and extra.is_empty() \
 				and e._enhance_button.is_visible_in_tree() and e.tier_label.is_visible_in_tree()
 		e.help_button.pressed.emit()
 		await _frames(2)
@@ -105,7 +111,8 @@ func _run() -> void:
 				and m.odds.title.text == tr("GARAGE_DETAIL_TITLE") % star   # v11 U99 5줄 이하
 		rows.append("+%d 판 %s / [?] %s" % [star, shown, notes.replace("\n", " | ")])
 		if not panel_ok or not help_ok:
-			bad.append("+%d 판 %s 속도 %s (남는 글 %s) [?] %s %s" % [star, panel_ok, speed_ok, extra, help_ok, want])
+			bad.append("+%d 판 %s 속도 %s 3칸·시간당·비용 %s %s (남는 글 %s) [?] %s %s" % [star, panel_ok, speed_ok, cells_ok,
+					[e.cells.map(func(x): return x.size), e.gain_label.text, gain, e.cost_in.text], extra, help_ok, want])
 		m.odds.visible = false
 	for r: String in rows:
 		print("    " + r)

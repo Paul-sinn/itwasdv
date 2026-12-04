@@ -140,6 +140,7 @@ const VehiclePicker = preload("res://scripts/ui/vehicle_picker.gd")
 const SpecPanel = preload("res://scripts/ui/spec_panel.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
 const SideView = preload("res://scripts/ui/side_view.gd")   ## v11 U108 day_look (F11 시각 이름)
+const Road = preload("res://scripts/ui/road.gd")   ## v11 U111 스펙 엔진 줄 속도 글
 
 const AUTOSAVE_SECONDS := 30.0        ## 30초마다 저장 (배속과 상관없이 진짜 30초)
 const TRUCK := 0   ## 내 트럭 번호 (구석 줄 "+N", 치트 키). 강화·세팅은 panel.truck (튜닝숍 트럭 탭)
@@ -2612,7 +2613,7 @@ func _spec_data(i: int) -> Dictionary:
 		unload["color"] = Feel.COLOR_UNLOAD_ZERO if zero else null
 		unload["tip"] = tr("SPEC_UNLOAD_TIP") % Fmt.percent(b.unload_zero_at)
 	var rows := [
-		{ "name": tr("SPEC_ENGINE"), "value": tr("SPEC_ENGINE_VALUE") % [t.star, Power.times_str(float(Trip.power(b, t.star)) / maxf(1.0, Trip.power(b, 0)))] },
+		{ "name": tr("SPEC_ENGINE"), "value": tr("SPEC_ENGINE_VALUE") % [t.star, Road.mult_text(Enhance.preview(state, b, i)["mult_now"])] },   # v11 U111 말 정리: 엔진 = "속도" 하나 (정비소와 같은 숫자)
 		unload,
 		{ "name": tr("SPEC_SPEED"), "value": "+" + Fmt.percent(Setting.total(b, t, "speed")) },
 	]

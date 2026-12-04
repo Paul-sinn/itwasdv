@@ -109,7 +109,7 @@ func _run() -> void:
 	_click(ecu_btn.get_global_rect().get_center())
 	await _frames(3)
 	var boost_note: String = st._effect.text
-	_report(st._effect.is_visible_in_tree() and boost_note == "오버부스트: 걸리면 그 바퀴 내내 운전 속도 %s배" % Fmt.num(b.overboost_mult)
+	_report(st._effect.is_visible_in_tree() and boost_note == "오버부스트: 걸리면 그 바퀴 내내 운전 속도 ×%s" % Fmt.num(b.overboost_mult)   # v11 U111 말 정리 (속도는 "×N")
 			and not boost_note.contains("10"),
 			"v6-bal U1 ① ECU 오버부스트 설명 '%s' (\"10\" 없음)" % boost_note)
 	t.part("ecu")["grade"] = 4

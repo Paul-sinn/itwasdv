@@ -1304,3 +1304,35 @@ const NIGHT_HEAD_SPOT := { "truck": Vector2(-2, 28), "rival_truck": Vector2(-2, 
 const NIGHT_HEAD_BEAM := Vector2(64, 9)              ## 빛줄기 길이·끝 반높이 (칸)
 const NIGHT_HEAD_ALPHA := 0.32                       ## 빛줄기 시작 세기 (끝은 0)
 const NIGHT_GLOW_SPILL_Y := 54.0   ## U110 차체 아래 빛 조각 (64칸 높이)에서 이 줄 아래 = 트럭 바닥 밑 땅 → 밤 색조 위에 한 번 더 더함
+
+## v11 U111 정비소·튜닝숍 판 그림 (A18c, art/style/panel/<묶음>/, tools/panel_a18c.py). 지금 장 id (Company.chapter_id) → 그림 묶음
+const PANEL_REGIONS := { "rural": "rural", "suburb": "suburb", "downtown": "city" }
+const PANEL_SKIN_SHOPS := ["car_center", "tuning"]   ## 판 그림을 쓰는 가게 (다른 가게는 지금 평평한 판)
+## 조각 → [9칸 늘림 테두리 왼·위·오·아래, 안쪽 여백 왼·위·오·아래] (그림 칸, 캔버스 배수만큼 키움). 가운데만 늘어나 리벳·모서리는 그대로
+const PANEL_PIECES := {
+	"frame_9": [[8, 8, 8, 8], [8, 4, 8, 4]],   # 글 여백 = A18c layout.json (판 [4,22] → 탭 [12,26])
+	"tab_on": [[6, 7, 6, 4], [3, 7, 3, 1]],    # 탭 윗띠가 두꺼움 (6칸) → 글은 그 아래 (A18c 탭 글 = 자리 위 +6). 좌우 글 여백 3 = 모서리 깎인 칸 (튜닝숍 부품 탭 5개가 960에서 한 줄)
+	"tab_off": [[6, 7, 6, 4], [3, 7, 3, 1]],
+	"info": [[6, 6, 6, 6], [7, 4, 7, 3]],   # 글 여백 = 세 장 중 가장 안쪽 테두리 선 + 1 (주택가·도시는 선이 2~3칸 안쪽)
+	"caption": [[6, 4, 6, 4], [6, 3, 6, 4]],
+	"prob_success": [[5, 5, 5, 5], [3, 4, 3, 4]],
+	"prob_keep": [[5, 5, 5, 5], [3, 4, 3, 4]],
+	"prob_destroy": [[5, 5, 5, 5], [3, 4, 3, 4]],
+	"gain": [[6, 5, 6, 5], [6, 4, 6, 5]],
+	"button_normal": [[12, 8, 12, 10], [12, 3, 12, 5]],
+	"button_pressed": [[12, 8, 12, 10], [12, 4, 12, 4]],
+	"button_disabled": [[12, 8, 12, 10], [12, 3, 12, 5]],
+	"switch_row": [[6, 5, 6, 6], [7, 4, 10, 6]],
+	"small": [[6, 5, 6, 5], [7, 3, 9, 4]],
+}
+const COLOR_PANEL_TAB_ON := Color("#f5d34a")    ## 켜진 탭 글자 (A18c layout.json)
+const COLOR_PANEL_TAB_OFF := Color("#c8c8c8")
+const COLOR_PROB := { "success": Color("#8fe38a"), "keep": Color("#e2d6b8"), "destroy": Color("#ff6a5a") }   ## 확률 칸 글자 (A18c)
+const COLOR_PANEL_GAIN := Color("#ffd76a")       ## "성공하면 시간당 +$N"
+const COLOR_PANEL_BUTTON_COST := Color("#ffe9c0")   ## [강화] 버튼 안 비용
+const PANEL_DECOR_INSET := 2                     ## 아래 장식: 판 테두리 바깥 끝에서 안으로 (그림 칸. A18c decor 그림 31칸이 자리 27칸 + 위아래 2칸씩)
+const PANEL_DECOR_GAP := 0                       ##   장식 위 내용과 띄움 (장식 그림 위 2칸이 이미 빈 판)
+const PANEL_ROW_GAP := 2                         ## 그림 판 [강화] 줄 사이 (그림 칸. A18c 자리 사이 2~5칸)
+const PANEL_CELL_GAP := 2                        ## 그림 판 확률 3칸 사이 (그림 칸. A18c 보이는 틈)
+const PANEL_CELL_TIGHT := 3                      ## 확률 칸 이름·숫자 두 줄을 겹쳐 붙임 (그림 칸. 글 줄 높이의 빈 위아래 몫)
+const PANEL_PROB_SIZE := 24                      ## 확률 칸 큰 숫자 (PANEL_DANGER_SIZE와 비슷하게)

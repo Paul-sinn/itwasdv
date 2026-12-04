@@ -229,6 +229,7 @@ func _run() -> void:
 	await _until_done()
 	Engine.time_scale = 1.0
 	await _frames(1)
+	var smoked: bool = not m.town.truck._smoke.is_empty()   # 퍼진 바로 뒤 (연기는 1.6초라 아래 한 바퀴 기다린 뒤엔 사라졌을 수 있음)
 	var saved = Save.read_file(TEST_SAVE, b)["state"]
 	var want15 := "스페어 1/0" if Enhance.needs_spare(b, b.broken_drop_to) else "스페어 0/0 · 이 단계는 안 퍼져요"
 	_report(m.state.spares == 0 and t.star == b.broken_drop_to and t.destroy_count == 1 and p.engine._spares.text == want15
@@ -249,7 +250,7 @@ func _run() -> void:
 	Engine.time_scale = 1.0
 	_report(m.parcels_total > parcels1,
 			"② 퍼진 뒤에도 트럭이 계속 달리고 배송함 (고장 상태 없음): 한 바퀴 안에 배송 %d건 (처음 %s, 바퀴 시계 %.1f → %.1f)" % [m.parcels_total - parcels1, at0, c0, t.lap_clock])
-	_check(not m.town.truck._smoke.is_empty(), "퍼졌는데 연기가 안 남")
+	_check(smoked, "퍼졌는데 연기가 안 남")
 
 	# 7) 강화 버튼을 진짜로 클릭 → 뜸 → 결과 반영, 통계. 결과 글자는 v0 패널보다 크게
 	await create_timer(Feel.DESTROY_SHAKE_DURATION, true, false, true).timeout   # 퍼짐 흔들림이 끝나야 버튼 자리가 맞음

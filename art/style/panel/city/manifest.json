@@ -1,0 +1,367 @@
+{
+ "body": "#13182a",
+ "button": {
+  "at": [
+   18,
+   161
+  ],
+  "disabled": "button_disabled.png",
+  "normal": "button_normal.png",
+  "pressed": "button_pressed.png"
+ },
+ "canvas": [
+  240,
+  270
+ ],
+ "frame": {
+  "file": "frame_9.png",
+  "margins": [
+   8,
+   8,
+   8,
+   8
+  ],
+  "note": "Godot NinePatchRect: patch_margin 왼·위·오·아래 8, 가운데 = 몸통 색. 판 테두리 칸 (rect) 에 맞춰 늘림",
+  "rect": [
+   4,
+   22,
+   236,
+   266
+  ]
+ },
+ "from": "A18b 후보 4",
+ "gauge": {
+  "at": [
+   12,
+   82
+  ],
+  "cells": [
+   [
+    14,
+    26
+   ],
+   [
+    28,
+    39
+   ],
+   [
+    41,
+    52
+   ],
+   [
+    54,
+    65
+   ],
+   [
+    67,
+    79
+   ],
+   [
+    81,
+    92
+   ],
+   [
+    94,
+    105
+   ],
+   [
+    107,
+    118
+   ],
+   [
+    120,
+    132
+   ],
+   [
+    134,
+    145
+   ],
+   [
+    147,
+    158
+   ],
+   [
+    160,
+    172
+   ],
+   [
+    174,
+    185
+   ],
+   [
+    188,
+    199
+   ],
+   [
+    201,
+    212
+   ],
+   [
+    214,
+    226
+   ]
+  ],
+  "empty": "gauge_empty.png",
+  "full": "gauge_full.png",
+  "note": "찬 칸 = gauge_full 을 cells 의 x 범위 (캔버스 x, 끝 포함) 로 잘라 왼쪽부터 켬. 칸 수 = 다음 구간까지 나눈 비율",
+  "cells_local": [
+   [
+    1,
+    13
+   ],
+   [
+    15,
+    26
+   ],
+   [
+    28,
+    39
+   ],
+   [
+    41,
+    52
+   ],
+   [
+    54,
+    66
+   ],
+   [
+    68,
+    79
+   ],
+   [
+    81,
+    92
+   ],
+   [
+    94,
+    105
+   ],
+   [
+    107,
+    119
+   ],
+   [
+    121,
+    132
+   ],
+   [
+    134,
+    145
+   ],
+   [
+    147,
+    159
+   ],
+   [
+    161,
+    172
+   ],
+   [
+    175,
+    186
+   ],
+   [
+    188,
+    199
+   ],
+   [
+    201,
+    213
+   ]
+  ]
+ },
+ "layout": "../layout.json",
+ "pieces": {
+  "caption": {
+   "at": [
+    8,
+    102
+   ],
+   "file": "caption.png",
+   "size": [
+    225,
+    14
+   ]
+  },
+  "decor": {
+   "at": [
+    8,
+    234
+   ],
+   "file": "decor.png",
+   "size": [
+    225,
+    31
+   ],
+   "tuning": "decor_tuning.png"
+  },
+  "gain": {
+   "at": [
+    12,
+    144
+   ],
+   "file": "gain.png",
+   "size": [
+    217,
+    17
+   ]
+  },
+  "info": {
+   "at": [
+    8,
+    44
+   ],
+   "file": "info.png",
+   "size": [
+    225,
+    39
+   ]
+  },
+  "prob1": {
+   "at": [
+    12,
+    114
+   ],
+   "file": "prob_success.png",
+   "size": [
+    71,
+    31
+   ]
+  },
+  "prob2": {
+   "at": [
+    85,
+    114
+   ],
+   "file": "prob_keep.png",
+   "size": [
+    71,
+    31
+   ]
+  },
+  "prob3": {
+   "at": [
+    158,
+    114
+   ],
+   "file": "prob_destroy.png",
+   "size": [
+    71,
+    31
+   ]
+  },
+  "small": {
+   "at": [
+    8,
+    216
+   ],
+   "file": "small.png",
+   "size": [
+    225,
+    18
+   ]
+  },
+  "switch_row": {
+   "at": [
+    8,
+    200
+   ],
+   "file": "switch_row.png",
+   "size": [
+    225,
+    19
+   ]
+  },
+  "tab1": {
+   "at": [
+    10,
+    24
+   ],
+   "file": "tab_on.png",
+   "size": [
+    111,
+    21
+   ]
+  },
+  "tab2": {
+   "at": [
+    120,
+    24
+   ],
+   "file": "tab_off.png",
+   "size": [
+    111,
+    21
+   ]
+  }
+ },
+ "region": "city",
+ "switch_note": "수리 스위치 (알약 + 동그라미) 는 지금처럼 코드가 그림, 자리는 layout.json switch.rect (화면 2배 좌표)",
+ "text_note": "글자는 코드가 그림 (화면 2배 좌표 = 캔버스 x2). 맑은 고딕으로 맞춘 목업 자리. 탭 글자는 켜진 탭 쪽이 노랑",
+ "top_strip": {
+  "at": [
+   0,
+   0
+  ],
+  "file": "top_strip.png"
+ },
+ "expand": {
+  "tab_on": [
+   2,
+   1
+  ],
+  "tab_off": [
+   2,
+   2
+  ],
+  "info": [
+   2,
+   2
+  ],
+  "caption": [
+   2,
+   2
+  ],
+  "prob_success": [
+   1,
+   0
+  ],
+  "prob_keep": [
+   1,
+   1
+  ],
+  "prob_destroy": [
+   0,
+   2
+  ],
+  "gain": [
+   2,
+   2
+  ],
+  "button_normal": [
+   2,
+   0
+  ],
+  "button_pressed": [
+   2,
+   0
+  ],
+  "button_disabled": [
+   2,
+   0
+  ],
+  "switch_row": [
+   2,
+   2
+  ],
+  "small": [
+   2,
+   2
+  ],
+  "gauge_empty": [
+   2,
+   2
+  ]
+ }
+}

@@ -112,6 +112,10 @@ SETTING_CEILING,천장 %d/%d,Pity %d/%d
 SETTING_CEILING_NAME,천장,Pity
 GARAGE_TITLE_TO,→ +%d,→ +%d
 GARAGE_SUCCESS,성공 확률 %s,Success chance %s
+GARAGE_CELL_SUCCESS,성공,Success
+GARAGE_CELL_KEEP,유지,Keep
+GARAGE_CELL_DESTROY,퍼짐,Blow-up
+GARAGE_GAIN,성공하면 시간당 +%s,On success: +%s per hour
 GARAGE_DETAIL_TITLE,엔진 +%d 자세히,Engine +%d details
 SETTING_MAX_GRADE,최고 등급 (등급업 없음),Top grade (no more grade-ups)
 SETTING_CHANCES,한 줄에 나올 확률: %s,Chance per line: %s
@@ -121,7 +125,7 @@ SETTING_HELP_UP,등급이 오를 확률 %s,Grade-up chance %s
 SETTING_HELP_CEILING,%d번 안에는 꼭 올라요,guaranteed within %d rolls
 SETTING_HELP_SPECIAL,%s부터 특수 줄이 나올 수 있어요,Special lines can appear from %s up
 SETTING_CARGO_NOW,한 바퀴 적재량 %s건,Cargo per lap: %s
-SETTING_OVERBOOST_NOTE,오버부스트: 걸리면 그 바퀴 내내 운전 속도 %s배,"Overboost: when it triggers, driving speed is ×%s for that whole lap"
+SETTING_OVERBOOST_NOTE,오버부스트: 걸리면 그 바퀴 내내 운전 속도 ×%s,"Overboost: when it triggers, driving speed is ×%s for that whole lap"
 SETTING_SHORT,%s 모자람 · %s,%s short · %s
 SETTING_OLD,지금 쓰는 것,Current
 SETTING_NEW,새로 나온 것,New
@@ -368,7 +372,7 @@ DRIVE_FLAT_BUBBLE,타이어 바꾸는 중,Changing a tire
 DRIVE_HOURLY,시간당 +%s,+%s per hour
 DRIVE_HOURLY_PILL,+%s/시간,+%s/h
 DRIVE_HOURLY_ALL,전체 시간당 +%s,Total +%s/h
-DRIVE_MULT,×%s배,×%s
+DRIVE_MULT,수익 ×%s,Income ×%s
 DRIVE_SPEED_HUD,속도 ×%s,Speed ×%s
 NPC_OFFICE,사무실 실장,Office manager
 OFFICE_TRUCK_LINE,%s  +%d · 시간당 %s,%s  +%d · %s/h
@@ -761,7 +765,7 @@ DRIVE_NEXT_ENHANCE,다음 강화 +%d → +%d · %s,Next upgrade +%d → +%d · %
 DRIVE_NEXT_READY,다음 강화 +%d → +%d · 강화 가능!,Next upgrade +%d → +%d · Ready!
 DRIVE_NEXT_SPARE,다음 강화 +%d → +%d · 스페어 필요,Next upgrade +%d → +%d · Spare engine needed
 DRIVE_HOOK_UP,+%d → +%d,+%d → +%d
-MULT_CHANGE,×%s배 → ×%s배,×%s → ×%s
+MULT_CHANGE,수익 ×%s → ×%s,Income ×%s → ×%s
 HOURLY_UP,시간당 %s ▲ +%s,%s per hour ▲ +%s
 HOURLY_DOWN,시간당 %s ▼ −%s,%s per hour ▼ −%s
 DRIVE_TIER,+%d 달성,+%d reached
@@ -955,7 +959,7 @@ RANK_UP_BONUS,보너스 +%s,Bonus +%s
 TOWN_QUEST_RANK1,다음 할 일: %s · 시골 1위부터 (지금 %d위),Next: %s · be #1 in the countryside first (now #%d)
 SETTING_JUNK_LINE,%s (%s +%s),%s (%s +%s)
 SPEC_ENGINE,엔진,Engine
-SPEC_ENGINE_VALUE,+%d · 출력 ×%s,+%d · power ×%s
+SPEC_ENGINE_VALUE,+%d · 속도 ×%s,+%d · speed ×%s
 SPEC_UNLOAD,상하차 속도,Unload speed
 SPEC_UNLOAD_VALUE,+%s,+%s
 SPEC_UNLOAD_NOTE,능력치 %s · 상하차 줄 %s · 방향제 %s,Skill %s · unload speed lines %s · air freshener %s
