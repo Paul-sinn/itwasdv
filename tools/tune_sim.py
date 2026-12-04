@@ -319,7 +319,7 @@ class Bal:
         fu = d.get("fusion")   # v11 C65 부품 합성 (Player._gear). 없으면 None = 합성 없음
         self.fusion = None if not fu or not FUSION_ON else {
             "parts": {p: (v["stat"], [float(x) for x in v["values"]]) for p, v in fu["parts"].items()},
-            "every": {k: float(m) / 60.0 for k, m in fu["drop_minutes"].items()},   # 켜 둔 시간 (h)
+            "steps": [(int(n), float(m) / 60.0) for n, m in fu["drop_steps"]],   # (떨어진 수 이상, 켜 둔 시간 h) C65 덧
             "grades": {k: [float(x) for x in c] for k, c in fu["grade_chances"].items()},
             "n": int(fu["fuse_n"]), "share": float(fu["wanted_share"]), "sell": [float(x) for x in fu["sell_minutes"]],
             "gift": fu["gift"]}
@@ -863,6 +863,8 @@ class Player:
         self.g_first = {}         # 2·3·4 = 어느 부품이든 처음 그 등급, "all" = 다섯 다 프로토 → (켜 둔 시간, 날, 장)
         self.g_drops = 0
         self.g_money = 0.0
+        self.g_drop_at = []       # 드랍마다 켜 둔 시간 (꺼 둔 동안 것은 그날 켜 둔 끝), 첫 3시간 표용
+        self.g_fuse_at = []       # 합성마다 켜 둔 시간
         self.fusions = 0
         self.book_all = {}        # 단계 k → (켜 둔 시간, 날): 물건 전부가 그 단계에 닿은 때
         self.box_money = 0.0
@@ -1682,6 +1684,7 @@ class Player:
                     row[g] -= fu["n"]
                     row[g + 1] += 1
                     self.fusions += 1
+                    self.g_fuse_at.append(self.on_hours)
                     if g + 1 == 4:
                         hourly = self.hourly_net_all() if hourly is None else hourly
                         m = sum(row[k] * hourly * fu["sell"][k] / 60.0 for k in range(1, 4))
@@ -1698,10 +1701,12 @@ class Player:
         self.g_clock += hours
         while True:
             mid = self.b0.chapters[self.stage]["id"]
-            if self.g_clock < fu["every"][mid]:
+            every = next(h for n, h in reversed(fu["steps"]) if self.g_drops >= n)   # Gear.drop_minutes
+            if self.g_clock < every:
                 return
-            self.g_clock -= fu["every"][mid]
+            self.g_clock -= every
             self.g_drops += 1
+            self.g_drop_at.append(self.on_hours)
             r, acc, grade = self.g_rng.random(), 0.0, 1
             for g in range(1, 4):
                 if fu["grades"][mid][g] > 0:

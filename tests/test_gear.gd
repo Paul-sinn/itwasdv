@@ -64,7 +64,10 @@ func test_json() -> void:
 	check(_errors_of(func(f, _d): f["grade_chances"]["suburb"] = [0, 0.8, 0.1, 0, 0]).contains("합이 1"), "등급 확률 합 1")
 	check(_errors_of(func(f, _d): f["grade_chances"]["downtown"] = [0, 0, 0.8, 0.1, 0.1]).contains("프로토"), "프로토는 드랍 안 됨")
 	check(_errors_of(func(f, _d): f["gift"]["quest"] = "nope").contains("fusion.gift.quest"), "지급 할 일 id")
-	check(_errors_of(func(f, _d): f["drop_minutes"]["rural"] = 0).contains("drop_minutes.rural"), "드랍 간격 > 0")
+	check(_errors_of(func(f, _d): f["drop_steps"] = [[0, 0]]).contains("drop_steps"), "드랍 간격 > 0")
+	check(_errors_of(func(f, _d): f["drop_steps"] = [[1, 8]]).contains("첫 칸"), "간격표 첫 칸 = 떨어진 수 0")
+	check(_errors_of(func(f, _d): f["drop_steps"] = [[0, 20], [5, 10]]).contains("drop_steps[1]"), "간격은 점점 줄지 않음")
+	check(_errors_of(func(f, _d): f["drop_steps"] = [[0, 8], [0, 10]]).contains("drop_steps[1]"), "떨어진 수는 커짐")
 
 
 func test_gift_and_fuse() -> void:
@@ -88,7 +91,8 @@ func test_gift_and_fuse() -> void:
 	ev = s.take_events()
 	check(ev[0]["gain"] > 0, "합성 알림 gain = 시간당 늘어난 돈 (%d)" % ev[0]["gain"])
 	ev[0].erase("gain")
-	check_eq(ev[0], { "type": "fused", "part": "cargo_box", "grade": 2, "level_from": 1, "level_to": 2, "stat": "cargo", "value_from": 1.0, "value_to": 2.0 }, "합성 알림")
+	check_eq(ev[0], { "type": "fused", "part": "cargo_box", "grade": 2, "level_from": 1, "level_to": 2, "stat": "cargo",
+			"value_from": b.fusion_parts["cargo_box"]["values"][1], "value_to": b.fusion_parts["cargo_box"]["values"][2] }, "합성 알림")
 	check_eq([Gear.count(s, "cargo_box", 1), Gear.count(s, "cargo_box", 2), Gear.level(s, "cargo_box"), s.fusions], [0, 1, 2, 1], "부품함·장착 등급·합성 수")
 	check(Quest.check(s, b) and s.quest_index > b.quests.map(func(q): return q["id"]).find("fuse_first"), "할 일 fuse_first 완료")
 	Gear.give_gift(b, s)
@@ -105,7 +109,7 @@ func test_fuse_all_and_auto() -> void:
 	Gear.set_auto(b, s, true)
 	s.take_events()
 	s.gear_clock = 0.0
-	Gear.on_time(b, s, b.fusion_drop_minutes["rural"] * 60.0, _rng())   # 시골 +0: 적재함만 떨어짐
+	Gear.on_time(b, s, Gear.drop_minutes(b, 0) * 60.0, _rng())   # 시골 +0: 적재함만 떨어짐
 	check_eq(s.gear_bag["cargo_box"], [0, 0, 1, 0, 0], "자동 합성: 3개가 되자마자 합침")
 	check_eq(_types(s.take_events()), ["part_drop", "fused"], "자동이면 합성 준비 알림 없이 합성")
 
@@ -129,20 +133,28 @@ func test_stats_in_formulas() -> void:
 
 
 func test_drops() -> void:
+	# 간격표 (C65 덧): 떨어진 수 구간마다 분, 처음엔 잦게
+	var steps: Array = b.fusion_drop_steps
+	check(steps.size() >= 2 and steps[0][1] < steps[-1][1], "간격표: 처음 %s분 → 끝 %s분" % [steps[0][1], steps[-1][1]])
+	check_eq([Gear.drop_minutes(b, 0), Gear.drop_minutes(b, steps[1][0] - 1), Gear.drop_minutes(b, steps[1][0]), Gear.drop_minutes(b, 99999)],
+			[steps[0][1], steps[0][1], steps[1][1], steps[-1][1]], "떨어진 수로 칸 고름")
 	var s := _game(0)
 	s.gear_gift = true
-	var every: float = b.fusion_drop_minutes["rural"] * 60.0
-	check_eq(Gear.seconds_to_drop(b, s), every, "다음 드랍까지 = 시골 간격")
+	var every: float = Gear.drop_minutes(b, 0) * 60.0
+	check_eq(Gear.seconds_to_drop(b, s), every, "다음 드랍까지 = 첫 칸")
 	Gear.on_time(b, s, every * 0.5, _rng())
 	check(s.gear_bag.is_empty() and Gear.seconds_to_drop(b, s) == every * 0.5, "간격 전에는 없음")
-	Gear.on_time(b, s, every * 10.5, _rng())
-	check_eq(s.gear_bag.get("cargo_box"), [0, 11, 0, 0, 0], "시골 +0: 열린 부품 = 적재함만, 등급 = 스트리트, 간격마다 1개 (트럭 수와 무관)")
+	var k: int = steps[1][0] + 2   # 둘째 칸으로 넘어가 2개 더
+	var secs: float = steps[1][0] * every + 2 * Gear.drop_minutes(b, steps[1][0]) * 60.0
+	Gear.on_time(b, s, secs - every * 0.5, _rng())
+	check_eq([s.gear_bag.get("cargo_box"), s.gear_drops], [[0, k, 0, 0, 0], k], "시골 +0: 열린 부품 = 적재함만, 등급 = 스트리트, 칸마다 그 간격 (트럭 수와 무관)")
 	# 주택가 +10: 다섯 부품 다 열림, 찾는 부품 = ECU → 절반이 ECU
 	s = _game(10)
 	s.company_stage = 1
 	s.gear_gift = true
 	check(Gear.set_wanted(b, s, "ecu") and Gear.wanted(b, s) == "ecu", "찾는 부품 고름")
-	Gear.on_time(b, s, b.fusion_drop_minutes["suburb"] * 60.0 * 4000.0, _rng())
+	s.gear_drops = 99999   # 마지막 칸 간격으로
+	Gear.on_time(b, s, Gear.drop_minutes(b, 99999) * 60.0 * 4000.0, _rng())
 	var n := func(part): return s.gear_bag.get(part, [0, 0, 0, 0, 0]).reduce(func(a, x): return a + x, 0)
 	check_near(n.call("ecu") / 4000.0, b.fusion_wanted_share, 0.03, "찾는 부품 몫 ≈ 절반")
 	check_near(n.call("tire") / 4000.0, (1.0 - b.fusion_wanted_share) / 4.0, 0.03, "나머지는 고르게")
@@ -175,7 +187,7 @@ func test_graduation() -> void:
 	check_eq(Gear.wanted(b, s), "", "다 졸업하면 찾는 부품 없음")
 	m0 = s.money
 	s.take_events()
-	Gear.on_time(b, s, b.fusion_drop_minutes["suburb"] * 60.0, _rng())
+	Gear.on_time(b, s, Gear.drop_minutes(b, s.gear_drops) * 60.0, _rng())
 	ev = s.take_events()
 	check(ev.size() == 1 and ev[0]["type"] == "part_sold" and ev[0]["part"] == "" and s.money - m0 == ev[0]["money"] and ev[0]["money"] > 0, "다 졸업 뒤 드랍 = 남는 부품 매각 돈")
 
@@ -186,7 +198,8 @@ func test_offline() -> void:
 	check_eq(r["gear"], { "count": 0, "parts": [], "money": 0 }, "지급 전: 꺼 둔 동안 드랍 없음")
 	s.gear_gift = true
 	s.take_events()
-	var every: float = b.fusion_drop_minutes["rural"] * 60.0
+	s.gear_drops = 99999   # 마지막 칸 간격 (한 칸 안에서 셈)
+	var every: float = Gear.drop_minutes(b, 99999) * 60.0
 	s.gear_clock = every - 60.0   # 다음 드랍 1분 전에 끔
 	var secs := 30 * 3600.0
 	var eff: float = minf(secs / 3600.0, Depot.cap_hours(b, s)) * Depot.rate(b, s)
@@ -204,13 +217,14 @@ func test_save() -> void:
 	s.gear_auto = true
 	s.gear_wanted = "tire"
 	s.gear_clock = 123.5
+	s.gear_drops = 12
 	s.fusions = 7
 	_bag(s, "ecu", [0, 1, 2, 0, 0])
 	var sd: Dictionary = JSON.parse_string(JSON.stringify(Save.to_dict(s, 1_700_000_000)))
 	check_eq(sd["version"], 39, "저장 형식 39")
 	var back: GameState = Save.from_dict(sd, b)["state"]
-	check_eq([back.gear_bag, back.gear_wanted, back.gear_clock, back.gear_auto, back.gear_gift, back.fusions],
-			[{ "ecu": [0, 1, 2, 0, 0] }, "tire", 123.5, true, true, 7], "저장 왕복")
+	check_eq([back.gear_bag, back.gear_wanted, back.gear_clock, back.gear_drops, back.gear_auto, back.gear_gift, back.fusions],
+			[{ "ecu": [0, 1, 2, 0, 0] }, "tire", 123.5, 12, true, true, 7], "저장 왕복")
 	check(typeof(back.gear_bag["ecu"][1]) == TYPE_INT, "개수는 정수로")
 	for key in Save.GEAR_FIELDS:
 		sd.erase(key)

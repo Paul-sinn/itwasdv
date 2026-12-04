@@ -134,7 +134,7 @@ const FORMAT_VERSION := 39  ## 1: v0·v1 / 2: 튜닝(v2) / 3: 한 바퀴 경제�
                             ## 34: 장거리 의뢰 셔플 백 long_bag·long_last·long_offer_hours·long_hours (v11 C50)
                             ## 36: 옛 보험 insurer_event·insured_day 지움, 보험사 수리 스위치 repair_day (v11 C54)
                             ## 37: 보조 트럭 기사 trucks[1~].driver = { level, xp, points, abilities } (v11 C56, 없으면 Lv1)
-                            ## 39: 부품 합성 gear_bag·gear_wanted·gear_clock·gear_auto·gear_gift·fusions (v11 C65, 없으면 전부 순정·빈 부품함)
+                            ## 39: 부품 합성 gear_bag·gear_wanted·gear_clock·gear_drops·gear_auto·gear_gift·fusions (v11 C65, 없으면 전부 순정·빈 부품함)
                             ## 38: 보조 기사 경험치 소수 나머지 trucks[1~].driver.carry (v11 C58 helper_xp_mult, 없으면 0)
                             ## 35: 세팅 옵션 연속 배송 chain → 묶음 배송 bundle, 연쇄 배송 chain_again → 연쇄 묶음 bundle_chain (v11 C51, 옛 이름 줄은 RENAMED_OPTIONS로 바꿔 읽음)
 const OLDEST_READABLE := 3  ## 이보다 옛 형식은 변환하지 않고 옮겨 둔다
@@ -177,7 +177,7 @@ const LOGO_FIELDS := ["logo"]
 ## 형식 31 칸 (v11 C35). 읽기는 _v31_from
 const RANK_FIELDS := ["rank_best"]
 ## 형식 39 칸 (v11 C65 부품 합성). 읽기는 _v39_from
-const GEAR_FIELDS := ["gear_bag", "gear_wanted", "gear_clock", "gear_auto", "gear_gift", "fusions"]
+const GEAR_FIELDS := ["gear_bag", "gear_wanted", "gear_clock", "gear_drops", "gear_auto", "gear_gift", "fusions"]
 ## 형식 14 주간 방문 칸 (GameState 변수 이름 그대로). 읽기는 _v14_from
 const WEEKLY_VISIT_FIELDS := ["visit_week", "visit_who", "visit_weekday", "visit_status", "visit_cooldown", "visit_cards"]
 ## 형식 12에 더한 트럭 칸 (TruckState 변수 이름 그대로, 글자. 이번 바퀴 lap_route는 ""/"long". 옛 스위치 route는 형식 22부터 안 씀: 글자인지만 봄)
@@ -768,11 +768,12 @@ static func _v39_from(d: Dictionary, b: Balance, s: GameState) -> String:
 	if typeof(d.get("gear_wanted", "")) != TYPE_STRING:
 		return "gear_wanted 가 글자가 아님: %s" % [d.get("gear_wanted")]
 	s.gear_wanted = d.get("gear_wanted", "") if b.fusion_parts.has(d.get("gear_wanted", "")) else ""
-	for key in ["gear_clock", "fusions"]:
+	for key in ["gear_clock", "gear_drops", "fusions"]:
 		if not _is_finite_number(d.get(key, 0)):
 			return "%s 가 숫자가 아님: %s" % [key, d.get(key)]
 	s.gear_clock = maxf(float(d.get("gear_clock", 0.0)), 0.0)
 	s.fusions = clampi(floori(d.get("fusions", 0)), 0, MAX_WHOLE)
+	s.gear_drops = clampi(floori(d.get("gear_drops", 0)), 0, MAX_WHOLE)
 	for key in ["gear_auto", "gear_gift"]:
 		if typeof(d.get(key, false)) != TYPE_BOOL:
 			return "%s 가 true/false가 아님: %s" % [key, d.get(key)]

@@ -1,6 +1,7 @@
 ## v11 C65 부품 합성 (지시서 다듬기 27). 부품 등급 (깡스탯) 은 회사 전체가 함께 (보조 트럭도 같은 등급). 세팅 옵션 등급 (돌리기) 과 따로.
 ## 부품함 = 부품마다 등급별 개수 (GameState.gear_bag). 장착 등급 = 가진 가장 높은 등급 (장착 단계 없음).
-## 드랍 = 켜 둔 시간 시계 하나 (장마다 간격, 트럭 수·배달 속도와 무관), 꺼 둔 동안 = 창고 시간까지 × 야간팀 비율 (Trip.apply_offline 이 부름).
+## 드랍 = 켜 둔 시간 시계 하나 (트럭 수·배달 속도와 무관). 간격 = 지금까지 떨어진 수로 간격표에서 (C65 덧: 처음엔 잦게, 점점 느리게),
+## 장은 떨어지는 등급만 정함. 꺼 둔 동안 = 같은 간격표, 창고 시간까지 × 야간팀 비율 (Trip.apply_offline 이 부름).
 ## 같은 부품·같은 등급 fuse_n개 → 다음 등급 1개 (실패 없음). 프로토 (최고) = 졸업: 더 안 떨어지고 남은 아래 등급은 팔림.
 ## 다섯 개가 다 졸업하면 드랍 = "남는 부품 매각" 돈. 숫자는 json fusion (없으면 합성 없음)
 extends RefCounted
@@ -81,7 +82,16 @@ static func pool(b: Balance, state: GameState) -> Array:
 static func seconds_to_drop(b: Balance, state: GameState) -> float:
 	if b.fusion_parts.is_empty() or not state.gear_gift:
 		return -1.0
-	return maxf(0.0, _every(b, state) - state.gear_clock)
+	return maxf(0.0, drop_minutes(b, state.gear_drops) * 60.0 - state.gear_clock)
+
+
+## 떨어진 수 n 다음 드랍까지 켜 둔 분 (간격표 json fusion.drop_steps)
+static func drop_minutes(b: Balance, n: int) -> float:
+	var m: float = b.fusion_drop_steps[0][1]
+	for step: Array in b.fusion_drop_steps:
+		if n >= step[0]:
+			m = step[1]
+	return m
 
 
 ## 합성할 수 있는 [부품, 등급] 목록 (등급 = 재료 등급. 튜닝숍 점)
@@ -145,10 +155,7 @@ static func on_time(b: Balance, state: GameState, dt: float, rng: RandomNumberGe
 	if b.fusion_parts.is_empty() or not state.gear_gift:
 		return
 	state.gear_clock += dt
-	var every := _every(b, state)
-	while state.gear_clock >= every:
-		state.gear_clock -= every
-		_drop(b, state, rng, {})
+	_run_clock(b, state, rng, {})
 
 
 ## 꺼 둔 동안: hours = 창고 시간까지 자른 시간 × 야간팀 비율 (Trip.apply_offline 이 부름). 부품마다 알림 대신 묶어서 돌려줌
@@ -158,17 +165,20 @@ static func apply_offline(b: Balance, state: GameState, hours: float, rng: Rando
 	if b.fusion_parts.is_empty() or hours <= 0.0 or not state.gear_gift:
 		return out
 	state.gear_clock += hours * 3600.0
-	var every := _every(b, state)
-	while state.gear_clock >= every:
-		state.gear_clock -= every
-		_drop(b, state, rng, out)
+	_run_clock(b, state, rng, out)
 	return out
 
 
 # --- 안쪽 ---
 
-static func _every(b: Balance, state: GameState) -> float:
-	return b.fusion_drop_minutes[b.chapters[state.company_stage]["id"]] * 60.0
+## 쌓인 시계로 간격이 찰 때마다 드랍 (간격은 떨어질 때마다 다시 봄)
+static func _run_clock(b: Balance, state: GameState, rng: RandomNumberGenerator, out: Dictionary) -> void:
+	var every := drop_minutes(b, state.gear_drops) * 60.0
+	while state.gear_clock >= every:
+		state.gear_clock -= every
+		state.gear_drops += 1
+		_drop(b, state, rng, out)
+		every = drop_minutes(b, state.gear_drops) * 60.0
 
 
 ## 확정 지급 (json fusion.gift): 그 할 일을 끝낸 순간 Quest._complete 가 부름. 한 번만. 받은 뒤부터 드랍 시계가 돎

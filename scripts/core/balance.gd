@@ -133,7 +133,8 @@ var box_wraps: PackedStringArray ## 상자에서 나오는 랩핑 id (json wraps
 ## v11 C65 부품 합성 (json fusion, 없으면 {} = 합성 없음: 드랍·깡스탯 0). Gear가 읽음
 ##   fusion_parts { 부품 id (setting.parts 중): { "stat": GEAR_STATS 하나, "values": [순정 0, 스트리트, 스포츠, 레이싱, 프로토] } } (json 순서 = 찾는 부품 기본 차례)
 var fusion_parts: Dictionary = {}
-var fusion_drop_minutes: Dictionary = {}   ## 장 id → 켜 둔 이 분마다 부품 1개 (회사 하나의 시계)
+## 드랍 간격표 (C65 덧): [[지금까지 떨어진 수 이상, 다음 드랍까지 켜 둔 분], …] 떨어진 수 오름차순, 첫 칸 0 (처음엔 잦게, 점점 느리게)
+var fusion_drop_steps: Array = []
 var fusion_grades: Dictionary = {}         ## 장 id → 떨어지는 등급 확률 [순정 0, 스트리트, 스포츠, 레이싱, 프로토 0] (합 1)
 var fusion_fuse_n: int = 3                 ## 같은 부품·같은 등급 이만큼 → 다음 등급 1개
 var fusion_wanted_share: float = 0.5       ## 떨어지는 부품 중 찾는 부품 몫 (나머지는 다른 부품에 고르게)
@@ -383,8 +384,8 @@ static func from_dict(d: Dictionary) -> RefCounted:
 		var fu: Dictionary = d["fusion"]
 		for part: String in fu["parts"]:
 			b.fusion_parts[part] = { "stat": str(fu["parts"][part]["stat"]), "values": PackedFloat64Array(fu["parts"][part]["values"]) }
+		b.fusion_drop_steps = fu["drop_steps"].map(func(x): return [int(x[0]), float(x[1])])
 		for id: String in BOX_STOP_MAPS:
-			b.fusion_drop_minutes[id] = float(fu["drop_minutes"][id])
 			b.fusion_grades[id] = PackedFloat64Array(fu["grade_chances"][id])
 		b.fusion_fuse_n = int(fu["fuse_n"])
 		b.fusion_wanted_share = float(fu["wanted_share"])
@@ -1296,15 +1297,23 @@ static func _check_fusion(d: Dictionary, errs: PackedStringArray) -> void:
 				if p["values"][0] != 0:
 					errs.append("%s.values[0] = %s (순정 = 부품 없음이라 0)" % [where, p["values"][0]])
 				_check_not_decreasing(p["values"], where + ".values", errs)
-	for key in ["drop_minutes", "grade_chances"]:
-		var m = fu.get(key)
-		if typeof(m) != TYPE_DICTIONARY:
-			errs.append("fusion.%s 가 { 장 id: … } 묶음이 아님" % key)
-			continue
+	var steps = fu.get("drop_steps")
+	var step_ok := func(x): return typeof(x) == TYPE_ARRAY and x.size() == 2 and _is_number(x[0]) and _is_number(x[1]) and x[0] >= 0 and x[0] == floorf(x[0]) and x[1] > 0
+	var ok_steps: bool = typeof(steps) == TYPE_ARRAY and not steps.is_empty() and steps.all(step_ok)
+	if not ok_steps:
+		errs.append("fusion.drop_steps 가 [[떨어진 수 (0 이상 정수), 분 (> 0)], …] 목록이 아님")
+	elif steps[0][0] != 0:
+		errs.append("fusion.drop_steps 첫 칸의 떨어진 수는 0")
+	else:
+		for k in range(1, steps.size()):
+			if steps[k][0] <= steps[k - 1][0] or steps[k][1] < steps[k - 1][1]:
+				errs.append("fusion.drop_steps[%d] = %s (떨어진 수는 앞 칸보다 크고, 분은 앞 칸보다 작으면 안 됨)" % [k, steps[k]])
+	var m = fu.get("grade_chances")
+	if typeof(m) != TYPE_DICTIONARY:
+		errs.append("fusion.grade_chances 가 { 장 id: … } 묶음이 아님")
+	else:
 		for id: String in BOX_STOP_MAPS:
-			if key == "drop_minutes":
-				_check_number(m, "fusion.drop_minutes", id, errs, "0보다 커야 함", func(v): return v > 0.0)
-			elif _check_list(m, "fusion.grade_chances", id, SETTING_GRADES, "순정·스트리트·스포츠·레이싱·프로토", errs, "0~1 사이여야 함",
+			if _check_list(m, "fusion.grade_chances", id, SETTING_GRADES, "순정·스트리트·스포츠·레이싱·프로토", errs, "0~1 사이여야 함",
 					func(v): return v >= 0.0 and v <= 1.0):
 				var c: Array = m[id]
 				if c[0] != 0 or c[SETTING_GRADES - 1] != 0:
