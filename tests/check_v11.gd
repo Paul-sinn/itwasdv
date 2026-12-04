@@ -530,7 +530,7 @@ func _at_depot(side, what: String, bad: Array, hits: Array) -> void:
 				Trip.laps_to_fuel(m.balance, m.state), side._gas, side._depot_t, side.travel])
 
 
-## U8 오래 서는 까닭 (글자 층): 짐 싣기 막대 = 바퀴 시계 ÷ 지난번 싣기 초 (켜고 첫 싣기는 흐르는 막대), 돌발 펑크·졸음 말풍선 + 막대 = 선 뒤 ÷ lap_delay,
+## U8 오래 서는 까닭 (글자 층): 짐 싣기 막대 = 바퀴 시계 ÷ 이번 싣기 초 (v11 U109 켜고 첫 싣기부터, main._load_seconds), 돌발 펑크·졸음 말풍선 + 막대 = 선 뒤 ÷ lap_delay,
 ## 막대는 말풍선과 트럭 사이. 사이 구간에서는 선 곳이어도 땅이 달리던 빠르기 그대로 흐름. 정차 초 표 (노선·강화 단계별, Trip.phase를 훑어 잼)
 func _holds() -> void:
 	var s = m.state
@@ -540,15 +540,8 @@ func _holds() -> void:
 	var bad := []
 	tk.lap_delay = 0.0
 	tk.star = 0
-	# 짐 싣기 막대
-	t._load_total = 0.0
+	# 짐 싣기 막대 (v11 U109 켜고 첫 싣기부터 차오름: main이 싣는 초를 재서 town.load_secs)
 	var load_end := _first("drive")
-	tk.lap_clock = load_end * 0.5
-	await _frames(2)
-	if not t.hold_bar.visible or not t.hold_bar.indeterminate or t._bubble.text != tr("DRIVE_LOAD_BUBBLE"):
-		bad.append("켜고 첫 싣기: 말풍선 '%s', 막대 %s (흐르는 막대 %s)" % [t._bubble.text, t.hold_bar.visible, t.hold_bar.indeterminate])
-	tk.lap_clock = load_end   # 다 실음 → 싣기 초를 잼
-	await _frames(2)
 	var fills := []
 	for f: float in [0.25, 0.5, 0.9]:
 		tk.lap_clock = load_end * f
@@ -1817,6 +1810,15 @@ func _guide() -> void:
 	await hidden.call("작은 창")
 	Walk.tap_small(self, g)
 	await _frames(3)
+	var tr0 = s.truck(0)
+	if Trip.phase(g.balance, s, 0) == "load":   # v11 U109 싣는 동안은 안내 없음 ("짐 싣는 중" 말풍선·막대가 보이게) → 출발하면 트럭
+		await hidden.call("물류센터에서 싣는 중 (v11 U109)")
+		var c := 0
+		while Trip.phase(g.balance, s, 0) == "load" and c < 100000:   # 준비: 싣기를 끝냄 (계산 쪽 시계만)
+			tr0.lap_clock += 0.01
+			c += 1
+		g.town.side.plan = []
+		await _frames(3)
 	var t: Rect2 = g.town._truck_rect()
 	await expect.call("parcel", Rect2(g.town.to_view(t.position), t.size * g.town.zoom), "운전 트럭")
 	s.parcels_total = 1   # 첫 배달 끝 (계산 쪽 값)

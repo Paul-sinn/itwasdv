@@ -158,7 +158,7 @@ python -I -X utf8 "C:\Users\PAUL SHIN\OneDrive\바탕 화면\itwasdeliverd\itwas
 그 밖에:
 - 저장 파일: `C:\Users\PAUL SHIN\AppData\Roaming\Godot\app_userdata\택배 방치형\save.json`
   (`saved_at_utc`는 세계 표준시. 손으로 3시간 전으로 바꾸면 꺼둔 동안 수익 확인 가능)
-- 설정 파일: 같은 폴더 `settings.cfg` (`[screen] full_style = "windowed"`(기본) 또는 `"fullscreen"`, `[small] scale` 1·2, `[small] position` = 옮긴 작은 창 자리).
+- 설정 파일: 같은 폴더 `settings.cfg` (`[screen] full_style = "windowed"`(기본) 또는 `"fullscreen"`, `[small] scale` 1·2, `[small] position` = 옮긴 작은 창 자리, `[small] width` = 가로로 늘린 작은 창 캔버스 폭, v11 U112).
   확인 스크립트는 main을 만들기 전에 `ScreenMode.settings_path`를 시험용으로 바꾼다
 - 설치된 버전 문서 뽑기 (규칙 7): `<GODOT_CONSOLE> --headless --doctool <빈 폴더>`
   → `<빈 폴더>/doc/classes/클래스이름.xml` 에서 함수·설정 이름 확인

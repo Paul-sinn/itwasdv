@@ -68,14 +68,22 @@ CHEAT_LONG,F8 장거리 의뢰: %s (F8 다음 맵 · F9 끝),F8 long-haul job: %
 CHEAT_LONG_END,F9 장거리 끝 (완료) → 주 노선,F9 long-haul ended (done) → home route
 CHEAT_LONG_FAIL,F9 장거리 끝 (+10 전이라 의뢰 시간이 안 흘러 실패로) → 주 노선,F9 long-haul ended (failed: clock only runs from +10) → home route
 CHEAT_LONG_NONE,F9 장거리 의뢰 중이 아님,F9 no long-haul job running
-DEBUG_KEYS,[디버그] F1 돈 · F2 %s배속(%s) · F3 처음부터 · F4 단계 +1 · F5 퍼짐 · F6 스페어 +1 · F7 페르소나로 시작 · F8 장거리 맵 · F9 장거리 끝,[debug] F1 money · F2 ×%s speed (%s) · F3 restart · F4 +1 · F5 blow-up · F6 spare +1 · F7 start as a persona · F8 long-haul map · F9 end long-haul
+DEBUG_KEYS,[디버그] F1 돈 · F2 %s배속(%s) · F3 처음부터 · F4 단계 +1 · F5 퍼짐 · F6 스페어 +1 · F7 페르소나로 시작 · F8 장거리 맵 · F9 장거리 끝 · F10 글꼴,[debug] F1 money · F2 ×%s speed (%s) · F3 restart · F4 +1 · F5 blow-up · F6 spare +1 · F7 start as a persona · F8 long-haul map · F9 end long-haul · F10 font
 DEBUG_F1_LINE,F1 %d번 · 켜 둔 %s시간 · 합쳐서 %s시간,F1 ×%d · on %s h · total %s h
+DEBUG_FONT,글꼴 %d/%d: %s,font %d/%d: %s
+DEBUG_FONT_BASE,지금 글꼴 (Godot 기본 + Windows 한글),current font (Godot default + Windows Korean)
 DEBUG_RANK1,%s 1위 %s시간 (F1 %d번),%s #1 at %s h (F1 ×%d)
 DEBUG_CHAPTER_1,시골,Countryside
 DEBUG_CHAPTER_2,주택가,Suburbs
 DEBUG_CHAPTER_3,도시,Downtown
 SETTING_ROLL,돌리기,Roll
 SETTING_ROLLING,돌리는 중…,Rolling…
+SETTING_AUTO,자동 돌리기,Auto roll
+SETTING_AUTO_COUNT,자동 돌리기 · %d번,Auto roll · %d
+SETTING_AUTO_STOP_BETTER,%d번 돌려 더 좋은 결과가 나왔어요,Better result after %d rolls
+SETTING_AUTO_STOP_SPECIAL,%d번 돌려 특수 줄이 나왔어요,Special line after %d rolls
+SETTING_AUTO_STOP_MONEY,%d번 돌리고 돈이 모자라 멈췄어요,Stopped after %d rolls: not enough money
+SETTING_AUTO_STOP_OFF,%d번 돌리고 멈췄어요,Stopped after %d rolls
 SETTING_PART_CARGO_BOX,적재함,Cargo
 SETTING_PART_ECU,ECU,ECU
 SETTING_GRADE_0,순정,Stock
@@ -438,6 +446,10 @@ GARAGE_USE_PREMIUM,고급 스페어 쓰기,Use premium
 GARAGE_DANGER_NOTE_PREMIUM,"퍼지면 고급 스페어 엔진(%d개 있음)을 먼저 써서 +%d로 (트럭은 계속 달림)","If it blows up, a premium spare (you have %d) is used first and it drops only to +%d (the truck keeps running)"
 GARAGE_COST_WAS,원래 %s · 명장 할인 −%s,was %s · Master −%s
 RESULT_DESTROY_PREMIUM,고급 스페어 엔진 1개 사용 → +%d에서 다시 (남은 고급 %d개),Used 1 premium spare → restart at +%d (%d premium left)
+RESULT_CLIMB_BACK,다시 +%d까지 오르는 데 약 %s,Back to +%d in about %s
+RESULT_BULK,+%d → +%d · 성공 %d · 실패 %d · 쓴 돈 %s,+%d → +%d · %d success · %d fail · spent %s
+GARAGE_BULK,+%d까지 한 번에,All the way to +%d
+NOTICE_FIRST_SPARE,처음 +%d! 스페어 엔진을 받았어요: 퍼져도 한 번은 막아 줘요,First +%d! You got a spare engine: it saves you from one blow-up
 NOTICE_VISITOR_INSURER,보험사 직원이 왔어요 · 오늘은 엔진이 퍼져도 수리비를 내면 그대로 (정비소 수리 스위치),The insurance agent is here · today a blow-up can be repaired for a fee (garage repair switch)
 NOTICE_VISITOR_MAGICIAN,마술사가 왔어요 · 오늘 세팅 돌리기 등급업 확률 ×%s,The magician is here · setup roll grade-up chance ×%s today
 NOTICE_VISITOR_DEALER,중고 부품상이 왔어요 · 고급 스페어 엔진 +%d,The used parts dealer is here · premium spare engine +%d
@@ -767,7 +779,6 @@ LONG_CALL_TEXT,"%s · 수익 ×%s
 게임을 끄면 멈춰요. %s 안에 다시 켜면 이어 가요 (넘으면 전부 못 받아요)","%s · ×%s income
 About %s paid at the end
 Quitting pauses the job. Come back within %s to resume (later and you lose it all)"
-LONG_CALL_LEFT,%s 안에 받아야 해요,Answer within %s
 LONG_ACCEPT,받기,Accept
 LONG_DECLINE,거절,Decline
 LONG_WARN_TITLE,장거리 의뢰 중,Long-haul job in progress
@@ -784,6 +795,7 @@ LONG_DONE_BIG,장거리 의뢰 완료!,Long-haul job done!
 TOWN_PAY_BANKED,쌓임 +%s,Banked +%s
 TOWN_BUNDLE_X,×%s,×%s
 TOWN_BUNDLE_RUN,%d연속!,%d in a row!
+TOWN_BUNDLE_TOTAL,묶음 합계 +%s (%d연속),Bundle total +%s (%d in a row)
 TOWN_LONG_JOB,%s 의뢰 · 쌓인 돈 %s · %s 남음,%s job · banked %s · %s left
 TOWN_HELPER_HINT,%s까지 %s 남음 · %s,%s: %s to go · %s
 NOTICE_HELPER_READY,보조 트럭을 살 수 있어요 (사무실),You can buy another truck (office)

@@ -36,6 +36,7 @@ const BIG_CANVAS := Vector2i(480, 270)     ## 큰 가로 화면 캔버스
 const SMALL_SCALES := [1, 2]               ## [초안] 작은 창 크기 단계 (1배 180x270 / 2배 360x540)
 const BIG_MIN_SCALE := 2                   ## 큰 화면 가장 작게 2배 (960x540)
 const DRAG_START_PX := 6.0                 ## [초안] 작은 창: 누른 채 이만큼(화면 픽셀) 움직이면 옮기기
+const SMALL_RESIZE_EDGE := 6                 ## [초안] v11 U112 작은 창 왼쪽·오른쪽 끝 이 칸(화면 픽셀) 안을 누르고 끌면 가로를 늘림 (옆 화면만, 마우스 = 좌우 화살표)
 const TAP_MAX_SECONDS := 0.5               ## [초안] 작은 창: 안 움직이고 이 시간 안에 떼면 누르기 (큰 화면). 더 길면 아무 일 없음
 const WINDOW_RECHECK_SECONDS := 2.0        ## 작은 창이 화면 밖으로 나갔나(해상도·모니터 바뀜) 몇 초마다 보나
 const COLOR_LETTERBOX := Color(0, 0, 0)    ## 큰 화면 정수배로 남는 곳 (무늬 없음)
@@ -46,6 +47,13 @@ const TRAY_ICON_SIZE := 32                    ## 알림 영역 아이콘 그림 
 const TRAY_MENU_DELAY := 0.3                  ## 아이콘 오른쪽 클릭 뒤 메뉴를 띄우기까지 초 (버튼을 뗀 뒤에 뜨게)
 ## 큰 화면 글자 배수 = 정수배 × 이 값 (캔버스 높이가 270으로 같아도 큰 화면은 정보가 많아 글자를 작게). 작은 창은 정수배 그대로
 const BIG_TEXT_PER_SCALE := 0.55
+## v11 U113 게임 글꼴 (한 곳): 조합 = art/fonts 파일 이름 차례 (앞 글꼴에 없는 글자는 다음 글꼴로). [] = 지금 글꼴 (Godot 기본, 한글은 Windows 글꼴).
+## 칸 크기 (그 배수 크기에서 또렷): PixeloidSans 9px (한글 없음) · Galmuri11 12px · Galmuri9 10px · Mulmaru 12px · neodgm (Neo둥근모) 16px. 라이선스는 art/fonts/*_LICENSE.txt (전부 SIL OFL 1.1)
+const FONT_DIR := "res://art/fonts/"
+const FONT_SETS := [[], ["PixeloidSans.ttf", "Galmuri11.ttf"], ["PixeloidSans.ttf", "Galmuri9.ttf"], ["PixeloidSans.ttf", "Mulmaru.ttf"], ["PixeloidSans.ttf", "neodgm.ttf"],
+		["Galmuri11.ttf"], ["Mulmaru.ttf"], ["neodgm.ttf"]]   ## [초안] 후보 (사용자가 진짜 창에서 디버그 F10으로 넘겨 보고 고름)
+const FONT_SET := 0                 ## 쓰는 조합 (FONT_SETS 번호). 0 = 지금 글꼴 그대로. 사용자가 고르면 이 한 줄
+const FONT_NAME_SECONDS := 1.5      ## [초안] 디버그 F10으로 바꾸면 조합 이름이 화면 위 가운데 뜨는 진짜 초
 
 # --- v10a: 운전 화면 도형 (캔버스 좌표. 작은 창 180 폭·큰 화면 480 폭 둘 다, 높이 270) ---
 ## v10b U4 [초안]: 목표 그림(art/style/target_rural.png)을 180x270으로 줄여 잰 값에 맞춤. 지평선만 바꾸면 길·하늘·길가가 다 따라감
@@ -196,8 +204,9 @@ const INCIDENT_TRUCK_SHIFT := 24.0             ## 돌발: 트럭이 갓길·휴�
 const BUBBLE_FONT_SIZE := 11                   ## 휴게소 말풍선 "잠깐 쉬어갈게요" (원래 해상도 층)
 const BUBBLE_PAD := 4                          ## 말풍선 안쪽 여백
 const BUBBLE_ABOVE_TRUCK := 4.0                ## 말풍선이 트럭 위 몇 칸에
-const HOLD_BAR_HEIGHT := 3.0                   ## v11 U8 말풍선 아래 진행 막대 굵기 (짐 싣기·돌발, 원래 해상도 층 × 글자 배수)
-const COLOR_HOLD_BAR := Color(0.30, 0.68, 0.36)
+const HOLD_BAR_HEIGHT := 6.0                   ## v11 U8 말풍선 아래 진행 막대 굵기 (짐 싣기·돌발, 원래 해상도 층 × 글자 배수). U109 3 → 6 (rec109: 3이면 거의 안 보임) [초안]
+const COLOR_HOLD_BAR := Color(0.36, 0.82, 0.42)
+const COLOR_HOLD_BAR_BG := Color(0.10, 0.12, 0.16, 0.85)   ## v11 U109 막대 빈 칸 (전엔 말풍선 바탕 흰색이라 빈 칸이 말풍선에 묻힘) [초안]
 const COLOR_DRIVER := Color(0.20, 0.36, 0.70)
 const COLOR_PARCEL := Color(0.78, 0.58, 0.34)
 const COLOR_WIND := Color(1, 1, 1, 0.7)
@@ -420,6 +429,12 @@ const BUNDLE_FONT_STEP := 1           ## [초안] 이어질 때마다 글자 크
 const BUNDLE_FONT_STEPS_MAX := 5      ## [초안] 그 위로는 안 커짐 (6연속부터 같음)
 const BUNDLE_SEMITONES := 2.0         ## [초안] 이어질 때마다 효과음 높이 + (반음, 2 = 온음: 도·레·미…)
 const BUNDLE_SEMITONES_MAX := 12.0    ## [초안] 한 옥타브까지
+## v11 U105 묶음이 이어지다 끊기면 트럭 위 "묶음 합계 +$N (M연속)" 한 번 (2연속 이상) [초안]
+const BUNDLE_TOTAL_FONT_SIZE := 22    ##   글자 (가장 큰 "N연속!"보다 큼)
+const BUNDLE_TOTAL_RISE := 30.0       ##   떠오르는 거리 (픽셀, 글자 배수 1)
+const BUNDLE_TOTAL_SECONDS := 2.4     ##   사라지기까지 초 ("+$"의 2배)
+const BUNDLE_TOTAL_HOLD := 1.2        ##   또렷이 있는 초
+const BUNDLE_TOTAL_GAP := 2.0         ##   바로 앞 "+$" 글 위로 띄우는 칸 (화면, 글자 배수 1)
 ## v11 U101 오버부스트 터보 게이지 (U93 주사위 자리, C49 구간마다 굴림): 보이는 트럭의 구간이 바뀌면 (시골 = 한 바퀴 3구간, 주택가·도시 = 바퀴마다)
 ## 트럭 오른쪽 위 작은 반원 계기판 (정비소 계기판과 같은 색) 바늘이 DICE_ROLL_SECONDS 동안 빨간 칸 바로 앞까지 휙 올라가며 떨림 (벽시계 초).
 ## 걸림 = 빨간 칸까지 치고 (빨간 칸이 불꽃 색) 그때 지금 오버부스트 연출 (불꽃·"오버부스트!"·배수 반짝임) 시작, 안 걸림 = 조용히 내려가며 흐려짐.
@@ -575,6 +590,10 @@ const COLOR_SWITCH_OFF := Color(0.36, 0.38, 0.44)      ## v11 U97 꺼진 스위�
 const HELPER_DIALOG_WIDTH := 260.0                     ## v11 U98 보조 트럭 기사 작은 창 폭 (판 배수 1) [초안]
 const COLOR_SWITCH_KNOB := Color(0.96, 0.96, 0.96)     ## v11 U97 스위치 손잡이 [초안]
 const REPAIR_SWITCH_HEIGHT := 14                       ## v11 U97 정비소 수리 스위치 그림 높이 (판 배수 1, 너비 2배) [초안]
+const SETTING_AUTO_SECONDS := 0.15                     ## v11 U103 튜닝숍 [자동 돌리기] 한 번 사이 (진짜 초) [초안]
+const PHONE_WIGGLE_HZ := 2.5                           ## v11 U107 ③ 벨이 처음 울리는 동안 전화 아이콘 흔들림 (초당) [초안]
+const PHONE_WIGGLE_DEG := 12.0                         ##   좌우 각도 [초안]
+const COLOR_SETTING_AUTO := Color(1.0, 0.78, 0.30)     ## U103 켠 스위치·도는 글·좋은 결과로 멈춘 한마디 [초안]
 ## 방문 중 마을 튜닝숍 테두리 두께 (캔버스 좌표). 건물 가장자리를 가운데로 그림
 const MASTER_MARK_WIDTH := BUILDING_GLOW_PX * 2.0
 const CALL_DAY_BUTTON_SIZE := 14                      ## 주간 전화 요일 창의 요일 버튼 글자 (v0 패널 크기 기준)
@@ -864,9 +883,10 @@ const SIDE_TUNNEL_RIM := { "town": "", "long": "", "coast": "", "desert": "", "s
 ## hole = 아치 구멍 [왼쪽, 오른쪽) → 입구 기둥 = hole 오른쪽 ~ 조각 끝, 출구 기둥 = 조각 처음 ~ hole 왼쪽 (트럭·러닝하는 사람이 그 뒤로 사라짐)
 const SIDE_TUNNEL_PORTAL := { "in": { "wall": 296, "hole": [305, 425] }, "out": { "wall": 185, "hole": [55, 175] } }   # U89 덧 4 A14f 숫자
 const SIDE_TUNNEL_PIECES := 3       ## [초안] 터널 사이 구간 조각 수 (입구 + 안 + 출구). U89 덧 4: 안 장면 길이는 땅이 아니라 SIDE_TUNNEL_INSIDE_SECONDS (빠르면 출구 앞에서 땅을 붙잡음)
-const SIDE_TUNNEL_INSIDE_SECONDS := 12.0   ## [초안] U89 덧 4 덧붙임: 터널 안 장면 진짜 초 (흐름 배수와 상관없이). 다 되면 땅이 출구 앞이 아니어도 나오고, 가장 어두울 때 땅을 출구로 건너뜀
-const SIDE_TUNNEL_HOLD_MAX := 760.0      ## [초안] U89 덧 4: 안 장면 동안 트럭 앞을 출구 조각 앞에 붙잡아 둘 땅 칸 한도 (흐름 3배 + 구간 맞춤 땅 103칸/초 × 12.6초 − 안 그림 땅 560칸 ≈ 740). 넘으면 놓음 (확인 도우미가 진행을 크게 옮길 때 갇히지 않게)
+const SIDE_TUNNEL_INSIDE_SECONDS := 20.0   ## [초안] v11 U112 12 → 20 (넓은 화면 터널, 사용자 2026-12-01). U89 덧 4 덧붙임: 터널 안 장면 진짜 초 (흐름 배수와 상관없이). 다 되면 땅이 출구 앞이 아니어도 나오고, 가장 어두울 때 땅을 출구로 건너뜀
+const SIDE_TUNNEL_HOLD_MAX := 1600.0     ## [초안] U112 안 장면 20초에 맞춰 760 → 1600 (103 × 20.6 − 560 ≈ 1560). U89 덧 4: 안 장면 동안 트럭 앞을 출구 조각 앞에 붙잡아 둘 땅 칸 한도 (흐름 3배 + 구간 맞춤 땅 103칸/초 × 12.6초 − 안 그림 땅 560칸 ≈ 740). 넘으면 놓음 (확인 도우미가 진행을 크게 옮길 때 갇히지 않게)
 const SIDE_TUNNEL_STOP_EASE := 48.0       ## [초안] U89 덧 4: 입구 조각이 화면에 다 들어오면 그림 땅 (카메라)이 이 칸 앞에서부터 부드럽게 멈추고 (트럭만 구멍으로), 출구에서는 트럭이 평소 자리 이 칸 앞에 오면 다시 따라감
+const SIDE_TUNNEL_RUN_SECONDS := 3.0     ## [초안] v11 U112 넓은 화면: 입구 조각 오른쪽 끝이 화면 오른쪽 끝에 닿아 화면이 멈춘 뒤 트럭만 속도를 올려 구멍까지 가는 진짜 초 (폭과 상관없이. 땅이 더 빨리 닿으면 그대로)
 const SIDE_TUNNEL_EVERY := 3        ## [초안] 그 밖 노선은 마을 이음 이 번에 한 번 (시골이면 한 바퀴에 한 번)
 const SIDE_TUNNEL_AT := 1           ## [초안] 그 묶음에서 몇 번째 이음 (0부터. 시골 1 = 읍내 → 어촌, 바다로 넘어가는 빈 하늘 구간)
 const SIDE_TUNNEL_DIM := 0.7        ## [초안] U89 덧 2: 0.45 → 0.7. 트럭 앞이 입구·출구 기둥에 닿을 때 옆 화면이 어두워지는 가장 진한 정도 (0~1, 완전 검정 아님)
@@ -1183,10 +1203,17 @@ const GAUGE_SHIELD_K := 0.5         ##   방패 크기 (계기판 반지름 × �
 const GAUGE_SHIELD_POP := 0.3       ##   방패가 커지며 튀어나오는 초
 const COLOR_GAUGE_SHIELD := Color(0.30, 0.60, 1.0)
 ## v11 U51 작은 창 트럭 옆 "+N" (스크린샷·방송에 단계가 보이게. 색 = 구간 색 Power.tier_color, +0~+4는 흰색)
-const SMALL_STAR_FONT_SIZE := 18                ##   글자 (글자 배수 1 기준. rec51: 14는 스크린샷에서 작음)
-const SMALL_STAR_OUTLINE := 4                   ##   어두운 외곽선 두께
-const COLOR_SMALL_STAR_OUTLINE := Color(0.04, 0.05, 0.07, 0.95)
-const SMALL_STAR_GAP := 3.0                     ##   트럭 오른쪽 끝에서 띄우는 칸 (캔버스)
+const COLOR_SMALL_STAR_OUTLINE := Color(0.04, 0.05, 0.07, 0.95)   ## (U51 작은 창 "+N"은 v11 U107 ④에서 지움. U104 이름표 외곽선이 씀)
+## v11 U104 지나가는 우리 보조 트럭 위 이름표 "2호차 +12" (큰 운전 화면은 구간 색, 작은 창은 흰 "2호차") [초안]
+const HELPER_TAG_FONT_SIZE := 11                ##   큰 운전 화면 글자 (글자 배수 1 기준)
+const HELPER_TAG_SMALL_FONT_SIZE := 12          ##   작은 창 글자
+const HELPER_TAG_OUTLINE := 3                   ##   어두운 외곽선 두께
+const HELPER_TAG_LIFT := 3.0                    ##   트럭 지붕 위로 띄우는 칸 (캔버스)
+## v11 U104 순위 팝업 (왼쪽 위 판 "N위" 누르면 그 아래) [초안]
+const RANK_POPUP_WIDTH := 300.0                 ##   폭 (판 배수 1)
+const RANK_POPUP_GAP := 4.0                     ##   판 아래로 띄우는 칸 (화면)
+const RANK_POPUP_ABOVE := 2                     ##   내 위로 보여 주는 줄 수 (1위 줄은 늘 맨 위)
+const RANK_POPUP_BELOW := 1                     ##   내 아래로 보여 주는 줄 수
 ## v11 U73 런닝머신 느낌 줄이기 (사용자 2026-11-28 "도로가 런닝머신처럼"): 옆 화면 트럭이 한 점에 못 박히지 않게 (움직임 줄이기면 끔).
 ## 문·셔터 맞춤 (U72)은 truck_rect (기준 자리) 그대로 = 서 있을 땐 늘 0으로 돌아옴
 const SIDE_START_PX := 6.0             ##   출발할 때 앞으로 나갔다 돌아오는 칸

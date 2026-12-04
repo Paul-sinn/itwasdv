@@ -9,7 +9,7 @@
 ## ⑥ 여러 번 (씨앗 없이) 결과가 계산 결과와 늘 같음, 한 번 누를 때 돈·단계가 한 프레임에서만 바뀜
 ## ⑦ +0~+9는 결과가 뜨자마자 [강화]를 다시 누를 수 있음 (계기판이 다시 시작)
 ## ⑧ 계기판은 큰 화면 왼쪽 그림 안, U49 팝업은 계기판이 사라진 뒤
-## ⑨ U51 작은 창 트럭 오른쪽에 "+N" (구간 색, 어두운 외곽선, 창 안), 단계가 바뀌면 글·색도. 큰 화면엔 없음
+## ⑨ U51 작은 창 트럭 오른쪽 "+N" → v11 U107 ④ (다듬기 23 ⑦ "작은 창: 트럭 앞 엔진 단계 표시만 뺌")로 지움: 작은 창·큰 화면 어디에도 트럭 옆 "+N" 글이 없음
 ## ⑩ v11 U67 (다듬기 15 1·3번): 그림 계기판 틀 밖으로 잘린 둥근 테를 칸으로 채움 (맨 윗줄 = 원 위 끝, 그림 안 칸 없음),
 ##    960×540·1440×810 성공 결과 중 원 위 끝이 캔버스·창 안 + 채움을 그림, 성공 불꽃 순간 burst 한 번 (구간 처음 넘음 여부 = 계기판 first_tier), 유지는 burst 없음,
 ##    운전 화면으로 오면 치고 나감 + 반짝임 (흰 윤곽·별, 치고 나감 안에 끝남), 길 라이벌 추월 치고 나감은 반짝임 없음 (움직임 줄이기면 치고 나감째 없음 = town 그대로)
@@ -85,7 +85,7 @@ func _run() -> void:
 	await _place()
 	_report("⑧ 계기판은 큰 화면 왼쪽 그림 안, U49 팝업은 계기판이 사라진 뒤")
 	await _small_tag()
-	_report("⑨ U51 작은 창 트럭 오른쪽 '+N' (구간 색·어두운 외곽선·창 안), 단계가 바뀌면 글·색도, 큰 화면엔 없음")
+	_report("⑨ U107 ④ 작은 창 트럭 옆 엔진 단계 '+N' 없음 (U51 지움)")
 	await _u67()
 	_report("⑩ U67 계기판 둥근 테 채움 (원 위 끝이 캔버스 안, 960·1440), 성공 불꽃 순간 burst 한 번·유지는 없음, 운전 화면 치고 나감 + 반짝임 (안에 끝남), 추월 치고 나감은 반짝임 없음")
 
@@ -334,30 +334,20 @@ func _place() -> void:
 	_check(not early and m.town.powers_shown.size() == n0 + 1, "U49 팝업: 계기판 중에 뜸 %s, 뒤에 %d개" % [early, m.town.powers_shown.size() - n0])
 
 
-# ---------------- ⑨ U51 ----------------
+# ---------------- ⑨ U51 → U107 ④ ----------------
 
 func _small_tag() -> void:
 	var town = m.town
 	var t = m.state.truck(0)
-	await Walk.to_drive(self, m)
-	if m.view == m.View.VILLAGE:
-		Walk.click(self, m.back_button.get_global_rect().get_center())
-	await _frames(3)
-	_check(not town.star_tag.is_visible_in_tree(), "큰 화면에 작은 창 '+N'이 보임")
 	m.screen.enter_small()
 	root.size = Feel.BACK_SMALL_CANVAS * m.screen.small_scale
 	await _frames(4)
+	var plus := RegEx.create_from_string("^[+][0-9]+$")
 	for star: int in [3, 12, 20]:
 		t.star = star
 		await _frames(3)
-		var tag: Label = town.star_tag
-		var tr_view: Vector2 = town.to_view(town._truck_rect().end)
-		var tr_mid: Vector2 = town.to_view(town._truck_rect().get_center())
-		var r := tag.get_global_rect()
-		_check(tag.is_visible_in_tree() and tag.text == "+%d" % star and tag.get_theme_color("font_color") == Power.tier_color(Power.tier(star))
-				and tag.get_theme_constant("outline_size") > 0 and r.position.x >= tr_view.x - 1.0 and absf(r.get_center().y - tr_mid.y) <= r.size.y
-				and Rect2(Vector2.ZERO, Vector2(root.size)).encloses(r),
-				"작은 창 +%d: '%s' 보임 %s 색 %s 자리 %s (트럭 오른쪽 끝 %s, 창 %s)" % [star, tag.text, tag.is_visible_in_tree(), tag.get_theme_color("font_color"), r, tr_view, root.size])
+		var shown: Array = town.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree() and plus.search(l.text) != null).map(func(l): return l.text)
+		_check(not ("star_tag" in town) and shown.is_empty(), "작은 창 +%d: 트럭 옆 '+N' 글 %s (star_tag 남음 %s)" % [star, shown, "star_tag" in town])
 	m.screen.enter_full()
 	root.size = BIG_SIZE
 	await _frames(3)

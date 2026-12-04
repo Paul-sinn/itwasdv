@@ -314,8 +314,6 @@ func _next_chapter(b: Balance, s: GameState) -> Dictionary:
 ## U20: 지금 장 라이벌 (이름 Company.rival_names). v11 U61 시골도 같음 (내 줄 이름만 개인 기사)
 func _refresh_rank(b: Balance, s: GameState) -> void:
 	var rivals := Company.rival_sales(b, s)
-	var trucks := Company.rival_trucks(b, s)
-	var names := Company.rival_names(b, s)
 	var ch := Company.chapter(s)
 	var id := Company.chapter_id(b, s).to_upper()
 	while rank_rows.size() < rivals.size() + 1:   # U55 줄 = [로고 | 글]
@@ -338,32 +336,57 @@ func _refresh_rank(b: Balance, s: GameState) -> void:
 	var rank := Company.rank(b, s)
 	_heads[0].text = tr("RANK_HEAD_" + id)
 	_heads[0].visible = rank > 0
-	_rank_next.text = tr("RANK_TOP_" + id) if rank == 1 else tr("RANK_NEXT_FIRST" if rank == 2 else "RANK_NEXT") % Fmt.money(ceili(Company.next_gap(b, s)))
+	_rank_next.text = next_text(b, s)
 	_rank_next.add_theme_color_override("font_color", Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_TEXT)
-	var rival := rivals.size() - 1
-	var chapter := Company.chapter_id(b, s)
+	var lines := rank_lines(b, s)
 	for row in rank_rows.size():
 		var l := rank_rows[row]
-		l.visible = rank > 0 and row <= rivals.size()
+		l.visible = row < lines.size()
 		l.get_parent().visible = l.visible
 		if not l.visible:
 			continue
+		l.text = lines[row]["text"]
+		l.add_theme_color_override("font_color", lines[row]["color"])
+		set_logo(rank_logos[row], lines[row]["logo"])
+
+
+## "다음 순위까지 시간당 N원" / 1위면 그 장 1위 글 (v11 U104 순위 팝업도 씀)
+static func next_text(b: Balance, s: GameState) -> String:
+	if Company.rank(b, s) == 1:
+		return TranslationServer.translate("RANK_TOP_" + Company.chapter_id(b, s).to_upper())
+	return TranslationServer.translate("RANK_NEXT_FIRST" if Company.rank(b, s) == 2 else "RANK_NEXT") % Fmt.money(ceili(Company.next_gap(b, s)))
+
+
+## 순위표 줄 [{ text, color, logo }] (위가 1위, 라이벌 수 + 1줄. 순위 0 = 대리점 전이면 빈 것). 사무실 [순위]·v11 U104 운전 화면 순위 팝업이 같이 씀.
+## short = 팝업 (라이벌 줄에서 "트럭 N대"를 뺌)
+static func rank_lines(b: Balance, s: GameState, short := false) -> Array:
+	var rank := Company.rank(b, s)
+	if rank <= 0:
+		return []
+	var rivals := Company.rival_sales(b, s)
+	var trucks := Company.rival_trucks(b, s)
+	var names := Company.rival_names(b, s)
+	var chapter := Company.chapter_id(b, s)
+	var out := []
+	var rival := rivals.size() - 1
+	for row in rivals.size() + 1:
 		if row == rank - 1:
-			l.text = tr("RANK_ROW") % [row + 1, tr("RANK_ME_SOLO" if Company.stage(s) == GameState.SOLO else "RANK_ME"), Fmt.money(int(Company.hourly_sales(b, s)))]
-			l.add_theme_color_override("font_color", Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_STAR)
-			_set_logo(rank_logos[row], s.logo)
-		else:
-			l.text = tr("RANK_RIVAL_ROW") % [row + 1, tr(names[rival]), trucks[rival], Fmt.money(int(rivals[rival]))]
-			var reward := Company.rank_reward(b, s, row + 1)   # U62 이 줄을 넘으면 (= 그 순위에 처음 오르면) 받는 보너스
-			if reward > 0:
-				l.text += " · " + tr("RANK_REWARD") % Fmt.money(reward)
-			l.add_theme_color_override("font_color", Feel.COLOR_TEXT)
-			_set_logo(rank_logos[row], Logos.rival(chapter, rival, s.logo))
-			rival -= 1
+			out.append({ "text": TranslationServer.translate("RANK_ROW") % [row + 1, TranslationServer.translate("RANK_ME_SOLO" if Company.stage(s) == GameState.SOLO else "RANK_ME"),
+					Fmt.money(int(Company.hourly_sales(b, s)))], "color": Feel.COLOR_RANK_FIRST if rank == 1 else Feel.COLOR_STAR, "logo": s.logo })
+			continue
+		var name := TranslationServer.translate(names[rival])
+		var text := TranslationServer.translate("RANK_ROW") % [row + 1, name, Fmt.money(int(rivals[rival]))] if short \
+				else TranslationServer.translate("RANK_RIVAL_ROW") % [row + 1, name, trucks[rival], Fmt.money(int(rivals[rival]))]
+		var reward := Company.rank_reward(b, s, row + 1)   # U62 이 줄을 넘으면 (= 그 순위에 처음 오르면) 받는 보너스
+		if reward > 0:
+			text += " · " + TranslationServer.translate("RANK_REWARD") % Fmt.money(reward)
+		out.append({ "text": text, "color": Feel.COLOR_TEXT, "logo": Logos.rival(chapter, rival, s.logo) })
+		rival -= 1
+	return out
 
 
 ## v11 U55 순위 줄 로고 칸에 로고 n (그림이 없으면 빈 칸). 같은 그림이면 그대로
-func _set_logo(icon: TextureRect, n: int) -> void:
+static func set_logo(icon: TextureRect, n: int) -> void:
 	var p := Logos.path(n)
 	var t: Texture2D = load(p) as Texture2D if p != "" and ResourceLoader.exists(p) else null
 	if icon.texture != t:
