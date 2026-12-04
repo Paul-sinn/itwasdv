@@ -86,7 +86,7 @@ func _run() -> void:
 		var e = m.panel.engine
 		var shown: Array = _texts(e._engine_box)
 		var c: Dictionary = Enhance.chances_for(b, s, 0)
-		var allowed := [e._title.text, e._title_next.text, e._speed.text, e._speed_next.text, e._spares.text, e._chances.text, e._danger.text, e._wait.text, e._cost.text, e._repair_note.text, e.repair_button.text, e.tier_label.text, "?", e._enhance_button.text, e.premium_button.text, e.to_car_button.text]
+		var allowed := [e._title.text, e._title_next.text, e._speed.text, e._speed_next.text, e._spares.text, e._chances.text, e._danger.text, e._wait.text, e._cost.text, e._repair_note.text, e.repair_button.text, e.tier_label.text, "?", e._enhance_button.text, e.premium_button.text, e.to_car_button.text, e.bulk_button.text]   # v11 U107 ⑤ [+N까지 한 번에]
 		var extra: Array = shown.filter(func(x): return not allowed.has(x))
 		var pv := Enhance.preview(s, b, 0)
 		var speed_ok: bool = e._speed.text == tr("GARAGE_SPEED_FROM") % Road.mult_text(pv["mult_now"]) and e._speed_next.text == tr("DRIVE_SPEED") % Road.mult_text(pv["mult_next"]) 				and e._speed_next.is_visible_in_tree() and e._speed_row.get_index() == e._title_row.get_index() + 1   # U84 덧 단계 줄 바로 아래

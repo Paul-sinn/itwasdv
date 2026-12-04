@@ -76,7 +76,7 @@ func _run() -> void:
 	await _office()
 	_report("① 사무실 [트럭]: 노선 스위치 없음 (화면 코드도 안 부름), 잠김 '장거리 의뢰는 엔진 +N부터' / 열리면 '다음 전화를 기다리는 중', 의뢰가 없으면 창 닫기 = 저장만")
 	await _call()
-	_report("② 전화: 알림·아이콘 막대 (ring_left 비율) → 묻는 창 글 (balance 시간·배수)·남은 시간, [거절] → decline·저장, 작은 창 아이콘 → 큰 화면 + 창, 벨이 끝나면 닫힘 + 놓침 알림")
+	_report("② 전화: 알림·아이콘 막대 (ring_left 비율) → 묻는 창 글 (balance 시간·배수)·남은 시간, [거절] → decline·저장, 작은 창 아이콘 → 큰 화면 + 창, 벨 흔들림이 끝나도 의뢰는 남음 (C61)")
 	await _accept()
 	_report("③ [받기] → accept·저장, 왼쪽 위 '장거리 의뢰 … 남음 · 보너스 +N원' (캔버스 안·안 겹침, 운전 화면에서만), 다음 바퀴 고속도로, 사무실 '진행 중'")
 	await _quit_warn()
@@ -194,8 +194,8 @@ func _call() -> void:
 	_check(o.has("id") and o.has("hours") and o.has("mult") and o.has("est_total") and int(o["est_total"]) > 0 and Feel.SIDE_LONG_JOBS.has(o["id"]), "울리는 의뢰 offer %s" % [o])
 	var text := "%s · 수익 ×%s\n다 채우면 약 %s를 한 번에 받아요\n게임을 끄면 멈춰요. %s 안에 다시 켜면 이어 가요 (넘으면 전부 못 받아요)" % [Fmt.away(float(o.get("hours", 0.0)) * 3600.0), Fmt.num(o.get("mult", 1.0)),
 			Fmt.money(int(o.get("est_total", 0))), Fmt.away(b.long_resume_grace_seconds)]   # v11 U100
-	var note := "%s 안에 받아야 해요" % Fmt.duration(LongJob.ring_left(s, b))
-	_check(a.visible and a.reason == "call" and a._title.text == title and a._text.text == text and a._note.text == note and a._note.visible
+	var note := ""   # v11 U107 ③ (C61) 의뢰는 다음 전화까지 남음 → "N분 안에 받아야 해요" 글 없음
+	_check(a.visible and a.reason == "call" and a._title.text == title and a._text.text == text and a._note.text == note and not a._note.visible
 			and a.yes_button.text == "받기" and a.no_button.text == "거절" and m.canvas_rect.encloses(a.get_global_rect()),
 			"전화 창 %s '%s' / '%s' / '%s' [%s] [%s]\n        (기대 '%s' / '%s' / '%s')" % [a.visible, a._title.text, a._text.text, a._note.text, a.yes_button.text, a.no_button.text, title, text, note])
 	_check(town.side == null or (a._pic.is_visible_in_tree() and a.pic_parts.size() >= 5 and a._pic.size.x > 0.0), "작은 그림 %s 층 %d" % [a._pic.visible, a.pic_parts.size()])
@@ -215,12 +215,12 @@ func _call() -> void:
 	_click(town.rush_button.get_global_rect().get_center())
 	await _frames(4)
 	_check(m.is_full() and a.visible and a.reason == "call", "작은 창 아이콘 → 큰 화면 %s 창 %s" % [m.is_full(), a.visible])
-	# 벨이 끝남 → 창 닫힘 + 놓침 알림
+	# 벨 흔들림이 끝남 → v11 C61·U107 ③: 의뢰는 다음 전화까지 남음 (창·아이콘 그대로, 놓침 알림 없음)
 	log0 = town.notices_shown.size() + town._notice_queue.size()
 	LongJob.tick(s, b, LongJob.ring_left(s, b) + 1.0, m.rng)   # 준비: 벨 시간이 지남 (알림은 state → main이 다음 프레임에)
 	await _frames(2)
 	got = (town.notices_shown + town._notice_queue).slice(log0)
-	_check(not a.visible and not LongJob.ringing(s) and got.has("장거리 의뢰 전화를 놓쳤어요"), "벨 끝: 창 %s 벨 %s 알림 %s" % [a.visible, LongJob.ringing(s), got])
+	_check(a.visible and LongJob.ringing(s) and not got.has("장거리 의뢰 전화를 놓쳤어요"), "벨 끝: 창 %s 벨 %s 알림 %s" % [a.visible, LongJob.ringing(s), got])
 
 
 # ---------------- ③ ----------------
@@ -527,6 +527,16 @@ func _regions() -> void:
 		s.truck(0).lap_route = "long"
 		side.cut()
 		await _frames(3)
+		for k in 3:   # 다듬기 26 준비: 앞 칸들이 남긴 땅이 터널 안·앞이면 (화면이 터널 조각뿐) 그 터널 뒤로 옮겨 봄
+			if not side.pieces_shown.any(func(pc): return pc[0] == "row" and String(pc[2]).contains("tunnel")):
+				break
+			var rw: Array = side._layer("row")
+			var tn: Array = side._tunnel_near(side.travel * rw[1], side._piece_w(rw))
+			if tn.is_empty():
+				break
+			side.travel = (tn[0] + tn[1] + 1) * side._piece_w(rw) / rw[1]
+			side.cut()
+			await _frames(3)
 		var rows: Array = side.pieces_shown.filter(func(pc): return pc[0] == "row").map(func(pc): return String(pc[2]))
 		var mine: Array = rows.filter(func(n): return n.begins_with(head + "_"))
 		_check(side.route_now == key and not mine.is_empty() and side.tint_of(mine[0]) == want_tint,

@@ -1873,7 +1873,7 @@ func _pin_stop() -> void:
 	var row := _layer("row")
 	var w := _piece_w(row)
 	var x: float = travel * row[1]
-	var tn := _tunnel_near(x, w) if not _in_tunnel else []
+	var tn := _tunnel_near(x, w) if not (_in_tunnel if _tunnel_known else in_tunnel()) else []   # cut·자리 옮김 뒤 첫 프레임은 _in_tunnel이 옛 값 → 지금 자리로 (안 정하면 다음 프레임에 "지난 자리"로 읽어 안 멈춤)
 	if tn.is_empty():
 		return
 	var e := Feel.SIDE_TUNNEL_STOP_EASE

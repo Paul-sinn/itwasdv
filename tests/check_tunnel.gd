@@ -107,6 +107,7 @@ func _jump(travel: float) -> void:
 	_side()._tc_out = -1
 	_side()._tc_skip = false
 	_side()._hold_debt = 0.0
+	_side()._stop_k0 = -1   # 다듬기 26 카메라가 멈출 자리도 다시 (cut과 같음)
 
 
 ## 노선 r 한 구간으로 (같은 프레임 안에서만: main이 다음 프레임에 지금 노선으로 되돌림)

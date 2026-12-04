@@ -151,6 +151,7 @@ func _grade_up() -> void:
 	Walk.click(self, st.part_buttons["cargo_box"].get_global_rect().get_center())
 	await _frames(3)
 	var money0: int = m.state.money
+	var rolls0: int = m.state.setting_rolls
 	var n0: int = st.gradeups_shown.size()
 	Walk.click(self, st.roll_button.get_global_rect().get_center())
 	var during := []   # 연출 중 [새 박스 등급 글, 보이는 줄 수, 위 층 연출]
@@ -176,8 +177,8 @@ func _grade_up() -> void:
 	_check(not row.is_empty() and row[0] == 1 and row[1] == 2 and row[2] and first.size() == 3 and first[0] == st.grade_name(1) and first[1] == 0
 			and kinds.has("burst") and kinds.has("cut") and during.all(func(d): return d[1] == 0) and total > 0.0 and total <= 2.0
 			and st.skips == 0 and st.flips_shown.size() == 3 and st.result_text() == tr("SETTING_RESULT_PITY") % [st.grade_name(1), st.grade_name(2)]
-			and money0 - m.state.money == Setting.roll_cost(b, 1, m.state),
-			"등급업 %s 처음 %s 연출 %s 합 %.2f 건너뜀 %d 줄 %d 글 '%s' 돈 %d" % [row, first, kinds.keys(), total, st.skips, st.flips_shown.size(), st.result_text(), money0 - m.state.money])
+			and m.state.setting_rolls - rolls0 == 1 and money0 - m.state.money <= Setting.roll_cost(b, 1, m.state),   # 다듬기 26: 돈 차이는 연출 동안 배달 돈이 섞임 (C62 뒤 새 판 첫 바퀴부터 배달) → 돌린 수 1번 + 돈은 한 번 값 이하
+			"등급업 %s 처음 %s 연출 %s 합 %.2f 건너뜀 %d 줄 %d 글 '%s' 돌림 %d번 돈 %d" % [row, first, kinds.keys(), total, st.skips, st.flips_shown.size(), st.result_text(), m.state.setting_rolls - rolls0, money0 - m.state.money])
 	await _pick_old()
 
 

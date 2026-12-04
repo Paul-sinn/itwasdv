@@ -198,9 +198,11 @@ func _laps(name: String, mode: String, dock_rows: Array, tossed: Array) -> void:
 		var c := 0.0
 		while c < lap_s - 0.01:
 			c = minf(c + STEP, lap_s - 0.01)
+			var dc: float = c - tk.lap_clock
 			tk.lap_clock = c
 			var t0: int = side.tossed_to.size()
 			await _frames(1)
+			side._process(dc)   # 다듬기 26: 옆 화면에도 그만큼 시간 (게임 시간 0이면 선 동안 흐르기 보충이 없어, 흐름 상한을 지키는 넓은 화면이 바퀴마다 뒤처짐. 1배속 진짜 진행에선 딱 맞음)
 			for to: Vector2 in side.tossed_to.slice(t0):
 				tossed[0] += 1
 				if not side.doors_shown.any(func(d): return d.distance_to(to) < 1.0):

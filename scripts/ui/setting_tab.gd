@@ -241,7 +241,7 @@ func set_ui_scale(s: float) -> void:
 	gst.set_content_margin_all(Feel.GEAR_PANEL_PAD * s)
 	gst.set_border_width_all(_px(Feel.PANEL_BORDER))
 	gst.set_corner_radius_all(_px(Feel.PANEL_RADIUS))
-	gear_icon.custom_minimum_size = Vector2.ONE * roundf(Feel.GEAR_ICON_SIZE * s)
+	gear_icon.custom_minimum_size = Vector2.ONE * roundf(Feel.PANEL_TEXT_SIZE * s)   # 글자 높이만큼
 	for box: PanelContainer in [old_box, new_box]:
 		var st: StyleBoxFlat = box.get_theme_stylebox("panel")
 		st.set_content_margin_all(Feel.SETTING_BOX_PAD * s)
@@ -943,22 +943,22 @@ func _build_gear() -> void:
 	gear_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gear_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(gear_icon)
-	gear_title = _label(top, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
+	gear_title = _label(top, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)   # 사용자: 다른 칸 본문 글씨 크기에 맞춤
 	gear_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wanted_button = _button(top, "", Feel.PANEL_SMALL_SIZE)
+	wanted_button = _button(top, "", Feel.PANEL_TEXT_SIZE)
 	wanted_button.pressed.connect(func(): wanted_pressed.emit(selected))
 	var mid := HBoxContainer.new()
 	col.add_child(mid)
-	gear_bag = _label(mid, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	gear_bag = _label(mid, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
 	gear_bag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fuse_button = _button(mid, "", Feel.PANEL_TEXT_SIZE)
 	fuse_button.pressed.connect(func(): fuse_pressed.emit(selected, fuse_grade))
 	var low := HBoxContainer.new()
 	col.add_child(low)
-	fuse_all_button = _button(low, "", Feel.PANEL_SMALL_SIZE)
+	fuse_all_button = _button(low, "", Feel.PANEL_TEXT_SIZE)
 	fuse_all_button.pressed.connect(func(): fuse_all_pressed.emit())
 	gear_auto_button = CheckButton.new()
-	_font_sizes[gear_auto_button] = Feel.PANEL_SMALL_SIZE
+	_font_sizes[gear_auto_button] = Feel.PANEL_TEXT_SIZE
 	gear_auto_button.focus_mode = Control.FOCUS_NONE
 	gear_auto_button.add_theme_color_override("font_pressed_color", Feel.COLOR_SETTING_AUTO)
 	gear_auto_button.add_theme_color_override("font_hover_pressed_color", Feel.COLOR_SETTING_AUTO)
