@@ -137,7 +137,7 @@ func _switch() -> void:
 	var off_ok: bool = Visitor.today(m.state) == "insurer" and e.repair_button.is_visible_in_tree() and not e.repair_button.button_pressed and not Enhance.repair_on(m.state) \
 			and e.repair_button.text == "터지면 보험사 수리" and e._repair_note.text == want and fix > 0 and fix == Economy.repair_cost(b, STAR) \
 			and e._repair_note.get_theme_color("font_color") == Feel.COLOR_DIM
-	var row: Rect2 = e._enhance_row.get_global_rect()
+	var row: Rect2 = e._enhance_button.get_global_rect()   # v11 U111 [강화]는 혼자 한 줄 (아랫줄 [+17까지]·[고급 스페어]는 뜰 때만)
 	var sw: Rect2 = e.repair_button.get_global_rect()
 	var note: Rect2 = e._repair_note.get_global_rect()
 	var place_ok: bool = sw.position.y >= row.end.y - 0.5 and note.position.y >= sw.end.y - 0.5 and m.panel.get_global_rect().encloses(sw) \
@@ -155,7 +155,7 @@ func _switch() -> void:
 	print("    스위치 '%s' %s, 줄 '%s' / 켬 '%s' / +17 '%s', 수리비 %s = min(%s × %s, 평균 %s × %s)" % [e.repair_button.text, sw, want, on_text, e._repair_note.text,
 			Fmt.money(fix), Fmt.money(b.cost[STAR]), b.repair_mult, Fmt.money(avg), b.repair_cap_share])
 	_check(none_ok and off_ok and place_ok and on_ok and off_again and safe_ok,
-			"다른 날 없음 %s, 꺼짐 %s, 자리 %s (강화 줄 %s 스위치 %s 줄 %s), 켬 %s, 다시 끔 %s, +17 %s" % [none_ok, off_ok, place_ok, row, sw, note, on_ok, off_again, safe_ok])
+			"다른 날 없음 %s, 꺼짐 %s, 자리 %s ([강화] %s 스위치 %s 줄 %s), 켬 %s, 다시 끔 %s, +17 %s" % [none_ok, off_ok, place_ok, row, sw, note, on_ok, off_again, safe_ok])
 
 
 func _short() -> void:

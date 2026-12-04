@@ -11,6 +11,10 @@
 ##   스페어 값을 미리 떼어 두는 계산은 없음 (이유 줄은 Enhance.block_reason 그대로)
 ## 확률·비용·수리비는 Enhance·Economy 값을 그대로. 버튼은 신호만 → shop.gd → main.gd → scripts/core
 ## 강화 결과 한마디는 가게 대화창(shop.gd show_result)에 뜬다
+## v11 U111 A18c 판 그림 (PanelSkin, 지금 장 묶음, shop.gd가 set_skin): 줄마다 조각을 9칸 늘림 판으로 씌움. 차례 =
+##   정보판 [엔진 +N → +N+1 · 가진 돈 / 속도 ×a → ×b · 스페어 · ?] → 게이지 → 다음 구간 줄 → 성공·유지·퍼짐 같은 크기 3칸 → "성공하면 시간당 +$N"
+##   → [강화] (안에 비용, 못 누르면 회색 그림) → [+17까지 한 번에]·[고급 스페어 쓰기]·[상점으로] → 못 누르는 이유 → 보험사 스위치 줄 → 수리비 줄.
+##   판 줄 "성공 확률 N%"·"퍼질 확률 N%"·"비용 $N"은 3칸·버튼으로 옮겨 숨김 (글은 그대로 채움). 그림이 없으면 같은 차례로 평평하게
 extends VBoxContainer
 
 const Balance = preload("res://scripts/core/balance.gd")
@@ -27,6 +31,8 @@ const Tier = preload("res://scripts/core/tier.gd")
 const Power = preload("res://scripts/ui/power.gd")
 const Road = preload("res://scripts/ui/road.gd")
 const Town = preload("res://scripts/ui/town.gd")
+const PanelSkin = preload("res://scripts/ui/panel_skin.gd")
+const CELL_KEYS := ["success", "keep", "destroy"]   ## v11 U111 확률 3칸 (Feel.COLOR_PROB, prob_<키>.png). 유지 = Enhance.chances_for "fail"
 
 signal enhance_pressed
 signal spare_pressed
@@ -81,6 +87,17 @@ var help_button: Button          ## v11 U82 [?] (판에서 뺀 숫자 = detail_l
 var _title_next: Label           ## U82 제목 옆 "→ +N+1" (최고 단계면 숨김)
 var _more: VBoxContainer         ## U82 판에서 뺀 줄들을 담는 숨긴 칸 (각 줄 visible = 그 줄이 지금 뜻이 있나 → [?] 창에 그 줄)
 var _chances_all: Label          ## U82 "성공 18% · 실패(유지) 80% · 퍼짐 2%" ([?] 창, 판은 _chances = 성공 확률만)
+var _money: Label                ## v11 U111 정보판 오른쪽 위 가진 돈 (그림 판일 때. 평평하면 가게 머리 줄에)
+var _probs: HBoxContainer        ## U111 성공·유지·퍼짐 3칸 (같은 크기)
+var cells: Array[PanelContainer] = []   ## U111 확률 칸 (CELL_KEYS 차례)
+var cell_names: Array[Label] = []
+var cell_pcts: Array[Label] = []
+var gain_label: Label            ## U111 "성공하면 시간당 +$N" (Trip.hourly_net_at 다음 단계 − 지금, U45 값 그대로)
+var cost_in: Label               ## U111 [강화] 버튼 안 아래 비용
+var region := ""                 ## U111 판 그림 묶음 ("" = 그림 없음)
+var _k := 1                      ## U111 캔버스 배수 (조각 크기)
+var _skins := {}                 ## U111 PanelContainer → 조각 이름
+var _empty := StyleBoxEmpty.new()
 
 
 ## v11 U12 엔진 힘 막대: 칸 = +0~+최고 단계, 지금 단계까지 채움, 다음 칸 깜빡임 (움직임 줄이기면 켜 둔 채),
@@ -91,6 +108,9 @@ class PowerBar extends Control:
 	var ticks: Array[int] = []    ## 굵은 눈금이 앞에 오는 칸 k (power_gain[k] != power_gain[k − 1])
 	var k := 1.0                  ## 판 배수
 	var next_lit := false         ## 이번에 그린 다음 칸이 켜졌나 (확인용)
+	var region := ""              ## v11 U111 그림 게이지 묶음 ("" = 도형 칸)
+	var art_k := 1                ## U111 캔버스 배수
+	var lit := 0                  ## U111 그림 게이지에서 켠 칸 수 (확인용) = 단계 / 최고 단계 × 그림 칸 수 반올림
 
 	## 진짜 초 seconds에 다음 칸이 켜졌나
 	static func lit_at(seconds: float) -> bool:
@@ -98,6 +118,10 @@ class PowerBar extends Control:
 
 	func _draw() -> void:
 		if cells <= 0:
+			return
+		var empty := PanelSkin.tex(region, "gauge_empty", art_k) if region != "" else null
+		if empty != null:
+			_draw_art(empty)
 			return
 		var gap := maxf(1.0, roundf(k))
 		var over := roundf(Feel.ENGINE_BAR_TICK_OVER * k)
@@ -110,54 +134,103 @@ class PowerBar extends Control:
 		for i in ticks:
 			draw_rect(Rect2(i * (w + gap) - (gap + t) / 2.0, 0.0, t, size.y), Feel.COLOR_ENGINE_BAR_TICK)
 
+	## v11 U111 A18c 게이지: 빈 칸 그림 위에 찬 칸 그림을 칸 (manifest cells_local) 단위로 왼쪽부터. 판이 좁으면 줄여 그림
+	func _draw_art(empty: Texture2D) -> void:
+		var full := PanelSkin.tex(region, "gauge_full", art_k)
+		var at := PanelSkin.cells(region)
+		var f := minf(1.0, size.x / empty.get_width())
+		var top: float = PanelSkin.expand(region, "gauge_empty")[0] * art_k
+		var r := Rect2(Vector2(floorf((size.x - empty.get_width() * f) / 2.0), -top * f), empty.get_size() * f)
+		draw_texture_rect(empty, r, false)
+		lit = roundi(float(star) / cells * at.size())
+		next_lit = star < cells and lit_at(Time.get_ticks_msec() / 1000.0)
+		for i in at.size():
+			if full == null or i > lit or (i == lit and not next_lit):
+				continue
+			var x0: float = at[i][0] * art_k
+			var w: float = (at[i][1] - at[i][0] + 1) * art_k
+			draw_texture_rect_region(full, Rect2(r.position + Vector2(x0 * f, 0.0), Vector2(w, full.get_height()) * f),
+					Rect2(x0, 0.0, w, full.get_height()), Color(1, 1, 1, 0.55) if i == lit else Color.WHITE)
+
 
 func _ready() -> void:
 	var e := VBoxContainer.new()
 	_engine_box = e
 	add_child(e)
+	var lines := VBoxContainer.new()   # v11 U111 정보판: [엔진 +N → +N+1 · 돈] / [속도 ×a → ×b · 스페어 · ?]
+	lines.add_theme_constant_override("separation", 0)
+	_skin_box(e, "info").add_child(lines)
 	_title_row = HBoxContainer.new()
-	e.add_child(_title_row)
+	lines.add_child(_title_row)
 	_title = _label(_title_row, Feel.PANEL_TITLE_SIZE, Feel.COLOR_STAR)
 	_title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 글자 폭만큼만 (커질 때 기준점이 글자에 맞게)
 	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_spares = _label(_title_row, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
-	_spares.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_spares.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_spares.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_spares.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_title_next = _label(_title_row, Feel.PANEL_TITLE_SIZE, Feel.COLOR_SETTING_GAIN_BETTER)   # v11 U82 지금 단계 → 다음 단계
 	_title_next.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_title_row.move_child(_title_next, 1)
-	help_button = _button(_title_row, "?")   # v11 U82
-	help_button.pressed.connect(func(): help_pressed.emit())
+	_money = _label(_title_row, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	_money.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var second := HBoxContainer.new()
+	lines.add_child(second)
 	_speed_row = HFlowContainer.new()   # v11 U84 덧 판에 남김 (단계 줄 바로 아래, U82에서 [?]로 뺐다가 되돌림)
-	e.add_child(_speed_row)
+	_speed_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	second.add_child(_speed_row)
 	_speed = _label(_speed_row, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
 	_speed_next = _label(_speed_row, Feel.PANEL_TITLE_SIZE, Feel.COLOR_SETTING_GAIN_BETTER)
-	for l: Label in [_speed, _speed_next]:
+	_spares = _label(second, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
+	for l: Label in [_speed, _speed_next, _spares, _money]:
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	for l: Label in [_spares, _money]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	help_button = _button(second, "?")   # v11 U82
+	help_button.pressed.connect(func(): help_pressed.emit())
 	_bar = PowerBar.new()
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	e.add_child(_bar)
+	tier_label = _label(_skin_box(e, "caption"), Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)   # v11 U67 다음 구간 (U111 게이지 바로 아래)
+	tier_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_probs = HBoxContainer.new()   # v11 U111 성공·유지·퍼짐 같은 크기 3칸
+	e.add_child(_probs)
+	for key: String in CELL_KEYS:
+		var cell := _skin_box(_probs, "prob_" + key)
+		cell.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL   # 셋 다 같은 비율 → 같은 폭
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		cell.add_child(v)
+		var name := _label(v, Feel.PANEL_SMALL_SIZE, Feel.COLOR_PROB[key])
+		var pct := _label(v, Feel.PANEL_PROB_SIZE, Feel.COLOR_PROB[key])
+		for l: Label in [name, pct]:
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		cells.append(cell.get_parent())
+		cell_names.append(name)
+		cell_pcts.append(pct)
+	gain_label = _label(_skin_box(e, "gain"), Feel.PANEL_TEXT_SIZE, Feel.COLOR_PANEL_GAIN)
+	gain_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_master_line = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_MASTER)
 	_income = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
-	_chances = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
-	_danger = _label(e, Feel.PANEL_DANGER_SIZE, Feel.COLOR_DANGER)
+	_chances = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)   # U111 판에선 숨김 (3칸이 대신)
+	_danger = _label(e, Feel.PANEL_DANGER_SIZE, Feel.COLOR_DANGER)   # U111 판에선 숨김 (퍼짐 칸이 대신)
 	_danger_note = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
-	_cost_row = HBoxContainer.new()
+	_cost_row = HBoxContainer.new()   # U111 판에선 숨김 (비용은 [강화] 버튼 안 cost_in)
 	e.add_child(_cost_row)
 	_cost = _label(_cost_row, Feel.PANEL_TEXT_SIZE, Feel.COLOR_TEXT)
 	_cost.autowrap_mode = TextServer.AUTOWRAP_OFF   # 짧은 줄 (옆 원래 값이 남은 폭에서 줄바꿈)
 	_cost_was = _label(_cost_row, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_cost_was.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cost_was.size_flags_vertical = Control.SIZE_SHRINK_END   # 큰 비용 글 아랫줄에 맞춤
-	_wait = _label(e, Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
+	for c: Control in [_chances, _danger, _cost_row]:
+		c.visible = false
 
-	# [강화] [고급 스페어 쓰기] [상점으로] 한 줄 (영어 등 길면 다음 줄로). [상점으로]는 스페어가 없어 막혔을 때만
+	# v11 U111 [강화] 한 줄 (버튼 안 아래에 비용), 그 아래 [+17까지 한 번에] [고급 스페어 쓰기] [상점으로] (판 폭을 넘으면 다음 줄로)
+	_enhance_button = _button(e, "")
+	_enhance_button.pressed.connect(func(): enhance_pressed.emit())
+	cost_in = _label(_enhance_button, Feel.PANEL_TEXT_SIZE, Feel.COLOR_PANEL_BUTTON_COST)
+	cost_in.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cost_in.autowrap_mode = TextServer.AUTOWRAP_OFF
+	cost_in.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_enhance_row = HFlowContainer.new()
 	e.add_child(_enhance_row)
-	_enhance_button = _button(_enhance_row, "")
-	_enhance_button.pressed.connect(func(): enhance_pressed.emit())
 	bulk_button = _button(_enhance_row, "")   # U107
 	bulk_button.pressed.connect(func(): bulk_pressed.emit())
 	premium_button = _button(_enhance_row, "")
@@ -167,16 +240,17 @@ func _ready() -> void:
 	premium_button.toggled.connect(func(on: bool): premium_toggled.emit(on))
 	to_car_button = _button(_enhance_row, "")
 	to_car_button.pressed.connect(func(): to_store_pressed.emit())
-	for btn in [_enhance_button, bulk_button, premium_button, to_car_button]:
+	for btn in [bulk_button, premium_button, to_car_button]:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	repair_button = CheckButton.new()   # v11 U97 [강화] 바로 아래 (스위치 그림은 set_ui_scale이 판 배수로 그림)
+	_wait = _label(_skin_box(e, "small"), Feel.PANEL_TEXT_SIZE, Feel.COLOR_DIM)
+	repair_button = CheckButton.new()   # v11 U97 [강화] 아래 (스위치 그림은 set_ui_scale이 판 배수로 그림)
 	_font_sizes[repair_button] = Feel.PANEL_TEXT_SIZE
 	repair_button.focus_mode = Control.FOCUS_NONE
 	repair_button.add_theme_color_override("font_pressed_color", Feel.COLOR_INSURED)
 	repair_button.add_theme_color_override("font_hover_pressed_color", Feel.COLOR_INSURED)
 	repair_button.toggled.connect(func(on: bool): repair_toggled.emit(on))
-	e.add_child(repair_button)
-	_repair_note = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	_skin_box(e, "switch_row").add_child(repair_button)
+	_repair_note = _label(_skin_box(e, "small"), Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_more = VBoxContainer.new()   # v11 U82 판에서 뺀 줄들 (숨김. [?] 창이 읽음): 명장·시간당·실패/퍼짐 세부·퍼짐 뒤·원래 값 (U99 5줄 이하)
 	_more.visible = false
 	e.add_child(_more)
@@ -184,7 +258,6 @@ func _ready() -> void:
 	for c: Control in [_master_line, _income, _danger_note, _cost_was]:
 		c.reparent(_more)
 	_more.move_child(_chances_all, _more.get_child_count() - 1)
-	tier_label = _label(e, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)   # v11 U67 다음 구간 (맨 아래: [강화] 위에 두면 960×540에서 +18 퍼짐 줄과 함께 [강화]가 판 아래 끝으로 밀려 안 눌림, [강화]와 "누른 횟수" 사이면 U44 안내 말풍선이 위로 올라가 비용 줄을 가림)
 
 	_car_box = VBoxContainer.new()
 	add_child(_car_box)
@@ -206,6 +279,8 @@ func retranslate() -> void:
 	premium_button.text = tr("GARAGE_USE_PREMIUM")
 	repair_button.text = tr("GARAGE_REPAIR_SWITCH")
 	to_car_button.text = tr("GARAGE_TO_CAR")
+	for i in CELL_KEYS.size():
+		cell_names[i].text = tr("GARAGE_CELL_" + CELL_KEYS[i].to_upper())
 
 
 func set_ui_scale(s: float) -> void:
@@ -228,7 +303,58 @@ func set_ui_scale(s: float) -> void:
 		var key := "checked" if on else "unchecked"
 		repair_button.add_theme_icon_override(key, tex)
 		repair_button.add_theme_icon_override(key + "_disabled", tex)
-	_bar.custom_minimum_size.y = roundf((Feel.ENGINE_BAR_HEIGHT + Feel.ENGINE_BAR_TICK_OVER * 2.0) * s)
+	_apply_skin()
+
+
+## v11 U111 판 그림 묶음 (PanelSkin.region, "" = 그림 없음)·캔버스 배수 (shop.gd가 지금 장·layout에 맞춰)
+func set_skin(region_id: String, k: int) -> void:
+	if region_id == region and k == _k:
+		return
+	region = region_id
+	_k = k
+	_apply_skin()
+
+
+## U111 줄마다 조각 판 (그림이 없으면 빈 판 = 평평한 모양), 게이지, [강화] 버튼 그림 (평소·눌림·못 누름) + 안 아래 비용 자리
+func _apply_skin() -> void:
+	if _engine_box == null:
+		return
+	for b: PanelContainer in _skins:
+		var sb := PanelSkin.box(region, _skins[b], _k) if region != "" else null
+		b.add_theme_stylebox_override("panel", sb if sb != null else _empty)
+	_fit_rows()
+	_bar.region = region
+	_bar.art_k = _k
+	if region != "":
+		_engine_box.add_theme_constant_override("separation", Feel.PANEL_ROW_GAP * _k)
+		_probs.add_theme_constant_override("separation", Feel.PANEL_CELL_GAP * _k)
+		for c: Label in cell_names:
+			c.get_parent().add_theme_constant_override("separation", -Feel.PANEL_CELL_TIGHT * _k)
+		for st: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:   # 스위치 줄 그림이 바탕. 단추 위아래 여백이 줄 밖 [강화]까지 닿지 않게
+			repair_button.add_theme_stylebox_override(st, _empty)
+	else:
+		_engine_box.remove_theme_constant_override("separation")
+		_probs.remove_theme_constant_override("separation")
+		for c: Label in cell_names:
+			c.get_parent().add_theme_constant_override("separation", 0)
+		for st: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			repair_button.remove_theme_stylebox_override(st)
+	var gauge := PanelSkin.tex(region, "gauge_empty", _k) if region != "" else null
+	var over: Array = PanelSkin.expand(region, "gauge_empty")   # 게이지 그림도 자리보다 위아래로 넘쳐 그림
+	_bar.custom_minimum_size.y = gauge.get_height() - (over[0] + over[1]) * _k if gauge != null else roundf((Feel.ENGINE_BAR_HEIGHT + Feel.ENGINE_BAR_TICK_OVER * 2.0) * _scale)
+	var cost_h := cost_in.get_combined_minimum_size().y
+	var pad := 0.0
+	for st: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		_enhance_button.remove_theme_stylebox_override(st)
+		var piece: String = { "normal": "button_normal", "hover": "button_normal", "disabled": "button_disabled" }.get(st, "button_pressed")
+		var art := PanelSkin.box(region, piece, _k) if region != "" else null
+		var sb: StyleBox = (art if art != null else _enhance_button.get_theme_stylebox(st)).duplicate()
+		pad = sb.get_content_margin(SIDE_BOTTOM)
+		sb.set_content_margin(SIDE_BOTTOM, pad + cost_h)   # 버튼 글 "강화"는 위로, 비용은 그 아래 (cost_in)
+		_enhance_button.add_theme_stylebox_override(st, sb)
+	_enhance_button.add_theme_stylebox_override("focus", _empty)
+	cost_in.offset_top = -pad - cost_h
+	cost_in.offset_bottom = -pad
 
 
 func show_page(p: Page) -> void:
@@ -279,6 +405,8 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	if _master_line.visible:
 		_master_line.text = tr("GARAGE_MASTER_VISIT") + " " + Fmt.master_lines(b.master_bonuses, master, true)
 	_show_spares(b, s, truck, at_max)
+	_money.text = Fmt.money(s.money)   # v11 U111 그림 판이면 정보판에 (가게 머리 줄은 숨김)
+	_money.visible = region != ""
 	var pv := Enhance.preview(s, b, truck)   # U12: 배수·수익은 계산 쪽 값 그대로
 	_speed.text = tr("GARAGE_SPEED" if at_max else "GARAGE_SPEED_FROM") % Road.mult_text(pv["mult_now"])   # 운전 화면 배수 글자와 같은 숫자
 	_speed_next.text = tr("DRIVE_SPEED") % Road.mult_text(pv["mult_next"])
@@ -300,14 +428,18 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	_tier_line(b, t)   # v11 U67
 	if at_max:
 		_income.text = tr("GARAGE_HOURLY") % Fmt.money(now)
-		_set_visible([_income], [_chances, _danger, _danger_note, _cost_row, _wait, _enhance_row, _enhance_button, bulk_button, to_car_button, repair_button, _repair_note])
+		_set_visible([_income], [_chances, _danger, _danger_note, _cost_row, _wait, _enhance_row, _enhance_button, bulk_button, to_car_button, repair_button, _repair_note,
+				_probs, gain_label])
 	else:
 		var c := Enhance.chances_for(b, s, truck)
 		var cost := Economy.enhance_cost(b, t.star, s)
 		var block := Enhance.block_reason(s, b, truck)
 		var nxt := roundi(Trip.hourly_net_at(b, s, truck, t.star + 1))
 		_income.text = tr("GARAGE_HOURLY_NEXT") % [Fmt.money(now), Fmt.money(nxt)]   # v11 U49 예전 글로 (값은 U45 그대로)
-		_chances.text = tr("GARAGE_SUCCESS") % Fmt.percent(c["success"])   # v11 U82 판은 성공 확률만 (실패·퍼짐 세부는 [?])
+		_chances.text = tr("GARAGE_SUCCESS") % Fmt.percent(c["success"])   # v11 U82 (U111 판에선 숨김: 3칸이 대신)
+		for k in CELL_KEYS.size():   # v11 U111 성공·유지·퍼짐 (Enhance.chances_for 그대로)
+			cell_pcts[k].text = Fmt.percent(c[["success", "fail", "destroy"][k]])
+		gain_label.text = tr("GARAGE_GAIN") % Fmt.money(maxi(0, nxt - now))   # U111 성공하면 늘어나는 시간당 (위 _income 두 값의 차)
 		_chances_all.text = tr("GARAGE_CHANCES") % [Fmt.percent(c["success"]), Fmt.percent(c["fail"]), Fmt.percent(c["destroy"])]
 		danger = c["destroy"] > 0.0
 		_danger.text = tr("GARAGE_DANGER") % Fmt.percent(c["destroy"])
@@ -315,6 +447,7 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 		_danger_note.text = tr("GARAGE_DANGER_NOTE_PREMIUM") % [s.premium_spares, drop] if s.use_premium and s.premium_spares > 0 \
 				else tr("GARAGE_DANGER_NOTE") % drop   # 글만 [고급 스페어 쓰기] 켬 + 남음으로 고름
 		_cost.text = tr("GARAGE_COST") % Fmt.money(cost)
+		cost_in.text = Fmt.money(cost)   # U111 [강화] 버튼 안
 		match block:
 			Enhance.Block.NO_SPARE:
 				_wait.text = tr("GARAGE_NEED_SPARE")
@@ -326,8 +459,7 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 		_cost_was.visible = master.has("cost_cut")   # U54·U56 명장 날: 옆에 작게 원래 값
 		if _cost_was.visible:
 			_cost_was.text = tr("GARAGE_COST_WAS") % [Fmt.money(Economy.base_enhance_cost(b, t.star)), Fmt.percent(b.master_bonuses.get("cost_cut", 0.0))]
-		_set_visible([_income, _chances, _cost_row, _enhance_row, _enhance_button], [])
-		_danger.visible = danger
+		_set_visible([_income, _probs, gain_label, _enhance_row, _enhance_button], [_chances, _danger, _cost_row])   # U111 확률 줄·퍼짐 줄·비용 줄은 3칸·버튼으로
 		_danger_note.visible = danger
 		_wait.visible = block != Enhance.Block.NONE
 		to_car_button.visible = block == Enhance.Block.NO_SPARE
@@ -336,13 +468,9 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 		_repair_note.visible = insurer
 		if insurer:
 			_repair_line(b, s, truck)
-	# v11 U82 경고는 판에 한 줄: 스페어 필요 > 퍼짐 위험 > 돈 모자람 (나머지 숫자는 _more → [?] 창)
-	_chances_all.visible = not at_max
-	if not at_max:
-		var no_spare := Enhance.block_reason(s, b, truck) == Enhance.Block.NO_SPARE
-		_danger.visible = _danger.visible and not no_spare
-		_wait.visible = _wait.visible and (no_spare or not _danger.visible)
+	_chances_all.visible = not at_max   # v11 U82 나머지 숫자는 _more → [?] 창. U111 못 누르는 이유 줄은 늘 (퍼짐 줄이 3칸으로 옮겨 감)
 	premium_button.visible = s.premium_spares > 0   # 부품상 선물을 받은 뒤에만
+	_enhance_row.visible = _enhance_row.visible and (bulk_button.visible or premium_button.visible or to_car_button.visible)   # U111 빈 줄도 줄 틈을 먹음
 
 	# [상점]: 스페어 엔진
 	var price := Economy.spare_price(b)
@@ -353,6 +481,11 @@ func refresh(b: Balance, s: GameState, truck: int, locked: bool) -> void:
 	_car_wait.visible = _spare_button.disabled
 	if _car_wait.visible:
 		_car_wait.text = tr("CAR_SHORT") % [Fmt.money(price - s.money), Fmt.wait_text(Economy.seconds_to_afford(price, s.money, mine))]
+	for box: PanelContainer in _skins:   # v11 U111 줄 하나를 감싼 조각 판은 그 줄이 숨으면 같이 숨음
+		var inner: Control = box.get_child(0).get_child(0)
+		if not inner is Container:
+			box.visible = inner.visible
+	_fit_rows()
 
 
 ## v11 U82 [?] 창 줄들 = 숨긴 칸(_more)에서 지금 뜻이 있는 줄 (지난 refresh 값, 계산은 refresh가 계산 함수로)
@@ -425,6 +558,40 @@ static func first_spare_star(b: Balance) -> int:
 		if Enhance.needs_spare(b, star):
 			return star
 	return b.max_star
+
+
+## v11 U111 조각 판 (PanelContainer, 그림은 _apply_skin이) 안의 칸 (돌려줌). 안 칸에 넣은 것은 칸 가운데 기준으로 넘칠 수 있음 →
+## 그림 판이면 줄 높이 = 조각 그림 높이 (A18c 배치 그대로. 글 줄 높이가 그림 칸보다 조금 커도 판이 안 늘어남, _fit_rows)
+func _skin_box(parent: Node, piece: String) -> Control:
+	var box := PanelContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_theme_stylebox_override("panel", _empty)
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_PASS
+	holder.child_entered_tree.connect(func(c: Node) -> void:
+		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		c.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		c.grow_vertical = Control.GROW_DIRECTION_BOTH
+		if c is BoxContainer:
+			c.alignment = BoxContainer.ALIGNMENT_CENTER
+		if c is Label:
+			c.vertical_alignment = VERTICAL_ALIGNMENT_CENTER)
+	box.add_child(holder)
+	_skins[box] = piece
+	parent.add_child(box)
+	return holder
+
+
+## U111 안 칸 높이: 그림 판 = 조각 높이 − 글 여백 (글이 두 줄로 접히면 그만큼 늘림), 평평한 판 = 안에 든 것 높이
+func _fit_rows() -> void:
+	for box: PanelContainer in _skins:
+		var holder: Control = box.get_child(0)
+		var inner: Control = holder.get_child(0)
+		var sb := box.get_theme_stylebox("panel") as StyleBoxTexture
+		var need := inner.get_combined_minimum_size().y
+		if sb != null and not (inner is Label and inner.get_line_count() > 1):
+			need = sb.texture.get_height() - sb.expand_margin_top - sb.expand_margin_bottom - sb.content_margin_top - sb.content_margin_bottom
+		holder.custom_minimum_size.y = need
 
 
 func _set_visible(shown: Array, hidden: Array) -> void:

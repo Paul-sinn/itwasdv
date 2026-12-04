@@ -12,6 +12,9 @@
 ##      잡담은 여러 줄 묶음 (넘길 때마다 한 줄, 튜닝숍 처음엔 큐브 설명). NPC 몸 아래 끝 y=226, 카운터를 NPC 위에, 숨쉬기·튐·흔들림
 ##   v11 U34 정비소 처음: 잡담 대신 사장 설명 6줄 (GARAGE_INTRO, 숫자 줄은 main.gd가 json 값으로 = talk_args). 대화창에 [건너뛰기],
 ##      다 넘기거나 건너뛰면 settings.cfg에 봤다고 적음 (한 번만). 메뉴 판이 열린 뒤 대화창에 작은 [사장에게 다시 듣기] (replay_pressed)
+## v11 U111 정비소·튜닝숍 판 = A18c 그림 (지금 장 시골·주택가·도시 묶음, PanelSkin): 테두리 9칸 늘림, 탭 켜짐·꺼짐, 내용 아래 고정 장식
+##   (정비소 decor · 튜닝숍 decor_tuning), 정비소 [강화]는 줄마다 조각 (engine_tab). 그림 판이면 퍼질 단계 빨간 테두리 대신 퍼짐 칸 (빨강),
+##   정비소 [강화]의 머리 줄 (탭 이름·돈)은 숨기고 돈은 정보판에. 그림이 없거나 다른 가게면 지금 평평한 판
 ## 배치는 rects() 순수 함수 (캔버스 정수배 k, 위 버튼 줄 높이 → 네모들). 보여주기만 한다. 버튼은 신호만 → main.gd → scripts/core
 extends PanelContainer
 
@@ -31,6 +34,7 @@ const SettingTab = preload("res://scripts/ui/setting_tab.gd")
 const DriverTab = preload("res://scripts/ui/driver_tab.gd")
 const OfficeTab = preload("res://scripts/ui/office_tab.gd")
 const WrapTab = preload("res://scripts/ui/wrap_tab.gd")
+const PanelSkin = preload("res://scripts/ui/panel_skin.gd")
 
 ## 가게 id(마을 건물 id) → 그림 파일 이름 (art/style/shop_<이름>.png, npc_<이름>_normal.png) · 번역 키 꼬리 (SHOP_TALK_<이름>_n, SHOP_ASK_<이름>)
 const ART_NAMES := Village.ART_NAMES
@@ -198,6 +202,11 @@ var _dialog_rect := Rect2()    ## 대화창 자리 (창 좌표, 왼쪽 절반 �
 var _scale := 1.0
 var _result_size := Feel.PANEL_TEXT_SIZE
 var _font_sizes := {}
+var skin := ""                 ## v11 U111 지금 판 그림 묶음 ("" = 평평한 판)
+var _skin_key := "-"           ## U111 마지막에 씌운 묶음·가게·배수 (바뀔 때만 다시)
+var decor: Texture2D           ## U111 판 아래 고정 장식 (그림 판일 때만. 테두리 안 PANEL_DECOR_INSET칸에 판이 직접 그림, 내용은 그 위까지)
+var decor_on := true            ## U111 장식을 지금 그리나 (내용이 스크롤 없이 다 들어갈 때만, _fit_decor)
+var _frame_pair := []          ## U111 [장식 없는 테두리, 장식 자리를 비운 테두리]
 
 
 ## 가게 배치 (캔버스 왼쪽 위 = 0,0, 창 픽셀). k = 캔버스 정수배, top = 위 버튼 줄 높이 ([설정]·[작게]와 안 겹치게 메뉴 판은 그 아래부터)
@@ -588,13 +597,69 @@ func refresh(b: Balance, s: GameState) -> void:
 		office.refresh(b, s)
 	if wrap.visible:
 		wrap.refresh(b, s, truck)
-	# 퍼질 수 있는 단계면 빨간 테두리 (정비소 [강화]를 볼 때만. 세팅하다가 놀라지 않게)
+	_skin(PanelSkin.region(b, s) if building in Feel.PANEL_SKIN_SHOPS else "")   # v11 U111
+	_fit_decor()
+	_header.visible = not (skin != "" and engine.visible and engine.page == EngineTab.Page.ENHANCE)
+	# 퍼질 수 있는 단계면 빨간 테두리 (정비소 [강화]를 볼 때만. 세팅하다가 놀라지 않게). U111 그림 판은 퍼짐 칸이 대신
 	var danger := engine.visible and engine.danger and engine.page == EngineTab.Page.ENHANCE
+	danger = danger and skin == ""
 	_style.border_color = Feel.COLOR_DANGER if danger else Feel.COLOR_PANEL_BORDER
 	_style.set_border_width_all(_px(Feel.PANEL_BORDER_DANGER if danger else Feel.PANEL_BORDER))
 	if size != board_size:   # 글자가 큰 배율에서 넓어진 내용 때문에 커진 채로 남지 않게 (컨테이너는 스스로 안 줄어듦)
 		size = board_size
 	_place_dialog()
+
+
+## v11 U111 판 그림 묶음 region ("" = 평평한 판)을 테두리·탭·아래 장식·정비소 [강화]에. 묶음·가게·배수가 바뀔 때만
+func _skin(region: String) -> void:
+	var frame := PanelSkin.box(region, "frame_9", _k) if region != "" else null
+	skin = region if frame != null else ""
+	var key := "%s/%s/%d" % [skin, building, _k]
+	if key == _skin_key:
+		return
+	_skin_key = key
+	engine.set_skin(skin, _k)
+	decor = PanelSkin.tex(skin, "decor_tuning" if building == "tuning" else "decor", _k) if skin != "" else null
+	_frame_pair = [frame, frame]
+	if frame != null and decor != null:
+		_frame_pair[1] = frame.duplicate()
+		_frame_pair[1].content_margin_bottom = decor.get_height() + (Feel.PANEL_DECOR_INSET + Feel.PANEL_DECOR_GAP) * _k
+	add_theme_stylebox_override("panel", _frame_pair[int(decor_on)] if frame != null else _style)
+	queue_redraw()
+	for btn: Button in tab_buttons.values():
+		for st: String in ["normal", "hover", "disabled", "pressed", "hover_pressed", "focus"]:
+			var piece := "tab_on" if st.contains("pressed") else "tab_off"
+			var sb := PanelSkin.box(skin, piece, _k) if skin != "" and st != "focus" else null
+			if skin == "":
+				btn.remove_theme_stylebox_override(st)
+			else:
+				btn.add_theme_stylebox_override(st, sb if sb != null else StyleBoxEmpty.new())
+		for c: String in ["font_color", "font_hover_color"]:
+			if skin == "":
+				btn.remove_theme_color_override(c)
+			else:
+				btn.add_theme_color_override(c, Feel.COLOR_PANEL_TAB_OFF)
+		for c: String in ["font_pressed_color", "font_hover_pressed_color"]:
+			btn.add_theme_color_override(c, Feel.COLOR_PANEL_TAB_ON if skin != "" else Feel.COLOR_STAR)
+
+
+## U111 아래 장식은 내용이 스크롤 없이 다 들어갈 때만. 넘치면 장식 자리를 내용에 줌 (튜닝숍 960 [돌리기], 보험사 날 + 돈 모자람 등).
+## 재는 칸 = 지금 스크롤 칸 + 장식이 먹은 높이라 켬·끔이 서로 번갈아 바뀌지 않음 (스크롤 막대로 좁아져 길어진 글은 다음 프레임에 다시 잼)
+func _fit_decor() -> void:
+	if decor == null or _frame_pair[0] == null:
+		return
+	var extra: float = _frame_pair[1].content_margin_bottom - _frame_pair[0].content_margin_bottom
+	var room := _scroll.size.y + (extra if decor_on else 0.0)
+	var on: bool = _scroll.get_child(0).get_combined_minimum_size().y + extra <= room
+	if on != decor_on:
+		decor_on = on
+		add_theme_stylebox_override("panel", _frame_pair[int(on)])
+		queue_redraw()
+
+
+func _draw() -> void:
+	if decor != null and decor_on:   # v11 U111 아래 장식 (A18c 자리: 테두리 바깥 끝에서 PANEL_DECOR_INSET칸 안, 가운데)
+		draw_texture(decor, Vector2(floorf((size.x - decor.get_width()) / 2.0), size.y - decor.get_height() - Feel.PANEL_DECOR_INSET * _k))
 
 
 ## 튜닝숍 탭 줄: 부품 5개 (setting.part_buttons. 잠김·눌림은 setting.refresh가 정함)

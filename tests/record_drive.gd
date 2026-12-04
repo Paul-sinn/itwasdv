@@ -125,6 +125,7 @@ const Setting = preload("res://scripts/core/setting.gd")
 const Gear = preload("res://scripts/core/gear.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const Power = preload("res://scripts/ui/power.gd")
+const SideView = preload("res://scripts/ui/side_view.gd")   ## v11 U108 day_look
 const TEST_SAVE := "user://test_rec.json"
 const TEST_SETTINGS := "user://test_rec_settings.cfg"
 const BIG_SCALE := 2      ## 큰 화면 창 모드 배수 (960×540)
@@ -160,7 +161,8 @@ const TUNING68_STEPS := [[0.8, "roll"], [2.8, "old"], [3.3, "ceiling"], [3.4, "r
 ## --return69 (v11 U69): 3시간 전에 저장한 시험 저장 (노하우 20 = 꺼 둔 동안 경험치로 레벨 오름)으로 켬 → 큰 화면 복귀 팝업 금액이 차오름 (동전), 그동안 바뀐 것 줄. 5초 권장
 ## --cheer (v11 U71): 정비소 [강화]를 연 채 CHEER_STEPS: +3에서 세 번 이어 성공 (계기판 아래 "2연속 성공!"·"3연속 성공!") → 누적 수익을 $1M 넘김 ("누적 수익 $1M 돌파!" 알림). 12초 권장
 const CHEER_STEPS := [[1.0, "press"], [3.6, "press"], [6.2, "press"], [9.0, "money"]]
-## --night (v11 U110): 옆 화면 night = 1 (+18부터 차체 아래 빛). 하늘·가로등은 아직 없음 (U108)
+## --hour=H (v11 U108): 낮밤 시각 H시 (0~24, main.hour_override). 안 주면 12 = 한낮 (녹화가 컴퓨터 시각에 따라 바뀌지 않게)
+##   --night = --hour=0 (U110 차체 아래 빛 + U108 밤 색조·창문·가로등·전조등)
 ## --toss (v11 U107 ①): 내 트럭 사이드 스텝 프로토타입 상하차 속도 3줄 (상하차 0초, check_polish23 ①과 같은 준비) → 집 앞에서 안 서고 문 앞으로 상자를 던짐
 ## --garage=bulk (v11 U107 ⑤): 정비소 [강화] (--speed 단계, 퍼질 수 있는 단계 아래)에서 GARAGE_SHOW초에 [+17까지 한 번에] → 결과 한 줄 → [뒤로]
 ## --longui=close (v11 U107 ③): LONGUI_CLOSE_STEPS: 전화 울림 (흔들림·막대) → 아이콘 → 가운데 창 → [×] → 아이콘 다시 → 창 → Esc와 같은 닫기 →
@@ -301,7 +303,7 @@ var passers_near := false   ## U79: --passers=near
 var fx_off := false  ## U77: [설정] 트럭 이펙트 끔 (시험 설정 파일에서만)
 var toss := false    ## v11 U107 ① --toss: 상하차 0초 (던지기)
 var garage_bulk := false   ## v11 U107 ⑤ --garage=bulk: [+17까지 한 번에]
-var night := false   ## v11 U110 --night: 옆 화면 밤 (차체 아래 빛. U108 낮밤 전 시험)
+var hour := 12.0     ## v11 U108 --hour (--night = 0)
 var tuning68 := false  ## U68: 튜닝 연출
 var return69 := false  ## U69: 복귀 팝업
 var cheer := false     ## U71: 작은 축하
@@ -435,7 +437,9 @@ func _initialize() -> void:
 		elif a == "--fxoff":
 			fx_off = true
 		elif a == "--night":
-			night = true
+			hour = 0.0
+		elif a.begins_with("--hour="):   # v11 U108
+			hour = float(a.trim_prefix("--hour="))
 		elif a == "--toss":
 			toss = true
 		elif a == "--garage=bulk":   # v11 U107 ⑤
@@ -810,9 +814,9 @@ func _run() -> void:
 	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "" or bundle or helper_hint or tag_rank or auto_roll or fusion:   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
 		Prefs.set_value("ui/guide", false)
 	Prefs.set_value("ui/truck_fx", not fx_off)   # v11 U77 (시험 설정 파일)
-	if night and m.town.side:
-		m.town.side.night = 1.0
-		where += ", 밤 (U110 차체 아래 빛만. 하늘·조명은 U108)"
+	m.hour_override = hour   # v11 U108
+	if hour != 12.0:
+		where += ", %s시 (%s)" % [hour, tr(SideView.day_look(hour)[2])]
 	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)
 		where += ", 대리점 + 보조 트럭 +최고, 내 트럭 꼴찌 → %.1f초 한 단계 (순위 오름) → %.1f초 강화 성공 글 (녹화 중 마우스를 창 위에 두지 말 것)" % [PASS_UP, PASS_SURGE]
 	if guide:

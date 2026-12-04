@@ -155,11 +155,11 @@ func _calm_off() -> void:
 	Engine.time_scale = 0.0
 	Prefs.set_value("ui/reduce_motion", false)
 	Prefs.set_value("ui/truck_fx", false)
-	m.town.side.night = 1.0
+	m.hour_override = 0.0   # v11 U108 밤 (main이 매 프레임 시각으로 night를 정함)
 	await _frames(3)
 	var off: Array = _mine().map(func(x): return x[1])
 	Prefs.set_value("ui/truck_fx", true)
-	m.town.side.night = 0.0
+	m.hour_override = 12.0
 	print("    움직임 줄이기 불꽃 장 %s / 이펙트 끔 (밤) %s" % [frames.keys(), off])
 	_check(frames.keys() == [0], "움직임 줄이기 불꽃 장 %s (기대 [0])" % [frames.keys()])
 	_check(off == ["wheel"], "트럭 이펙트 끔: %s (기대 휠만)" % [off])
@@ -171,10 +171,10 @@ func _night() -> void:
 	var rows := []
 	for star: int in [15, 18, 21, 24]:
 		t.star = star
-		side.night = 1.0
+		m.hour_override = 0.0   # U108 밤
 		await _frames(3)
 		var glow: Array = _mine().filter(func(x): return x[1] == "glow")
-		side.night = 0.0
+		m.hour_override = 12.0
 		await _frames(3)
 		var day: Array = _mine().filter(func(x): return x[1] == "glow")
 		rows.append([star, glow.size(), day.size()])

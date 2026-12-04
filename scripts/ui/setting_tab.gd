@@ -777,7 +777,10 @@ func _fit_line(l: Label) -> void:
 	var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, full).x
 	var fs := full
 	if room > 0.0 and w > room:
-		fs = maxi(ceili(full * Feel.SETTING_LINE_MIN_FIT), floori(full * room / w))
+		var least := ceili(full * Feel.SETTING_LINE_MIN_FIT)
+		fs = maxi(least, floori(full * room / w))
+		while fs > least and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:   # 폭이 크기에 딱 비례하진 않음 (3440 22px 1칸 넘침)
+			fs -= 1
 	l.add_theme_font_size_override("font_size", fs)
 
 

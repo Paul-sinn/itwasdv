@@ -121,7 +121,7 @@ func _x(v: int, digits := 0) -> String:
 ## "×a배 → ×b배" (같아 보이면 둘 다 두 자리)
 func _pair(a: int, b: int) -> String:
 	var d := 2 if _x(a) == _x(b) and a != b and float(b) / float(_base()) < 100.0 else 0
-	return "×%s배 → ×%s배" % [_x(a, d), _x(b, d)]
+	return "수익 ×%s → ×%s" % [_x(a, d), _x(b, d)]   # v11 U111 말 정리 ("×N배" → "수익 ×N")
 
 
 ## 팝업 두 줄 (다 올라간 뒤)
@@ -148,12 +148,12 @@ func _text() -> void:
 	await _frames(1)
 	var hud := [town._mult_label.text, town._hourly_label.text, town._speed_label.text]
 	var fs := func(l: Label) -> int: return l.get_theme_font_size("font_size")
-	_check(town._mult_label.is_visible_in_tree() and hud[0] == "×%s배" % _x(_power()) and hud[1] == "시간당 +%s" % Fmt.money(_power()) and hud[2].begins_with("속도 ×")
+	_check(town._mult_label.is_visible_in_tree() and hud[0] == "수익 ×%s" % _x(_power()) and hud[1] == "시간당 +%s" % Fmt.money(_power()) and hud[2].begins_with("속도 ×")
 			and town._mult_label.get_global_rect().position.y >= town._hud.get_global_rect().end.y - 1.0 - roundf(Feel.HUD_LINE_PULL * town.text_scale)   # U53 글꼴 빈 여백만큼 겹침
 			and town._hourly_label.get_global_rect().position.y >= town._mult_label.get_global_rect().end.y - 1.0 - roundf(Feel.HUD_LINE_PULL * town.text_scale)
 			and fs.call(town._mult_label) > fs.call(town._money_label) and fs.call(town._mult_label) < fs.call(town._star_label)
 			and town._mult_label.get_theme_color("font_color") == Feel.COLOR_STAR,
-			"운전 화면 왼쪽 위 %s (기대 '×%s배', '시간당 +%s', '속도 ×…'), 글 크기 +N %d ×배 %d 돈 %d" % [
+			"운전 화면 왼쪽 위 %s (기대 '수익 ×%s', '시간당 +%s', '속도 ×…'), 글 크기 +N %d ×배 %d 돈 %d" % [
 			hud, _x(_power()), Fmt.money(_power()), fs.call(town._star_label), fs.call(town._mult_label), fs.call(town._money_label)])
 	await Walk.open_tab(self, m, "car_center", "enhance")
 	await _frames(2)
@@ -291,9 +291,9 @@ func _quiet() -> void:
 	await _frames(3)
 	await create_timer(Feel.POWER_ROLL_SECONDS + 0.1, true, false, true).timeout   # v11 U83 시간당이 오르면 드르륵 (벽시계)
 	await _frames(1)
-	_check(town.view_truck == 1 and town._mult_label.text == "×%s배" % _x(_power(1)) and town._hourly_label.text == "전체 시간당 +%s" % Fmt.money(_power(0) + _power(1))   # v11 U83 회사 전체
+	_check(town.view_truck == 1 and town._mult_label.text == "수익 ×%s" % _x(_power(1)) and town._hourly_label.text == "전체 시간당 +%s" % Fmt.money(_power(0) + _power(1))   # v11 U83 회사 전체
 			and _power(1) != _power(0) and town.powers_shown.size() == n,
-			"2호차 고르기: '%s' '%s' (기대 ×%s배, 내 트럭 ×%s배), 팝업 %s" % [town._mult_label.text, town._hourly_label.text, _x(_power(1)), _x(_power(0)), town.powers_shown.slice(n)])
+			"2호차 고르기: '%s' '%s' (기대 수익 ×%s, 내 트럭 ×%s), 팝업 %s" % [town._mult_label.text, town._hourly_label.text, _x(_power(1)), _x(_power(0)), town.powers_shown.slice(n)])
 	await Walk.pick_vehicle(self, m, 0)
 	await _frames(3)
 	await Walk.to_small(self, m)
@@ -326,8 +326,8 @@ func _times() -> void:
 	for k: int in ([0, 7, two] + ([hundred] if hundred >= 0 else [])):
 		t.star = k
 		await _frames(2)
-		var digits: int = town._mult_label.text.get_slice(".", 1).length() - 1 if town._mult_label.text.contains(".") else 0   # "×1.04배" → 2
-		_check(town._mult_label.text == "×%s배" % _x(_power()) and digits == (2 if k < two else 1), "+%d 왼쪽 위 '%s' (기대 '×%s배')" % [k, town._mult_label.text, _x(_power())])
+		var digits: int = town._mult_label.text.get_slice(".", 1).length() if town._mult_label.text.contains(".") else 0   # "수익 ×1.04" → 2 (v11 U111)
+		_check(town._mult_label.text == "수익 ×%s" % _x(_power()) and digits == (2 if k < two else 1), "+%d 왼쪽 위 '%s' (기대 '수익 ×%s')" % [k, town._mult_label.text, _x(_power())])
 		await _drive()
 		_clear()
 	if hundred < 0:
