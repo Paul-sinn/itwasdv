@@ -385,13 +385,13 @@ func _aura() -> void:
 			_check(fx.is_empty() and m.picker.visible and not m.picker.button.has_theme_color_override("font_color"), "+%d 겹이 있음 %s (또는 탈것 고르기 글자 색)" % [star, fx])
 			continue
 		var layers: Array = fx[0][2] if not fx.is_empty() else []
-		var ok: bool = not fx.is_empty() and fx[0][1] == n and layers.has("glow") == (n >= 2) and layers.has("afterimage") == (n >= 4) \
-				and layers.has("sparks") == (n >= 5) and layers.has("rainbow") == (n >= 6) and (not layers.has("steam") or layers.has("flame") == (n >= 3))
+		var ok: bool = not fx.is_empty() and fx[0][1] == n and not layers.has("glow") and layers.has("afterimage") == (n >= 4) \
+				and layers.has("sparks") == (n >= 5) and layers.has("rainbow") == (n >= 6) and not layers.has("flame")   # v11 U110 옆모습 차 밑 빛·배기 불꽃은 A17c 그림으로 바꿔 끼움 (check_truck_stage)
 		_check(ok, "+%d 옆모습 구간 %s 겹 %s (기대 구간 %d)" % [star, fx[0][1] if not fx.is_empty() else -1, layers, n])
 		# 조율자 rec46 뒤: 한눈에 보이는 크기 (윤곽 빛, 차 밑 빛 = 트럭 길이·알파 0.8+, 불꽃 두께 = 트럭 높이 1/3, 잔상 실루엣 3겹, 불티 8개·4칸)
 		var sz: Dictionary = fx[0][4] if not fx.is_empty() else {}
 		var tr_size: Vector2 = town.side.truck_rect().size
-		var big: bool = sz.get("outline", 0.0) >= 1.0 and (n < 2 or (sz.has("glow") and sz["glow"][0] >= tr_size.x and sz["glow"][1] >= 0.8)) 				and (n < 3 or not sz.has("flame") or sz["flame"].y >= tr_size.y / 3.0 - 0.01) and (n < 4 or sz.get("echo", 0) == 3) 				and (n < 5 or sz.get("sparks", Vector2.ZERO) == Vector2(8, 4))
+		var big: bool = sz.get("outline", 0.0) >= 1.0 				and (n < 3 or not sz.has("flame") or sz["flame"].y >= tr_size.y / 3.0 - 0.01) and (n < 4 or sz.get("echo", 0) == 3) 				and (n < 5 or sz.get("sparks", Vector2.ZERO) == Vector2(8, 4))
 		_check(big, "+%d 겹 크기 %s (트럭 %s)" % [star, sz, tr_size])
 		outlines.append(sz.get("outline", 0.0))
 		_check(not ResourceLoader.exists("res://art/style/fx/aura_tier_01.png") or layers.has("aura_art"), "+%d 그림 오라(aura_tier)가 없음 %s" % [star, layers])   # U46 그림 (A1)

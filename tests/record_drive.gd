@@ -160,6 +160,7 @@ const TUNING68_STEPS := [[0.8, "roll"], [2.8, "old"], [3.3, "ceiling"], [3.4, "r
 ## --return69 (v11 U69): 3시간 전에 저장한 시험 저장 (노하우 20 = 꺼 둔 동안 경험치로 레벨 오름)으로 켬 → 큰 화면 복귀 팝업 금액이 차오름 (동전), 그동안 바뀐 것 줄. 5초 권장
 ## --cheer (v11 U71): 정비소 [강화]를 연 채 CHEER_STEPS: +3에서 세 번 이어 성공 (계기판 아래 "2연속 성공!"·"3연속 성공!") → 누적 수익을 $1M 넘김 ("누적 수익 $1M 돌파!" 알림). 12초 권장
 const CHEER_STEPS := [[1.0, "press"], [3.6, "press"], [6.2, "press"], [9.0, "money"]]
+## --night (v11 U110): 옆 화면 night = 1 (+18부터 차체 아래 빛). 하늘·가로등은 아직 없음 (U108)
 ## --fxoff (v11 U77): [설정] 트럭 이펙트 끔으로 녹화 (구간 겹·금빛 꼬리 없음. 같은 --speed로 켬/끔 한 쌍을 찍어 견줌)
 ## --thin-road (v11 U79): 얇은 길 시험판 (시골·주택가만, 옆 화면이 실행 인자를 직접 읽음. 다른 옵션과 같이 씀)
 ## --passers=near (v11 U79): 같은 차례인데 트럭에서 PASSER_NEAR칸 떨어진 곳에서 시작 (지나가는 차가 트럭과 겹치는 순간을 찍음)
@@ -293,6 +294,7 @@ var passers := false ## U78: 지나가는 차 차례로
 var stop_rival := false   ## v11 U86: --stop_rival
 var passers_near := false   ## U79: --passers=near
 var fx_off := false  ## U77: [설정] 트럭 이펙트 끔 (시험 설정 파일에서만)
+var night := false   ## v11 U110 --night: 옆 화면 밤 (차체 아래 빛. U108 낮밤 전 시험)
 var tuning68 := false  ## U68: 튜닝 연출
 var return69 := false  ## U69: 복귀 팝업
 var cheer := false     ## U71: 작은 축하
@@ -425,6 +427,8 @@ func _initialize() -> void:
 			passers_near = true
 		elif a == "--fxoff":
 			fx_off = true
+		elif a == "--night":
+			night = true
 		elif a == Feel.SIDE_THIN_ARG:   # v11 U79 얇은 길 시험판 (옆 화면이 인자를 직접 읽음)
 			pass
 		elif a == "--tuning68":
@@ -788,6 +792,9 @@ func _run() -> void:
 	if aura or pass_show or garage or fold or logo or dollar or depot or longui != "" or dice != "" or bundle or helper_hint or tag_rank or auto_roll or fusion:   # v11 U92·U93·U94 --depot·--fuel·--longui·--dice도 (바퀴 끝·장거리에서 시작해 첫 배달 안내 말풍선이 "주유 중"·주사위를 가림). 녹화 저장은 새 게임이라 처음 안내가 남아 첫 배달 안내 테(노란 네모)가 트럭을 둘러쌈 (조율자 rec48 f_0002~). 진짜 대리점 단계에선 첫 배달 안내가 끝나 있음. 이 녹화 설정 파일은 매번 지움
 		Prefs.set_value("ui/guide", false)
 	Prefs.set_value("ui/truck_fx", not fx_off)   # v11 U77 (시험 설정 파일)
+	if night and m.town.side:
+		m.town.side.night = 1.0
+		where += ", 밤 (U110 차체 아래 빛만. 하늘·조명은 U108)"
 	if pass_show:   # U48 준비는 녹화 시작 때 (_pass_show: 게임 시계가 한 번 돈 뒤라야 라이벌 값이 그대로)
 		where += ", 대리점 + 보조 트럭 +최고, 내 트럭 꼴찌 → %.1f초 한 단계 (순위 오름) → %.1f초 강화 성공 글 (녹화 중 마우스를 창 위에 두지 말 것)" % [PASS_UP, PASS_SURGE]
 	if guide:

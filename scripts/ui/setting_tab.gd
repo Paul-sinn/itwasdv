@@ -47,6 +47,7 @@ const UnloadBar = preload("res://scripts/ui/unload_bar.gd")
 const EngineTab = preload("res://scripts/ui/engine_tab.gd")
 const Gear = preload("res://scripts/core/gear.gd")
 const PartIcon = preload("res://scripts/ui/part_icon.gd")
+const SideView = preload("res://scripts/ui/side_view.gd")
 ## U114 깡스탯 칸 → [이름 번역 키, 값 글 모양 (비율은 × 100)]
 const GEAR_STAT_TEXT := { "cargo": ["GEAR_STAT_CARGO", "+%s"], "fare": ["GEAR_STAT_FARE", "+%s%%"], "fuel": ["GEAR_STAT_FUEL", "-%s%%"],
 		"drive": ["GEAR_STAT_DRIVE", "-%s%%"], "tip": ["GEAR_STAT_TIP", "+%s%%"] }
@@ -488,6 +489,8 @@ func _draw_fx() -> void:
 	var fade := 1.0 - maxf(0.0, q - 0.8) / 0.2
 	if body != null:
 		_fx_layer.draw_texture_rect(body, Rect2(tpos, tsize), false, Color(1, 1, 1, fade))
+		if _s != null:
+			SideView.paint_wheel(_fx_layer, Rect2(tpos, tsize), k2, _s.truck(truck).star, Color(1, 1, 1, fade))   # v11 U110 그 트럭 +15부터 은색 휠
 	else:
 		_fx_layer.draw_rect(Rect2(tpos, tsize), Color(0.9, 0.9, 0.9, fade))
 	var dock := tpos + Vector2(tsize.x * 0.35, tsize.y * 0.45)   # 짐칸 옆면 가운데쯤
