@@ -18,7 +18,7 @@ var b: Balance = Balance.load_file()
 ## v11 C20: 손으로 하는 할 일 (상자·지도·업그레이드 3·미니게임·상자 5·돌리기 10·잡옵 5·작은 창 10분), first_junk·parcels_100·
 ##   first_upgrade·parcels_200 뺌. C20 고침: 앞 10개 = 튜토리얼 (small_10까지), level_5 앞으로, night_2 옛 자리 (test_quest_v20). C24: box_first 뒤 ticket_first (튜토리얼 11개)
 ## v11 C27: 배송 N건 할 일 8개를 사이사이로 (100·250·550 = 첫 1시간, 1200~3750 뒤로 펴기, 튜토리얼 12개, test_quest_v20)
-const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "ticket_first", "map_open", "first_ability", "upgrade_3",
+const IDS := ["first_parcel", "parcels_20", "first_enhance", "first_setting", "fuse_first", "box_first", "ticket_first", "map_open", "first_ability", "upgrade_3",
 		"minigame_first", "parcels_100", "small_10", "star_3", "setting_street", "level_5", "parcels_250", "roll_10", "box_3", "parcels_550",
 		"star_5", "ecu_first", "junk_5", "warehouse_2", "parcels_1200", "star_8", "parcels_1700", "setting_sport", "night_2", "parcels_2000",
 		"star_10", "parcels_3500", "level_10", "warehouse_3", "star_12", "first_spare", "parcels_3750", "level_20", "setting_racing", "star_15", "star_18", "found_agency", "first_helper", "tire_first",
@@ -31,7 +31,7 @@ func _quest_ids(events: Array) -> Array:
 
 ## v5 C1 ⑨: 목록 22개 (v7a +3, v7b +3, v9 +4 +9 = 41, v11 C9 장 +5 = 46, v11 C20 +8 −4 = 50), 처음 차례·진행, 조건이 안 찼으면 아무 일 없음
 func test_list_and_first() -> void:
-	check_eq(Quest.count(b), 51, "퀘스트 수 (v11 C24 ticket_first)")
+	check_eq(Quest.count(b), 52, "퀘스트 수 (v11 C65 fuse_first)")
 	var ids := []
 	for q in b.quests:
 		ids.append(q["id"])
@@ -62,6 +62,7 @@ func test_all_in_order_one_per_check() -> void:
 		s.junk_seen[Stats.cell("junk_ride", g)] = 1
 	s.boxes_opened = 5
 	s.tickets_used = 1   # v11 C24
+	s.fusions = 1   # v11 C65
 	s.map_opened = true
 	s.minigames = 1
 	s.small_seconds = 600.0
@@ -114,6 +115,7 @@ func test_conditions_by_kind() -> void:
 		["first_ability", func(s): s.abilities = { "kind": 1 }, [0, 1], [1, 1]],   # v9
 		["junk_5", func(s): for g in 5: s.junk_seen[Stats.cell("junk_gloss", g)] = 3, [0, 5], [5, 5]],   # v11 C20
 		["upgrade_3", func(s): s.depot_upgrades = { "box": 2, "zone": 1 }, [0, 3], [3, 3]],
+		["fuse_first", func(s): s.fusions = 1, [0, 1], [1, 1]],   # v11 C65
 		["box_first", func(s): s.boxes_opened = 1, [0, 1], [1, 1]],
 		["ticket_first", func(s): s.tickets_used = 1, [0, 1], [1, 1]],   # v11 C24
 		["box_3", func(s): s.boxes_opened = 4, [0, 3], [4, 3]],   # v11 C18b box_5 → box_3

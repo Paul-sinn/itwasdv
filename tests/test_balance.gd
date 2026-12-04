@@ -38,9 +38,9 @@ func test_real_file_shape() -> void:
 	var d := real_balance_dict()
 	var keys := d.keys()
 	keys.sort()
-	check_eq(keys, ["abilities", "achievements", "box", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "long_job", "master", "minigame", "offline", "quests", "routes", "rush", "setting", "special",
-			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements, v11 C7: minigame, v11 C15: long_job, v11 C18: box)")
-	check_eq(d["version"], "0.68", "version (v11 C59 장거리 의뢰 유예 1시간)")
+	check_eq(keys, ["abilities", "achievements", "box", "company", "contracts", "depot", "depot_upgrades", "driver", "engine", "fusion", "long_job", "master", "minigame", "offline", "quests", "routes", "rush", "setting", "special",
+			"trip", "version", "visitors", "weekly", "wraps"], "json 묶음 (v5b: abilities, v6b: special·rush·weekly·master, v7a: company, v7-bal: visitors·routes, v7b: contracts, v8a: depot_upgrades·wraps·achievements, v11 C7: minigame, v11 C15: long_job, v11 C18: box, v11 C65: fusion)")
+	check_eq(d["version"], "0.69", "version (v11 C65 부품 합성)")
 	check_eq(d["driver"]["helper_xp_mult"], 0.5, "v11 C58 보조 기사 경험치 = 내 기사의 50%")
 	check_eq(d["trip"]["power_on_unload"], 1.0, "v11 C44 싣기·정차 × (처음 출력 ÷ 출력)")
 	check_eq(d["trip"]["unload_zero_at"], 0.8, "v11 C14 상하차 합 80%면 0초")
@@ -221,7 +221,7 @@ func test_v5_numbers_match_spec() -> void:
 		["star_18", "star", 18, "", 1000, 1500000],
 	]
 	var got := []
-	var v9 := ["first_ability", "box_first", "map_open", "upgrade_3", "minigame_first", "box_3", "roll_10", "ticket_first", "junk_5", "small_10"]   # v9·v11 C20 첫 2시간용 (test_quest_v20.gd)
+	var v9 := ["first_ability", "box_first", "map_open", "upgrade_3", "minigame_first", "box_3", "roll_10", "ticket_first", "junk_5", "small_10", "fuse_first"]   # v9·v11 C20 첫 2시간용 (test_quest_v20.gd), C65 fuse_first (test_gear.gd)
 	v9.append_array([100, 250, 550, 1200, 1700, 2000, 3500, 3750].map(func(n): return "parcels_%d" % n))
 	for q in b.quests.filter(func(q): return not v9.has(q["id"])).slice(0, 22):   # v7a 3개는 test_company
 		got.append([q["id"], q["kind"], q["target"], q["part"], q["xp"], q["money"]])

@@ -27,7 +27,7 @@ func test_kinds() -> void:
 ## 1200 (warehouse_2 뒤)·1700 (star_8 뒤)·2000 (night_2 뒤)·3500 (star_10 뒤)·3750 (star_12 뒤) = 5만 (_reports/core_v11_c27.md ㉰-5)
 func test_order() -> void:
 	var ids: Array = b.quests.map(func(q): return q["id"])
-	check_eq(ids.slice(0, 23), ["first_parcel", "parcels_20", "first_enhance", "first_setting", "box_first", "ticket_first", "map_open", "first_ability",
+	check_eq(ids.slice(0, 24), ["first_parcel", "parcels_20", "first_enhance", "first_setting", "fuse_first", "box_first", "ticket_first", "map_open", "first_ability",
 			"upgrade_3", "minigame_first", "parcels_100", "small_10", "star_3", "setting_street", "level_5", "parcels_250", "roll_10", "box_3",
 			"parcels_550", "star_5", "ecu_first", "junk_5", "warehouse_2"], "앞 순서")
 	check_eq(ids.find("night_2"), ids.find("setting_sport") + 1, "night_2는 setting_sport 바로 뒤")
@@ -94,17 +94,17 @@ func test_save26() -> void:
 		check_eq(Save.from_dict(db, b)["status"], Save.Status.BROKEN, "%s = x 를 못 걸러냄" % key)
 
 
-## 튜토리얼 진행 = 앞에서부터 업적 tutorial_done의 할 일(small_10)까지 12개 (v11 C24 ticket_first, C27 parcels_100). 끝나면 done == total, 그 할 일을 끝내면 rookie 랩핑
+## 튜토리얼 진행 = 앞에서부터 업적 tutorial_done의 할 일(small_10)까지 13개 (v11 C24 ticket_first, C27 parcels_100, C65 fuse_first). 끝나면 done == total, 그 할 일을 끝내면 rookie 랩핑
 func test_tutorial() -> void:
 	var s := GameState.new_game()
-	check_eq(Quest.tutorial_progress(s, b), { "done": 0, "total": 12 }, "새 게임 0/12")
+	check_eq(Quest.tutorial_progress(s, b), { "done": 0, "total": 13 }, "새 게임 0/13")
 	s.quest_index = 3
-	check_eq(Quest.tutorial_progress(s, b), { "done": 3, "total": 12 }, "3/12")
+	check_eq(Quest.tutorial_progress(s, b), { "done": 3, "total": 13 }, "3/13")
 	s.quest_index = Quest.index_of(b, "small_10")
 	Quest.note_small(s, 600.0)
 	check(Quest.check(s, b), "small_10 끝")
-	check_eq(Quest.tutorial_progress(s, b), { "done": 12, "total": 12 }, "끝: 12/12")
+	check_eq(Quest.tutorial_progress(s, b), { "done": 13, "total": 13 }, "끝: 13/13")
 	Achievement.check(s, b)
 	check(Wrap.owned(s, "rookie"), "튜토리얼 끝 → rookie 랩핑")
 	s.quest_index = Quest.count(b)
-	check_eq(Quest.tutorial_progress(s, b), { "done": 12, "total": 12 }, "다 끝나도 12/12")
+	check_eq(Quest.tutorial_progress(s, b), { "done": 13, "total": 13 }, "다 끝나도 13/13")

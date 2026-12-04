@@ -23,7 +23,10 @@ const OPTION_KINDS := ["common", "own", "junk", "special"]   ## v11 C13 special 
 const OPTION_NEEDS := ["boxes"]   ## v11 C13 옵션 "needs": 붙는 시스템 (boxes = 택배 보관함). v11 C18부터 뽑기에 들어감 (효과는 box.gd)
 const QUEST_KINDS := ["parcels", "star", "setting_rolls", "setting_grade", "part_rolled", "spares_bought", "warehouse", "night", "level",
 		"agency", "helpers", "long_jobs", "contracts", "abilities", "upgrades", "junk_book", "chapter", "rank", "map_open",
-		"boxes_opened", "upgrades_bought", "minigames", "rolls", "small_minutes", "tickets_used"]
+		"boxes_opened", "upgrades_bought", "minigames", "rolls", "small_minutes", "tickets_used", "fusions"]
+## v11 C65 부품 합성 깡스탯 칸 (Gear.value): cargo 기본 적재 +건 (Trip.cargo), fare 단가 × (1 + 값) (Trip._unit),
+## fuel 기름값 × (1 − 값) (Trip._fuel), drive 달리는 초 × (1 − 값) (Trip._drive_at), tip 팁 × (1 + 값) (Trip._tip)
+const GEAR_STATS := ["cargo", "fare", "fuel", "drive", "tip"]
 ## 회사 단계 앞 두 개 (코드가 번호로 씀: GameState.company_stage 0 = 개인 기사, 1 = 대리점). 그 뒤 단계는 세율표 공개용
 const STAGES_START := ["solo", "agency"]
 ## 기사 능력치 id (v5b). trip.gd가 이 id로 효과를 읽어서 json에 다 있어야 하고, 모르는 id는 막는다 (효과 없이 포인트만 먹지 않게)
@@ -127,6 +130,15 @@ var box_junk: PackedStringArray ## 도감 잡동사니 id (v11 C22 택배 도감
 ##   "gold_per_max": 맥스 단계 하나마다 황금 상자 무게 +, "sets": [ { "step": 1~단계 수 (20종 전부 이 단계), "reward": 보상 id } ] } [초안]
 var box_book_rule: Dictionary = {}
 var box_wraps: PackedStringArray ## 상자에서 나오는 랩핑 id (json wraps에 있는 것. 비었거나 다 가졌으면 돈)
+## v11 C65 부품 합성 (json fusion, 없으면 {} = 합성 없음: 드랍·깡스탯 0). Gear가 읽음
+##   fusion_parts { 부품 id (setting.parts 중): { "stat": GEAR_STATS 하나, "values": [순정 0, 스트리트, 스포츠, 레이싱, 프로토] } } (json 순서 = 찾는 부품 기본 차례)
+var fusion_parts: Dictionary = {}
+var fusion_drop_minutes: Dictionary = {}   ## 장 id → 켜 둔 이 분마다 부품 1개 (회사 하나의 시계)
+var fusion_grades: Dictionary = {}         ## 장 id → 떨어지는 등급 확률 [순정 0, 스트리트, 스포츠, 레이싱, 프로토 0] (합 1)
+var fusion_fuse_n: int = 3                 ## 같은 부품·같은 등급 이만큼 → 다음 등급 1개
+var fusion_wanted_share: float = 0.5       ## 떨어지는 부품 중 찾는 부품 몫 (나머지는 다른 부품에 고르게)
+var fusion_sell_minutes: PackedFloat64Array ## 등급마다 팔 때 = 회사 시간당 내 돈 × 분 (졸업한 부품의 남은 것·다 졸업한 뒤 떨어지는 것)
+var fusion_gift: Dictionary = {}           ## 확정 지급 { "quest": 이 할 일을 끝내면, "part", "grade", "n" }. 드랍 시계도 이 할 일 뒤부터
 ## v11 C50 의뢰 맵 목록 (json 순서) [{ "id": 지역 id, "hours": 운행 시간 후보 [시간, …] (그중 고르게), "mult": 총수입 배수 }].
 ## 맵은 셔플 백 (LongJob._pick: 한 사이클에 맵마다 한 번, 사이클 경계 안 겹침)
 var long_jobs: Array = []
@@ -367,6 +379,18 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.box_book_rule = { "steps": PackedInt64Array(bk["steps"]), "drop_per_step": float(bk["drop_per_step"]), "gold_per_max": float(bk["gold_per_max"]),
 			"sets": bk["sets"].map(func(x): return { "step": int(x["step"]), "reward": str(x["reward"]) }) }
 	b.box_wraps = PackedStringArray(bx["wraps"])
+	if d.has("fusion"):   # v11 C65 부품 합성 (없으면 합성 없음)
+		var fu: Dictionary = d["fusion"]
+		for part: String in fu["parts"]:
+			b.fusion_parts[part] = { "stat": str(fu["parts"][part]["stat"]), "values": PackedFloat64Array(fu["parts"][part]["values"]) }
+		for id: String in BOX_STOP_MAPS:
+			b.fusion_drop_minutes[id] = float(fu["drop_minutes"][id])
+			b.fusion_grades[id] = PackedFloat64Array(fu["grade_chances"][id])
+		b.fusion_fuse_n = int(fu["fuse_n"])
+		b.fusion_wanted_share = float(fu["wanted_share"])
+		b.fusion_sell_minutes = PackedFloat64Array(fu["sell_minutes"])
+		var g: Dictionary = fu["gift"]
+		b.fusion_gift = { "quest": str(g["quest"]), "part": str(g["part"]), "grade": int(g["grade"]), "n": int(g["n"]) }
 	var mg: Dictionary = d["minigame"]
 	b.mini_load_w = int(mg["load"]["w"])
 	b.mini_load_h = int(mg["load"]["h"])
@@ -772,6 +796,8 @@ static func _validate_v6b(d: Dictionary, max_star: int, errs: PackedStringArray)
 				errs.append("%s.hours = %s (1~24 정수 1개 이상의 [ ] 목록이어야 함)" % [where, hours])
 			_check_number(j, where, "mult", errs, "1 이상이어야 함", func(v): return v >= 1.0)
 	_check_box(d, errs)
+	if d.has("fusion"):
+		_check_fusion(d, errs)
 	var weekly: Dictionary = d["weekly"]
 	_check_number(weekly, "weekly", "target_parcels", errs, "1 이상의 정수여야 함", func(v): return v >= 1.0 and v == floorf(v))
 	_check_number(weekly, "weekly", "xp", errs, "0 이상의 정수여야 함", whole)
@@ -1056,7 +1082,7 @@ static func _validate_quests(list: Array, max_star: int, max_level: int, setting
 		"abilities": -1, "junk_book": -1,
 		"upgrades": -1 if has_upgrades else 0,
 		"map_open": 1,
-		"boxes_opened": -1, "minigames": -1, "rolls": -1, "small_minutes": -1, "tickets_used": -1,
+		"boxes_opened": -1, "minigames": -1, "rolls": -1, "small_minutes": -1, "tickets_used": -1, "fusions": -1,
 		"upgrades_bought": -1 if has_upgrades else 0,
 	}
 	var seen := {}
@@ -1237,6 +1263,71 @@ static func _check_not_decreasing(list: Array, where: String, errs: PackedString
 
 
 ## v11 C18 택배 보관함 묶음 검사 (한도·첫 상자·종류 3개와 내용·분실물·잡동사니·랩핑 id)
+## v11 C65 "fusion" 묶음 검사 (부품 합성). 있을 때만 (없으면 합성 없음)
+static func _check_fusion(d: Dictionary, errs: PackedStringArray) -> void:
+	var fu = d["fusion"]
+	if typeof(fu) != TYPE_DICTIONARY:
+		errs.append("fusion 이 { } 묶음이 아님")
+		return
+	var setting_parts = d["setting"].get("parts", {})
+	var parts = fu.get("parts")
+	if typeof(parts) != TYPE_DICTIONARY or parts.is_empty():
+		errs.append("fusion.parts 가 { 부품: { stat, values } } 묶음이 아님")
+	else:
+		var stats := {}
+		for part in parts:
+			var where := "fusion.parts." + str(part)
+			var p = parts[part]
+			if typeof(setting_parts) != TYPE_DICTIONARY or not setting_parts.has(part):
+				errs.append("%s 는 setting.parts 에 없는 부품" % where)
+			if typeof(p) != TYPE_DICTIONARY:
+				errs.append("%s 가 { stat, values } 묶음이 아님" % where)
+				continue
+			var stat = p.get("stat")
+			if not GEAR_STATS.has(stat):
+				errs.append("%s.stat = %s (%s 중 하나)" % [where, stat, "/".join(GEAR_STATS)])
+			elif stats.has(stat):
+				errs.append("%s.stat = %s (다른 부품과 겹침)" % [where, stat])
+			else:
+				stats[stat] = true
+			var below_one: bool = stat == "fuel" or stat == "drive"
+			if _check_list(p, where, "values", SETTING_GRADES, "순정·스트리트·스포츠·레이싱·프로토", errs,
+					"0 이상%s이어야 함" % (" 1 미만" if below_one else ""), func(v): return v >= 0.0 and (not below_one or v < 1.0)):
+				if p["values"][0] != 0:
+					errs.append("%s.values[0] = %s (순정 = 부품 없음이라 0)" % [where, p["values"][0]])
+				_check_not_decreasing(p["values"], where + ".values", errs)
+	for key in ["drop_minutes", "grade_chances"]:
+		var m = fu.get(key)
+		if typeof(m) != TYPE_DICTIONARY:
+			errs.append("fusion.%s 가 { 장 id: … } 묶음이 아님" % key)
+			continue
+		for id: String in BOX_STOP_MAPS:
+			if key == "drop_minutes":
+				_check_number(m, "fusion.drop_minutes", id, errs, "0보다 커야 함", func(v): return v > 0.0)
+			elif _check_list(m, "fusion.grade_chances", id, SETTING_GRADES, "순정·스트리트·스포츠·레이싱·프로토", errs, "0~1 사이여야 함",
+					func(v): return v >= 0.0 and v <= 1.0):
+				var c: Array = m[id]
+				if c[0] != 0 or c[SETTING_GRADES - 1] != 0:
+					errs.append("fusion.grade_chances.%s 의 순정·프로토 칸은 0 (프로토는 합성으로만)" % id)
+				if absf(c.reduce(func(a, x): return a + x, 0.0) - 1.0) > 1e-6:
+					errs.append("fusion.grade_chances.%s 합이 1이 아님" % id)
+	_check_number(fu, "fusion", "fuse_n", errs, "2 이상의 정수여야 함", func(v): return v >= 2.0 and v == floorf(v))
+	_check_number(fu, "fusion", "wanted_share", errs, "0~1 사이여야 함", func(v): return v >= 0.0 and v <= 1.0)
+	_check_list(fu, "fusion", "sell_minutes", SETTING_GRADES, "순정·스트리트·스포츠·레이싱·프로토", errs, "0 이상이어야 함", func(v): return v >= 0.0)
+	var g = fu.get("gift")
+	if typeof(g) != TYPE_DICTIONARY:
+		errs.append("fusion.gift 가 { quest, part, grade, n } 묶음이 아님")
+		return
+	var quests: Array = d["quests"]
+	if not quests.any(func(q): return typeof(q) == TYPE_DICTIONARY and q.get("id") == g.get("quest")):
+		errs.append("fusion.gift.quest = %s (quests 에 있는 할 일 id여야 함)" % g.get("quest"))
+	if typeof(parts) == TYPE_DICTIONARY and not parts.has(g.get("part")):
+		errs.append("fusion.gift.part = %s (fusion.parts 에 있는 부품이어야 함)" % g.get("part"))
+	_check_number(g, "fusion.gift", "grade", errs, "1~%d 정수여야 함" % (SETTING_GRADES - 2),
+			func(v): return v >= 1.0 and v <= SETTING_GRADES - 2 and v == floorf(v))
+	_check_number(g, "fusion.gift", "n", errs, "0 이상의 정수여야 함", func(v): return v >= 0.0 and v == floorf(v))
+
+
 static func _check_box(d: Dictionary, errs: PackedStringArray) -> void:
 	var bx: Dictionary = d["box"]
 	var nonneg := func(v): return v >= 0.0

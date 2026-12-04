@@ -6,6 +6,7 @@ extends RefCounted
 const Balance = preload("res://scripts/core/balance.gd")
 const Company = preload("res://scripts/core/company.gd")   # v11 C9 "rank" (quest ↔ trip ↔ company 고리)
 const Driver = preload("res://scripts/core/driver.gd")
+const Gear = preload("res://scripts/core/gear.gd")   # v11 C65 확정 지급 (quest ↔ gear 고리)
 const GameState = preload("res://scripts/core/game_state.gd")
 const Stats = preload("res://scripts/core/stats.gd")
 const TruckState = preload("res://scripts/core/truck_state.gd")
@@ -70,6 +71,8 @@ static func _complete(state: GameState, b: Balance, q: Dictionary) -> void:
 	state.quest_index += 1
 	state.money += q["money"]
 	state.add_event({ "type": "quest_done", "id": q["id"], "xp": q["xp"], "money": q["money"] })
+	if q["id"] == b.fusion_gift.get("quest", ""):   # v11 C65 스트리트 적재함 3개 확정 지급 → 드랍 시계 시작
+		Gear.give_gift(b, state)
 	Driver.add_xp(state, b, q["xp"])
 
 
@@ -149,6 +152,8 @@ static func value_of(state: GameState, q: Dictionary, b: Balance = null) -> int:
 			return state.boxes_opened
 		"tickets_used":   # 돌리기 무료권으로 돌린 수 (v11 C24)
 			return state.tickets_used
+		"fusions":   # 부품 합성한 수 (v11 C65)
+			return state.fusions
 		"minigames":   # 끝낸 미니게임 수 (v11 C20)
 			return state.minigames
 		"small_minutes":   # 작은 창으로 켜 둔 분 (v11 C20, Quest.note_small)
