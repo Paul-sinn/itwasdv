@@ -63,6 +63,7 @@ func _run() -> void:
 	root.add_child(m)
 	m.screen.mode_changed.connect(func(mode): root.size = Feel.BACK_SMALL_CANVAS * m.screen.small_scale if mode == ScreenMode.Mode.SMALL else BIG_SIZE)
 	m.state.rush_enabled = false
+	m.state.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # 다듬기 26: 돈 1조 → 시골 1위 "시골 1위!" 창이 정비소를 덮음 (check_tier_ui와 같음)
 	ScreenMode.save_value(m.panel.INTRO_SECTION, m.panel.GARAGE_INTRO_KEY, true)   # 정비소 사장 첫 설명은 본 것으로 (check_hook ③에서 봄)
 	Prefs.set_value("ui/guide", false)   # 안내 말풍선이 가리키는 곳은 check_hook·v11
 	await _frames(3)

@@ -239,11 +239,16 @@ func _run() -> void:
 			p.engine.blink != null and p.engine.blink.is_valid(), t.star, t.destroy_count, p._result.text, p._result_note.text])
 	_report(saved.truck(0).star == b.broken_drop_to and saved.spares == 0, "강화 직후 저장 (저장 파일: +%d, 스페어 %d개)" % [saved.truck(0).star, saved.spares])
 	var parcels1: int = m.parcels_total
+	var lap_s: float = Trip.lap_seconds(b, m.state, 0)
+	var at0 := "%s %.1f / %.1f초" % [Trip.phase(b, m.state, 0), t.lap_clock, lap_s]
+	var c0: float = t.lap_clock
 	Engine.time_scale = Feel.CHEAT_TIME_SCALE
-	await create_timer(0.5, true, false, true).timeout   # 진짜 0.5초 = 게임 30초
+	var t_end := Time.get_ticks_msec() + int(lap_s / Feel.CHEAT_TIME_SCALE * 1000.0) + 500   # 다듬기 26: 한 바퀴 안 (전엔 게임 30초. 싣기·긴 바퀴 처음이면 30초 안에 배송이 없을 수 있음)
+	while m.parcels_total == parcels1 and Time.get_ticks_msec() < t_end:
+		await process_frame
 	Engine.time_scale = 1.0
 	_report(m.parcels_total > parcels1,
-			"② 퍼진 뒤에도 트럭이 계속 달리고 배송함 (고장 상태 없음): 게임 30초 동안 배송 %d건" % (m.parcels_total - parcels1))
+			"② 퍼진 뒤에도 트럭이 계속 달리고 배송함 (고장 상태 없음): 한 바퀴 안에 배송 %d건 (처음 %s, 바퀴 시계 %.1f → %.1f)" % [m.parcels_total - parcels1, at0, c0, t.lap_clock])
 	_check(not m.town.truck._smoke.is_empty(), "퍼졌는데 연기가 안 남")
 
 	# 7) 강화 버튼을 진짜로 클릭 → 뜸 → 결과 반영, 통계. 결과 글자는 v0 패널보다 크게

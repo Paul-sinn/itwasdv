@@ -45,6 +45,7 @@ func _run() -> void:
 	m.save_path = TEST_SAVE
 	root.add_child(m)
 	m.state.rush_enabled = false
+	m.state.chapter_firsts[1] = { "day": 0, "sales": 0.0, "rival": 0.0 }   # 다듬기 26: 돈을 1조로 두면 시골 1위 → "시골 1위!" 창이 정비소를 덮어 [강화]가 안 눌림 (check_wide와 같음: 이미 1위 한 장)
 	ScreenMode.save_value(m.panel.INTRO_SECTION, m.panel.GARAGE_INTRO_KEY, true)
 	Prefs.set_value("ui/guide", false)
 	await _frames(3)

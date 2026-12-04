@@ -234,7 +234,7 @@ func _visitors(b: Balance) -> void:
 			and p.engine._danger_note.text == "퍼지면 고급 스페어 엔진(1개 있음)을 먼저 써서 +%d로 (트럭은 계속 달림)" % b.premium_drop_to
 	m.rng.seed = _seed_for(func(r1: float, _r2: float): return r1 >= lo and r1 < hi)
 	await _press_enhance(m)
-	var prem_result: String = p._result_note.text
+	var prem_result: String = p._result_note.text.split("\n")[0]   # v11 U107 둘째 줄 "다시 +18까지 오르는 데 약 N"
 	_report(gift_ok and dealer_dialog and before_ok and on_ok and prem_result == "고급 스페어 엔진 1개 사용 → +%d에서 다시 (남은 고급 0개)" % b.premium_drop_to
 			and t.star == b.premium_drop_to and m.state.premium_spares == 0 and not pb.visible,
 			"④ 부품상: 알림·고급 스페어 +%d, 대화 창 '%s', 강화 칸 '%s' [%s] → 켬·저장, 퍼짐 → '%s'" % [
