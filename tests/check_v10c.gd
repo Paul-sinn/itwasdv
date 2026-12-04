@@ -318,9 +318,11 @@ func _same_results() -> void:
 	await Walk.open_tab(self, m, "depot", "upgrade")
 	var lv0 := Depot.level(s, "warehouse")
 	var price := Depot.price(b, s, "warehouse")
+	Engine.time_scale = 0.0   # 그동안 배달 돈이 들어오면 값과 안 맞음 (v11 U114 때 한 번 +2782)
 	money0 = s.money
 	_click(d.buy_buttons["warehouse"].get_global_rect().get_center())
 	await _frames(2)
+	Engine.time_scale = 1.0
 	_check(Depot.level(s, "warehouse") == lv0 + 1 and s.money == money0 - price, "창고 확장: Lv.%d → %d, 돈 −%d (값 %d)" % [lv0, Depot.level(s, "warehouse"), money0 - s.money, price])
 	# 보조 트럭 사기: 사무실 [트럭·직원]
 	await _agency()

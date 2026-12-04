@@ -102,6 +102,7 @@ var _name_tag: Label      ## 마우스 올린 건물 위 이름표
 
 
 var office_dot: Panel   ## v11 U102 사무실 건물 점 (set_office_alert)
+var tuning_dot: Panel   ## v11 U114 튜닝숍 간판 점: 합성할 수 있음 (set_tuning_alert)
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE   # 건물 클릭은 main.gd가 building_at으로
@@ -206,6 +207,24 @@ func set_office_alert(on: bool) -> void:
 		office_dot.size = Vector2(d, d)
 		(office_dot.get_theme_stylebox("panel") as StyleBoxFlat).set_corner_radius_all(int(ceilf(d / 2.0)))
 		office_dot.position = Vector2(r.end.x + d / 2.0, r.get_center().y - d / 2.0).round() - global_position   # 창 좌표 → 마을 자기 좌표
+
+
+## v11 U114 튜닝숍 간판 오른쪽 점 (합성할 부품이 모임. main.gd가 매 프레임). 사무실 점과 같은 모양
+func set_tuning_alert(on: bool) -> void:
+	if tuning_dot == null:
+		tuning_dot = Panel.new()
+		tuning_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var st := StyleBoxFlat.new()
+		st.bg_color = Feel.COLOR_POINT_DOT
+		tuning_dot.add_theme_stylebox_override("panel", st)
+		add_child(tuning_dot)
+	tuning_dot.visible = on and _signs.has("tuning")
+	if tuning_dot.visible:
+		var d := roundf(Feel.POINT_DOT_SIZE * zoom)
+		var r: Rect2 = _signs["tuning"].get_global_rect()
+		tuning_dot.size = Vector2(d, d)
+		(tuning_dot.get_theme_stylebox("panel") as StyleBoxFlat).set_corner_radius_all(int(ceilf(d / 2.0)))
+		tuning_dot.position = Vector2(r.end.x + d / 2.0, r.get_center().y - d / 2.0).round() - global_position
 
 
 ## 사무실 건물 켜고 끄기 (main.gd: v11 U61부터 늘 켬)

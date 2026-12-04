@@ -62,7 +62,7 @@ func _run() -> void:
 	m.state.quest_index = _qi(b, "parcels_20")
 	m.state.parcels_total = 3
 	await _frames(2)
-	var line_ok: bool = town._level_label.is_visible_in_tree() and town._level_label.text == "Lv.1" and town._quest_label.text == "튜토리얼 1/12 · 다음 할 일: 배송 20건 3/20"   # v11 C20 고침: 튜토리얼 동안 앞에 진행 (C28 12개)
+	var line_ok: bool = town._level_label.is_visible_in_tree() and town._level_label.text == "Lv.1" and town._quest_label.text == "튜토리얼 1/13 · 다음 할 일: 배송 20건 3/20"   # v11 C20 (C65 fuse_first로 13개) 고침: 튜토리얼 동안 앞에 진행 (C28 12개)
 	var first_line: String = town._quest_label.text
 	_report(small_hidden and m.is_full() and m.view == m.View.DRIVE and line_ok and bad_lines.is_empty(),
 			"① 큰 운전 화면 '%s' + '%s' (작은 창은 숨김 %s), 할 일 전부 줄이 캔버스 안·[마을로 가기]와 안 겹침 %s" % [town._level_label.text, first_line, small_hidden, bad_lines])
@@ -300,7 +300,7 @@ func _check_queue(b: Balance) -> void:
 	s.parcels_total = 25
 	s.truck(0).star = 3
 	s.setting_rolls = 1
-	s.boxes_opened = 1   # v11 C20: 다섯 번째 할 일 "첫 상자 열기"도 찬 상태로 (앞 5개 = 첫 배송·20건·첫 강화·첫 세팅·첫 상자)
+	s.fusions = 1   # v11 C65: 다섯 번째 할 일 "첫 부품 합성"도 찬 상태로 (앞 5개 = 첫 배송·20건·첫 강화·첫 세팅·첫 합성. 첫 상자는 여섯 번째)
 	Save.delete_file(TEST_SAVE)
 	Save.write_file(TEST_SAVE, s, ceili(Time.get_unix_time_from_system()))
 	var m := await _launch(false)
@@ -322,7 +322,7 @@ func _check_queue(b: Balance) -> void:
 		while shown_n < town.notices_shown.size():
 			var text: String = town.notices_shown[shown_n]
 			shown_n += 1
-			if text.begins_with("업적 "):   # v8a: 첫 배송이면 업적 "첫 배달" 알림도 끼어듦 (할 일 순서만 봄)
+			if text.begins_with("업적 ") or text.begins_with(tr("NOTICE_GEAR_GIFT").get_slice("%", 0)):   # v8a: 첫 배송이면 업적 "첫 배달" 알림도 끼어듦, v11 U114 첫 세팅 뒤 부품 확정 지급 알림 (할 일 순서만 봄)
 				continue
 			seen.append(text.get_slice("\n", 0))
 			started.append(Time.get_ticks_msec())

@@ -45,6 +45,7 @@ extends Node2D
 
 signal sign_passed(village: int)   ## 사이 구간 표지판 가운데가 트럭 옆(door_x)을 지남 → 다음 마을 (SIDE_VILLAGES 번호)
 
+const PartIcon = preload("res://scripts/ui/part_icon.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Prefs = preload("res://scripts/ui/prefs.gd")
 const Road = preload("res://scripts/ui/road.gd")
@@ -177,6 +178,8 @@ var _run_k0 := -1              ## v11 U112 넓은 화면 터널 입구에서 카
 var _run_t0 := 0.0             ## 그 달리기 시작 (_t)
 var _run_from := 0.0           ## 그때 트럭 밀림 (캔버스 칸)
 var _run_now := 0.0            ## 지금 달리기 트럭 밀림 (truck_shift가 땅 밀림과 큰 쪽)
+var part_pops: Array = []      ## v11 U114 떨어진 부품이 문 → 트럭으로 [부품, 등급, 시작 _t, 문 땅 x (집 줄 칸), 문 y] (확인: pops_shown)
+var pops_shown: Array = []     ## U114 확인: 그린 아이콘 [부품, 등급, 캔버스 자리]
 var _stop_k0 := -1             ## 다듬기 26 카메라가 멈출 자리를 정해 둔 터널 첫 조각 (_pin_stop)
 var _stop_x0 := 0.0            ## 그 터널 입구에서 카메라가 멈출 땅 (집 줄 칸, INF = 안 멈추고 땅대로)
 var _stop_w := 0.0             ## 그때 화면 폭
@@ -1095,6 +1098,7 @@ func _draw_all(shift: float) -> void:
 	drawn.clear()
 	layers_shown.clear()
 	pieces_shown.clear()
+	pops_shown.clear()
 	boats_shown.clear()
 	doors_shown.clear()
 	props_shown.clear()
@@ -1157,6 +1161,7 @@ func _draw_all(shift: float) -> void:
 			if body != null and r.size == Vector2(body.get_size()):   # v11 U78 그림 트럭만 (도형 트럭은 바퀴 자리가 다름)
 				_draw_spokes(Feel.SIDE_TRUCK, r, spin, false)
 			_draw_over(r)
+			_draw_part_pops(r)   # v11 U114
 	if acts.has("speed_lines"):   # 단계 2+: 화면을 가로지르는 줄 (왼쪽으로)
 		var cycle := Feel.FX_CYCLE / maxf(Road.flow(mult, look, delivery), 0.001)
 		for k in Feel.SPEED_LINES * 2:
@@ -2526,3 +2531,30 @@ func _circle(at: Vector2, radius: float, c: Color) -> void:
 	draw_circle(at, radius, c)
 	if log != null:
 		log.append(["circle", at, radius, c])
+
+
+## v11 U114 부품 하나가 방금 배달한 집 (트럭 옆에 가장 가까운 문, 없으면 트럭 앞) 에서 톡 튀어 트럭 지붕으로 (Feel.GEAR_POP_SECONDS)
+func pop_part(part: String, grade: int) -> void:
+	var at := door_x()
+	var d := Vector2(at, truck_rect().position.y)
+	var best := Feel.SIDE_TOSS_REACH
+	for q: Vector2 in doors_shown:
+		if absf(q.x - at) <= best:
+			best = absf(q.x - at)
+			d = q
+	part_pops.append([part, grade, _t, d.x + floorf(view_travel() * _layer("row")[1]), d.y])
+
+
+func _draw_part_pops(r: Rect2) -> void:
+	var off := floorf(travel * _layer("row")[1])
+	var px := Feel.GEAR_POP_PX
+	part_pops = part_pops.filter(func(q): return _t - q[2] < Feel.GEAR_POP_SECONDS)
+	for q: Array in part_pops:
+		var u := clampf((_t - q[2]) / Feel.GEAR_POP_SECONDS, 0.0, 1.0)
+		var a := Vector2(q[3] - off, q[4] - px)
+		var b := Vector2(r.get_center().x, r.position.y)
+		var p := a.lerp(b, u) - Vector2(0.0, Feel.GEAR_POP_ARC * 4.0 * u * (1.0 - u))
+		var size := roundf(px * (1.0 if u < 0.8 else lerpf(1.0, 0.5, (u - 0.8) / 0.2)))
+		var box := Rect2((p - Vector2.ONE * size / 2.0).round(), Vector2.ONE * size)
+		PartIcon.paint(self, box, q[0], q[1])
+		pops_shown.append([q[0], q[1], box])

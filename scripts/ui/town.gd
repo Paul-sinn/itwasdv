@@ -17,6 +17,7 @@
 ## 그리기만 한다. 돈·배송은 main.gd → scripts/core/trip.gd (배송 이벤트가 오면 show_payout)
 extends Control
 
+const PartIcon = preload("res://scripts/ui/part_icon.gd")
 const Feel = preload("res://scripts/ui/feel.gd")
 const Fmt = preload("res://scripts/ui/fmt.gd")
 const Truck = preload("res://scripts/ui/truck.gd")
@@ -443,6 +444,9 @@ class SideShow extends Node2D:
 
 
 var picture := Picture.new()   ## 캔버스 쪽 그림 (main.gd가 SubViewport에 넣음)
+var gear_dot: PartIcon = null   ## v11 U114 왼쪽 위 판 합성 표시 (PartIcon)
+var parts_dropped: Array = []  ## U114 확인: drop_part [부품, 등급]
+var _part_wait: Array = []     ## U114 다음 배달을 기다리는 부품 [부품, 등급, 글]
 var side: SideView = null     ## v11 옆 화면 (main.drive_view "side"면 make_side). null = 뒤에서 보는 옛 화면 (picture)
 var side_stage: SubViewport   ## 옆 화면 그림 캔버스 480x270 (큰 화면·작은 창이 같은 그림. main.gd가 stage 안에 넣음)
 var side_show: SideShow       ## side_stage 그림을 운전 캔버스에 붙이는 것 (main.gd가 stage에 넣음)
@@ -619,6 +623,11 @@ func _ready() -> void:
 	office_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	office_dot.add_theme_stylebox_override("panel", _dot_style)
 	_hud.add_child(office_dot)
+	gear_dot = PartIcon.new()   # v11 U114 합성할 수 있음: 그 부품 아이콘 (점 자리. 작은 창에서도)
+	gear_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gear_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gear_dot.visible = false
+	_hud.add_child(gear_dot)
 	_rush_left = make_label(Feel.HUD_FONT_SIZE, Feel.COLOR_RUSH_LEFT)
 	_hud.add_child(_rush_left)
 	_mult_label = make_label(Feel.HUD_MULT_FONT_SIZE, Feel.COLOR_STAR)
@@ -830,6 +839,7 @@ func layout(top_left: Vector2, k: int, text_k: float, kind: String, top_px: floa
 	var d := Feel.POINT_DOT_SIZE * text_scale
 	point_dot.custom_minimum_size = Vector2(d, d)
 	office_dot.custom_minimum_size = Vector2(d, d)
+	gear_dot.custom_minimum_size = Vector2.ONE * roundf(Feel.GEAR_ICON_SIZE * text_scale)   # U114
 	_dot_style.set_corner_radius_all(int(ceilf(d / 2.0)))
 	_apply_visibility()
 
@@ -889,6 +899,7 @@ func _apply_visibility() -> void:
 	_level_label.visible = not small and not pill
 	point_dot.visible = _dot_on and not small
 	office_dot.visible = _office_dot_on and view != "shop"   # U102 작은 창에서도 (점만)
+	gear_dot.visible = not gear_dot.part.is_empty() and view != "shop"   # U114
 	_rank_label.visible = _rank_on and not small and not pill
 	_rush_left.visible = _rush_left_on and not small
 	_fold_mult.visible = pill
@@ -1427,6 +1438,28 @@ func set_office_dot(on: bool) -> void:
 
 
 ## 레벨 옆 점 (찍을 능력치 포인트가 남았으면 켬. 물류센터에 가 보라는 표시)
+## v11 U114 왼쪽 위 판 합성 표시: part = 합성할 수 있는 부품 ("" = 없음), grade = 나올 등급 (테두리 색)
+func set_gear_dot(part: String, grade: int) -> void:
+	if part == gear_dot.part and grade == gear_dot.grade:
+		return
+	gear_dot.part = part
+	gear_dot.grade = grade
+	gear_dot.queue_redraw()
+	_apply_visibility()
+
+
+## v11 U114 드랍 글: 방금 "+$" 글 바로 위에서 같이 떠오름 (안 겹침)
+func _float_part_text(text: String, color: Color) -> void:
+	var above: float = _last_payout.position.y - Feel.GEAR_TEXT_GAP * text_scale if is_instance_valid(_last_payout) else INF
+	_float_text(text, Feel.PAYOUT_FONT_SIZE, color, Feel.PAYOUT_RISE, Feel.PAYOUT_DURATION, 0.0, above, true)
+
+
+## v11 U114 부품이 떨어짐 (C65 part_drop, 켜 둔 동안): 다음에 보이는 트럭이 배달한 집에서 아이콘이 트럭으로 톡 (옆 화면). 큰 화면은 트럭 위 짧은 글도
+func drop_part(part: String, grade: int, text: String) -> void:
+	parts_dropped.append([part, grade])
+	_part_wait.append([part, grade, text])
+
+
 func set_point_dot(on: bool) -> void:
 	_dot_on = on
 	_apply_visibility()
@@ -1800,6 +1833,12 @@ func show_payout(amount: int, kind := "normal", rush := false, which := 0, fuel 
 	if not _shows(which):
 		_last_payout = null
 		return
+	if not _part_wait.is_empty():   # v11 U114 기다리던 부품 하나가 이 집에서 튀어나옴
+		var w: Array = _part_wait.pop_front()
+		if side:
+			side.pop_part(w[0], w[1])
+		if view != "small":   # 작은 창은 아이콘만. 글은 이 집 "+$" 글 위에 (그 글을 만든 뒤)
+			_float_part_text.call_deferred(w[2], Feel.SETTING_GRADE_COLORS[w[1]])
 	var words := PackedStringArray()
 	if rush:
 		words.append(tr("TOWN_PAY_RUSH"))

@@ -22,6 +22,12 @@
 ##      장거리 옵션(장거리 운임·휴게소 패스·장거리 속도) 글은 지움, 도시 운임 꼬리표 [도시]
 ## v11 U24: 사이드 스텝(상하차 속도 옵션이 나오는 부품)이면 효과 줄 아래 상하차 줄임 합계 줄 + 막대 (unload_bar.gd, Trip.unload_cut·unload_zero),
 ##      처음 열면 한 번 안내 한마디 (settings.cfg [first_run]). 옵션 줄은 한 줄에 (길면 글자를 줄임: _fit_line)
+## v11 U114 맨 위 "부품 등급" 칸 (합성, Gear. 옵션 등급 = 돌리기와 따로 가는 등급이라 테두리 칸으로 나누고 이름을 붙임. 회사 전체라 고른 트럭과 상관없음):
+##      1줄 [부품 아이콘 (테두리 = 부품 등급 색)] "부품 등급 스포츠 · 기본 적재량 +2" [찾는 중]/[찾기] (이 부품이 떨어지는 몫을 크게, Gear.set_wanted)
+##      2줄 부품함 "스트리트 2/3 · 스포츠 1/3" (가진 등급만) [합성] (이 부품에 3개 모인 가장 낮은 등급)
+##      3줄 [모두 합성] (어느 부품이든) · [자동 합성] 스위치 (기본 꺼짐). 버튼은 신호만 → main.gd → Gear.fuse / fuse_all / set_auto / set_wanted
+##      합성 알림 fused → show_fused: 세 개가 가운데로 모여 번쩍 → 한 개 (움직임 줄이기면 없음) + 가게 대화창 "레이싱 적재함! 기본 적재량 +2 → +4 · 시간당 +$N".
+##      그 아래 옵션 칸 머리 "옵션 등급 (돌리기)". 고르는 중 (박스 두 개) 이면 부품 등급 칸은 숨김 (자리)
 extends VBoxContainer
 
 const Box = preload("res://scripts/core/box.gd")
@@ -39,6 +45,11 @@ const Town = preload("res://scripts/ui/town.gd")
 const ScreenMode = preload("res://scripts/ui/screen_mode.gd")
 const UnloadBar = preload("res://scripts/ui/unload_bar.gd")
 const EngineTab = preload("res://scripts/ui/engine_tab.gd")
+const Gear = preload("res://scripts/core/gear.gd")
+const PartIcon = preload("res://scripts/ui/part_icon.gd")
+## U114 깡스탯 칸 → [이름 번역 키, 값 글 모양 (비율은 × 100)]
+const GEAR_STAT_TEXT := { "cargo": ["GEAR_STAT_CARGO", "+%s"], "fare": ["GEAR_STAT_FARE", "+%s%%"], "fuel": ["GEAR_STAT_FUEL", "-%s%%"],
+		"drive": ["GEAR_STAT_DRIVE", "-%s%%"], "tip": ["GEAR_STAT_TIP", "+%s%%"] }
 
 ## 노선 꼬리표 (Setting.option_route → 번역 키)
 const ROUTE_TAGS := { "city": "SETTING_TAG_CITY", "downtown": "SETTING_TAG_DOWNTOWN" }   ## U23 장거리 운임 삭제, 도시 운임 새로
@@ -50,6 +61,10 @@ signal choose_pressed(part: String, take_new: bool)
 signal result_shown(text: String, color: Color)   ## 결과 한마디 → 가게 대화창 ("" = 지움)
 signal odds_pressed(part: String)   ## U22 [?] → 확률 창
 signal auto_toggled(on: bool)       ## v11 U103 [자동 돌리기] 스위치 (main이 돌리고 멈춤)
+signal fuse_pressed(part: String, grade: int)   ## v11 U114 [합성] (재료 등급)
+signal fuse_all_pressed                        ## U114 [모두 합성]
+signal gear_auto_toggled(on: bool)             ## U114 [자동 합성]
+signal wanted_pressed(part: String)            ## U114 [찾기]
 
 var truck := 0   ## 고른 트럭 번호 (shop.gd 트럭 고르기가 넣음. 0 = 내 트럭)
 
@@ -109,6 +124,19 @@ var grad_frames := {}       ## U23 부품 탭 버튼 → 졸업 금 테두리 Pa
 var proto_frames := {}      ## U37 부품 탭 버튼 → 프로토타입 테두리 (보이면 프로토타입 등급)
 var _s: GameState           ## U23 줄 옆 실제 수익(line_income)용 (refresh가 넣음)
 var _choose_locked := false ## 뜸·강화 중엔 박스를 눌러도 아무 일 없음
+var gear_panel: PanelContainer   ## v11 U114 부품 등급 칸 (테두리)
+var gear_icon: PartIcon          ## U114 부품 아이콘
+var gear_title: Label            ## U114 "부품 등급 스포츠 · 기본 적재량 +2"
+var gear_bag: Label              ## U114 "스트리트 2/3 · 스포츠 1/3"
+var wanted_button: Button        ## U114 [찾는 중] (눌린 모양, 이 부품) / [찾기]
+var fuse_button: Button          ## U114 [합성]
+var fuse_all_button: Button      ## U114 [모두 합성]
+var gear_auto_button: CheckButton   ## U114 [자동 합성]
+var option_caption: Label        ## U114 "옵션 등급 (돌리기)"
+var fuse_grade := -1             ## U114 [합성]이 합칠 재료 등급 (−1 = 없음)
+var fuses_shown: Array = []      ## U114 확인: show_fused [부품, 나온 등급, 글, 연출 시작 ms (−1 = 없음)]
+var _fuse_fx := {}               ## U114 합성 연출 { "t0": ms, "part", "grade" } (빈 것 = 아님)
+var _gear_fx: Control            ## U114 연출 층 (판 위)
 var _scale := 1.0
 var _font_sizes := {}       ## 글자 → 배수 곱하기 전 크기
 
@@ -121,6 +149,8 @@ func _ready() -> void:
 	_fx_layer.draw.connect(_draw_fx)
 	add_child.call_deferred(_fx_layer)
 	_lock_note = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	_build_gear()   # v11 U114
+	option_caption = _label(self, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
 	_grade = _label(self, Feel.PANEL_TITLE_SIZE, Feel.COLOR_TEXT)
 	_grade.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # 글자 폭만큼만 (커질 때 기준점이 글자에 맞게)
 	_grade.autowrap_mode = TextServer.AUTOWRAP_OFF   # 글자 폭만큼이라 줄바꿈하면 한 글자씩 꺾임
@@ -207,6 +237,11 @@ func set_ui_scale(s: float) -> void:
 	add_theme_constant_override("separation", int(roundf(Feel.PANEL_GAP_SMALL * s)))
 	_choose.add_theme_constant_override("separation", int(roundf(Feel.SETTING_COLUMN_GAP * s)))
 	_roll_row.add_theme_constant_override("separation", int(roundf(Feel.SETTING_COLUMN_GAP * s)))
+	var gst: StyleBoxFlat = gear_panel.get_theme_stylebox("panel")   # v11 U114
+	gst.set_content_margin_all(Feel.GEAR_PANEL_PAD * s)
+	gst.set_border_width_all(_px(Feel.PANEL_BORDER))
+	gst.set_corner_radius_all(_px(Feel.PANEL_RADIUS))
+	gear_icon.custom_minimum_size = Vector2.ONE * roundf(Feel.GEAR_ICON_SIZE * s)
 	for box: PanelContainer in [old_box, new_box]:
 		var st: StyleBoxFlat = box.get_theme_stylebox("panel")
 		st.set_content_margin_all(Feel.SETTING_BOX_PAD * s)
@@ -223,6 +258,8 @@ func set_ui_scale(s: float) -> void:
 		var key := "checked" if on else "unchecked"
 		auto_button.add_theme_icon_override(key, tex)
 		auto_button.add_theme_icon_override(key + "_disabled", tex)
+		gear_auto_button.add_theme_icon_override(key, tex)   # U114 같은 스위치 그림
+		gear_auto_button.add_theme_icon_override(key + "_disabled", tex)
 
 
 func is_busy() -> bool:
@@ -386,6 +423,11 @@ func _input(e: InputEvent) -> void:
 
 
 func _process(_dt: float) -> void:
+	if not _fuse_fx.is_empty():   # v11 U114 합성 연출
+		_gear_fx.queue_redraw()
+		if Time.get_ticks_msec() - int(_fuse_fx["t0"]) > Feel.GEAR_FUSE_MS[2]:
+			_fuse_fx = {}
+			_gear_fx.visible = false
 	var still: bool = Prefs.get_value("ui/reduce_motion")
 	_ceil_row.pivot_offset = _ceil_row.size / 2.0   # v11 U82 천장 줄 (막대 + 숫자)이 달아오르면 떨림
 	_ceil_row.rotation_degrees = 0.0 if _ceil_heat <= 0.0 or still else sin(Time.get_ticks_msec() / 1000.0 * 40.0) * Feel.SETTING_CEIL_SHAKE * _ceil_heat
@@ -601,6 +643,7 @@ func refresh(b: Balance, s: GameState, locked: bool) -> void:
 	# 고르는 화면: 예전 상태가 "줄 없음"(처음)이어도 같은 모양
 	var pending = p["pending"]
 	_choose.visible = pending != null
+	_refresh_gear(b, s, pending == null)   # v11 U114
 	# 고르는 동안은 잠김 줄·지금 줄(왼쪽 "지금 쓰는 것" 칸과 같음)을 숨김 (대리점 뒤 +0 트럭이면 1280x720에서 [작게]·[설정]과 겹쳐서)
 	_lock_note.visible = pending == null and not locks.is_empty()
 	_lines.visible = pending == null
@@ -880,3 +923,160 @@ func _button(parent: Node, text: String, font_size: int = Feel.PANEL_BUTTON_SIZE
 	btn.focus_mode = Control.FOCUS_NONE   # 스페이스/엔터로 실수로 눌리지 않게
 	parent.add_child(btn)
 	return btn
+
+
+# ---------------- v11 U114 부품 등급 (합성) ----------------
+
+func _build_gear() -> void:
+	gear_panel = PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Feel.COLOR_GEAR_PANEL_BG
+	st.border_color = Feel.COLOR_GEAR_PANEL_LINE
+	gear_panel.add_theme_stylebox_override("panel", st)
+	add_child(gear_panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	gear_panel.add_child(col)
+	var top := HBoxContainer.new()
+	col.add_child(top)
+	gear_icon = PartIcon.new()
+	gear_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gear_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(gear_icon)
+	gear_title = _label(top, Feel.PANEL_SMALL_SIZE, Feel.COLOR_TEXT)
+	gear_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wanted_button = _button(top, "", Feel.PANEL_SMALL_SIZE)
+	wanted_button.pressed.connect(func(): wanted_pressed.emit(selected))
+	var mid := HBoxContainer.new()
+	col.add_child(mid)
+	gear_bag = _label(mid, Feel.PANEL_SMALL_SIZE, Feel.COLOR_DIM)
+	gear_bag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fuse_button = _button(mid, "", Feel.PANEL_TEXT_SIZE)
+	fuse_button.pressed.connect(func(): fuse_pressed.emit(selected, fuse_grade))
+	var low := HBoxContainer.new()
+	col.add_child(low)
+	fuse_all_button = _button(low, "", Feel.PANEL_SMALL_SIZE)
+	fuse_all_button.pressed.connect(func(): fuse_all_pressed.emit())
+	gear_auto_button = CheckButton.new()
+	_font_sizes[gear_auto_button] = Feel.PANEL_SMALL_SIZE
+	gear_auto_button.focus_mode = Control.FOCUS_NONE
+	gear_auto_button.add_theme_color_override("font_pressed_color", Feel.COLOR_SETTING_AUTO)
+	gear_auto_button.add_theme_color_override("font_hover_pressed_color", Feel.COLOR_SETTING_AUTO)
+	gear_auto_button.toggled.connect(func(on: bool): gear_auto_toggled.emit(on))
+	low.add_child(gear_auto_button)
+	_gear_fx = Control.new()
+	_gear_fx.top_level = true
+	_gear_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gear_fx.visible = false
+	_gear_fx.draw.connect(_draw_gear_fx)
+	add_child.call_deferred(_gear_fx)
+
+
+## 부품 등급 칸 글·버튼 (매 프레임). show = 고르는 중이 아님. 합성이 없는 json·이 부품이 잠겼고 부품함도 비었으면 숨김
+func _refresh_gear(b: Balance, s: GameState, show: bool) -> void:
+	var on := show and b.fusion_parts.has(selected) and (Setting.unlocked(b, s, 0, selected) or Gear.level(s, selected) > 0)
+	gear_panel.visible = on
+	option_caption.visible = on
+	option_caption.text = tr("GEAR_OPTION_CAPTION")
+	if not on:
+		return
+	var lv := Gear.level(s, selected)
+	gear_icon.part = selected
+	gear_icon.grade = lv
+	gear_icon.queue_redraw()
+	gear_title.text = tr("GEAR_TITLE") % grade_name(lv) + ("" if lv == 0 else " · " + gear_stat_text(b, selected, lv))
+	gear_title.add_theme_color_override("font_color", Feel.SETTING_GRADE_COLORS[lv] if lv > 0 else Feel.COLOR_TEXT)
+	var bag := PackedStringArray()
+	fuse_grade = -1
+	for g in range(1, Gear.PROTO):
+		var n := Gear.count(s, selected, g)
+		if n > 0:
+			bag.append("%s %d/%d" % [grade_name(g), n, b.fusion_fuse_n])
+		if fuse_grade < 0 and n >= b.fusion_fuse_n:
+			fuse_grade = g
+	if Gear.graduated(s, selected):
+		gear_bag.text = tr("GEAR_GRADUATED")
+	else:
+		gear_bag.text = " · ".join(bag) if not bag.is_empty() else tr("GEAR_BAG_EMPTY")
+	fuse_button.text = tr("GEAR_FUSE")
+	fuse_button.disabled = fuse_grade < 0 or not _fuse_fx.is_empty()
+	fuse_all_button.text = tr("GEAR_FUSE_ALL")
+	fuse_all_button.disabled = Gear.fusable(b, s).is_empty() or not _fuse_fx.is_empty()
+	gear_auto_button.text = tr("GEAR_AUTO")
+	gear_auto_button.set_pressed_no_signal(s.gear_auto)
+	var wanted := Gear.wanted(b, s) == selected
+	wanted_button.text = tr("GEAR_WANTED_ON" if wanted else "GEAR_WANTED_OFF")
+	wanted_button.disabled = wanted or Gear.graduated(s, selected)
+	wanted_button.add_theme_color_override("font_disabled_color", Feel.COLOR_STAR if wanted else Feel.COLOR_DIM)
+	wanted_button.visible = not Gear.graduated(s, selected)
+
+
+## 깡스탯 값 글 "기본 적재량 +2" (부품 part, 등급 grade)
+func gear_stat_text(b: Balance, part: String, grade: int) -> String:
+	var kind: Array = GEAR_STAT_TEXT[b.fusion_parts[part]["stat"]]
+	return tr(kind[0]) + " " + _stat_value(b, part, grade)
+
+
+func _stat_value(b: Balance, part: String, grade: int) -> String:
+	var kind: Array = GEAR_STAT_TEXT[b.fusion_parts[part]["stat"]]
+	var v := Gear.stat_of(b, part, grade) * (1.0 if b.fusion_parts[part]["stat"] == "cargo" else 100.0)
+	return kind[1] % (str(roundi(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v)
+
+
+## 합성 알림 (이번 프레임 fused 들, main이 부름): 연출 + 가게 대화창 한마디
+func show_fused(b: Balance, events: Array) -> void:
+	var e: Dictionary = events[-1]
+	var part: String = e["part"]
+	var text := fused_text(b, events)
+	var grade: int = e["grade"]
+	var t0 := -1
+	if not Prefs.get_value("ui/reduce_motion") and gear_panel.is_visible_in_tree():
+		t0 = Time.get_ticks_msec()
+		_fuse_fx = { "t0": t0, "part": part, "grade": grade }
+		_gear_fx.position = Vector2.ZERO
+		_gear_fx.size = get_viewport_rect().size
+		_gear_fx.visible = true
+	fuses_shown.append([part, grade, text, t0])
+	_show(text, Feel.SETTING_GRADE_COLORS[grade])
+
+
+## 합성 한마디: 하나면 "레이싱 적재함! 기본 적재량 +2 → +4 · 시간당 +$N", 여럿이면 "합성 N번! 시간당 +$M"
+func fused_text(b: Balance, events: Array) -> String:
+	var e: Dictionary = events[-1]
+	var part: String = e["part"]
+	var text := ""
+	if events.size() > 1:
+		text = tr("GEAR_FUSED_MANY") % [events.size(), Fmt.money(events.reduce(func(a, x): return a + int(x["gain"]), 0))]
+	elif int(e["level_to"]) > int(e["level_from"]):
+		text = tr("GEAR_FUSED") % [grade_name(e["level_to"]), part_name(part), gear_stat_text(b, part, e["level_from"]) if int(e["level_from"]) > 0 else tr(GEAR_STAT_TEXT[e["stat"]][0]),
+				_stat_value(b, part, e["level_to"])]
+		if int(e["gain"]) > 0:
+			text += " · " + tr("GEAR_GAIN") % Fmt.money(e["gain"])
+	else:   # 장착 등급은 그대로 (더 높은 것을 이미 가짐)
+		text = tr("GEAR_FUSED_SAME") % [grade_name(e["grade"]), part_name(part)]
+	return text
+
+
+## 합성 연출: 재료 셋이 양쪽에서 부품 등급 칸 가운데로 모임 → 번쩍 (나온 등급 색 고리) + 나온 것 하나가 커졌다 돌아옴
+func _draw_gear_fx() -> void:
+	if _fuse_fx.is_empty():
+		return
+	var ms := float(Time.get_ticks_msec() - int(_fuse_fx["t0"]))
+	var c := gear_panel.get_global_rect().get_center()
+	var side := roundf(Feel.GEAR_ICON_SIZE * _scale * 1.4)
+	var part: String = _fuse_fx["part"]
+	var grade: int = _fuse_fx["grade"]
+	var meet: float = Feel.GEAR_FUSE_MS[0]
+	if ms < meet:
+		var k := ease(ms / meet, 2.0)
+		for i in 3:
+			var at := c + Vector2((i - 1) * side * 1.8 * (1.0 - k), 0.0)
+			PartIcon.paint(_gear_fx, Rect2((at - Vector2.ONE * side / 2.0).round(), Vector2.ONE * side), part, grade - 1)
+		return
+	var u := clampf((ms - meet) / (Feel.GEAR_FUSE_MS[2] - meet), 0.0, 1.0)
+	var ring: Color = Feel.SETTING_GRADE_COLORS[grade]
+	ring.a = 1.0 - u
+	_gear_fx.draw_arc(c, side * (0.6 + 1.4 * u), 0.0, TAU, 24, ring, maxf(1.0, _scale * 2.0))
+	var grow := 1.0 + 0.6 * (1.0 - u) if ms < Feel.GEAR_FUSE_MS[1] else 1.0
+	var big := roundf(side * grow)
+	PartIcon.paint(_gear_fx, Rect2((c - Vector2.ONE * big / 2.0).round(), Vector2.ONE * big), part, grade)

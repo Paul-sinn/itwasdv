@@ -92,6 +92,7 @@ const Enhance = preload("res://scripts/core/enhance.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Visitor = preload("res://scripts/core/visitor.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
+const Gear = preload("res://scripts/core/gear.gd")
 const Quest = preload("res://scripts/core/quest.gd")
 const Save = preload("res://scripts/core/save.gd")
 const Setting = preload("res://scripts/core/setting.gd")
@@ -385,6 +386,10 @@ func _ready() -> void:
 	panel.setting.roll_pressed.connect(_on_roll_pressed)
 	panel.setting.choose_pressed.connect(_on_choose_pressed)
 	panel.setting.auto_toggled.connect(_on_auto_toggled)   # v11 U103
+	panel.setting.fuse_pressed.connect(func(part: String, g: int): _after_gear(Gear.fuse(balance, state, part, g)))   # v11 U114
+	panel.setting.fuse_all_pressed.connect(func(): _after_gear(Gear.fuse_all(balance, state) > 0))
+	panel.setting.gear_auto_toggled.connect(func(on: bool): Gear.set_auto(balance, state, on); _after_gear(true))
+	panel.setting.wanted_pressed.connect(func(part: String): _after_gear(Gear.set_wanted(balance, state, part)))
 	panel.driver.upgrade_pressed.connect(_on_upgrade_pressed)
 	panel.driver.ability_pressed.connect(_on_ability_pressed)
 	panel.driver.reset_pressed.connect(_on_ability_reset)
@@ -803,6 +808,9 @@ func _process(delta: float) -> void:
 	town.set_load_buff(buff["laps"], buff["bonus"])
 	_check_unlocks()
 	town.set_point_dot(Ability.points_left(state) > 0 and unlocks["dot"])   # U41 안내가 능력치 단계에 온 뒤부터
+	var fusable := Gear.fusable(balance, state)   # v11 U114 합성할 수 있음 → 왼쪽 위 판 부품 아이콘·마을 튜닝숍 간판 점
+	town.set_gear_dot(fusable[0][0] if not fusable.is_empty() else "", fusable[0][1] + 1 if not fusable.is_empty() else 0)
+	village.set_tuning_alert(not fusable.is_empty())
 	_helper_hint()
 	var long_ring: bool = LongJob.ringing(state) and not Rush.is_ringing(state)   # U25 의뢰 벨 (급송 벨이 먼저)
 	town.set_rush(Rush.is_ringing(state) or long_ring, LongJob.ring_left(state, balance) / balance.long_ring_seconds if long_ring
@@ -1072,6 +1080,9 @@ func _offline_lines() -> PackedStringArray:
 	var box_n: int = got.get("brown", 0) + got.get("blue", 0) + got.get("gold", 0)
 	if box_n > 0:
 		note += "\n" + tr("RETURN_BOX") % [box_n, got.get("gold", 0), got.get("blue", 0)]
+	var gear: Dictionary = offline_report.get("gear", {})   # v11 U114 (C65) 꺼 둔 동안 모인 부품 (없으면 줄 없음)
+	if int(gear.get("count", 0)) > 0:
+		note += "\n" + tr("RETURN_GEAR") % int(gear["count"]) + (" · " + tr("RETURN_GEAR_SOLD") % Fmt.money(gear["money"]) if int(gear.get("money", 0)) > 0 else "")
 	if Company.stage(state) >= GameState.AGENCY:   # 대리점이면 뗀 것 (위 큰 글자 돈 = 떼고 난 내 돈)
 		note += "\n" + tr("RETURN_STAFF_TAX") % [Fmt.money(offline_report["staff"]), Fmt.money(offline_report["tax"])]
 	note += "\n" + rule
@@ -1119,6 +1130,8 @@ func _tutorial_done() -> bool:
 ## 할 일 끝·강화 첫 달성 바로 뒤에 온 레벨업·만렙은 같은 알림에 줄을 더해 하나로 (한 번에 여러 레벨이면 마지막 레벨, 포인트는 합)
 func _show_events(events: Array) -> void:
 	var cur := {}
+	var gift := []    # v11 U114 확정 지급 부품 (한 줄로)
+	var fused := []   # U114 이번 프레임 합성
 	var achieved := []   # 이번 프레임에 달성한 업적 (마지막에 한 알림으로)
 	var helper_levels := {}   # U98 트럭 → 이번 프레임 마지막 레벨
 	for e: Dictionary in events:
@@ -1129,6 +1142,21 @@ func _show_events(events: Array) -> void:
 				town.notify(tr("NOTICE_TIER") % [who, int(e["star"]), Fmt.tier_perks(Tier.perks(balance, tk))])
 			"achievement":
 				achieved.append(e)
+			"part_drop":   # v11 U114 (C65) 켜 둔 동안 드랍 → 다음 배달한 집에서 부품 아이콘이 트럭으로. 확정 지급은 한 줄 알림
+				if e.get("gift", false):
+					gift.append(e)
+				else:
+					town.drop_part(e["part"], int(e["grade"]), tr("GEAR_DROP_TEXT") % [panel.setting.grade_name(e["grade"]), panel.setting.part_name(e["part"])])
+			"fused":
+				fused.append(e)
+			"part_graduated":
+				_notify(cur)
+				cur = { "head": func(): return tr("NOTICE_GEAR_GRADUATED") % panel.setting.part_name(e["part"]) }
+			"part_sold":
+				town.notify(func(): return tr("NOTICE_GEAR_SOLD") % [int(e["count"]), Fmt.money(e["money"])])
+			"wanted_changed":
+				if e["part"] != "":
+					town.notify(func(): return tr("NOTICE_GEAR_WANTED") % panel.setting.part_name(e["part"]))
 			"quest_done":
 				_notify(cur)
 				cur = { "head": func(): return tr("NOTICE_QUEST") % [Fmt.quest_name(e["id"]), Fmt.money(e["money"]), e["xp"]] }
@@ -1218,6 +1246,7 @@ func _show_events(events: Array) -> void:
 	for i: int in helper_levels:
 		var lv: int = helper_levels[i]
 		town.notify(func(): return tr("NOTICE_HELPER_LEVEL") % [tr("TRUCK_TAB_HELPER") % (i + 1), lv])
+	_show_gear(gift, fused)   # v11 U114
 
 
 ## 업적 알림 한 개로 묶기 (옛 저장을 읽은 첫 프레임에 한꺼번에 달성해도 알림이 줄줄이 안 뜨게):
@@ -3039,3 +3068,27 @@ func _show_fatal(errors: PackedStringArray) -> void:
 	label.text = tr("FATAL_BALANCE") + "\n" + "\n".join(errors)
 	add_child(label)
 	set_process(false)
+
+
+
+## v11 U114 튜닝숍 부품 등급 칸 버튼 → Gear 뒤 (ok = 바뀜): 첫 합성 할 일 확인, 저장, 판 다시. 합성 알림 fused는 다음 _show_events가
+func _after_gear(ok: bool) -> void:
+	if not ok:
+		return
+	Quest.check(state, balance)
+	_save()
+	panel.refresh(balance, state)
+
+
+## v11 U114 이번 프레임 확정 지급 (한 줄 알림) + 합성 (튜닝숍이 열려 있으면 연출·대화창, 아니면 알림 한 줄: 자동 합성)
+func _show_gear(gift: Array, fused: Array) -> void:
+	if not gift.is_empty():
+		var g: Dictionary = gift[0]
+		town.notify(func(): return tr("NOTICE_GEAR_GIFT") % [gift.size(), panel.setting.grade_name(g["grade"]), panel.setting.part_name(g["part"])])
+	if fused.is_empty():
+		return
+	if view == View.SHOP and panel.building == "tuning":
+		panel.setting.show_fused(balance, fused)
+	else:
+		var text := panel.setting.fused_text(balance, fused)
+		town.notify(func(): return text)
